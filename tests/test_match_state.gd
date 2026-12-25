@@ -1,0 +1,104 @@
+extends TestSuite
+
+const Phase := MatchState.Phase
+
+
+func _match_with(count: int) -> MatchState:
+	var state := MatchState.new()
+	for id in range(1, count + 1):
+		state.add_player(id, "P%d" % id)
+	return state
+
+
+func _map() -> MapRoot:
+	return Registry.maps[&"arena"].scene.instantiate()
+
+
+func _to_fight(count: int) -> MatchState:
+	var state := _match_with(count)
+	state.start_match(Registry.props)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	return state
+
+
+func test_needs_enough_players() -> void:
+	check(not _match_with(1).start_match(Registry.props), "one player must not start")
+	check(_match_with(2).start_match(Registry.props), "two players should start")
+
+
+func test_everyone_is_dealt_a_prop() -> void:
+	var state := _match_with(4)
+	state.start_match(Registry.props)
+	for player: Dictionary in state.players.values():
+		check(Registry.props.has(player.prop), "no prop dealt")
+
+
+func test_fight_starts_early_once_all_have_placed() -> void:
+	var state := _match_with(2)
+	state.start_match(Registry.props)
+	for player: Dictionary in state.players.values():
+		player.placed = true
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	check_equal(state.living_ids().size(), 2)
+
+
+func test_last_player_standing_scores() -> void:
+	var state := _to_fight(3)
+	state.damage(1, 999)
+	state.damage(2, 999)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+	check_equal(state.players[3].score, state.rules.win_points)
+	check_equal(state.players[1].score, 0)
+
+
+func test_timeout_scores_nobody() -> void:
+	var state := _to_fight(2)
+	state.tick(state.rules.fight_seconds + 1.0, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+	check_equal(state.players[1].score + state.players[2].score, 0)
+
+
+func test_match_ends_after_all_rounds_and_can_restart() -> void:
+	var state := _match_with(2)
+	state.start_match(Registry.props)
+	for i in state.rules.rounds * 3:
+		state.tick(1000.0, Registry.props)
+	check_equal(state.phase, Phase.MATCH_OVER)
+	check_equal(state.round_number, state.rules.rounds)
+	check(state.start_match(Registry.props), "should be able to play again")
+
+
+func test_match_stops_when_too_few_players_remain() -> void:
+	var state := _to_fight(2)
+	state.remove_player(2)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+
+
+func test_no_damage_outside_the_fight() -> void:
+	var state := _match_with(2)
+	state.start_match(Registry.props)
+	check(not state.damage(1, 10), "damage must be ignored while placing")
+
+
+func test_placement_rules() -> void:
+	var state := _match_with(2)
+	state.start_match(Registry.props)
+	state.players[1].prop = &"block"
+	state.players[2].prop = &"block"
+	var map := _map()
+	check(not state.place_prop(1, Vector3i(50, 0, 0), 0, map), "outside the map")
+	check(not state.place_prop(1, map.protected_cells()[0], 0, map), "on a spawn point")
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "free cell")
+	check(not state.place_prop(1, Vector3i(4, 0, 3), 0, map), "only one prop each")
+	check(not state.place_prop(2, Vector3i(3, 0, 3), 0, map), "cell already taken")
+	map.free()
+
+
+func test_snapshot_round_trip() -> void:
+	var state := _to_fight(3)
+	var copy := MatchState.new()
+	copy.from_dict(bytes_to_var(var_to_bytes(state.to_dict())))
+	check_equal(copy.to_dict(), state.to_dict())

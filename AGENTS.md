@@ -1,0 +1,52 @@
+# Working on Party Shooter
+
+Several people and their AI agents work on this at once. These rules keep them out of each other's way.
+
+## Setup
+
+- Engine: **Godot 4.8 stable, standard build**. Never open the project in another version: it rewrites files.
+- Language: GDScript with static types. Tabs, `snake_case` files, `PascalCase` classes.
+- After a fresh clone, or after adding files: `godot --headless --path . --import`
+
+## Before every pull request
+
+```
+godot --headless --path . res://tests/run_tests.tscn
+python tools/smoke_test.py <path-to-godot>
+```
+
+The smoke test plays a real four-player match with bots. If you touched movement, damage or syncing, also run it several times with `--lag 60 --loss 2`, because sync bugs are intermittent.
+
+To see the game, run one copy with a window and `-- --host --bot --autostart=2 --shots=<folder>`, and a second with `--headless` and `-- --join=127.0.0.1 --bot`. The first saves a picture of each phase. More options are in `docs/ARCHITECTURE.md`.
+
+## How we share work
+
+1. One GitHub issue per task. Assign yourself before starting; if it's assigned, it's taken.
+2. One branch per task, in your own clone or `git worktree`. Never push to `main`.
+3. Keep pull requests small and about one thing.
+4. A human approves any change to `core/`, `project.godot` or `addons/`.
+5. Don't make game-design decisions in code. If `docs/DECISIONS.md` lists it as open, ask.
+
+## Where things go
+
+| To add | Create | Edit anything shared? |
+|---|---|---|
+| Prop | `content/props/<id>/def.tres` and scene | No |
+| Weapon | `content/weapons/<id>/def.tres` and shot scene | No |
+| Map | `content/maps/<id>/def.tres` and scene | No |
+| Game mode | `core/match/objectives/<name>.gd` | `match.gd`, to select it |
+| Balance numbers | `content/match_rules.tres` | Yes, so keep the PR tiny |
+
+Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
+
+**Prop rules:** the origin is the bottom centre of the first cell. A cell is 2 m. Multi-cell props extend toward +X, +Y and +Z. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
+
+## Rules that prevent multiplayer bugs
+
+- The server decides everything. Clients send input and requests, never results.
+- Rules live in `MatchState`, which has no nodes or networking. Add a test with every rule.
+- Hurt players only through `Match.damage()`.
+- Character movement happens only in `Player._rollback_tick()`. Old ticks get replayed, so the result may depend only on synced state, input and the tick number.
+- Don't change a tick that has already been simulated. Schedule server events for `NetworkTime.tick + 1`.
+- Only `core/session.gd` may know which network transport is in use.
+- Don't edit `addons/`. It holds third-party code.

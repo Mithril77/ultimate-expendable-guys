@@ -1,0 +1,13 @@
+class_name PropDef
+extends Resource
+## One placeable prop. Lives at content/props/<id>/def.tres
+
+@export var display_name := ""
+@export var scene: PackedScene
+## Footprint in grid cells before rotation.
+@export var size := Vector3i.ONE
+## Relative chance of being dealt.
+@export var weight := 1.0
+
+## Folder name, filled in by Registry.
+var id := &""

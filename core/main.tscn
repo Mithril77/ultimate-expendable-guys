@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/main.gd" id="main"]
+[ext_resource type="Script" path="res://core/match/match.gd" id="match"]
+[ext_resource type="Script" path="res://core/match/build_controller.gd" id="build"]
+[ext_resource type="Resource" path="res://content/match_rules.tres" id="rules"]
+[ext_resource type="PackedScene" path="res://core/ui/ui.tscn" id="ui"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("main")
+
+[node name="Match" type="Node3D" parent="."]
+script = ExtResource("match")
+rules = ExtResource("rules")
+
+[node name="Map" type="Node3D" parent="Match"]
+
+[node name="Props" type="Node3D" parent="Match"]
+
+[node name="Players" type="Node3D" parent="Match"]
+
+[node name="Shots" type="Node3D" parent="Match"]
+
+[node name="BuildController" type="Node3D" parent="." node_paths=PackedStringArray("game")]
+script = ExtResource("build")
+game = NodePath("../Match")
+
+[node name="Camera" type="Camera3D" parent="BuildController"]
+position = Vector3(0, 20, 14)
+rotation_degrees = Vector3(-55, 0, 0)
+
+[node name="UI" parent="." node_paths=PackedStringArray("game") instance=ExtResource("ui")]
+game = NodePath("../Match")

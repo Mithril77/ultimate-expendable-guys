@@ -1,0 +1,27 @@
+class_name MapRoot
+extends Node3D
+## Root script for map scenes. Needs a child "SpawnPoints" holding Marker3Ds.
+
+## Buildable area in grid cells: min is inclusive, max is exclusive.
+@export var build_min := Vector3i(-6, 0, -6)
+@export var build_max := Vector3i(6, 4, 6)
+## Anyone below this height is eliminated.
+@export var kill_height := -10.0
+
+
+## Relative to the map root, which always sits at the world origin.
+func spawn_transforms() -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	for marker: Node3D in $SpawnPoints.get_children():
+		result.append($SpawnPoints.transform * marker.transform)
+	return result
+
+
+## Cells nobody may build in, so a spawn can never be filled in.
+func protected_cells() -> Array[Vector3i]:
+	var cells: Array[Vector3i] = []
+	for spawn in spawn_transforms():
+		var cell := Grid.world_to_cell(spawn.origin + Vector3.UP * 0.1)
+		cells.append(cell)
+		cells.append(cell + Vector3i.UP)
+	return cells
