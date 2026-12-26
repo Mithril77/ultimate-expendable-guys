@@ -109,7 +109,7 @@ func _choose(slot: StringName, id: StringName) -> void:
 		choice.add_theme_color_override(state, PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE)
 	for swatch in swatches.get_children():
 		swatch.queue_free()
-	if def and slot != &"beard": # That takes the hair's colour.
+	if def:
 		for color in Outfit.colors(def.base):
 			swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
 	stage.model.put_on(slot, id)

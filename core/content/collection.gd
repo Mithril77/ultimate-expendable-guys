@@ -2,7 +2,7 @@ class_name Collection
 extends RefCounted
 ## The cosmetics this player owns, the starters and whatever they have unlocked since, and
 ## the loot chests they have yet to open. Saved on their machine. Every colour is
-## unlocked separately, except a beard's, which always follow the hair.
+## unlocked separately.
 
 const FILE := "user://collection.cfg"
 
@@ -17,7 +17,7 @@ static func owns(id: StringName) -> bool:
 static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if (def.slot != &"beard" or def.id == def.base) and not owns(def.id):
+		if not owns(def.id):
 			found.append(def.id)
 	return found
 

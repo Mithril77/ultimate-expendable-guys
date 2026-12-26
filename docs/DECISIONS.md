@@ -29,7 +29,7 @@
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
-- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows and beard match, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
+- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows match, beard colour, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
 - Players collect cosmetics. They start with bald, the buzz cut, no beard, and every hair and eye colour, and have to unlock the rest from loot chests, one colour at a time. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, common and uncommon so far
 - Narrow floors, in wood and stone, are 2 by 4 m, and the ice floor is 2 by 2 m. They can also lie halfway up a wall. Ice is slippery
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
@@ -77,7 +77,6 @@
 | What loot chests hold | 70% common, 30% uncommon (always common from a Common Loot Chest), then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
 | Still carrying a chest when time runs out | It goes back, like one left lying around |
 | Which cosmetics are uncommon | Kettle Helm, Wolf Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
-| Colours of beards | Unlocking a beard is enough for all of them, as it takes the colour of the hair |
 | Fighting after finishing | Players who have finished can't use items |
 | Other objectives | None yet |
 | Character and map art | One low-poly body for every player, wearing the outfit they chose; the map is a closed 40 m room of Testing Blocks |
