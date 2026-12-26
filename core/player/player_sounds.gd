@@ -38,8 +38,8 @@ func _physics_process(delta: float) -> void:
 	_listen_for_carrying()
 	var walking := _player.form == Player.Form.ALIVE and _player.alive and not _player.is_knocked_out()
 	var sliding := walking and _player.stance == Player.Stance.SLIDE
-	_slide.stream_paused = not sliding
-	if sliding:
+	_slide.stream_paused = not sliding and not (walking and _player.wall_slide != Vector3.ZERO)
+	if not _slide.stream_paused:
 		_slide.volume_db = lerpf(-14.0, 0.0, clampf(speed / Player.SLIDE_START_SPEED, 0.0, 1.0))
 	if not walking:
 		_was_on_floor = true

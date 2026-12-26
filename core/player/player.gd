@@ -32,6 +32,9 @@ const COYOTE_TIME := 0.15 ## A jump still works this long after running off an e
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
 const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
 const WALL_JUMP_PUSH := 7.0 ## Away from the wall. Speed along it is kept.
+const WALL_SLIDE_SPEED := 3.0 ## Falling while pushing into a wall slows down to this,
+const WALL_SLIDE_BRAKE := 60.0 ## this quickly.
+const WALL_SLIDE_FACING := 0.5 ## How directly you must push into the wall, 1 is dead on.
 const WALL_REACH := 0.75 ## From the middle of the body.
 const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
@@ -106,6 +109,7 @@ var look_pitch := 0.0
 var stance := Stance.STAND
 var jump_held := false
 var jump_tick := LONG_AGO ## When jump was last pressed, unless that press has been used.
+var wall_slide := Vector3.ZERO ## Which way the wall being slid down faces, or zero.
 var wall_jumped := false ## Since the feet last touched the ground.
 var ground_tick := LONG_AGO ## When the feet were last on the ground, unless they jumped off it.
 var slide_ready_tick := 0
@@ -318,6 +322,7 @@ func is_settled() -> bool:
 
 
 func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
+	wall_slide = Vector3.ZERO
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
 	if multiplayer.is_server() and spawn_count != _spawn_target and tick >= _spawn_tick:
@@ -464,6 +469,11 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			flat = flat.move_toward(wish * maxf(fastest, flat.length()), AIR_ACCEL * delta)
 		if flat.length() > fastest:
 			flat = flat.limit_length(maxf(fastest, flat.length() - AIR_OVERSPEED_DECEL * delta))
+		if rise < 0.0 and carrying == 0 and not knocked and not wish.is_zero_approx():
+			var away := _wall_beside()
+			if wish.normalized().dot(-away) > WALL_SLIDE_FACING:
+				wall_slide = away
+				rise = maxf(rise, minf(velocity.y + WALL_SLIDE_BRAKE * delta, -WALL_SLIDE_SPEED))
 
 	_fit_shape()
 	_move(flat, rise)
