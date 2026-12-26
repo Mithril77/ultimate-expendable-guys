@@ -42,7 +42,7 @@ var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
 var _carrying: Dictionary[int, int] = {}
 ## Server only: whoever has been told that they have a chest in their arms.
-var _hauling: Dictionary[int, bool] = {}
+var _hauling: Dictionary[int, int] = {}
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
 
@@ -354,16 +354,13 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
-	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests.
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests and bombs.
 	for id: int in state.players:
 		var held := state.held_item(id)
-		var has_chest := held != null and held.is_loot
-		if get_player(id) and has_chest != _hauling.has(id):
-			if has_chest:
-				_hauling[id] = true
-			else:
-				_hauling.erase(id)
-			get_player(id).add_event({carrying = Player.CHEST if has_chest else _carrying.get(id, 0)})
+		var burden := 0 if held == null or not held.in_arms else Player.CHEST if held.is_loot else Player.BOMB
+		if get_player(id) and burden != _hauling.get(id, 0):
+			_hauling[id] = burden
+			get_player(id).add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
 
 
 ## Hurts, pushes and maybe knocks out one player.
