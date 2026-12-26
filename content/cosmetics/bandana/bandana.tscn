@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/bandana/bandana.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="Bandana" instance=ExtResource("model")]
+
+[node name="tail_r" parent="bandana" index="0"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-85, -14)
+side_limits = Vector2(-12, 40)
+drag = 3.5
+wind = 1.7
+
+[node name="tail_r_end" parent="bandana/tail_r" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-35, 14)
+side_limits = Vector2(-15, 15)
+drag = 4.5
+wind = 1.7
+
+[node name="tail_l" parent="bandana" index="1"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-85, -14)
+side_limits = Vector2(-40, 12)
+drag = 4.5
+wind = 2.3
+
+[node name="tail_l_end" parent="bandana/tail_l" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-35, 14)
+side_limits = Vector2(-15, 15)
+drag = 5.5
+wind = 2.3
