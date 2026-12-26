@@ -1,4 +1,4 @@
-"""Builds core/player/model/character_female.glb: the female base body. Nothing in the game uses it yet.
+"""Builds core/player/model/character_female.glb: the female base body.
 
 Run after editing: pip install bpy && python tools/build_character_female.py
 It moves the points of the body in build_character.py, so both share their bones, clip names and most of the mesh.

@@ -138,6 +138,21 @@ border_color = Color(0.42, 0.31, 0.23, 1)
 [sub_resource type="StyleBoxFlat" id="popup_hover"]
 bg_color = Color(0.36, 0.26, 0.2, 1)
 
+[sub_resource type="StyleBoxLine" id="divider"]
+color = Color(0.87, 0.82, 0.72, 0.16)
+thickness = 3
+
+[sub_resource type="StyleBoxFlat" id="scroll"]
+content_margin_left = 6.0
+content_margin_right = 6.0
+bg_color = Color(0.09, 0.067, 0.059, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="scroll_grabber"]
+bg_color = Color(0.42, 0.31, 0.23, 1)
+
+[sub_resource type="StyleBoxFlat" id="scroll_grabber_hover"]
+bg_color = Color(0.6, 0.47, 0.36, 1)
+
 [resource]
 default_font = ExtResource("text")
 default_font_size = 30
@@ -169,6 +184,20 @@ SmallButton/colors/font_disabled_color = Color(0.52, 0.45, 0.35, 1)
 SmallButton/colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
 SmallButton/constants/outline_size = 6
 Label/colors/font_color = Color(0.87, 0.82, 0.72, 1)
+SwitchButton/base_type = &"Button"
+SwitchButton/styles/normal = SubResource("button_pressed")
+SwitchButton/styles/hover = SubResource("button")
+SwitchButton/styles/pressed = SubResource("button_hover")
+SwitchButton/styles/hover_pressed = SubResource("button_hover")
+SwitchButton/colors/font_color = Color(0.73, 0.66, 0.53, 1)
+SwitchButton/colors/font_hover_color = Color(0.87, 0.82, 0.72, 1)
+SwitchButton/colors/font_pressed_color = Color(1, 0.96, 0.86, 1)
+HSeparator/styles/separator = SubResource("divider")
+VScrollBar/styles/scroll = SubResource("scroll")
+VScrollBar/styles/scroll_focus = SubResource("scroll")
+VScrollBar/styles/grabber = SubResource("scroll_grabber")
+VScrollBar/styles/grabber_highlight = SubResource("scroll_grabber_hover")
+VScrollBar/styles/grabber_pressed = SubResource("scroll_grabber_hover")
 LineEdit/styles/normal = SubResource("field")
 LineEdit/styles/focus = SubResource("focus")
 LineEdit/colors/font_color = Color(0.15, 0.11, 0.1, 1)
