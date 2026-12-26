@@ -398,6 +398,9 @@ func test_cloud_turrets_can_be_bridged() -> void:
 		check(not state.can_place(Registry.props[&"floor"], in_air, 0, map), "floor touching nothing: %s" % in_air)
 	check(not state.can_place(Registry.props[&"wall"], Vector3i(0, 4, 2), 0, map), "wall touching nothing")
 	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, 0), 0, map), "spikes on the bridge")
+	# Beside the pier, a ramp has to meet it with its low end.
+	for rot in 4:
+		check_equal(state.can_place(Registry.props[&"ramp"], Vector3i(0, 0, 2), rot, map), rot == 2)
 	map.free()
 
 
@@ -405,9 +408,9 @@ func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	var state := _match_with(7)
 	_start_placing(state)
 	var map := _map()
-	# A wall with a wall on it, and a floor on that; a wall beside them; a wall further off with a box on it.
+	# A wall with a wall on it, a floor on that and another beside it; a wall beside them; a wall further off with a box on it.
 	var spots := [[&"wall", Vector3i(2, 0, 2)], [&"wall", Vector3i(2, 2, 2)], [&"floor", Vector3i(2, 4, 2)],
-		[&"wall", Vector3i(4, 0, 2)], [&"wall", Vector3i(-4, 0, 2)], [&"box", Vector3i(-7, 4, 4)], [&"wall", Vector3i(4, 4, 2)]]
+		[&"wall", Vector3i(4, 0, 2)], [&"wall", Vector3i(-4, 0, 2)], [&"box", Vector3i(-7, 4, 4)], [&"floor", Vector3i(4, 4, 2)]]
 	for i in spots.size():
 		state.players[i + 1].prop = spots[i][0]
 		check(state.place_prop(i + 1, spots[i][1], 0, map), "place %d" % i)

@@ -14,7 +14,6 @@ const FINISH_RADIUS := 2.0
 @export var kill_height := -10.0
 
 var _solid: Array[AABB] = []
-var _bounds: Array[AABB] = []
 var _solids: Array[Dictionary] = []
 
 
@@ -25,14 +24,7 @@ func solid_boxes() -> Array[AABB]:
 	return _solid
 
 
-## A box round each solid part, for working out which props the map holds up.
-func bounds() -> Array[AABB]:
-	if _bounds.is_empty():
-		_bounds = FlatSurfaces.bounds(self)
-	return _bounds
-
-
-## The exact form of each solid part, to keep props out of them.
+## The exact form of each solid part, to keep props out of them and work out which ones they hold up.
 func solids() -> Array[Dictionary]:
 	if _solids.is_empty():
 		_solids = FlatSurfaces.solids(self)

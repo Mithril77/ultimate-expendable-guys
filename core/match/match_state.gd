@@ -172,9 +172,16 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 
 ## True if this would touch the map or another prop. Nothing can hang in mid-air.
 func is_held(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
-	var solid := def.bounds_at(cell, rot)
-	return FlatSurfaces.touch(solid, map.bounds()) or props.any(func(placed: Dictionary) -> bool:
-		return FlatSurfaces.touch(solid, Registry.props[placed.id].bounds_at(placed.cell, placed.rot)))
+	return _touches_map(def, cell, rot, map) or props.any(_touches.bind(def, cell, rot))
+
+
+func _touches_map(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
+	return FlatSurfaces.touch(def.solids(), def.transform_at(cell, rot), map.solids(), Transform3D.IDENTITY)
+
+
+func _touches(placed: Dictionary, def: PropDef, cell: Vector3i, rot: int) -> bool:
+	var other: PropDef = Registry.props[placed.id]
+	return FlatSurfaces.touch(def.solids(), def.transform_at(cell, rot), other.solids(), other.transform_at(placed.cell, placed.rot))
 
 
 ## True if a flat surface lies under everything this prop covers.
@@ -207,13 +214,13 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 
 ## Notes what a new prop touches, so nothing has to be measured when one breaks.
 func _join_up(placed: Dictionary, map: MapRoot) -> void:
-	var solid: Array[AABB] = Registry.props[placed.id].bounds_at(placed.cell, placed.rot)
+	var def: PropDef = Registry.props[placed.id]
 	_joined[placed.uid] = []
 	for other: Dictionary in props:
-		if other.uid != placed.uid and FlatSurfaces.touch(solid, Registry.props[other.id].bounds_at(other.cell, other.rot)):
+		if other.uid != placed.uid and _touches(other, def, placed.cell, placed.rot):
 			_joined[placed.uid].append(other.uid)
 			_joined[other.uid].append(placed.uid)
-	if FlatSurfaces.touch(solid, map.bounds()):
+	if _touches_map(def, placed.cell, placed.rot, map):
 		_anchors[placed.uid] = true
 
 
