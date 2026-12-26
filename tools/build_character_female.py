@@ -459,15 +459,19 @@ def lace(result, p, n, soft, cloth):
         near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
     outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
 
-    # The bra: scalloped cups, higher towards the arms, on a band with a fringe under it.
-    cups_top = 1.288 + .30 * np.maximum(side - .030, 0) + scallop
+    # The bra: low in the middle, its bound edge slants up and out to the shoulder straps. The band has a fringe under it.
+    cups_top = 1.256 + .74 * np.maximum(side - .010, 0)
     cup = cloth & (z < cups_top)
-    band = ~cloth & ahead & (z > 1.172 - scallop) & (z < np.interp(side, (0, .030, .095, .116), (1.236, 1.222, 1.250, 1.262))) & (side < .112 + np.maximum(1.250 - z, 0) * .3) & outside
+    band = ~cloth & ahead & (z > 1.172 - scallop) & (z < np.interp(side, (0, .030, .085, .100, .116), (1.262, 1.222, 1.250, 1.312, 1.300))) & (side < .112 + np.maximum(1.250 - z, 0) * .3) & outside
     band |= ~ahead & (z > 1.186) & (z < 1.214) & (side < .125) & outside
-    trim = (cup & (near < .0055) & (z < 1.250)) | (band & ahead & line(z, 1.180)) | (band & ~ahead & ((z < 1.193) | (z > 1.207)))
-    trim |= (np.abs(side - .0725) < .0055) & (z > np.where(ahead, 1.300, 1.207)) & (z < 1.43)
-    trim |= ahead & (z < 1.404) & ribbon((0, 1.398), (.066, 1.318))
-    trim |= (side < .060) & line(z, 1.415 - .22 * forward, 1.1) & (forward > -.11) & (forward < .045)
+    trim = (cup & (z > cups_top - pixel * 1.25)) | (ahead & (side < .115) & (near < np.where(cloth, .0050, .0085)) & (z > 1.180) & (z < 1.256)) | (band & ahead & line(z, 1.180)) | (band & ~ahead & ((z < 1.193) | (z > 1.207)))
+    outer = np.where(ahead, np.interp(z, (1.310, 1.390), (.101, .090)), np.interp(z, (1.207, 1.390), (.080, .090)))
+    trim |= (np.abs(side - outer) < .0055) & (z > np.where(ahead, 1.306, 1.207)) & (z < 1.43)
+    # From the choker, over the slanted edge and down the outside of each cup.
+    harness = ahead & (z < 1.416) & (ribbon((0, 1.396), (0, 1.420), .0065) | ribbon((0, 1.400), (.056, 1.302), .0056) | ribbon((.056, 1.302), (.086, 1.226), .0046))
+    shadow = cup & ~harness & ribbon((.058, 1.300), (.086, 1.226), .0110)
+    trim |= harness
+    trim |= (side < .060) & np.isin(row, (181, 182, 183)) & (forward > -.11) & (forward < .045)
 
     # The garter belt: high on the waist, arched over the stomach, with a point where each garter hangs.
     top = 1.030 + scallop
@@ -502,15 +506,12 @@ def lace(result, p, n, soft, cloth):
     thread = np.array([[".+#".index(c) for c in r] for r in THREADS.split()])[row % 8, column % 10]
     lined = cup | briefs
     worn = lined | band | belt
-    edge = (cup & (z > cups_top - pixel)) | (belt & (z > top - pixel)) | (band & ahead & (z < 1.172 - scallop + pixel))
-    cover = np.where(edge, .95, np.where(lined[:, None], (.64, .78, .95), (.16, .52, .92))[np.arange(len(p)), thread])
+    edge = (belt & (z > top - pixel)) | (band & ahead & (z < 1.172 - scallop + pixel))
+    cover = np.where(edge, .95, np.where(lined[:, None], (.54, .66, .80), (.16, .52, .92))[np.arange(len(p)), thread])
     ribbons, threads = garment_pick(LACE, 3 + .8 * soft[:, 2]), garment_pick(LACE, 2.6 + .8 * soft[:, 2])
     result = np.where(worn[:, None], np.round(result * (1 - cover[:, None]) + threads * cover[:, None]).astype(int), result)
     result = np.where(trim[:, None], ribbons, result)
-    # Gold rings where ribbons meet.
-    rings = ahead & (((side < pixel) & line(z, 1.398, .8)) | (np.hypot(side - .066, z - 1.318) < .0062))
-    rings |= legs & (np.abs(side - .082) < .0050) & (line(z, .946, .6) | line(z, .772, .6))
-    return np.where(rings[:, None], garment_pick(["c79a3e"], np.zeros(len(p))), result)
+    return np.where((shadow & ~trim)[:, None], np.round(result * .86).astype(int), result)
 
 
 GARMENT = underwear
