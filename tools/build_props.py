@@ -59,21 +59,16 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
     world = origin + (px[..., None] * u + py[..., None] * v) / DENSITY
     tone = np.full((h, w), .56 + board.tone)
 
-    # Grain: long streaks down each column, plus broader stains.
-    for x in range(w):
-        y = -rng.integers(0, 20)
-        while y < h:
-            run = rng.integers(2, 5) if sawn else rng.integers(7, 34)
-            tone[max(y, 0):max(y + run, 0), x] += rng.normal(0, .055)
-            y += run
-    stains = rng.normal(0, .05, (h // 7 + 1, w // 4 + 1))
-    tone += np.kron(stains, np.ones((7, 4)))[:h, :w]
+    # Grain: flat colour with a few long streaks, one palette step lighter or darker.
+    for _ in range(max(1, w // 4)):
+        x, y = rng.integers(0, w), rng.integers(-10, h)
+        tone[max(y, 0):y + rng.integers(14, 60), x] += rng.choice([-.12, -.12, .12])
     if sawn:
         tone += .08
 
     # Splits running in from the ends.
     if not sawn and w > 10 + 2 * PAD:
-        for _ in range(rng.integers(1, 4)):
+        for _ in range(rng.integers(0, 3)):
             x, length = rng.integers(PAD + 2, w - PAD - 2), rng.integers(6, 30)
             rows = range(PAD, PAD + length) if rng.random() < .5 else range(h - PAD - length, h - PAD)
             for y in rows:
@@ -81,7 +76,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
                     tone[y, x] -= .27
                 if rng.random() < .12:
                     x = int(np.clip(x + rng.choice([-1, 1]), 1, w - 2))
-        if rng.random() < .5 and h > 40:  # A knot.
+        if rng.random() < .3 and h > 40:  # A knot.
             x, y = rng.integers(PAD + 3, w - PAD - 3), rng.integers(12, h - 12)
             d = np.hypot(px + PAD - x, (py + PAD - y) * .7)
             tone[d < 3.2] += .07
@@ -96,7 +91,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
         out /= np.linalg.norm(out)
         out *= np.sign((a - centre) @ out)
         near = (a - world) @ out * DENSITY < 1.0
-        chipped = rng.random((h, w)) < .8
+        chipped = rng.random((h, w)) < .94
         tone[near & chipped] += .13 if out[1] > .5 or out[0] < -.5 else -.26
 
     # Shadow under and beside whatever sits on top of this face.
@@ -106,7 +101,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
                 tone[other.contains(world + normal * .012 + [-drop * .5, drop, 0])] -= dark
 
     # Mud splashed up from the ground, with a ragged top.
-    height = np.kron(rng.uniform(.15, .75, w // 2 + 1), np.ones(2))[:w]
+    height = np.kron(rng.uniform(.25, .6, w // 3 + 1), np.ones(3))[:w]
     tone -= np.clip(height - world[..., 1], 0, .5) * .5
 
     ramp = np.array([rgb(c) for c in WOOD])
