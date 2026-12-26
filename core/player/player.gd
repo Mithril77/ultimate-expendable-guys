@@ -34,12 +34,15 @@ const SLIDE_STEER := 2.5
 const SLIDE_COOLDOWN := 0.6
 
 const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet.
-const MANTLE_MAX_HEIGHT := 2.2
-const MANTLE_REACH := 0.95
+const MANTLE_MAX_HEIGHT := 2.4
+const MANTLE_REACH := 1.25
+const MANTLE_LOOKS: Array[float] = [0.15, 0.7, 1.2, 1.7, 2.2] ## Heights above the feet to look for a wall at.
+const MANTLE_SIDES: Array[float] = [0.0, -0.3, 0.3] ## And how far to the side.
+const MANTLE_FLAT_TOP := 0.95 ## Tops found from above have to be this level, so jumping up a ramp isn't a climb.
 const MANTLE_INSET := 0.4
 const MANTLE_THIN_INSET := 0.1
 const MANTLE_MIN_FLATNESS := 0.53 ## Cosine of the steepest top, 58 degrees.
-const MANTLE_FACING := 0.6 ## How directly you must face the ledge, 1 is dead on.
+const MANTLE_FACING := 0.4 ## How directly you must face the ledge, 1 is dead on.
 const MANTLE_TIME := 0.25
 const MANTLE_RISE := 0.6 ## Share of the time spent going up, before going forward.
 const MANTLE_EXIT_SPEED := 3.8
@@ -429,23 +432,29 @@ func _try_mantle(wish: Vector3, tick: int) -> bool:
 	var forward := Basis(Vector3.UP, input.yaw) * Vector3.FORWARD
 	if wish.is_zero_approx() or wish.normalized().dot(forward) < 0.3:
 		return false
-	var feet := global_position
-	var shin := feet + Vector3.UP * MANTLE_MIN_HEIGHT * 0.5
-	var wall := _ray(shin, shin + forward * MANTLE_REACH)
-	if wall.is_empty() or absf(wall.normal.y) > 0.3 or forward.dot(-wall.normal) < MANTLE_FACING:
-		return false
-	# The second, shallower try finds the top of a thin wall.
-	for inset: float in [MANTLE_INSET, MANTLE_THIN_INSET]:
-		if _try_ledge(wall.position + forward * inset, tick):
+	var right := forward.cross(Vector3.UP)
+	for height in MANTLE_LOOKS:
+		for side in MANTLE_SIDES:
+			var from := global_position + Vector3.UP * height + right * side
+			var wall := _ray(from, from + forward * MANTLE_REACH)
+			if wall.is_empty() or absf(wall.normal.y) > 0.3 or forward.dot(-wall.normal) < MANTLE_FACING:
+				continue
+			# The second, shallower try finds the top of a thin wall.
+			for inset: float in [MANTLE_INSET, MANTLE_THIN_INSET]:
+				if _try_ledge(wall.position + forward * inset, tick):
+					return true
+	# The edge of a floor is too thin for those, so look down on it from above.
+	for ahead: float in [0.55, 0.9, MANTLE_REACH]:
+		if _try_ledge(global_position + forward * ahead, tick, MANTLE_FLAT_TOP):
 			return true
 	return false
 
 
-func _try_ledge(above: Vector3, tick: int) -> bool:
+func _try_ledge(above: Vector3, tick: int, min_flatness := MANTLE_MIN_FLATNESS) -> bool:
 	var feet := global_position
 	above.y = feet.y + MANTLE_MAX_HEIGHT
 	var ledge := _ray(above, above + Vector3.DOWN * (MANTLE_MAX_HEIGHT - MANTLE_MIN_HEIGHT))
-	if ledge.is_empty() or ledge.normal.y < MANTLE_MIN_FLATNESS:
+	if ledge.is_empty() or ledge.normal.y < min_flatness:
 		return false
 	# On a slope the round bottom of the body rests a little above the point it stands on.
 	var target: Vector3 = ledge.position + Vector3.UP * (0.02 + 0.4 * (1.0 / ledge.normal.y - 1.0))
