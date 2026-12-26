@@ -13,171 +13,264 @@ from mathutils import Color, Matrix, Quaternion, Vector
 OUT = Path(__file__).resolve().parent.parent / "core/player/model/character.glb"
 FPS = 60
 
-# --- Mesh: built for the right half, then mirrored ---------------------------------
-verts, weights, faces = [], [], []
+# --- Mesh: the right half, then mirrored --------------------------------------------
+# Every point and polygon is placed by hand, following the edges of the reference sculpt in
+# straightened front and side views. x is to the right, y forward, z up, in metres. The rest
+# pose is the sculpt's own stance: arms out and bent, feet apart.
+points, verts, weights, faces = {}, [], [], []
 SKIN, BOXERS = (.84, .62, .50), (.36, .21, .12)  # sRGB
 boxer_faces = set()
 
 
-def add(point, weight):
-    verts.append(Vector(point))
+def add(name, position, weight):
+    points[name] = len(verts)
+    verts.append(Vector(position))
     weights.append(weight)
-    return len(verts) - 1
 
 
-def bridge(a, b, closed=True):
-    count = len(a) if closed else len(a) - 1
-    for i in range(count):
-        j = (i + 1) % len(a)
-        faces.append((a[i], a[j], b[j], b[i]))
+def ring(prefix, weight, *positions):
+    """Adds prefix0, prefix1, ... A position may carry its own weight as a fourth item."""
+    for i, position in enumerate(positions):
+        add(f"{prefix}{i}", position[:3], position[3] if len(position) > 3 else weight)
 
 
-def torso_ring(z, w, front, back, weight):
-    """Front centre, round the right side, to back centre."""
-    points = [(0, front), (w * .62, front * .9), (w, front * .35), (w, -back * .35), (w * .62, -back * .9), (0, -back)]
-    return [add((px, py, z), weight) for px, py in points]
+def face(names, boxers=False):
+    if boxers:
+        boxer_faces.add(len(faces))
+    faces.append(tuple(points[n] for n in names.split()))
 
 
-def outline(weight, *points):
-    """The same six points placed one by one, as (x, y, z)."""
-    return [add(point, weight) for point in points]
+def between(prefix, low, high, z, weight):
+    """A ring lying on the straight lines between two others, so it adds no crease."""
+    for a, b in zip(low.split(), high.split()):
+        i = a[-1]
+        a, b = verts[points[a]], verts[points[b]]
+        add(f"{prefix}{i}", a.lerp(b, (z - a.z) / (b.z - a.z)), weight)
 
 
 HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
-# Traced from straightened front and side views of the reference sculpt.
-torso = [
-    outline(HIPS, (0, .090, .838), (.100, .119, .850), (.200, .050, .866), (.200, -.055, .862), (.112, -.112, .836), (0, -.092, .838)),
-    outline(HIPS, (0, .130, .902), (.110, .124, .926), (.187, .050, .914), (.187, -.060, .905), (.112, -.128, .892), (0, -.106, .892)),
-    outline({"hips": .85, "spine": .15}, (0, .134, .952), (.114, .127, .954), (.170, .050, .954), (.170, -.058, .952), (.106, -.120, .952), (0, -.104, .952)),
-    outline({"hips": .45, "spine": .55}, (0, .136, 1.022), (.112, .130, 1.022), (.152, .050, 1.024), (.152, -.048, 1.024), (.092, -.084, 1.024), (0, -.076, 1.024)),
-    outline(SPINE, (0, .134, 1.130), (.108, .130, 1.130), (.143, .050, 1.134), (.143, -.046, 1.134), (.090, -.082, 1.130), (0, -.074, 1.130)),
-    outline({"spine": .4, "chest": .6}, (0, .146, 1.236), (.104, .144, 1.220), (.178, .058, 1.244), (.178, -.066, 1.240), (.108, -.112, 1.230), (0, -.102, 1.230)),
-    # Pectorals: one flat raised plate, straight across its lower edge, with an
-    # angled underside running down to the ribs.
-    outline(CHEST, (0, .148, 1.290), (.115, .147, 1.276), (.190, .062, 1.302), (.190, -.084, 1.296), (.118, -.128, 1.300), (0, -.116, 1.300)),
-    outline(CHEST, (0, .167, 1.335), (.125, .167, 1.335), (.190, .070, 1.394), (.190, -.090, 1.388), (.120, -.134, 1.360), (0, -.122, 1.360)),
-    outline(CHEST, (0, .084, 1.466), (.136, .076, 1.476), (.176, .030, 1.502), (.176, -.064, 1.498), (.110, -.116, 1.462), (0, -.106, 1.462)),
-    outline({"chest": .6, "head": .4}, (0, .060, 1.480), (.044, .056, 1.488), (.074, .020, 1.524), (.074, -.034, 1.524), (.046, -.070, 1.508), (0, -.074, 1.506)),
-    torso_ring(1.552, .070, .062, .068, HEAD),
-    torso_ring(1.556, .060, .108, .062, HEAD),
-    torso_ring(1.606, .080, .114, .090, HEAD),
-    torso_ring(1.700, .088, .108, .110, HEAD),
-    torso_ring(1.765, .076, .088, .098, HEAD),
-    torso_ring(1.800, .042, .046, .058, HEAD),
-]
-for i, (low, high) in enumerate(zip(torso, torso[1:])):
-    for k in range(5):
-        if k == 2 and i in (6, 7):
-            continue  # The arm grows out of this hole.
-        if i < 2:
-            boxer_faces.add(len(faces))
-        if i == 0 and k == 0:  # The V of the groin.
-            faces.append((low[0], low[1], high[1]))
-            boxer_faces.add(len(faces))
-            faces.append((low[0], high[1], high[0]))
-            continue
-        faces.append((low[k], low[k + 1], high[k + 1], high[k]))
-faces.append(tuple(torso[-1]))
-
-# Arm, in an A-pose.
-DROOP = math.radians(55)
-SHOULDER = Vector((.232, -.022, 1.416))
-ALONG = Vector((math.cos(DROOP), 0, -math.sin(DROOP)))
-ACROSS = Vector((math.sin(DROOP), 0, math.cos(DROOP)))
-HEX = [(.62, -.85), (1, 0), (.62, .85), (-.62, .85), (-1, 0), (-.62, -.85)]
-ELBOW, WRIST, FINGERTIP = .262, .512, .717
-
-
-def arm_ring(t, ry, ru, weight, upright=0.0, shape=HEX):
-    """upright: 1 stands the ring up to match the side of the chest, 0 is square to the arm."""
-    across = ACROSS.lerp(Vector((0, 0, 1)), upright).normalized()
-    return [add(SHOULDER + ALONG * t + across * (u * ru) + Vector((0, y * ry, 0)), weight) for y, u in shape]
-
-
-PALM = [(.92, -1), (1, 0), (.92, 1), (-.92, 1), (-1, 0), (-.92, -1)]
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
-arm = [
-    [torso[6][2], torso[7][2], torso[8][2], torso[8][3], torso[7][3], torso[6][3]],
-    arm_ring(.020, .088, .088, {"upper_arm": .45, "chest": .55}, .85),
-    arm_ring(.086, .088, .084, {"upper_arm": .85, "chest": .15}, .4),
-    arm_ring(.142, .073, .064, UPPER),
-    arm_ring(.206, .062, .056, {"upper_arm": .9, "forearm": .1}),
-    arm_ring(.262, .050, .045, {"upper_arm": .5, "forearm": .5}),
-    arm_ring(.300, .057, .053, {"upper_arm": .15, "forearm": .85}),
-    arm_ring(.345, .061, .057, FORE),
-    arm_ring(.430, .047, .043, FORE),
-    arm_ring(.512, .033, .028, {"forearm": .5, "hand": .5}),
-    arm_ring(.547, .045, .024, HAND, shape=PALM),
-    arm_ring(.614, .0515, .0168, HAND, shape=PALM),
-]
-for a, b in zip(arm, arm[1:]):
-    bridge(a, b)
-faces.append(tuple(arm[-1]))
+THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
+SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
+
+# Torso rings run from front centre (0), round the side (3), to back centre (6).
+ring("neck", HEAD, (0, .062, 1.550), (.045, .052, 1.552), (.066, .030, 1.555), (.070, 0, 1.555), (.066, -.035, 1.555), (.040, -.060, 1.555), (0, -.066, 1.555))
+ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.068, .030, 1.497), (.077, .006, 1.522), (.074, -.043, 1.528), (.042, -.070, 1.518), (0, -.075, 1.511))
+ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474))
+ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
+ring("blade", CHEST, (.105, -.122, 1.460), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
+# The chest plate: its lower edge (pec), and the end of the panel under it (rib).
+add("sternum", (0, .134, 1.398), CHEST)
+ring("pec", CHEST, (0, .168, 1.339), (.133, .142, 1.330), (.174, .096, 1.317))
+ring("under", CHEST, (0, .153, 1.290), (.113, .126, 1.274), (.167, .083, 1.285))
+ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236), (.165, -.078, 1.234), (.105, -.114, 1.232), (0, -.102, 1.232))
+ring("waist", SPINE, (0, .138, 1.127), (.091, .108, 1.127), (.136, .048, 1.132), (.148, -.010, 1.136), (.132, -.058, 1.134), (.082, -.080, 1.131), (0, -.072, 1.130))
+ring("navel", {"hips": .45, "spine": .55}, (0, .141, 1.017), (.104, .109, 1.022), (.142, .055, 1.029), (.152, -.002, 1.033), (.137, -.052, 1.034), (.085, -.080, 1.034), (0, -.070, 1.031))
+# Hips: groin is the V, glute the widest part of the seat.
+ring("groin", HIPS, (0, .134, .911), (.117, .110, .940))
+ring("fork", HIPS, (0, .096, .834), (.018, .094, .834), (.043, .116, .868), (0, 0, .826), (0, -.066, .836))
+ring("glute", HIPS, (.172, -.054, .890), (.104, -.126, .892), (0, -.100, .884))
+between("band", "groin0 groin1", "navel0 navel1", .962, {"hips": .85, "spine": .15})
+ring("side", {"hips": .85, "spine": .15}, (.155, .055, .962), (.168, -.004, .962), (.160, -.062, .962), (.096, -.122, .962), (0, -.098, .962))
+
+# Legs. None skips a corner that isn't there. Rings start at the inner front corner: a inner front, b outer front, c outside,
+# d outer back, e inner back, f inside, g between inside and front.
+def leg(prefix, weight, *positions):
+    for letter, position in zip("abcdefg", positions):
+        if position:
+            add(prefix + letter, position[:3], position[3] if len(position) > 3 else weight)
 
 
-def digit(start, forward, spread, bends, lengths, width, depth):
-    """A chain of blocks starting inside the palm. forward points along it, and it bends towards the body."""
-    side = spread.normalized()
-    rings, at, angle = [], start, 0.0
-    for i, bend in enumerate((*bends, bends[-1])):
-        along = Quaternion(side, math.radians(angle + bend / 2)) @ forward
+HIP_JOINT = {"thigh": .6, "hips": .4}
+leg("top", HIP_JOINT, (.048, .122, .820), (.141, .090, .836), (.207, -.008, .852), (.140, -.090, .829), (.050, -.088, .829), (.009, .000, .815), (.018, .074, .820))
+leg("mid", THIGH, (.064, .120, .682), (.158, .064, .691), (.219, -.008, .706), (.160, -.094, .702), (.070, -.092, .696), (.023, -.010, .683), (.032, .074, .683))
+between("hem", "mida midb midc midd mide midf midg", "topa topb topc topd tope topf topg", .775, {"thigh": .9, "hips": .1})
+leg("cap", {"thigh": .8, "shin": .2}, (.114, .083, .556), (.154, .050, .562), (.183, .000, .552), (.186, -.058, .556), (.108, -.062, .552), (.085, -.008, .545), (.094, .044, .541))
+ring("knee", {"thigh": .5, "shin": .5}, (.125, .080, .510), (.163, .056, .512))
+leg("calf", {"thigh": .15, "shin": .85}, (.125, .046, .447), (.163, .025, .449), (.191, -.006, .476), (.197, -.070, .496), (.116, -.072, .490), (.088, -.012, .474), (.107, .058, .461))
+leg("shin", SHIN, None, (.171, .000, .358), (.234, -.078, .374), (.196, -.138, .370), (.108, -.136, .366), (.067, -.066, .356), (.104, .038, .354))
+add("bend", (.108, -.058, .250), SHIN)  # Curves the inside of the calf without adding an edge.
+leg("low", {"shin": .8, "foot": .2}, None, (.180, -.026, .153), (.209, -.066, .151), (.190, -.098, .150), (.146, -.098, .150), (.128, -.048, .152), (.150, .006, .153))
+leg("cuff", {"shin": .3, "foot": .7}, None, (.184, .006, .110), (.216, -.064, .068), (.205, -.102, .100), (.146, -.102, .098), (.126, -.050, .082), (.154, .017, .108))
+# Feet: an instep row, a toe row, then the sole.
+ring("step", FOOT, (.158, .112, .062), (.190, .114, .066), (.242, .092, .052))
+ring("toe", FOOT, (.142, .192, .032), (.176, .202, .034), (.250, .176, .031))
+ring("edge", FOOT, (.231, -.030, .026), (.211, -.118, .029), (.140, -.118, .029), (.121, -.050, .030))
+ring("sole", FOOT, (.143, .196, 0), (.177, .206, 0), (.253, .180, 0), (.233, -.030, 0), (.208, -.112, 0), (.143, -.112, 0), (.123, -.050, 0))
+
+# Arms. Rings start at the inner front corner: p inner front, q outer front, r outside,
+# s outer back, t inner back, v inside. arm0-2 are the deltoid.
+def arm(prefix, weight, *positions):
+    for letter, position in zip("pqrstv", positions):
+        if position:
+            add(prefix + letter, position[:3], position[3] if len(position) > 3 else weight)
+
+
+add("arm0q", (.234, .037, 1.453), {"chest": .6, "upper_arm": .4})
+add("arm0r", (.254, -.018, 1.476), {"chest": .6, "upper_arm": .4})
+add("arm0s", (.243, -.073, 1.474), {"chest": .6, "upper_arm": .4})
+add("arm0t", (.206, -.098, 1.468), {"chest": .8, "upper_arm": .2})
+add("arm1p", (.195, .073, 1.396), {"chest": .75, "upper_arm": .25})  # The point where chest and shoulder meet.
+arm("arm1", {"upper_arm": .85, "chest": .15}, None, (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388, {"chest": .75, "upper_arm": .25}))
+arm("arm2", UPPER, (.200, .056, 1.339, SOCKET), (.268, .035, 1.317), (.309, -.020, 1.329), (.291, -.073, 1.341), (.216, -.090, 1.337, SOCKET), (.196, -.012, 1.298, SOCKET))
+arm("arm3", UPPER, (.252, .044, 1.233), (.300, .028, 1.252), (.338, -.020, 1.272), (.324, -.077, 1.270), (.270, -.098, 1.262), (.227, -.034, 1.214))
+arm("arm4", {"upper_arm": .5, "forearm": .5}, (.299, .021, 1.143), (.333, .016, 1.153), (.359, -.020, 1.188), (.351, -.073, 1.175), (.305, -.083, 1.158), (.270, -.030, 1.150))
+arm("arm5", FORE, (.315, .049, 1.074), (.358, .037, 1.098), (.415, -.004, 1.113), (.401, -.062, 1.098), (.336, -.074, 1.086), (.292, -.006, 1.062))
+arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943), (.456, .056, .945), (.453, .022, .927), (.411, .017, .916), (.392, .040, .926))
+arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
+
+# Head.
+def head_ring(prefix, z, w, front, back):
+    ring(prefix, HEAD, (0, front, z), (w * .62, front * .9, z), (w, front * .35, z), (w, -back * .35, z), (w * .62, -back * .9, z), (0, -back, z))
+
+
+head_ring("jaw", 1.556, .060, .108, .062)
+head_ring("cheek", 1.606, .080, .114, .090)
+head_ring("brow", 1.700, .088, .108, .110)
+head_ring("dome", 1.765, .076, .088, .098)
+head_ring("crown", 1.800, .042, .046, .058)
+
+for low, high in zip(("jaw", "cheek", "brow", "dome"), ("cheek", "brow", "dome", "crown")):
+    for i in range(5):
+        face(f"{low}{i} {low}{i + 1} {high}{i + 1} {high}{i}")
+for line in """
+crown0 crown1 crown2 crown3 crown4 crown5
+neck0 neck1 jaw1 jaw0
+neck1 neck2 jaw2 jaw1
+neck2 neck3 neck4 jaw3 jaw2
+neck4 neck5 jaw4 jaw3
+neck5 neck6 jaw5 jaw4
+base0 base1 neck1
+base0 neck1 neck0
+base1 base2 neck2 neck1
+base2 base3 neck3 neck2
+base3 base4 neck4 neck3
+base4 base5 neck5 neck4
+base5 base6 neck6 neck5
+clav0 clav1 base0
+clav1 clav2 base2 base1 base0
+clav2 trap0 base3 base2
+trap0 trap1 base4 base3
+trap1 arm0t blade0 base5 base4
+blade0 blade1 base6 base5
+clav0 sternum pec0 pec1 arm1p clav2 clav1
+pec1 pec2 arm2p arm1p
+pec0 under0 under1 pec1
+pec1 under1 under2 pec2
+pec2 under2 arm2v arm2p
+under0 rib0 rib1 under1
+under1 rib1 rib2 under2
+under2 rib2 rib3 arm2v
+arm2v rib3 rib4 arm2t
+arm2t rib4 rib5 blade2 arm1t
+arm1t blade2 blade0 arm0t
+blade0 blade2 blade3 blade1
+blade2 rib5 rib6 blade3
+clav2 arm0q arm0r trap0
+clav2 arm1p arm0q
+trap0 arm0r arm0s trap1
+trap1 arm0s arm0t
+arm1p arm1q arm0q
+arm1p arm2q arm1q
+arm1p arm2p arm2q
+arm0q arm1q arm1r arm0r
+arm0r arm1r arm1s arm0s
+arm0s arm1s arm1t arm0t
+arm1q arm2q arm2r arm1r
+arm1r arm2r arm2s arm1s
+arm1s arm2s arm2t arm1t
+palmp palmq palmr palms palmt palmv
+navel0 band0 band1 navel1
+navel1 band1 side0 navel2
+navel2 side0 side1 navel3
+navel3 side1 side2 navel4
+navel4 side2 side3 navel5
+navel5 side3 side4 navel6
+capa knee0 calfa calfg capg
+capb capc calfc calfb knee1
+capa capb knee1 knee0
+knee0 knee1 calfb calfa
+capc capd calfd calfc
+capd cape calfe calfd
+cape capf calff calfe
+capf capg calfg calff
+calfg calfa calfb shinb shing
+calfb calfc shinc shinb
+calfc calfd shind shinc
+calfd calfe shine shind
+calfe calff shinf shine
+calff calfg shing shinf
+cuffg cuffb step1 step0
+cuffb cuffc step2 step1
+step0 step1 toe1 toe0
+step1 step2 toe2 toe1
+cuffc edge0 toe2 step2
+cuffc cuffd edge1 edge0
+cuffd cuffe edge2 edge1
+cuffe cufff edge3 edge2
+cufff cuffg step0 toe0 edge3
+toe0 toe1 sole1 sole0
+toe1 toe2 sole2 sole1
+toe2 edge0 sole3 sole2
+edge0 edge1 sole4 sole3
+edge1 edge2 sole5 sole4
+edge2 edge3 sole6 sole5
+edge3 toe0 sole0 sole6
+sole0 sole1 sole2 sole3 sole4 sole5 sole6
+""".strip().splitlines():
+    face(line)
+for line in """
+band0 groin0 groin1 band1
+groin0 fork0 fork1 fork2 groin1
+groin1 fork2 topa topb
+band1 groin1 topb topc side1 side0
+fork2 fork1 topg topa
+fork0 fork3 topf topg fork1
+fork3 fork4 tope topf
+side1 topc topd glute0 side2
+side2 glute0 glute1 side3
+side3 glute1 glute2 side4
+glute0 topd glute1
+glute1 topd tope
+glute1 tope fork4 glute2
+""".strip().splitlines():
+    face(line, boxers=True)
+for i in range(6):
+    face(f"rib{i} waist{i} waist{i + 1} rib{i + 1}")
+    face(f"waist{i} navel{i} navel{i + 1} waist{i + 1}")
+for a, b in zip("abcdefg", "bcdefga"):
+    face(f"top{a} hem{a} hem{b} top{b}", boxers=True)
+    face(f"hem{a} mid{a} mid{b} hem{b}")
+    face(f"mid{a} cap{a} cap{b} mid{b}")
+for a, b in zip("bcdefg", "cdefgb"):
+    before, after = (" bend" if a == "f" else ""), (" bend" if b == "f" else "")
+    face(f"shin{a}{before} low{a} low{b}{after} shin{b}")
+    face(f"low{a} cuff{a} cuff{b} low{b}")
+for high, low in (("arm2", "arm3"), ("arm3", "arm4"), ("arm4", "arm5"), ("arm5", "arm6"), ("arm6", "palm")):
+    for a, b in zip("pqrstv", "qrstvp"):
+        face(f"{high}{a} {low}{a} {low}{b} {high}{b}")
+
+
+def digit(name, side, widths, depths, *path):
+    """A finger: blocks along a path that starts inside the palm. side runs across it."""
+    side = Vector(side).normalized()
+    path = [Vector(p) for p in path]
+    for i, at in enumerate(path):
+        along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
         out = side.cross(along).normalized()
-        size = 1 - .09 * i
-        rings.append([add(at + side * (a * width * size) + out * (b * depth * size), HAND)
-                      for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
-        if i < len(lengths):
-            angle += bend
-            at = at + Quaternion(side, math.radians(angle)) @ forward * lengths[i]
-    for a, b in zip(rings, rings[1:]):
-        bridge(a, b)
-    faces.append(tuple(rings[0]))
-    faces.append(tuple(rings[-1]))
+        ring(f"{name}{i}_", HAND, *[at + side * (a * widths[i]) + out * (b * depths[i]) for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+    for i in range(len(path) - 1):
+        for k in range(4):
+            face(f"{name}{i}_{k} {name}{i + 1}_{k} {name}{i + 1}_{(k + 1) % 4} {name}{i}_{(k + 1) % 4}")
+    for i in (0, len(path) - 1):
+        face(" ".join(f"{name}{i}_{k}" for k in range(4)))
 
 
-FRONT = Vector((0, 1, 0))
-for y, length, curl in ((.0375, .95, 1), (.0125, 1.05, 1.1), (-.0125, 1, 1.25), (-.0375, .82, 1.45)):
-    digit(SHOULDER + ALONG * .608 + FRONT * y, ALONG, FRONT, [9 * curl, 24 * curl, 30 * curl],
-          [.052 * length, .042 * length, .034 * length], .0124, .0165)
-thumb = (ALONG * .84 + FRONT * .30 - ACROSS * .45).normalized()
-digit(SHOULDER + ALONG * .538 + FRONT * .024 - ACROSS * .006, thumb, (FRONT - thumb * FRONT.dot(thumb)), [0, 10, 14],
-      [.046, .040, .034], .0165, .0175)
-
-# Leg.
-HEPT = [(-.6, .8), (.25, 1), (.95, .45), (.95, -.45), (.25, -1), (-.6, -.8), (-1, 0)]
-LEG_X, KNEE, ANKLE = .103, .495, .105
-
-
-def leg_ring(z, rx, ry, weight, y=0.0, x=0.0, cap=0.0):
-    """cap pushes the front out, for the kneecap."""
-    return [add((LEG_X + px * rx + x, py * ry + y + (cap if i < 2 else 0), z), weight) for i, (px, py) in enumerate(HEPT)]
-
-
-def foot_ring(z, w, toe, heel):
-    points = [(-w * .75, toe * .93), (w * .35, toe), (w, toe * .62), (w * .85, -heel * .7), (w * .3, -heel), (-w * .6, -heel), (-w, toe * .3)]
-    return [add((LEG_X + .008 + px, py, z), {"foot": 1}) for px, py in points]
-
-
-THIGH, SHIN = {"thigh": 1}, {"shin": 1}
-crotch = add((0, 0, .826), HIPS)
-leg = [
-    torso[0] + [crotch],
-    leg_ring(.765, .100, .108, {"thigh": .8, "hips": .2}, .010),
-    leg_ring(.690, .101, .106, THIGH, .010, .004),
-    leg_ring(.548, .058, .071, {"thigh": .85, "shin": .15}, .010),
-    leg_ring(.500, .055, .064, {"thigh": .5, "shin": .5}, .000, cap=.014),
-    leg_ring(.446, .067, .073, {"thigh": .15, "shin": .85}, -.026),
-    leg_ring(.370, .084, .088, SHIN, -.044, .003),
-    leg_ring(.250, .057, .064, SHIN, -.044),
-    leg_ring(.150, .042, .051, {"shin": .7, "foot": .3}, -.044),
-    foot_ring(.104, .046, .022, .104),
-    foot_ring(.038, .056, .212, .116),
-    foot_ring(0, .060, .216, .112),
-]
-for i, (a, b) in enumerate(zip(leg, leg[1:])):
-    if i < 1:
-        boxer_faces.update(range(len(faces), len(faces) + len(a)))
-    bridge(a, b)
-faces.append(tuple(leg[-1]))
+for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762, .726), ("ring", .0710, .765, .737), ("little", .0465, .774, .752)):
+    digit(name, (0, 1, 0), (.0122, .0118, .0095), (.0165, .0150, .0110),
+          (.471, y, .832), (.463, y - .002, bend), (.434, y - .005, tip))
+digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
+      (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
 BONES = {
@@ -186,15 +279,15 @@ BONES = {
     "chest": ("spine", (0, 0, 1.21), (0, 0, 1.50)),
     "head": ("chest", (0, 0, 1.50), (0, 0, 1.80)),
 }
+SHOULDER, ELBOW, WRIST, KNUCKLES = (.236, -.022, 1.408), (.316, -.030, 1.166), (.425, .049, .933), (.471, .083, .826)
+HIP, KNEE, ANKLE, TOES = (.110, .004, .860), (.141, .004, .505), (.172, -.050, .110), (.190, .130, .030)
 for side, s in (("r", 1), ("l", -1)):
     flip = Matrix.Diagonal((s, 1, 1))
-    joints = [flip @ (SHOULDER + ALONG * t) for t in (0, ELBOW, WRIST, FINGERTIP)]
-    BONES["upper_arm_" + side] = ("chest", joints[0], joints[1])
-    BONES["forearm_" + side] = ("upper_arm_" + side, joints[1], joints[2])
-    BONES["hand_" + side] = ("forearm_" + side, joints[2], joints[3])
-    BONES["thigh_" + side] = ("hips", (s * LEG_X, .008, .85), (s * LEG_X, .004, KNEE))
-    BONES["shin_" + side] = ("thigh_" + side, (s * LEG_X, .004, KNEE), (s * LEG_X, -.044, ANKLE))
-    BONES["foot_" + side] = ("shin_" + side, (s * LEG_X, -.044, ANKLE), (s * LEG_X, .13, .03))
+    for parent, names, joints in (("chest", ("upper_arm", "forearm", "hand"), (SHOULDER, ELBOW, WRIST, KNUCKLES)),
+                                  ("hips", ("thigh", "shin", "foot"), (HIP, KNEE, ANKLE, TOES))):
+        for name, head, tail in zip(names, joints, joints[1:]):
+            BONES[f"{name}_{side}"] = (parent, flip @ Vector(head), flip @ Vector(tail))
+            parent = f"{name}_{side}"
 
 
 def build():
@@ -214,7 +307,7 @@ def build():
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # Mirror, sharing the vertices on the centre line.
-    points, mirrored = list(verts), []
+    corners, mirrored = list(verts), []
     limbs = {"upper_arm", "forearm", "hand", "thigh", "shin", "foot"}
     named = lambda w, side: {(n + side if n in limbs else n): v for n, v in w.items()}
     groups = [named(w, "_r") for w in weights]
@@ -222,13 +315,13 @@ def build():
         if abs(p.x) < 1e-6:
             mirrored.append(i)
         else:
-            mirrored.append(len(points))
-            points.append(Vector((-p.x, p.y, p.z)))
+            mirrored.append(len(corners))
+            corners.append(Vector((-p.x, p.y, p.z)))
             groups.append(named(weights[i], "_l"))
     polygons = faces + [tuple(mirrored[i] for i in reversed(f)) for f in faces]
 
     mesh = bpy.data.meshes.new("Body")
-    mesh.from_pydata(points, [], polygons)
+    mesh.from_pydata(corners, [], polygons)
     assert not mesh.validate(), "bad geometry"
     for polygon in mesh.polygons:
         polygon.material_index = 1 if polygon.index % len(faces) in boxer_faces else 0
@@ -273,26 +366,32 @@ def yaw(degrees):
     return turn((0, 0, 1), degrees)
 
 
-def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=4.0, elbow_out=0.0):
-    """arm_swing: forward from hanging. spread: arm out from the body."""
+def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=4.0):
+    """Angles are measured from limbs hanging straight down, not from the rest pose.
+    arm_swing: forward. spread: arm out from the body.
+    """
     s = 1 if side == "r" else -1
-    along = Vector((s * ALONG.x, 0, ALONG.z))
+    down, axis = Vector((0, 0, -1)), Vector((0, 1, 0))
+    direction = lambda name: (BONES[f"{name}_{side}"][2] - BONES[f"{name}_{side}"][1]).normalized()
+    # What brings each rest bone to hanging. Legs only lose their sideways slant.
+    arm, fore = (direction(n).rotation_difference(down) for n in ("upper_arm", "forearm"))
+    leg, shin = (Vector((direction(n).x, 0, direction(n).z)).rotation_difference(down) for n in ("thigh", "shin"))
     return {
-        "thigh_" + side: pitch(thigh) @ turn((0, 1, 0), -s * legs_apart),
-        "shin_" + side: pitch(-knee),
-        "foot_" + side: pitch(foot),
-        "upper_arm_" + side: pitch(arm_swing) @ turn((0, 1, 0), s * (90 - math.degrees(DROOP) - spread)),
-        "forearm_" + side: turn((0, 1, 0), -s * elbow_out) @ turn(along.cross(Vector((0, 1, 0))), elbow),
+        "thigh_" + side: pitch(thigh) @ turn(axis, -s * legs_apart) @ leg,
+        "shin_" + side: leg.inverted() @ pitch(-knee) @ shin,
+        "foot_" + side: shin.inverted() @ pitch(foot),
+        "upper_arm_" + side: pitch(arm_swing) @ turn(axis, -s * spread) @ arm,
+        "forearm_" + side: arm.inverted() @ pitch(elbow) @ fore,
     }
 
 
 def idle(t):
+    """The rest pose, breathing."""
     breath = math.sin(t * math.tau)
-    pose = {"spine": pitch(breath), "chest": pitch(1.2 * breath), "head": pitch(-1 - 1.6 * breath)}
+    pose = {"spine": pitch(breath), "chest": pitch(1.2 * breath), "head": pitch(-1.6 * breath)}
     for side in "rl":
-        pose |= limb_pose(side, 2, 3, 1, -7 + 2 * breath, 25 + 2 * breath, 18.5 + breath, 6, 12)
-        toes_out = -10 if side == "r" else 10
-        pose["thigh_" + side] = yaw(toes_out) @ pose["thigh_" + side]
+        pose["upper_arm_" + side] = pitch(-1.5 * breath)
+        pose["forearm_" + side] = pitch(1.5 * breath)
     return pose, 0.0
 
 
@@ -380,8 +479,8 @@ def lowest_foot(rig):
     for side in "rl":
         bone = rig.pose.bones["foot_" + side]
         to_pose = bone.matrix @ bone.bone.matrix_local.inverted()
-        x = LEG_X if side == "r" else -LEG_X
-        points += [(to_pose @ Vector((x, y, 0))).z for y in (-.112, .216)]
+        s = 1 if side == "r" else -1
+        points += [(to_pose @ Vector((s * x, y, 0))).z for x, y in ((.175, -.112), (.177, .206))]
     return min(points)
 
 

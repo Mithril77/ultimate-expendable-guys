@@ -7,17 +7,18 @@ const CHARACTER := preload("res://core/player/model/character.glb")
 const SOLID_MASK := 0b101
 
 ## Bone (or its name without _l / _r) -> [length, radius, mass, swing in degrees].
-## Knees and elbows are hinges, so they list [min, max] bend instead; negative is forward.
+## Knees and elbows are hinges, so they list [min, max] bend instead, measured
+## from the rest pose; negative is forward.
 const PARTS := {
 	hips = [0.14, 0.14, 12.0, 0.0],
 	spine = [0.18, 0.13, 10.0, 20.0],
 	chest = [0.26, 0.16, 16.0, 20.0],
 	head = [0.30, 0.10, 5.0, 40.0],
 	upper_arm = [0.262, 0.065, 3.0, 80.0],
-	forearm = [0.25, 0.05, 2.0, [-140.0, 0.0]],
-	hand = [0.19, 0.045, 1.0, 35.0],
-	thigh = [0.355, 0.08, 8.0, 65.0],
-	shin = [0.393, 0.06, 4.0, [0.0, 140.0]],
+	forearm = [0.267, 0.05, 2.0, [-110.0, 30.0]],
+	hand = [0.18, 0.045, 1.0, 35.0],
+	thigh = [0.36, 0.08, 8.0, 65.0],
+	shin = [0.40, 0.06, 4.0, [0.0, 140.0]],
 	foot = [0.2, 0.045, 1.5, 25.0],
 }
 
