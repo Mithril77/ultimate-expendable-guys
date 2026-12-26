@@ -177,3 +177,11 @@ func _make_swatch(color: Color, chosen: bool, on_press: Callable) -> Button:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		stage.model.rotation.y += event.relative.x * TURN_SPEED
+
+
+## Alt+K grants every cosmetic. Not in release builds.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and is_visible_in_tree() and event.is_pressed() and not event.is_echo() and event.keycode == KEY_K and event.alt_pressed:
+		Collection.grant_all()
+		_show()
+		get_viewport().set_input_as_handled()
