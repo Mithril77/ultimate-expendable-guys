@@ -460,9 +460,12 @@ def farmhouse():
         for low, high in ((-.1, .1), (3.8, 4.1)) if i < 0 else [(.1 + i * 4 / 14 - .12, .1 + (i + 1) * 4 / 14)]:
             h.put([Board(quad, low, high - .06, stamp="stair", stone="block"), Board(quad, high - .06, high, .05 * (i % 2), stamp=f"tread{i % 3}")], middle, LAID, i < 0)
         if i >= 0:
-            h.hull([middle + [x, .1 + (i + e) * 4 / 14 - d, -y] for e, t in ((0, a), (1, b)) for x, y in (spot(.22, t), spot(2.5, t)) for d in (0, .3)])
-    h.put([Board(box(-.24, .24, 0, 5.3), -.24, .24, stamp="newel", stone="stack")], middle, solid=True)
-    h.put([Board(box(.2, 2.2, v, v + .1), -.05, .05, stamp="towerrail") for v in (4.6, 5.05)], middle, facing(22.5), True)
+            # A smooth ramp under the steps. A wedge twists, so it is as steep as its inner edge all over: hence the rings.
+            for near, far in ((.4, .9), (.9, 1.3), (1.3, 1.8), (1.8, 2.5)):
+                h.hull([middle + [x, .1 + (i + e) * 4 / 14 - d, -y] for e, t in ((0, a), (1, b)) for x, y in (spot(near, t), spot(far, t)) for d in (0, .3)])
+    for turn in (0, 45):  # Thick enough to keep people off the steep inner end of the steps.
+        h.put([Board(box(-.5, .5, 0, 5.3), -.5, .5, stamp="newel", stone="stack")], middle, facing(turn), True)
+    h.put([Board(box(.45, 2.2, v, v + .1), -.05, .05, stamp="towerrail") for v in (4.6, 5.05)], middle, facing(22.5), True)
     floor = [spot(2.4 / np.cos(np.pi / 8), t) for t in (np.arange(8) + .5) * np.pi / 4]
     for quad in ([floor[i] for i in q] for q in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7))):
         h.put([Board(quad, 0, .04, -.1, keep=(1,))], middle + [0, tall - .05, 0], LAID)
