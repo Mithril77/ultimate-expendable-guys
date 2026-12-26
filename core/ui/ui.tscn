@@ -91,3 +91,68 @@ text = "Join game"
 
 [node name="Status" type="Label" parent="Menu/Box"]
 horizontal_alignment = 1
+
+[node name="Item" type="Label" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -316.0
+offset_top = -56.0
+offset_right = -16.0
+offset_bottom = -16.0
+theme_override_constants/outline_size = 8
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 2
+
+[node name="Modes" type="CenterContainer" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="VBoxContainer" parent="Modes"]
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Modes/Box"]
+theme_override_constants/outline_size = 8
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 28
+text = "Game settings"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="Modes/Box"]
+theme_override_constants/outline_size = 8
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+text = "Esc to go back"
+horizontal_alignment = 1
+
+[node name="Pick" type="CenterContainer" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="PanelContainer" parent="Pick"]
+
+[node name="Offers" type="HFlowContainer" parent="Pick/Box"]
+custom_minimum_size = Vector2(740, 0)
+alignment = 1
+
+[node name="Board" type="CenterContainer" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Board"]
+custom_minimum_size = Vector2(360, 0)
+mouse_filter = 2
+
+[node name="Text" type="Label" parent="Board/Panel"]
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1

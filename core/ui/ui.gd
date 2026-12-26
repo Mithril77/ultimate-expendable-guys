@@ -7,29 +7,43 @@ extends CanvasLayer
 @onready var _name: LineEdit = $Menu/Box/Name
 @onready var _address: LineEdit = $Menu/Box/Address
 @onready var _status: Label = $Menu/Box/Status
+@onready var _modes: Control = $Modes
+@onready var _pick: Control = $Pick
+@onready var _offers: Container = $Pick/Box/Offers
+@onready var _board: Control = $Board
+@onready var _board_text: Label = $Board/Panel/Text
 @onready var _start: Button = $Start
 @onready var _top: Label = $Top
 @onready var _scores: Label = $Scores
+@onready var _item: Label = $Item
 @onready var _health: Label = $Health
 @onready var _crosshair: Label = $Crosshair
 
 
 func _ready() -> void:
 	_name.text = Session.player_name
-	$Menu/Box/Host.pressed.connect(_host)
+	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
 	$Menu/Box/Join.pressed.connect(_join)
 	_start.pressed.connect(game.request_start)
+	for id: StringName in Registry.modes:
+		var button := Button.new()
+		button.text = Registry.modes[id].display_name
+		button.pressed.connect(_host.bind(id))
+		$Modes/Box.add_child(button)
+	game.changed.connect(_refresh_offers)
 	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
 	if Session.options.has("host"):
-		_host()
+		_host(&"default")
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
 
 
-func _host() -> void:
+func _host(mode: StringName) -> void:
+	_choosing_mode = false
 	Session.player_name = _name.text
-	var error := Session.host(game.rules.max_players)
+	game.set_mode(mode)
+	var error := Session.host(game.state.rules.max_players)
 	_status.text = "" if error == OK else "Could not host: %s" % error_string(error)
 
 
@@ -42,41 +56,81 @@ func _join() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and _is_fighting():
+		_choosing_mode = false
+	elif event is InputEventMouseButton and event.pressed and _in_body() \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
 
 
-func _is_fighting() -> bool:
-	return game.local_player_data().get("alive", false)
+## True while the local player steers a character, so the mouse aims.
+func _in_body() -> bool:
+	var player := game.get_player(multiplayer.get_unique_id())
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER
 
 
-var _was_fighting := false
+func _refresh_offers() -> void:
+	for child in _offers.get_children():
+		child.queue_free()
+	for i in game.state.offers.size():
+		var offer: Dictionary = game.state.offers[i]
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(140, 90)
+		button.text = Registry.props[offer.id].display_name
+		if offer.taken_by != 0:
+			button.text += "\n" + game.state.players.get(offer.taken_by, {name = "taken"}).name
+		button.disabled = offer.taken_by != 0 or game.local_player_data().get("prop", &"") != &""
+		button.pressed.connect(game.request_pick.bind(i))
+		_offers.add_child(button)
+
+
+var _choosing_mode := false
+var _was_in_body := false
 
 
 func _process(_delta: float) -> void:
 	var state := game.state
 	var me := game.local_player_data()
 	var online := not me.is_empty()
-	var fighting := _is_fighting()
-	if fighting != _was_fighting:
-		_was_fighting = fighting
+	var fighting: bool = me.get("alive", false)
+	var in_body := _in_body()
+	if in_body != _was_in_body:
+		_was_in_body = in_body
 		if not Session.options.has("bot"):
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if fighting else Input.MOUSE_MODE_VISIBLE
-	_menu.visible = not online
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
+	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	_menu.visible = not online and not _choosing_mode
+	_modes.visible = not online and _choosing_mode
+	_pick.visible = online and state.phase == MatchState.Phase.PICK
+	_board.visible = online and scoring
 	_start.visible = online and multiplayer.is_server() and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
 	_start.disabled = not state.can_start()
 	_top.visible = online
-	_scores.visible = online
+	_scores.visible = online and not scoring
 	_health.visible = fighting
-	_crosshair.visible = fighting
+	_item.visible = fighting
+	_crosshair.visible = in_body
 	if not online:
 		return
 	_health.text = "Health %d" % me.health
+	_item.text = Registry.weapons[me.item].display_name if Registry.weapons.has(me.item) else "Unarmed"
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():
 		lines.append("%s  %d%s" % [player.name, player.score, "" if player.alive or state.phase != MatchState.Phase.FIGHT else "  (out)"])
 	_scores.text = "\n".join(lines)
+	if scoring:
+		_board_text.text = _scoreboard(state)
+
+
+func _scoreboard(state: MatchState) -> String:
+	var ranked := state.players.values()
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+	var lines := PackedStringArray(["Final score" if state.phase == MatchState.Phase.MATCH_OVER
+		else "Round %d of %d" % [state.round_number, state.rules.rounds], ""])
+	for player: Dictionary in ranked:
+		lines.append("%s   %d" % [player.name, player.score])
+	return "\n".join(lines)
 
 
 func _headline(state: MatchState, me: Dictionary) -> String:
@@ -84,10 +138,12 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	match state.phase:
 		MatchState.Phase.LOBBY:
 			return "Lobby: %d of at least %d players" % [state.players.size(), state.rules.min_players]
+		MatchState.Phase.PICK:
+			return "Round %d: pick a prop  %d" % [state.round_number, clock]
 		MatchState.Phase.PLACE:
 			if me.placed:
 				return "Round %d: waiting for others  %d" % [state.round_number, clock]
-			return "Round %d: place your %s  %d\nClick to place, R to rotate, WASD to pan" % [state.round_number, Registry.props[me.prop].display_name, clock]
+			return "Round %d: place your %s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [state.round_number, Registry.props[me.prop].display_name, clock]
 		MatchState.Phase.FIGHT:
 			return "Fight!  %d" % clock
 		MatchState.Phase.SCORE:

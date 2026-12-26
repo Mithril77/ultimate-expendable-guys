@@ -8,7 +8,10 @@ const SENSITIVITY := 0.003
 var movement := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
+## Also climbs, as a ghost.
 var jump := false
+## Ghost only.
+var descend := false
 var fire := false
 ## World point under the crosshair, so shots land there in either camera mode.
 var aim_point := Vector3.FORWARD
@@ -44,6 +47,7 @@ func _gather() -> void:
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back") if active else Vector2.ZERO
 	movement = Vector3(move.x, 0, move.y)
 	jump = active and Input.is_action_pressed(&"jump")
+	descend = active and Input.is_action_pressed(&"descend")
 	fire = active and Input.is_action_pressed(&"fire")
 	aim_point = player.camera_rig.aim_point()
 

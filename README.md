@@ -8,20 +8,21 @@ This is the bare foundation. The art is grey boxes and the numbers are placehold
 
 1. Install **Godot 4.8 stable**, the standard version (not .NET). Everyone must use the same version.
 2. In Godot's Project Manager choose **Import** and pick `project.godot`.
-3. Press **F5**, then **Host game**. You need at least two players.
+3. Press **F5**, then **Host game** and **Default game**. You need at least two players.
 
 To try it alone, use **Debug > Customize Run Instances** to open two windows. Host in one and join `127.0.0.1` from the other.
 Over the internet, the host must forward UDP port 24565 until Steam networking is added.
 
 | Control | Placing | Fighting |
 |---|---|---|
-| WASD | Pan camera | Move |
-| Mouse | Choose a cell | Aim |
-| Left click | Place | Shoot |
+| WASD | Fly | Move |
+| Mouse | Aim the prop | Aim |
+| Left click | Place | Use item (nothing while unarmed) |
 | R | Rotate | |
-| Space | | Jump |
-| V | | Swap first / third person |
-| Esc | | Free the mouse |
+| Space | Fly up | Jump |
+| Ctrl | Fly down | |
+| V | Swap first / third person | Swap first / third person |
+| Esc | Free the mouse | Free the mouse |
 
 ## Work on it
 

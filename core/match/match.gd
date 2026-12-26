@@ -9,11 +9,9 @@ signal changed
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 const PROJECTILE_SCRIPT := preload("res://core/match/projectile.gd")
 
-@export var rules: MatchRules
-
 var state: MatchState
+var mode_id := &""
 var map: MapRoot
-var weapon: WeaponDef
 
 var _last_shot: Dictionary[int, int] = {}
 var _dirty := false
@@ -26,17 +24,10 @@ var _dirty := false
 
 func _ready() -> void:
 	add_to_group(&"match")
-	if Session.options.has("fast"):
-		rules = rules.duplicate()
-		rules.rounds = 2
-		rules.place_seconds = 4.0
-		rules.fight_seconds = 8.0
-		rules.score_seconds = 1.0
-	state = MatchState.new(rules)
-	# Placeholder choices: first map and first weapon found.
+	set_mode(&"default")
+	# Placeholder choice: the first map found.
 	map = Registry.maps.values()[0].scene.instantiate()
 	map_holder.add_child(map)
-	weapon = Registry.weapons.values()[0]
 	Session.started.connect(_on_session_started)
 	Session.ended.connect(_on_session_ended)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
@@ -52,14 +43,37 @@ func _physics_process(delta: float) -> void:
 	if state.tick(delta, Registry.props):
 		_dirty = true
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
-			_respawn_everyone()
+			_respawn_everyone(Player.Form.ALIVE)
+			if Session.options.has("arm"):
+				for id: int in state.players:
+					state.give_item(id, StringName(Session.options.arm))
+		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
+			_respawn_everyone(Player.Form.GHOST)
+		elif before != state.phase and state.phase in [MatchState.Phase.PICK, MatchState.Phase.LOBBY]:
+			for player: Player in player_holder.get_children():
+				player.stop()
 	for id: int in state.living_ids():
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
-			damage(id, rules.max_health)
+			damage(id, state.rules.max_health)
 	if _dirty:
 		_dirty = false
-		_receive_state.rpc(state.to_dict())
+		_receive_state.rpc(mode_id, state.to_dict())
+
+
+## Starts from a clean slate with this mode's rules. Call before hosting.
+func set_mode(id: StringName) -> void:
+	mode_id = id
+	var mode: GameMode = Registry.modes[id]
+	var rules := mode.rules
+	if Session.options.has("fast"):
+		rules = rules.duplicate()
+		rules.rounds = 2
+		rules.pick_seconds = 3.0
+		rules.place_seconds = 4.0
+		rules.fight_seconds = 8.0
+		rules.score_seconds = 1.0
+	state = MatchState.new(rules, mode.objective.new())
 
 
 func get_player(id: int) -> Player:
@@ -77,6 +91,10 @@ func request_start() -> void:
 		_dirty = true
 
 
+func request_pick(index: int) -> void:
+	_server_pick.rpc_id(1, index)
+
+
 func request_place(cell: Vector3i, rot: int) -> void:
 	_server_place.rpc_id(1, cell, rot)
 
@@ -88,6 +106,12 @@ func _server_register(player_name: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not state.players.has(id):
 		state.add_player(id, player_name.strip_edges().left(20))
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_pick(index: int) -> void:
+	if multiplayer.is_server() and state.pick_prop(multiplayer.get_remote_sender_id(), index):
 		_dirty = true
 
 
@@ -105,9 +129,13 @@ func damage(player_id: int, amount: int) -> void:
 		_dirty = true
 
 
-## Called by Player on the server for each tick the trigger is held.
+## Called by Player on the server for each tick the trigger is held. Uses whatever
+## is in the shooter's slot; unarmed does nothing.
 func try_fire(shooter_id: int, origin: Vector3, direction: Vector3, tick: int) -> void:
 	if state.phase != MatchState.Phase.FIGHT or not state.players[shooter_id].alive:
+		return
+	var weapon: WeaponDef = Registry.weapons.get(state.players[shooter_id].item)
+	if weapon == null:
 		return
 	var wait := int(ceil(weapon.cooldown * NetworkTime.tickrate))
 	if tick - _last_shot.get(shooter_id, -wait) < wait:
@@ -116,20 +144,22 @@ func try_fire(shooter_id: int, origin: Vector3, direction: Vector3, tick: int) -
 	_spawn_shot.rpc(weapon.id, origin, direction, shooter_id)
 
 
-func _respawn_everyone() -> void:
+func _respawn_everyone(form: Player.Form) -> void:
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
 	var index := 0
 	for id: int in state.players:
-		get_player(id).respawn(spawns[index % spawns.size()])
+		get_player(id).respawn(spawns[index % spawns.size()], form)
 		index += 1
 
 
 # --- Messages from the server ----------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _receive_state(data: Dictionary) -> void:
+func _receive_state(mode: StringName, data: Dictionary) -> void:
 	if not multiplayer.is_server():
+		if mode != mode_id:
+			set_mode(mode)
 		state.from_dict(data)
 	_sync_players()
 	_sync_props()
@@ -186,7 +216,7 @@ func _on_session_started() -> void:
 
 
 func _on_session_ended(_reason: String) -> void:
-	state = MatchState.new(rules)
+	set_mode(&"default")
 	_last_shot.clear()
 	_sync_players()
 	_sync_props()
