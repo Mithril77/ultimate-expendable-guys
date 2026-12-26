@@ -3,6 +3,7 @@ extends Node3D
 ## Root script for map scenes. Needs a child "SpawnPoints" holding Marker3Ds.
 
 ## Buildable area in grid cells: min is inclusive, max is exclusive.
+## Keep them even, so they line up with whole tiles.
 @export var build_min := Vector3i(-6, 0, -6)
 @export var build_max := Vector3i(6, 4, 6)
 ## Anyone below this height is eliminated.

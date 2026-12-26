@@ -2,7 +2,9 @@ class_name Grid
 ## Build-grid maths. Props are stored as (id, cell, rotation), never as free
 ## transforms, so they are tiny to sync and identical on every machine.
 
-## One tile. Half of it is a comfortable jump; a full one has to be mantled.
+## A full tile: the size of a wall and of the floor markings. Climbed by jump and mantle.
+const TILE := 4.0
+## Half a tile: the size of a block and what props snap to. A comfortable jump.
 const CELL := 2.0
 
 
@@ -32,11 +34,26 @@ static func occupied_cells(size: Vector3i, cell: Vector3i, rot: int) -> Array[Ve
 	return cells
 
 
-## The gridline segment a wall covers, as (x, y, z, axis). Unrotated, a wall stands on
-## its cell's -Z side. Neighbouring cells share a side, so both must give the same answer.
+## The tile a cell is in.
+static func cell_to_tile(cell: Vector3i) -> Vector3i:
+	return Vector3i((Vector3(cell) * CELL / TILE).floor())
+
+
+## Where a placed prop's scene goes. Walls belong to a whole tile, the rest to a cell.
+static func prop_transform(cell: Vector3i, rot: int, is_wall: bool) -> Transform3D:
+	var origin := cell_to_world(cell)
+	if is_wall:
+		var tile := cell_to_tile(cell)
+		origin = Vector3(tile.x + 0.5, tile.y, tile.z + 0.5) * TILE
+	return Transform3D(rotation_basis(rot), origin)
+
+
+## The gridline segment a wall covers, as (x, y, z, axis) in tiles. Unrotated, a wall stands
+## on its tile's -Z side. Neighbouring tiles share a side, so both must give the same answer.
 static func wall_edge(cell: Vector3i, rot: int) -> Vector4i:
+	var tile := cell_to_tile(cell)
 	match posmod(rot, 4):
-		1: return Vector4i(cell.x, cell.y, cell.z, 0)
-		2: return Vector4i(cell.x, cell.y, cell.z + 1, 2)
-		3: return Vector4i(cell.x + 1, cell.y, cell.z, 0)
-	return Vector4i(cell.x, cell.y, cell.z, 2)
+		1: return Vector4i(tile.x, tile.y, tile.z, 0)
+		2: return Vector4i(tile.x, tile.y, tile.z + 1, 2)
+		3: return Vector4i(tile.x + 1, tile.y, tile.z, 0)
+	return Vector4i(tile.x, tile.y, tile.z, 2)

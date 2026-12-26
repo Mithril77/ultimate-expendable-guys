@@ -21,4 +21,4 @@ func test_rotated_footprint_matches_scene_rotation() -> void:
 func test_wall_edge_matches_scene_rotation_and_is_shared() -> void:
 	for rot in 4:
 		var side := Vector3i((Grid.rotation_basis(rot) * Vector3.FORWARD).round())
-		check_equal(Grid.wall_edge(Vector3i.ZERO, rot), Grid.wall_edge(side, rot + 2))
+		check_equal(Grid.wall_edge(Vector3i.ZERO, rot), Grid.wall_edge(side * 2, rot + 2))

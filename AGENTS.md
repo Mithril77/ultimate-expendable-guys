@@ -53,7 +53,7 @@ To see the game, run one copy with a window and `-- --host --bot --autostart=2 -
 
 Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
 
-**Prop rules:** the origin is the bottom centre of the first cell. A cell is 2 m. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the cell's -Z side. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`. To hand out a weapon, add one with `pickup_area.gd` (see `pistol_box`).
+**Prop rules:** the origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`. To hand out a weapon, add one with `pickup_area.gd` (see `pistol_box`).
 
 ## Rules that prevent multiplayer bugs
 
