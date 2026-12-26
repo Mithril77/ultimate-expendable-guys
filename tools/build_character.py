@@ -60,7 +60,7 @@ ELBOW_CORNER, KNEE_CORNER = {"elbow": 1}, {"knee": 1}
 KNEECAP = {"knee": .4, "thigh": .35, "shin": .25}  # It sticks out, so its corner is blunted.
 KNEE_CREASE = {"thigh": .5, "shin": .5}  # The back of the knee, which tucks in as it folds.
 # Shoulders add a collarbone, which carries the whole shoulder up and forward with the arm.
-COLLAR, SHOULDER_TOP, DELTOID = {"clavicle": .5, "chest": .5}, {"clavicle": .5, "shoulder": .5}, {"shoulder": .5, "upper_arm": .5}
+COLLAR = {"clavicle": .5, "chest": .5}
 NECK = {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
@@ -68,12 +68,12 @@ ring("neck", HEAD, (0, .048, 1.566), (.032, .042, 1.567), (.047, .022, 1.572), (
 ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.066, .030, 1.497), (.067, .003, 1.523), (.065, -.043, 1.529), (.042, -.076, 1.518), (0, -.082, 1.511))
 ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474, COLLAR))
 ring("trap", COLLAR, (.178, -.015, 1.495), (.160, -.072, 1.488))
-ring("blade", CHEST, (.105, -.122, 1.460, {"chest": .7, "clavicle": .3}), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
+ring("blade", CHEST, (.105, -.122, 1.460, {"chest": .7, "clavicle": .3}), (0, -.110, 1.454), (.115, -.138, 1.336, {"chest": .8, "clavicle": .2}), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
 add("sternum", (0, .130, 1.398), CHEST)
 ring("pec", CHEST, (0, .157, 1.339), (.133, .134, 1.330), (.174, .094, 1.317))
 ring("under", CHEST, (0, .149, 1.290), (.113, .1235, 1.274), (.167, .083, 1.285))
-ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236), (.165, -.078, 1.234), (.105, -.114, 1.232), (0, -.102, 1.232))
+ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236, {"spine": .4, "chest": .5, "clavicle": .1}), (.165, -.078, 1.234, {"spine": .4, "chest": .45, "clavicle": .15}), (.105, -.114, 1.232), (0, -.102, 1.232))
 ring("waist", SPINE, (0, .138, 1.127), (.091, .108, 1.127), (.136, .048, 1.132), (.148, -.010, 1.136), (.132, -.058, 1.134), (.082, -.080, 1.131), (0, -.072, 1.130))
 ring("navel", {"hips": .45, "spine": .55}, (0, .141, 1.017), (.104, .109, 1.022), (.142, .055, 1.029), (.152, -.002, 1.033), (.137, -.052, 1.034), (.085, -.080, 1.034), (0, -.070, 1.031))
 # Hips: groin is the V, glute the widest part of the seat.
@@ -118,18 +118,23 @@ def arm(prefix, weight, *positions):
             add(prefix + letter, position[:3], position[3] if len(position) > 3 else weight)
 
 
-# How far each point follows which bone was found by trying: with the arm raised, no face in the
-# armpit may fold inside out.
-add("arm0q", (.234, .037, 1.453), SHOULDER_TOP)
-add("arm0r", (.254, -.018, 1.476), SHOULDER_TOP)
-add("arm0s", (.243, -.073, 1.474), SHOULDER_TOP)
-add("arm0t", (.206, -.098, 1.468), {"clavicle": .5, "chest": .25, "upper_arm": .25})
-add("arm1p", (.195, .073, 1.396), {"clavicle": .5, "chest": .25, "shoulder": .25})  # The point where chest and shoulder meet.
-arm("arm1", DELTOID, None, (.269, .038, 1.401, {"shoulder": .75, "upper_arm": .25}), (.299, -.020, 1.411),
-    (.284, -.077, 1.410, {"shoulder": .75, "clavicle": .25}), (.206, -.105, 1.388, {"shoulder": .75, "chest": .25}))
-arm("arm2", {"upper_arm": .75, "clavicle": .25}, (.200, .056, 1.339, {"clavicle": .4, "shoulder": .2, "upper_arm": .4}), (.268, .035, 1.317, {"upper_arm": .75, "shoulder": .25}), (.309, -.020, 1.329, UPPER),
-    (.291, -.073, 1.341), (.216, -.090, 1.337, {"chest": .5, "shoulder": .25, "upper_arm": .25}), (.196, -.012, 1.298, {"upper_arm": .5, "chest": .25, "clavicle": .25}))
+# (The weights of arm0-arm3 come from SHOULDER_WEIGHTS below.)
+arm("arm0", UPPER, None, (.234, .037, 1.453), (.254, -.018, 1.476), (.243, -.073, 1.474), (.206, -.098, 1.468))
+arm("arm1", UPPER, (.195, .073, 1.396), (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388))  # p is where chest and shoulder meet.
+arm("arm2", UPPER, (.200, .056, 1.339), (.268, .035, 1.317), (.309, -.020, 1.329), (.291, -.073, 1.341), (.216, -.090, 1.337), (.196, -.012, 1.298))
 arm("arm3", UPPER, (.252, .044, 1.233), (.300, .028, 1.252), (.338, -.020, 1.272), (.324, -.077, 1.270), (.270, -.098, 1.262), (.227, -.034, 1.214))
+# How far each point follows the chest, the collarbone, the half turn and the arm. A search picked
+# these for the least folding, stretching and thinning with the arm at 45, 90, 135 and 165 degrees forward, at
+# 90 to the side, and in the clips. The skin behind the shoulder has to open up a little per row.
+SHOULDER_WEIGHTS = {
+    "arm0": {"q": (0, .45, .4, .15), "r": (0, .35, .65, 0), "s": (0, .3, .7, 0), "t": (0, .55, .45, 0)},
+    "arm1": {"p": (.1, .4, .5, 0), "q": (0, .35, .65, 0), "r": (0, .3, .3, .4), "s": (0, 0, 1, 0), "t": (.35, .3, .35, 0)},
+    "arm2": {"p": (0, .2, .4, .4), "q": (0, 0, .4, .6), "r": (0, 0, .75, .25), "s": (0, 0, 1, 0), "t": (.4, 0, .6, 0), "v": (.4, 0, .3, .3)},
+    "arm3": {"s": (0, 0, .2, .8), "t": (0, 0, .3, .7), "v": (0, 0, .3, .7)},
+}
+for prefix, row in SHOULDER_WEIGHTS.items():
+    for letter, values in row.items():
+        weights[points[prefix + letter]] = {bone: x for bone, x in zip(("chest", "clavicle", "shoulder", "upper_arm"), values) if x}
 arm("arm4", ELBOW_CORNER, (.299, .021, 1.143), (.333, .016, 1.153), (.359, -.020, 1.188), (.351, -.073, 1.175), (.305, -.083, 1.158), (.270, -.030, 1.150))
 arm("arm5", FORE, (.315, .049, 1.074), (.358, .037, 1.098), (.415, -.004, 1.113), (.401, -.062, 1.098), (.336, -.074, 1.086), (.292, -.006, 1.062))
 arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943), (.456, .056, .945), (.453, .022, .927), (.411, .017, .916), (.392, .040, .926))
