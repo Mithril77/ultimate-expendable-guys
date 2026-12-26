@@ -428,8 +428,8 @@ func _pigs() -> Array[Dictionary]:
 
 
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
-func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, burns := false) -> bool:
-	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, burns):
+func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL) -> bool:
+	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death):
 		return false
 	_dirty = true
 	if body:
@@ -439,7 +439,7 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 
 
 func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> void:
-	if hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance):
+	if hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
 		hear(attack.sound_name() + "_hit", found.at)
 		if found.body:
 			var push := Vector3(direction.x, 0, direction.z) * attack.knockback
@@ -491,7 +491,7 @@ func _explode(blast: Dictionary) -> void:
 		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK)
 		if strength <= 0.0 or not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
-		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength, true)
+		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength, MatchState.Death.BURNED)
 		if found.body:
 			found.body.knock((at.direction_to(found.at) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength)
 	for placed: Dictionary in state.props:
@@ -837,7 +837,7 @@ func body_in_reach(player: Player) -> int:
 		distance = (player.global_position + Vector3.UP).distance_to(item.at) - ITEMS_FIRST
 	for body: Player in player_holder.get_children():
 		var gap := (player.global_position + Vector3.UP).distance_to(body.global_position)
-		if body != player and body.is_limp() and body.carried_by == 0 and gap < distance:
+		if body != player and body.is_limp() and not body.is_stuck() and body.carried_by == 0 and gap < distance:
 			nearest = body.player_id
 			distance = gap
 	return nearest

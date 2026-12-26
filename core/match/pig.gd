@@ -20,6 +20,7 @@ const NUDGE_SPEED := 4.0
 ## See MatchState.players.
 var pig: Dictionary
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
+var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
 
 var _model: PigModel
@@ -62,8 +63,9 @@ func _add_shapes() -> void:
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.5, 0.7, 0.95)
+	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
+	_lying.position = Vector3(0, 0.07, 0.06)
 	add_child(_standing)
 	add_child(_lying)
 	continuous_cd = true
@@ -87,6 +89,8 @@ func show_pig(now: Dictionary) -> void:
 	if mood == _mood:
 		return
 	_mood = mood
+	if mood == PigModel.Mood.DEAD:
+		stuck = 0.0
 	_model.show_pig(now)
 	if freeze:
 		return
@@ -154,6 +158,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_last_rise = speed.y
 	if _mood == PigModel.Mood.AWAKE:
 		speed = _wander(state, speed, ground != null, Player.ICE_GRIP if surface and surface.friction < Player.ICE_FRICTION else 1.0)
+	if stuck > 0.0:
+		stuck -= state.step
+		speed = Vector3(0, minf(speed.y, 0.0), 0)
 	state.linear_velocity = speed
 
 

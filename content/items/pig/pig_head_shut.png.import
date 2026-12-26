@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3vy82fpy1upw"
-path="res://.godot/imported/pig_body_dead.png-0d101d74c892e414e2c87a7f4647d8fc.ctex"
+uid="uid://dyqkduql61s8q"
+path="res://.godot/imported/pig_head_shut.png-82a4dad052a617a9451b251594ef3793.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/pig/pig_body_dead.png"
-dest_files=["res://.godot/imported/pig_body_dead.png-0d101d74c892e414e2c87a7f4647d8fc.ctex"]
+source_file="res://content/items/pig/pig_head_shut.png"
+dest_files=["res://.godot/imported/pig_head_shut.png-82a4dad052a617a9451b251594ef3793.ctex"]
 
 [params]
 

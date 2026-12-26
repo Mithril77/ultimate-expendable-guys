@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqnjfvf7cgy5l"
-path="res://.godot/imported/pig_body_shut.png-a345f662cab75f3288612043cbfa929d.ctex"
+uid="uid://byvbraqowbm8d"
+path="res://.godot/imported/bear_trap_jaw.png-982c51650fa5faf5d1d24b7c9dd67bb2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/pig/pig_body_shut.png"
-dest_files=["res://.godot/imported/pig_body_shut.png-a345f662cab75f3288612043cbfa929d.ctex"]
+source_file="res://content/props/bear_trap/bear_trap_jaw.png"
+dest_files=["res://.godot/imported/bear_trap_jaw.png-982c51650fa5faf5d1d24b7c9dd67bb2.ctex"]
 
 [params]
 
