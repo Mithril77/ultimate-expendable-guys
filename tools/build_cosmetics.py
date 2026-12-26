@@ -55,17 +55,20 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None):
-    """under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True):
+    """mirror: whether this is only the right half. If not, second has to be given.
+    under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
     over_hair: the same for a hat that fits closely, while there is thick hair under it.
     hinge: makes the second material an object of its own, "dangle", that can swing from here.
     For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent)."""
     corners, mirrored = [tuple(p) for p in points], []
     for i, (x, y, z) in enumerate(corners[:]):
-        mirrored.append(i if abs(x) < 1e-5 else len(corners))
-        if abs(x) >= 1e-5:
+        lone = not mirror or abs(x) < 1e-5
+        mirrored.append(i if lone else len(corners))
+        if not lone:
             corners.append((-x, y, z))
-    polygons = polygons + [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
+    if mirror:
+        polygons = polygons + [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
     second = second or [False] * (len(polygons) // 2)
     second = (second * 2)[:len(polygons)]
     sheet, uvs = unwrap(corners, polygons, second, paint, 256 if weights else 128)
