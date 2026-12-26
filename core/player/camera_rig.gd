@@ -61,6 +61,11 @@ func _process(delta: float) -> void:
 	_camera.position = Vector3(room.x, 0, _length)
 
 
+## How far to the right of the head the crosshair's line runs.
+func aside() -> float:
+	return _camera.position.x
+
+
 ## True when it is pulled in so far that your own body would block the view.
 func is_inside_head() -> bool:
 	return first_person or _camera.position.length() < 0.6

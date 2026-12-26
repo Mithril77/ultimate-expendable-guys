@@ -50,6 +50,7 @@ var map: MapRoot
 var _dirty := false
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
+var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
 ## Server only: whatever has been thrown and is still in flight, uid -> [who threw it, its AttackDef, when, where it was]. Bodies have minus the player's id.
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
@@ -180,8 +181,9 @@ func request_pick_up() -> void:
 	_server_pick_up.rpc_id(1)
 
 
-func request_attack(heavy: bool) -> void:
-	_server_attack.rpc_id(1, heavy)
+## `aside` is how far the crosshair's line runs to the right of the eyes.
+func request_attack(heavy: bool, aside := 0.0) -> void:
+	_server_attack.rpc_id(1, heavy, aside)
 
 
 func request_wear() -> void:
@@ -232,13 +234,16 @@ func _server_pick_up() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_attack(heavy: bool) -> void:
+func _server_attack(heavy: bool, aside: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
 		return
 	var attack := state.attack_of(id, heavy)
 	if attack == null:
 		return
+	if NetworkTime.tick < _cooling_until.get([id, attack.move], 0):
+		return
+	_cooling_until[[id, attack.move]] = NetworkTime.tick + roundi((attack.cooldown - LAG_SLACK) / NetworkTime.ticktime)
 	_busy_until[id] = NetworkTime.tick + roundi((attack.duration - LAG_SLACK) / NetworkTime.ticktime)
 	_show_attack.rpc(id, heavy)
 	await get_tree().create_timer(attack.hit_delay).timeout
@@ -246,7 +251,10 @@ func _server_attack(heavy: bool) -> void:
 		return
 	var held := state.held_item(id)
 	var player := get_player(id)
-	if held == null or not held.is_thrown():
+	if state.shoot(id):
+		_dirty = true
+		shoot_arrow(player.shot_from(aside), id, true)
+	elif held == null or not held.is_thrown():
 		_hit_in_arc(id, attack)
 	elif held.is_hat:
 		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
@@ -494,10 +502,11 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
 
 
-## Shoots an arrow from `from` towards its -Z. `by` is whoever placed what shot it.
-func shoot_arrow(from: Transform3D, by: int) -> void:
+## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
+## `by_hand` arrows can't hit them.
+func shoot_arrow(from: Transform3D, by: int, by_hand := false) -> void:
 	_arrows_shot += 1
-	_show_arrow.rpc(_arrows_shot, from, by)
+	_show_arrow.rpc(_arrows_shot, from, by, by_hand)
 
 
 ## Hits the first player or pig on the stretch an arrow just flew. Returns true if there was one.
@@ -507,7 +516,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	var strike := Callable()
 	for id: int in state.living_ids():
 		var target := get_player(id)
-		if target == null:
+		if target == null or arrow.by_hand and id == arrow.by:
 			continue
 		var feet := target.global_position
 		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
@@ -626,6 +635,7 @@ func _settle_items() -> void:
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
 	_busy_until.clear() # Ticks start over with every game that is hosted.
+	_cooling_until.clear()
 	_carrying.clear()
 	_hauling.clear()
 	var spawns := map.spawn_transforms()
@@ -658,8 +668,8 @@ func _show_blast(at: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_arrow(number: int, from: Transform3D, by: int) -> void:
-	var arrow := Arrow.create(self, from, by)
+func _show_arrow(number: int, from: Transform3D, by: int, by_hand: bool) -> void:
+	var arrow := Arrow.create(self, from, by, by_hand)
 	arrow.name = "Arrow%d" % number
 	add_child(arrow)
 

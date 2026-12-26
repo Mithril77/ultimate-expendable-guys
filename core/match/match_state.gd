@@ -399,6 +399,15 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	return true
 
 
+## Uses up the only shot of what a player has in hand. Returns true if it had one.
+func shoot(player_id: int) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or held.spent == &"":
+		return false
+	players[player_id].slots[players[player_id].active] = held.spent
+	return true
+
+
 ## Puts on the hat in hand. A hat already on the head goes into the hand.
 func wear_hat(player_id: int) -> bool:
 	if not can_act(player_id) or not is_holding_hat(player_id):
