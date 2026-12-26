@@ -13,6 +13,7 @@ reach = 2.4
 arc_degrees = 120.0
 hit_delay = 0.18
 duration = 0.6
+cooldown = 1.0
 knockback = 7.0
 knockout_chance = 0.25
 

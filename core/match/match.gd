@@ -50,6 +50,7 @@ var map: MapRoot
 var _dirty := false
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
+var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
 ## Server only: whatever has been thrown and is still in flight, uid -> [who threw it, its AttackDef, when, where it was]. Bodies have minus the player's id.
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
@@ -240,6 +241,9 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	var attack := state.attack_of(id, heavy)
 	if attack == null:
 		return
+	if NetworkTime.tick < _cooling_until.get([id, attack.move], 0):
+		return
+	_cooling_until[[id, attack.move]] = NetworkTime.tick + roundi((attack.cooldown - LAG_SLACK) / NetworkTime.ticktime)
 	_busy_until[id] = NetworkTime.tick + roundi((attack.duration - LAG_SLACK) / NetworkTime.ticktime)
 	_show_attack.rpc(id, heavy)
 	await get_tree().create_timer(attack.hit_delay).timeout
@@ -631,6 +635,7 @@ func _settle_items() -> void:
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
 	_busy_until.clear() # Ticks start over with every game that is hosted.
+	_cooling_until.clear()
 	_carrying.clear()
 	_hauling.clear()
 	var spawns := map.spawn_transforms()
