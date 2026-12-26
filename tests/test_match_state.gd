@@ -133,6 +133,21 @@ func test_walls_only_take_their_gridline() -> void:
 	Registry.props.erase(&"cube")
 
 
+func test_floors_only_take_the_bottom_of_their_tile() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	for id in [1, 2, 3]:
+		state.players[id].prop = &"floor"
+	state.players[4].prop = &"wall"
+	var map := _map()
+	check(not state.place_prop(1, map.protected_cells()[0], 0, map), "on a spawn point")
+	check(state.place_prop(1, Vector3i(2, 0, 2), 0, map), "free tile")
+	check(not state.place_prop(2, Vector3i(3, 1, 3), 1, map), "same tile from another cell")
+	check(state.place_prop(2, Vector3i(2, 2, 2), 1, map), "one storey up")
+	check(state.place_prop(4, Vector3i(2, 0, 2), 0, map), "a wall on the same tile")
+	map.free()
+
+
 func test_snapshot_round_trip() -> void:
 	var state := _to_fight(3)
 	var copy := MatchState.new()

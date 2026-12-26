@@ -39,10 +39,10 @@ static func cell_to_tile(cell: Vector3i) -> Vector3i:
 	return Vector3i((Vector3(cell) * CELL / TILE).floor())
 
 
-## Where a placed prop's scene goes. Walls belong to a whole tile, the rest to a cell.
-static func prop_transform(cell: Vector3i, rot: int, is_wall: bool) -> Transform3D:
+## Where a placed prop's scene goes. Walls and floors belong to a whole tile, the rest to a cell.
+static func prop_transform(cell: Vector3i, rot: int, whole_tile: bool) -> Transform3D:
 	var origin := cell_to_world(cell)
-	if is_wall:
+	if whole_tile:
 		var tile := cell_to_tile(cell)
 		origin = Vector3(tile.x + 0.5, tile.y, tile.z + 0.5) * TILE
 	return Transform3D(rotation_basis(rot), origin)
@@ -57,3 +57,9 @@ static func wall_edge(cell: Vector3i, rot: int) -> Vector4i:
 		2: return Vector4i(tile.x, tile.y, tile.z + 1, 2)
 		3: return Vector4i(tile.x + 1, tile.y, tile.z, 0)
 	return Vector4i(tile.x, tile.y, tile.z, 2)
+
+
+## The side of a tile a floor covers, in the same form as `wall_edge` so the two never clash.
+static func floor_side(cell: Vector3i) -> Vector4i:
+	var tile := cell_to_tile(cell)
+	return Vector4i(tile.x, tile.y, tile.z, 1)

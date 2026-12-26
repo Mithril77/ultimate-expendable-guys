@@ -8,6 +8,8 @@ extends Resource
 @export var size := Vector3i.ONE
 ## Stands on the gridline at one side of its tile and ignores `size`.
 @export var is_wall := false
+## Lies flat on the bottom of its tile and ignores `size`.
+@export var is_floor := false
 ## Relative chance of being dealt.
 @export var weight := 1.0
 

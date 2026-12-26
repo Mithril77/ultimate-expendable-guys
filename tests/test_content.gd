@@ -15,6 +15,8 @@ func test_props_fit_their_footprint() -> void:
 		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.05)
 		if def.is_wall:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3.ONE * Grid.TILE).grow(0.15)
+		if def.is_floor:
+			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3(1, 0, 1) * Grid.TILE).grow(0.15)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			var box := mesh.get_aabb()
 			var node: Node = mesh

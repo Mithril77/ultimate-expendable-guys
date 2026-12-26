@@ -27,12 +27,13 @@ class Board:
     """A plank: a four-cornered outline (x, y), counter-clockwise from bottom left, from z `back` to `front`.
 
     `taper` is how much thinner each side gets per metre of height. Boards with the same `stamp`
-    share one painted texture, on all four sides.
+    share one painted texture, on all four sides. `spin` makes that texture look the same after a
+    half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     """
 
-    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp=""):
+    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1):
         self.outline = np.array(outline, float)
-        self.back, self.front, self.tone, self.stamp = back, front, tone, stamp
+        self.back, self.front, self.tone, self.stamp, self.spin = back, front, tone, stamp, spin
         at = lambda z: np.array([[x, y, z - np.sign(z) * taper * y] for x, y in outline], float)
         b, f = at(back), at(front)
         across, up = self.outline[1] - self.outline[0], self.outline[3] - self.outline[0]
@@ -43,7 +44,7 @@ class Board:
         for i in range(4):
             j = (i + 1) % 4
             # Sides 0 and 2 are the sawn ends of an upright board, 1 and 3 those of a level one.
-            self.faces.append((np.array([b[i], b[j], f[j], f[i]]), (i % 2 == 0) == self.upright))
+            self.faces.append((np.array([b[i], b[j], f[j], f[i]]), spin == 4 or (i % 2 == 0) == self.upright))
 
     def contains(self, p):
         inside = (p[..., 2] > self.back) & (p[..., 2] < self.front)
@@ -52,7 +53,7 @@ class Board:
         return inside
 
 
-def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
+def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, flat):
     """Paints one face. Works in brightness, then picks from the palette so the pixels stay chunky."""
     w, h = size
     px, py = np.meshgrid(np.arange(w) + .5 - PAD, np.arange(h) + .5 - PAD)
@@ -90,9 +91,10 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
         out = np.cross(b - a, normal)
         out /= np.linalg.norm(out)
         out *= np.sign((a - centre) @ out)
+        lit = out[1] > .5 or out[0] < -.5 or board.spin > 1
         near = (a - world) @ out * DENSITY < 1.0
         chipped = rng.random((h, w)) < .94
-        tone[near & chipped] += .13 if out[1] > .5 or out[0] < -.5 else -.26
+        tone[near & chipped] += .13 if lit else -.26
 
     # Shadow under and beside whatever sits on top of this face.
     for other in boards:
@@ -101,8 +103,9 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
                 tone[other.contains(world + normal * .012 + [-drop * .5, drop, 0])] -= dark
 
     # Mud splashed up from the ground, with a ragged top.
-    height = np.kron(rng.uniform(.25, .6, w // 3 + 1), np.ones(3))[:w]
-    tone -= np.clip(height - world[..., 1], 0, .5) * .5
+    height = 0 if flat else np.kron(rng.uniform(.25, .6, w // 3 + 1), np.ones(3))[:w]
+    if not flat:
+        tone -= np.clip(height - world[..., 1], 0, .5) * .5
 
     ramp = np.array([rgb(c) for c in WOOD])
     image = ramp[np.clip(tone * len(WOOD), 0, len(WOOD) - 1).astype(int)]
@@ -122,10 +125,19 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
             dot(0, -drip, RUST)
         for dx, dy, c in ((0, 0, IRON[1]), (1, 0, IRON[1]), (0, -1, IRON[0]), (1, -1, IRON[0]), (0, 0, IRON[2])):
             dot(dx, dy, c)
+    if board.spin == 4 and w == h:
+        for y, x in np.ndindex(h, w):
+            image[y, x] = image[min((y, x), (x, h - 1 - y), (h - 1 - y, w - 1 - x), (w - 1 - x, y))]
+    elif board.spin > 1:
+        image[h - h // 2:] = image[:h // 2][::-1, ::-1]
+        if h % 2:
+            image[h // 2, w - w // 2:] = image[h // 2, :w // 2][::-1]
     return image
 
 
-def build(name, boards, nails):
+def build(name, boards, nails, flat=False):
+    """`flat` lays the prop down, so that its front faces up."""
+    turn = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]]) if flat else np.eye(3)
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     islands, stamps = [], {}
     for board in boards:
@@ -138,14 +150,14 @@ def build(name, boards, nails):
             if sawn:
                 v = np.cross(normal, v)
             u = np.cross(v, normal)
-            flat = np.stack([corners @ u, corners @ v], 1)
-            low = flat.min(0)
-            size = np.ceil(np.round((flat.max(0) - low) * DENSITY, 3)).astype(int) + 2 * PAD
+            spots = np.stack([corners @ u, corners @ v], 1)
+            low = spots.min(0)
+            size = np.ceil(np.round((spots.max(0) - low) * DENSITY, 3)).astype(int) + 2 * PAD
             origin = u * low[0] + v * low[1] + normal * (corners[0] @ normal)
-            key = (board.stamp or len(islands), round(normal[1]))
+            key = (board.stamp, *size, sawn) if board.stamp else len(islands)
             if key not in stamps:
-                stamps[key] = len(islands), paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails)
-            islands.append((*stamps[key], corners, normal, (flat - low) * DENSITY + PAD))
+                stamps[key] = len(islands), paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, flat)
+            islands.append((*stamps[key], corners @ turn.T, turn @ normal, (spots - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
     x = y = row = 0
@@ -159,10 +171,10 @@ def build(name, boards, nails):
     tall = -(-(y + row) // 4) * 4
     sheet = np.zeros((tall, SHEET, 3), np.uint8)
     lines, uvs, normals, polygons = [], [], [], []
-    for i, (first, image, corners, normal, flat) in enumerate(islands):
+    for i, (first, image, corners, normal, points) in enumerate(islands):
         x, y = spots[first]
         sheet[y:y + image.shape[0], x:x + image.shape[1]] = image
-        for corner, (s, t) in zip(corners, flat):
+        for corner, (s, t) in zip(corners, points):
             lines.append("v %.4f %.4f %.4f" % tuple(corner))
             uvs.append("vt %.6f %.6f" % ((x + s) / SHEET, 1 - (y + t) / tall))
         normals.append("vn %.4f %.4f %.4f" % tuple(normal))
@@ -217,5 +229,48 @@ def wall():
     return boards, nails
 
 
-for name in sys.argv[1:] or ["wall"]:
+def floor():
+    """Wood Floor: planks nailed to three joists, in a frame. Drawn standing up, then laid down.
+
+    The frame overhangs the tile and covers the joins with other floors and the tops of walls. Its
+    boards look the same from either end, because the next floor puts one in the same spot.
+    """
+    rng = np.random.default_rng(3)
+    boards, nails = [], []
+    widths = rng.uniform(.8, 1.2, 8)
+    seams = np.concatenate([[0], np.cumsum(widths / widths.sum())]) * 3.8 - 1.9
+    joists = [-.95, 0, .95]
+    for y in joists:
+        boards.append(Board([(-1.9, y - .15), (1.9, y - .15), (1.9, y + .15), (-1.9, y + .15)], -.09, -.03, .06))
+    last = None
+    for a, b in zip(seams, seams[1:]):
+        # Most rows are two planks meeting over a joist, never the same one as the row before.
+        joint = rng.choice([j for j in [*joists, 1.9] if j != last])
+        last = joint
+        for low, high in ((-1.9, joint), (joint, 1.9)):
+            if low == high:
+                continue
+            top = rng.uniform(.085, .1)
+            boards.append(Board([(a, low), (b, low), (b, high), (a, high)], -.05, top, rng.uniform(-.11, .1)))
+            for y in joists:
+                if low <= y <= high:
+                    y += .08 * (int(y == low) - int(y == high))
+                    for x in (a + .1, b - .1):
+                        nails.append((np.array([x, y, top]), np.array([0, 0, 1])))
+        for y in joists:
+            nails.append((np.array([(a + b) / 2, y, -.09]), np.array([0, 0, -1])))
+    # Whole pixels, so the matching boards of two floors line up exactly.
+    half, end = 4.5 / DENSITY, 2 - 4.5 / DENSITY
+    for s in (-2, 2):
+        boards.append(Board([(-end, s - half), (end, s - half), (end, s + half), (-end, s + half)],
+            -.1, 7 / DENSITY - .1, -.05, stamp="beam", spin=2))
+        boards.append(Board([(s - half, -end), (s + half, -end), (s + half, end), (s - half, end)],
+            -.1, 7 / DENSITY - .1, -.05, stamp="beam", spin=2))
+        for t in (-2, 2):
+            boards.append(Board([(s - half, t - half), (s + half, t - half), (s + half, t + half), (s - half, t + half)],
+                -.105, 8 / DENSITY - .105, 0, stamp="corner", spin=4))
+    return boards, nails, True
+
+
+for name in sys.argv[1:] or ["wall", "floor"]:
     build(name, *globals()[name]())
