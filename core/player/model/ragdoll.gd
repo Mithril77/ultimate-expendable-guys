@@ -42,6 +42,7 @@ var follow: Player
 var loose: Array[Node3D] = []
 
 var _hair: Node3D
+var _stars: StarRing
 var _simulator: PhysicalBoneSimulator3D
 var _was_carried := false
 var _fall_speed := 0.0
@@ -100,6 +101,19 @@ func let_go(push: Vector3) -> void:
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
 	for part: PhysicalBone3D in _simulator.get_children():
 		part.linear_velocity += push * 0.5
+	mark(true)
+
+
+## Closed eyes and circling stars for the knocked out, black Xs for eyes for the dead.
+func mark(dead: bool) -> void:
+	var face: MeshInstance3D = _simulator.get_parent().get_node(^"Body")
+	face.get_surface_override_material(0).set_shader_parameter(&"eyes", 2 if dead else 1)
+	if dead and _stars:
+		_stars.queue_free()
+	elif not dead:
+		_stars = StarRing.new()
+		_stars.head = _simulator.get_node(^"head")
+		add_child(_stars)
 
 
 ## Bone -> where it is in the world.
