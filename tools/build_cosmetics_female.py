@@ -17,7 +17,8 @@ cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
 # Dark to light: chestnut, then black, blonde and red.
 cosmetics.HAIR = ["321c15", "48291d", "613a29", "7c4f38"]
 OTHER_HAIR = [["131014", "1e1a20", "2b262e", "3d3741"], ["6b4f30", "8d6e43", "ae8d59", "c9ab76"], ["451611", "651f18", "872f22", "a6452f"]]
-cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("bob", "half_up")}
+cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("bob", "half_up", "braided_bun")}
+SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
 MIDDLE = Vector((0, -.030, 1.585))  # Of the skull.
@@ -25,11 +26,12 @@ ears = {i for name, i in body.points.items() if name.startswith("ear")}
 skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(set(body.weights[v]) == {"head"} for v in f) and not ears & set(f)])
 
 
-def sheet(columns, locks):
+def sheet(columns, locks, loose=.088):
     """Hair as one sheet from the crown down the outside, round the ends and back up underneath.
 
     columns: degrees round the head, 90 at the front to -90 at the back. locks: for each, its points from
-    the crown to the inside, as (degrees above level, thickness), or (HANG + height, thickness) for the parts below the ears.
+    the crown to the inside, as (degrees above level, thickness), or (HANG + height, thickness) for the parts below the ears,
+    which hang at least this far from the middle.
     """
     def spot(turn, down, thick):
         round_ = Vector((math.cos(math.radians(turn)) if abs(turn) != 90 else 0, math.sin(math.radians(turn)), 0))
@@ -39,7 +41,7 @@ def sheet(columns, locks):
             return MIDDLE + way * (skull.ray_cast(MIDDLE + beside, way)[3] + thick)
         start = Vector((0, MIDDLE.y, down - HANG))
         far = skull.ray_cast(start + beside, round_)[3] or 0
-        return start + round_ * (max(far, .088) + thick)  # Below the ears it hangs, and doesn't follow the neck.
+        return start + round_ * (max(far, loose) + thick)  # Below the ears it hangs, and doesn't follow the neck.
 
     points, grid = [], []
     for row in zip(*locks):
@@ -62,6 +64,26 @@ def sheet(columns, locks):
             else:
                 polygons.append(tuple(f))
     return points, polygons
+
+
+def tube(points, polygons, rings, cap=False):
+    """Joins rings of points, and returns the middles of the new polygons. A ring that starts on her middle line is only
+    its right half."""
+    rows = [[points.append(Vector(p)) or len(points) - 1 for p in ring] for ring in rings]
+    closed = abs(rings[0][0][0]) > 1e-6 or abs(rings[-1][0][0]) > 1e-6 or len({round(p[0], 6) for p in rings[0]}) == 1
+    faces = [((high[k], high[(k + 1) % len(high)], low[(k + 1) % len(low)], low[k]), high + low)
+             for high, low in zip(rows, rows[1:]) for k in range(len(high) - (not closed))]
+    if cap:
+        faces.append((tuple(rows[-1]), rows[-2] + rows[-1]))
+    middles = []
+    for f, inside in faces:
+        q, core = [points[v] for v in f], sum((points[v] for v in inside), Vector()) / len(inside)
+        if not closed:
+            core.x = 0
+        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector())
+        middles.append(sum(q, Vector()) / len(q))
+        polygons.append(f if normal.dot(middles[-1] - core) > 0 else f[::-1])
+    return middles
 
 
 def paint_hair(p, n, soft, _):
@@ -126,24 +148,12 @@ def half_up():
     points, polygons = sheet(columns, locks)
     loose, owner, spots = [False] * len(polygons), {}, []
 
-    def tube(rings, part=None, cap=False):
-        """Joins rings of points. A ring on the middle line is only its right half."""
-        rows = [[points.append(Vector(p)) or len(points) - 1 for p in ring] for ring in rings]
-        closed = abs(rings[0][0][0]) > 1e-6
-        faces = [((high[k], high[(k + 1) % len(high)], low[(k + 1) % len(low)], low[k]), high + low)
-                 for high, low in zip(rows, rows[1:]) for k in range(len(high) - (not closed))]
-        if cap:
-            faces.append((tuple(rows[-1]), rows[-2] + rows[-1]))
-        for f, inside in faces:
-            q, core = [points[v] for v in f], sum((points[v] for v in inside), Vector()) / len(inside)
-            if not closed:
-                core.x = 0
-            normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector())
-            polygons.append(f if normal.dot(sum(q, Vector()) / len(q) - core) > 0 else f[::-1])
-            loose.append(part is not None)
-            if part is not None:
-                spots.append(sum(q, Vector()) / len(q))
-                owner[len(spots) - 1] = part
+    def add(rings, part=None, cap=False):
+        middles = tube(points, polygons, rings, cap)
+        loose.extend([part is not None] * len(middles))
+        if part is not None:
+            owner.update({len(spots) + i: part for i in range(len(middles))})
+            spots.extend(middles)
 
     # The twist: a rope lying on the hair, thick and thin by turns, dipping a little to the middle of the back.
     path = []
@@ -156,10 +166,10 @@ def half_up():
     for step, (at, out) in enumerate(path):
         thick = (.004, .010, .010, .017, .013, .021, .015, .024, .018)[step]
         rings.append([at + out * thick * .7, at + Vector((0, 0, thick)), at - out * thick, at - Vector((0, 0, thick))])
-    tube(rings)
+    add(rings)
 
     # A curl in front of each ear.
-    tube([[(.078 + .006 * math.sin(k * 1.9) + dx * w, .040 + .006 * math.cos(k * 1.9) + dy * w, 1.606 - .038 * k) for dx, dy in ((1, 0), (-.4, .9), (-.5, -.8))]
+    add([[(.078 + .006 * math.sin(k * 1.9) + dx * w, .040 + .006 * math.cos(k * 1.9) + dy * w, 1.606 - .038 * k) for dx, dy in ((1, 0), (-.4, .9), (-.5, -.8))]
           for k, w in enumerate((.004, .009, .010, .009, .002))])
 
     hinges = {}
@@ -179,7 +189,7 @@ def half_up():
                     rings.append([at + Vector((math.cos(turn * .5 + a) * w, math.sin(turn * .5 + a) * w * .62, 0)) for a in (0, math.pi / 2, math.pi, math.pi * 1.5)])
                 else:
                     rings.append([at + Vector((0, w * .6, 0)), at + Vector((w, 0, 0)), at + Vector((0, -w * .6, 0))])
-            tube(rings, (number, lower), cap=True)
+            add(rings, (number, lower), cap=True)
             hinges[number, lower] = Vector((x, -.106 if not lower else -.142, start))
 
     centres = np.array(spots)
@@ -220,7 +230,136 @@ def half_up():
     return points, polygons, paint, loose, None, None, dangles
 
 
+def plait(points, polygons, path, wide, long, strands):
+    """A braid along a path of (place, which way is out): strands that slant in to the middle from either side by turns.
+    Adds (the two ends of its ridge, way out, how wide) for each strand to strands, for painting."""
+    lengths = [0]
+    for (a, _), (b, _) in zip(path, path[1:]):
+        lengths.append(lengths[-1] + (b - a).length)
+
+    def at(t, over, off):
+        """A spot this far along, this far to the side, this far out."""
+        t = min(max(t, 0), lengths[-1])
+        k = next(k for k in range(len(path) - 1) if t <= lengths[k + 1] + 1e-9)
+        share = (t - lengths[k]) / (lengths[k + 1] - lengths[k])
+        ahead = (path[k + 1][0] - path[k][0]).normalized()
+        out = path[k][1].lerp(path[k + 1][1], share)
+        out = (out - ahead * out.dot(ahead)).normalized()
+        spot = path[k][0].lerp(path[k + 1][0], share) + ahead.cross(out) * over + out * off
+        return Vector((max(spot.x, 0), spot.y, spot.z)), out
+
+    for number in range(-1, max(1, round(lengths[-1] / long * 2 - 1))):
+        s, t = 1 if number % 2 else -1, number * long / 2
+        if t + .8 * long < 0:
+            continue
+        # Four corners lying on the head, and a ridge along the middle, so that each is a rounded roll.
+        outline = ((-.20, .66, 0), (.42, 1.08, -.1), (1.18, .16, .05), (.46, -.30, .05), (.16, .56, .42), (.76, .22, .46))
+        first = len(points)
+        points += [at(t + along * long, s * over * wide, off * wide)[0] for along, over, off in outline]
+        top, out = at(t + .46 * long, s * .39 * wide, .44 * wide)
+        strands.append((points[first + 4], points[first + 5], out, wide))
+        for f in ((0, 1, 4), (1, 5, 4), (1, 2, 5), (2, 3, 5), (3, 4, 5), (3, 0, 4)):
+            f = tuple(first + k for k in f)
+            q = [points[v] for v in f]
+            normal = (q[1] - q[0]).cross(q[2] - q[0])
+            if normal.length > 1e-9:
+                polygons.append(f if normal.dot(out) > 0 else f[::-1])
+
+
+def braided_bun():
+    """Smoothed back, with a braid from each temple running into a low bun of braids at the nape, and a silver pin over it."""
+    columns = [90, 74, 60, 47, 30, 10, -12, -32, -56, -90]
+    ends = [1.640, 1.634, 1.620, 1.600, 1.588, 1.580, 1.560, 1.505, 1.480, 1.476]
+    locks = []
+    for i, end in enumerate(ends):
+        wave = .0015 if i % 2 else -.0015
+        if end > 1.54:
+            low = math.degrees(math.atan2(end - MIDDLE.z, .105))
+            angle = lambda share: 62 + (low - 62) * share
+            locks.append([(90, .022), (62, .024), (angle(.30), .023 + wave), (angle(.55), .020 + wave), (angle(.80), .015 + wave), (low, .009), (low, -.004)])
+        else:
+            locks.append([(90, .022), (62, .026), (34, .025 + wave), (4, .020 + wave), (HANG + 1.535, .018), (HANG + end, .010), (HANG + end, -.004)])
+    points, polygons = sheet(columns, locks, 0)
+    plain = len(polygons)
+
+    def on_head(turn, height, off):
+        round_ = Vector((0 if turn == -90 else math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
+        start = Vector((0, MIDDLE.y, height))
+        return start + round_ * (skull.ray_cast(start + Vector((1e-4, 0, 0)), round_)[3] + off), round_
+
+    # The bun: a dark lump with three braids laid across it, one above the other.
+    heart, ring = Vector((0, -.092, 1.500)), []
+    for size, back in ((1, -.026), (.80, .036)):
+        ring.append([len(points) + k for k in range(5)])
+        points += [heart + Vector((math.cos(math.radians(90 - 45 * k)) * .080 * size if k in (1, 2, 3) else 0, -back, math.sin(math.radians(90 - 45 * k)) * .066 * size)) for k in range(5)]
+    points.append(heart + Vector((0, -.052, 0)))
+    for k in range(4):
+        for f in ((ring[0][k], ring[0][k + 1], ring[1][k + 1], ring[1][k]), (ring[1][k], ring[1][k + 1], len(points) - 1)):
+            q = [points[v] for v in f]
+            polygons.append(f if (q[1] - q[0]).cross(q[2] - q[0]).dot(sum(q, Vector()) / len(q) - heart) > 0 else f[::-1])
+    strands = []
+    for z, back, wide, up in ((1.546, -.130, .070, .4), (1.503, -.145, .080, 0), (1.460, -.128, .066, -.5)):
+        path = [(Vector((x, back + x * x * 7, z + x * x * 1.6)), Vector((x * 8, -1, up)).normalized()) for x in (0, wide / 3, wide * 2 / 3, wide)]
+        plait(points, polygons, path, .0250, .056, strands)
+    # From the temple, over the ear and down into the bun.
+    sides = [on_head(*at) for at in ((50, 1.617, .009), (36, 1.612, .013), (18, 1.606, .017), (0, 1.598, .019), (-18, 1.582, .021), (-36, 1.562, .021), (-52, 1.545, .014))]
+    plait(points, polygons, sides, .0165, .044, strands)
+    braids = len(polygons)
+
+    # Loose curls: one in front of the ear and one at the nape.
+    for x, y, top, size in ((.079, .036, 1.600, .0075), (.068, -.072, 1.500, .0060)):
+        tube(points, polygons, [[(x + .010 * math.sin(k * 2.1) + dx * w * size, y + .008 * math.cos(k * 2.1) + dy * w * size, top - (.030 if y > 0 else .020) * k) for dx, dy in ((1, 0), (-.5, .9), (-.5, -.9))]
+                                for k, w in enumerate((.6, 1.1, 1.2, 1.1, .9, .2))])
+    curls = len(polygons)
+
+    # The pin: a rod through the hair, and a knot of silver loops on it.
+    def pinned(x, z, off):
+        start = Vector((x, MIDDLE.y, z))
+        return Vector((x, start.y - (skull.ray_cast(start + Vector((1e-4, 0, 0)), Vector((0, -1, 0)))[3] + off), z))
+    pin = Vector((0, 0, 1.588))
+    tube(points, polygons, [[pinned(x, pin.z + .12 * x, .026) + Vector((0, dy, dz)) * w for dy, dz in ((-.003, 0), (.002, .003), (.002, -.003))]
+                            for x, w in ((0, 1), (.045, 1), (.074, .5))], cap=True)
+    for x, wide, tall, off, around in ((0, .015, .019, .034, (90, 45, 0, -45, -90)), (.023, .018, .012, .031, (180, 120, 60, 0, -60, -120, -180))):
+        first = len(points)  # Loops that overlap: half of the one in the middle, and a whole one beside it.
+        for turn in around:
+            for size in (1, .58):
+                across = math.cos(math.radians(turn)) * wide * size
+                points.append(pinned(x + (0 if abs(turn) == 90 else across), pin.z + .004 + math.sin(math.radians(turn)) * tall * size, off))
+        for k in range(len(around) - 1):
+            f = tuple(first + 2 * k + i for i in (0, 2, 3, 1))
+            q = [points[v] for v in f]
+            polygons.append(f if (q[1] - q[0]).cross(q[2] - q[0]).y < 0 else f[::-1])
+    second = [plain <= i < braids or i >= curls for i in range(len(polygons))]
+    starts, stops, ways, wides = (np.array(part) for part in zip(*strands))
+
+    def paint(p, n, soft, braided):
+        here = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+        side, ahead, z = here.T
+        chance = lambda lock, seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        # Strands run back over the head and down towards the bun.
+        lock = np.floor(np.arctan2(z - 1.530, side) * .11 * cosmetics.DENSITY / 1.5)
+        tone = 1 + (chance(lock, 1) > .55).astype(int) - (chance(lock, 2) > .74) + ((z > 1.632) & (z < 1.662) & (chance(lock, 3) > .3))
+        turn = np.arctan2(ahead - MIDDLE.y, side)
+        out = n[:, 0] * np.sign(p[:, 0]) * np.cos(turn) + n[:, 1] * np.sin(turn) + .6 * n[:, 2]
+        tone = np.where(~braided & (out < -.1), 0, tone)
+        # Braids: each strand shines along its top and darkens to its edges.
+        ridge = stops - starts
+        t = np.clip(((here[:, None] - starts) * ridge).sum(2) / (ridge * ridge).sum(1), 0, 1)
+        off = here[:, None] - starts - t[..., None] * ridge
+        gap = np.linalg.norm(off, axis=2) / wides
+        own = gap.argmin(1)
+        nearest, deep = gap.min(1), -(off[np.arange(len(p)), own] * ways[own]).sum(1)
+        strand = 3 - (nearest > .24) - (nearest > .52) - (nearest > .86)
+        tone = np.where(braided, np.where(deep > .60 * wides[own], 0, strand), tone)
+        result = cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
+        # The silver pin, brighter above.
+        silver = braided & (z > pin.z - .020) & (z < pin.z + .030) & (side < .080) & (ahead < -.12) & (nearest > 1.05)
+        return np.where(silver[:, None], cosmetics.dye(SILVER, 1 + (z > pin.z + .001)), result)
+
+    return points, polygons, paint, second
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["bob", "half_up"]:
+    for name in sys.argv[1:] or ["bob", "half_up", "braided_bun"]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         cosmetics.build(name, *globals()[name]())
