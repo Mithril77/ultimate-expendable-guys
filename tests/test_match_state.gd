@@ -167,6 +167,25 @@ func test_ramps_fill_their_tile_and_boxes_a_metre() -> void:
 	map.free()
 
 
+func test_rubble_needs_a_flat_surface() -> void:
+	var state := _match_with(6)
+	_start_placing(state)
+	var picks: Array[StringName] = [&"ramp", &"floor", &"box", &"wall", &"rubble", &"rubble"]
+	for id: int in state.players:
+		state.players[id].prop = picks[id - 1]
+	var map := _map()
+	state.place_prop(1, Vector3i(2, 0, 2), 0, map)
+	state.place_prop(2, Vector3i(-4, 2, 2), 0, map)
+	state.place_prop(3, Vector3i(9, 0, 4), 0, map)
+	state.place_prop(4, Vector3i(-4, 0, -4), 0, map)
+	var rubble: PropDef = Registry.props[&"rubble"]
+	for good: Vector3i in [Vector3i(9, 0, 6), Vector3i(-7, 4, 5), Vector3i(9, 1, 4), Vector3i(0, 2, 0)]:
+		check(state.can_place(rubble, good, 0, map), "ground, floor, box and block: %s" % good)
+	for bad: Vector3i in [Vector3i(9, 1, 6), Vector3i(5, 4, 4), Vector3i(-7, 4, -8), Vector3i(0, 0, 0), Vector3i(9, 0, 4)]:
+		check(not state.can_place(rubble, bad, 0, map), "air, ramp, wall top, inside a block, on a box's spot: %s" % bad)
+	map.free()
+
+
 func test_snapshot_round_trip() -> void:
 	var state := _to_fight(3)
 	var copy := MatchState.new()

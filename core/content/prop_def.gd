@@ -14,15 +14,29 @@ extends Resource
 @export var fills_tile := false
 ## Is a 1 m cube on a 1 m grid. Its cell counts in those smaller steps, and it ignores `size`.
 @export var is_small := false
+## Can only be placed on a flat surface: the ground, a floor, the top of a box.
+@export var needs_floor := false
 ## Relative chance of being dealt.
 @export var weight := 1.0
 
 ## Folder name, filled in by Registry.
 var id := &""
+var _boxes: Array[AABB] = []
+var _boxes_found := false
 
 
 func snaps_to_tile() -> bool:
 	return is_wall or is_floor or fills_tile
+
+
+## The scene's solid boxes, for FlatSurfaces.
+func solid_boxes() -> Array[AABB]:
+	if not _boxes_found and scene:
+		var root: Node3D = scene.instantiate()
+		_boxes = FlatSurfaces.solid_boxes(root)
+		root.free()
+	_boxes_found = true
+	return _boxes
 
 
 ## The cell to place this in when aiming at a point.

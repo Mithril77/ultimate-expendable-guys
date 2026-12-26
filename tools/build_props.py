@@ -620,6 +620,40 @@ def stone_floor():
     return [(boards, [], LAID, HERE)], False
 
 
+def rubble():
+    """Rubble Pile: a heap of broken stones and two snapped planks, about the size of a box."""
+    rng = np.random.default_rng(31)
+    parts = []
+
+    def lay(board, spin, tilt, lean, at):
+        """Turns a board every which way and sets its middle down at a point, within the metre."""
+        (a, b), (c, d), (e, f) = [(np.cos(t), np.sin(t)) for t in (spin, tilt, lean)]
+        turn = np.array([[a, 0, b], [0, 1, 0], [-b, 0, a]]) @ [[1, 0, 0], [0, c, -d], [0, d, c]] @ np.array([[e, -f, 0], [f, e, 0], [0, 0, 1]])
+        corners = np.concatenate([face for face, _ in board.faces]) @ turn.T
+        low, high = corners.min(0), corners.max(0)
+        offset = np.array(at) - (low + high) / 2
+        offset[[0, 2]] = np.clip(offset[[0, 2]], -.5 - low[[0, 2]], .5 - high[[0, 2]])
+        offset[1] = max(offset[1], -.04 - low[1])
+        parts.append(([board], [], turn, offset))
+
+    def lump(size, tone):
+        x, y, z = size * np.array([1.2, .68, .85]) * rng.uniform(.8, 1.15, 3) / 2
+        outline = np.array([(-x, -y), (x, -y), (x, y), (-x, y)]) * rng.uniform(.84, 1.06, (4, 2))
+        return Board(outline, -z, z, tone, taper=rng.uniform(0, .12), stone="block")
+
+    # A dark heart, so no light shows between the stones.
+    lay(Board([(-.36, 0), (.36, 0), (.2, .28), (-.2, .28)], -.36, .36, -.3, taper=.57, stone="block"), .4, 0, 0, (0, .13, 0))
+    for count, ring, height, size in ((7, .33, .1, .34), (5, .2, .27, .34), (2, .09, .43, .34), (9, .45, .03, .12)):
+        start = rng.uniform(0, 6)
+        for i in range(count):
+            way = start + 2 * np.pi * (i + rng.uniform(-.2, .2)) / count
+            lay(lump(size, rng.choice([-.2, -.1, 0, .1])), rng.uniform(0, 6), rng.uniform(-.35, .35), rng.uniform(-.35, .35),
+                (ring * np.cos(way), height + rng.uniform(-.04, .04), ring * np.sin(way)))
+    for spin, lean, at in ((.5, .55, (.16, .34, .14)), (2.6, .3, (-.12, .3, .24))):
+        lay(Board([(-.38, -.06), (.36, -.06), (.41, .06), (-.33, .06)], -.022, .022, rng.uniform(-.05, .05)), spin, .2, lean, at)
+    return parts, False
+
+
 for name in sys.argv[1:] or ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor"]:
+        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble"]:
     build(name, *globals()[name]())
