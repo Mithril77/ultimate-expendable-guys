@@ -10,9 +10,10 @@ import sys
 from pathlib import Path
 
 import build_character as body
+import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
@@ -42,8 +43,9 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None):
-    """under_hat: where the points go while a hat is worn. The game knows it as a blend shape."""
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None):
+    """under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
+    hinge: makes the second material an object of its own, "dangle", that can swing from here."""
     corners, mirrored = [tuple(p) for p in points], []
     for i, (x, y, z) in enumerate(corners[:]):
         mirrored.append(i if abs(x) < 1e-5 else len(corners))
@@ -87,6 +89,17 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     mesh.materials.append(material)
     model = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(model)
+    if hinge:
+        dangle = bpy.data.objects.new("dangle", mesh.copy())
+        bpy.context.scene.collection.objects.link(dangle)
+        for part, is_second in ((model, False), (dangle, True)):
+            shape = bmesh.new()
+            shape.from_mesh(part.data)
+            shape.faces.ensure_lookup_table()
+            bmesh.ops.delete(shape, geom=[f for f in shape.faces if second[f.index] != is_second], context="FACES")
+            shape.to_mesh(part.data)
+        dangle.data.transform(Matrix.Translation(-hinge))
+        dangle.location, dangle.parent = hinge, model  # Under the model, so the model stays the first mesh.
     if under_hat:
         model.shape_key_add(name="Basis")
         flat = model.shape_key_add(name="under_hat")
@@ -814,7 +827,21 @@ def kettle_helm():
             facing = place((h2 - h) * math.sin(middle), (h2 - h) * math.cos(middle), r - r2) - rim
             face([on(h, r, a), on(h, r, b)] + ([on(h2, 0, 0)] if r2 == 0 else [on(h2, r2, b), on(h2, r2, a)]), facing)
 
-    def paint(p, n, soft, _second):
+    # A leather strap in a loose loop under his chin, on a hinge on both sides, hanging straight down.
+    helm = len(polygons)
+    hinge = place(0, .0615, .044)
+    path = [Vector((x, -down)) for x, down in ((.1150, 0), (.1060, .058), (.0860, .106), (.0480, .146), (0, .158))]
+    ends = []
+    for i, at in enumerate(path):
+        along = Vector((-1, 0)) if i == 4 else (path[i + 1] - path[max(i - 1, 0)]).normalized()
+        out = Vector((-along.y, along.x)) * -.0028
+        ends.append([hinge + Vector((0 if i == 4 else at.x + s * out.x, w, at.y + s * out.y)) for s, w in ((1, .008), (1, -.008), (-1, -.008), (-1, .008))])
+    for a, b in zip(ends, ends[1:]):
+        for j in range(4):
+            corners = [a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]]
+            face(corners, sum(corners, Vector()) / 4 - sum(a + b, Vector()) / 8)
+
+    def paint(p, n, soft, strap):
         q = p - np.array(rim)
         height = q[:, 2] * math.cos(tip) + q[:, 1] * math.sin(tip)
         across, ahead = np.abs(q[:, 0]), q[:, 1] * math.cos(tip) - q[:, 2] * math.sin(tip)
@@ -842,9 +869,9 @@ def kettle_helm():
         tone = np.where(band & (np.abs(np.mod(turn / side, 1) - .5) * side * radius * DENSITY < 1.05) & rivet(.061), 5, tone)
         # The inside, and the shade under the brim.
         tone = np.where((out < 0) | (n[:, 2] < -.3), 0 + (radius > .150), tone)
-        return dye(STEEL, tone)
+        return np.where(strap[:, None], dye(LEATHER, 2 + (p[:, 1] > hinge.y)), dye(STEEL, tone))
 
-    return [Vector(s) for s in spots], polygons, paint
+    return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
 for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm"]:
