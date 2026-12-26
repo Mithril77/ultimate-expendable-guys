@@ -294,6 +294,14 @@ def _(i):
     x.put(whoosh(1.2, 120, 1400, 0.2), 0.05, 0.6, 0.4)
     return crumbs(x, "wood", 0.5, 3.2, 26, 150, 600, 0.22).done(2.4, 1.8)
 
+@sound("slash", 0.5, 2)
+def _(i):
+    """A blade through the air: thinner and brighter than the bat, with a faint ring."""
+    return Mix(0.45).put(whoosh(near(0.27), 900, 7500), 0, 1).put(modes(0.35, [(2900, 0.5, 14), (4350, 0.3, 18)]), 0.1, 0.1).done()
+
+@sound("slash_hit", 0.75, 3)
+def _(i): return Mix(0.5).put(burst(0.16, 1600, 8000, 30), 0, 1.3).put(thump(0.18, near(75), 90, 26), 0, 0.7).put(modes(0.3, [(near(2300), 0.5, 16), (near(3700), 0.3, 22)]), 0, 0.2).put(grunt(near(138, 0.12), 0.2), 0.04, 0.5).done()
+
 @sound("arrow", 0.5, 2)
 def _(i):
     """A crossbow going off: the string's snap, a clack of its workings and the arrow leaving."""
