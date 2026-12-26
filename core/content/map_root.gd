@@ -1,6 +1,7 @@
 class_name MapRoot
 extends Node3D
-## Root script for map scenes. Needs a child "SpawnPoints" holding Marker3Ds.
+## Root script for map scenes. Needs a child "SpawnPoints" holding Marker3Ds, round the start banner.
+## A child "Finish" marks where players are trying to get to.
 
 ## Buildable area in grid cells: min is inclusive, max is exclusive.
 ## Keep them even, so they line up with whole tiles.
@@ -18,11 +19,16 @@ func spawn_transforms() -> Array[Transform3D]:
 	return result
 
 
-## Cells nobody may build in, so a spawn can never be filled in.
+## Cells nobody may build in, so the start and finish can never be filled in.
 func protected_cells() -> Array[Vector3i]:
 	var cells: Array[Vector3i] = []
 	for spawn in spawn_transforms():
 		var cell := Grid.world_to_cell(spawn.origin + Vector3.UP * 0.1)
 		cells.append(cell)
 		cells.append(cell + Vector3i.UP)
+	if has_node("Finish"):
+		for side: Vector3 in [Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(-1, 0, -1)]:
+			var cell := Grid.world_to_cell($Finish.position + side + Vector3.UP * 0.1)
+			cells.append(cell)
+			cells.append(cell + Vector3i.UP)
 	return cells

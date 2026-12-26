@@ -22,6 +22,9 @@ RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
 STEEL = ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b", "a0a4a8", "c0c3c6"]
 RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "9c8072"]
+CLOTH = {"green": ["0c1a12", "12291b", "193a25", "214c30", "2b5f3c", "397349", "4e8a5b", "6ba274"],
+    "red": ["1f0b0b", "331010", "4a1616", "631d1c", "7c2724", "95352f", "ab4a40", "c06a5c"]}
+CREAM = ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "dfd1b7"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -34,7 +37,7 @@ class Board:
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
-    blocks, or "block" for one stone. "iron" makes it metal instead.
+    blocks, or "block" for one stone. "iron" makes it metal and "green" or "red" banner cloth instead.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
     """
 
@@ -292,6 +295,35 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
     return image
 
 
+def paint_cloth(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
+    """Paints one face of a hanging banner. Drawn flat, so its pattern runs on across every fold.
+
+    Green carries two chevrons and red a crown, in cream, inside a stitched border."""
+    w, h = size
+    X, Y = np.meshgrid(np.arange(w), np.arange(h))
+    world = origin + ((X[..., None] + .5 - PAD) * u + (Y[..., None] + .5 - PAD) * v) / DENSITY
+    x, y = world[..., 0], world[..., 1]
+    side, foot = abs(x), y + 2.05 + .3 * (1 - abs(x) / .55)  # Distances from the middle and the forked end.
+    # Soft upright folds, one tone each way.
+    fold = np.sin(x * 15 + .6 * np.sin(y * 2.3)) + .35 * np.sin(x * 34 + y * 1.7)
+    tone = .56 + .125 * (fold > .75) - .125 * (fold < -.7)
+    tone[(side > .51) | (foot < .05)] -= .125
+    tone[foot < .16 + .06 * np.sin(np.floor(x * 24) * 7.3)] -= .125  # A grubby hem.
+    mark = ((side > .455) & (side < .485)) | (abs(foot - .11) < .015)
+    mark &= np.mod(np.floor(y * 14) + np.floor(x * 14), 3) > 0  # Stitches.
+    if board.stone == "green":
+        for top in (-.62, -.98):
+            mark |= (abs(y - top + side * .75) < .085) & (side < .34)
+    else:
+        peaks = .06 + .27 * abs(2 * np.mod((x + .33) / .33, 1) - 1)
+        mark |= (side < .33) & (y > -1.22) & (y < -1.1)
+        mark |= (side < .33) & (y > -1.065) & (y < -1.065 + peaks)
+    index = np.clip(tone * 8, 0, 7).astype(int)
+    image = np.array([rgb(c) for c in CLOTH[board.stone]])[index]
+    image[mark] = np.array([rgb(c) for c in CREAM])[np.clip(index + 1, 0, 7)][mark]
+    return image
+
+
 def build(name, parts, muddy=True):
     """Each part is (boards, nails, turn, offset): drawn standing up, then turned and moved into place."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
@@ -315,7 +347,7 @@ def build(name, parts, muddy=True):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), (paint_iron if board.stone == "iron" else paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_iron if board.stone == "iron" else paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
             islands.append((*stamps[key], corners @ turn.T + offset, turn @ normal, (spots - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
@@ -338,7 +370,7 @@ def build(name, parts, muddy=True):
             uvs.append("vt %.6f %.6f" % ((x + s) / SHEET, 1 - (y + t) / tall))
         normals.append("vn %.4f %.4f %.4f" % tuple(normal))
         polygons.append("f " + " ".join(f"{4 * i + k}/{4 * i + k}/{i + 1}" for k in (1, 2, 3, 4)))
-    folder = PROPS / name
+    folder = PROPS.parent / ("banners" if name.endswith("_banner") else "props") / name
     (folder / f"{name}.obj").write_text("\n".join(lines + uvs + normals + polygons) + "\n", newline="\n")
     Image.fromarray(sheet).save(folder / f"{name}.png")
     print(f"{name}: {len(polygons) * 2} triangles, {SHEET}x{tall} texture")
@@ -685,6 +717,39 @@ def rubble():
     return parts, False
 
 
+def banner(color):
+    """A cloth banner on a wooden stand, 3.6 m tall, seen from both sides."""
+    rng = np.random.default_rng(51)
+    post = lambda x, y0, y1, half: [(x - half, y0), (x + half, y0), (x + half, y1), (x - half, y1)]
+    stand = [Board(post(0, 0, 3.42, .055), -.055, .055, -.05), Board(level(-.68, .68, 3.2, 3.2, .04), -.04, .04, .05)]
+    stand += [Board(level(x - .035, x + .035, 3.2, 3.2, .055), -.055, .055, 0, stone="iron") for x in (-.64, .64)]
+    tip = Board([(-.06, 0), (.06, 0), (.004, .24), (-.004, .24)], -.06, .06, .1, taper=.233, stone="iron")
+    parts = [(stand, [], STANDING, HERE), ([tip], [], STANDING, np.array([0, 3.4, 0]))]
+    for turn in (STANDING, np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])):  # Crossed feet.
+        parts.append(([Board(level(-.5, .5, .05, .05, .05 - .004 * (turn[0, 0] == 0)), -.06, .06, -.08)], [], turn, HERE))
+    # The cloth hangs from the bar in strips that lean back and forth, each starting where the last ended.
+    hang = np.array([0, 3.17, .075])
+    edges = np.linspace(0, -1.75, 8)
+    for i, (high, low) in enumerate(zip(edges, edges[1:])):
+        lean = -.2 * np.sin(i * 1.1 + .4)  # Forward first, clear of the pole.
+        turn = np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]])
+        outlines = [post(0, low, high, .55)]
+        if i == len(edges) - 2:  # Forked end.
+            outlines = [[(-.55, -2.05), (0, low), (0, high), (-.55, high)], [(0, low), (.55, -2.05), (.55, high), (0, high)]]
+        strips = [Board(outline, -.008, .008, stone=color) for outline in outlines]
+        parts.append((strips, [], turn, hang - turn @ [0, high, 0]))
+        hang = hang + turn @ [0, low - high, 0]
+    return parts, False
+
+
+def start_banner():
+    return banner("green")
+
+
+def finish_banner():
+    return banner("red")
+
+
 def spikes():
     """Spikes: sixteen forged iron points in a 2 m plank base, 1 m tall."""
     rng = np.random.default_rng(41)
@@ -791,5 +856,5 @@ def testing_block():
 if not sys.argv[1:] or "testing_block" in sys.argv:
     testing_block()
 for name in [n for n in sys.argv[1:] if n != "testing_block"] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes"]:
+        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner"]:
     build(name, *globals()[name]())

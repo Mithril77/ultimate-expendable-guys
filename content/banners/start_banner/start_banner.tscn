@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/banners/start_banner/start_banner.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/banners/start_banner/start_banner.png" id="texture"]
+[ext_resource type="Shader" path="res://content/banners/ring_wall.gdshader" id="wall"]
+[ext_resource type="Shader" path="res://content/banners/ring_ground.gdshader" id="ground"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="ShaderMaterial" id="wall_mat"]
+shader = ExtResource("wall")
+shader_parameter/color = Color(0.16, 0.85, 0.32, 1)
+
+[sub_resource type="CylinderMesh" id="wall_mesh"]
+material = SubResource("wall_mat")
+top_radius = 1.98
+bottom_radius = 1.98
+height = 0.9
+radial_segments = 48
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+shader = ExtResource("ground")
+shader_parameter/color = Color(0.16, 0.85, 0.32, 1)
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_mat")
+size = Vector2(4, 4)
+
+[node name="StartBanner" type="Node3D"]
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="RingWall" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.45, 0)
+cast_shadow = 0
+mesh = SubResource("wall_mesh")
+
+[node name="RingGround" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.03, 0)
+cast_shadow = 0
+mesh = SubResource("ground_mesh")
