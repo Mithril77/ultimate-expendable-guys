@@ -20,6 +20,7 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. For undergarments, the whole body with them on it. For faces, only the paint, laid out like the body.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
+@export var brow := Color.TRANSPARENT ## Only for faces: the colour of the eyebrows, if they shouldn't match the hair.
 @export var drawn_brows := false ## Only for faces: the paint has eyebrows, instead of the ones that match the hair.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
@@ -105,6 +106,7 @@ func _paint_face(skeleton: Skeleton3D) -> void:
 	var material: ShaderMaterial = head.get_surface_override_material(0)
 	material.set_shader_parameter(&"paint", texture if texture else skin)
 	material.set_shader_parameter(&"lid", lid if lid.a else null) # Null goes back to skin.
+	material.set_shader_parameter(&"dyed_brow", brow)
 	material.set_shader_parameter(&"drawn_brows", drawn_brows)
 
 
