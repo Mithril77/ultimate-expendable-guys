@@ -26,7 +26,12 @@ ONE_PIECE = [["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"], ["0b0b0e", "151
 RED = ["4a0c13", "76141d", "a01e28", "c22f38", "de5a5c"]
 # The harness, then the cloth under it: black, olive, brown.
 TACTICAL = [(["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"], ["08080c", "101017", "191922", "262633", "3d3d50"]), (["1c1f13", "2e321f", "444a2f", "5f6643", "7f875d"], ["0f110c", "191c14", "25291e", "343a2b", "4c543f"]), (["27160c", "422614", "633b20", "865432", "a97249"], ["120d0a", "1e1611", "2c211a", "3f3027", "59463a"])]
-SATIN = [["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"], ["5d506f", "817299", "a596ba", "c5b8d4", "e3daec"]]  # Cream, lilac.
+SATIN = [["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"], ["5d506f", "817299", "a596ba", "c5b8d4", "e3daec"], ["94506a", "c07893", "e2a3b7", "f2c8d4", "fce8ed"]]  # Cream, lilac, pink.
+BLACK = ["08080c", "121219", "1e1e28", "2d2d3a", "464658"]
+PINK = ["c04a86", "ee7fb4", "f9b3d3"]
+# The cloth, then the stitching.
+KITTY = [(BLACK, PINK), (["9c97a0", "c2bdc6", "dfdbe1", "efedf0", "fbfafb"], PINK), (["a8486f", "d0709a", "ec9dbd", "f7c0d5", "fde2ec"], ["ecd3de", "ffffff", "ffffff"])]  # Black, white, pink.
+BIKINI = [BLACK, RED, ["0d4b52", "14707a", "1e97a0", "42bcc0", "86dcd8"], ["9c6a12", "cc9320", "efba3a", "f9d468", "fdeaa4"]]  # Black, red, teal, yellow.
 
 def one_piece(p, n, soft, _):
     """A ribbed tank top and briefs in one, with bound edges."""
@@ -148,3 +153,9 @@ for number, (female.LEATHER, female.FABRIC) in enumerate(TACTICAL):
 female.GARMENT = female.nightgown
 for number, female.SATIN in enumerate(SATIN):
     save("cosmetics_female", "nightgown", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.kitty
+for number, (female.CLOTH, female.STITCH) in enumerate(KITTY):
+    save("cosmetics_female", "kitty", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.bikini
+for number, female.CLOTH in enumerate(BIKINI):
+    save("cosmetics_female", "bikini", number, unwrap(*layout["female"], female.paint)[0])

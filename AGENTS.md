@@ -64,7 +64,7 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Female cosmetics** are a set of their own: `content/cosmetics_female/<id>/`, built by `tools/build_cosmetics_female.py` on the body from `tools/build_character_female.py`. The game does not load them yet, on purpose. Her default hair is `shaved` and her default undergarments are `thrall`, like the male's.
 
-**Undergarments** (slot `under`) have no scene. Their `skin` and `colors` are textures of the whole body, made by `tools/build_undergarments.py` for both. Run it again after changing a body or its paint.
+**Undergarments** (slot `under`) are always painted on the body, never a 3D piece, so they have no scene. Their `skin` and `colors` are textures of the whole body, made by `tools/build_undergarments.py` for both. Run it again after changing a body or its paint.
 
 **Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked.
 

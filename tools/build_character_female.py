@@ -641,7 +641,102 @@ def nightgown(result, p, n, soft, cloth):
     return np.where(bow[:, None], garment_pick(SATIN, np.where(across == 0, 1, 4)), result)
 
 
+def tied_briefs(p, n):
+    """Small briefs on strings that tie at the hips: where the cloth, the strings, the knots and the ends of the knots are."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead = forward > -.01
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    before = (z < .928 + .20 * side) & (z > .866 + np.maximum(side - .020, 0) * 1.65) & (side < .080)
+    behind = (z < .968 - .04 * side) & (z > .854 + np.maximum(side - .014, 0) * 1.45) & (side < .090)
+    string = (way > .50) & (way < 2.70) & (np.abs(z - np.interp(way, (.50, 1.45, 2.65), (.940, .986, .963))) < .0054) & (side < .172)
+    KNOT = """
+##.##
+#.#.#
+##.##
+.#.#.
+.#.#.
+.o.o.
+"""
+    rows = KNOT.split()
+    across, down = np.floor(forward * DENSITY + 1).astype(int) + 2, 128 - np.floor(z * DENSITY + .5).astype(int)
+    hip = (n[:, 0] * np.sign(p[:, 0]) > .5) & (side > .11) & (side < .172)
+    code = np.array([rows[d][a] if 0 <= d < 6 and 0 <= a < 5 else "." for d, a in zip(down, across)])
+    return np.where(ahead, before, behind), string, hip & (code == "#"), hip & (code == "o")
+
+
+def kitty(result, p, n, soft, cloth):
+    """A frilled band round the chest with a cat's face cut out of it, a collar with a bell, and briefs with ears."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    round_ = np.where(np.abs(soft[:, 0]) > .75, forward, side)
+    column, row = np.floor(round_ * DENSITY + .5).astype(int), np.floor(z * DENSITY + .5).astype(int)
+    across = np.floor(side * DENSITY + .5).astype(int)
+    outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    skin, shade = result, .8 * soft[:, 2]
+    wave = pixel * (column % 3 == 0)
+
+    top, low = np.where(ahead, 1.316, 1.272) - wave, np.where(ahead, 1.166, 1.174) + wave
+    chest = (z > low) & (z < top) & (side < np.where(z > 1.25, .114, .112 + (1.250 - z) * .3)) & (outside | cloth)
+    weave = np.zeros(len(p))
+    # Elastic near both edges: a dark line, a frill beyond it, and gathers running in from it.
+    weave -= np.isin(row, np.array([165, 152])) & ahead | np.isin(row, np.array([160, 153])) & ~ahead
+    frill = np.where(ahead, (row > 165) | (row < 152), (row > 160) | (row < 153))
+    weave += np.where(frill, .9 - 1.2 * (column % 3 == 1), 0)
+    weave -= .9 * (~frill & (column % 4 == 2) & np.where(ahead, (row > 162) | (row < 155), (row > 158) | (row < 155)))
+    weave = 2.0 + shade + weave * chest
+    briefs, string, knot, ends = tied_briefs(p, n)
+    ears = ahead & (z >= .925) & (across >= 1) & (across <= 5) & (z < .934 + pixel * np.array([0, 1, 2, 4, 3, 1, 0])[np.minimum(across, 6)])
+    weave -= briefs & ahead & (across > 2) & (z < .866 + np.maximum(side - .020, 0) * 1.65 + pixel)
+    collar = np.isin(row, (181, 182)) & (forward > -.11) & (forward < .045) & (side < .07)
+    straps = ahead & (z > 1.300) & (z < 1.420) & (np.abs(side - np.interp(z, (1.310, 1.380, 1.415), (.072, .046, .036))) < .0056)
+    worn = chest | briefs | ears | string | knot | collar | straps
+    weave = np.where(knot, 3.4, weave)
+    result = np.where(worn[:, None], garment_pick(CLOTH, weave), result)
+
+    # The face, its right half: # is the stitching round the hole, o the hole.
+    FACE = """
+...#...
+..#o#..
+..#o#..
+##oo#..
+oooo#..
+oooo#++
+oooo#..
+oooo#++
+ooo#...
+###....
+"""
+    rows, down = FACE.split(), 165 - row
+    code = np.array([rows[d][c] if a and 0 <= d < 10 and c < 7 else "." for d, c, a in zip(down, across, ahead)])
+    result = np.where(((code == "o") & chest)[:, None], skin, result)
+    stitched = np.isin(code, ("#", "+")) & chest | ends | ahead & (across == 3) & np.isin(row, (120, 121)) & ears
+    result = np.where(stitched[:, None], garment_pick(STITCH, 1 + shade), result)
+    bell = ahead & (z > 1.36) & (((across <= 1) & np.isin(row, (179, 178))) | (across == 0) & np.isin(row, (180, 177)))
+    return np.where(bell[:, None], garment_pick(["8a6420", "d9a93c", "f3d27a"], np.where(row == 178, np.where(across == 0, 0, 1), 1.6)), result)
+
+
+def bikini(result, p, n, soft, cloth):
+    """Two triangles and small briefs, all on strings."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    row, across = np.floor(z * DENSITY + .5).astype(int), np.floor(side * DENSITY + .5).astype(int)
+    outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    inner, outer = np.interp(z, (1.205, 1.335), (.014, .052)), np.interp(z, (1.205, 1.250, 1.335), (.116, .102, .062))
+    cup = ahead & (z > 1.206) & (z < 1.336) & (side > inner) & (side < outer) & cloth
+    hem = cup & ((side < inner + pixel) | (side > outer - pixel) | (z < 1.206 + pixel))
+    strings = outside & (row == 155) & (side < .130)
+    strings |= ahead & (z > 1.300) & (z < 1.400) & (np.abs(side - np.interp(z, (1.330, 1.390), (.057, .042))) < .0046)
+    strings |= (np.abs(z - np.interp(forward, (-.075, -.035, .008), (1.420, 1.414, 1.388))) < pixel * .6) & (forward < .012) & (forward > -.11) & (side < .055) & (z > 1.36) & ((forward < -.020) | (side > .031))
+    # Tied behind, in a small bow with two ends.
+    bow = ~ahead & (((across == 1) & np.isin(row, (156, 154))) | ((across == 2) & np.isin(row, (157, 156, 153, 152))) | ((across == 3) & np.isin(row, (157, 156))))
+    briefs, string, knot, ends = tied_briefs(p, n)
+    edge = briefs & (z < np.where(ahead, .866 + np.maximum(side - .020, 0) * 1.65, .854 + np.maximum(side - .014, 0) * 1.45) + pixel) & (across > 2)
+    weave = 2.4 + .8 * soft[:, 2] - 1.0 * (hem | edge) + .6 * (strings | string) + 1.2 * (knot | ends | bow)
+    return np.where((cup | strings | bow | briefs | string | knot | ends)[:, None], garment_pick(CLOTH, weave), result)
+
+
 GARMENT = underwear
+CLOTH, STITCH = ["08080c", "121219", "1e1e28", "2d2d3a", "464658"], ["c04a86", "ee7fb4", "f9b3d3"]
 SATIN = ["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"]
 FABRIC = ["08080c", "101017", "191922", "262633", "3d3d50"]
 LEATHER = ["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"]
