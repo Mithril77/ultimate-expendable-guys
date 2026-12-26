@@ -14,6 +14,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 body = female.base
+body.verts = female.upright_verts  # Everything here is laid out on the upright body, and moved with her head at the end.
+PLACE = Vector((0, female.FORWARD, female.LONGER))
 cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
 # Dark to light: chestnut, then black, blonde and red.
 cosmetics.HAIR = ["321c15", "48291d", "613a29", "7c4f38"]
@@ -596,4 +598,8 @@ def viking_braids():
 if __name__ == "__main__":
     for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids"]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
-        cosmetics.build(name, *globals()[name]())
+        points, polygons, paint, *rest = globals()[name]()
+        moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
+        if len(rest) > 3 and rest[3]:
+            rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, parent) for part, belongs, at, parent in rest[3]]
+        cosmetics.build(name, [Vector(p) + PLACE for p in points], polygons, moved, *rest)

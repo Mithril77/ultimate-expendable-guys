@@ -171,6 +171,7 @@ def painter(face, palette, alpha):
 
     def paint(p, n, soft, _):
         """The colours, or how much they cover."""
+        p = female.upright(p)
         across, down = np.floor(p[:, 0] * female.DENSITY + .5).astype(int), top - np.floor(p[:, 2] * female.DENSITY + .5).astype(int)
         across = across + 9 if len(rows[0]) == 19 else np.abs(across)
         result = np.zeros((len(p), 3))
