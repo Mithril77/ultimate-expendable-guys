@@ -164,7 +164,8 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 func attack(heavy: bool) -> void:
 	var move := (_held if _held else MatchState.UNARMED).attack(heavy)
 	_arm.start(move)
-	Sfx.play_later(move.sound_name(), _player, move.hit_delay - WHOOSH_TIME)
+	if move: # There is none with a chest in hand.
+		Sfx.play_later(move.sound_name(), _player, move.hit_delay - WHOOSH_TIME)
 
 
 func is_attacking() -> bool:
