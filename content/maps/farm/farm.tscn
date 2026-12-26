@@ -6,17 +6,11 @@
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
 [ext_resource type="PackedScene" path="res://content/props/floor/floor.tscn" id="planks"]
-[ext_resource type="ArrayMesh" path="res://content/maps/farm/farmhouse.obj" id="farmhouse"]
-[ext_resource type="Texture2D" path="res://content/maps/farm/farmhouse.png" id="farmhouse_png"]
+[ext_resource type="PackedScene" path="res://content/maps/farm/farmhouse.tscn" id="farmhouse"]
 [ext_resource type="ArrayMesh" path="res://content/maps/farm/shed.obj" id="shed"]
 [ext_resource type="Texture2D" path="res://content/maps/farm/shed.png" id="shed_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/farm/bale.obj" id="bale"]
 [ext_resource type="Texture2D" path="res://content/maps/farm/bale.png" id="bale_png"]
-
-[sub_resource type="StandardMaterial3D" id="farmhouse_mat"]
-albedo_texture = ExtResource("farmhouse_png")
-metallic_specular = 0.1
-texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="shed_mat"]
 albedo_texture = ExtResource("shed_png")
@@ -31,15 +25,6 @@ texture_filter = 2
 [sub_resource type="BoxShape3D" id="ground_box"]
 size = Vector3(160, 4, 160)
 
-[sub_resource type="BoxShape3D" id="house"]
-size = Vector3(20, 8, 20.5)
-
-[sub_resource type="BoxShape3D" id="post"]
-size = Vector3(0.24, 3.9, 0.24)
-
-[sub_resource type="BoxShape3D" id="chimney"]
-size = Vector3(1.4, 5.2, 1.4)
-
 [sub_resource type="BoxShape3D" id="shed_box"]
 size = Vector3(8, 4, 8)
 
@@ -51,9 +36,6 @@ size = Vector3(1, 60, 78)
 
 [sub_resource type="BoxShape3D" id="edge_z"]
 size = Vector3(46, 60, 1)
-
-[sub_resource type="ConvexPolygonShape3D" id="house_roof"]
-points = PackedVector3Array(-10, 7.9, 10.25, -10, 8, 10.25, -10, 12.1, 2, -10, 12.1, -2, -10, 8, -10.25, -10, 7.9, -10.25, 10, 7.9, 10.25, 10, 8, 10.25, 10, 12.1, 2, 10, 12.1, -2, 10, 8, -10.25, 10, 7.9, -10.25)
 
 [sub_resource type="ShaderMaterial" id="ground_mat"]
 shader = ExtResource("ground")
@@ -148,80 +130,8 @@ position = Vector3(-2, 4, 2)
 [node name="Roof4" parent="Shed" instance=ExtResource("planks")]
 position = Vector3(2, 4, 2)
 
-[node name="Farmhouse" type="StaticBody3D" parent="."]
+[node name="Farmhouse" parent="." instance=ExtResource("farmhouse")]
 position = Vector3(2, 0, -22)
-collision_layer = 1
-collision_mask = 0
-
-[node name="Mesh" type="MeshInstance3D" parent="Farmhouse"]
-mesh = ExtResource("farmhouse")
-surface_material_override/0 = SubResource("farmhouse_mat")
-
-[node name="Walls" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(0, 4, 0)
-shape = SubResource("house")
-
-[node name="Roof" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(0, 0, 0)
-shape = SubResource("house_roof")
-
-[node name="Chimney" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(6, 11.9, -5)
-shape = SubResource("chimney")
-
-[node name="Post1" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(-9.8, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Post2" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(-6, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Post3" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(-2, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Post4" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(2, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Post5" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(6, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Post6" type="CollisionShape3D" parent="Farmhouse"]
-position = Vector3(9.8, 1.95, 13.8)
-shape = SubResource("post")
-
-[node name="Porch1" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(-8, 4, 12)
-
-[node name="Ridge1" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(-8, 12, 0)
-
-[node name="Porch2" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(-4, 4, 12)
-
-[node name="Ridge2" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(-4, 12, 0)
-
-[node name="Porch3" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(0, 4, 12)
-
-[node name="Ridge3" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(0, 12, 0)
-
-[node name="Porch4" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(4, 4, 12)
-
-[node name="Ridge4" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(4, 12, 0)
-
-[node name="Porch5" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(8, 4, 12)
-
-[node name="Ridge5" parent="Farmhouse" instance=ExtResource("planks")]
-position = Vector3(8, 12, 0)
 
 [node name="Bale1" type="StaticBody3D" parent="."]
 position = Vector3(-7, 0, 9)
@@ -331,7 +241,7 @@ shape = SubResource("bale_box")
 position = Vector3(2, 4.1, 26)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
-position = Vector3(2, 12.1, -22)
+position = Vector3(0.2, 11.1, -24.5)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(2, 4.15, 26)

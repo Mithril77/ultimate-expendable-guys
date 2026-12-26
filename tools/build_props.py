@@ -43,13 +43,15 @@ class Board:
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
     blocks, or "block" for one stone. "iron" makes it metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
     `decal` paints on top of it: a function that gets the picture and where each pixel is in the finished prop.
+    `swatch` is (name, width, height, x, y): the front and back are cut from one shared painting of that size in metres,
+    starting x and y into it, so big walls and roofs don't each need their own.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
     """
 
-    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None, decal=None):
+    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None, decal=None, swatch=None):
         self.outline = np.array(outline, float)
         self.back, self.front, self.tone, self.stamp, self.spin, self.stone = back, front, tone, stamp, spin, stone
-        self.decal = decal
+        self.decal, self.swatch = decal, swatch
         at = lambda z: np.array([[x, y, z - np.sign(z) * taper * y] for x, y in outline], float)
         b, f = at(back), at(front)
         across, up = self.outline[1] - self.outline[0], self.outline[3] - self.outline[0]
@@ -368,6 +370,15 @@ def build(name, parts, muddy=True, folder=None, SHEET=SHEET):
         for corners, sawn in board.faces:
             normal = np.cross(corners[1] - corners[0], corners[3] - corners[0])
             normal /= np.linalg.norm(normal)
+            if board.swatch and abs(normal[2]) > .9:
+                key, wide, tall, x, y = board.swatch
+                if key not in stamps:
+                    whole = Board([(0, 0), (wide, 0), (wide, tall), (0, tall)], -.1, .1, board.tone, stone=board.stone)
+                    painter = paint_plain if isinstance(board.stone, str) else paint_stone if board.stone else paint
+                    stamps[key] = len(islands), painter(np.random.default_rng(zlib.crc32(key.encode())), whole.faces[0][0], np.array([0, 0, 1.0]), np.array([1.0, 0, 0]),
+                        np.array([0, 1.0, 0]), np.array([0, 0, .1]), (int(wide * DENSITY) + 2 * PAD, int(tall * DENSITY) + 2 * PAD), whole, False, [whole], [], None)
+                islands.append((*stamps[key], corners @ turn.T + offset, turn @ normal, (corners[:, :2] + [x, y]) * DENSITY + PAD))
+                continue
             along = np.array([0, 0, 1.0]) if sawn else board.grain
             along = along - (along @ normal) * normal
             v = along / np.linalg.norm(along)
