@@ -13,8 +13,8 @@
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
-- A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box A half-wall is half a wall high
-- Weapons and items will come from placed props. Until we build up to them there are none, and the building pieces are all there is: wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box and a rubble pile. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
+- A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box. Spikes cover 2 m, stand 1 m tall, follow the same rule and hurt anyone touching the points A half-wall is half a wall high
+- Weapons and items will come from placed props. Until we build up to them there are none, and the building pieces are all there is: wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props

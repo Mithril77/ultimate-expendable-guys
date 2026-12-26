@@ -20,6 +20,8 @@ WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b
 IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
+STEEL = ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b", "a0a4a8", "c0c3c6"]
+RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "9c8072"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -32,7 +34,7 @@ class Board:
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
-    blocks, or "block" for one stone.
+    blocks, or "block" for one stone. "iron" makes it metal instead.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
     """
 
@@ -261,6 +263,35 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
     return spun(image, board.spin)
 
 
+def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
+    """Paints one face of forged iron: worn edges, a few hammer marks, and rust creeping up from its foot."""
+    w, h = size
+    X, Y = np.meshgrid(np.arange(w), np.arange(h))
+    world = origin + ((X[..., None] + .5 - PAD) * u + (Y[..., None] + .5 - PAD) * v) / DENSITY
+    tone = np.full((h, w), .5 + board.tone)
+    centre = corners.mean(0)
+    for a, b in zip(corners, np.roll(corners, -1, 0)):
+        out = np.cross(b - a, normal)
+        out /= np.linalg.norm(out)
+        out *= np.sign((a - centre) @ out)
+        near = (a - world) @ out * DENSITY < 2.5
+        tone[near] += .125 if (a - centre) @ out > 0 and (out @ [-1, 1, 0] > 0) else -.125
+    up = Y / h
+    tone[up > .8] += .125  # Sharpened tips stay bright.
+    ragged = np.repeat(rng.uniform(-.06, .06, w // 3 + 1), 3)[:w]
+    rust = (up < .1 + ragged) & board.upright
+    for _ in range(rng.poisson(w * h / 4500)):
+        x, y, wide, tall = rng.integers(0, w), h * rng.beta(1, 2.5), rng.uniform(2, 5), rng.uniform(4, 13)
+        rust |= ((X - x) / wide) ** 2 + ((Y - y) / tall) ** 2 < 1
+    for _ in range(rng.poisson(w * h / 1500)):
+        x, y = rng.integers(0, w), rng.integers(0, h)
+        tone[y:y + rng.integers(2, 6), x:x + rng.integers(2, 5)] -= .125
+    index = np.clip(tone * len(STEEL), 0, len(STEEL) - 1).astype(int)
+    image = np.array([rgb(c) for c in STEEL])[index]
+    image[rust] = np.array([rgb(c) for c in RUSTY])[index][rust]
+    return image
+
+
 def build(name, parts, muddy=True):
     """Each part is (boards, nails, turn, offset): drawn standing up, then turned and moved into place."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
@@ -284,7 +315,7 @@ def build(name, parts, muddy=True):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), (paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_iron if board.stone == "iron" else paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
             islands.append((*stamps[key], corners @ turn.T + offset, turn @ normal, (spots - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
@@ -654,6 +685,31 @@ def rubble():
     return parts, False
 
 
+def spikes():
+    """Spikes: sixteen forged iron points in a 2 m plank base, 1 m tall."""
+    rng = np.random.default_rng(41)
+    seams = lanes(rng, -1, 1, 5, .15)
+    base = [Board([(a, -1), (b, -1), (b, 1), (a, 1)], 0, rng.uniform(.075, .09), rng.uniform(-.14, 0), keep=(0, 2, 3, 4, 5))
+        for a, b in zip(seams, seams[1:])]
+    nails = []
+    for y in (-.48, .48):
+        base.append(Board(level(-1, 1, y, y, .08), .06, .105, -.06, stone="iron"))
+    for a, b in zip(seams, seams[1:]):
+        nails += [(np.array([(a + b) / 2, y, face.front]), np.array([0, 0, 1])) for face in base[:5] if face.outline[0][0] == a for y in (-.9, .9)]
+    parts = [(base, nails, LAID, HERE)]
+    for x, z in np.ndindex(4, 4):
+        tall = rng.uniform(.78, .9)
+        foot, tip = .085, .004
+        point = Board([(-foot, 0), (foot, 0), (tip, tall), (-tip, tall)], -foot, foot, rng.choice([-.06, 0, .06]),
+            taper=(foot - tip) / tall, keep=(0, 1, 3, 5), stone="iron")
+        spin, lean = rng.uniform(-.5, .5), rng.uniform(-.09, .09)
+        turn = np.array([[np.cos(spin), 0, np.sin(spin)], [0, 1, 0], [-np.sin(spin), 0, np.cos(spin)]]) @ [
+            [np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]]
+        at = np.array([x * .48 - .72, .08, z * .48 - .72]) + rng.uniform(-.05, .05, 3) * [1, 0, 1]
+        parts.append(([point], [], turn, at))
+    return parts, False
+
+
 def testing_block():
     """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
     grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
@@ -735,5 +791,5 @@ def testing_block():
 if not sys.argv[1:] or "testing_block" in sys.argv:
     testing_block()
 for name in [n for n in sys.argv[1:] if n != "testing_block"] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble"]:
+        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes"]:
     build(name, *globals()[name]())
