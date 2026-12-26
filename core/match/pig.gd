@@ -89,7 +89,8 @@ func show_pig(now: Dictionary) -> void:
 	if mood == _mood:
 		return
 	_mood = mood
-	stuck = 0.0
+	if mood == PigModel.Mood.DEAD:
+		stuck = 0.0
 	_model.show_pig(now)
 	if freeze:
 		return
@@ -157,6 +158,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_last_rise = speed.y
 	if _mood == PigModel.Mood.AWAKE:
 		speed = _wander(state, speed, ground != null, Player.ICE_GRIP if surface and surface.friction < Player.ICE_FRICTION else 1.0)
+	if stuck > 0.0:
+		stuck -= state.step
+		speed = Vector3(0, minf(speed.y, 0.0), 0)
 	state.linear_velocity = speed
 
 
@@ -178,9 +182,6 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 	var upright := Basis(Vector3.UP, _yaw)
 	state.transform.basis = state.transform.basis.orthonormalized().slerp(upright, 1.0 - exp(-UPRIGHT_RATE * state.step))
 	state.angular_velocity = Vector3.ZERO
-	if stuck > 0.0:
-		stuck -= state.step
-		return Vector3(0, minf(speed.y, 0.0), 0)
 	if not grounded:
 		return speed
 	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * WALK_SPEED if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
