@@ -462,8 +462,8 @@ def build():
     sheet, uvs = unwrap(corners, [tuple(p.vertices) for p in mesh.polygons], [p.material_index == 1 for p in mesh.polygons])
     # Which pixels the game recolours: irises in red, their shaded top in green.
     parts = [(sheet == [int(FACE_COLORS[key][i:i + 2], 16) for i in (0, 2, 4)]).all(2) for key in "ik"]
-    Image.fromarray(np.dstack(parts + [parts[0] & False])[::-1].astype(np.uint8) * 255).save(OUT.parent / "character_face.png")
-    Image.fromarray(eye_marks((parts[0] | parts[1])[::-1])).save(OUT.parent / "character_marks.png")
+    Image.fromarray(np.dstack(parts + [parts[0] & False])[::-1].astype(np.uint8) * 255).save(OUT.with_name(OUT.stem + "_face.png"))
+    Image.fromarray(eye_marks((parts[0] | parts[1])[::-1])).save(OUT.with_name(OUT.stem + "_marks.png"))
     layer = mesh.uv_layers.new()
     for polygon in mesh.polygons:
         for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):
@@ -830,10 +830,14 @@ def animate(rig):
         rig.animation_data.action = None
 
 
-if __name__ == "__main__":
+def export():
     skeleton, _ = build()
     animate(skeleton)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=str(OUT), export_format="GLB", export_animation_mode="NLA_TRACKS",
         export_force_sampling=True, export_optimize_animation_size=True, export_materials="EXPORT", export_yup=True)
+
+
+if __name__ == "__main__":
+    export()
