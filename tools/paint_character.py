@@ -168,6 +168,22 @@ def color(p, n, soft, cloth):
     return result
 
 
+def eye_marks(irises):
+    """What to paint when the eyes are closed or dead, given which pixels are irises: see skin.gdshaderinc."""
+    marks = np.zeros((*irises.shape, 3), np.uint8)
+    rows, columns = np.where(irises)
+    middle, top = (columns.min() + columns.max()) / 2, rows.min()
+    for side in (columns < middle, columns > middle):
+        eye = (columns[side].min() + columns[side].max()) // 2
+        marks[top - 1:top + 2, eye - 2:eye + 3, 0] = 255
+        marks[top + 1, eye - 1:eye + 2, 1] = 255
+        marks[top, [eye - 2, eye + 2], 1] = 255
+        for down, across in np.ndindex(7, 7):  # Just below the eyebrow.
+            if abs(abs(down - 3) - abs(across - 3)) < 2:
+                marks[top - 2 + down, eye - 3 + across, 2] = 255
+    return marks
+
+
 def closest(p, a, b, c):
     """The barycentric weights of the point of each flat triangle nearest to p, and how far it is."""
     ab, ac, ap = b - a, c - a, p - a

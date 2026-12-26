@@ -23,7 +23,7 @@
 - The host also picks the map: the Testing Room, or Cloud Turrets, a broken bridge between two castle turrets above the clouds. Falling into the clouds kills. Props can be placed anywhere along the bridge, but never inside solid parts of a map
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
-- Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with yellow stars over their eyes, until it wears off, then get up. The dead have big black Xs over theirs
+- Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
 - Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
