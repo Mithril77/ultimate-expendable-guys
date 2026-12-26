@@ -1,4 +1,4 @@
-"""Builds the Cloud Turrets models into content/maps/cloud_turrets: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets and Farm maps into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from build_props import HERE, LAID, PROPS, STANDING, Board, Masonry, build
+from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Masonry, build, level
 
 OUT = PROPS.parent / "maps/cloud_turrets"
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
@@ -181,11 +181,166 @@ def puff():
     print(f"puff: {len(polygons)} triangles")
 
 
+# --- Farm ------------------------------------------------------------------------------
+FARM = PROPS.parent / "maps/farm"
+PLAIN.update({"white": ["3f3f3c", "5d5c55", "7f7c70", "a09b8a", "bdb7a3", "d0cab6", "e0dbc9", "eeeadb"],
+    "barn": ["1f0e0c", "331612", "4a1f19", "612a21", "77362a", "8a4535", "9d5846", "b0705c"],
+    "shutter": ["0f1a1c", "17282a", "20383a", "2b494a", "385b5a", "486e6b", "5c827d", "759791"],
+    "glass": ["0d1419", "141f27", "1c2c37", "263b48", "33505e", "476a78", "668b96", "93b2b8"],
+    "blade": ["1a240d", "26340f", "334416", "42561d", "526927", "647c33", "7a9142", "93a657"],
+    "hay": ["3a2a12", "5a421c", "7a5b28", "977436", "b08c47", "c5a35b", "d6b974", "e6cf93"]})
+FARM_MODELS = {"farmhouse": 2048, "shed": 1024, "bale": 1024, "fence": 512, "wheat": 256, "grass": 256, "trunk": 512}  # And how wide their textures are.
+framed = lambda x0, x1, y0, y1, r: [box(x0 - r, x1 + r, y1, y1 + r), box(x0 - r, x1 + r, y0 - r, y0), box(x0 - r, x0, y0, y1), box(x1, x1 + r, y0, y1)]
+
+
+def pane(x, y, wide, tall, wall, shutters=True):
+    """A window on a wall that stands `wall` from the middle, its middle at (x, y)."""
+    x0, x1, y0, y1 = x - wide / 2, x + wide / 2, y - tall / 2, y + tall / 2
+    boards = [Board(box(x0, x1, y0, y1), wall - .05, wall + .03, keep=(0,), stamp="glass", stone="glass")]
+    boards += [Board(o, wall - .05, wall + .1, .1, stamp="frame", stone="white") for o in framed(x0, x1, y0, y1, .12)]
+    boards += [Board(o, wall - .05, wall + .06, .1, stamp="bar", stone="white") for o in (box(x - .03, x + .03, y0, y1), box(x0, x1, y - .03, y + .03))]
+    if shutters:
+        for a in (x0 - .72, x1 + .17):
+            boards.append(Board(box(a, a + .55, y0 - .05, y1 + .05), wall - .05, wall + .07, -.1, stamp="shutter", stone="shutter"))
+            boards += [Board(box(a + .07, a + .48, b, b + .1), wall, wall + .1, .05, stamp="slat", stone="shutter") for b in np.arange(y0 + .08, y1 - .1, .24)]
+    return boards
+
+
+def farmhouse():
+    """A white farmhouse, 20 m square, with a porch along +Z and a flat walk on the ridge. The planks to walk on are Wood Floors."""
+    parts, wide = [], 10.0
+    base = Masonry(np.random.default_rng(91), (-2.2, 2.2), (0, .5), (.2, .3), (.35, .8))
+    lap = lambda n: f"lap{n % 6}"
+    for k in range(4):
+        turn = facing(k * 90)
+        for i, x in enumerate((-8, -4, 0, 4, 8)):
+            boards = [Board(box(-2, 2, 0, .5), wide - .3, wide + .06, stamp="base", keep=(0, 4), stone=base)]
+            for j in range(30):
+                boards.append(Board(box(-2, 2, .5 + j / 4, .75 + j / 4), wide - .3, wide, .06 - .03 * ((i * 3 + j * 5) % 3), stamp=lap(i * 3 + j * 5), keep=(0,), stone="white"))
+            trim = [Board(box(-2, 2, *y), wide - .1, wide + .05, .1, stamp="trim", keep=(0, 2, 4), stone="white") for y in ((.5, .62), (4.1, 4.3))]
+            if k == 0 and x == 0:
+                trim += [Board(o, wide - .05, wide + .12, .1, stamp="doorframe", stone="white") for o in framed(-.6, .6, .1, 2.5, .16)]
+                trim += [Board(box(-.6, .6, .1, 2.5), wide - .05, wide + .07, stamp="door", stone="barn")]
+                trim += [Board(box(a, a + .42, *y), wide, wide + .1, -.08, stamp="panel", stone="barn") for a in (-.5, .08) for y in ((.3, 1.1), (1.3, 2.3))]
+                trim += [Board(box(.42, .5, 1.16, 1.24), wide, wide + .16, stamp="knob", stone="iron")]
+            else:
+                trim += pane(0, 2.1, 1.2, 1.7, wide)
+            trim += pane(0, 6, 1.2, 1.7, wide)
+            parts += [(boards, [], turn, turn @ np.array([x, 0, 0])), (trim, [], turn, turn @ np.array([x, 0, 0]))]
+        parts.append(([Board(box(-.18, .18, 0, 7.95), -.18, .18, .1, stamp="corner", stone="white")], [], turn, turn @ np.array([wide - .1, 0, wide - .1])))
+        if k % 2:  # Gables, cut off flat by the walk along the ridge.
+            boards = []
+            for j in range(16):
+                y0, y1 = 8 + j / 4, 8.25 + j / 4
+                a, b = [10.2 - (y - 8) * 2 for y in (y0, y1)]
+                full = int(b / 2) * 2
+                boards += [Board(box(x, x + 2, y0, y1), wide - .3, wide, .03 * (j % 3 - 1), stamp=f"gable{(j * 5 + x) % 4}", keep=(0,), stone="white") for x in range(-full, full, 2)]
+                boards.append(Board([(full, y0), (a, y0), (b, y1), (full, y1)], wide - .3, wide, keep=(0,), stamp=f"end{j}", stone="white"))
+                boards.append(Board([(-a, y0), (-full, y0), (-full, y1), (-b, y1)], wide - .3, wide, keep=(0,), stamp=f"far{j}", stone="white"))
+            parts += [(boards, [], turn, HERE), (pane(0, 9.8, 1.4, 1.5, wide, False), [], turn, HERE)]
+            continue
+        # The slate, laid on the slope the scene's collision has.
+        rise, run = 4.1, 8.25
+        long = np.hypot(rise, run)
+        c, s = rise / long, run / long
+        slope = turn @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+        slates = Masonry(np.random.default_rng(92), (-2.1, 2.1), (-.2, long), (.24, .3), (.24, .42))
+        for x in (-8, -4, 0, 4, 8):
+            parts.append(([Board(box(-2, 2, -.2, long), -.2, .03, -.05, stamp="slates", keep=(0, 1, 2), stone=slates)], [], slope, turn @ np.array([x, 8, 10.25])))
+            parts.append(([Board(box(-2, 2, 7.72, 7.98), 9.9, 10.24, .1, stamp="eave", keep=(0, 1, 2), stone="white")], [], turn, turn @ np.array([x, 0, 0])))
+        for x in (-10.1, 10.1):
+            parts.append(([Board(box(-.14, .14, -.2, long), -.3, .1, .1, stamp="rake", stone="white")], [], slope, turn @ np.array([x, 8, 10.25])))
+    for x in (-9.8, -6, -2, 2, 6, 9.8):  # The porch.
+        boards = [Board(box(-.12, .12, 0, 3.9), -.12, .12, .05, stamp="porchpost", stone="white")]
+        boards += [Board(box(-.19, .19, *y), -.19, .19, .1, stamp="porchcap", stone="white") for y in ((0, .25), (3.45, 3.62))]
+        parts.append((boards, [], STANDING, np.array([x, 0, 13.8])))
+    for x in (-8, -4, 0, 4, 8):
+        parts.append(([Board(box(-2, 2, 3.62, 3.92), -.1, .1, .08, stamp="beam", stone="white")], [], STANDING, np.array([x, 0, 13.8])))
+    for x in (-9.8, 9.8):
+        parts.append(([Board(box(-1.85, 1.85, 3.62, 3.92), -.1, .1, .08, stamp="sidebeam", stone="white")], [], facing(90), np.array([x, 0, 11.85])))
+    for k in range(4):  # The chimney, on the far slope.
+        stones = masonry(93, .7, 5)
+        parts.append(([Board(box(-.7, .7, 0, 5), .4, .7, stamp="chimney", keep=(0,), stone=stones), Board(box(-.8, .8, 4.9, 5.2), 0, .8, .1, stamp="pot", keep=(0, 1, 2, 4), stone="stack")], [], facing(k * 90), np.array([6, 9.3, -5])))
+    return parts
+
+
+def shed():
+    """A red plank shed, 8 m square and 4 m high, with its doors towards -Z. Its flat roof is four Wood Floors."""
+    parts = []
+    for k in range(4):
+        turn, rng = facing(k * 90), np.random.default_rng(94 + k)
+        boards = [Board(box(x - 4, x - 3.6, 0, 3.92), 3.7, 3.96 + rng.uniform(0, .04), rng.uniform(-.1, .06), stamp=f"plank{rng.integers(5)}", keep=(0, 3, 5), stone="barn") for x in np.arange(0, 8, .4)]
+        trim = [Board(box(-4, 4, 3.64, 3.92), 3.8, 4.08, .05, stamp="fascia", keep=(0, 2, 4), stone="white"), Board(box(3.82, 4.08, 0, 3.92), 3.82, 4.08, .05, stamp="post", stone="white")]
+        if k == 2:
+            for x in (-1.55, .05):
+                trim += [Board(box(x + a, x + a + .3, .08, 2.9), 3.8, 4.05, -.12 + .06 * (i % 2), stamp=f"leaf{i % 3}", stone="barn") for i, a in enumerate(np.arange(0, 1.5, .3))]
+                trim += [Board(o, 3.8, 4.1, .05, stamp="doortrim", stone="white") for o in framed(x + .12, x + 1.38, .2, 2.78, .12)]
+                for a, b in ((.2, 2.78), (2.78, .2)):
+                    trim.append(Board([(x + .12, a - .1), (x + 1.38, b - .1), (x + 1.38, b + .1), (x + .12, a + .1)], 3.8, 4.09, .03, stamp="cross", stone="white"))
+        else:
+            trim += pane(0, 2.1, 1.3, 1.1, 4.0, False)
+        parts += [(boards, [], turn, HERE), (trim, [], turn, HERE)]
+    return parts
+
+
+def bale():
+    """A block of hay, 2 m each way, tied with rope."""
+    parts, rng = [], np.random.default_rng(97)
+    for k in range(4):
+        turn = facing(k * 90)
+        boards = [Board(box(-1, 1, y / 4, y / 4 + .25), .8, .95 + rng.uniform(0, .05), rng.uniform(-.1, .1), stamp=f"straw{rng.integers(4)}", keep=(0, 2, 4), stone="hay") for y in range(8)]
+        if k % 2 == 0:
+            boards += [Board(box(x - .04, x + .04, 0, 2.02), .9, 1.02, -.1, stamp="rope", keep=(0, 3, 5), stone="rope") for x in (-.5, .5)]
+        parts.append((boards, [], turn, HERE))
+    top = [Board(box(-1 + i / 4, -.75 + i / 4, -1, 1), 1.9, 2 - rng.uniform(0, .03), rng.uniform(-.08, .1), stamp=f"top{i % 3}", keep=(0, 3, 5), stone="hay") for i in range(8)]
+    top += [Board(box(x - .04, x + .04, -1.02, 1.02), 1.9, 2.02, -.1, stamp="toprope", stone="rope") for x in (-.5, .5)]
+    return parts + [(top, [], LAID, HERE)]
+
+
+def fence():
+    """Four metres of rail fence, with its post at the left end."""
+    boards = [Board(box(-2.1, -1.9, 0, 1.35), -.1, .1, -.05)] + [Board(level(-2.1, 2.1, y, y + d, .09), .08, .15, t) for y, d, t in ((.55, .05, .05), (1.08, -.04, .1))]
+    return [(boards, [], STANDING, HERE)]
+
+
+def tufts(seed, count, spread, tall, stone, ear):
+    """Loose stalks of wheat or grass."""
+    rng, parts = np.random.default_rng(seed), []
+    for i in range(count):
+        high = tall * rng.uniform(.75, 1.1)
+        boards = [Board([(-.03, 0), (.03, 0), (.012, high), (-.012, high)], -.004, .004, -.1, keep=(0, 1), stamp=f"stalk{i % 3}", stone=stone)]
+        if ear:
+            boards.append(Board([(-.03, high - .05), (.03, high - .05), (.05, high + .2), (-.05, high + .2)], -.03, .03, .08, keep=(0, 1, 3, 5), stamp="ear", stone=stone))
+        lean = rng.uniform(-.16, .16)
+        tilt = np.array([[np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]])
+        parts.append((boards, [], facing(rng.uniform(0, 360)) @ tilt, np.array([*rng.uniform(-spread, spread, 2), 0])[[0, 2, 1]]))
+    return parts
+
+
+def wheat():
+    return tufts(98, 12, .75, 1.05, "hay", True)
+
+
+def grass():
+    return tufts(99, 6, .16, .3, "blade", False)
+
+
+def trunk():
+    """A tree trunk with two boughs. The field script adds the leaves."""
+    def limb(low, high, thick):
+        return [Board([(-thick, 0), (thick, 0), (thick * .6, high), (-thick * .6, high)], -thick, thick, -.12, taper=.4 * thick / high, keep=(0, 1, 3, 5))]
+    lean = lambda a: np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    return [(limb(0, 4.5, .28), [], STANDING, HERE), (limb(0, 2, .13), [], lean(.8), np.array([0, 2.4, 0])), (limb(0, 2, .13), [], facing(70) @ lean(-.8), np.array([0, 2.8, 0]))]
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "roof", "flag_green", "flag_red", "puff"]:
+    FARM.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS]:
         if name == "puff":
             puff()
+        elif name in FARM_MODELS:
+            build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         else:
             parts = flag(name[5:]) if name.startswith("flag_") else globals()[name]()
             build(name, parts, False, OUT, 1024 if name.startswith("flag_") else 2048)

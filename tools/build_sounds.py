@@ -166,6 +166,12 @@ def _(i): return Mix(0.2).put(thump(0.1, near(85), 50, 50), 0, 0.8).put(burst(0.
 @sound("land_metal", 0.35, 2)
 def _(i): return Mix(0.4).put(thump(0.25, 60, 80, 20)).put(burst(0.15, 200, 1400, 40), 0, 1.1).put(cloth(0.18), 0.03, 0.15).done()
 
+@sound("step_grass", 0.16, 4)
+def _(i): return Mix(0.25).put(thump(0.1, near(75), 40, 50), 0, 0.5).put(burst(0.14, 1200, 6000, 32), 0, 0.8).put(burst(0.1, 2000, 7500, 45), 0.05, 0.5).done()
+
+@sound("land_grass", 0.4, 2)
+def _(i): return Mix(0.45).put(thump(0.28, 55, 80, 18)).put(burst(0.25, 900, 5000, 18), 0, 0.7).put(cloth(0.18), 0.03, 0.15).done()
+
 @sound("jump", 0.32, 2)
 def _(i): return Mix(0.35).put(whoosh(0.24, 350, 2600, 0.3), 0, 1).put(cloth(0.12), 0, 0.3).put(thump(0.1, 80, 30, 45), 0, 0.5).done()
 
