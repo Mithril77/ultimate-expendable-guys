@@ -7,6 +7,8 @@ const TOLERANCE := 0.15
 ## Solids this close, give or take, are joined.
 const TOUCH_GAP := 0.05
 const TOUCH_WIDTH := 0.15
+## Roughly how far apart `samples` are.
+const SAMPLE_GAP := 0.4
 
 
 ## Every upright solid box in a scene, relative to its root.
@@ -32,11 +34,86 @@ static func bounds(root: Node3D) -> Array[AABB]:
 		if shape.shape is BoxShape3D:
 			box = AABB(-shape.shape.size / 2.0, shape.shape.size)
 		elif shape.shape is ConvexPolygonShape3D:
-			box.position = shape.shape.points[0]
-			for point: Vector3 in shape.shape.points:
-				box = box.expand(point)
+			box = _box_round(shape.shape.points)
 		boxes.append(_place_in(root, shape) * box)
 	return boxes
+
+
+## The exact form of every solid shape in a scene, relative to its root, as {box, planes facing out}.
+static func solids(root: Node3D) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
+		if not shape.get_parent() is StaticBody3D:
+			continue
+		var points := PackedVector3Array()
+		if shape.shape is BoxShape3D:
+			for i in 8:
+				points.append(AABB(-shape.shape.size / 2.0, shape.shape.size).get_endpoint(i))
+		elif shape.shape is ConvexPolygonShape3D:
+			points = shape.shape.points
+		points = _place_in(root, shape) * points
+		if not points.is_empty():
+			found.append({box = _box_round(points), planes = _hull(points)})
+	return found
+
+
+## Points spread evenly through solids, to measure how much of them is inside something else.
+static func samples(some: Array[Dictionary]) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for solid in some:
+		var box: AABB = solid.box
+		var count := Vector3i((box.size / SAMPLE_GAP).ceil()).maxi(2)
+		for x in count.x:
+			for y in count.y:
+				for z in count.z:
+					var point := box.position + box.size * (Vector3(x, y, z) + Vector3.ONE / 2.0) / Vector3(count)
+					if _is_inside(point, solid):
+						points.append(point)
+	return points
+
+
+## The share of these points that lies inside any of the solids, from 0 to 1.
+static func share_inside(points: PackedVector3Array, some: Array[Dictionary]) -> float:
+	if points.is_empty():
+		return 0.0
+	var around := _box_round(points)
+	var near := some.filter(func(solid: Dictionary) -> bool: return solid.box.intersects(around))
+	var inside := 0
+	for point in points:
+		if near.any(func(solid: Dictionary) -> bool: return _is_inside(point, solid)):
+			inside += 1
+	return float(inside) / points.size()
+
+
+static func _is_inside(point: Vector3, solid: Dictionary) -> bool:
+	return solid.box.has_point(point) and solid.planes.all(func(plane: Plane) -> bool: return not plane.is_point_over(point))
+
+
+static func _box_round(points: PackedVector3Array) -> AABB:
+	var box := AABB(points[0], Vector3.ZERO)
+	for point in points:
+		box = box.expand(point)
+	return box
+
+
+## The sides of the convex shape round a few points: every plane through three of them with the rest behind it.
+static func _hull(points: PackedVector3Array) -> Array[Plane]:
+	var planes: Array[Plane] = []
+	for a in points.size():
+		for b in range(a + 1, points.size()):
+			for c in range(b + 1, points.size()):
+				var normal := (points[b] - points[a]).cross(points[c] - points[a]).normalized()
+				if normal == Vector3.ZERO:
+					continue
+				for plane: Plane in [Plane(normal, points[a]), Plane(-normal, points[a])]:
+					var is_side := true
+					for point in points:
+						if plane.distance_to(point) > 0.001:
+							is_side = false
+							break
+					if is_side and not planes.any(plane.is_equal_approx):
+						planes.append(plane)
+	return planes
 
 
 ## True if any two of these boxes touch along an edge or a side. Meeting at a corner is not enough.
