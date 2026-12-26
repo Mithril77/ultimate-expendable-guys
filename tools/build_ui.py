@@ -137,24 +137,20 @@ def scroll():
 
 
 def score_block(name, color, symbol):
-    """A point on the scoreboard, as if inked and coloured in by hand. Two versions, side by side."""
+    """Points on the scoreboard, as if inked and coloured in by hand. Side by side: a block for
+    its two ends, a middle that repeats to make it wider, and the symbol."""
     ink = (42, 29, 23)
-    rng = np.random.default_rng(len(name))
-    image = np.zeros((12, 16, 4), np.uint8)
-    for version in range(2):
-        for y, x in np.ndindex(12, 8):
-            edge = x in (0, 7) or y in (0, 11)
-            if edge and (x in (0, 7)) and (y in (0, 11)):
-                continue  # Rounded corners.
-            stroke = (x + y + version) % 4 == 0  # Slanted pencil strokes.
-            shade = 0.82 if stroke else 1.12 if y < 4 else 1.0
-            image[y, x + 8 * version] = (*ink, 255) if edge else (*(min(255, int(c * shade)) for c in color), 255)
-        for y, row in enumerate(symbol):
-            for x, dot in enumerate(row):
-                if dot == "#":
-                    image[y + 3 + version % 2, x + 1 + 8 * version] = (*(int(c * 0.55) for c in color), 255)
-        gap = rng.integers(2, 9)  # The pen skipped here.
-        image[gap, 7 * version + 8 * version, :3] = (102, 88, 66)
+    image = np.zeros((12, 24, 4), np.uint8)
+    for y, x in np.ndindex(12, 16):
+        side = x in (0, 7)
+        if side and y in (0, 11):
+            continue  # Rounded corners.
+        shade = 0.82 if (x + y) % 4 == 0 else 1.12 if y < 4 else 1.0  # Slanted pencil strokes.
+        image[y, x] = (*ink, 255) if side or y in (0, 11) else (*(min(255, int(c * shade)) for c in color), 255)
+    for y, row in enumerate(symbol):
+        for x, dot in enumerate(row):
+            if dot == "#":
+                image[y + 3, x + 17] = (*(int(c * 0.55) for c in color), 255)
     write("score_" + name, image)
 
 
