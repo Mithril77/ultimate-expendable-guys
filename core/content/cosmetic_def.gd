@@ -13,14 +13,14 @@ enum HairFit { LOOSE, SQUEEZED, BUZZED }
 const SKIN := preload("res://core/player/model/skin.gdshader")
 
 @export var display_name := ""
-@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes) or eyes. Wearing something replaces whatever is in the same slot.
+@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), beard or eyes. Wearing something replaces whatever is in the same slot.
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour: eyes, or the eyebrows of someone bald.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
-@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour.
+@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour. A beard needs the same ones in the same order, as it takes the hair's.
 
 var id := &"" ## The folder name, then ".1" and so on for its other colours. Set by the Registry.
 var base := &"" ## The same without the colour.

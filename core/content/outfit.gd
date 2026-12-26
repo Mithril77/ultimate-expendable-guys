@@ -3,8 +3,8 @@ extends RefCounted
 ## What a player chose to wear: slot -> cosmetic id, or &"" for nothing. Kept as a plain
 ## dictionary so it can travel over the network.
 
-const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"hair", &"eyes"]
-const DEFAULT := {hat = &"bucket", upper = &"linen_shirt", lower = &"linen_pants", hair = &"buzz_cut", eyes = &"eyes"}
+const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"hair", &"beard", &"eyes"]
+const DEFAULT := {hat = &"bucket", upper = &"linen_shirt", lower = &"linen_pants", hair = &"buzz_cut", beard = &"", eyes = &"eyes"}
 ## Slots that can't be left empty, and what goes there instead.
 const FALLBACK := {hair = &"bald", eyes = &"eyes"}
 const FILE := "user://outfit.cfg"

@@ -52,6 +52,6 @@ func test_cosmetics_fit_the_body() -> void:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
 			check(not item.fits_on_back, "%s: hats don't go on the back" % item.id)
 	check_equal(Outfit.cleaned(Outfit.DEFAULT), Outfit.DEFAULT)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {hat = &"bucket.1", upper = &"", lower = &"", hair = &"bald", eyes = &"eyes"})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", upper = &"", lower = &"", hair = &"bald", eyes = &"eyes"})
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {hat = &"bucket.1", upper = &"", lower = &"", hair = &"bald", beard = &"", eyes = &"eyes"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", upper = &"", lower = &"", hair = &"bald", beard = &"", eyes = &"eyes"})
 	body.free()

@@ -36,6 +36,9 @@ COLORS = {
     "monk_cut": ("HAIR", OTHER_HAIR),
     "shaggy_hair": ("HAIR", OTHER_HAIR),
     "wolf_cut": ("HAIR", OTHER_HAIR),
+    "short_beard": ("HAIR", OTHER_HAIR),
+    "van_dyke": ("HAIR", OTHER_HAIR),
+    "long_beard": ("HAIR", OTHER_HAIR),
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "cargo_pants": ("CARGO", [["1f1610", "31241a", "433225", "503d2d", "5a4634", "6a5441"], ["1b2015", "2a3120", "3a432d", "465036", "505a3e", "606b4b"]]),  # Brown, green.
@@ -346,6 +349,106 @@ def wolf_cut():
         lambda i: (upper[i] + .010, -.005) if i < bangs else (lower[i], .050 if i % 2 else .026),
         lambda i: (upper[i] + .011, -.005) if i < bangs else (lower[i] + .004, .002),
         lambda i: (upper[i] + .012 if i < bangs else 1.69, -.006)])
+
+
+def beard(cheeks, moustache, thick, drop=None, streaks=False):
+    """A beard in columns, from the middle of the chin round the jaw to the ear.
+
+    cheeks: the height of the top edge for each column; fewer than seven end it sooner.
+    moustache: (x, top, bottom) from the middle outwards. If it reaches the third column's top, they join.
+    thick: how far out it stands at the top edge, halfway, at the jaw, and on the moustache.
+    drop: the points of two more rows below the jaw, for a long beard. streaks: paint it in locks.
+    """
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
+    corner = lambda name: body.verts[body.points[name]]
+    ahead = lambda x, z: skull.ray_cast(Vector((x, .3, z)), Vector((0, -1, 0)))[0]
+    beside = lambda y, z: skull.ray_cast(Vector((.3, y, z)), Vector((-1, 0, 0)))[0]
+    on_skin = [lambda z, x=x: ahead(x, z) for x in (0, .017, .036, .053)] + [lambda z, y=y: beside(y, z) for y in (.062, .037, .019)]
+    jaw = [corner("chin0"), corner("chin0").lerp(corner("chin1"), .55), corner("chin1"), corner("chin1").lerp(corner("jaw1"), .5),
+           corner("jaw1"), corner("jaw1").lerp(corner("jaw0"), .5), corner("jaw1").lerp(corner("jaw0"), .82)]
+    neck = [corner("neck" + k) for k in "0112233"]
+    points, sunk, polygons = [], [], []
+
+    def add(at, by, down=0.0):
+        """A point standing off the skin, and its partner under the skin for where the beard ends."""
+        way = Vector((at.x, at.y - .01, 0)).normalized() + Vector((0, 0, -down))
+        points.append(Vector((0 if at.x == 0 else at.x + way.x * by, at.y + way.y * by, at.z + way.z * by)))
+        sunk.append(Vector((at.x, at.y, at.z)) - Vector((way.x, way.y, 0)) * .004)
+        return len(points) - 1
+
+    count = len(cheeks)
+    grid = [[add(on_skin[i](z), thick[0]) for i, z in enumerate(cheeks)],
+            [add(on_skin[i]((z + jaw[i].z) / 2), thick[1]) for i, z in enumerate(cheeks)],
+            [add(jaw[i], thick[2], .6) for i in range(count)]]
+    for row in drop or ():
+        grid.append([add(Vector(at), 0) for at in row])
+    grid.append([add(jaw[i].lerp(neck[i], .45) + Vector((0, 0, -.004)), 0) for i in range(count)])
+    for i, index in enumerate(grid[-1]):
+        sunk[index] = points[index] + Vector((0, 0, .010))
+    strips = list(zip(grid, grid[1:]))
+    top = [add(ahead(x, high), thick[3]) for x, high, _ in moustache]
+    joined = moustache[-1][2] == cheeks[2]
+    low = [add(ahead(x, z), thick[3]) for x, _, z in (moustache[:-1] if joined else moustache)]
+    if joined:
+        low.append(grid[0][2])
+        polygons.append((top[-1], grid[0][3], grid[0][2]))
+    middle = Vector((0, .03, 1.60))
+    for high, below in strips + [(top, low)]:
+        for a in range(len(high) - 1):
+            f = [high[a], high[a + 1], below[a + 1], below[a]]
+            q = [points[v] for v in f]
+            f = f[1:] + f[:1] if ((q[0] + q[2]) / 2 - middle).length < ((q[1] + q[3]) / 2 - middle).length else f
+            polygons += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
+    # They all run the same way round. Turn them over if that is inwards.
+    a, b, c = (points[v] for v in polygons[-1])
+    if (b - a).cross(c - a).y < 0:
+        polygons = [f[::-1] for f in polygons]
+    # Every open edge turns in to the skin.
+    sides = {e for f in polygons for e in zip(f, f[1:] + f[:1])}
+    turned = {}
+    for a, b in sorted(sides):
+        if (b, a) in sides or points[a].x == points[b].x == 0:
+            continue
+        for v in (a, b):
+            if v not in turned:
+                turned[v] = len(points)
+                points.append(sunk[v])
+        polygons.append((b, a, turned[a], turned[b]))
+
+    def paint(p, n, soft, _):
+        side = np.abs(p[:, 0])
+        cell = np.floor(np.stack([side, p[:, 1], p[:, 2]], 1) * DENSITY + .5)
+        noise = lambda v: np.modf(np.abs(np.sin(v) * 43758.5453))[0]
+        grain = noise(cell @ [12.9898, 78.233, 37.719])
+        tone = 1 + (n[:, 2] > .5) - (n[:, 2] < -.6)
+        if streaks:
+            # Locks running down to the tip, some light and some dark.
+            lock = np.floor((side + .3 * np.maximum(.06 - p[:, 1], 0)) * DENSITY / 1.5 / (.55 + .45 * np.clip((p[:, 2] - 1.46) / .1, 0, 1)) + .6 * np.sin(p[:, 2] * 110))
+            chance = noise(lock * 12.9898 + np.floor((p[:, 2] + .03 * noise(lock * 3.7)) * DENSITY / 7) * 78.233)
+            tone = tone + (chance > .66) - (chance < .2)
+        else:
+            tone = tone + (grain > .88) - (grain < .10)
+        return dye(HAIR, tone)
+
+    return points, polygons, paint
+
+
+def short_beard():
+    """Full but trimmed close, from the sideburns round the mouth."""
+    return beard([1.590, 1.585, 1.603, 1.618, 1.630, 1.668, 1.668], [(0, 1.632, 1.609), (.018, 1.634, 1.609), (.037, 1.622, 1.603)], (.006, .009, .010, .008))
+
+
+def van_dyke():
+    """A moustache that turns down at the ends, over a separate pointed chin beard with a soul patch."""
+    return beard([1.593, 1.580, 1.576, 1.571], [(0, 1.629, 1.610), (.018, 1.635, 1.609), (.034, 1.624, 1.603), (.045, 1.608, 1.597)], (.006, .010, .012, .010))
+
+
+def long_beard():
+    """Thick and grown out to a rough point over the collar, with a heavy moustache."""
+    return beard([1.594, 1.590, 1.594, 1.624, 1.636, 1.668, 1.668], [(0, 1.632, 1.600), (.018, 1.636, 1.598), (.037, 1.624, 1.594)], (.010, .018, .024, .016), [
+        [(0, .150, 1.520), (.022, .144, 1.518), (.045, .126, 1.522), (.062, .098, 1.530), (.073, .066, 1.544), (.079, .036, 1.566), (.083, .018, 1.582)],
+        [(0, .138, 1.452), (.016, .136, 1.468), (.030, .120, 1.466), (.045, .096, 1.494), (.056, .068, 1.508), (.068, .038, 1.546), (.076, .020, 1.572)]], True)
 
 
 def threads(column, deep, row):
@@ -1096,5 +1199,5 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard"]:
     build(name, *globals()[name]())
