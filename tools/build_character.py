@@ -40,34 +40,34 @@ def torso_ring(z, w, front, back, weight, y=0.0):
 
 HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
 torso = [
-    torso_ring(.870, .194, .105, .135, HIPS),
-    torso_ring(.950, .198, .112, .145, HIPS),
-    torso_ring(1.050, .168, .108, .100, {"hips": .4, "spine": .6}),
-    torso_ring(1.150, .174, .112, .102, SPINE),
-    torso_ring(1.250, .204, .138, .126, {"spine": .4, "chest": .6}),
-    torso_ring(1.345, .242, .168, .142, CHEST),
-    torso_ring(1.448, .222, .098, .122, CHEST),
-    torso_ring(1.488, .135, .068, .104, CHEST),
-    torso_ring(1.512, .078, .066, .082, {"chest": .6, "head": .4}),
-    torso_ring(1.548, .072, .072, .072, HEAD),
-    torso_ring(1.553, .068, .120, .070, HEAD),
-    torso_ring(1.612, .094, .126, .102, HEAD),
-    torso_ring(1.702, .101, .120, .124, HEAD),
-    torso_ring(1.765, .086, .097, .109, HEAD),
-    torso_ring(1.800, .048, .052, .064, HEAD),
+    torso_ring(.875, .170, .100, .130, HIPS),
+    torso_ring(.965, .170, .100, .134, HIPS),
+    torso_ring(1.050, .131, .092, .090, {"hips": .4, "spine": .6}),
+    torso_ring(1.145, .150, .104, .098, SPINE),
+    torso_ring(1.250, .174, .126, .124, {"spine": .4, "chest": .6}),
+    torso_ring(1.350, .194, .142, .134, CHEST),
+    torso_ring(1.448, .176, .086, .112, CHEST),
+    torso_ring(1.492, .108, .062, .098, CHEST),
+    torso_ring(1.518, .068, .062, .076, {"chest": .6, "head": .4}),
+    torso_ring(1.552, .063, .066, .066, HEAD),
+    torso_ring(1.556, .056, .108, .062, HEAD),
+    torso_ring(1.606, .080, .114, .090, HEAD),
+    torso_ring(1.700, .088, .108, .110, HEAD),
+    torso_ring(1.765, .076, .088, .098, HEAD),
+    torso_ring(1.800, .042, .046, .058, HEAD),
 ]
 for i, (low, high) in enumerate(zip(torso, torso[1:])):
     for k in range(5):
         if k == 2 and i in (4, 5):
             continue  # The arm grows out of this hole.
-        if i < 2:
+        if i < 1:
             boxer_faces.add(len(faces))
         faces.append((low[k], low[k + 1], high[k + 1], high[k]))
 faces.append(tuple(torso[-1]))
 
 # Arm, in an A-pose.
-DROOP = math.radians(40)
-SHOULDER = Vector((.236, 0, 1.374))
+DROOP = math.radians(55)
+SHOULDER = Vector((.200, 0, 1.382))
 ALONG = Vector((math.cos(DROOP), 0, -math.sin(DROOP)))
 ACROSS = Vector((math.sin(DROOP), 0, math.cos(DROOP)))
 HEX = [(.62, -.85), (1, 0), (.62, .85), (-.62, .85), (-1, 0), (-.62, -.85)]
@@ -81,18 +81,19 @@ def arm_ring(t, ry, ru, weight):
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 arm = [
     [torso[4][2], torso[5][2], torso[6][2], torso[6][3], torso[5][3], torso[4][3]],
-    arm_ring(.055, 0.102, 0.104, {"upper_arm": .75, "chest": .25}),
-    arm_ring(.150, 0.088, 0.084, UPPER),
-    arm_ring(.245, 0.067, 0.064, {"upper_arm": .85, "forearm": .15}),
-    arm_ring(.285, 0.065, 0.060, {"upper_arm": .5, "forearm": .5}),
-    arm_ring(.325, 0.071, 0.066, {"upper_arm": .15, "forearm": .85}),
-    arm_ring(.390, 0.074, 0.067, FORE),
-    arm_ring(.530, 0.047, 0.039, {"forearm": .5, "hand": .5}),
-    arm_ring(.570, 0.066, 0.050, HAND),
-    arm_ring(.645, 0.072, 0.049, HAND),
-    arm_ring(.735, 0.053, 0.031, HAND),
+    arm_ring(.020, .083, .086, {"upper_arm": .5, "chest": .5}),
+    arm_ring(.085, .088, .088, {"upper_arm": .9, "chest": .1}),
+    arm_ring(.160, .066, .064, UPPER),
+    arm_ring(.235, .054, .050, {"upper_arm": .85, "forearm": .15}),
+    arm_ring(.285, .048, .045, {"upper_arm": .5, "forearm": .5}),
+    arm_ring(.325, .055, .051, {"upper_arm": .15, "forearm": .85}),
+    arm_ring(.385, .057, .053, FORE),
+    arm_ring(.470, .042, .037, FORE),
+    arm_ring(.530, .031, .027, {"forearm": .5, "hand": .5}),
+    arm_ring(.565, .047, .031, HAND),
+    arm_ring(.635, .053, .029, HAND),
 ]
-THUMB_AT = 8
+THUMB_AT = 10
 for i, (a, b) in enumerate(zip(arm, arm[1:])):
     for k in range(6):
         if not (i == THUMB_AT and k in (0, 1)):
@@ -105,14 +106,25 @@ middle = sum((verts[i] for i in hole), Vector()) / 6
 thumb = [add(middle + (verts[i] - middle) * .55 + Vector((0, .036, 0)) + ALONG * .045, HAND) for i in hole]
 bridge(hole, thumb)
 faces.append(tuple(thumb))
+# Fingers start inside the palm and curl towards the body.
+for y, length in ((.0385, .98), (.013, 1.07), (-.013, 1.04), (-.0385, .86)):
+    finger = []
+    for t, curl, size in ((-.01, 0, 1), (.055, .006, .95), (.105, .030, .75)):
+        centre = SHOULDER + ALONG * (.630 + t * length) - ACROSS * curl * length + Vector((0, y, 0))
+        finger.append([add(centre + Vector((0, a * .012 * size, 0)) + ACROSS * (b * .014 * size), HAND)
+                       for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+    for a, b in zip(finger, finger[1:]):
+        bridge(a, b)
+    faces.append(tuple(finger[0]))
+    faces.append(tuple(finger[-1]))
 
 # Leg.
 HEPT = [(-.6, .8), (.25, 1), (.95, .45), (.95, -.45), (.25, -1), (-.6, -.8), (-1, 0)]
-LEG_X, KNEE, ANKLE = .117, .455, .095
+LEG_X, KNEE, ANKLE = .098, .470, .100
 
 
-def leg_ring(z, rx, ry, weight, y=0.0):
-    return [add((LEG_X + px * rx, py * ry + y, z), weight) for px, py in HEPT]
+def leg_ring(z, rx, ry, weight, y=0.0, x=0.0):
+    return [add((LEG_X + px * rx + x, py * ry + y, z), weight) for px, py in HEPT]
 
 
 def foot_ring(z, w, toe, heel):
@@ -121,21 +133,23 @@ def foot_ring(z, w, toe, heel):
 
 
 THIGH, SHIN = {"thigh": 1}, {"shin": 1}
-crotch = add((0, -.01, .825), HIPS)
+crotch = add((0, -.01, .828), HIPS)
 leg = [
     torso[0] + [crotch],
-    leg_ring(.765, 0.108, 0.139, {"thigh": .8, "hips": .2}),
-    leg_ring(.635, 0.099, 0.121, THIGH),
-    leg_ring(.510, 0.076, 0.090, {"thigh": .85, "shin": .15}),
-    leg_ring(.455, 0.074, 0.090, {"thigh": .5, "shin": .5}, .004),
-    leg_ring(.405, 0.071, 0.082, {"thigh": .15, "shin": .85}),
-    leg_ring(.310, 0.081, 0.101, SHIN, -.018),
-    leg_ring(.120, 0.050, 0.060, {"shin": .7, "foot": .3}, -.012),
-    foot_ring(.068, .068, .150, .080),
-    foot_ring(0, .082, .215, .088),
+    leg_ring(.770, .088, .112, {"thigh": .8, "hips": .2}),
+    leg_ring(.655, .080, .100, THIGH),
+    leg_ring(.535, .062, .075, {"thigh": .85, "shin": .15}),
+    leg_ring(.470, .055, .068, {"thigh": .5, "shin": .5}, .008),
+    leg_ring(.425, .064, .070, {"thigh": .15, "shin": .85}, -.002, .004),
+    leg_ring(.360, .074, .090, SHIN, -.022, .010),
+    leg_ring(.245, .049, .061, SHIN, -.016, .003),
+    leg_ring(.135, .034, .043, {"shin": .7, "foot": .3}, -.012),
+    foot_ring(.095, .044, .085, .068),
+    foot_ring(.052, .057, .200, .084),
+    foot_ring(0, .060, .212, .088),
 ]
 for i, (a, b) in enumerate(zip(leg, leg[1:])):
-    if i < 2:
+    if i < 1:
         boxer_faces.update(range(len(faces), len(faces) + len(a)))
     bridge(a, b)
 faces.append(tuple(leg[-1]))
@@ -144,8 +158,8 @@ faces.append(tuple(leg[-1]))
 BONES = {
     "hips": (None, (0, 0, .89), (0, 0, 1.03)),
     "spine": ("hips", (0, 0, 1.03), (0, 0, 1.21)),
-    "chest": ("spine", (0, 0, 1.21), (0, 0, 1.49)),
-    "head": ("chest", (0, 0, 1.49), (0, 0, 1.80)),
+    "chest": ("spine", (0, 0, 1.21), (0, 0, 1.50)),
+    "head": ("chest", (0, 0, 1.50), (0, 0, 1.80)),
 }
 for side, s in (("r", 1), ("l", -1)):
     flip = Matrix.Diagonal((s, 1, 1))
@@ -243,7 +257,7 @@ def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=
         "thigh_" + side: pitch(thigh) @ turn((0, 1, 0), -s * legs_apart),
         "shin_" + side: pitch(-knee),
         "foot_" + side: pitch(foot),
-        "upper_arm_" + side: pitch(arm_swing) @ turn((0, 1, 0), s * (50 - spread)),
+        "upper_arm_" + side: pitch(arm_swing) @ turn((0, 1, 0), s * (90 - math.degrees(DROOP) - spread)),
         "forearm_" + side: turn(along.cross(Vector((0, 1, 0))), elbow),
     }
 
@@ -252,7 +266,9 @@ def idle(t):
     breath = math.sin(t * math.tau)
     pose = {"spine": pitch(-3 + breath), "chest": pitch(1.2 * breath), "head": pitch(2 - 1.6 * breath)}
     for side in "rl":
-        pose |= limb_pose(side, 7, 12, 5, -2 + 2 * breath, 20 + 2 * breath, 21 + breath, 8)
+        pose |= limb_pose(side, 7, 12, 5, -2 + 2 * breath, 22 + 2 * breath, 16 + breath, 7)
+        toes_out = -14 if side == "r" else 14
+        pose["thigh_" + side] = yaw(toes_out) @ pose["thigh_" + side]
     return pose, 0.0
 
 
@@ -266,7 +282,7 @@ def run(t):
     }
     for side, p in (("r", phase), ("l", phase + math.pi)):
         swing, recover = math.sin(p), max(0.0, math.cos(p + .35))
-        pose |= limb_pose(side, 20 + 44 * swing, 14 + 88 * recover, 8 * swing - 22 * max(0.0, -swing), -5 - 48 * swing, 82, 20)
+        pose |= limb_pose(side, 20 + 44 * swing, 14 + 88 * recover, 8 * swing - 22 * max(0.0, -swing), -5 - 48 * swing, 82, 14)
     return pose, .17 * max(0.0, math.sin(2 * phase - math.pi / 2))
 
 
