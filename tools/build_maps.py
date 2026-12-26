@@ -326,7 +326,7 @@ class House:
             foot = np.array([at[0], y, at[1]]) + facing(angle + 180 * side) @ np.array([0, 0, half])
             tiled = lambda image, p, seed=0: clay_rows(image, (p[..., 1] - y) / c, seed)
             self.hull([slope @ np.array([u, v, z]) + foot for u, v in ((a0, 0), (b0, 0), (b1, long), (a1, long)) for z in (-.18, .06)])
-            self.put([Board([(a0, 0), (b0, 0), (b1, long), (a1, long)], -.16, 0, -.1, swatch=("rafters", 13, 6, -min(a0, a1), 0), keep=(1,))], foot, slope)
+            self.put([Board([(a0, 0), (b0, 0), (b1, long), (a1, long)], -.16, 0, -.1, swatch=("rafters", 17, 5.6, -min(a0, a1), 0), keep=(1,))], foot, slope)
             for i, u in enumerate(np.arange(min(a0, a1), max(b0, b1), .25)):
                 m, low, high = u + .125, 0 if flush and not side and flush[0] < u < flush[1] else -over, long
                 for e0, e1, way in ((a0, a1, 1), (b0, b1, -1)):
@@ -386,50 +386,55 @@ def clay_rows(image, down, seed):
 
 def farmhouse():
     """A rambling medieval farmhouse: a tall hall, a front wing whose upper floor juts out, a round stair tower, a stable
-    set at an angle and a lookout on the ridge. Also writes farmhouse.tscn, with the matching collision."""
+    set at an angle and a lookout on the ridge. The straight walls stand on the map's 4 m gridlines, which are at every
+    fourth metre from (2, 2) here, as the house's origin is at (2, 0, -22). Also writes farmhouse.tscn, with the matching collision."""
     h = House()
 
-    # The hall: stone below, timber above. x -5 to 6.5, z -7 to 2.
-    h.wall((-5, 2), (6.5, 2), 0, 4, [(2.6, 1.8, 0, 2.7, "door"), (8, 2.4, 0, 3, "door")], seed=1)
-    h.wall((6.5, 2), (6.5, -7), 0, 4, [(3.2, 1.5, 0, 2.6, "door"), (7, .9, 1.2, 2.6, "window")], seed=2)
-    h.wall((6.5, -7), (-5, -7), 0, 4, [(2, .9, 1.2, 2.6, "window"), (8.7, .9, 1.2, 2.6, "window")], seed=3)
-    h.wall((-5, -7), (-5, 2), 0, 4, [(2, .9, 1.2, 2.6, "window"), (5.5, 1.4, 0, 2.7, "door")], seed=4)
-    h.wall((-5, 2), (6.5, 2), 4, 3, [(2.6, 1.4, 0, 2.4, "door"), (8, 1.8, 0, 2.4, "door")], False)
-    h.wall((6.5, 2), (6.5, -7), 4, 3, [(4.5, 1.2, 1, 2.2, "window")], False)
-    h.wall((6.5, -7), (-5, -7), 4, 3, [(2, 1, 1, 2.2, "window"), (9.4, 1, 1, 2.2, "window")], False)
-    h.wall((-5, -7), (-5, 2), 4, 3, [(2, 1, 1, 2.2, "window"), (5.5, 1.4, 0, 2.4, "door")], False)
-    h.gable((6.5, 2), (6.5, -7), 7, 3.8)
-    h.gable((-5, -7), (-5, 2), 7, 3.8)
-    h.roof("hall", (0, -2.5), 0, 4.5, 7, 3.8, [(-5.4, -5.4, 6.95, 6.95)] * 2, (-.2, 6.1))
+    # The hall: stone below, timber above. x -10 to 6, z -6 to 2.
+    h.wall((-10, 2), (-2, 2), 0, 4, [(2, .9, 1.2, 2.6, "window"), (6, 1.8, 0, 2.7, "door")], seed=1)
+    h.wall((-2, 2), (6, 2), 0, 4, [(4, 2.4, 0, 3, "door")], seed=10)
+    h.wall((6, 2), (6, -6), 0, 4, [(3.2, 1.5, 0, 2.6, "door"), (6.6, .9, 1.2, 2.6, "window")], seed=2)
+    h.wall((6, -6), (-2, -6), 0, 4, [(1.4, .9, 1.2, 2.6, "window"), (7, .9, 1.2, 2.6, "window")], seed=3)
+    h.wall((-2, -6), (-10, -6), 0, 4, [(4, .9, 1.2, 2.6, "window")], seed=11)
+    h.wall((-10, -6), (-10, 2), 0, 4, [(1.6, .9, 1.2, 2.6, "window"), (4.5, 1.4, 0, 2.7, "door")], seed=4)
+    h.wall((-10, 2), (-2, 2), 4, 3, [(2, 1, 1, 2.2, "window"), (6, 1.4, 0, 2.4, "door")], False)
+    h.wall((-2, 2), (6, 2), 4, 3, [(4, 1.8, 0, 2.4, "door")], False)
+    h.wall((6, 2), (6, -6), 4, 3, [(4, 1.2, 1, 2.2, "window")], False)
+    h.wall((6, -6), (-2, -6), 4, 3, [(1.4, 1, 1, 2.2, "window"), (7, 1, 1, 2.2, "window")], False)
+    h.wall((-2, -6), (-10, -6), 4, 3, [(4, 1, 1, 2.2, "window")], False)
+    h.wall((-10, -6), (-10, 2), 4, 3, [(1.6, 1, 1, 2.2, "window"), (4.5, 1.4, 0, 2.4, "door")], False)
+    h.gable((6, 2), (6, -6), 7, 3.6)
+    h.gable((-10, -6), (-10, 2), 7, 3.6)
+    h.roof("hall", (0, -2), 0, 4, 7, 3.6, [(-10.4, -10.4, 6.45, 6.45)] * 2, (-2.2, 6.1))
     flags = Masonry(np.random.default_rng(65), (-1.5, 1.5), (-1.5, 1.5), (.45, .72), (.5, 1.05))
-    for x0, x1, z0, z1 in ((-5, 6.5, -7, 2), (.4, 5.6, 2, 7.4)):
+    for x0, x1, z0, z1 in ((-10, 6, -6, 2), (-2, 6, 2, 10)):
         xs, zs = np.linspace(x0, x1, round((x1 - x0) / 2.9) + 1), np.linspace(z0, z1, round((z1 - z0) / 2.9) + 1)
         for a, b in zip(xs, xs[1:]):
             for c, d in zip(zs, zs[1:]):
                 h.put([Board(box((a - b) / 2, (b - a) / 2, (c - d) / 2, (d - c) / 2), 0, .1, stamp="flags", keep=(0,), stone=flags)], ((a + b) / 2, 0, (c + d) / 2), LAID)
         h.slab(x0, x1, -.1, .1, z0, z1)
-    h.planks(-5, 6.5, 4, -7, 2)
-    for x in (-2.6, .3, 3.4):  # Tie beams and king posts under the open roof.
-        h.put([Board(box(-4.5, 4.5, 0, .26), -.13, .13, -.05, stamp="tie"), Board(box(-.1, .1, .26, 3.6), -.1, .1, stamp="king")], (x, 6.85, -2.5), facing(90))
+    h.planks(-10, 6, 4, -6, 2)
+    for x in (-7, -2, 3):  # Tie beams and king posts under the open roof.
+        h.put([Board(box(-4, 4, 0, .26), -.13, .13, -.05, stamp="tie"), Board(box(-.1, .1, .26, 3.4), -.1, .1, stamp="king")], (x, 6.85, -2), facing(90))
 
-    # The front wing, its upper floor jutting out over the stone. Its roof runs back into the hall's.
-    h.wall((.4, 2), (.4, 7.4), 0, 4, [(3, .9, 1.2, 2.6, "window")], seed=5)
-    h.wall((.4, 7.4), (5.6, 7.4), 0, 4, [(2.6, 1.6, 1.1, 2.8, "window")], seed=6)
-    h.wall((5.6, 7.4), (5.6, 2), 0, 4, [(2.4, .9, 1.2, 2.6, "window")], seed=7)
-    h.wall((0, 2), (0, 8), 4, 2.4, [(4, 1.1, .9, 1.9, "window")], False)
-    h.wall((0, 8), (6, 8), 4, 2.4, [(3, 2, .8, 2, "window")], False)
-    h.wall((6, 8), (6, 2), 4, 2.4, [(2.6, 1.1, .9, 1.9, "window")], False)
-    h.gable((0, 8), (6, 8), 6.4, 2.9)
-    h.gable((0, 2.1), (6, 2.1), 6.4, 2.9)
-    h.roof("wing", (3, 0), -90, 3, 6.4, 2.9, [(2.35, -.6, 8.4, 8.4)] * 2)
-    h.planks(0, 6, 4, 2, 8)
-    for x in (.5, 2.2, 3.8, 5.5):  # Curved brackets under the overhang.
-        h.put([Board([(7.5, 2.9), (7.65, 2.9), (8.05, 3.7), (7.5, 3.7)], -.09, .09, stamp="bracket")], (x, 0, 0), facing(-90))
-    for x in (.4, 5.6):  # Buttresses.
-        h.put([Board([(7.3, 0), (8.3, 0), (7.75, 2.3), (7.3, 2.6)], -.35, .35, .03, stone="stack")], (x, 0, 0), facing(-90), True)
+    # The front wing, its upper floor jutting out at the front. Its roof runs back into the hall's.
+    h.wall((-2, 2), (-2, 10), 0, 4, [(5.5, .9, 1.2, 2.6, "window")], seed=5)
+    h.wall((-2, 10), (6, 10), 0, 4, [(4, 1.8, 1.1, 2.8, "window")], seed=6)
+    h.wall((6, 10), (6, 2), 0, 4, [(2.2, .9, 1.2, 2.6, "window"), (5.6, .9, 1.2, 2.6, "window")], seed=7)
+    h.wall((-2, 2), (-2, 10.7), 4, 2.4, [(6.2, 1.1, .9, 1.9, "window")], False)
+    h.wall((-2, 10.7), (6, 10.7), 4, 2.4, [(4, 2.2, .8, 2, "window")], False)
+    h.wall((6, 10.7), (6, 2), 4, 2.4, [(4.35, 1.1, .9, 1.9, "window")], False)
+    h.gable((-2, 10.7), (6, 10.7), 6.4, 3.3)
+    h.gable((-2, 2.1), (6, 2.1), 6.4, 3.3)
+    h.roof("wing", (2, 0), -90, 4, 6.4, 3.3, [(2.35, -.85, 11.1, 11.1)] * 2)
+    h.planks(-2, 6, 4, 2, 10.7)
+    for x in (-1.4, .8, 3.2, 5.4):  # Brackets under the overhang.
+        h.put([Board([(10.1, 2.7), (10.25, 2.7), (10.75, 3.7), (10.1, 3.7)], -.09, .09, stamp="bracket")], (x, 0, 0), facing(-90))
+    for x in (-2, 6):  # Buttresses.
+        h.put([Board([(9.9, 0), (10.95, 0), (10.35, 2.3), (9.9, 2.6)], -.35, .35, .03, stone="stack")], (x, 0, 0), facing(-90), True)
 
     # The stair tower, eight-sided, against the hall's left end. The stairs go once round from door to door.
-    out, tall, middle = 2.3, 11.2, np.array([-7.3, 0, -1.5])
+    out, tall, middle = 2.3, 11.2, np.array([-12.3, 0, -1.5])
     side = out * np.tan(np.pi / 8)
     for k in range(8):
         turn, low = facing(k * 45), 6.9 if k == 2 else 0
@@ -455,9 +460,12 @@ def farmhouse():
         for low, high in ((-.1, .1), (3.8, 4.1)) if i < 0 else [(.1 + i * 4 / 14 - .12, .1 + (i + 1) * 4 / 14)]:
             h.put([Board(quad, low, high - .06, stamp="stair", stone="block"), Board(quad, high - .06, high, .05 * (i % 2), stamp=f"tread{i % 3}")], middle, LAID, i < 0)
         if i >= 0:
-            h.hull([middle + [x, .1 + (i + e) * 4 / 14 - d, -y] for e, t in ((0, a), (1, b)) for x, y in (spot(.22, t), spot(2.5, t)) for d in (0, .3)])
-    h.put([Board(box(-.24, .24, 0, 5.3), -.24, .24, stamp="newel", stone="stack")], middle, solid=True)
-    h.put([Board(box(.2, 2.2, v, v + .1), -.05, .05, stamp="towerrail") for v in (4.6, 5.05)], middle, facing(22.5), True)
+            # A smooth ramp under the steps. A wedge twists, so it is as steep as its inner edge all over: hence the rings.
+            for near, far in ((.4, .9), (.9, 1.3), (1.3, 1.8), (1.8, 2.5)):
+                h.hull([middle + [x, .1 + (i + e) * 4 / 14 - d, -y] for e, t in ((0, a), (1, b)) for x, y in (spot(near, t), spot(far, t)) for d in (0, .3)])
+    for turn in (0, 45):  # Thick enough to keep people off the steep inner end of the steps.
+        h.put([Board(box(-.5, .5, 0, 5.3), -.5, .5, stamp="newel", stone="stack")], middle, facing(turn), True)
+    h.put([Board(box(.45, 2.2, v, v + .1), -.05, .05, stamp="towerrail") for v in (4.6, 5.05)], middle, facing(22.5), True)
     floor = [spot(2.4 / np.cos(np.pi / 8), t) for t in (np.arange(8) + .5) * np.pi / 4]
     for quad in ([floor[i] for i in q] for q in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7))):
         h.put([Board(quad, 0, .04, -.1, keep=(1,))], middle + [0, tall - .05, 0], LAID)
@@ -465,20 +473,20 @@ def farmhouse():
     h.slab(middle[0] - 1.65, middle[0] + 1.65, -.1, .06, middle[2] - 1.65, middle[2] + 1.65)
 
     # The balcony over the front door.
-    h.planks(-4.7, -.2, 4, 2.2, 4.8)
-    for x in (-4.45, -.5):
-        h.put([Board(box(-.15, .15, .3, 3.7), -.15, .15, stamp="post"), Board(box(-.25, .25, 0, .32), -.25, .25, stamp="postbase", stone="block")], (x, 0, 4.5), solid=True)
-        way = 1 if x < -2 else -1
-        h.put([Board([(way * .1 - .08, 2.6), (way * .1 + .08, 2.6), (way * .95 + .08, 3.6), (way * .95 - .08, 3.6)], -.07, .07, .05)], (x, 0, 4.5))
-    h.put([Board(box(-4.7, -.2, 3.5, 3.72), -.13, .13, -.05)], (0, 0, 4.5))
+    h.planks(-6, -2, 4, 2, 6)
+    for x in (-5.75, -2.4):
+        h.put([Board(box(-.15, .15, .3, 3.7), -.15, .15, stamp="post"), Board(box(-.25, .25, 0, .32), -.25, .25, stamp="postbase", stone="block")], (x, 0, 5.75), solid=True)
+        way = 1 if x < -4 else -1
+        h.put([Board([(way * .1 - .08, 2.6), (way * .1 + .08, 2.6), (way * .95 + .08, 3.6), (way * .95 - .08, 3.6)], -.07, .07, .05)], (x, 0, 5.75))
+    h.put([Board(box(-6, -2, 3.5, 3.72), -.13, .13, -.05)], (0, 0, 5.75))
 
     # The stable, turned towards the yard and open along its front.
-    base, turn = np.array([10.4, 0, -3.5]), facing(-20)
+    base, turn = np.array([9.9, 0, -3.5]), facing(-20)
     place = lambda u, w: tuple((base + turn @ np.array([u, 0, w]))[[0, 2]])
     h.wall(place(4.2, -2.8), place(-4.7, -2.8), 0, 2.6, [(2.6, .8, 1.1, 2, "window")], seed=8)
     h.wall(place(4.2, 2.8), place(4.2, -2.8), 0, 2.6, seed=9)
     h.gable(place(4.2, 2.8), place(4.2, -2.8), 2.6, 2.1)
-    h.roof("stable", (10.4, -3.5), -20, 2.8, 2.6, 2.1, [(-2.75, -3.8, 4.6, 4.6), (-4.8, -3.8, 4.6, 4.6)])
+    h.roof("stable", (9.9, -3.5), -20, 2.8, 2.6, 2.1, [(-2.75, -3.8, 4.6, 4.6), (-4.8, -3.8, 4.6, 4.6)])
     for u in (-2.4, .8, 4):
         h.put([Board(box(-.15, .15, 0, 2.5), -.15, .15, stamp="stablepost")], base + turn @ np.array([u, 0, 2.7]), turn, True)
     h.put([Board(box(-2.8, 4.3, 2.38, 2.62), -.13, .13, -.05)], base + turn @ np.array([0, 0, 2.7]), turn)
@@ -488,34 +496,35 @@ def farmhouse():
 
     # A broad chimney up the back, narrowing at the shoulders, with the hearth inside.
     for y0, y1, w0, w1, deep in ((0, 4.4, 1.35, 1.35, .85), (4.4, 5.6, 1.35, .7, .85), (5.6, 12.4, .7, .65, .62)):
-        h.put([Board([(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)], -deep, deep, stone="stack")], (1.5, 0, -7.95), solid=True)
-    h.put([Board(box(-.85, .85, 12.3, 12.55), -.82, .82, .1, stone="stack")] + [Board(box(x - .13, x + .13, 12.55, 13.1), z - .13, z + .13, stamp="leg", stone="block") for x in (-.6, .6) for z in (-.55, .55)], (1.5, 0, -7.95))
+        h.put([Board([(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)], -deep, deep, stone="stack")], (1.5, 0, -6.95), solid=True)
+    h.put([Board(box(-.85, .85, 12.3, 12.55), -.82, .82, .1, stone="stack")] + [Board(box(x - .13, x + .13, 12.55, 13.1), z - .13, z + .13, stamp="leg", stone="block") for x in (-.6, .6) for z in (-.55, .55)], (1.5, 0, -6.95))
     for k in range(4):
-        h.put([Board([(-.95, 13.1), (.95, 13.1), (.05, 13.65), (-.05, 13.65)], 0, .9, .1 * (k % 2), taper=0, stamp="cowl", stone="clay")], (1.5, 0, -7.95), facing(k * 90))
-    h.put([Board(box(*x, 0, 1.4), -.3, .7, stamp="jamb", stone="stack") for x in ((-1.2, -.75), (.75, 1.2))]
-        + [Board(box(-1.35, 1.35, 1.4, 1.85), -.3, .8, .05, stone="block"), Board(box(-.75, .75, 0, 1.4), -.3, -.05, -.35, stone="block")]
-        + [Board(box(-.5, .5, .05 + .15 * i, .2 + .15 * i), .1, .34 - .05 * i, -.12, stamp="log") for i in range(2)], (1.5, .1, -6.5), solid=True)
+        h.put([Board([(-.95, 13.1), (.95, 13.1), (.05, 13.65), (-.05, 13.65)], 0, .9, .1 * (k % 2), taper=0, stamp="cowl", stone="clay")], (1.5, 0, -6.95), facing(k * 90))
+    h.put([Board(box(*x, 0, 1.5), -.3, .5, stamp="jamb", stone="stack") for x in ((-1.45, -.85), (.85, 1.45))]
+        + [Board(box(-1.55, 1.55, 1.5, 1.96), -.3, .6, .05, stone="block"), Board(box(-.85, .85, 0, 1.5), -.3, -.1, -.35, stone="block")]
+        + [Board(box(-.5, .5, .05 + .15 * i, .2 + .15 * i), .02, .28 - .05 * i, -.12, stamp="log") for i in range(2)], (1.5, .1, -5.5), solid=True)
+    h.slab(-.05, 3.05, 1.6, 2.06, -6, -4.9)  # The mantelpiece carries small props on three grid spaces.
 
     # The lookout on the ridge, where the finish is, and a dormer below it.
-    h.planks(-3.9, .3, 11, -4.6, -.4)
-    for x in (-3.6, 0):
-        for z in (-4.3, -.7):
+    h.planks(-6, -2, 11, -4, 0)
+    for x in (-5.7, -2.3):
+        for z in (-3.7, -.3):
             h.put([Board(box(-.12, .12, 8.8, 10.75), -.12, .12, stamp="deckpost")], (x, 0, z), solid=True)
-    h.put([Board(box(-.8, .8, 7.3, 8.7), -1.4, .2, stone="plaster"), Board([(-.8, 8.7), (.8, 8.7), (.02, 9.5), (-.02, 9.5)], -2.3, .2, stone="plaster")], (-3.3, 0, 1), solid=True)
+    h.put([Board(box(-.8, .8, 7.3, 8.7), -1.4, .2, stone="plaster"), Board([(-.8, 8.7), (.8, 8.7), (.02, 9.5), (-.02, 9.5)], -2.3, .2, stone="plaster")], (-8, 0, 1), solid=True)
     h.put([Board(o, .15, .28, stamp="dormer") for o in framed(-.4, .4, 7.8, 8.5, .1)] + [Board(box(-.4, .4, 7.8, 8.5), .1, .22, stamp="dark", stone="iron")]
-        + [Board(box(x - .08, x + .08, 7.3, 8.7), 0, .26, stamp="dormerpost") for x in (-.75, .75)], (-3.3, 0, 1))
+        + [Board(box(x - .08, x + .08, 7.3, 8.7), 0, .26, stamp="dormerpost") for x in (-.75, .75)], (-8, 0, 1))
     for way in (-1, 1):
-        h.put([Board([(0, 9.5), (way * 1.05, 8.45), (way * 1.05, 8.6), (0, 9.65)][::-way], -2.6, .45, .05, stone="clay")], (-3.3, 0, 1))
+        h.put([Board([(0, 9.5), (way * 1.05, 8.45), (way * 1.05, 8.6), (0, 9.65)][::-way], -2.6, .45, .05, stone="clay")], (-8, 0, 1))
 
     # A table and benches in the hall, and two beds up in the wing.
-    h.put([Board(box(-1.4, 1.4, .78, .88), -.5, .5, .05)] + [Board(box(x - .07, x + .07, 0, .78), z - .07, z + .07, stamp="tableleg") for x in (-1.2, 1.2) for z in (-.35, .35)]
-        + [Board(box(-1.3, 1.3, .4, .48), z - .17, z + .17, stamp="bench") for z in (-.95, .95)] + [Board(box(x - .05, x + .05, 0, .4), z - .12, z + .12, stamp="benchleg") for x in (-1, 1) for z in (-.95, .95)], (-1.8, .1, -4.2))
-    h.slab(-3.2, -.4, .1, .98, -4.7, -3.7)
-    for x in (1.2, 4.8):
+    h.put([Board(box(-1.52, 1.52, .84, .96), -.52, .52, .05)] + [Board(box(x - .08, x + .08, 0, .84), z - .08, z + .08, stamp="tableleg") for x in (-1.3, 1.3) for z in (-.36, .36)]
+        + [Board(box(-1.4, 1.4, .46, .54), z - .17, z + .17, stamp="bench") for z in (-.95, .95)] + [Board(box(x - .05, x + .05, 0, .46), z - .12, z + .12, stamp="benchleg") for x in (-1.1, 1.1) for z in (-.95, .95)], (-6.5, .1, -2.5))
+    h.slab(-8.02, -4.98, .1, 1.06, -3.02, -1.98)  # Also three grid spaces.
+    for x in (-.6, 4.6):
         h.put([Board(box(-.6, .6, .1, .4), -1.1, 1.1, stamp="bedframe"), Board(box(-.62, .62, 0, 1.1), 1.05, 1.17, stamp="headboard"), Board(box(-.62, .62, 0, .65), -1.17, -1.05, stamp="footboard"),
-            Board(box(-.56, .56, .4, .56), -1.05, .45, stamp="blanket", stone="padding"), Board(box(-.54, .54, .4, .52), .45, 1.05, stamp="sheet", stone="white"), Board(box(-.4, .4, .52, .64), .6, .98, .1, stamp="pillow", stone="white")], (x, 4.1, 6.5))
-        h.slab(x - .6, x + .6, 4.1, 4.66, 5.4, 7.6)
-    h.scene("farmhouse", [(1.5, .9, -5.3, 2.5, 9.0), (-1.5, 3.0, -2, 1.6, 9.0), (3, 3.0, 4.5, 1.2, 7.0), (1, 6.5, -2.5, 1.8, 11.0), (3, 6.2, 5, 1.2, 7.0), (-7.3, 5.6, -1.5, 1.2, 6.0)])
+            Board(box(-.56, .56, .4, .56), -1.05, .45, stamp="blanket", stone="padding"), Board(box(-.54, .54, .4, .52), .45, 1.05, stamp="sheet", stone="white"), Board(box(-.4, .4, .52, .64), .6, .98, .1, stamp="pillow", stone="white")], (x, 4.1, 9))
+        h.slab(x - .6, x + .6, 4.1, 4.66, 7.9, 10.1)
+    h.scene("farmhouse", [(1.5, .9, -4.4, 2.5, 9.0), (-6, 3.0, -1.5, 1.8, 9.0), (2, 3.0, 6, 1.6, 9.0), (-6, 6.5, -2, 1.6, 10.0), (2, 6.5, -2, 1.4, 9.0), (2, 6.2, 7, 1.5, 9.0), (-12.3, 5.6, -1.5, 1.2, 6.0)])
     return h.parts
 
 

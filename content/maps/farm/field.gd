@@ -3,7 +3,7 @@ extends Node3D
 ## Everything round the farm that nobody can touch: the fence, wheat, grass, trees and hills.
 
 const YARD := Rect2(-20, -40, 44, 76) ## Inside the fence, as x and z.
-const HOUSES: Array[Rect2] = [Rect2(-9, -31, 26, 18), Rect2(0, 20, 8, 8)]
+const HOUSES: Array[Rect2] = [Rect2(-14, -31, 31, 20), Rect2(0, 20, 8, 8)]
 const PUFF := preload("res://content/maps/cloud_turrets/puff.obj")
 const LEAVES := preload("res://content/maps/cloud_turrets/clouds.gdshader")
 
