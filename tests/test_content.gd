@@ -42,23 +42,28 @@ func test_maps_have_spawns() -> void:
 
 
 func test_cosmetics_fit_the_body() -> void:
-	var body: Node = Ragdoll.CHARACTER.instantiate()
-	var skeleton: Skeleton3D = body.find_child("Skeleton3D")
+	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():
+		var skeleton: Skeleton3D = bodies[int(def.female)].find_child("Skeleton3D")
 		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face"]) and def.display_name != "", "%s: missing scene, skin or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
 		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
 		check(def.colors.is_empty() or def.swatches.size() == def.colors.size() + 1, "%s: needs a swatch per colour" % def.id)
 		for part in def.hides:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
+	for def: CosmeticDef in Registry.cosmetics.values():
+		check_equal(def.female, def.id.begins_with("female/"))
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
 			check(not item.fits_on_back, "%s: hats don't go on the back" % item.id)
 	check_equal(Outfit.cleaned(Outfit.DEFAULT), Outfit.DEFAULT)
+	check_equal(Outfit.cleaned(Outfit.DEFAULT_FEMALE), Outfit.DEFAULT_FEMALE)
+	check_equal(Outfit.cleaned({female = true, hat = &"bucket", hair = &"shaved"}), Outfit.DEFAULT_FEMALE)
 	for slot in Outfit.SLOTS:
-		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &"")]:
+		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &""), Outfit.DEFAULT_FEMALE[slot], Outfit.FALLBACK_FEMALE.get(slot, &"")]:
 			check(id == &"" or Registry.cosmetics[id].starter, "%s: worn from the start, so it must be a starter" % id)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes"})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes"})
-	body.free()
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	for body in bodies:
+		body.free()

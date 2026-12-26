@@ -7,6 +7,7 @@ const VIEWS: Dictionary[StringName, Vector3] = {
 	body = Vector3(-1.25, 1.2, -4.6),
 	face = Vector3(-0.42, 1.72, -1.5),
 }
+const HER_FACE := Vector3(0, -0.13, 0) ## Hers is lower.
 
 @onready var model: CharacterModel = $View/Character
 @onready var _camera: Camera3D = $View/Camera
@@ -33,10 +34,17 @@ func _process(_delta: float) -> void:
 		_torch.light_energy = _torch_energy * (1.0 + 0.06 * sin(time * 9.0) + 0.05 * sin(time * 23.0))
 
 
+func dress(outfit: Dictionary) -> void:
+	model.set_body(outfit.female)
+	model.get_node(^"Model/AnimationPlayer").play(&"idle")
+	for slot in Outfit.SLOTS:
+		model.put_on(slot, outfit[slot])
+
+
 ## Glides to one of the VIEWS, and turns the character to face it.
 func look(view: StringName) -> void:
 	if _move:
 		_move.kill()
 	_move = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_move.tween_property(_camera, ^"position", VIEWS[view], 0.6)
+	_move.tween_property(_camera, ^"position", VIEWS[view] + (HER_FACE if view == &"face" and model.female else Vector3.ZERO), 0.6)
 	_move.tween_property(model, ^"rotation:y", 0.0, 0.6)

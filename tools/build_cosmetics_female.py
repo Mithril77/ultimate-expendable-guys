@@ -1,7 +1,7 @@
 """Builds cosmetics for the female base body: content/cosmetics_female/<id>/<id>.glb, with their textures.
 
 Run after editing, or after changing her body: python tools/build_cosmetics_female.py [id ...]
-A set of its own, apart from the male's. The game does not load it yet. Works like build_cosmetics.py.
+A set of its own, apart from the male's. Works like build_cosmetics.py.
 """
 import math
 import sys

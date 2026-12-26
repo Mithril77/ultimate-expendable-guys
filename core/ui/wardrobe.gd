@@ -1,12 +1,15 @@
 extends Control
-## The character screen in the menu: clothes on one tab and looks on the other, next to the
-## model on the menu stage wearing them. Each slot has a choice and its colours.
+## The character screen in the menu: looks on one tab and clothes on the other, next to the
+## model on the menu stage wearing them. Each slot has a choice and its colours. The switch in
+## the corner picks the body, and each body keeps an outfit of its own.
 ## Every change is saved at once and used the next time you host or join.
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments", hair = "Hair", beard = "Beard", face = "Face", eyes = "Eyes"}
-const LOOKS: Array[StringName] = [&"hair", &"beard", &"face", &"eyes"]
+const SLOT_NAMES: Dictionary[StringName, String] = {skin = "Skin Color", eyes = "Eye Color", hair = "Hair", beard = "Beard", face = "Face", hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments"}
+const LOOKS: Array[StringName] = [&"skin", &"eyes", &"hair", &"beard", &"face"]
+const CLOTHES: Array[StringName] = [&"hat", &"upper", &"lower", &"under"]
+const ONLY_COLORS: Array[StringName] = [&"skin", &"eyes"]
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
@@ -18,60 +21,95 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 ## Slot -> [its choice, its swatches]
 var _rows: Dictionary[StringName, Array] = {}
+var _beard: Control ## Its whole section. Only for the male.
 
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
 
 
 func _ready() -> void:
 	$Panel/Choices/Back.pressed.connect(closed.emit)
-	for slot in Outfit.SLOTS:
-		_add_row(slot, _tabs.get_node(^"Appearance" if slot in LOOKS else ^"Outfit"))
+	$Body/Male.pressed.connect(_select_body.bind(false))
+	$Body/Female.pressed.connect(_select_body.bind(true))
+	for slot in LOOKS:
+		_add_section(slot, $Panel/Choices/Tabs/Appearance/Sections)
+	for slot in CLOTHES:
+		_add_section(slot, $Panel/Choices/Tabs/Outfit/Sections)
+	_refresh()
 	_tabs.tab_changed.connect(_show.unbind(1))
 	visibility_changed.connect(_show)
+
+
+func _select_body(female: bool) -> void:
+	if female == _outfit.female:
+		return
+	_outfit = Outfit.load_body(female)
+	Outfit.save(_outfit)
+	_show()
+
+
+func _refresh() -> void:
+	(($Body/Female if _outfit.female else $Body/Male) as Button).set_pressed_no_signal(true)
+	_beard.visible = not _outfit.female
+	stage.dress(_outfit)
+	for slot in Outfit.SLOTS:
+		_choose(slot, _outfit[slot])
 
 
 ## Looks are seen up close, without a hat in the way.
 func _show() -> void:
 	var close := visible and _tabs.get_current_tab_control().name == &"Appearance"
-	stage.look(&"face" if close else &"body" if visible else &"menu")
 	if visible: # They may have opened chests since.
-		for slot in Outfit.SLOTS:
-			_choose(slot, _outfit[slot])
+		_refresh()
+	stage.look(&"face" if close else &"body" if visible else &"menu")
 	stage.model.put_on(&"hat", &"" if close else _outfit.hat)
 
 
-func _add_row(slot: StringName, rows: Container) -> void:
+## A slot's title, choice and colours, below a line that parts it from the one before.
+func _add_section(slot: StringName, page: Container) -> void:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override(&"separation", 12)
+	if page.get_child_count() > 0:
+		section.add_child(HSeparator.new())
 	var title := Label.new()
 	title.text = SLOT_NAMES[slot]
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	section.add_child(title)
+
 	var back := Button.new()
 	back.text = "<"
 	back.theme_type_variation = &"SmallButton"
 	back.custom_minimum_size = Vector2(48, 48)
+	back.pressed.connect(_step.bind(slot, -1))
 	var choice := MenuButton.new()
 	choice.flat = false
 	choice.theme_type_variation = &"SmallButton"
 	choice.custom_minimum_size = Vector2(300, 48)
 	choice.about_to_popup.connect(_list.bind(slot))
-	choice.get_popup().index_pressed.connect(func(index: int) -> void: _pick(slot, Outfit.options(slot)[index]))
+	choice.get_popup().index_pressed.connect(func(index: int) -> void: _pick(slot, Outfit.options(slot, _outfit.female)[index]))
 	var next := Button.new()
 	next.text = ">"
 	next.theme_type_variation = &"SmallButton"
 	next.custom_minimum_size = Vector2(48, 48)
-	var swatches := HBoxContainer.new()
-	swatches.custom_minimum_size.y = SWATCH.y
-	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
-	swatches.add_theme_constant_override(&"separation", 10)
-	back.pressed.connect(_step.bind(slot, -1))
 	next.pressed.connect(_step.bind(slot, 1))
-	var cells := [title, back, choice, next, Control.new(), Control.new(), swatches, Control.new()]
-	if Outfit.FALLBACK.has(slot) and Outfit.options(slot).size() == 1: # Nothing to choose but the colour.
-		for node: Control in [back, choice, next]:
-			node.hide()
-		cells = [title, Control.new(), swatches, Control.new(), back, choice, next]
-	for node: Control in cells:
-		rows.add_child(node)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", 12)
+	for node: Control in [back, choice, next]:
+		row.add_child(node)
+	row.visible = slot not in ONLY_COLORS
+	section.add_child(row)
+
+	var swatches := HFlowContainer.new() # Goes on in another row when full.
+	swatches.custom_minimum_size.y = SWATCH.y
+	swatches.alignment = FlowContainer.ALIGNMENT_CENTER
+	swatches.add_theme_constant_override(&"h_separation", 10)
+	swatches.add_theme_constant_override(&"v_separation", 10)
+	section.add_child(swatches)
+
+	page.add_child(section)
 	_rows[slot] = [choice, swatches]
-	_choose(slot, _outfit[slot])
+	if slot == &"beard":
+		_beard = section
 
 
 ## What is worn in this slot, without its colour.
@@ -80,7 +118,7 @@ func _worn_base(slot: StringName) -> StringName:
 
 
 func _step(slot: StringName, by: int) -> void:
-	var options := Outfit.options(slot)
+	var options := Outfit.options(slot, _outfit.female)
 	_pick(slot, options[posmod(options.find(_worn_base(slot)) + by, options.size())])
 
 
@@ -88,7 +126,7 @@ func _step(slot: StringName, by: int) -> void:
 func _list(slot: StringName) -> void:
 	var popup: PopupMenu = _rows[slot][0].get_popup()
 	popup.clear()
-	for base in Outfit.options(slot):
+	for base in Outfit.options(slot, _outfit.female):
 		popup.add_radio_check_item(Registry.cosmetics[base].display_name if base != &"" else "None")
 		popup.set_item_checked(-1, base == _worn_base(slot))
 
@@ -108,6 +146,7 @@ func _choose(slot: StringName, id: StringName) -> void:
 	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
 		choice.add_theme_color_override(state, PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE)
 	for swatch in swatches.get_children():
+		swatches.remove_child(swatch)
 		swatch.queue_free()
 	if def:
 		for color in Outfit.colors(def.base):

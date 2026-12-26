@@ -1,6 +1,7 @@
 class_name CosmeticDef
 extends Resource
-## Something worn on the base body, as its own model. One per folder in content/cosmetics.
+## Something worn on the base body, as its own model. One per folder in content/cosmetics,
+## or content/cosmetics_female for the female body.
 ##
 ## Build the model in place on the body in its rest pose, feet at the origin. It then
 ## follows `bone` rigidly, or bends with the body if `bone` is empty and it has the
@@ -11,13 +12,15 @@ extends Resource
 enum HairFit { LOOSE, SQUEEZED, BUZZED }
 
 const SKIN := preload("res://core/player/model/skin.gdshader")
+## From the male's head to the female's, for hats picked up from him. Scaled about HEAD_BASE like hers in tools/build_character_female.py.
+const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 0.93)), Vector3(0, -0.015, 0.013))
 
 @export var display_name := ""
-@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint) or eyes. Wearing something replaces whatever is in the same slot.
+@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes or skin. Wearing something replaces whatever is in the same slot.
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var bone := &"head"
-@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, faces, undergarments, or the eyebrows of someone bald.
+@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. For undergarments, the whole body with them on it. For faces, only the paint, laid out like the body.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
 @export var painted_lids := false ## Only for faces: closed eyes have the swatch's colour, so each colour has its own.
@@ -29,14 +32,15 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
 @export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour.
 
-var id := &"" ## The folder name, then ".1" and so on for its other colours. Set by the Registry.
+var female := false ## Which body it is for. Set by the Registry.
+var id := &"" ## The folder name, after "female/" for hers, then ".1" and so on for its other colours. Set by the Registry.
 var base := &"" ## The same without the colour.
 var texture: Texture2D ## Null for the model's own.
 var swatch := Color.BLACK
 
 
 ## Returns the node to free to take it off again.
-func attach(skeleton: Skeleton3D) -> Node3D:
+func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	for part in hides:
 		(skeleton.get_node(NodePath(part)) as Node3D).hide()
 	if slot == &"face":
@@ -54,6 +58,8 @@ func attach(skeleton: Skeleton3D) -> Node3D:
 	holder.bone_name = bone
 	var model: Node3D = scene.instantiate()
 	paint(model)
+	if on_female and not female:
+		model.transform = TO_HER_HEAD * model.transform
 	model.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * model.transform
 	for part: Dangle in model.find_children("*", "Dangle"):
 		part.worn = true

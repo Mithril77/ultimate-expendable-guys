@@ -180,6 +180,8 @@ func let_go() -> void:
 		node.queue_free()
 	loose.clear()
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
+	if _hair:
+		_hair.show()
 	mark(true)
 
 
@@ -204,12 +206,12 @@ func bone_transforms() -> Dictionary[int, Transform3D]:
 
 
 ## Copies the pose of `source`, then lets go, moving as fast as `player` was. Later knocks reach it through them.
-func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player) -> void:
+func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, female := false) -> void:
 	follow = player
 	_led = player.velocity
 	_events_seen = player.events_taken
 	top_level = true
-	var model: Node3D = CHARACTER.instantiate()
+	var model: Node3D = (CharacterModel.FEMALE if female else CHARACTER).instantiate()
 	add_child(model)
 	model.get_node("AnimationPlayer").queue_free()
 	var skeleton: Skeleton3D = model.find_child("Skeleton3D")
@@ -218,7 +220,7 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player) -
 	var hat: Node3D
 	var fit := CosmeticDef.HairFit.LOOSE
 	for cosmetic: CosmeticDef in worn:
-		var holder := cosmetic.attach(skeleton)
+		var holder := cosmetic.attach(skeleton, female)
 		if cosmetic.slot == &"hat":
 			loose.append(holder)
 			hat = holder
@@ -226,6 +228,8 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player) -
 		elif cosmetic.slot == &"hair":
 			_hair = holder
 	CosmeticDef.fit_together(_hair, hat, fit)
+	if female and _hair: # It has no shape for being squeezed.
+		_hair.visible = fit == CosmeticDef.HairFit.LOOSE
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()

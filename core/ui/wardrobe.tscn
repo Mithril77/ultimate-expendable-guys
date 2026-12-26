@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://core/ui/wardrobe.gd" id="wardrobe"]
 
+[sub_resource type="ButtonGroup" id="body"]
+
 [node name="Wardrobe" type="Control"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,24 +26,39 @@ mouse_default_cursor_shape = 0
 [node name="Choices" type="VBoxContainer" parent="Panel"]
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="Panel/Choices"]
-theme_type_variation = &"TitleLabel"
-text = "Character"
-horizontal_alignment = 1
-
 [node name="Tabs" type="TabContainer" parent="Panel/Choices"]
-custom_minimum_size = Vector2(440, 330)
+custom_minimum_size = Vector2(470, 520)
 tab_alignment = 1
 
-[node name="Outfit" type="GridContainer" parent="Panel/Choices/Tabs"]
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-columns = 4
+[node name="Appearance" type="ScrollContainer" parent="Panel/Choices/Tabs"]
+horizontal_scroll_mode = 0
 
-[node name="Appearance" type="GridContainer" parent="Panel/Choices/Tabs"]
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-columns = 4
+[node name="Sections" type="VBoxContainer" parent="Panel/Choices/Tabs/Appearance"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Outfit" type="ScrollContainer" parent="Panel/Choices/Tabs"]
+horizontal_scroll_mode = 0
+
+[node name="Sections" type="VBoxContainer" parent="Panel/Choices/Tabs/Outfit"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
 
 [node name="Back" type="Button" parent="Panel/Choices"]
 text = "Back"
+
+[node name="Body" type="HBoxContainer" parent="."]
+offset_left = 48.0
+offset_top = 40.0
+
+[node name="Male" type="Button" parent="Body"]
+theme_type_variation = &"SwitchButton"
+toggle_mode = true
+button_group = SubResource("body")
+text = "Male"
+
+[node name="Female" type="Button" parent="Body"]
+theme_type_variation = &"SwitchButton"
+toggle_mode = true
+button_group = SubResource("body")
+text = "Female"

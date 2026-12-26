@@ -15,6 +15,10 @@ func _ready() -> void:
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
 	cosmetics = _scan("res://content/cosmetics/")
+	var hers := _scan("res://content/cosmetics_female/", "female/")
+	for id in hers:
+		hers[id].female = true
+		cosmetics[id] = hers[id]
 	for def: CosmeticDef in cosmetics.values():
 		_add_colors(def)
 
@@ -29,6 +33,7 @@ func _add_colors(def: CosmeticDef) -> void:
 		var variant: CosmeticDef = def.duplicate()
 		variant.id = StringName("%s.%d" % [def.id, i + 1])
 		variant.base = def.id
+		variant.female = def.female # Not exported, so not copied.
 		variant.swatch = def.swatches[i + 1]
 		variant.texture = def.colors[i] if i < def.colors.size() else null
 		cosmetics[variant.id] = variant
@@ -38,7 +43,7 @@ func _add_colors(def: CosmeticDef) -> void:
 			items[item.id] = item
 
 
-func _scan(root: String) -> Dictionary[StringName, Resource]:
+func _scan(root: String, prefix := "") -> Dictionary[StringName, Resource]:
 	var found: Dictionary[StringName, Resource] = {}
 	# ResourceLoader (not DirAccess) so this also works in exported builds.
 	var folders := Array(ResourceLoader.list_directory(root))
@@ -48,6 +53,6 @@ func _scan(root: String) -> Dictionary[StringName, Resource]:
 		if not ResourceLoader.exists(path):
 			continue
 		var def := load(path)
-		def.id = StringName(folder.trim_suffix("/"))
+		def.id = StringName(prefix + folder.trim_suffix("/"))
 		found[def.id] = def
 	return found

@@ -51,9 +51,7 @@ func _show() -> void:
 
 
 func _dress() -> void:
-	var outfit := Outfit.load_saved()
-	for slot in Outfit.SLOTS:
-		stage.model.put_on(slot, outfit[slot])
+	stage.dress(Outfit.load_saved())
 
 
 func _refresh() -> void:
