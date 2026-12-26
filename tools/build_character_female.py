@@ -132,24 +132,16 @@ for name, i in points.items():
     if base.weights[i] == base.HEAD and not name.startswith("neck"):
         verts[i] = base.HEAD_BASE + (verts[i] - base.HEAD_BASE) * HEAD - Vector((0, HEAD_BACK, DOWN))
         if name.startswith("ear"):
-            verts[i].x += .006 - .20 * (ear_top - verts[i].z)  # Close to the skull, and leaning in towards the jaw below.
+            verts[i].x += .004 - .20 * (ear_top - verts[i].z)  # Close to the skull, and leaning in towards the jaw below.
 
-# A rounder skull than his: a full forehead, and more behind the ears.
+# Her head has the same polygons as his, and only their corners move. All of them lie flat, so that no edge
+# shows but those between the large planes.
 for row in (
-    ("cap0", 0, .0480, 1.7785), ("cap1", .040, -.006, 1.7770), ("cap2", 0, -.052, 1.7750),
-    ("line0", 0, .0925, 1.7420), ("line1", .0470, .0720, 1.7415), ("line2", .0665, -.006, 1.7430), ("line3", .0500, -.0730, 1.7400), ("line4", 0, -.0905, 1.7390),
-    ("brow3", .0785, -.008, 1.6890), ("brow4", .0570, -.0830, 1.6880), ("brow5", 0, -.1020, 1.6880),
-    ("occiput0", .0530, -.0700, 1.6440), ("occiput1", 0, -.0880, 1.6430), ("nape0", .0555, -.0290, 1.6140), ("nape1", .0460, -.0500, 1.6100), ("nape2", 0, -.0620, 1.6090),
-):
-    head_point(*row)
-
-# A softer face: thin arched brows, a small nose, full cheeks and a small round chin.
-for row in (
-    ("brow0", 0, .1008, 1.6920), ("brow1", .0150, .0993, 1.6930), ("brow_arch", .0400, .0948, 1.6985), ("brow2", .0600, .0858, 1.6915),
-    ("ridge0", .0150, .0943, 1.6875), ("ridge_arch", .0400, .0898, 1.6930), ("ridge1", .0600, .0811, 1.6875),
-    ("bridge0", 0, .0955, 1.6735), ("bridge1", .0100, .0944, 1.6732), ("nose0", 0, .1105, 1.6325), ("nose1", .0050, .1090, 1.6320), ("nose2", .0095, .0930, 1.6240), ("nose3", 0, .0950, 1.6235),
-    ("cheek0", .0675, .0660, 1.6340), ("chin0", 0, .0925, 1.5640), ("chin1", .0200, .0868, 1.5650),
-    ("jaw0", .0575, -.0080, 1.6030), ("jaw1", .0367, .0399, 1.5809),  # The side of the jaw is one flat plane from cheekbone to corner to chin.
+    ("cap0", 0, .0325, 1.7764), ("cap1", .0414, -.0089, 1.7752), ("cap2", 0, -.0385, 1.7749), ("line0", 0, .0880, 1.7499), ("line1", .0500, .0721, 1.7326), ("line2", .0642, -.0089, 1.7404), ("line3", .0469, -.0714, 1.7320), ("line4", 0, -.0898, 1.7413),
+    ("brow0", 0, .1013, 1.6917), ("brow1", .0119, .0967, 1.6917), ("brow2", .0593, .0772, 1.6949), ("brow3", .0776, -.0070, 1.6898), ("brow4", .0561, -.0788, 1.6862), ("brow5", 0, -.1025, 1.6895), ("ridge0", .0120, .0935, 1.6862), ("ridge1", .0604, .0738, 1.6898),
+    ("bridge0", 0, .0965, 1.6731), ("bridge1", .0081, .0935, 1.6736), ("nose0", 0, .1096, 1.6325), ("nose1", .0058, .1075, 1.6325), ("nose2", .0107, .0916, 1.6243), ("nose3", 0, .0951, 1.6242),
+    ("cheek0", .0666, .0690, 1.6380), ("chin0", 0, .0920, 1.5640), ("chin1", .0197, .0855, 1.5649), ("jaw0", .0577, -.0060, 1.6029), ("jaw1", .0374, .0404, 1.5819),
+    ("occiput0", .0493, -.0683, 1.6436), ("occiput1", 0, -.0885, 1.6445), ("nape0", .0539, -.0277, 1.6132), ("nape1", .0440, -.0486, 1.6117), ("nape2", 0, -.0631, 1.6076),
 ):
     head_point(*row)
 for name, up in (("neck0", .023), ("neck1", .023), ("neck2", .023), ("neck3", .016), ("neck4", .006)):
@@ -180,9 +172,6 @@ base.add("bust_middle", (.061, .120, 1.251), base.CHEST)
 cup_faces += [f"bust2_{i} bust2_{(i + 1) % 12} bust_middle" for i in range(12)]
 
 NEW_FACES = {
-    "brow0 brow1 brow2 line1 line0": "line0 brow0 brow1 brow_arch, line0 brow_arch brow2 line1",
-    "brow1 brow2 ridge1 ridge0": "brow1 brow_arch ridge_arch ridge0, brow_arch brow2 ridge1 ridge_arch",
-    "ridge0 ridge1 cheek0 chin1 nose2": "ridge0 ridge_arch ridge1 cheek0 chin1 nose2",
     "clav0 sternum pec0 pec1 arm1p clav2 clav1": "clav0 sternum bust_top clav2 clav1, clav2 bust_top arm1p," + ",".join(bust_faces),
     "pec1 pec2 arm2p arm1p": "pec2 arm2p arm1p",
     "pec0 under0 under1 pec1": cup_faces[0],
@@ -276,8 +265,7 @@ def within(*patterns):
     return {n for n, f in enumerate(base.faces) if any(set(f) <= some for some in own)}
 
 
-rounded = within(r"cap\d|line|brow|occiput|nape", r"band|side|groin|glute|top[a-g]")  # The skull and the hips.
-rounded -= {n for n, f in enumerate(base.faces) if {points["brow_arch"], points["brow2"]} & set(f)}  # The forehead and temples are large planes, like his.
+rounded = within(r"band|side|groin|glute|top[a-g]")  # The hips.
 smooth(rounded, within(r"waist|navel|band|side", r"top[a-g]|hem") - rounded)
 
 BONES = {"hips": ((0, 0, .89), (0, 0, 1.01)), "spine": ((0, 0, 1.01), (0, 0, 1.14)), "chest": ((0, 0, 1.14), (0, 0, 1.50 - DOWN)), "head": ((0, 0, 1.50 - DOWN), (0, 0, 1.80 - DOWN))}
