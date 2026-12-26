@@ -95,7 +95,7 @@ def shaved():
     A thin copy of the skull's own polygons, so that no skin pokes through. Past the hairline it is painted as skin."""
     # How low the hair grows, by degrees round the head as in sheet().
     turns = [-90, -60, -42, -22, -14, 12, 18, 30, 38, 47, 60, 90]
-    lows = [1.478, 1.480, 1.492, 1.535, 1.582, 1.584, 1.545, 1.548, 1.588, 1.606, 1.626, 1.640]
+    lows = [1.478, 1.480, 1.492, 1.535, 1.582, 1.584, 1.545, 1.545, 1.582, 1.599, 1.619, 1.633]
     round_ = lambda p: math.degrees(math.atan2(p.y - MIDDLE.y, max(p.x, 0)))
     scalp = [f for f in body.faces if all(set(body.weights[v]) == {"head"} for v in f) and not ears & set(f)
              and any(body.verts[v].z > np.interp(round_(body.verts[v]), turns, lows) - .004 for v in f) and all(body.verts[v].z > 1.45 for v in f)
@@ -155,7 +155,7 @@ def bob():
         far = skull.ray_cast(start + Vector((1e-4, 0, 0)), Vector((abs(way.x), way.y, way.z)))[3] or 0
         return start + way * (max(far, .088 if down > HANG / 2 else 0) + off)
 
-    front, crown = Vector((.026, .098, .068)), Vector((.012, -.034, .120))  # The ends of the parting, from the middle of the head.
+    front, crown = Vector((.026, .098, .061)), Vector((.012, -.034, .120))  # The ends of the parting, from the middle of the head.
     COUNT, ROWS = 27, 10
     grid, points = [], []
     for i in range(-1, COUNT + 1):
@@ -184,8 +184,10 @@ def bob():
                 turn, down = math.degrees(math.atan2(way.y, way.x)), math.degrees(math.asin(way.normalized().z))
             turn += 5.5 * swing * math.cos(row * 1.75 + n * .33)
             away = off * (full if 0 < row < 8 else 1) + stand * ridge + .0075 * wave * swing
-            if n in (0, COUNT - 1) and row:
-                away *= .72
+            if n in (0, COUNT - 1) and row:  # Beside the forehead it grows out of the skin as a wedge.
+                away *= (.22, .28, .45)[row - 1] if row < 4 else .72
+            elif n in (1, COUNT - 2) and 0 < row < 4:
+                away *= (.62, .68, .82)[row - 1]
             if edge and row:
                 turn, away = turn + (-2 if i < 0 else 2), -.012 if row > 3 else -.002
             line.append(len(points))
@@ -275,14 +277,14 @@ def half_up():
     """Swept back off the face into a twist from temple to temple, with long loose curls down the back.
     The curls are five locks of two lengths, each hinged at its top so that it swings: see half_up.tscn."""
     columns = [90, 74, 60, 48, 36, 20, 2, -18, -42, -66, -90]
-    ends = [1.640, 1.634, 1.620, 1.600, 1.572, 1.526, 1.492, 1.446, 1.452, 1.424, 1.436]
+    ends = [1.633, 1.627, 1.613, 1.594, 1.568, 1.526, 1.492, 1.446, 1.452, 1.424, 1.436]
     locks = []
     for i, end in enumerate(ends):
         wave = .002 if i % 2 else -.002
         if end > 1.56:
             low = math.degrees(math.atan2(end - MIDDLE.z, .112))
             angle = lambda share: 62 + (low - 62) * share
-            locks.append([(90, .026), (62, .027), (angle(.45), .023 + wave), (angle(.75), .017 + wave), (angle(.94), .010 + wave), (low, .003), (low + 3, -.004)])
+            locks.append([(90, .026), (62, .027), (angle(.45), .020 + wave), (angle(.72), .0125 + wave * .5), (angle(.90), .0055), (low, .0024), (low - 1, -.006)])  # It grows out of the skin as a wedge. The edge itself lies just above, as the skin folds differently on each side.
         else:
             locks.append([(90, .026), (62, .031), (34, .030 + wave), (8, .025 - wave * 2), (HANG + (1.560 + end) / 2, .031 + wave * 3), (HANG + end, .032 - wave * 2.5), (HANG + end + .012, .004)])
     points, polygons = sheet(columns, locks)
@@ -381,16 +383,16 @@ def plait(points, polygons, path, wide, long, strands):
 def braided_bun():
     """Smoothed back, with a braid from each temple running into a low bun of braids at the nape, and a silver pin over it."""
     columns = [90, 74, 60, 47, 30, 10, -12, -32, -56, -90]
-    ends = [1.640, 1.634, 1.620, 1.600, 1.588, 1.580, 1.560, 1.505, 1.480, 1.476]
+    ends = [1.633, 1.627, 1.613, 1.594, 1.584, 1.578, 1.560, 1.505, 1.480, 1.476]
     locks = []
     for i, end in enumerate(ends):
         wave = .0015 if i % 2 else -.0015
         if end > 1.54:
             low = math.degrees(math.atan2(end - MIDDLE.z, .105))
             angle = lambda share: 62 + (low - 62) * share
-            locks.append([(90, .022), (62, .024), (angle(.30), .023 + wave), (angle(.55), .020 + wave), (angle(.80), .015 + wave), (low, .009), (low, -.004)])
+            locks.append([(90, .022), (62, .024), (angle(.38), .020 + wave), (angle(.68), .0125 + wave * .5), (angle(.88), .0055), (low, .0024), (low - 1, -.006)])
         else:
-            locks.append([(90, .022), (62, .026), (34, .025 + wave), (4, .020 + wave), (HANG + 1.535, .018), (HANG + end, .010), (HANG + end, -.004)])
+            locks.append([(90, .022), (62, .026), (34, .025 + wave), (4, .020 + wave), (HANG + 1.535, .015), (HANG + end + .010, .006), (HANG + end, -.003)])
     points, polygons = sheet(columns, locks, 0)
     plain = len(polygons)
 
@@ -414,7 +416,7 @@ def braided_bun():
         path = [(Vector((x, back + x * x * 7, z + x * x * 1.6)), Vector((x * 8, -1, up)).normalized()) for x in (0, wide / 3, wide * 2 / 3, wide)]
         plait(points, polygons, path, .0250, .056, strands)
     # From the temple, over the ear and down into the bun.
-    sides = [on_head(*at) for at in ((50, 1.617, .009), (36, 1.612, .013), (18, 1.606, .017), (0, 1.598, .019), (-18, 1.582, .021), (-36, 1.562, .021), (-52, 1.545, .014))]
+    sides = [on_head(*at) for at in ((46, 1.617, .003), (34, 1.612, .010), (18, 1.606, .017), (0, 1.598, .019), (-18, 1.582, .021), (-36, 1.562, .021), (-52, 1.545, .014))]
     plait(points, polygons, sides, .0165, .044, strands)
     braids = len(polygons)
 
@@ -475,18 +477,16 @@ def viking_braids():
     """Five braids over the scalp from the hairline to the back, long loose hair behind, and a thin braid over each shoulder.
     The loose hair and the thin braids swing: see viking_braids.tscn."""
     columns = [90, 74, 60, 48, 36, 20, 2, -18, -42, -66, -90]
-    ends = [1.640, 1.634, 1.620, 1.600, 1.572, 1.526, 1.492, 1.440, 1.446, 1.430, 1.436]
+    ends = [1.633, 1.627, 1.613, 1.594, 1.568, 1.526, 1.492, 1.440, 1.446, 1.430, 1.436]
     locks = []
     for i, end in enumerate(ends):
         wave = .002 if i % 2 else -.002
         if end > 1.56:
             low = math.degrees(math.atan2(end - MIDDLE.z, .112))
             angle = lambda share: 62 + (low - 62) * share
-            locks.append([(90, .0185), (62, .0195), (angle(.5), .0165 + wave * .5), (angle(.85), .009), (low, .003), (low + 3, -.004)])
+            locks.append([(90, .0185), (62, .0195), (angle(.5), .0160 + wave * .5), (angle(.75), .0100), (angle(.91), .0045), (low, .0024), (low - 1, -.006)])
         else:
-            locks.append([(90, .0185), (62, .0195), (30, .0185 + wave * .5), (4, .019 - wave * 2), (HANG + (1.550 + end) / 2, .027 + wave * 3), (HANG + end, .030 - wave * 2.5), (HANG + end + .012, .004)][:7])
-    # Every column needs as many rows.
-    locks = [lock if len(lock) == 7 else lock[:4] + [(lock[4][0] + .5, .006)] + lock[4:] for lock in locks]
+            locks.append([(90, .0185), (62, .0195), (30, .0185 + wave * .5), (4, .019 - wave * 2), (HANG + (1.550 + end) / 2, .027 + wave * 3), (HANG + end, .030 - wave * 2.5), (HANG + end + .012, .004)])
     points, polygons = sheet(columns, locks)
     loose, owner, spots = [False] * len(polygons), {}, []
 
