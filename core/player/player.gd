@@ -43,6 +43,10 @@ const MANTLE_TIME := 0.25
 const MANTLE_RISE := 0.6 ## Share of the time spent going up, before going forward.
 const MANTLE_EXIT_SPEED := 3.8
 
+## Knockback lifts people off the floor, or friction would stop them at once.
+const KNOCK_LIFT := 2.0
+const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
+
 const EYE_HEIGHT := 1.5
 const LOW_EYE_HEIGHT := 1.05
 const HEIGHT := 1.8
@@ -65,6 +69,7 @@ var slide_ready_tick := 0
 var mantle_tick := 0
 var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
+var knocks_taken := 0 ## How many of the server's `_knocks` have been applied.
 
 var _match: Match
 var _spawn_target := 0
@@ -72,6 +77,7 @@ var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
+var _knocks: Array[Dictionary] = [] ## Server only: [{tick, velocity}], every one so far.
 var _seen_spawns := 0
 var _ragdoll: Ragdoll
 
@@ -135,6 +141,12 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 	_spawn_target += 1
 
 
+## Server only. Throws the player on the next simulated tick.
+func knock_back(push: Vector3) -> void:
+	var flat := Vector3(push.x, 0, push.z)
+	_knocks.append({tick = NetworkTime.tick + 1, velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE)})
+
+
 ## Hides and freezes the player until the next respawn.
 func stop() -> void:
 	# Never change a tick that may already have been simulated and sent.
@@ -183,6 +195,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		form = _spawn_form
 		stance = Stance.STAND
+		knocks_taken = _knocks.size()
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = Form.NONE
@@ -194,20 +207,33 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	if form == Form.GHOST:
 		_fly(delta)
 		return
+	var knocked := _take_knocks(tick)
 	if stance == Stance.MANTLE:
 		_step_mantle(tick)
 	else:
-		_step_body(delta, tick)
+		_step_body(delta, tick, knocked)
 	jump_held = input.jump
 
 
-func _step_body(delta: float, tick: int) -> void:
+## Counting them in synced state makes replays apply each one exactly once.
+func _take_knocks(tick: int) -> bool:
+	var knocked := false
+	while multiplayer.is_server() and knocks_taken < _knocks.size() and tick >= _knocks[knocks_taken].tick:
+		var push: Vector3 = _knocks[knocks_taken].velocity
+		velocity = Vector3(velocity.x + push.x, maxf(velocity.y, push.y), velocity.z + push.z)
+		knocks_taken += 1
+		stance = Stance.STAND # Lets go of a ledge.
+		knocked = true
+	return knocked
+
+
+func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	_fit_shape()
 	_refresh_floor()
-	var grounded := is_on_floor()
+	var grounded := is_on_floor() and not knocked
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
 	var flat := Vector3(velocity.x, 0, velocity.z)
-	var rise := 0.0 if grounded else velocity.y - GRAVITY * delta
+	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
 	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
 	if grounded and input.jump and not jump_held and _has_headroom():

@@ -104,13 +104,13 @@ func _attach(item: ItemDef, bone: StringName, where: Transform3D) -> void:
 	_carried.append(holder)
 
 
-## Plays one swing of the item in hand, or a punch.
-func swing() -> void:
-	_arm.swing()
+## Plays one attack with the item in hand, or without one.
+func attack(heavy: bool) -> void:
+	_arm.start((_held if _held else MatchState.UNARMED).attack(heavy))
 
 
-func is_swinging() -> bool:
-	return _arm.is_swinging()
+func is_attacking() -> bool:
+	return _arm.is_attacking()
 
 
 ## Fades the body and everything on it.

@@ -199,14 +199,19 @@ func held_item(player_id: int) -> ItemDef:
 
 
 ## What a player attacks with: the item in hand, or their fists.
-func attack_of(player_id: int) -> ItemDef:
+func attack_of(player_id: int, heavy: bool) -> AttackDef:
 	var held := held_item(player_id)
-	return held if held else UNARMED
+	return (held if held else UNARMED).attack(heavy)
+
+
+func is_holding_hat(player_id: int) -> bool:
+	var held := held_item(player_id)
+	return held != null and held.is_hat
 
 
 ## Throws the hat in hand. `at` is where it starts.
 func throw_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
-	if not can_act(player_id) or not attack_of(player_id).is_hat:
+	if not can_act(player_id) or not is_holding_hat(player_id):
 		return false
 	var player: Dictionary = players[player_id]
 	_add_item(player.slots[player.active], at, yaw, push)
@@ -216,7 +221,7 @@ func throw_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 
 ## Puts on the hat in hand. A hat already on the head goes into the hand.
 func wear_hat(player_id: int) -> bool:
-	if not can_act(player_id) or not attack_of(player_id).is_hat:
+	if not can_act(player_id) or not is_holding_hat(player_id):
 		return false
 	var player: Dictionary = players[player_id]
 	var worn: StringName = player.hat

@@ -284,7 +284,7 @@ func test_items_return_each_round() -> void:
 
 
 func test_swing_only_reaches_the_arc_in_front() -> void:
-	var bat: ItemDef = Registry.items[&"bat"]
+	var bat: AttackDef = Registry.items[&"bat"].light
 	check(bat.reaches(Transform3D.IDENTITY, Vector3(1, 0, -1.5)), "in front, to the side")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, 1.5)), "behind")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, -3)), "too far")
@@ -300,7 +300,7 @@ func test_the_dead_drop_everything_and_killers_score() -> void:
 	check_equal(state.players[1].slots, [&"", &""])
 	check_equal(state.players[2].kills, 1)
 	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "someone else takes one")
-	check(state.attack_of(1) == MatchState.UNARMED, "empty hands punch")
+	check(state.attack_of(1, false) == MatchState.UNARMED.light, "empty hands punch")
 
 
 func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
