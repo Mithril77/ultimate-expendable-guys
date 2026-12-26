@@ -6,9 +6,9 @@ Axes are Blender's: x to the character's right, y forward, z up, in metres.
 """
 import numpy as np
 
-DENSITY = 32  # Pixels per metre, the same for everything in the game.
+DENSITY = 64  # Pixels per metre, the same for everything in the game.
 PAD = 2  # Spare painted pixels round each piece, so neighbours don't bleed in at a distance.
-SHEET = 128
+SHEET = 256
 # Dark to light. Mud is from the wood's palette, so characters and props sit together.
 SKIN = ["4d2e27", "6c4336", "8f5d49", "ab755b", "c28c6e", "cf9d7e", "dbae8f"]
 FLUSH = ["4b2a24", "6b3e33", "8e5546", "a96a55", "c07f66", "cc9076", "d8a288"]
@@ -41,48 +41,70 @@ def color(p, n, cloth):
     near = lambda x, y, height, size: np.linalg.norm(np.stack([side - x, forward - y, z - height], 1), axis=1) < size
     front, back, pixel = n[:, 1] > .35, n[:, 1] < -.35, 1 / DENSITY
     middle = side < pixel / 2
-    grain = noise(spots, 1)
 
-    # Soft light from above, and a few flat patches one step lighter or darker.
+    # Soft light from above, and a few flat patches one step lighter or darker, with rough edges.
     tone = np.where(cloth, CLOTH_TONE, SKIN_TONE) + .55 * n[:, 2]
-    patch = blotches(spots, 5, 2)
-    tone += np.where(patch > .70, .55, 0) - np.where(patch < .28, .55, 0)
+    patch = blotches(spots, 9, 2) + .2 * blotches(spots, 3, 4) - .1
+    tone += np.where(patch > .72, .55, 0) - np.where(patch < .27, .55, 0)
 
-    # Muscle: a dark pixel in each groove, a light one on each ridge.
+    on = lambda distance, pixels=1: np.abs(distance) < pixels * pixel / 2
     body = ~cloth & (side < .19)
-    for line, change in (
-            (front & middle & (z > 1.0) & (z < 1.30), -.9),
-            (front & middle & (z > 1.35) & (z < 1.45), -.9),
+    collar = z - 1.452 - .15 * side
+    rows = np.min([np.abs(z - row - 2 * side**2) for row in (1.10, 1.175, 1.245)], 0)
+    blade = side - .105 - (1.42 - z) * .15
+    for spot, change in (
+            # Front: collarbones, chest, stomach and ribs.
+            (front & body & on(collar, 2) & (side > .025) & (side < .14), .7),
+            (front & body & on(collar + 2 * pixel, 2) & (side > .025) & (side < .13), -.6),
+            (front & middle & (z > 1.35) & (z < 1.44), -1.1),
+            (front & on(side, 3) & (z > 1.345) & (z < 1.40), -.5),
             (front & body & (z > 1.275) & (z < 1.315), -.8),
-            (front & body & (side > .03) & (z > 1.45) & (z < 1.485), .7),
-            (front & (side < .10) & (side > pixel / 2) & (np.abs(z - 1.19) < pixel / 2), -.7),
-            (front & (side < .10) & (side > pixel / 2) & (np.abs(z - 1.10) < pixel / 2), -.7),
-            (back & middle & (z > 1.0) & (z < 1.48), -1.1),
-            (back & (np.abs(side - .105 - (1.42 - z) * .15) < pixel / 2) & (z > 1.28) & (z < 1.42), -.8),
-            (front & middle & (np.abs(z - 1.06) < pixel / 2), -1.6)):
-        tone[line & ~cloth] += change
+            (front & middle & (z > .98) & (z < 1.29), -1.1),
+            (front & (side > pixel) & (side < .068) & (rows < pixel / 2), -.6),
+            (front & on(side - .092 + 3 * (z - 1.18)**2) & (z > 1.12) & (z < 1.27), -.6),
+            (front & (side > .10) & (side < .145) & (np.mod(z - side * .6, 6 * pixel) < pixel) & (z > 1.15) & (z < 1.26), -.7),
+            (front & middle & on(z - 1.06, 3), -1.0),
+            # Back: spine, shoulder blades and the two dimples above the boxers.
+            (back & middle & (z > .98) & (z < 1.48), -1.1),
+            (back & on(side, 3) & (z > 1.05) & (z < 1.20), -.5),
+            (back & on(blade) & (z > 1.28) & (z < 1.42), -1.0),
+            (back & on(blade + 2 * pixel, 3) & (z > 1.31) & (z < 1.42), .5),
+            (back & on(z - 1.275 + (side - .09) * .5) & (side > .06) & (side < .125), -1.0),
+            (back & on(side - .045, 2) & on(z - .995, 2), -1.0),
+            # Limbs: kneecaps, and gaps between the toes.
+            (near(.14, .08, .54, .022), .6),
+            (near(.14, .08, .487, .02), -.7),
+            ((forward > .165) & (z < .075) & (n[:, 2] > .3) & (np.min([np.abs(side - x) for x in (.166, .187, .207, .227)], 0) < pixel / 2), -1.4)):
+        tone[spot & ~cloth] += change
 
     # The face: shaded sockets with nothing in them, a lit nose and brow, a shadow under the chin.
     face = z > 1.56
-    tone[face & front & (n[:, 2] < -.15) & (z > 1.64)] -= 1.0
-    tone[face & front & (side < .02) & (z > 1.645) & (z < 1.70)] += .5
+    socket = face & front & (n[:, 2] < -.15) & (z > 1.64)
+    tone[socket] -= 1.0
+    tone[face & front & ~socket & (side < .06) & on(z - 1.712, 2)] += .5
+    tone[face & front & (side < .014) & (z > 1.645) & (z < 1.70)] += .5
     tone[(n[:, 2] < -.6) & (z > 1.45)] -= 1.0
+    tone[near(.094, -.003, 1.667, .014)] -= 1.0
 
-    # Cloth: a waistband, a dark hem, a seam down the front and creases at the hips.
-    tone[cloth & (z > .932)] += .9
-    tone[cloth & (np.abs(z - .925) < pixel / 2)] -= 1.0
-    tone[cloth & (z < .80)] -= .9
-    tone[cloth & front & middle] -= .8
-    tone[cloth & (np.abs(z - .85 - side * .35) < pixel / 2) & (grain < .7)] -= .7
+    # Cloth: a stitched waistband and hem, seams down the front and sides, creases at the hips.
+    stitch = np.mod(spots.sum(1), 3) > 0
+    tone[cloth & (z > .930)] += .9
+    tone[cloth & on(z - .926)] -= 1.1
+    tone[cloth & on(z - .944) & ~stitch] -= .8
+    tone[cloth & on(z - .800) & stitch] -= 1.0
+    tone[cloth & (z < .785)] -= .8
+    tone[cloth & (z < .926) & (front & middle | on(forward) & (side > .14))] -= .8
+    for low, high in ((.845, .35), (.868, .22)):
+        tone[cloth & front & on(z - low - side * high) & (side > .03) & (blotches(spots, 4, 6) > .4)] -= .8
 
-    flush = (near(.14, .08, .53, .045) | near(.32, -.07, 1.165, .045) | near(.47, .09, .82, .04)
-             | near(0, .12, 1.65, .02) | (face & (side > .0895) & (z < 1.72)) | (front & near(.10, .13, 1.365, .02))) & ~cloth
-
-    tone[front & near(.10, .13, 1.365, .02) & ~cloth] = 3.5
+    nipple = front & near(.10, .13, 1.365, .014)
+    flush = (near(.14, .08, .53, .042) | near(.32, -.07, 1.165, .045) | near(.47, .09, .82, .04)
+             | near(0, .12, 1.65, .02) | (face & (side > .0895) & (z < 1.72)) | nipple) & ~cloth
+    tone[nipple & ~cloth] = 3.5
 
     # Dust on the feet, thinning out in a ragged edge.
-    top = .005 + .045 * blotches(spots * [1, 1, 0], 2, 3)
-    muddy = (z < top) | (z < top + .07) & (grain < .1)
+    top = .005 + .045 * blotches(spots * [1, 1, 0], 3, 3)
+    muddy = (z < top) | (z < top + .03) & (blotches(spots, 2, 7) < .2)
 
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
     result = pick(SKIN)
