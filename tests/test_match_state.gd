@@ -351,3 +351,15 @@ func test_the_dead_finish_for_fewer_points() -> void:
 	check_equal(state.players[1].score, state.rules.finish_points + state.rules.first_points)
 	state.add_player(3, "Late")
 	check(not state.finish(3), "someone who only just joined")
+
+
+func test_cloud_turrets_can_be_bridged() -> void:
+	var state := MatchState.new()
+	var map: MapRoot = Registry.maps[&"cloud_turrets"].scene.instantiate()
+	for z in [-6, -4, 2, 4]: # The four missing tiles.
+		check(state.can_place(Registry.props[&"floor"], Vector3i(0, 0, z), 0, map), "floor in the gap at %d" % z)
+	check(state.can_place(Registry.props[&"rubble"], Vector3i(1, 0, 13), 0, map), "rubble on the bridge")
+	check(not state.can_place(Registry.props[&"rubble"], Vector3i(1, 0, 9), 0, map), "rubble on thin air")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(1, -2, 22), 0, map), "box inside a turret")
+	check(not state.can_place(Registry.props[&"floor"], Vector3i(0, -2, 10), 0, map), "floor inside a turret")
+	map.free()

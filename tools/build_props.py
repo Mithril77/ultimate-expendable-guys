@@ -324,7 +324,7 @@ def paint_cloth(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
     return image
 
 
-def build(name, parts, muddy=True):
+def build(name, parts, muddy=True, folder=None, SHEET=SHEET):
     """Each part is (boards, nails, turn, offset): drawn standing up, then turned and moved into place."""
     rng = np.random.default_rng(zlib.crc32(name.encode()))
     islands, stamps = [], {}
@@ -370,7 +370,7 @@ def build(name, parts, muddy=True):
             uvs.append("vt %.6f %.6f" % ((x + s) / SHEET, 1 - (y + t) / tall))
         normals.append("vn %.4f %.4f %.4f" % tuple(normal))
         polygons.append("f " + " ".join(f"{4 * i + k}/{4 * i + k}/{i + 1}" for k in (1, 2, 3, 4)))
-    folder = PROPS.parent / ("banners" if name.endswith("_banner") else "tray" if name == "dice_tray" else "props") / name
+    folder = folder or PROPS.parent / ("banners" if name.endswith("_banner") else "tray" if name == "dice_tray" else "props") / name
     (folder / f"{name}.obj").write_text("\n".join(lines + uvs + normals + polygons) + "\n", newline="\n")
     Image.fromarray(sheet).save(folder / f"{name}.png")
     print(f"{name}: {len(polygons) * 2} triangles, {SHEET}x{tall} texture")
@@ -946,10 +946,11 @@ def bat():
     print(f"bat: {sum(len(p.split()) - 3 for p in polygons)} triangles, {image.shape[1]}x{tall} texture")
 
 
-SPECIAL = {"testing_block": testing_block, "bat": bat}
-for name in SPECIAL:
-    if not sys.argv[1:] or name in sys.argv:
-        SPECIAL[name]()
-for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner", "dice_tray"]:
-    build(name, *globals()[name]())
+if __name__ == "__main__":
+    SPECIAL = {"testing_block": testing_block, "bat": bat}
+    for name in SPECIAL:
+        if not sys.argv[1:] or name in sys.argv:
+            SPECIAL[name]()
+    for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner", "dice_tray"]:
+        build(name, *globals()[name]())

@@ -39,6 +39,7 @@ Put these after a bare `--`.
 | Option | Effect |
 |---|---|
 | `--host` / `--join=<address[:port]>` | Skip the menu |
+| `--map=<id>` | Host on this map |
 | `--name=<text>` | Player name |
 | `--autostart=<n>` | Host starts once n players are in (never below the minimum) |
 | `--fast` | Two very short rounds |

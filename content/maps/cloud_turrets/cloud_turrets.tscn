@@ -1,0 +1,742 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
+[ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
+[ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
+[ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
+[ext_resource type="PackedScene" path="res://content/props/stone_floor/stone_floor.tscn" id="paving"]
+[ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/turret.obj" id="turret"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/turret.png" id="turret_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/stub.obj" id="stub"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/stub.png" id="stub_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pier.obj" id="pier"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pier.png" id="pier_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/roof.obj" id="roof"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/roof.png" id="roof_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/flag_green.obj" id="flag_green"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/flag_green.png" id="flag_green_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/flag_red.obj" id="flag_red"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/flag_red.png" id="flag_red_png"]
+
+[sub_resource type="StandardMaterial3D" id="turret_mat"]
+albedo_texture = ExtResource("turret_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="stub_mat"]
+albedo_texture = ExtResource("stub_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="pier_mat"]
+albedo_texture = ExtResource("pier_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="pillar_mat"]
+albedo_texture = ExtResource("pillar_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="roof_mat"]
+albedo_texture = ExtResource("roof_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="flag_green_mat"]
+albedo_texture = ExtResource("flag_green_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="flag_red_mat"]
+albedo_texture = ExtResource("flag_red_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="ConvexPolygonShape3D" id="octagon"]
+points = PackedVector3Array(2.485, -25, 6, 6, -25, 2.485, 6, -25, -2.485, 2.485, -25, -6, -2.485, -25, -6, -6, -25, -2.485, -6, -25, 2.485, -2.485, -25, 6, 2.485, 0.1, 6, 6, 0.1, 2.485, 6, 0.1, -2.485, 2.485, 0.1, -6, -2.485, 0.1, -6, -6, 0.1, -2.485, -6, 0.1, 2.485, -2.485, 0.1, 6)
+
+[sub_resource type="BoxShape3D" id="deck_long"]
+size = Vector3(4.971, 25.1, 12)
+
+[sub_resource type="BoxShape3D" id="deck_wide"]
+size = Vector3(12, 25.1, 4.971)
+
+[sub_resource type="BoxShape3D" id="deck_square"]
+size = Vector3(8, 25.1, 8)
+
+[sub_resource type="ConvexPolygonShape3D" id="parapet"]
+points = PackedVector3Array(-2.485, 0, 5.52, -2.485, 0, 6.02, -2.485, 0.88, 5.52, -2.485, 0.88, 6.02, 2.485, 0, 5.52, 2.485, 0, 6.02, 2.485, 0.88, 5.52, 2.485, 0.88, 6.02)
+
+[sub_resource type="ConvexPolygonShape3D" id="merlon"]
+points = PackedVector3Array(-0.48, 0.8, 5.52, -0.48, 0.8, 6.02, -0.48, 1.74, 5.52, -0.48, 1.74, 6.02, 0.48, 0.8, 5.52, 0.48, 0.8, 6.02, 0.48, 1.74, 5.52, 0.48, 1.74, 6.02)
+
+[sub_resource type="ConvexPolygonShape3D" id="post"]
+points = PackedVector3Array(-0.38, 0, -0.38, -0.38, 0, 0.38, -0.38, 2.1, -0.38, -0.38, 2.1, 0.38, 0.38, 0, -0.38, 0.38, 0, 0.38, 0.38, 2.1, -0.38, 0.38, 2.1, 0.38)
+
+[sub_resource type="ConvexPolygonShape3D" id="gatepost"]
+points = PackedVector3Array(-0.38, 0, -0.38, -0.38, 0, 0.38, -0.38, 3.46, -0.38, -0.38, 3.46, 0.38, 0.38, 0, -0.38, 0.38, 0, 0.38, 0.38, 3.46, -0.38, 0.38, 3.46, 0.38)
+
+[sub_resource type="BoxShape3D" id="pier_column"]
+size = Vector3(3.2, 25, 3.8)
+
+[sub_resource type="BoxShape3D" id="column"]
+size = Vector3(2.3, 24, 2.3)
+
+[sub_resource type="BoxShape3D" id="stub_arch"]
+size = Vector3(3.4, 1.2, 3.8)
+
+[sub_resource type="BoxShape3D" id="pier_arch"]
+size = Vector3(3.1, 1.2, 7.6)
+
+[sub_resource type="BoxShape3D" id="ledge"]
+size = Vector3(3.6, 0.5, 3.6)
+
+[sub_resource type="BoxShape3D" id="ruin1"]
+size = Vector3(0.34, 1.1, 2.4)
+
+[sub_resource type="BoxShape3D" id="ruin2"]
+size = Vector3(0.34, 0.95, 2.9)
+
+[sub_resource type="ShaderMaterial" id="cloud_mat"]
+shader = ExtResource("clouds")
+
+[sub_resource type="PlaneMesh" id="bottom"]
+material = SubResource("cloud_mat")
+size = Vector2(900, 900)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.2, 0.36, 0.6, 1)
+sky_horizon_color = Color(0.95, 0.8, 0.68, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.9, 0.8, 0.76, 1)
+ground_horizon_color = Color(0.95, 0.8, 0.68, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.68, 0.74, 0.92, 1)
+ambient_light_energy = 0.75
+fog_enabled = true
+fog_light_color = Color(0.95, 0.8, 0.7, 1)
+fog_density = 0.003
+fog_sky_affect = 0.0
+
+[node name="CloudTurrets" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-6, -2, -14)
+build_max = Vector3i(8, 8, 14)
+kill_height = -14.0
+
+[node name="StartTurret" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 22)
+rotation_degrees = Vector3(0, 180, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="StartTurret"]
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Tower" type="CollisionShape3D" parent="StartTurret"]
+shape = SubResource("octagon")
+
+[node name="DeckLong" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_long")
+
+[node name="DeckWide" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_wide")
+
+[node name="DeckSquare" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_square")
+
+[node name="Parapet1" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon1A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon1B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet2" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon2A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0, 0, 0.85)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon2B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0, 0, -0.85)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet3" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon3A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon3B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet4" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon4A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0.85, 0, 0)
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon4B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0.85, 0, -0)
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet5" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon5A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon5B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet6" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon6A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0, 0, -0.85)
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon6B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0, 0, 0.85)
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet7" type="CollisionShape3D" parent="StartTurret"]
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon7A" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon7B" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("merlon")
+
+[node name="Post0" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(2.363, 0, 5.704)
+rotation_degrees = Vector3(0, 22.5, 0)
+shape = SubResource("gatepost")
+
+[node name="Post1" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(5.704, 0, 2.363)
+rotation_degrees = Vector3(0, 67.5, 0)
+shape = SubResource("post")
+
+[node name="Post2" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(5.704, 0, -2.363)
+rotation_degrees = Vector3(0, 112.5, 0)
+shape = SubResource("post")
+
+[node name="Post3" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(2.363, 0, -5.704)
+rotation_degrees = Vector3(0, 157.5, 0)
+shape = SubResource("post")
+
+[node name="Post4" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-2.363, 0, -5.704)
+rotation_degrees = Vector3(0, 202.5, 0)
+shape = SubResource("post")
+
+[node name="Post5" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-5.704, 0, -2.363)
+rotation_degrees = Vector3(0, 247.5, 0)
+shape = SubResource("post")
+
+[node name="Post6" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-5.704, 0, 2.363)
+rotation_degrees = Vector3(0, 292.5, 0)
+shape = SubResource("post")
+
+[node name="Post7" type="CollisionShape3D" parent="StartTurret"]
+position = Vector3(-2.363, 0, 5.704)
+rotation_degrees = Vector3(0, 337.5, 0)
+shape = SubResource("gatepost")
+
+[node name="Paving1" parent="StartTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, 0)
+
+[node name="Paving2" parent="StartTurret" instance=ExtResource("paving")]
+position = Vector3(4, 0, 0)
+
+[node name="Paving3" parent="StartTurret" instance=ExtResource("paving")]
+position = Vector3(-4, 0, 0)
+
+[node name="Paving4" parent="StartTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, 4)
+
+[node name="Paving5" parent="StartTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, -4)
+
+[node name="Flag1" type="MeshInstance3D" parent="StartTurret"]
+position = Vector3(4.278, 0.72, 4.278)
+rotation_degrees = Vector3(0, 45, 0)
+mesh = ExtResource("flag_green")
+surface_material_override/0 = SubResource("flag_green_mat")
+
+[node name="Flag2" type="MeshInstance3D" parent="StartTurret"]
+position = Vector3(-4.278, 0.72, 4.278)
+rotation_degrees = Vector3(0, 315, 0)
+mesh = ExtResource("flag_green")
+surface_material_override/0 = SubResource("flag_green_mat")
+
+[node name="FinishTurret" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, -22)
+rotation_degrees = Vector3(0, 0, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="FinishTurret"]
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Tower" type="CollisionShape3D" parent="FinishTurret"]
+shape = SubResource("octagon")
+
+[node name="DeckLong" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_long")
+
+[node name="DeckWide" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_wide")
+
+[node name="DeckSquare" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0, -12.45, 0)
+shape = SubResource("deck_square")
+
+[node name="Parapet1" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon1A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon1B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 45, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet2" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon2A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0, 0, 0.85)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon2B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0, 0, -0.85)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet3" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon3A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon3B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 135, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet4" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon4A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0.85, 0, 0)
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon4B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0.85, 0, -0)
+rotation_degrees = Vector3(0, 180, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet5" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon5A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon5B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 225, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet6" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon6A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0, 0, -0.85)
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon6B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0, 0, 0.85)
+rotation_degrees = Vector3(0, 270, 0)
+shape = SubResource("merlon")
+
+[node name="Parapet7" type="CollisionShape3D" parent="FinishTurret"]
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("parapet")
+
+[node name="Merlon7A" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-0.601, 0, -0.601)
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("merlon")
+
+[node name="Merlon7B" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(0.601, 0, 0.601)
+rotation_degrees = Vector3(0, 315, 0)
+shape = SubResource("merlon")
+
+[node name="Post0" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(2.363, 0, 5.704)
+rotation_degrees = Vector3(0, 22.5, 0)
+shape = SubResource("gatepost")
+
+[node name="Post1" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(5.704, 0, 2.363)
+rotation_degrees = Vector3(0, 67.5, 0)
+shape = SubResource("post")
+
+[node name="Post2" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(5.704, 0, -2.363)
+rotation_degrees = Vector3(0, 112.5, 0)
+shape = SubResource("post")
+
+[node name="Post3" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(2.363, 0, -5.704)
+rotation_degrees = Vector3(0, 157.5, 0)
+shape = SubResource("post")
+
+[node name="Post4" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-2.363, 0, -5.704)
+rotation_degrees = Vector3(0, 202.5, 0)
+shape = SubResource("post")
+
+[node name="Post5" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-5.704, 0, -2.363)
+rotation_degrees = Vector3(0, 247.5, 0)
+shape = SubResource("post")
+
+[node name="Post6" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-5.704, 0, 2.363)
+rotation_degrees = Vector3(0, 292.5, 0)
+shape = SubResource("post")
+
+[node name="Post7" type="CollisionShape3D" parent="FinishTurret"]
+position = Vector3(-2.363, 0, 5.704)
+rotation_degrees = Vector3(0, 337.5, 0)
+shape = SubResource("gatepost")
+
+[node name="Paving1" parent="FinishTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, 0)
+
+[node name="Paving2" parent="FinishTurret" instance=ExtResource("paving")]
+position = Vector3(4, 0, 0)
+
+[node name="Paving3" parent="FinishTurret" instance=ExtResource("paving")]
+position = Vector3(-4, 0, 0)
+
+[node name="Paving4" parent="FinishTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, 4)
+
+[node name="Paving5" parent="FinishTurret" instance=ExtResource("paving")]
+position = Vector3(0, 0, -4)
+
+[node name="Flag1" type="MeshInstance3D" parent="FinishTurret"]
+position = Vector3(4.278, 0.72, 4.278)
+rotation_degrees = Vector3(0, 45, 0)
+mesh = ExtResource("flag_red")
+surface_material_override/0 = SubResource("flag_red_mat")
+
+[node name="Flag2" type="MeshInstance3D" parent="FinishTurret"]
+position = Vector3(-4.278, 0.72, 4.278)
+rotation_degrees = Vector3(0, 315, 0)
+mesh = ExtResource("flag_red")
+surface_material_override/0 = SubResource("flag_red_mat")
+
+[node name="StartStub" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 14)
+rotation_degrees = Vector3(0, 180, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="StartStub"]
+mesh = ExtResource("stub")
+surface_material_override/0 = SubResource("stub_mat")
+
+[node name="Arch" type="CollisionShape3D" parent="StartStub"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("stub_arch")
+
+[node name="Paving" parent="StartStub" instance=ExtResource("paving")]
+
+[node name="FinishStub" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, -14)
+rotation_degrees = Vector3(0, 0, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="FinishStub"]
+mesh = ExtResource("stub")
+surface_material_override/0 = SubResource("stub_mat")
+
+[node name="Arch" type="CollisionShape3D" parent="FinishStub"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("stub_arch")
+
+[node name="Paving" parent="FinishStub" instance=ExtResource("paving")]
+
+[node name="Pier" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pier"]
+mesh = ExtResource("pier")
+surface_material_override/0 = SubResource("pier_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pier"]
+position = Vector3(0, -12.5, 0)
+shape = SubResource("pier_column")
+
+[node name="Arches" type="CollisionShape3D" parent="Pier"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("pier_arch")
+
+[node name="Ruin1" type="CollisionShape3D" parent="Pier"]
+position = Vector3(-1.75, 0.55, -2.2)
+shape = SubResource("ruin1")
+
+[node name="Ruin2" type="CollisionShape3D" parent="Pier"]
+position = Vector3(1.75, 0.48, 2.05)
+shape = SubResource("ruin2")
+
+[node name="Paving1" parent="Pier" instance=ExtResource("paving")]
+position = Vector3(0, 0, 2)
+
+[node name="Paving2" parent="Pier" instance=ExtResource("paving")]
+position = Vector3(0, 0, -2)
+
+[node name="WestPillar" type="StaticBody3D" parent="."]
+position = Vector3(-6, -2, 6)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="WestPillar"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="WestPillar"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="WestPillar"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="WestPillar" instance=ExtResource("paving")]
+
+[node name="EastPillar" type="StaticBody3D" parent="."]
+position = Vector3(10, -2, -10)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="EastPillar"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="EastPillar"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="EastPillar"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="EastPillar" instance=ExtResource("paving")]
+
+[node name="Start" parent="." instance=ExtResource("start")]
+position = Vector3(2, 0.1, 22)
+
+[node name="Finish" parent="." instance=ExtResource("finish")]
+position = Vector3(2, 0.1, -22)
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(2, 0.15, 22)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.293, 0, 0.536)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.536, 0, 1.293)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.536, 0, 1.293)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.293, 0, 0.536)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.293, 0, -0.536)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.536, 0, -1.293)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.536, 0, -1.293)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.293, 0, -0.536)
+
+[node name="Scenery" type="Node3D" parent="."]
+
+[node name="Turret1" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(-62, -3, -48)
+rotation_degrees = Vector3(0, 30, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret1"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret2" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(70, -7, -70)
+rotation_degrees = Vector3(0, 80, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret2"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret3" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(-40, -9, -120)
+rotation_degrees = Vector3(0, 10, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret3"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret4" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(88, 2, 34)
+rotation_degrees = Vector3(0, 200, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret4"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret5" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(-95, -6, 50)
+rotation_degrees = Vector3(0, 140, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret5"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret6" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(30, 4, -150)
+rotation_degrees = Vector3(0, 60, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret6"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="Turret7" type="MeshInstance3D" parent="Scenery"]
+position = Vector3(-30, -8, 105)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = ExtResource("turret")
+surface_material_override/0 = SubResource("turret_mat")
+
+[node name="Roof" type="MeshInstance3D" parent="Scenery/Turret7"]
+mesh = ExtResource("roof")
+surface_material_override/0 = SubResource("roof_mat")
+
+[node name="CloudSea" type="MultiMeshInstance3D" parent="."]
+material_override = SubResource("cloud_mat")
+cast_shadow = 0
+script = ExtResource("sea")
+
+[node name="Bottom" type="MeshInstance3D" parent="CloudSea"]
+position = Vector3(0, -16, 0)
+cast_shadow = 0
+mesh = SubResource("bottom")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-46, 54, 0)
+light_color = Color(1, 0.88, 0.7, 1)
+light_energy = 1.5
+shadow_enabled = true
+directional_shadow_max_distance = 90.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
