@@ -186,6 +186,7 @@ func drop_ragdoll(push: Vector3, carrying := false) -> Ragdoll:
 	ragdoll.start(_skeleton, _twist, _worn.values(), _player.velocity, push)
 	var head: MeshInstance3D = ragdoll.find_child("Body", true, false)
 	head.set_surface_override_material(0, _head().get_surface_override_material(0).duplicate())
+	ragdoll.mark_eyes(not carrying, _worn.get(&"hat"))
 	if carrying:
 		var body: Skeleton3D = head.get_parent()
 		if _held:

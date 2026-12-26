@@ -41,6 +41,7 @@ var follow: Player
 var loose: Array[Node3D] = []
 
 var _hair: Node3D
+var _marks: EyeMarks
 var _simulator: PhysicalBoneSimulator3D
 var _was_carried := false
 
@@ -92,6 +93,14 @@ func let_go(push: Vector3) -> void:
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
 	for part: PhysicalBone3D in _simulator.get_children():
 		part.linear_velocity += push * 0.5
+	mark_eyes(true, null)
+
+
+## Stars for the knocked out, Xs for the dead.
+func mark_eyes(dead: bool, hat: CosmeticDef) -> void:
+	if _marks:
+		_marks.queue_free()
+	_marks = EyeMarks.create(_simulator.get_parent(), dead, hat)
 
 
 ## Bone -> where it is in the world.
