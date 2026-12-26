@@ -120,7 +120,9 @@ func eye_height() -> float:
 
 
 func apply_data(data: Dictionary) -> void:
-	visual.wear_hat(data.hat) # Before a ragdoll copies what he is wearing.
+	# Before a ragdoll copies what he is wearing.
+	for slot in Outfit.SLOTS:
+		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
 	if alive and not data.alive:
 		stop()
 		# Health is left over when a round simply ends.

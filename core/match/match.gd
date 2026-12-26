@@ -125,12 +125,12 @@ func request_wear() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_register(player_name: String) -> void:
+func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not state.players.has(id):
-		state.add_player(id, player_name.strip_edges().left(20))
+		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
 		_dirty = true
 
 
@@ -360,7 +360,7 @@ func item_in_reach(player: Player) -> Dictionary:
 
 
 func _on_session_started() -> void:
-	_server_register.rpc_id(1, Session.player_name)
+	_server_register.rpc_id(1, Session.player_name, Outfit.load_saved())
 
 
 func _on_session_ended(_reason: String) -> void:

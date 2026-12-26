@@ -324,4 +324,4 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	state.lose_hat(1, Vector3.ZERO, Vector3.UP)
 	check_equal([state.items.size(), state.players[1].hat], [3, &""])
 	state._begin_pick(Registry.props)
-	check_equal([state.items.size(), state.players[1].hat], [0, MatchState.STARTING_HAT])
+	check_equal([state.items.size(), state.players[1].hat], [0, Outfit.DEFAULT.hat])

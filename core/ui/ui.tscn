@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/ui/ui.gd" id="ui"]
+[ext_resource type="PackedScene" path="res://core/ui/wardrobe.tscn" id="wardrobe"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -181,6 +182,9 @@ horizontal_alignment = 1
 placeholder_text = "Your name"
 max_length = 20
 
+[node name="Outfit" type="Button" parent="Menu/Box"]
+text = "Outfit"
+
 [node name="Host" type="Button" parent="Menu/Box"]
 text = "Host game"
 
@@ -216,6 +220,9 @@ theme_override_constants/outline_size = 8
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 text = "Esc to go back"
 horizontal_alignment = 1
+
+[node name="Wardrobe" parent="." instance=ExtResource("wardrobe")]
+visible = false
 
 [node name="Pick" type="CenterContainer" parent="."]
 visible = false
