@@ -470,7 +470,7 @@ def build():
             layer.data[loop].uv = uv
     # The eyebrows are the underside of the brow ridge. The game colours that whole strip, which it
     # knows by its second UV.
-    is_brow = lambda polygon: polygon.normal.z < -.3 and polygon.normal.y > .35 and polygon.center.z > 1.69
+    is_brow = lambda polygon: polygon.normal.z < -.3 and polygon.normal.y > .35 and polygon.center.z > BROWS_FROM
     brows = mesh.uv_layers.new()
     for polygon in mesh.polygons:
         for loop in polygon.loop_indices:
@@ -564,6 +564,7 @@ def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=
     }
 
 
+BROWS_FROM = 1.69  # Only the brow ridge has polygons like this so high up.
 TOE = .256  # How far the toes are in front of the ankle.
 
 
@@ -786,7 +787,7 @@ def lowest_foot(rig):
         bone = rig.pose.bones["foot_" + side]
         to_pose = bone.matrix @ bone.bone.matrix_local.inverted()
         s = 1 if side == "r" else -1
-        points += [(to_pose @ Vector((s * x, y, 0))).z for x, y in ((.175, -.112), (.177, TOE - .05))]
+        points += [(to_pose @ Vector((s * x, y, 0))).z for x, y in ((.175, -.112), (.177, ANKLE[1] + TOE))]
     return min(points)
 
 
