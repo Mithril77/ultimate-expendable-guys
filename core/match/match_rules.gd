@@ -17,7 +17,7 @@ extends Resource
 ## How long the props tumble into the tray before anyone may pick.
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
-@export var place_seconds := 20.0
+@export var place_seconds := 45.0
 @export var fight_seconds := 60.0
 @export var score_seconds := 8.0
 @export var max_health := 100

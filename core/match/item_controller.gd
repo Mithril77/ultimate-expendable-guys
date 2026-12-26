@@ -32,6 +32,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var id := multiplayer.get_unique_id()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not game.state.can_act(id):
 		return
+	if event.is_action_pressed(&"give_up"):
+		game.request_give_up()
+		return
 	var held := game.state.held_item(id)
 	for action: StringName in [&"fire", &"alt_fire"]:
 		if event.is_action_pressed(action):

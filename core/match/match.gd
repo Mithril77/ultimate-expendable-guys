@@ -190,6 +190,11 @@ func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
 
+## Dies on purpose, for anyone who is stuck.
+func request_give_up() -> void:
+	_server_give_up.rpc_id(1)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not multiplayer.is_server():
@@ -292,6 +297,13 @@ func _server_wear() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if _is_able(id) and state.wear_hat(id):
 		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_give_up() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and state.can_act(id):
+		damage(id, state.rules.max_health)
 
 
 # --- Server-only game actions ----------------------------------------------
