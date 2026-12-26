@@ -919,6 +919,31 @@ def spike_trap_points():
     return iron_points(np.random.default_rng(44), 0), False, PROPS / "spike_trap", 512
 
 
+def bear_trap():
+    """Bear Trap: the base, 1 m across, with a pan in the middle and a spring at each end. The jaws are apart, so they can snap."""
+    up = (0, 1, 0)
+    parts = [limb((-.47, .02, 0), (.47, .02, 0), .045, .02, -.1, "iron", up), limb((0, .02, -.3), (0, .02, .3), .035, .018, -.14, "iron", up)]
+    for s in (-1, 1):
+        parts.append(limb((s * .3, .035, 0), (s * .48, .1, 0), (.03, .06), .012, .05, "iron", up, stamp="spring"))
+        parts.append(limb((s * .43, .02, 0), (s * .43, .09, 0), .022, .05, -.05, "iron", (0, 0, 1), stamp="post"))
+    for i in range(3):  # Three crossed plates make a round pan.
+        way = np.array([np.cos(i * np.pi / 3), 0, np.sin(i * np.pi / 3)]) * .15
+        parts.append(limb(way + [0, .065 + i * .001, 0], -way + [0, .065 + i * .001, 0], .15 * np.tan(np.pi / 6), .01, .1, "iron", up, stamp="pan"))
+    return parts, False
+
+
+def bear_trap_jaw():
+    """One jaw of the Bear Trap, lying open towards -Z with its hinge along x through the origin."""
+    up, parts = (0, 1, 0), []
+    spot = lambda i, n: np.array([np.cos(np.pi * i / n), 0, -np.sin(np.pi * i / n)]) * [.42, 1, .43]
+    for i in range(7):
+        parts.append(limb(spot(i, 7), spot(i + 1, 7), .026, .015, (-.05, .04)[i % 2], "iron", up, stamp="jaw%d" % i))
+    for i in range(1, 8):
+        foot = spot(i, 8)
+        parts.append(limb(foot, foot + [0, .12, 0], (.034, .003), .012, .15, "steel", foot, stamp="tooth"))
+    return parts, False, PROPS / "bear_trap", 512
+
+
 def spikes():
     """Spikes: sixteen forged iron points in a 2 m plank base, 1 m tall."""
     rng = np.random.default_rng(41)
@@ -1545,7 +1570,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))
