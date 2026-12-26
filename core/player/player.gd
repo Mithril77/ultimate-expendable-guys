@@ -72,7 +72,6 @@ const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still h
 
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
 const TOSS_SPEED := 9.0
-const TOSS_ANGLE := deg_to_rad(34.0) ## Above level, unless looking up. Looking all the way up throws straight up.
 const TOSS_HEIGHT := 0.9
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
@@ -295,10 +294,9 @@ func throw_spot(aim: Vector3) -> Vector3:
 	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
 
 
-## How fast something heavy leaves this player's arms.
+## How fast something heavy leaves this player's arms: straight along the aim.
 func toss_velocity() -> Vector3:
-	var angle := lerpf(TOSS_ANGLE, PI / 2.0, clampf(look_pitch / PlayerInput.MAX_PITCH, 0.0, 1.0))
-	return velocity + Basis.from_euler(Vector3(angle, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED
+	return velocity + Basis.from_euler(Vector3(look_pitch, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED
 
 
 ## False if there is a wall between this player's chest and a point.
@@ -386,7 +384,7 @@ func _take_events(tick: int) -> bool:
 			global_position = event.at
 			velocity = Vector3.ZERO
 		if event.has("velocity"):
-			velocity = Vector3(velocity.x + event.velocity.x, maxf(velocity.y, event.velocity.y), velocity.z + event.velocity.z)
+			velocity = Vector3(velocity.x + event.velocity.x, event.velocity.y if event.has("at") else maxf(velocity.y, event.velocity.y), velocity.z + event.velocity.z)
 			stance = Stance.STAND # Lets go of a ledge.
 			knocked = true
 		if event.get("out", 0) > 0:
