@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/stone_wall/stone_wall.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/stone_wall/stone_wall.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="wall_shape"]
+size = Vector3(4, 4, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="wall_mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="StoneWallProp" type="Node3D"]
+
+[node name="Wall" type="StaticBody3D" parent="."]
+position = Vector3(0, 2, -2)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Wall"]
+shape = SubResource("wall_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Wall"]
+position = Vector3(0, -2, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("wall_mat")
