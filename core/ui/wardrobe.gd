@@ -55,7 +55,7 @@ func _add_row(slot: StringName, rows: Container) -> void:
 	back.pressed.connect(_step.bind(slot, -1, choice, swatches))
 	next.pressed.connect(_step.bind(slot, 1, choice, swatches))
 	var cells := [title, back, choice, next, Control.new(), Control.new(), swatches, Control.new()]
-	if Outfit.options(slot).size() == 1: # Nothing to choose but the colour.
+	if Outfit.FALLBACK.has(slot) and Outfit.options(slot).size() == 1: # Nothing to choose but the colour.
 		for node: Control in [back, choice, next]:
 			node.hide()
 		cells = [title, Control.new(), swatches, Control.new(), back, choice, next]
@@ -77,6 +77,7 @@ func _step(slot: StringName, by: int, choice: Label, swatches: Container) -> voi
 func _choose(slot: StringName, id: StringName, choice: Label, swatches: Container) -> void:
 	var def: CosmeticDef = Registry.cosmetics.get(id)
 	choice.text = def.display_name if def else "None"
+	choice.modulate = PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE
 	for swatch in swatches.get_children():
 		swatch.queue_free()
 	if def and slot != &"beard": # That takes the hair's colour.

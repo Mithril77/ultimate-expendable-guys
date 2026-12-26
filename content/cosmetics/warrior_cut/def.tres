@@ -9,6 +9,7 @@
 script = ExtResource("script")
 display_name = "Warrior Cut"
 slot = &"hair"
+rarity = 1
 bone = &"head"
 scene = ExtResource("scene")
 bald_under_helmet = true
