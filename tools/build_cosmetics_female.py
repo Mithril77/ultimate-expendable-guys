@@ -11,6 +11,7 @@ import build_cosmetics as cosmetics
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 body = female.base
 cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
@@ -90,27 +91,10 @@ def tube(points, polygons, rings, cap=False):
 
 
 def bob():
-    """The default: chin length, airy and swept over from a parting on her right, with more hair on her left.
-    Made of overlapping locks over a thin dark layer that hides the skin, and not the same on both sides."""
-    columns = [90, 74, 60, 47, 28, 8, -14, -38, -64, -90]
-    ends = [1.642, 1.636, 1.622, 1.602, 1.560, 1.500, 1.480, 1.470, 1.466, 1.466]
-    under = []
-    for end in ends:
-        low = math.degrees(math.atan2(end - MIDDLE.z, .105))
-        angle = lambda share: 62 + (low - 62) * share
-        under.append([(90, .020), (62, .018), (angle(.45), .013), (angle(.80), .010), (low, .006), (low, -.004)] if end > 1.54 else
-                     [(90, .020), (62, .018), (30, .015), (4, .014), (HANG + end, .010), (HANG + end, -.004)])
-    points, polygons = sheet(columns, under)
-    twin = {}
-    for i, at in enumerate(points[:]):
-        twin[i] = i if at.x < 1e-5 else len(points)
-        if at.x >= 1e-5:
-            points.append(Vector((-at.x, at.y, at.z)))
-    polygons += [tuple(twin[i] for i in reversed(f)) for f in polygons]
-    second = [False] * len(polygons)
-
+    """The default: a chin-length wavy bob, swept over from a parting on her right, with more hair on her left.
+    One sheet like the wolf cut's, but all the way round, as it is not the same on both sides."""
     def around(turn, down, off):
-        """A spot off the head: 90 degrees is ahead, 0 her right, 180 her left, 270 behind. Then as in sheet()."""
+        """A spot off the head: 90 degrees is ahead, 0 her right, 180 her left, -90 or 270 behind. Then as in sheet()."""
         way = Vector((math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
         start = MIDDLE.copy()
         if down < HANG / 2:
@@ -120,62 +104,81 @@ def bob():
         far = skull.ray_cast(start + Vector((1e-4, 0, 0)), Vector((abs(way.x), way.y, way.z)))[3] or 0
         return start + way * (max(far, .088 if down > HANG / 2 else 0) + off)
 
-    front, crown = Vector((.026, .098, .072)), Vector((.018, -.030, .120))  # The ends of the parting, from the middle of the head.
-    # From where on the parting, to which side, how low, how wide, how much lift at the root, and how far the tip flicks out and round.
-    LOCKS = [
-        (.00, 128, 1.476, .030, .036, -.010, -6), (.10, 145, 1.440, .037, .036, -.004, -8), (.32, 172, 1.446, .040, .032, .014, 6), (.56, 203, 1.436, .038, .029, .010, 8),
-        (.82, 235, 1.446, .038, .027, .012, 6), (1.0, 262, 1.440, .036, .026, .006, 0),
-        (.00, 48, 1.470, .026, .022, -.008, 5), (.14, 31, 1.440, .036, .021, .004, 6), (.40, 4, 1.446, .038, .021, .014, -6), (.72, -30, 1.436, .037, .023, .010, -8), (.94, -62, 1.446, .037, .025, .012, -6),
-        # Shorter ones on top.
-        (.10, 160, 1.496, .027, .045, .020, 10), (.62, 222, 1.494, .028, .037, .020, 8), (.30, 12, 1.496, .026, .032, .020, -10),
-    ]
-    paths = []
-    for along, to, end, wide, lift, flick, round_ in LOCKS:
+    front, crown = Vector((.026, .098, .068)), Vector((.012, -.034, .120))  # The ends of the parting, from the middle of the head.
+    COUNT, ROWS = 27, 10
+    grid, points = [], []
+    for i in range(-1, COUNT + 1):
+        edge = i in (-1, COUNT)  # An extra column at each end turns in to the skin beside the face.
+        n = min(max(i, 0), COUNT - 1)
+        to = 46 - 268 * n / (COUNT - 1)  # From beside her right eye, round the back, to beside her left.
+        left = to < -90
+        along = min(1, (COUNT - 1 - n if left else n) / 9)  # The same spots from both sides, so the parting closes.
         root = front.lerp(crown, along)
-        start, tall = math.degrees(math.atan2(root.y, root.x)), math.degrees(math.asin(root.normalized().z))
-        start += 360 if start < to - 180 else 0
-        short = .010 if end > 1.48 else 0
-        turned = lambda share: start + (to - start) * share
-        ahead = max(0, 1 - along / .3)  # The ones in front run low over the forehead first.
-        path = [around(start, tall, .027), around(turned(.52 - .06 * ahead), 54 - 14 * ahead, lift + .004), around(turned(.90), 20 - 8 * ahead, lift * .5 + .015), around(to, HANG + 1.535, .032 + short),
-                around(to + round_ * .4, HANG + (1.535 + end) / 2 - .008, .038 + short + flick * .25), around(to + round_, HANG + end, .030 + short + flick)]
-        paths.append((path, wide))
-        rows = []
-        for k, at in enumerate(path):
-            way = (path[min(k + 1, 5)] - path[max(k - 1, 0)]).normalized()
-            out = at - Vector((MIDDLE.x, MIDDLE.y, min(at.z, MIDDLE.z)))
-            out = (out - way * out.dot(way)).normalized()
-            across, size = way.cross(out), wide * (.85, 1, 1, 1.02, .92, .42)[k]
-            rows.append([at + across * size - out * size * .22, at + out * size * .27, at - across * size - out * size * .22])
-        polygons_before = len(polygons)
-        tube(points, polygons, rows, cap=True)
-        second += [True] * (len(polygons) - polygons_before)
+        ear = Vector((math.cos(math.radians(to)) * .99, math.sin(math.radians(to)) * .99, .14))
+        full = 1.16 if left else 1
+        # Every other column stands out, some more than others, which makes the locks.
+        ridge = (1 if n % 2 else -1) * (.75 + .45 * math.sin(n * 2.4))
+        end = 1.446 + .010 * math.sin(n * 1.7) - .009 * ridge + (.016 if n in (0, COUNT - 1) else 0) - (.006 if left else 0)
+        line = []
+        for row, (share, down, off, stand) in enumerate((
+                (0, None, .003 + .019 * min(1, along * 2.5), 0), (.36, None, .032, .002), (.72, None, .038, .004), (1, 8, .034, .005),
+                (1, HANG + 1.548, .033, .006), (1, HANG + 1.512, .036, .007), (1, HANG + 1.478, .036, .008), (1, HANG + end, .032, .012),
+                (1, HANG + end + .007, .010, .004), (1, HANG + 1.520, -.003, 0))):
+            # Waves run down the hair, in and out and from side to side, a little later on each lock.
+            swing = min(1, row / 3) * (row < 8)
+            wave = math.sin(row * 1.75 + n * .33)
+            turn = to
+            if down is None:  # Combed straight from the parting to the side.
+                way = root.normalized().lerp(ear.normalized(), share)
+                turn, down = math.degrees(math.atan2(way.y, way.x)), math.degrees(math.asin(way.normalized().z))
+            turn += 5.5 * swing * math.cos(row * 1.75 + n * .33)
+            away = off * (full if 0 < row < 8 else 1) + stand * ridge + .0075 * wave * swing
+            if n in (0, COUNT - 1) and row:
+                away *= .72
+            if edge and row:
+                turn, away = turn + (-2 if i < 0 else 2), -.012 if row > 3 else -.002
+            line.append(len(points))
+            points.append(around(turn, down, away))
+        grid.append(line)
+    polygons = []
+    for right, other in zip(grid, grid[1:]):
+        for k in range(ROWS - 1):
+            f = [right[k], other[k], other[k + 1], right[k + 1]]
+            q = [points[v] for v in f]
+            f = f[1:] + f[:1] if ((q[0] + q[2]) / 2 - MIDDLE).length < ((q[1] + q[3]) / 2 - MIDDLE).length else f
+            for three in ((f[0], f[1], f[2]), (f[0], f[2], f[3])):
+                q = [points[v] for v in three]
+                if (q[1] - q[0]).cross(q[2] - q[0]).length > 1e-9:
+                    polygons.append(three)
 
-    def paint(p, n, soft, lock):
-        # Each lock has strands along it: dark at the root, shining over the bend, and light towards the tip.
+    # Where every spot of the sheet lies on it: across, in columns, and down, in rows.
+    spread = np.array([[list(points[v]) for v in line] for line in grid])
+    STEPS = 5
+    places = []
+    for c in range((len(grid) - 1) * STEPS + 1):
+        for d in range((ROWS - 1) * STEPS + 1):
+            u, v = c / STEPS, d / STEPS
+            i, k = min(int(u), len(grid) - 2), min(int(v), ROWS - 2)
+            x, y = u - i, v - k
+            places.append((spread[i, k] * (1 - x) * (1 - y) + spread[i + 1, k] * x * (1 - y) + spread[i, k + 1] * (1 - x) * y + spread[i + 1, k + 1] * x * y, u, v))
+    tree = KDTree(len(places))
+    for number, (spot, _, _) in enumerate(places):
+        tree.insert(spot, number)
+    tree.balance()
+
+    def paint(p, n, soft, _):
+        # Strands follow the waves down the sheet: dark by the parting and in the dips, shining over the bend, lighter at the tips.
+        near = [places[tree.find(spot)[1]] for spot in p]
+        u, v = np.array([place[1] for place in near]), np.array([place[2] for place in near])
         chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
-        best, tone = np.full(len(p), np.inf), np.zeros(len(p), int)
-        for number, (path, wide) in enumerate(paths):
-            spots = np.array([list(at) for at in path])
-            spans = np.linalg.norm(np.diff(spots, axis=0), axis=1)
-            for k, (a, b) in enumerate(zip(spots, spots[1:])):
-                way = (b - a) / spans[k]
-                t = np.clip((p - a) @ way, 0, spans[k])
-                off = p - a - t[:, None] * way
-                gap = np.linalg.norm(off, axis=1) / wide
-                out = (a + b) / 2 - [0, MIDDLE.y, min((a + b)[2] / 2, MIDDLE.z)]
-                over = off @ np.cross(way, out / np.linalg.norm(out))
-                share = (spans[:k].sum() + t) / spans.sum()
-                strand = np.floor(over * cosmetics.DENSITY / 1.9) + number * 9
-                own = 1 + (chance(strand, 1) > .66).astype(int) - (chance(strand, 2) > .86)
-                own += (share > .26 + .05 * chance(strand, 3)) & (share < .40 + .08 * chance(strand, 4))
-                own += (share > .74 + .12 * chance(strand, 5)) - (share < .10 + .05 * chance(strand, 6)).astype(int)
-                own -= (off @ out) / np.linalg.norm(out) < -.009  # Underneath.
-                closer = gap < best
-                tone, best = np.where(closer, own, tone), np.where(closer, gap, best)
-        return cosmetics.dye(cosmetics.HAIR, np.where(lock, np.clip(tone, 0, 3), p[:, 2] > 1.61))
+        strand = np.floor(u * 2.5)
+        tone = 1 + (chance(strand, 1) > .64).astype(int) - (chance(strand, 2) > .84)
+        tone += (v > 1.7 + .5 * chance(strand, 3)) & (v < 2.7 + .6 * chance(strand, 4)) & (chance(strand, 8) > .2)
+        tone += (v > 5.2 + 1.2 * chance(strand, 5)) & (chance(strand, 7) > .35)
+        tone -= v < .30 + .35 * chance(strand, 6)
+        return cosmetics.dye(cosmetics.HAIR, np.where(v > 7.4, 0, np.clip(tone, 0, 3)))
 
-    return points, polygons, paint, second, None, None, None, None, False
+    return points, polygons, paint, [False] * len(polygons), None, None, None, None, False
 
 
 def half_up():
