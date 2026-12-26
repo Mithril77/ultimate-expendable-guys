@@ -102,11 +102,7 @@ func _start(player: Node, sound: StringName, volume_db: float) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		node.pressed.connect(play_flat.bind(&"click"))
-		node.mouse_entered.connect(func() -> void:
-			if not node.disabled:
-				play_flat(&"hover"))
 	elif node is TabBar:
 		node.tab_clicked.connect(play_flat.bind(&"click").unbind(1))
-		node.tab_hovered.connect(play_flat.bind(&"hover").unbind(1))
 	elif node is LineEdit:
 		node.text_changed.connect(play_flat.bind(&"type").unbind(1))
