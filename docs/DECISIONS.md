@@ -33,6 +33,6 @@
 | Pickup rules | Touch to take, first come; each prop refills every round; a full slot takes nothing; no dropping |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
-| Art style | Plain low-poly body, tinted per player; everything else is grey boxes |
+| Art style | Plain low-poly body in brown boxers, the same for every player; everything else is grey boxes |
 
 When something is decided, move it to Settled in the same pull request that builds it.

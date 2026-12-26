@@ -8,13 +8,15 @@ from pathlib import Path
 
 import bpy
 import bmesh  # Only exists once bpy is loaded.
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Color, Matrix, Quaternion, Vector
 
 OUT = Path(__file__).resolve().parent.parent / "core/player/model/character.glb"
 FPS = 60
 
 # --- Mesh: built for the right half, then mirrored ---------------------------------
 verts, weights, faces = [], [], []
+SKIN, BOXERS = (.84, .62, .50), (.36, .21, .12)  # sRGB
+boxer_faces = set()
 
 
 def add(point, weight):
@@ -58,6 +60,8 @@ for i, (low, high) in enumerate(zip(torso, torso[1:])):
     for k in range(5):
         if k == 2 and i in (4, 5):
             continue  # The arm grows out of this hole.
+        if i < 2:
+            boxer_faces.add(len(faces))
         faces.append((low[k], low[k + 1], high[k + 1], high[k]))
 faces.append(tuple(torso[-1]))
 
@@ -130,7 +134,9 @@ leg = [
     foot_ring(.068, .068, .150, .080),
     foot_ring(0, .082, .215, .088),
 ]
-for a, b in zip(leg, leg[1:]):
+for i, (a, b) in enumerate(zip(leg, leg[1:])):
+    if i < 2:
+        boxer_faces.update(range(len(faces), len(faces) + len(a)))
     bridge(a, b)
 faces.append(tuple(leg[-1]))
 
@@ -185,6 +191,8 @@ def build():
     mesh = bpy.data.meshes.new("Body")
     mesh.from_pydata(points, [], polygons)
     assert not mesh.validate(), "bad geometry"
+    for polygon in mesh.polygons:
+        polygon.material_index = 1 if polygon.index % len(faces) in boxer_faces else 0
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -200,8 +208,14 @@ def build():
         for name, value in group.items():
             (body.vertex_groups.get(name) or body.vertex_groups.new(name=name)).add([i], value, "REPLACE")
     body.modifiers.new("Skeleton", "ARMATURE").object = rig
-    material = bpy.data.materials.new("Body")
-    mesh.materials.append(material)
+    for name, color in (("Skin", SKIN), ("Boxers", BOXERS)):
+        material = bpy.data.materials.new(name)
+        material.use_nodes = True
+        material.use_backface_culling = True
+        shader = material.node_tree.nodes["Principled BSDF"]
+        shader.inputs["Base Color"].default_value = (*Color(color).from_srgb_to_scene_linear(), 1)
+        shader.inputs["Roughness"].default_value = 1
+        mesh.materials.append(material)
     print("triangles:", len(mesh.polygons))
     return rig, body
 

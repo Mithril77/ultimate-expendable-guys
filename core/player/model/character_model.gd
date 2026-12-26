@@ -11,25 +11,35 @@ const FLOOR_REACH := 0.35
 
 var _player: Player
 var _animation: AnimationPlayer
+var _body: MeshInstance3D
 var _twist := TorsoTwist.new()
 
 
-func setup(player: Player, material: Material) -> void:
+func setup(player: Player) -> void:
 	_player = player
 	_animation = $Model/AnimationPlayer
 	for clip in _animation.get_animation_list():
 		if clip != "mantle":
 			_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	var body: MeshInstance3D = $Model.find_child("Body")
-	body.material_override = material
-	body.get_parent().add_child(_twist)
+	_body = $Model.find_child("Body")
+	# Own copies, so one player turning into a ghost doesn't fade everyone.
+	for surface in _body.mesh.get_surface_count():
+		_body.set_surface_override_material(surface, _body.mesh.surface_get_material(surface).duplicate())
+	_body.get_parent().add_child(_twist)
+
+
+func set_ghost(ghost: bool) -> void:
+	for surface in _body.mesh.get_surface_count():
+		var material: BaseMaterial3D = _body.get_surface_override_material(surface)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if ghost else BaseMaterial3D.TRANSPARENCY_DISABLED
+		material.albedo_color.a = 0.4 if ghost else 1.0
 
 
 ## Leaves a limp copy of the body here, in its current pose. The caller frees it.
-func drop_ragdoll(material: Material, push: Vector3) -> Ragdoll:
+func drop_ragdoll(push: Vector3) -> Ragdoll:
 	var ragdoll := Ragdoll.new()
 	_player.add_child(ragdoll)
-	ragdoll.start($Model.find_child("Skeleton3D"), _twist.angle, material, _player.velocity, push)
+	ragdoll.start($Model.find_child("Skeleton3D"), _twist.angle, _player.velocity, push)
 	return ragdoll
 
 

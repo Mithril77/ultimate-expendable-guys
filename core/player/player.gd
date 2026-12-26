@@ -71,7 +71,6 @@ var _spawn_tick := 0
 var _stop_tick := NEVER
 var _seen_spawns := 0
 var _ragdoll: Ragdoll
-var _material := StandardMaterial3D.new()
 
 @onready var input: PlayerInput = $Input
 @onready var visual: CharacterModel = $Visual
@@ -100,9 +99,7 @@ func _ready() -> void:
 	_probe.radius = 0.36
 	_probe.height = 1.6
 	camera_rig.setup(self)
-	var hue := fmod(player_id * 0.618034, 1.0)
-	_material.albedo_color = Color.from_hsv(hue, 0.65, 0.95)
-	visual.setup(self, _material)
+	visual.setup(self)
 
 
 func is_local() -> bool:
@@ -141,7 +138,7 @@ func stop() -> void:
 
 func _drop_ragdoll(push: Vector3) -> void:
 	_clear_ragdoll()
-	_ragdoll = visual.drop_ragdoll(_material, push)
+	_ragdoll = visual.drop_ragdoll(push)
 
 
 func _clear_ragdoll() -> void:
@@ -347,8 +344,7 @@ func _after_tick_loop() -> void:
 	# Other players aren't simulated here, so take their size from synced state.
 	_fit_shape()
 	var ghost := form == Form.GHOST
-	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if ghost else BaseMaterial3D.TRANSPARENCY_DISABLED
-	_material.albedo_color.a = 0.4 if ghost else 1.0
+	visual.set_ghost(ghost)
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
 	visual.visible = (ghost or form == Form.ALIVE and alive) and not (is_local() and camera_rig.first_person)
 	name_label.visible = form != Form.NONE and not is_local()
