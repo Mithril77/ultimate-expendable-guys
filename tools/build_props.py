@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 PROPS = Path(__file__).resolve().parent.parent / "content/props"
-DENSITY = 64  # Pixels per metre, the same for everything in the game.
+DENSITY = 64  # Pixels per metre, the same for every prop.
 PAD = 2  # Spare painted pixels round each face, so neighbours don't bleed in at a distance.
 SHEET = 512
 WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
