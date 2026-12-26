@@ -472,6 +472,7 @@ func _settle_items() -> void:
 
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
+	_busy_until.clear() # Ticks start over with every game that is hosted.
 	_carrying.clear()
 	_hauling.clear()
 	var spawns := map.spawn_transforms()
