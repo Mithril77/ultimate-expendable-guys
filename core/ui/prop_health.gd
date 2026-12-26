@@ -1,7 +1,7 @@
 extends Control
 ## Health bars on damaged props near the local player.
 
-const RANGE := 6.0
+const RANGE := 3.0
 const BAR := Vector2(96, 10)
 const BACK := Color(0.07, 0.06, 0.06, 0.85)
 const FILL := Color.WHITE
