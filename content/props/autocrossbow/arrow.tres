@@ -4,7 +4,10 @@
 
 [resource]
 script = ExtResource("attack")
+move = &"shoot"
 sound = &"arrow"
+hit_delay = 0.0
+duration = 0.5
 damage = 75
 knockback = 12.0
 knockout_chance = 0.25

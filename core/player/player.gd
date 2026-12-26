@@ -301,6 +301,19 @@ func throw_spot(aim: Vector3) -> Vector3:
 	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
 
 
+## Where an arrow this player shoots starts: on the line of the crosshair, which in third person
+## runs `aside` metres to the right of the eyes.
+func shot_from(aside: float) -> Transform3D:
+	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0))
+	var eyes := global_position + Vector3.UP * eye_height()
+	var start := eyes + aim.x * clampf(aside, 0.0, camera_rig.SHOULDER)
+	if not _ray(eyes, start).is_empty():
+		start = eyes
+	if _ray(start, start - aim.z).is_empty():
+		start -= aim.z * 0.6
+	return Transform3D(aim, start)
+
+
 ## How fast something heavy leaves this player's arms: straight along the aim.
 func toss_velocity() -> Vector3:
 	return velocity + Basis.from_euler(Vector3(look_pitch, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED

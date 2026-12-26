@@ -17,7 +17,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
 		var heavy := event.is_action_pressed(&"alt_fire")
 		visual.attack(heavy)
-		game.request_attack(heavy)
+		game.request_attack(heavy, game.get_player(id).camera_rig.aside())
 	elif event.is_action_pressed(&"slot_1"):
 		game.request_swap(0)
 	elif event.is_action_pressed(&"slot_2"):

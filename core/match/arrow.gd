@@ -9,22 +9,25 @@ const LIFETIME := 4.0
 const STUCK_TIME := 1.0 ## How long it stays in whatever solid it hit.
 
 var by := 0
+var by_hand := false
 var _game: Match
 var _left := LIFETIME
 var _is_stuck := false
 
 
-static func create(game: Match, from: Transform3D, shot_by: int) -> Arrow:
+static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: bool) -> Arrow:
 	var arrow := Arrow.new()
 	arrow.add_child(MODEL.instantiate())
 	arrow.transform = from
 	arrow.by = shot_by
+	arrow.by_hand = shot_by_hand
 	arrow._game = game
 	return arrow
 
 
 func _ready() -> void:
-	Sfx.play(&"arrow", position)
+	if not by_hand: # Whoever shot it makes the sound, without waiting for the server.
+		Sfx.play(&"arrow", position)
 
 
 func _physics_process(delta: float) -> void:

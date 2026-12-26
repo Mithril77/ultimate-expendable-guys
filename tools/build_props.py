@@ -1028,6 +1028,32 @@ def arrow():
     return arrow_parts(), False, PROPS / "autocrossbow", 256
 
 
+def crossbow(loaded=True):
+    """The Crossbow item, shooting towards +Y with its top towards +X and its handle on the origin."""
+    top, front = (1, 0, 0), (0, 1, 0)
+    parts = [
+        limb((.09, -.3, 0), (.09, .43, 0), (.036, .03), .036, .04, None, top),  # The stock.
+        limb((.045, -.36, 0), (.075, -.14, 0), (.032, .03), .06, -.02, None, top),
+        limb((-.1, -.045, 0), (.07, .015, 0), .02, .026, -.08, None, front),  # The handle.
+        limb((.065, .1, 0), (.01, .075, 0), .007, .007, 0, "iron", front),
+        limb((.09, .36, 0), (.09, .4, 0), .042, .042, -.1, "iron", top),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((.13, -.08, s * .02), (.13, .43, s * .02), .009, .009, .1, None, top))  # The groove.
+        parts.append(limb((.1, .42, 0), (.1, .39, s * .19), (.03, .027), .012, .05, "iron", front))
+        parts.append(limb((.1, .393, s * .185), (.1, .27, s * .34), (.027, .015), .01, .1, "iron", front))
+        parts.append(limb((.1, .275, s * .33), (.14, -.09, 0) if loaded else (.14, .27, 0), .006, .006, .1, "rope", top))
+    if loaded:
+        turn = np.array([[0, 1, 0], [0, 0, -1], [-1, 0, 0]])
+        parts += [(boards, nails, turn @ way, turn @ at + [.155, .56, 0]) for boards, nails, way, at in arrow_parts()]
+    return parts, False, PROPS.parent / ("items/crossbow" if loaded else "items/spent_crossbow"), 512
+
+
+def spent_crossbow():
+    """The same one without its arrow, its string let go."""
+    return crossbow(False)
+
+
 def autocrossbow():
     """Autocrossbow: a steel crossbow on a low wooden stand, with cogs on its side.
     2 m square, 0.9 m tall, and it shoots towards -Z from 0.8 m up, low enough to hit a pig."""
@@ -1416,7 +1442,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "autocrossbow", "arrow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "autocrossbow", "arrow", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))

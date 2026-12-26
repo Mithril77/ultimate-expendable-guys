@@ -31,6 +31,11 @@ extends Resource
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
 
+## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
+@export var is_aimed := false
+## If set, left click shoots its only arrow, and this is the item it turns into.
+@export var spent := &""
+
 ## Folder name, filled in by Registry.
 var id := &""
 

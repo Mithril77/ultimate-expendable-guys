@@ -296,6 +296,14 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE])
 
 
+func test_a_crossbow_has_one_shot() -> void:
+	var state := _fighter_with([&"crossbow", &"bat"])
+	check(state.shoot(1), "loaded")
+	check_equal(state.players[1].slots, [&"spent_crossbow", &"bat"])
+	check(not state.shoot(1), "nothing left to shoot")
+	check(state.attack_of(1, false) == null, "a spent one does nothing")
+
+
 func test_swapping_drops_what_does_not_fit_on_the_back() -> void:
 	var state := _fighter_with([&"bat", &""])
 	check(state.swap_to(1, 1, Vector3.ZERO), "swap")

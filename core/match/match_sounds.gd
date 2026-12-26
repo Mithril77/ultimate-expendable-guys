@@ -82,10 +82,17 @@ func _compare_player(id: int, was: Dictionary, now: Dictionary) -> void:
 		var held: ItemDef = Registry.items.get(was.slots[was.active])
 		if held == null or not held.is_thrown(): # Those are heard when they are thrown and land.
 			Sfx.play(&"drop", at)
+	elif now.slots != was.slots and _just_shot(was, now):
+		pass # Heard already.
 	elif now.slots != was.slots: # Traded for one on the floor.
 		Sfx.play(&"pick_up", at)
 	elif now.active != was.active:
 		Sfx.play(&"swap", at)
+
+
+func _just_shot(was: Dictionary, now: Dictionary) -> bool:
+	var held: ItemDef = Registry.items.get(was.slots[was.active])
+	return held != null and held.spent != &"" and held.spent == now.slots[was.active]
 
 
 func _count(slots: Array) -> int:
