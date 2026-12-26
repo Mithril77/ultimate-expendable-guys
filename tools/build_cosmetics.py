@@ -22,6 +22,8 @@ COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 HAIR = ["2b1c15", "3b281d", "4c3527", "5d4332"]
 LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
+WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
+IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -567,5 +569,90 @@ blade2 blade3 ribs6 ribs5
     return [points[n] for n in order], [tuple(f) for f in result], paint, string, [weights[n] for n in order]
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt"]:
+def bucket():
+    """A wooden bucket, upside down on his head and tipped forward over his eyes."""
+    sides, tip, rim = 12, math.radians(7), Vector((0, .012, 1.664))
+    # The outline from the middle of the inside, down to the rim, up over two hoops, to the middle
+    # of the sunken bottom: height above the rim, and radius.
+    outline = [(.170, 0), (.170, .118), (0, .1335), (0, .146), (.026, .1435), (.027, .149), (.052, .147), (.053, .141),
+               (.150, .132), (.151, .1375), (.174, .1355), (.175, .1300), (.235, .1245), (.235, .1125), (.212, .1140), (.212, 0)]
+    place = lambda x, y, h: rim + Vector((x, y * math.cos(tip) + h * math.sin(tip), h * math.cos(tip) - y * math.sin(tip)))
+    points, polygons, handle = [], [], []
+
+    def face(corners, facing, is_handle=False):
+        normal = sum((a.cross(b) for a, b in zip(corners, corners[1:] + corners[:1])), Vector())
+        polygons.append(tuple(range(len(points), len(points) + len(corners)))[::1 if normal.dot(facing) > 0 else -1])
+        points.extend(corners)
+        handle.append(is_handle)
+
+    turns = [math.pi * i / (sides // 2) for i in range(sides // 2 + 1)]  # From the front round to the back.
+    on = lambda h, r, a: place(0 if a in (0, math.pi) else r * math.sin(a), r * math.cos(a), h)
+    for (h, r), (h2, r2) in zip(outline, outline[1:]):
+        if r == 0 or r2 == 0:  # A flat round end.
+            face([on(h, max(r, r2), a) for a in turns], place(0, 0, 1 if r2 == 0 else -1) - rim)
+            continue
+        for a, b in zip(turns, turns[1:]):
+            middle = (a + b) / 2
+            facing = place((h2 - h) * math.sin(middle), (h2 - h) * math.cos(middle), r - r2) - rim
+            face([on(h, r, a), on(h, r, b), on(h2, r2, b), on(h2, r2, a)], facing)
+
+    # The handle has swung down behind his neck.
+    swing, reach, thick = math.radians(42), .155, .0055
+    pivot = place(.147, 0, .040)
+    path = []
+    for i in range(5):
+        a = math.pi / 2 * i / 4
+        path.append(Vector((0 if i == 4 else pivot.x * math.cos(a), pivot.y - math.sin(swing) * reach * math.sin(a), pivot.z - math.cos(swing) * reach * math.sin(a))))
+    flat = Vector((0, math.cos(swing), -math.sin(swing)))  # Straight out of the handle's plane.
+    for i in range(4):
+        ends = []
+        for k in (i, i + 1):
+            along = Vector((-1, 0, 0)) if k == 4 else (path[k + 1] - path[max(k - 1, 0)]).normalized()
+            out = along.cross(flat).normalized() * thick
+            ends.append([path[k] + out, path[k] + flat * thick, path[k] - out, path[k] - flat * thick])
+            if k == 4:
+                for corner in ends[-1]:
+                    corner.x = 0
+        for j in range(4):
+            corners = [ends[0][j], ends[0][(j + 1) % 4], ends[1][(j + 1) % 4], ends[1][j]]
+            face(corners, sum(corners, Vector()) / 4 - (path[i] + path[i + 1]) / 2, True)
+
+    # Join up corners that share a spot, so the outside is one piece of texture.
+    spots, merged = {}, []
+    for p in points:
+        merged.append(spots.setdefault(tuple(round(v, 5) for v in p), len(spots)))
+    polygons = [tuple(merged[i] for i in f) for f in polygons]
+
+    def paint(p, n, soft, iron):
+        q = p - np.array(rim)
+        height = q[:, 2] * math.cos(tip) + q[:, 1] * math.sin(tip)
+        across, ahead = np.abs(q[:, 0]), q[:, 1] * math.cos(tip) - q[:, 2] * math.sin(tip)
+        turn, radius = np.arctan2(across, ahead), np.hypot(across, ahead)
+        up = n[:, 2] * math.cos(tip) + n[:, 1] * math.sin(tip)
+        stave = np.pi / (sides // 2)
+        from_edge = np.abs(turn / stave - np.round(turn / stave)) * stave * radius * DENSITY
+        grain, level = np.floor(turn * .14 * DENSITY + .5), np.floor(height * DENSITY + .5)
+        chance = np.modf(np.abs(np.sin(grain * 12.9898 + np.floor((level + grain * 3) / 6) * 78.233) * 43758.5453))[0]
+        # Staves, each a little lighter or darker, with long grain, and a dark gap between them.
+        tone = 3 + np.array([1, 0, 1, 0, 1, 0, 1])[np.clip((turn / stave).astype(int), 0, 6)] - (chance > .80)
+        tone = np.where(from_edge < .55, 1, tone)
+        tone = np.where((height > .222) & (radius > .108), tone + 1, tone)  # The worn end.
+        tone = np.where((height < .008) & (up > -.5), tone - 1, tone)
+        # The bottom: planks, in shade where they meet the wall.
+        board = (up > .8) & (height < .220)
+        planks = 3 - (np.mod(np.floor(across * DENSITY + .5), 7) == 3) * 2 - (radius > .100)
+        tone = np.where(board, planks, tone)
+        inner = (n[:, 0] * q[:, 0] + n[:, 1] * q[:, 1] < -.01) & (height < .2) | (up < -.8) & (height > .1)
+        tone = np.where(inner, 0 + (from_edge > .55) * (height < .03), tone)
+        # Hoops: a lit top edge, and a rivet on every other stave.
+        hoop = ((height > .0255) & (height < .0535) | (height > .1495) & (height < .1755)) & (radius > .125)
+        rivet = (np.abs(np.mod(turn / stave, 2) - .5) * stave * radius * DENSITY < 1.05) & (np.abs(np.minimum(np.abs(height - .039), np.abs(height - .162))) < .008)
+        metal = np.where(rivet, 3, 1 + ((height > .046) & (height < .06) | (height > .168)))
+        metal = np.where(iron, 1 + (soft[:, 2] > .3), metal)
+        return np.where((hoop | iron)[:, None], dye(IRON, metal), dye(WOOD, tone))
+
+    return [Vector(s) for s in spots], polygons, paint, handle
+
+
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket"]:
     build(name, *globals()[name]())
