@@ -31,6 +31,7 @@ COLORS = {
     "buzz_cut": ("HAIR", OTHER_HAIR),
     "monk_cut": ("HAIR", OTHER_HAIR),
     "shaggy_hair": ("HAIR", OTHER_HAIR),
+    "wolf_cut": ("HAIR", OTHER_HAIR),
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
@@ -300,6 +301,32 @@ def shaggy_hair():
         lambda i: (ends[i], .013 if i < fringe else (.027 if i % 2 else .016)),
         lambda i: (ends[i] + .004, -.002 if i < fringe else .002),
         lambda i: (ends[i] + .012 if i < fringe else 1.69, -.006)])
+
+
+def wolf_cut():
+    """Down to the neck in two flicked-out layers, with a middle part and long bangs swept off the face."""
+    columns = [90, 80, 68, 56, 45, 33, 18, 2, -16, -34, -52, -71, -90]
+    upper = [1.772, 1.754, 1.716, 1.680, 1.634, 1.618, 1.634, 1.606, 1.628, 1.604, 1.626, 1.602, 1.618]
+    lower = [0, 0, 0, 0, 0, 1.578, 1.556, 1.530, 1.550, 1.524, 1.546, 1.522, 1.540]
+    bangs = 5  # The first columns have no lower layer.
+
+    def between(share, thick, wave):
+        def row(i):
+            end = math.degrees(math.atan2(upper[i] - 1.70, .10))
+            angle = 60 + (end - 60) * share
+            z = 1.70 + .10 * math.tan(math.radians(angle))
+            return (angle if angle > 12 else z), (.015 if i == 0 else thick) + (wave if i % 2 else -wave)
+        return row
+
+    return haircut(columns, [
+        lambda i: (90, .036), lambda i: (60, .024 if i == 0 else .037),
+        between(.34, .036, .004), between(.64, .032, -.005), between(.86, .029, .004),
+        lambda i: (upper[i], .013 if i < 2 else (.052 if i % 2 else .032)),
+        lambda i: (upper[i] + .004, -.002 if i < bangs else .016),
+        lambda i: (upper[i] + .008, -.004) if i < bangs else ((upper[i] + lower[i]) / 2, .010),
+        lambda i: (upper[i] + .010, -.005) if i < bangs else (lower[i], .050 if i % 2 else .026),
+        lambda i: (upper[i] + .011, -.005) if i < bangs else (lower[i] + .004, .002),
+        lambda i: (upper[i] + .012 if i < bangs else 1.69, -.006)])
 
 
 def threads(column, deep, row):
@@ -786,5 +813,5 @@ def bucket():
     return [Vector(s) for s in spots], polygons, paint, handle
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "wolf_cut"]:
     build(name, *globals()[name]())
