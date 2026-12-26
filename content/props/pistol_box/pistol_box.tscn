@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/pickup_area.gd" id="pickup"]
+[ext_resource type="PackedScene" path="res://content/weapons/pistol/model.tscn" id="model"]
+
+[sub_resource type="BoxShape3D" id="box_shape"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="box_mat"]
+albedo_color = Color(0.55, 0.38, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="box_mesh"]
+material = SubResource("box_mat")
+size = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="BoxShape3D" id="reach"]
+size = Vector3(1.8, 1.8, 1.8)
+
+[node name="PistolBoxProp" type="Node3D"]
+
+[node name="Box" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.4, 0)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Box"]
+shape = SubResource("box_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Box"]
+mesh = SubResource("box_mesh")
+
+[node name="Pickup" type="Area3D" parent="."]
+position = Vector3(0, 0.9, 0)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("pickup")
+item = &"pistol"
+
+[node name="Shape" type="CollisionShape3D" parent="Pickup"]
+shape = SubResource("reach")
+
+[node name="Model" parent="Pickup" instance=ExtResource("model")]
+position = Vector3(0, 0.35, 0)
