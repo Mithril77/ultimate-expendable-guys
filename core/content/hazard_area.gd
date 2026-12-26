@@ -41,7 +41,7 @@ func _physics_process(delta: float) -> void:
 			var key := -str(body.name).to_int() # Players have the positive ones.
 			if body.fall_speed >= min_fall_speed and _clock >= _ready_at.get(key, 0.0):
 				_ready_at[key] = _clock + interval
-				if game.hurt_pig(body.pig, body, body.position, damage):
+				if game.hurt_pig(body.pig, body, body.position, damage, false, death):
 					game.hear(sound, body.global_position)
 			continue
 		if min_fall_speed > 0.0 and body is Player and _clock - _fell_at.get(body.player_id, -INF) > FALL_MEMORY:
