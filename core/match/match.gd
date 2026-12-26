@@ -296,10 +296,10 @@ func _server_wear() -> void:
 
 # --- Server-only game actions ----------------------------------------------
 
-## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0.
+## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0. `death` is how they die if this kills them.
 ## Returns true if it did.
-func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
-	if multiplayer.is_server() and state.damage(player_id, amount, by):
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL) -> bool:
+	if multiplayer.is_server() and state.damage(player_id, amount, by, death):
 		_dirty = true
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
@@ -480,7 +480,7 @@ func _explode(blast: Dictionary) -> void:
 		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
 		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
-		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by) or player.form == Player.Form.DEAD:
+		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by, MatchState.Death.DISMEMBERED) or player.form == Player.Form.DEAD:
 			var alive: bool = state.players[player.player_id].alive
 			var knocked_out := alive and not player.is_knocked_out() and randf() < strength
 			if knocked_out or not alive or player.is_limp():
