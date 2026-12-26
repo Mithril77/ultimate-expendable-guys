@@ -21,9 +21,8 @@ move = &"shove"
 damage = 0
 reach = 1.8
 arc_degrees = 80.0
-hit_delay = 0.18
-duration = 0.6
-cooldown = 2.0
+hit_delay = 0.45
+duration = 1.5
 knockback = 10.0
 knockout_chance = 0.2
 

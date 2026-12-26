@@ -76,8 +76,8 @@
 | Throwing heavy things | Bodies, chests, bombs and pigs leave at 13 m/s, straight where the player aims, up and down included. They bounce off floors and walls, keeping a share of their speed: pigs 60%, bodies, chests and bombs 45%. Pigs that are awake don't bounce. The thrower's own speed is added. Anyone hit at 4 m/s or more is always knocked out, without damage, and so is the thrower if it comes back down on them |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
-| Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. One swing a second, 0.6 s long; a heavy one hits after 0.5 s and takes 1.1 s |
-| Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, one a second. Shove: no damage, 1.8 m, 80 degrees, one every 2 s. Each cools down by itself. Punch kills score like item kills |
+| Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. One swing a second, 0.6 s long; a heavy one hits after 0.68 s and takes 1.5 s |
+| Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, one a second. Shove: no damage, 1.8 m, 80 degrees, hits after 0.45 s and takes 1.5 s. Punches in quick succession switch hands, starting with the right. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Piece health | Wood: box 750, bat and crossbow crates 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad and autocrossbow 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
