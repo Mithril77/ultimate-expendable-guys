@@ -5,6 +5,10 @@
 - A party shooter that alternates placing props with fighting, inspired by Ultimate Chicken Horse
 - Godot, aiming for a Steam release
 - Built so several people's AI agents can work on it together
+- The host picks a game mode, each with its own settings, before hosting
+- Each round: pick from a shared random assortment, place, play, show scores
+- Players place props as flying ghosts of their own character
+- Players start unarmed, with one inventory slot for a weapon or item
 
 ## Technical defaults (changeable, but costly later)
 
@@ -18,13 +22,13 @@
 |---|---|
 | Final name | "Ultimate Expendable Guys" is the working title |
 | First or third person | Both; V swaps them |
-| How props are handed out | One random prop each |
-| What you see while placing | Overhead camera; props appear as soon as they are placed |
+| How many props are on offer | One per player plus two spare; slow pickers get a leftover |
+| Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Scoring | 1 point to the last one standing, none if time runs out |
-| Rounds and timers | 5 rounds, 20 s to place, 60 s to fight |
+| Rounds and timers | 5 rounds, 15 s to pick, 20 s to place, 60 s to fight |
 | Player count | 2 to 8 |
-| Weapons | One blaster for everyone |
+| Getting weapons and items | No way to yet. The blaster exists; `--arm=blaster` hands it out for testing |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
 | Art style | Grey boxes |

@@ -3,17 +3,17 @@
 One player hosts and is the server. Everyone, host included, runs the same `core/main.tscn`.
 
 ```
-LOBBY -> PLACE -> FIGHT -> SCORE -> (next round: PLACE) ... -> MATCH_OVER -> PLACE (play again)
+LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER -> PICK (play again)
 ```
 
 | File | Job |
 |---|---|
 | `core/session.gd` (autoload `Session`) | Connect, host, leave. The only place that knows the transport |
-| `core/content/registry.gd` (autoload `Registry`) | Finds props, weapons and maps by folder |
+| `core/content/registry.gd` (autoload `Registry`) | Finds props, weapons, maps and game modes by folder |
 | `core/match/match_state.gd` | The rules, as plain data |
 | `core/match/match.gd` | Runs the rules on the server, sends snapshots, builds the scene from them |
 | `core/match/objectives/` | When a fight ends and who scores |
-| `core/match/build_controller.gd` | Local view while placing |
+| `core/match/build_controller.gd` | Placing props, and the overhead camera |
 | `core/player/` | Movement, input and camera |
 | `core/ui/` | Placeholder menu and HUD |
 
@@ -37,6 +37,7 @@ Put these after a bare `--`.
 | `--name=<text>` | Player name |
 | `--bot` | Play automatically |
 | `--autostart=<n>` | Host starts once n players are in (never below the minimum) |
+| `--arm=<weapon id>` | Host gives everyone this weapon each fight |
 | `--fast` | Two very short rounds |
 | `--shots=<folder>` | Save a picture of each phase (needs a window) |
 | `--smoke` | Print the result and quit when the match ends |

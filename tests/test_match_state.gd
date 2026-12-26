@@ -16,9 +16,14 @@ func _map() -> MapRoot:
 
 func _to_fight(count: int) -> MatchState:
 	var state := _match_with(count)
-	state.start_match(Registry.props)
+	_start_placing(state)
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	return state
+
+
+func _start_placing(state: MatchState) -> void:
+	state.start_match(Registry.props)
+	state.tick(state.rules.pick_seconds + 1.0, Registry.props)
 
 
 func test_needs_enough_players() -> void:
@@ -26,16 +31,35 @@ func test_needs_enough_players() -> void:
 	check(_match_with(2).start_match(Registry.props), "two players should start")
 
 
-func test_everyone_is_dealt_a_prop() -> void:
-	var state := _match_with(4)
+func test_picking_is_first_come_first_served() -> void:
+	var state := _match_with(2)
 	state.start_match(Registry.props)
+	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
+	check(state.pick_prop(1, 0), "free offer")
+	check(not state.pick_prop(2, 0), "already taken")
+	check(not state.pick_prop(1, 1), "only one pick each")
+	check(state.pick_prop(2, 1), "another free offer")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+
+
+func test_one_inventory_slot() -> void:
+	var state := _to_fight(2)
+	check_equal(state.players[1].item, &"")
+	check(state.give_item(1, &"blaster"), "empty slot")
+	check(not state.give_item(1, &"blaster"), "slot is full")
+
+
+func test_slow_pickers_still_get_a_prop() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
 	for player: Dictionary in state.players.values():
 		check(Registry.props.has(player.prop), "no prop dealt")
 
 
 func test_fight_starts_early_once_all_have_placed() -> void:
 	var state := _match_with(2)
-	state.start_match(Registry.props)
+	_start_placing(state)
 	for player: Dictionary in state.players.values():
 		player.placed = true
 	state.tick(0.1, Registry.props)
@@ -63,7 +87,7 @@ func test_timeout_scores_nobody() -> void:
 func test_match_ends_after_all_rounds_and_can_restart() -> void:
 	var state := _match_with(2)
 	state.start_match(Registry.props)
-	for i in state.rules.rounds * 3:
+	for i in state.rules.rounds * 4:
 		state.tick(1000.0, Registry.props)
 	check_equal(state.phase, Phase.MATCH_OVER)
 	check_equal(state.round_number, state.rules.rounds)
@@ -85,7 +109,7 @@ func test_no_damage_outside_the_fight() -> void:
 
 func test_placement_rules() -> void:
 	var state := _match_with(2)
-	state.start_match(Registry.props)
+	_start_placing(state)
 	state.players[1].prop = &"block"
 	state.players[2].prop = &"block"
 	var map := _map()

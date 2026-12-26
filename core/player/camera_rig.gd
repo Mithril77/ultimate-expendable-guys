@@ -27,6 +27,16 @@ func toggle_mode() -> void:
 	_apply_mode()
 
 
+## The spot under the crosshair, at most `reach` metres past the character, pulled
+## slightly out of whatever surface is there. Used for placing props.
+func reach_point(reach: float) -> Vector3:
+	var from := _camera.global_position
+	var to := from - _camera.global_basis.z * (_arm.get_hit_length() + reach)
+	var query := PhysicsRayQueryParameters3D.create(from, to, 0b101)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return to if hit.is_empty() else hit.position + hit.normal * 0.1
+
+
 func aim_point() -> Vector3:
 	var from := _camera.global_position
 	var to := from - _camera.global_basis.z * AIM_RANGE
@@ -39,8 +49,7 @@ func aim_point() -> Vector3:
 
 
 func _process(_delta: float) -> void:
-	_camera.current = _player.alive
-	_player.visual.visible = _player.alive and not first_person
+	_camera.current = _player.form != Player.Form.NONE
 	global_position = _player.global_position + Vector3.UP * Player.EYE_HEIGHT
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
 

@@ -5,6 +5,7 @@ extends TestSuite
 func test_there_is_content() -> void:
 	check(not Registry.props.is_empty(), "no props")
 	check(not Registry.weapons.is_empty(), "no weapons")
+	check(Registry.modes.has(&"default"), "no default mode")
 	check(not Registry.maps.is_empty(), "no maps")
 
 

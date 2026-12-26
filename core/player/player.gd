@@ -3,7 +3,11 @@ extends CharacterBody3D
 ## A character. Movement is server-authoritative with client prediction: all
 ## movement code must stay inside _rollback_tick, which netfox may re-run.
 
+## NONE: hidden and frozen. GHOST: flying around to place props. ALIVE: fighting.
+enum Form { NONE, GHOST, ALIVE }
+
 const SPEED := 7.0
+const GHOST_SPEED := 10.0
 const JUMP_SPEED := 8.0
 const GRAVITY := 20.0
 const EYE_HEIGHT := 1.5
@@ -13,15 +17,17 @@ var player_id := 0
 var alive := false
 ## Synced. Goes up by one per respawn, so clients know to snap, not glide.
 var spawn_count := 0
-## Synced. The simulation's own copy of `alive`, so replayed ticks give the same result.
-var can_move := false
+## Synced. What the simulation treats this player as, so replayed ticks agree.
+var form := Form.NONE
 
 var _match: Match
 var _spawn_target := 0
 var _spawn_transform := Transform3D.IDENTITY
+var _spawn_form := Form.NONE
 var _spawn_tick := 0
-var _death_tick := NEVER
+var _stop_tick := NEVER
 var _seen_spawns := 0
+var _material := StandardMaterial3D.new()
 
 @onready var input: PlayerInput = $Input
 @onready var visual: Node3D = $Visual
@@ -46,9 +52,8 @@ func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
 	camera_rig.setup(self)
 	var hue := fmod(player_id * 0.618034, 1.0)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.from_hsv(hue, 0.65, 0.95)
-	$Visual/Body.material_override = material
+	_material.albedo_color = Color.from_hsv(hue, 0.65, 0.95)
+	$Visual/Body.material_override = _material
 
 
 func is_local() -> bool:
@@ -57,21 +62,25 @@ func is_local() -> bool:
 
 func apply_data(data: Dictionary) -> void:
 	if alive and not data.alive:
-		# Never change a tick that may already have been simulated and sent.
-		_death_tick = NetworkTime.tick + 1
+		stop()
 	alive = data.alive
 	name_label.text = data.name
-	visual.visible = alive
-	name_label.visible = alive and not is_local()
 	_shape.set_deferred(&"disabled", not alive)
 
 
 ## Server only. Takes effect on the next simulated tick.
-func respawn(where: Transform3D) -> void:
+func respawn(where: Transform3D, as_form: Form) -> void:
 	_spawn_transform = where
+	_spawn_form = as_form
 	_spawn_tick = NetworkTime.tick + 1
-	_death_tick = NEVER
+	_stop_tick = NEVER
 	_spawn_target += 1
+
+
+## Hides and freezes the player until the next respawn.
+func stop() -> void:
+	# Never change a tick that may already have been simulated and sent.
+	_stop_tick = NetworkTime.tick + 1
 
 
 ## False while a respawn is still waiting to be simulated.
@@ -86,14 +95,17 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 		spawn_count = _spawn_target
 		global_position = _spawn_transform.origin
 		velocity = Vector3.ZERO
-		can_move = true
+		form = _spawn_form
 		return
-	if multiplayer.is_server() and tick >= _death_tick:
-		can_move = false
-	if not can_move:
+	if multiplayer.is_server() and tick >= _stop_tick:
+		form = Form.NONE
+	if form == Form.NONE:
 		velocity = Vector3.ZERO
 		return
 	rotation.y = input.yaw
+	if form == Form.GHOST:
+		_fly(delta)
+		return
 	_refresh_floor()
 	if is_on_floor():
 		velocity.y = JUMP_SPEED if input.jump else 0.0
@@ -112,6 +124,16 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 		_match.try_fire(player_id, origin, origin.direction_to(input.aim_point), tick)
 
 
+## Ghosts pass through everything but stay around the map.
+func _fly(delta: float) -> void:
+	var direction := Basis(Vector3.UP, input.yaw) * input.movement
+	direction.y = float(input.jump) - float(input.descend)
+	velocity = direction.limit_length() * GHOST_SPEED
+	var low := Vector3(_match.map.build_min) * Grid.CELL - Vector3(6, 0, 6)
+	var high := Vector3(_match.map.build_max) * Grid.CELL + Vector3(6, 4, 6)
+	global_position = (global_position + velocity * delta).clamp(low, high)
+
+
 ## After a rollback is_on_floor() is stale, so refresh it without moving.
 func _refresh_floor() -> void:
 	var kept := velocity
@@ -121,6 +143,11 @@ func _refresh_floor() -> void:
 
 
 func _after_tick_loop() -> void:
+	var ghost := form == Form.GHOST
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if ghost else BaseMaterial3D.TRANSPARENCY_DISABLED
+	_material.albedo_color.a = 0.4 if ghost else 1.0
+	visual.visible = form != Form.NONE and not (is_local() and camera_rig.first_person)
+	name_label.visible = form != Form.NONE and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()

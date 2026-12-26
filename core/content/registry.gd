@@ -5,12 +5,14 @@ extends Node
 var props: Dictionary[StringName, Resource] = {}
 var weapons: Dictionary[StringName, Resource] = {}
 var maps: Dictionary[StringName, Resource] = {}
+var modes: Dictionary[StringName, Resource] = {}
 
 
 func _ready() -> void:
 	props = _scan("res://content/props/")
 	weapons = _scan("res://content/weapons/")
 	maps = _scan("res://content/maps/")
+	modes = _scan("res://content/modes/")
 
 
 func _scan(root: String) -> Dictionary[StringName, Resource]:

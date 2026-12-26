@@ -48,8 +48,8 @@ To see the game, run one copy with a window and `-- --host --bot --autostart=2 -
 | Prop | `content/props/<id>/def.tres` and scene | No |
 | Weapon | `content/weapons/<id>/def.tres` and shot scene | No |
 | Map | `content/maps/<id>/def.tres` and scene | No |
-| Game mode | `core/match/objectives/<name>.gd` | `match.gd`, to select it |
-| Balance numbers | `content/match_rules.tres` | Yes, so keep the PR tiny |
+| Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
+| Balance numbers | `content/modes/<id>/rules.tres` | Yes, so keep the PR tiny |
 
 Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
 
