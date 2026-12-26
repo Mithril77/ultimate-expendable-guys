@@ -120,171 +120,105 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# Built around the landmarks of the head reference: no hair, blank eyes, no lips. Rows of the
-# skull run from front centre (0) round to back centre.
+# Only the landmarks of the head reference, joined by single large planes: no hair, blank eyes,
+# no lips. Rows of the skull run from front centre (0) round to back centre.
 for name, *position in (
-    ("fore0", 0, 0.1005, 1.719),
-    ("fore1", 0.018, 0.099, 1.719),
-    ("fore2", 0.037, 0.0915, 1.719),
-    ("fore3", 0.056, 0.0765, 1.719),
-    ("fore4", 0.069, 0.05, 1.719),
-    ("fore5", 0.075, 0.012, 1.719),
-    ("fore6", 0.0765, -0.03, 1.719),
-    ("fore7", 0.067, -0.065, 1.719),
-    ("fore8", 0.041, -0.09, 1.719),
-    ("fore9", 0, -0.099, 1.719),
-    ("line0", 0, 0.09, 1.747),
-    ("line1", 0.02, 0.088, 1.747),
-    ("line2", 0.038, 0.0785, 1.747),
-    ("line3", 0.054, 0.062, 1.747),
-    ("line4", 0.066, 0.038, 1.747),
-    ("line5", 0.0725, 0.004, 1.747),
-    ("line6", 0.0735, -0.033, 1.747),
-    ("line7", 0.0635, -0.065, 1.747),
-    ("line8", 0.038, -0.087, 1.747),
-    ("line9", 0, -0.0945, 1.747),
-    ("dome0", 0, 0.0655, 1.771),
-    ("dome1", 0.018, 0.063, 1.771),
-    ("dome2", 0.032, 0.0545, 1.771),
-    ("dome3", 0.043, 0.039, 1.771),
-    ("dome4", 0.0505, 0.02, 1.771),
-    ("dome5", 0.054, -0.005, 1.771),
-    ("dome6", 0.054, -0.034, 1.771),
-    ("dome7", 0.0465, -0.057, 1.771),
-    ("dome8", 0.028, -0.0725, 1.771),
-    ("dome9", 0, -0.078, 1.771),
-    ("peak0", 0, 0.033, 1.785),
-    ("peak1", 0.019, 0.022, 1.785),
-    ("peak2", 0.026, -0.012, 1.785),
-    ("peak3", 0.019, -0.043, 1.785),
-    ("peak4", 0, -0.051, 1.785),
-    ("peak5", 0, -0.008, 1.79),
+    ("cap0", 0, 0.012, 1.7845),
+    ("cap1", 0, -0.036, 1.7845),
+    ("dome0", 0, 0.059, 1.772),
+    ("dome1", 0.032, 0.047, 1.772),
+    ("dome2", 0.0485, 0.016, 1.772),
+    ("dome3", 0.0525, -0.016, 1.772),
+    ("dome4", 0.044, -0.053, 1.772),
+    ("dome5", 0.024, -0.07, 1.772),
+    ("dome6", 0, -0.075, 1.772),
+    ("line0", 0, 0.0935, 1.741),
+    ("line1", 0.047, 0.0715, 1.741),
+    ("line2", 0.0685, 0.036, 1.741),
+    ("line3", 0.0745, -0.014, 1.741),
+    ("line4", 0.064, -0.064, 1.741),
+    ("line5", 0.037, -0.0885, 1.741),
+    ("line6", 0, -0.0955, 1.741),
     ("brow0", 0, 0.103, 1.692),
     ("brow1", 0.014, 0.102, 1.6885),
-    ("brow2", 0.034, 0.0975, 1.6905),
-    ("brow3", 0.0535, 0.0835, 1.6895),
-    ("brow4", 0.066, 0.058, 1.69),
-    ("brow5", 0.0725, 0.02, 1.693),
-    ("brow6", 0.0755, -0.03, 1.69),
-    ("brow7", 0.0665, -0.064, 1.689),
-    ("brow8", 0.041, -0.09, 1.688),
-    ("brow9", 0, -0.0985, 1.688),
-    ("eye0", 0.0165, 0.086, 1.6725),
-    ("eye1", 0.027, 0.087, 1.6795),
-    ("eye2", 0.041, 0.0835, 1.6805),
-    ("eye3", 0.052, 0.075, 1.675),
-    ("eye4", 0.042, 0.0835, 1.6665),
-    ("eye5", 0.027, 0.0875, 1.6655),
-    ("rim0", 0.0155, 0.0885, 1.659),
-    ("rim1", 0.029, 0.0905, 1.6565),
-    ("rim2", 0.045, 0.086, 1.658),
-    ("rim3", 0.0575, 0.073, 1.663),
-    ("rim4", 0.0675, 0.053, 1.667),
-    ("rim5", 0.072, 0.016, 1.666),
+    ("brow2", 0.0535, 0.0835, 1.6895),
+    ("brow3", 0.068, 0.049, 1.69),
+    ("brow4", 0.0745, -0.006, 1.691),
+    ("brow5", 0.067, -0.062, 1.689),
+    ("brow6", 0.041, -0.09, 1.688),
+    ("brow7", 0, -0.0985, 1.688),
+    ("eye0", 0.017, 0.086, 1.68),
+    ("eye1", 0.049, 0.0755, 1.6805),
+    ("eye2", 0.052, 0.0735, 1.667),
+    ("eye3", 0.019, 0.085, 1.6655),
+    ("cheek0", 0.0165, 0.0915, 1.6615),
+    ("cheek1", 0.057, 0.0775, 1.6615),
+    ("cheek2", 0.069, 0.049, 1.654),
+    ("cheek3", 0.071, 0.002, 1.652),
     ("nose0", 0, 0.0985, 1.68),
-    ("nose1", 0.008, 0.096, 1.679),
-    ("nose2", 0, 0.1115, 1.657),
-    ("nose3", 0.0075, 0.1085, 1.657),
-    ("nose4", 0, 0.12, 1.638),
-    ("nose5", 0.0092, 0.116, 1.637),
-    ("nose6", 0, 0.114, 1.6285),
-    ("nose7", 0.0078, 0.111, 1.628),
-    ("wing0", 0.0165, 0.097, 1.639),
-    ("wing1", 0.0175, 0.0955, 1.627),
-    ("wing2", 0, 0.0985, 1.6235),
-    ("bone0", 0.032, 0.0885, 1.641),
-    ("bone1", 0.0555, 0.0735, 1.65),
-    ("bone2", 0.069, 0.049, 1.653),
-    ("bone3", 0.071, 0.014, 1.652),
-    ("bone4", 0.071, -0.03, 1.653),
-    ("bone5", 0.062, -0.06, 1.653),
-    ("bone6", 0.038, -0.082, 1.652),
-    ("bone7", 0, -0.089, 1.652),
-    ("hollow0", 0.029, 0.0885, 1.622),
-    ("hollow1", 0.05, 0.0705, 1.621),
-    ("hollow2", 0.065, 0.045, 1.623),
-    ("hollow3", 0.0685, 0.01, 1.623),
-    ("hollow4", 0.064, -0.026, 1.619),
-    ("hollow5", 0.056, -0.05, 1.618),
-    ("hollow6", 0.034, -0.07, 1.617),
-    ("hollow7", 0, -0.076, 1.617),
-    ("mouth0", 0, 0.097, 1.602),
-    ("mouth1", 0.0185, 0.093, 1.602),
-    ("mouth2", 0.0325, 0.083, 1.6),
-    ("mouth3", 0.0465, 0.0665, 1.597),
-    ("mouth4", 0.0605, 0.041, 1.598),
-    ("chin0", 0, 0.093, 1.584),
-    ("chin1", 0.0185, 0.0893, 1.585),
-    ("chin2", 0, 0.0945, 1.566),
-    ("chin3", 0.019, 0.09, 1.566),
-    ("chin4", 0, 0.082, 1.553),
-    ("chin5", 0.0185, 0.078, 1.554),
-    ("jaw0", 0.036, 0.069, 1.561),
+    ("nose1", 0.0085, 0.096, 1.679),
+    ("nose2", 0, 0.12, 1.638),
+    ("nose3", 0.01, 0.1155, 1.637),
+    ("nose4", 0.0185, 0.0955, 1.629),
+    ("nose5", 0, 0.0995, 1.625),
+    ("mouth0", 0, 0.0975, 1.603),
+    ("mouth1", 0.028, 0.087, 1.602),
+    ("mouth2", 0.0465, 0.0675, 1.603),
+    ("mouth3", 0.0625, 0.043, 1.608),
+    ("chin0", 0, 0.0945, 1.568),
+    ("chin1", 0.02, 0.0895, 1.568),
+    ("chin2", 0, 0.082, 1.553),
+    ("chin3", 0.0185, 0.078, 1.554),
+    ("jaw0", 0.037, 0.069, 1.561),
     ("jaw1", 0.051, 0.044, 1.57),
-    ("jaw2", 0.063, 0.007, 1.587),
+    ("jaw2", 0.063, 0.006, 1.588),
+    ("nape0", 0.065, -0.022, 1.619),
+    ("nape1", 0.056, -0.051, 1.619),
+    ("nape2", 0.034, -0.0715, 1.618),
+    ("nape3", 0, -0.077, 1.618),
 ):
     add(name, position, HEAD)
 for line in """
-peak0 peak1 peak2 peak3 peak4 peak5
-dome0 dome1 peak0
-dome1 dome2 peak1 peak0
-dome2 dome3 peak1
-dome3 dome4 peak2 peak1
-dome4 dome5 dome6 peak2
-dome6 dome7 peak3 peak2
-dome7 dome8 peak3
-dome8 dome9 peak4 peak3
+dome0 dome1 cap0
+dome1 dome2 cap0
+dome2 dome3 cap1 cap0
+dome3 dome4 cap1
+dome4 dome5 cap1
+dome5 dome6 cap1
+brow0 brow1 brow2 line1 line0
 brow0 brow1 nose1 nose0
-brow1 eye0 nose1
 brow1 brow2 eye1 eye0
-brow2 brow3 eye2 eye1
-brow3 eye3 eye2
-eye0 eye1 eye2 eye3 eye4 eye5
-eye0 eye5 rim1 rim0
-eye5 eye4 rim2 rim1
-eye4 eye3 rim3 rim2
-brow3 brow4 rim4 rim3 eye3
+eye0 eye1 eye2 eye3
+eye3 eye2 cheek1 cheek0
+brow2 cheek1 eye2 eye1
+brow2 brow3 cheek2 cheek1
+brow3 brow4 cheek3 cheek2
+brow1 eye0 nose1
+nose1 eye0 eye3 cheek0
 nose0 nose1 nose3 nose2
-nose1 eye0 rim0 nose3
-nose2 nose3 nose5 nose4
-nose3 rim0 wing0 nose5
-nose5 wing0 wing1 nose7
-nose4 nose5 nose7 nose6
-nose6 nose7 wing1 wing2
-rim0 rim1 bone0 wing0
-rim1 rim2 bone1 bone0
-rim2 rim3 bone1
-rim3 rim4 bone2 bone1
-brow4 brow5 rim5 rim4
-rim4 rim5 bone3 bone2
-brow5 brow6 bone4 bone3 rim5
-wing0 bone0 hollow0 wing1
-bone0 bone1 hollow1 hollow0
-bone1 bone2 hollow2 hollow1
-bone2 bone3 hollow3 hollow2
-bone3 bone4 hollow4 hollow3
-wing2 wing1 mouth1 mouth0
-wing1 hollow0 mouth2 mouth1
-hollow0 hollow1 mouth3 mouth2
-hollow1 hollow2 mouth4 mouth3
-hollow2 hollow3 jaw2 mouth4
-hollow3 hollow4 jaw2
+nose1 cheek0 nose4 nose3
+nose2 nose3 nose4 nose5
+cheek0 cheek1 mouth2 mouth1 nose4
+cheek1 cheek2 mouth3 mouth2
+cheek2 cheek3 jaw2 mouth3
+nose5 nose4 mouth1 mouth0
 mouth0 mouth1 chin1 chin0
-mouth1 mouth2 chin1
+mouth1 mouth2 jaw0 chin1
+mouth2 mouth3 jaw2 jaw1 jaw0
 chin0 chin1 chin3 chin2
-chin2 chin3 chin5 chin4
-chin1 mouth2 mouth3 jaw0 chin3
-chin3 jaw0 chin5
-mouth3 mouth4 jaw1 jaw0
-mouth4 jaw2 jaw1
-chin4 chin5 neck1 neck0
-chin5 jaw0 neck1
+chin1 jaw0 chin3
+brow4 brow5 nape1 nape0 cheek3
+cheek3 nape0 jaw2
+brow5 brow6 nape2 nape1
+brow6 brow7 nape3 nape2
+chin2 chin3 neck1 neck0
+chin3 jaw0 neck1
 jaw0 jaw1 neck2 neck1
 jaw1 jaw2 neck3 neck2
-jaw2 hollow4 neck3
-hollow4 hollow5 neck4 neck3
-hollow5 hollow6 neck5 neck4
-hollow6 hollow7 neck6 neck5
+jaw2 nape0 neck3
+nape0 nape1 neck4 neck3
+nape1 nape2 neck5 neck4
+nape2 nape3 neck6 neck5
 base0 base1 neck1
 base0 neck1 neck0
 base1 base2 neck2 neck1
@@ -417,26 +351,21 @@ for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762,
 digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
-for low, high in (("fore", "line"), ("line", "dome"), ("brow", "fore")):
-    for i in range(9):
-        face(f"{low}{i} {low}{i + 1} {high}{i + 1} {high}{i}")
-for i in range(3):
-    face(f"brow{i + 6} brow{i + 7} bone{i + 5} bone{i + 4}")
-    face(f"bone{i + 4} bone{i + 5} hollow{i + 5} hollow{i + 4}")
+for i in range(6):
+    face(f"line{i} line{i + 1} dome{i + 1} dome{i}")
+for i in range(1, 6):
+    face(f"brow{i + 1} brow{i + 2} line{i + 1} line{i}")
 
-# Ears: a rim around a sunken bowl, leaning out at the back.
-EAR = ((.012, 1.664), (.004, 1.675), (-.010, 1.680), (-.021, 1.672), (-.021, 1.653), (-.011, 1.635), (.002, 1.624), (.010, 1.633))
+# Ears: a block each, bevelled towards the outer face and leaning out at the back.
+EAR = ((.012, 1.661), (-.004, 1.679), (-.021, 1.672), (-.020, 1.650), (-.002, 1.624), (.010, 1.633))
 for i, (y, z) in enumerate(EAR):
-    x = .078 - y * .5 - max(0, 1.65 - z) * .2
     add(f"earin{i}", (.060, y, z), HEAD)
-    add(f"earout{i}", (x, y, z), HEAD)
-    add(f"bowl{i}", (x * .5 + .0375, y * .55 - .001, 1.656 + (z - 1.656) * .6), HEAD)
-for i in range(8):
-    k = (i + 1) % 8
+    add(f"earout{i}", (.080 - y * .5 - max(0, 1.65 - z) * .2, y * .85 - .001, 1.654 + (z - 1.654) * .88), HEAD)
+for i in range(6):
+    k = (i + 1) % 6
     face(f"earin{i} earin{k} earout{k} earout{i}")
-    face(f"earout{i} earout{k} bowl{k} bowl{i}")
-face(" ".join(f"earin{i}" for i in range(8)))
-face(" ".join(f"bowl{i}" for i in range(8)))
+face(" ".join(f"earin{i}" for i in range(6)))
+face(" ".join(f"earout{i}" for i in range(6)))
 
 
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
