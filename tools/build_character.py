@@ -564,6 +564,9 @@ def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=
     }
 
 
+TOE = .256  # How far the toes are in front of the ankle.
+
+
 def foot_path(t, stance, toe, swing):
     """Where a foot is at t in its step: the ankle's y and z, and the foot's pitch.
 
@@ -573,7 +576,7 @@ def foot_path(t, stance, toe, swing):
     def on_ground(x):
         lift = -toe[2] * ease(x, .3, 1)
         a = math.radians(lift)
-        return (toe[0] + (toe[1] - toe[0]) * x - .256 * math.cos(a) - .11 * math.sin(a), .11 * math.cos(a) - .256 * math.sin(a), lift)
+        return (toe[0] + (toe[1] - toe[0]) * x - TOE * math.cos(a) - .11 * math.sin(a), .11 * math.cos(a) - TOE * math.sin(a), lift)
 
     t %= 1
     if t <= stance:
@@ -783,7 +786,7 @@ def lowest_foot(rig):
         bone = rig.pose.bones["foot_" + side]
         to_pose = bone.matrix @ bone.bone.matrix_local.inverted()
         s = 1 if side == "r" else -1
-        points += [(to_pose @ Vector((s * x, y, 0))).z for x, y in ((.175, -.112), (.177, .206))]
+        points += [(to_pose @ Vector((s * x, y, 0))).z for x, y in ((.175, -.112), (.177, TOE - .05))]
     return min(points)
 
 
