@@ -10,6 +10,7 @@ import re
 import numpy as np
 
 import build_character as base
+import bmesh
 from mathutils import Vector  # Only exists once bpy is loaded.
 from paint_character import BLOOD, DENSITY, FACE_COLORS, SKIN, SKIN_TONE, eye_marks as original_marks, unwrap
 
@@ -79,7 +80,7 @@ for name, i in points.items():
         verts[i] = Vector((p.x * .76, -.035 + (p.y + .0075) * .80, base.HEAD_BASE.z + (p.z - base.HEAD_BASE.z) * HEAD - DOWN))
 
 place("base", (0, .012, 1.366), (.027, .006, 1.372), (.042, -.012, 1.382), (.046, -.038, 1.394), (.042, -.068, 1.398), (.025, -.087, 1.396), (0, -.092, 1.393))
-place("clav", (0, .028, 1.344), (.014, .027, 1.351), (.074, .004, 1.364))
+place("clav", (0, .034, 1.344), (.014, .033, 1.351), (.074, .018, 1.364))
 place("trap", (.102, -.037, 1.383), (.094, -.074, 1.380))
 place("blade", (.066, -.106, 1.345), (0, -.103, 1.342), (.078, -.114, 1.280), (0, -.105, 1.280))
 for name, position in {
@@ -90,20 +91,20 @@ for name, position in {
     verts[points[name]] = Vector(position) + Vector((-.008, -.024, 0))
 place("pec", (0, .076, 1.255), (0, 0, 0), (.104, .026, 1.250))
 place("under", (0, .098, 1.205), (.060, .093, 1.188), (.096, .040, 1.208))
-verts[points["sternum"]] = Vector((0, .052, 1.302))
+verts[points["sternum"]] = Vector((0, .060, 1.302))
 torso("rib", 1.165, .094, .104, -.080)
-torso("waist", 1.100, .090, .098, -.058)
-torso("navel", 1.030, .133, .096, -.074)
+torso("waist", 1.100, .091, .098, -.058)
+torso("navel", 1.030, .131, .096, -.074)
 place("band", (0, .097, .966), (.094, .094, .966))
-place("side", (.150, .052, .966), (.169, -.006, .966), (.154, -.066, .966), (.082, -.114, .972), (0, -.092, .968))
+place("side", (.140, .052, .966), (.159, -.006, .966), (.145, -.066, .966), (.082, -.114, .972), (0, -.092, .968))
 place("groin", (0, .094, .922), (.104, .103, .932))
 place("fork", (0, .066, .872), (.014, .066, .872), (.032, .090, .892), (0, -.004, .862), (0, -.058, .868))
-place("glute", (.184, -.050, .908), (.088, -.122, .922), (0, -.096, .892))
-for letter, position in zip("abcdefg", ((.044, .111, .856), (.138, .096, .866), (.191, -.008, .872), (.140, -.092, .858), (.044, -.102, .856), (.006, 0, .850), (.012, .070, .854))):
+place("glute", (.150, -.078, .910), (.088, -.122, .922), (0, -.096, .892))
+for letter, position in zip("abcdefg", ((.044, .111, .856), (.129, .096, .866), (.176, -.008, .872), (.131, -.092, .858), (.044, -.102, .856), (.006, 0, .850), (.012, .070, .854))):
     verts[points["top" + letter]] = Vector(position)
-leg("hem", .785, .005, .187, .112, -.082)
-leg("mid", .680, .010, .163, .101, -.073)
-leg("cap", .556, .033, .133, .071, -.046)
+leg("hem", .785, .005, .170, .112, -.082)
+leg("mid", .680, .010, .151, .101, -.073)
+leg("cap", .556, .033, .126, .071, -.046)
 leg("calf", .452, .036, .134, .049, -.069)
 leg("shin", .392, .023, .142, .044, -.090)
 leg("low", .155, .030, .087, .020, -.050)
@@ -139,20 +140,23 @@ for row in (
 ):
     head_point(*row)
 
-# The bust: a dome of three rings and a small flat front. Its corners start at the top and go round by the
-# outside, each opposite one of the chest's own points.
+# The bust: three rings and a small flat front, turned outwards, sloping straight down from above and full below.
+# Its twelve corners start at the top and go round by the outside.
 CHEST_EDGE = "bust_top arm1p pec2 under2 under1 under0 pec0 sternum".split()
-BUST, BUST_WIDE, BUST_TALL, BUST_FRONT = Vector((.072, 0, 1.252)), .054, .051, .134
-base.add("bust_top", (.068, .032, 1.350), base.CHEST)
-for ring, (size, out) in enumerate(((1, .04), (.84, .50), (.52, .86), (.20, 1))):
-    for i, behind in enumerate((.048, .040, .040, .070, .096, .094, .078, .062)):
-        turned = math.pi / 2 - i * math.pi / 4
-        # Fuller below than above, and turned a little outwards.
-        base.add(f"bust{ring}_{i}", (BUST.x + .005 * out + BUST_WIDE * size * math.cos(turned), behind + (BUST_FRONT - behind) * out,
-                                     BUST.z - .004 * out + BUST_TALL * size * math.sin(turned) * (1.38 if math.sin(turned) > .1 else 1)), base.CHEST)
-bust_faces = [f"{a} {b} bust0_{(i + 1) % 8} bust0_{i}" for i, (a, b) in enumerate(zip(CHEST_EDGE, CHEST_EDGE[1:] + CHEST_EDGE[:1]))]
-cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 8} bust{ring + 1}_{(i + 1) % 8} bust{ring + 1}_{i}" for ring in range(3) for i in range(8)]
-cup_faces.append(" ".join(f"bust3_{i}" for i in range(8)))
+base.add("bust_top", (.066, .046, 1.345), base.CHEST)
+for ring, (size, out) in enumerate(((1, 0), (.85, .45), (.47, .83), (.17, 1))):
+    for i, behind in enumerate((.054, .046, .040, .038, .052, .084, .099, .099, .094, .084, .074, .064)):
+        across, up = math.sin(i * math.pi / 6), math.cos(i * math.pi / 6)
+        length = size * (1 - .12 * up * (0 < ring))
+        base.add(f"bust{ring}_{i}", (.068 + .027 * out + .043 * size * across, behind + (.128 - behind) * out,
+                                     1.258 - .006 * out + (.068 if up > 0 else .052) * length * up), base.CHEST)
+bust_faces = []
+for i in range(4):  # Three corners of the bust for every two points of the chest.
+    a, b, c = (CHEST_EDGE[(2 * i + k) % 8] for k in range(3))
+    k = 3 * i
+    bust_faces += [f"{a} {b} bust0_{k + 1} bust0_{k}", f"{b} bust0_{k + 2} bust0_{k + 1}", f"{b} {c} bust0_{(k + 3) % 12} bust0_{k + 2}"]
+cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 12} bust{ring + 1}_{(i + 1) % 12} bust{ring + 1}_{i}" for ring in range(3) for i in range(12)]
+cup_faces.append(" ".join(f"bust3_{i}" for i in range(12)))
 
 NEW_FACES = {
     "brow0 brow1 brow2 line1 line0": "brow0 brow1 brow_arch brow2 line1 line0",
@@ -176,6 +180,68 @@ verts[points["pec1"]], base.weights[points["pec1"]] = verts[last], base.weights[
 base.faces[:] = [tuple(points["pec1"] if i == last else i for i in f) for f in base.faces]
 verts.pop(), base.weights.pop()
 points[next(name for name, i in points.items() if i == last)] = points["pec1"]
+
+
+
+def smooth(chosen):
+    """Splits these faces in four and rounds them: new points follow the curve that the old ones lie on."""
+    bm = bmesh.new()
+    whole = {}
+    for f in base.faces:
+        for s in (1, -1):
+            for i in f:
+                key = i, s if verts[i].x > 1e-6 else 1
+                if key not in whole:
+                    whole[key] = bm.verts.new((verts[i].x * s, verts[i].y, verts[i].z))
+            bm.faces.new([whole[i, s if verts[i].x > 1e-6 else 1] for i in f])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    normals = {i: v.normal.copy() for (i, s), v in whole.items() if s == 1}
+    bm.free()
+
+    def middle(name, corners, bend=.8):
+        flat = sum((verts[i] for i in corners), Vector()) / len(corners)
+        curved = sum((flat - normals[i] * (flat - verts[i]).dot(normals[i]) for i in corners), Vector()) / len(corners)
+        weight = {}
+        for i in corners:
+            for bone, value in base.weights[i].items():
+                weight[bone] = weight.get(bone, 0) + value / len(corners)
+        base.add(name, flat.lerp(curved, bend), weight)
+        if all(verts[i].x < 1e-6 for i in corners):
+            verts[-1].x = 0
+        return len(verts) - 1
+
+    edges, uses = {}, {}
+    for f in base.faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            uses.setdefault(frozenset((a, b)), []).append(f)
+    chosen_faces = {base.faces[n] for n in chosen}
+    for n in chosen:
+        f = base.faces[n]
+        for a, b in zip(f, f[1:] + f[:1]):
+            if frozenset((a, b)) not in edges:
+                # Where the rounding ends, the edge stays straight, or it would stick out as a ledge.
+                inside = all(g in chosen_faces for g in uses[frozenset((a, b))])
+                edges[frozenset((a, b))] = middle(f"smooth{len(edges)}", (a, b), .8 if inside else 0)
+    names = {i: name for name, i in points.items()}
+    for n, f in enumerate(list(base.faces)):
+        ring = [i for a, b in zip(f, f[1:] + f[:1]) for i in (a, edges.get(frozenset((a, b)))) if i is not None]
+        if n not in chosen:
+            base.faces[n] = tuple(ring)
+            continue
+        # build() sorts faces into meshes by the names of their points.
+        centre = middle(("navel" if any(names[i].startswith(("rib", "waist", "navel")) for i in f) else "smooth") + f"_centre{n}", f)
+        parts = [(ring[k - 1], ring[k], ring[k + 1], centre) for k in range(0, len(ring), 2)]
+        base.faces[n] = parts[0]
+        if n in base.boxer_faces:
+            base.boxer_faces.update(range(len(base.faces), len(base.faces) + len(parts) - 1))
+        base.faces.extend(parts[1:])
+
+
+# From the ribs down to the middle of the thighs.
+ROUND = re.compile(r"rib\d|waist|navel|band|side|groin|fork|glute|top[a-g]|hem|mid[a-g]")
+round_points = {i for name, i in points.items() if ROUND.match(name)}
+smooth({n for n, f in enumerate(base.faces) if set(f) <= round_points})
 
 BONES = {"hips": ((0, 0, .89), (0, 0, 1.01)), "spine": ((0, 0, 1.01), (0, 0, 1.14)), "chest": ((0, 0, 1.14), (0, 0, 1.50 - DOWN)), "head": ((0, 0, 1.50 - DOWN), (0, 0, 1.80 - DOWN))}
 SIDE_BONES = {
@@ -252,14 +318,13 @@ def paint(p, n, soft, cloth):
     light, dark = (soft[:, 2] > .55) & (head < 1.56), (soft[:, 2] < -.5) & (head < 1.5) & ~cloth
     trunk = (side < .175) & (z < 1.38) & (z > .94)
     front, back = trunk & (soft[:, 1] > .25), trunk & (soft[:, 1] < -.25)
-    # Collarbones, a faint line above the navel, the spine and the dimples above the hips.
+    # Collarbones, a faint line above the navel, and the spine.
     light |= front & shape(side, z, (.016, 1.350), (.080, 1.362), (.082, 1.353), (.018, 1.340))
     dark |= front & line(side, z, .008, (0, 1.140), (0, 1.060))
     light |= front & shape(side, z, (0, 1.000), (.040, .996), (.050, .972), (.028, .950), (0, .946))
     navel = front & (np.hypot(side, z - 1.020) < .009)
     dark, light = dark | navel, light & ~navel
     dark |= back & line(side, z, .010, (0, 1.33), (0, 1.00))
-    dark |= back & (np.hypot(side - .038, z - .985) < .008)
     # A small round shoulder.
     t, f, o = limb(SHOULDER, ELBOW)
     light |= (o > -.1) & (t > -.35) & (t < .20 - .12 * np.abs(f))
@@ -290,12 +355,12 @@ def paint(p, n, soft, cloth):
     # Underwear: thin straps and high-cut briefs with a lighter trim. The cups are whole polygons, so their edges are clean.
     ahead = forward > 0
     def briefs(grow):
-        high = np.where(ahead, .938, .950) + .07 * side + grow
-        out = np.clip((side - .022) / .165, 0, 1)
-        low = np.where(ahead, .866 + .064 * out**.55, .856 + .074 * out**1.3) - grow
+        high = .949 + grow
+        out = np.clip((side - .022) / .15, 0, 1)
+        low = np.where(ahead, .866 + .056 * out**.55, .856 + .066 * out**1.3) - grow
         return (z < high) & (z > low) & (side < .212)
     pixel = 1 / DENSITY
-    straps = (np.abs(side - .072) < .0062) & (z > np.where(ahead, 1.322, 1.195)) & (z < 1.42)
+    straps = (np.abs(side - .068) < .0062) & (z > np.where(ahead, 1.322, 1.195)) & (z < 1.42)
     straps |= (side < .122) & (np.abs(z - 1.190) < .009) & ~(ahead & (side < .110) & (soft[:, 2] < -.75))
     whole = cloth | briefs(0)
     weave = .8 * soft[:, 2] + 1.3 * (briefs(0) & ~briefs(-pixel)) + 1.0 * (straps & ~whole) - .9 * (~ahead & (z < .94) & (z > .85) & (side < pixel / 2))
