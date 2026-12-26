@@ -17,7 +17,6 @@ from paint_character import DENSITY, unwrap
 
 COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 HAIR = ["2b1c15", "3b281d", "4c3527", "5d4332"]  # Dark to light.
-STUBBLE = "835f4b"  # Where the hair thins out into skin.
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
@@ -61,8 +60,8 @@ def build(name, points, polygons, paint):
 
 
 def buzz_cut():
-    """A thin shell over the skull, following the head's own edges, and thinner at the hairline."""
-    thickness, at_edge = .0075, .0035
+    """A thin shell over the skull, equally thick all over, following the head's own edges."""
+    thickness = .0075
     on_head = lambda *p: body.HEAD_BASE + (Vector(p) - body.HEAD_BASE) * body.HEAD_SIZE
     ears = {i for name, i in body.points.items() if name.startswith("ear")}
     skull = [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)]
@@ -72,11 +71,10 @@ def buzz_cut():
     names = "cap0 cap1 cap2 line0 line1 line2 line3 line4 brow3 brow4 brow5 occiput0 occiput1".split()
     points = {name: body.verts[body.points[name]].copy() for name in names}
     hairline = {
-        "front0": (0, .092, 1.7280), "front1": (.034, .080, 1.7265), "front2": (.0510, .0695, 1.7305),
-        "temple0": (.060, .050, 1.7215), "temple1": (.066, .036, 1.6885),
-        "burn0": (.068, .033, 1.6705), "burn1": (.068, .029, 1.6560), "burn2": (.068, .016, 1.6545), "burn3": (.072, .016, 1.6785),
-        "over0": (.074, .014, 1.6880), "over1": (.0755, -.004, 1.687), "over2": (.066, -.028, 1.6865),
-        "nape0": (.0548, -.0495, 1.6377), "nape1": (.0500, -.0563, 1.6310), "nape2": (0, -.0695, 1.6310)}
+        "front0": (0, .092, 1.7285), "front1": (.0510, .0695, 1.7285), "temple0": (.061, .046, 1.7285), "temple1": (.066, .0369, 1.6885),
+        "burn0": (.068, .0328, 1.6705), "burn1": (.068, .0295, 1.6560), "burn2": (.068, .0160, 1.6560), "burn3": (.072, .0150, 1.6785),
+        "over0": (.074, .0140, 1.6880), "over1": (.0755, -.004, 1.687), "over2": (.066, -.028, 1.6865),
+        "nape0": (.0557, -.0440, 1.6340), "nape1": (.0505, -.0576, 1.6340), "nape2": (0, -.0711, 1.6340)}
     for name, at in hairline.items():
         if name != "over1":  # That one is brow3.
             near = surface.find_nearest(on_head(*at))[0]
@@ -87,8 +85,8 @@ line0 line1 cap1 cap0
 line1 line2 cap1
 line2 line3 cap1
 line3 line4 cap2 cap1
-front0 front1 front2 line1 line0
-front2 temple0 temple1 over0 brow3 line2 line1
+front0 front1 line1 line0
+front1 temple0 temple1 over0 brow3 line2 line1
 temple1 burn0 burn3 over0
 burn0 burn1 burn2 burn3
 brow3 over2 brow4 line3 line2
@@ -101,20 +99,23 @@ nape1 nape2 occiput1 occiput0
     order = list(points)
     polygons = [tuple(order.index(n) for n in line.split()) for line in faces.split("\n") if line]
     centre = on_head(0, 0, 1.69)
-    out = {name: Vector() for name in order}
+    facing = {name: [] for name in order}
     for i, f in enumerate(polygons):
         q = [points[order[v]] for v in f]
         normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector())
         if normal.dot(sum(q, Vector()) / len(q) - centre) < 0:
             polygons[i], normal = tuple(reversed(f)), -normal
         for v in f:
-            out[order[v]] += normal.normalized()
-    edge = "front0 front1 front2 temple0 temple1 burn0 burn1 burn2 burn3 over0 brow3 over2 nape0 nape1 nape2".split()
-    outer = []
+            facing[order[v]].append(normal.normalized())
+    edge = "front0 front1 temple0 temple1 burn0 burn1 burn2 burn3 over0 brow3 over2 nape0 nape1 nape2".split()
+    # Each corner moves so that every polygon round it ends up the same distance from the skin.
+    out = {}
     for name in order:
+        around = [list(n) for n in facing[name]] + [[-n.x, n.y, n.z] for n in facing[name] if points[name].x == 0]
+        out[name] = Vector(np.linalg.lstsq(np.array(around), np.full(len(around), thickness), rcond=.15)[0])
         if points[name].x == 0:
             out[name].x = 0
-        outer.append(points[name] + out[name].normalized() * (at_edge if name in edge and name != "brow3" else thickness))
+    outer = [points[name] + out[name] for name in order]
     # A bent quad can fold either way. Fold it outwards, or the head shows through.
     shell = []
     for f in polygons:
@@ -132,22 +133,13 @@ nape1 nape2 occiput1 occiput0
         ring = [f for f in shell if a in f and b in f][0]
         inside = sum((outer[v] for v in ring), Vector()) / len(ring)
         polygons.append(strip if normal.dot(q[0] - inside) > 0 else tuple(reversed(strip)))
-    line = np.array([outer[order.index(name)] for name in edge])
 
     def paint(p, n, soft, _):
         at = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
         cell = np.floor(at * DENSITY + .5)
         grain = np.modf(np.abs(np.sin(cell @ [12.9898, 78.233, 37.719]) * 43758.5453))[0]
-        distance = np.full(len(p), np.inf)
-        for a, b in zip(line, line[1:]):
-            t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-            distance = np.minimum(distance, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1) * DENSITY)
-        tone = 1 + (soft[:, 2] > .5) - (soft[:, 2] < -.35) + (grain > .92)
-        result = np.array([rgb(c) for c in HAIR])[np.clip(tone, 0, len(HAIR) - 1)]
-        # The hairline fades through a checkerboard.
-        faded = (distance < .8) | (distance < 2) & (cell.sum(1) % 2 == 0)
-        result[faded] = rgb(STUBBLE)
-        return result
+        tone = 1 + (n[:, 2] > .5) - (n[:, 2] < -.6) + (grain > .92)
+        return np.array([rgb(c) for c in HAIR])[np.clip(tone, 0, len(HAIR) - 1)]
 
     return outer + inner, polygons, paint
 
