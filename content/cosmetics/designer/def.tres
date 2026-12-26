@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/designer/designer.png" id="skin"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/designer/designer_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/designer/designer_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Designer"
+slot = &"under"
+rarity = 1
+bone = &""
+skin = ExtResource("skin")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.125, 0.125, 0.153, 1), Color(0.898, 0.890, 0.894, 1), Color(0.122, 0.271, 0.624, 1)])
