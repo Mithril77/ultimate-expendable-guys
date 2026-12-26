@@ -17,6 +17,7 @@ duration = 0.6
 cooldown = 1.0
 knockback = 4.0
 knockout_chance = 0.25
+death = 1
 
 [sub_resource type="Resource" id="heavy"]
 script = ExtResource("attack")
@@ -29,6 +30,7 @@ hit_delay = 0.68
 duration = 1.5
 knockback = 7.0
 knockout_chance = 0.6
+death = 1
 
 [resource]
 script = ExtResource("script")

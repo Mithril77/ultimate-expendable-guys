@@ -22,6 +22,8 @@ extends Resource
 @export var knockout_chance := 0.0
 ## The same for a thrown hat that hits the head.
 @export var head_knockout_chance := 0.0
+## How people die if it kills them.
+@export var death := MatchState.Death.NORMAL
 
 const MAX_HEIGHT_GAP := 1.5
 

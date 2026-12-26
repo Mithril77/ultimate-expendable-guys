@@ -407,7 +407,7 @@ func _check_carriers() -> void:
 ## Hurts, pushes and maybe knocks out one player.
 func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> void:
 	var push := direction * attack.knockback
-	if damage(id, attack.damage, push, by):
+	if damage(id, attack.damage, push, by, attack.death):
 		var target := get_player(id)
 		hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
@@ -480,7 +480,7 @@ func _explode(blast: Dictionary) -> void:
 		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
 		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
-		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by, MatchState.Death.DISMEMBERED) or player.form == Player.Form.DEAD:
+		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by) or player.form == Player.Form.DEAD:
 			var alive: bool = state.players[player.player_id].alive
 			var knocked_out := alive and not player.is_knocked_out() and randf() < strength
 			if knocked_out or not alive or player.is_limp():
