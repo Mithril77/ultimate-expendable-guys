@@ -9,4 +9,4 @@ display_name = "Stone Wall"
 scene = ExtResource("scene")
 is_wall = true
 rarity = 1
-health = 700
+health = 3500

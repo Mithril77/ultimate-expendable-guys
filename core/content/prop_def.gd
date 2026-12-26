@@ -23,7 +23,7 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 @export var item := &""
 @export var item_at := Vector3.ZERO
 ## How much damage it takes before it breaks. It is whole again the next round.
-@export var health := 300
+@export var health := 1500
 ## How often its tier comes up is `rarity_chances` in the mode's rules.
 @export var rarity := Rarity.COMMON
 ## Chance of being dealt relative to others of the same rarity. 0 is never.

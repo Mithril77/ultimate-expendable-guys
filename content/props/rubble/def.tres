@@ -10,4 +10,4 @@ scene = ExtResource("scene")
 is_small = true
 needs_floor = true
 rarity = 1
-health = 400
+health = 2000

@@ -11,4 +11,4 @@ is_small = true
 item = &"bat"
 item_at = Vector3(0, 1, 0)
 rarity = 1
-health = 200
+health = 1000
