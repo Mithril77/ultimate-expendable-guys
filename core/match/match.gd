@@ -12,6 +12,10 @@ const DEFAULT_MODE := &"solo_debug"
 const PICK_UP_REACH := 2.0
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
+const HAT_THROW_SPEED := 13.0
+const HAT_THROW_LIFT := 2.0
+## Where a worn hat's middle is, above the eyes.
+const HAT_HEIGHT := 0.28
 
 var state: MatchState
 var mode_id := &""
@@ -60,6 +64,7 @@ func _physics_process(delta: float) -> void:
 			damage(id, state.rules.max_health)
 		if player and player.is_settled() and map.is_at_finish(player.global_position) and state.finish(id):
 			_dirty = true
+	_track_hats()
 	if _dirty:
 		_dirty = false
 		_receive_state.rpc(mode_id, state.to_dict())
@@ -115,6 +120,10 @@ func request_use() -> void:
 	_server_use.rpc_id(1)
 
 
+func request_wear() -> void:
+	_server_wear.rpc_id(1)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _server_register(player_name: String) -> void:
 	if not multiplayer.is_server():
@@ -163,8 +172,23 @@ func _server_use() -> void:
 	_busy_until[id] = NetworkTime.tick + roundi((item.swing_time - LAG_SLACK) / NetworkTime.ticktime)
 	_show_swing.rpc(id)
 	await get_tree().create_timer(item.hit_delay).timeout
-	if Session.is_online() and state.can_act(id) and state.attack_of(id) == item:
+	if not Session.is_online() or not state.can_act(id) or state.attack_of(id) != item:
+		return
+	if not item.is_hat:
 		_hit_in_arc(id, item)
+		return
+	var player := get_player(id)
+	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
+	var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
+	if state.throw_hat(id, player.throw_spot(aim), push, player.rotation.y):
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_wear() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _is_free(id) and state.wear_hat(id):
+		_dirty = true
 
 
 # --- Server-only game actions ----------------------------------------------
@@ -176,6 +200,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> void:
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
 			state.drop_all(player_id, player.drop_spot(), player.rotation.y)
+			var head := player.global_position + Vector3.UP * (player.eye_height() + HAT_HEIGHT)
+			state.lose_hat(player_id, head, player.velocity + push * 1.6 + Vector3.UP * 2.5, player.rotation.y)
 
 
 func _is_free(id: int) -> bool:
@@ -191,6 +217,26 @@ func _hit_in_arc(attacker_id: int, item: ItemDef) -> void:
 		if attacker.can_reach(target):
 			var push := attacker.global_position.direction_to(target.global_position) * item.push
 			damage(id, item.damage, push, attacker_id)
+
+
+## The server moves the hats that are tumbling around and tells everyone where they are.
+func _track_hats() -> void:
+	var moved := {}
+	for item: Dictionary in state.items.duplicate():
+		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+		if hat == null or hat.is_settled:
+			continue
+		item.at = hat.position
+		item.turn = hat.quaternion
+		moved[item.uid] = [item.at, item.turn]
+		if hat.sleeping:
+			hat.is_settled = true
+			_dirty = true # Reliable, in case the last update got lost.
+		if item.at.y < map.kill_height:
+			state.items.erase(item)
+			_dirty = true
+	if not moved.is_empty() and Engine.get_physics_frames() % 2 == 0:
+		_move_hats.rpc(moved)
 
 
 func _respawn_everyone(form: Player.Form) -> void:
@@ -222,6 +268,16 @@ func _show_swing(player_id: int) -> void:
 	var player := get_player(player_id)
 	if player and not player.is_local():
 		player.visual.swing()
+
+
+## uid -> [position, rotation]
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _move_hats(moved: Dictionary) -> void:
+	for item: Dictionary in state.items:
+		if moved.has(item.uid):
+			item.at = moved[item.uid][0]
+			item.turn = moved[item.uid][1]
+			_place_hat(item)
 
 
 # --- Scene sync ------------------------------------------------------------
@@ -269,11 +325,20 @@ func _sync_items() -> void:
 			item_holder.remove_child(node)
 			node.queue_free()
 	for key: String in wanted:
-		if not item_holder.has_node(key):
-			var item: Dictionary = wanted[key]
-			var node: Node3D = Registry.items[item.id].lay_out(item.at, item.yaw)
+		var item: Dictionary = wanted[key]
+		if item_holder.has_node(key):
+			_place_hat(item)
+		else:
+			var node: Node3D = LooseHat.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
 			node.name = key
 			item_holder.add_child(node)
+
+
+## Clients only: the server's hats move by themselves.
+func _place_hat(item: Dictionary) -> void:
+	var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+	if hat and not multiplayer.is_server():
+		hat.glide_to(item.at, item.turn)
 
 
 ## The nearest item a player could pick up, or an empty dictionary.

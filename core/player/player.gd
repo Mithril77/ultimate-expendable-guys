@@ -114,6 +114,7 @@ func eye_height() -> float:
 
 
 func apply_data(data: Dictionary) -> void:
+	visual.wear_hat(data.hat) # Before a ragdoll copies what he is wearing.
 	if alive and not data.alive:
 		stop()
 		# Health is left over when a round simply ends.
@@ -144,6 +145,12 @@ func stop() -> void:
 func drop_spot() -> Vector3:
 	var floor_hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 50.0)
 	return global_position if floor_hit.is_empty() else floor_hit.position
+
+
+## Where something this player throws starts: in front of the eyes, unless a wall is.
+func throw_spot(aim: Vector3) -> Vector3:
+	var eyes := global_position + Vector3.UP * eye_height()
+	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
 
 
 ## False if there is a wall between this player and another.

@@ -5,6 +5,9 @@ extends RefCounted
 
 ## What an empty hand attacks with.
 const UNARMED := preload("res://core/player/unarmed.tres")
+## The hat everyone starts each round with. Placeholder until players can choose.
+const STARTING_HAT := &"bucket"
+const HAT_DROP_HEIGHT := 1.0
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 
@@ -14,15 +17,17 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, hat}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
-## prop: what they picked this round.
+## prop: what they picked this round. hat: the item on their head, &"" for none.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner}]
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
+## Hats also have {turn, push}: at is their middle, and Match keeps at and turn up to date
+## while they tumble. push is the speed they start with.
 var items: Array = []
 ## Server only. 0 until someone finishes this round.
 var first_finisher := 0
@@ -40,7 +45,7 @@ func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
-		push = Vector3.ZERO, slots = [&"", &""], active = 0,
+		push = Vector3.ZERO, slots = [&"", &""], active = 0, hat = STARTING_HAT,
 	}
 
 
@@ -199,12 +204,41 @@ func attack_of(player_id: int) -> ItemDef:
 	return held if held else UNARMED
 
 
+## Throws the hat in hand. `at` is where it starts.
+func throw_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
+	if not can_act(player_id) or not attack_of(player_id).is_hat:
+		return false
+	var player: Dictionary = players[player_id]
+	_add_item(player.slots[player.active], at, yaw, push)
+	player.slots[player.active] = &""
+	return true
+
+
+## Puts on the hat in hand. A hat already on the head goes into the hand.
+func wear_hat(player_id: int) -> bool:
+	if not can_act(player_id) or not attack_of(player_id).is_hat:
+		return false
+	var player: Dictionary = players[player_id]
+	var worn: StringName = player.hat
+	player.hat = player.slots[player.active]
+	player.slots[player.active] = worn
+	return true
+
+
+## Knocks a player's hat off their head.
+func lose_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> void:
+	var player: Dictionary = players[player_id]
+	if player.hat != &"":
+		_add_item(player.hat, at, yaw, push)
+		player.hat = &""
+
+
 ## Leaves everything a player carries at `spot`, for others to pick up.
 func drop_all(player_id: int, spot: Vector3, yaw := 0.0) -> void:
 	var player: Dictionary = players[player_id]
 	for i in 2:
 		if player.slots[i] != &"":
-			_add_item(player.slots[i], spot, yaw + i * PI / 2.0)
+			_drop(player.slots[i], spot, yaw + i * PI / 2.0)
 			player.slots[i] = &""
 
 
@@ -244,8 +278,13 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	var player: Dictionary = players[player_id]
-	_add_item(player.slots[player.active], spot, yaw)
+	_drop(player.slots[player.active], spot, yaw)
 	player.slots[player.active] = &""
+
+
+## Hats tumble, so they start above the floor.
+func _drop(id: StringName, spot: Vector3, yaw: float) -> void:
+	_add_item(id, spot + Vector3.UP * HAT_DROP_HEIGHT if Registry.items[id].is_hat else spot, yaw)
 
 
 func _lay_out_item(placed: Dictionary) -> void:
@@ -254,8 +293,10 @@ func _lay_out_item(placed: Dictionary) -> void:
 		_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
 
 
-func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
+func _add_item(id: StringName, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
+	if Registry.items[id].is_hat:
+		items[-1].merge({turn = Quaternion(Vector3.UP, yaw), push = push})
 	_next_uid += 1
 
 
@@ -311,6 +352,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.kills = 0
 		player.slots = [&"", &""]
 		player.active = 0
+		player.hat = STARTING_HAT
 	# Everything goes back where it came from.
 	items.clear()
 	for placed: Dictionary in props:

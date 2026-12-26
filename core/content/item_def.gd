@@ -9,6 +9,9 @@ extends Resource
 @export var icon: Texture2D
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
+## Worn on the head as the cosmetic with the same id, and thrown instead of swung. When
+## nobody has it, it tumbles around as a LooseHat.
+@export var is_hat := false
 
 @export_group("Swing")
 @export var damage := 35

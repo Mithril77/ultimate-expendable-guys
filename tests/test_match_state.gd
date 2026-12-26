@@ -301,3 +301,27 @@ func test_the_dead_drop_everything_and_killers_score() -> void:
 	check_equal(state.players[2].kills, 1)
 	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "someone else takes one")
 	check(state.attack_of(1) == MatchState.UNARMED, "empty hands punch")
+
+
+func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
+	var state := _fighter_with([&"bat", &""])
+	state.players[1].hat = &""
+	state.items = [{uid = 901, id = &"bucket", at = Vector3.ZERO, yaw = 0.0, turn = Quaternion.IDENTITY, push = Vector3.ZERO}]
+	check(not state.wear_hat(1), "a bat is not a hat")
+	state.pick_up(1, 901, Vector3.ZERO)
+	check(state.held_item(1) == Registry.items[&"bucket"], "the hat goes in hand, the bat on the back")
+	check(state.wear_hat(1), "onto a bare head")
+	check_equal([state.players[1].hat, state.held_item(1)], [&"bucket", null])
+	state.players[1].slots = [&"bat", &"bucket"]
+	state.wear_hat(1)
+	check_equal([state.players[1].hat, state.players[1].slots], [&"bucket", [&"bat", &"bucket"]])
+	state.swap_to(1, 0, Vector3.ZERO)
+	check_equal(state.items.size(), 1)
+	check(state.items[0].has("turn"), "swapping away drops the hat, tumbling")
+	state.players[1].slots = [&"bucket", &""]
+	check(state.throw_hat(1, Vector3.ONE, Vector3.UP), "throw")
+	check_equal([state.items[1].at, state.items[1].push, state.held_item(1)], [Vector3.ONE, Vector3.UP, null])
+	state.lose_hat(1, Vector3.ZERO, Vector3.UP)
+	check_equal([state.items.size(), state.players[1].hat], [3, &""])
+	state._begin_pick(Registry.props)
+	check_equal([state.items.size(), state.players[1].hat], [0, MatchState.STARTING_HAT])
