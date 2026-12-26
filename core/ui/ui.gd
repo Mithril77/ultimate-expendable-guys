@@ -119,11 +119,11 @@ func _prompt_for(player: Player) -> String:
 	if held and (held.is_loot or held.is_body):
 		lines.append("Left click  Throw")
 	var item := game.item_in_reach(player)
-	if not item.is_empty():
-		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)
 	var body := game.body_in_reach(player)
 	if body != 0:
-		lines.append("F  Carry %s" % game.state.players[body].name)
+		lines.append("E  Carry %s" % game.state.players[body].name)
+	elif not item.is_empty():
+		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)
 	return "      ".join(lines)
 
 
