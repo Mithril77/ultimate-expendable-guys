@@ -7,3 +7,4 @@ script = ExtResource("attack")
 sound = &"arrow"
 damage = 75
 knockback = 12.0
+knockout_chance = 0.25

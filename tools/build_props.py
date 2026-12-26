@@ -1029,36 +1029,26 @@ def arrow():
 
 
 def autocrossbow():
-    """Autocrossbow: a steel crossbow on a low wooden stand, with a tall hopper of arrows on top and cogs on its side.
-    2 m square, 1.7 m tall, and it shoots towards -Z from 0.7 m up, low enough to hit a pig."""
+    """Autocrossbow: a steel crossbow on a low wooden stand, with cogs on its side.
+    2 m square, 0.9 m tall, and it shoots towards -Z from 0.8 m up, low enough to hit a pig."""
     up, ahead = (0, 1, 0), (0, 0, -1)
     parts = []
     for s in (-1, 1):
         parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
-        parts.append(limb((s * .56, .12, .62), (s * .16, .5, .4), .07, .06, .02, None, (0, 0, 1)))
-        parts.append(limb((s * .56, .12, -.52), (s * .16, .5, -.3), .07, .06, .02, None, (0, 0, 1)))
-        parts.append(limb((s * .075, .625, .88), (s * .075, .625, -.78), .035, .035, .08, None, up))  # The groove.
-        parts.append(limb((s * .15, .505, .9), (s * .15, .505, -.76), .06, .016, -.05, "iron", (s, 0, 0)))
+        parts.append(limb((s * .56, .12, .62), (s * .16, .6, .4), .07, .06, .02, None, (0, 0, 1)))
+        parts.append(limb((s * .56, .12, -.52), (s * .16, .6, -.3), .07, .06, .02, None, (0, 0, 1)))
+        parts.append(limb((s * .075, .725, .88), (s * .075, .725, -.78), .035, .035, .08, None, up))  # The groove.
+        parts.append(limb((s * .15, .605, .9), (s * .15, .605, -.76), .06, .016, -.05, "iron", (s, 0, 0)))
         # The bow bends back towards its tips.
-        parts.append(limb((0, .52, -.74), (s * .5, .54, -.68), (.085, .075), .03, .05, "iron", ahead))
-        parts.append(limb((s * .49, .54, -.683), (s * .93, .56, -.42), (.075, .04), .025, .1, "iron", ahead))
-        parts.append(limb((s * .9, .57, -.42), (0, .64, .2), .012, .012, .1, "rope", up))
+        parts.append(limb((0, .62, -.74), (s * .5, .64, -.68), (.085, .075), .03, .05, "iron", ahead))
+        parts.append(limb((s * .49, .64, -.683), (s * .93, .66, -.42), (.075, .04), .025, .1, "iron", ahead))
+        parts.append(limb((s * .9, .67, -.42), (0, .74, .2), .012, .012, .1, "rope", up))
     for z in (.62, -.52):
         parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
-    parts.append(limb((0, .505, .92), (0, .505, -.78), .14, .085, 0, None, up))  # The stock.
-    # The hopper: planks on four sides, bound in iron, full of arrows.
-    for s in (-1, 1):
-        for low, tone in ((.7, -.05), (.94, .06), (1.18, -.02), (1.42, .04)):
-            parts.append(limb((s * .2, low + .12, .52), (s * .2, low + .12, -.42), .118, .025, tone, None, (s, 0, 0)))
-            parts.append(limb((-.18, low + .12, .05 + s * .45), (.18, low + .12, .05 + s * .45), .118, .025, tone - .03, None, (0, 0, s)))
-        for y in (.84, 1.5):
-            parts.append(limb((s * .23, y, .53), (s * .23, y, -.43), .04, .012, -.05, "iron", (s, 0, 0)))
-            parts.append(limb((-.24, y, .05 + s * .485), (.24, y, .05 + s * .485), .04, .012, -.05, "iron", (0, 0, s)))
-    for x, y in ((-.11, 1.58), (0, 1.63), (.11, 1.57), (-.05, 1.54), (.06, 1.53)):
-        parts += arrow_parts((x, y, -.36))
+    parts.append(limb((0, .605, .92), (0, .605, -.78), .14, .085, 0, None, up))  # The stock.
     # Two meshing cogs on the right, and a crank on the left.
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-    for y, z, r, teeth in ((.45, .42, .24, 10), (.45, -.08, .2, 8)):
+    for y, z, r, teeth in ((.55, .42, .24, 10), (.55, -.08, .2, 8)):
         at = np.array([.3, y, z])
         for i in range(teeth):
             way = 2 * np.pi * i / teeth
@@ -1066,9 +1056,9 @@ def autocrossbow():
             parts.append(limb(at, at + out * r, (.01, r * np.tan(np.pi / teeth)), .03, 0, "iron", (1, 0, 0), stamp="cog%s" % teeth, keep=(0, 1, 4)))
             parts.append(limb(at + out * (r - .01), at + out * (r + .07), (.045, .025), .03, .15, "iron", (1, 0, 0), stamp="cogtooth"))
         parts.append(limb(at - [.2, 0, 0], at + [.07, 0, 0], .035, .035, -.1, "iron", up))
-    parts.append(limb((-.12, .45, .42), (-.34, .45, .42), .03, .03, -.1, "iron", up))
-    parts.append(limb((-.33, .42, .42), (-.33, .77, .56), .035, .02, 0, "iron", (-1, 0, 0)))
-    parts.append(limb((-.33, .74, .55), (-.56, .74, .55), .035, .035, .1, None, up))
+    parts.append(limb((-.12, .55, .42), (-.34, .55, .42), .03, .03, -.1, "iron", up))
+    parts.append(limb((-.33, .52, .42), (-.33, .87, .56), .035, .02, 0, "iron", (-1, 0, 0)))
+    parts.append(limb((-.33, .84, .55), (-.56, .84, .55), .035, .035, .1, None, up))
     return parts, False
 
 
