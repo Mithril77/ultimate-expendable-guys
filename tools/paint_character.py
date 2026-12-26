@@ -191,7 +191,7 @@ def closest(p, a, b, c):
     return best, far
 
 
-def unwrap(points, polygons, cloth):
+def unwrap(points, polygons, cloth, paint=color, width=SHEET):
     """Returns the texture as rows from the bottom up, and each polygon's corners on it from 0 to 1."""
     points = np.array(points)
     normals = []
@@ -243,7 +243,7 @@ def unwrap(points, polygons, cloth):
                 spot[closer] = weights[closer] @ corners[[0, k, k + 1]]
                 smooth[closer] = weights[closer] @ soft[list(polygons[i])][[0, k, k + 1]]
                 way[closer], stuff[closer] = normals[i], cloth[i]
-        painted.append((piece, flat, low, color(spot, way, smooth, stuff).reshape(h, w, 3)))
+        painted.append((piece, flat, low, paint(spot, way, smooth, stuff).reshape(h, w, 3)))
 
     # Pack the pieces in rows, tallest first.
     x = y = row = 0
@@ -251,15 +251,15 @@ def unwrap(points, polygons, cloth):
     painted.sort(key=lambda item: -item[3].shape[0])
     for *_, image in painted:
         h, w = image.shape[:2]
-        if x + w > SHEET:
+        if x + w > width:
             x, y, row = 0, y + row, 0
         spots.append((x, y))
         x, row = x + w, max(row, h)
     tall = -(-(y + row) // 4) * 4
-    sheet, uvs = np.zeros((tall, SHEET, 3), np.uint8), [None] * len(polygons)
+    sheet, uvs = np.zeros((tall, width, 3), np.uint8), [None] * len(polygons)
     for (piece, flat, low, image), corner in zip(painted, spots):
         sheet[corner[1]:corner[1] + image.shape[0], corner[0]:corner[0] + image.shape[1]] = image
         for i in piece:
-            uvs[i] = (flat[i] - low + corner) / [SHEET, tall]
-    print(f"texture: {SHEET}x{tall}")
+            uvs[i] = (flat[i] - low + corner) / [width, tall]
+    print(f"texture: {width}x{tall}")
     return sheet, uvs

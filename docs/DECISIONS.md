@@ -16,6 +16,7 @@
 - A ramp fills one tile and climbs a full wall height. A box is one block. A half-wall is half a wall high
 - Weapons and items will come from placed props. Until we build up to them there are none, and the building pieces are all there is: wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box. Windows and doors are empty openings, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
+- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)

@@ -34,3 +34,14 @@ func test_maps_have_spawns() -> void:
 		check(root is MapRoot, "%s: root must use map_root.gd" % def.id)
 		check(root.has_node("SpawnPoints") and root.get_node("SpawnPoints").get_child_count() >= 8, "%s: needs 8 spawns" % def.id)
 		root.free()
+
+
+func test_cosmetics_fit_the_body() -> void:
+	var body: Node = Ragdoll.CHARACTER.instantiate()
+	var skeleton: Skeleton3D = body.find_child("Skeleton3D")
+	for def: CosmeticDef in Registry.cosmetics.values():
+		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
+		check(skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
+	for id in CharacterModel.DEFAULT_COSMETICS:
+		check(Registry.cosmetics.has(id), "no cosmetic called %s" % id)
+	body.free()

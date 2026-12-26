@@ -48,6 +48,7 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 | Prop | `content/props/<id>/def.tres` and scene | No |
 | Map | `content/maps/<id>/def.tres` and scene | No |
 | Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
+| Cosmetic | `content/cosmetics/<id>/def.tres` and scene, built in place on the body in its rest pose (`tools/build_cosmetics.py`) | No |
 | Balance numbers | `content/modes/<id>/rules.tres` | Yes, so keep the PR tiny |
 
 Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
