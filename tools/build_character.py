@@ -48,79 +48,10 @@ def between(prefix, low, high, z, weight):
         add(f"{prefix}{i}", a.lerp(b, (z - a.z) / (b.z - a.z)), weight)
 
 
-def refine(longest, roundness):
-    """Halves edges longer than this, so the body's polygons match the head's in size.
-
-    Placed points stay put and new ones bulge slightly with the surface. Edges facing each other
-    across a quad are split together, which keeps the rows running cleanly round the body.
-    """
-    edges = lambda f: [tuple(sorted(e)) for e in zip(f, f[1:] + f[:1])]
-    body = [i for i, f in enumerate(faces) if any(weights[v] != HEAD for v in f)]
-    row = {e: e for i in body for e in edges(faces[i])}
-
-    def find(e):
-        while row[e] != e:
-            e = row[e]
-        return e
-
-    normals = [Vector() for _ in verts]
-    for i in body:
-        f = faces[i]
-        if len(f) == 4:
-            a, b, c, d = edges(f)
-            row[find(a)], row[find(b)] = find(c), find(d)
-        middle = sum((verts[v] for v in f), Vector()) / len(f)
-        for a, b in zip(f, f[1:] + f[:1]):
-            area = (verts[a] - middle).cross(verts[b] - middle)
-            normals[a] += area
-            normals[b] += area
-    for v, n in zip(verts, normals):
-        if v.x == 0:
-            n.x = 0  # The other half pulls the other way.
-        n.normalize()
-    rows = {}
-    for e in row:
-        rows.setdefault(find(e), []).append((verts[e[0]] - verts[e[1]]).length)
-    trim = {e for i in boxer_faces for e in edges(faces[i])} & {e for i in body if i not in boxer_faces for e in edges(faces[i])}
-
-    def middle_of(corners, level=False):
-        at = sum((verts[v] for v in corners), Vector()) / len(corners)
-        out = sum((normals[v] * (verts[v] - at).dot(normals[v]) for v in corners), Vector()) / len(corners)
-        if level:
-            out.z = 0  # Keeps the edges of the boxers straight.
-        blend = {}
-        for v in corners:
-            for bone, weight in weights[v].items():
-                blend[bone] = blend.get(bone, 0) + weight / len(corners)
-        verts.append(at + out * roundness)
-        weights.append(blend)
-        return len(verts) - 1
-
-    middles = {e: middle_of(e, e in trim) for e in row if sum(rows[find(e)]) / len(rows[find(e)]) > longest}
-    old, boxers = list(faces), set(boxer_faces)
-    faces.clear()
-    boxer_faces.clear()
-    for i, f in enumerate(old):
-        loop, cuts = [], []
-        for v, e in zip(f, edges(f)):
-            loop.append(v)
-            if e in middles:
-                cuts.append(len(loop))
-                loop.append(middles[e])
-        parts = [tuple(loop)]
-        if i in body and len(cuts) > 1:
-            centre = [middle_of(f)] if len(cuts) > 2 else []
-            turned = lambda a, b: loop[a:b + 1] if a < b else loop[a:] + loop[:b + 1]
-            parts = [tuple(turned(a, b) + centre) for a, b in zip(cuts, cuts[1:] + cuts[:1])]
-        if i in boxers:
-            boxer_faces.update(range(len(faces), len(faces) + len(parts)))
-        faces.extend(parts)
-
-
 HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
-HEAD_SIZE, HEAD_BASE = 1.08, Vector((0, -.01, 1.575))
+HEAD_SIZE, HEAD_BASE = 1.16, Vector((0, -.01, 1.575))
 SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
@@ -131,7 +62,6 @@ ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
 ring("blade", CHEST, (.105, -.122, 1.460), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
 add("sternum", (0, .134, 1.398), CHEST)
-add("plate", (.092, .112, 1.405), CHEST)
 ring("pec", CHEST, (0, .168, 1.339), (.133, .142, 1.330), (.174, .096, 1.317))
 ring("under", CHEST, (0, .153, 1.290), (.113, .126, 1.274), (.167, .083, 1.285))
 ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236), (.165, -.078, 1.234), (.105, -.114, 1.232), (0, -.102, 1.232))
@@ -195,84 +125,60 @@ arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.
 # plane from the cheekbone to the chin, the side of the jaw and a chin bevel. No hair, eyes or lips.
 # Rows of the skull run from front centre (0) round to back centre.
 for name, *position in (
-    ("cap0", 0, 0.012, 1.7805),
-    ("cap1", 0, -0.036, 1.7805),
-    ("dome0", 0, 0.06, 1.7685),
-    ("dome1", 0.03, 0.049, 1.768),
-    ("dome2", 0.0465, 0.016, 1.7665),
-    ("dome3", 0.0505, -0.017, 1.766),
-    ("dome4", 0.043, -0.054, 1.766),
-    ("dome5", 0.024, -0.0715, 1.766),
-    ("dome6", 0, -0.077, 1.766),
-    ("line0", 0, 0.091, 1.736),
-    ("line1", 0.043, 0.073, 1.736),
-    ("line2", 0.063, 0.035, 1.736),
-    ("line3", 0.07, -0.014, 1.736),
-    ("line4", 0.061, -0.065, 1.736),
-    ("line5", 0.0355, -0.0905, 1.736),
-    ("line6", 0, -0.097, 1.736),
-    ("brow0", 0, 0.0985, 1.6925),
-    ("brow1", 0.015, 0.0965, 1.6905),
-    ("brow2", 0.049, 0.08, 1.692),
-    ("brow3", 0.0665, 0.047, 1.692),
-    ("brow4", 0.073, -0.006, 1.692),
-    ("brow5", 0.067, -0.062, 1.689),
-    ("brow6", 0.041, -0.09, 1.688),
-    ("brow7", 0, -0.0985, 1.688),
-    ("cheek0", 0.0165, 0.0835, 1.669),
-    ("cheek1", 0.057, 0.0615, 1.671),
-    ("cheek2", 0.0665, 0.052, 1.655),
-    ("cheek3", 0.0705, 0.004, 1.657),
-    ("cheek4", 0.0455, 0.0693, 1.612),
-    ("nose0", 0, 0.0955, 1.682),
-    ("nose1", 0.0085, 0.0935, 1.681),
-    ("nose2", 0, 0.117, 1.637),
-    ("nose3", 0.0085, 0.114, 1.636),
-    ("nose4", 0.016, 0.0905, 1.628),
-    ("nose5", 0, 0.0965, 1.625),
-    ("chin0", 0, 0.0965, 1.5735),
-    ("chin1", 0.0155, 0.092, 1.5735),
-    ("chin2", 0, 0.0885, 1.556),
-    ("chin3", 0.0215, 0.083, 1.5595),
-    ("jaw0", 0.043, 0.043, 1.567),
-    ("jaw1", 0.0585, -0.002, 1.585),
-    ("nape0", 0.0605, -0.022, 1.621),
-    ("nape1", 0.056, -0.051, 1.619),
-    ("nape2", 0.034, -0.0715, 1.618),
-    ("nape3", 0, -0.077, 1.618),
+    ("cap0", 0, 0.04, 1.77),
+    ("cap1", 0.038, -0.012, 1.7685),
+    ("cap2", 0, -0.062, 1.77),
+    ("line0", 0, 0.083, 1.742),
+    ("line1", 0.047, 0.059, 1.74),
+    ("line2", 0.068, -0.012, 1.742),
+    ("line3", 0.046, -0.078, 1.739),
+    ("line4", 0, -0.094, 1.739),
+    ("brow0", 0, 0.098, 1.686),
+    ("brow1", 0.011, 0.0965, 1.685),
+    ("brow2", 0.053, 0.078, 1.687),
+    ("brow3", 0.0765, -0.008, 1.687),
+    ("brow4", 0.052, -0.083, 1.684),
+    ("brow5", 0, -0.0995, 1.684),
+    ("cheek0", 0.0165, 0.086, 1.655),
+    ("cheek1", 0.067, 0.057, 1.652),
+    ("nose0", 0, 0.112, 1.643),
+    ("nose1", 0.0085, 0.1095, 1.6425),
+    ("nose2", 0.015, 0.091, 1.6345),
+    ("nose3", 0, 0.0955, 1.633),
+    ("chin0", 0, 0.092, 1.566),
+    ("chin1", 0.026, 0.084, 1.568),
+    ("jaw0", 0.061, -0.002, 1.59),
+    ("nape0", 0.0615, -0.024, 1.621),
+    ("nape1", 0.047, -0.064, 1.618),
+    ("nape2", 0, -0.077, 1.618),
 ):
-    add(name, position, HEAD)
+    add(name, HEAD_BASE + (Vector(position) - HEAD_BASE) * HEAD_SIZE, HEAD)
 for line in """
-dome0 dome1 cap0
-dome1 dome2 cap0
-dome2 dome3 cap1 cap0
-dome3 dome4 cap1
-dome4 dome5 cap1
-dome5 dome6 cap1
+cap0 cap1 cap2
+line0 line1 cap1 cap0
+line1 line2 cap1
+line2 line3 cap1
+line3 line4 cap2 cap1
 brow0 brow1 brow2 line1 line0
+brow2 brow3 line2 line1
+brow3 brow4 line3 line2
+brow4 brow5 line4 line3
+brow1 brow2 cheek1 cheek0
 brow0 brow1 nose1 nose0
-brow1 brow2 cheek1 cheek0 nose1
-brow2 brow3 cheek2 cheek1
-brow3 brow4 cheek3 cheek2
-nose0 nose1 nose3 nose2
-nose1 cheek0 nose4 nose3
-nose2 nose3 nose4 nose5
-cheek0 cheek1 cheek2 cheek4 chin1 nose4
-nose5 nose4 chin1 chin0
-cheek2 cheek3 jaw1 jaw0 cheek4
-cheek4 jaw0 chin3 chin1
-chin0 chin1 chin3 chin2
-brow4 brow5 nape1 nape0 cheek3
-cheek3 nape0 jaw1
-brow5 brow6 nape2 nape1
-brow6 brow7 nape3 nape2
-chin2 chin3 neck1 neck0
-chin3 jaw0 neck2 neck1
-jaw0 jaw1 neck3 neck2
-jaw1 nape0 neck3
+brow1 cheek0 nose2 nose1
+nose0 nose1 nose2 nose3
+cheek0 cheek1 chin1 nose2
+nose3 nose2 chin1 chin0
+brow2 brow3 cheek1
+cheek1 brow3 jaw0
+cheek1 jaw0 chin1
+brow3 brow4 nape1 nape0 jaw0
+brow4 brow5 nape2 nape1
+chin0 chin1 neck1 neck0
+chin1 jaw0 neck3 neck2 neck1
+jaw0 nape0 neck3
 nape0 nape1 neck4 neck3
-nape1 nape2 neck5 neck4
-nape2 nape3 neck6 neck5
+nape1 nape2 neck6 neck5 neck4
 base0 base1 neck1
 base0 neck1 neck0
 base1 base2 neck2 neck1
@@ -286,10 +192,7 @@ clav2 trap0 base3 base2
 trap0 trap1 base4 base3
 trap1 arm0t blade0 base5 base4
 blade0 blade1 base6 base5
-clav0 sternum plate clav1
-sternum pec0 pec1 plate
-plate pec1 arm1p
-clav1 plate arm1p clav2
+clav0 sternum pec0 pec1 arm1p clav2 clav1
 pec1 pec2 arm2p arm1p
 pec0 under0 under1 pec1
 pec1 under1 under2 pec2
@@ -322,18 +225,15 @@ navel2 side0 side1 navel3
 navel3 side1 side2 navel4
 navel4 side2 side3 navel5
 navel5 side3 side4 navel6
-capa knee0 calfg capg
-knee0 calfa calfg
-capb capc calfc knee1
-knee1 calfc calfb
+capa knee0 calfa calfg capg
+capb capc calfc calfb knee1
 capa capb knee1 knee0
 knee0 knee1 calfb calfa
 capc capd calfd calfc
 capd cape calfe calfd
 cape capf calff calfe
 capf capg calfg calff
-calfg calfa shing
-calfa calfb shinb shing
+calfg calfa calfb shinb shing
 calfb calfc shinc shinb
 calfc calfd shind shinc
 calfd calfe shine shind
@@ -390,9 +290,6 @@ for high, low in (("arm2", "arm3"), ("arm3", "arm4"), ("arm4", "arm5"), ("arm5",
         face(f"{high}{a} {low}{a} {low}{b} {high}{b}")
 
 
-refine(.06, .4)
-
-
 def digit(name, side, widths, depths, *path):
     """A finger: blocks along a path that starts inside the palm. side runs across it."""
     side = Vector(side).normalized()
@@ -414,24 +311,15 @@ for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762,
 digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
-for i in range(6):
-    face(f"line{i} line{i + 1} dome{i + 1} dome{i}")
-for i in range(1, 6):
-    face(f"brow{i + 1} brow{i + 2} line{i + 1} line{i}")
-
-# Ears: a block each, bevelled towards the outer face and leaning out at the back.
-EAR = ((.012, 1.661), (-.004, 1.679), (-.021, 1.672), (-.020, 1.650), (-.002, 1.624), (.010, 1.633))
-for i, (y, z) in enumerate(EAR):
-    add(f"earin{i}", (.060, y, z), HEAD)
-    add(f"earout{i}", (.080 - y * .5 - max(0, 1.65 - z) * .2, y * .85 - .001, 1.654 + (z - 1.654) * .88), HEAD)
-for i in range(6):
-    k = (i + 1) % 6
+# Ears: a plain block each, smaller on the outside and leaning out at the back.
+for i, (y, z) in enumerate(((.012, 1.670), (-.020, 1.674), (-.015, 1.633), (.004, 1.630))):
+    for name, at in (("in", (.058, y, z)), ("out", (.081 - y * .4, -.004 + (y + .004) * .8, 1.654 + (z - 1.654) * .8))):
+        add(f"ear{name}{i}", HEAD_BASE + (Vector(at) - HEAD_BASE) * HEAD_SIZE, HEAD)
+for i in range(4):
+    k = (i + 1) % 4
     face(f"earin{i} earin{k} earout{k} earout{i}")
-face(" ".join(f"earin{i}" for i in range(6)))
-face(" ".join(f"earout{i}" for i in range(6)))
-for v, weight in zip(verts, weights):
-    if weight == HEAD:
-        v[:] = HEAD_BASE + (v - HEAD_BASE) * HEAD_SIZE
+face("earin0 earin1 earin2 earin3")
+face("earout0 earout1 earout2 earout3")
 
 
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
