@@ -180,8 +180,9 @@ func request_pick_up() -> void:
 	_server_pick_up.rpc_id(1)
 
 
-func request_attack(heavy: bool) -> void:
-	_server_attack.rpc_id(1, heavy)
+## `aside` is how far the crosshair's line runs to the right of the eyes.
+func request_attack(heavy: bool, aside := 0.0) -> void:
+	_server_attack.rpc_id(1, heavy, aside)
 
 
 func request_wear() -> void:
@@ -232,7 +233,7 @@ func _server_pick_up() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_attack(heavy: bool) -> void:
+func _server_attack(heavy: bool, aside: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
 		return
@@ -246,7 +247,10 @@ func _server_attack(heavy: bool) -> void:
 		return
 	var held := state.held_item(id)
 	var player := get_player(id)
-	if held == null or not held.is_thrown():
+	if state.shoot(id):
+		_dirty = true
+		shoot_arrow(player.shot_from(aside), id, true)
+	elif held == null or not held.is_thrown():
 		_hit_in_arc(id, attack)
 	elif held.is_hat:
 		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
@@ -494,10 +498,11 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
 
 
-## Shoots an arrow from `from` towards its -Z. `by` is whoever placed what shot it.
-func shoot_arrow(from: Transform3D, by: int) -> void:
+## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
+## `by_hand` arrows can't hit them.
+func shoot_arrow(from: Transform3D, by: int, by_hand := false) -> void:
 	_arrows_shot += 1
-	_show_arrow.rpc(_arrows_shot, from, by)
+	_show_arrow.rpc(_arrows_shot, from, by, by_hand)
 
 
 ## Hits the first player or pig on the stretch an arrow just flew. Returns true if there was one.
@@ -507,7 +512,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	var strike := Callable()
 	for id: int in state.living_ids():
 		var target := get_player(id)
-		if target == null:
+		if target == null or arrow.by_hand and id == arrow.by:
 			continue
 		var feet := target.global_position
 		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
@@ -658,8 +663,8 @@ func _show_blast(at: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_arrow(number: int, from: Transform3D, by: int) -> void:
-	var arrow := Arrow.create(self, from, by)
+func _show_arrow(number: int, from: Transform3D, by: int, by_hand: bool) -> void:
+	var arrow := Arrow.create(self, from, by, by_hand)
 	arrow.name = "Arrow%d" % number
 	add_child(arrow)
 

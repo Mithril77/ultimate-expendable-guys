@@ -6,6 +6,8 @@ extends SkeletonModifier3D
 ## Where the item sits on the hand and chest bones.
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.036, 0.08, 0))
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
+const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(-0.036, 0.08, 0))
+const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
 const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
 const PIG_IN_ARMS := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0, -0.32, -0.56)) ## The same, but sideways.
 const BLEND_RATE := 14.0
@@ -50,10 +52,17 @@ const SHOVE := {
 	0.55: {turn = 0.0, arm = Vector3(0.15, -0.1, -1.0), fore = Vector3(-0.05, 0.15, -1.0), both = 1.0},
 	1.0: GUARD,
 }
+const AIM := {turn = -35.0, arm = Vector3(0.5, -0.85, 0.1), fore = Vector3(-0.2, 0.5, -0.85), item = Vector3.UP, left_arm = Vector3(-0.1, -0.7, -0.7), left_fore = Vector3(0.85, 0.5, -0.65)}
+## The kick of a crossbow. The arrow is gone at once.
+const SHOOT := {
+	0.0: AIM,
+	0.15: {turn = -45.0, arm = Vector3(0.55, -0.75, 0.4), fore = Vector3(-0.2, 0.7, -0.7), item = Vector3(0, 1, 0.25), left_arm = Vector3(-0.1, -0.75, -0.5), left_fore = Vector3(0.85, 0.75, -0.5)},
+	1.0: AIM,
+}
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -63,13 +72,16 @@ const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 ## Null when unarmed.
 var item: ItemDef:
 	set(value):
+		var just_shot := item != null and value != null and item.spent == value.id
 		item = value
-		if value: # A throw goes on after the item has left the hands.
+		if value and not just_shot: # A throw goes on after the item has left the hands.
 			_time = INF
 ## True with someone over the left shoulder.
 var carrying := false
 ## The player's level facing, seen from the model.
 var facing := Basis.IDENTITY
+## How far the player looks up, for what is aimed.
+var pitch := 0.0
 ## False while the arms are needed for something else, like climbing.
 var free := true
 
@@ -99,7 +111,11 @@ func advance(delta: float) -> void:
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var in_arms := item != null and item.in_arms
-	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HUG if in_arms else HOLD if item else GUARD
+	var aimed := item != null and item.is_aimed
+	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HUG if in_arms else AIM if aimed else HOLD if item else GUARD
+	var level := facing
+	if aimed:
+		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
 	var looking := skeleton.get_bone_global_pose(head).basis
@@ -112,6 +128,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if _carry_weight > 0.0:
 		_pose_arm(skeleton, "_l", CARRY_ARM, CARRY_FORE, _carry_weight, false)
 		if item == null and not is_attacking():
+			facing = level
 			return # The right arm is free to swing along.
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
 	_pose_fingers(skeleton, "_r", FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
@@ -119,11 +136,17 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
 		_pose_fingers(skeleton, "_l", FLAT, pose.both)
+	if aimed:
+		_pose_arm(skeleton, "_l", pose.left_arm, pose.left_fore, 1.0, false)
+		_pose_fingers(skeleton, "_l", WRAP, 1.0)
 	if item and not in_arms:
 		# The fist closes round the item, so the item's direction decides the hand's.
 		var up: Vector3 = (facing * pose.item).normalized()
 		var ahead := skeleton.get_bone_global_pose(skeleton.find_bone("forearm_r")).basis.y.slide(up).normalized()
+		if aimed:
+			ahead = (facing * Vector3.FORWARD).slide(up).normalized()
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
+	facing = level
 
 
 ## Points one arm. `weight` is how far to go there from the playing animation. `palm_out` turns
@@ -180,7 +203,7 @@ func _pose_at(moves: Dictionary, share: float) -> Dictionary:
 	var to: Dictionary = moves[times[next]]
 	var weight := smoothstep(times[next - 1], times[next], share)
 	var pose := {turn = lerpf(from.turn, to.turn, weight), both = lerpf(from.get("both", 0.0), to.get("both", 0.0), weight)}
-	for part: String in ["arm", "fore", "item"]:
+	for part: String in ["arm", "fore", "item", "left_arm", "left_fore"]:
 		if from.has(part):
 			pose[part] = from[part].normalized().slerp(to[part].normalized(), weight)
 	return pose
