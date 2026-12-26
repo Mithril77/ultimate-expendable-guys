@@ -30,6 +30,7 @@
 - Landing after a fall of 8 m or more can knock someone out too. Sliding down a wall, climbing a ledge or hitting a bouncy pad breaks the fall
 - Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - What kills someone decides how they die. A normal death just goes limp. A dismembered one, from the log saw, the Shortsword or a bear trap, first loses one to three random arms or legs, at the shoulder, elbow, hip or knee, with a light spray of blood. The limbs stay where they land and are only for show. A burned one, from a bomb, a fire trap or a pyro turret, turns the body and everything on it to black charcoal that gives off light smoke
+- K kills your own character during the fight, for anyone who gets stuck. It counts as a normal death, and nobody scores for it
 - The dead, and those who have finished, watch their own body, and click to switch between it and everyone still playing
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Bodies keep the momentum they had, plus the knock that felled them, and tumble as far as that carries them
@@ -75,7 +76,7 @@
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
 | Winning the match | First to 25 points, checked after each round; most points wins if several get there. After 10 rounds it ends anyway |
-| Rounds and timers | 8 s for scores, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
+| Rounds and timers | 8 s for scores, 2 s for the tray to settle, 15 s to pick, 45 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Movement numbers | Run 7 m/s, sprint 10.5 (forwards only), building up over about half a second. A slide adds 1.5, up to 12. Jumps work up to 0.15 s after leaving an edge, or pressed 0.15 s before landing. Mantles reach ledges 1.5 m ahead and 2.55 m above the feet, and take 0.26 to 0.42 s. A wall slide falls at 3 m/s. A wall jump goes 1.8 m up and 7 m/s away; a ledge in reach is climbed instead. Hats don't count as heavy |
