@@ -16,7 +16,7 @@ CONTENT = Path(__file__).resolve().parent.parent / "content" / "cosmetics_female
 # the mouth 190 and 189. A map of 10 columns is the right half, from the centre line out. One of 19 is a whole face.
 # After it can come flicks from the corner of the eye: their row, and from where to where they go from back to front.
 # Letters are colours, and how much each covers. As the eyes keep the colour that the player chose, maps leave irises alone:
-# e keeps the eyes clear of "all", the colour of a whole painted face.
+# e keeps the eyes clear of "all", the colour of a whole painted face, or "band", of one painted only as high as its map.
 MAKEUP = (202, """
 ...tttttt.
 ...ssssssl
@@ -121,6 +121,19 @@ RUNNY_MASCARA = (202, """
 ..c...........b....
 ..............c....
 """)
+WAR_PAINT = (205, """
+..........
+..........
+..........
+..........
+..........
+...eeeeee.
+...eeeeee.
+...eeeee..
+...eeeee..
+....eee...
+..........
+""")
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
@@ -130,6 +143,7 @@ PALETTES = {
     "e_girl": [{"s": (shadow, cover), "l": ("120d10", 1), "w": ("120d10", 1), "c": ("dd5468", .22), "b": ("dd5468", .38), "f": ("93402f", .62), "q": ("c4606a", .9), "M": ("7d343f", 1)}
                for shadow, cover in (("bf896c", 0), ("4fb8a4", .85), ("cf3a3c", .75), ("9a5cb8", .8))],
     "runny_mascara": [{"l": ("120d10", 1), "s": ("1c161c", .45), "a": ("1c161c", .85), "b": ("1c161c", .58), "c": ("1c161c", .3)}],
+    "war_paint": [{"band": (color, .94), "e": ("", 0)} for color in ("ab1f2a", "1f4c98")],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
 # The map, the name, whether it is uncommon, the letter that stands for each colour, and other lines for def.tres.
@@ -140,6 +154,7 @@ FACES = {
     "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)", "brow = Color(0.071, 0.055, 0.063, 1)"]),
     "e_girl": (E_GIRL, "E-Girl", 1, "s", ["drawn_brows = true"]),
     "runny_mascara": (RUNNY_MASCARA, "Runny Mascara", 1, "a", ["drawn_brows = true"]),
+    "war_paint": (WAR_PAINT, "War Paint", 1, "band", ["painted_lids = true"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
@@ -154,9 +169,10 @@ def painter(face, palette, alpha):
         across = across + 9 if len(rows[0]) == 19 else np.abs(across)
         result = np.zeros((len(p), 3))
         shade = lambda key: palette[key][1] * 255 if alpha else [int(palette[key][0][k:k + 2] or "0", 16) for k in (0, 2, 4)]
-        if "all" in palette:  # From the hairline to the jaw, and back to the ears.
+        if whole := {"all", "band"} & palette.keys():  # From the hairline to the jaw, and back to the ears.
             side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-            result[(z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade("all")
+            within = "all" in whole or (down >= 0) & (down < len(rows))
+            result[within & (z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade(*whole)
         for i in np.where((n[:, 1] > .25) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
             if (key := rows[down[i]][across[i]]) != ".":
                 result[i] = shade(key)
