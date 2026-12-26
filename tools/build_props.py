@@ -61,15 +61,26 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
     tone = np.full((h, w), .56 + board.tone)
 
     # Grain: flat colour with a few long streaks, one palette step lighter or darker.
-    for _ in range(max(1, w // 4)):
+    for _ in range(max(1, w // 3)):
         x, y = rng.integers(0, w), rng.integers(-20, h)
         tone[max(y, 0):y + rng.integers(24, 120), x:x + rng.choice([1, 1, 1, 2])] += rng.choice([-.12, -.12, .12])
+    # Grit: short flecks, smudges of dirt stretched along the grain, and grubby ends.
+    for _ in range(w * h // 260):
+        x, y = rng.integers(0, w), rng.integers(0, h)
+        tone[y:y + rng.integers(3, 14), x] += rng.choice([-.12, -.12, .12])
+    ragged = lambda low, high: np.repeat(rng.integers(low, high, w // 2 + 1), 2)[:w]
+    if not sawn:
+        for _ in range(rng.integers(0, 2 + w * h // 5000)):
+            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.integers(4, 10), rng.integers(12, 34)
+            reach = tall * np.sqrt(np.clip(1 - ((np.arange(w) - x) / wide) ** 2, 0, 1)) + ragged(-5, 6)
+            tone[(abs(py + PAD - y) < reach) & (abs(px + PAD - x) < wide)] -= .1
+        tone[(py < ragged(2, 14)) | (py > h - 2 * PAD - ragged(2, 14))] -= .1
     if sawn:
         tone += .08
 
     # Splits running in from the ends.
     if not sawn and w > 20 + 2 * PAD:
-        for _ in range(rng.integers(0, 3)):
+        for _ in range(rng.integers(1, 4)):
             x, length = rng.integers(PAD + 4, w - PAD - 4), rng.integers(12, 60)
             rows = range(PAD, PAD + length) if rng.random() < .5 else range(h - PAD - length, h - PAD)
             for y in rows:
