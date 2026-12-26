@@ -7,7 +7,7 @@ extends Resource
 ## body's skeleton.
 
 ## What a hat does to thick hair: nothing if it only sits on top, flattens it if it covers more,
-## or swaps it for a buzz cut if it covers the whole head. Thin hair always stays as it is.
+## or swaps it for a buzz cut (or nothing, see `bald_under_helmet`) if it covers the whole head. Thin hair always stays as it is.
 enum HairFit { LOOSE, SQUEEZED, BUZZED }
 
 const SKIN := preload("res://core/player/model/skin.gdshader")
@@ -17,6 +17,7 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour: eyes, or the eyebrows of someone bald.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
+@export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
 @export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour.
