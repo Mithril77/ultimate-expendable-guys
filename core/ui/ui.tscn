@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://core/ui/wardrobe.tscn" id="wardrobe"]
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
+[ext_resource type="Script" path="res://core/ui/prop_health.gd" id="prop_health"]
 [ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
@@ -41,6 +42,13 @@ active_slot_style = SubResource("slot_active")
 
 [node name="PropTray" parent="." instance=ExtResource("tray")]
 visible = false
+
+[node name="PropHealth" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("prop_health")
 
 [node name="Top" type="Label" parent="."]
 anchors_preset = 10

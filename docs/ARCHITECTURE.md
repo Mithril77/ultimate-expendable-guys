@@ -12,6 +12,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/content/registry.gd` (autoload `Registry`) | Finds props, items, maps, game modes and cosmetics by folder |
 | `core/match/match_state.gd` | The rules, as plain data |
 | `core/match/match.gd` | Runs the rules on the server, sends snapshots, builds the scene from them |
+| `core/match/debris.gd` | Breaks a destroyed prop's model into falling bits |
 | `core/match/objectives/` | When a fight ends and who scores |
 | `core/match/build_controller.gd` | Placing props, and the overhead camera |
 | `core/match/item_controller.gd` | Turns clicks and keys into requests to swap, pick up and use items |
@@ -26,6 +27,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
 - **Loose hats:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
 - **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
+- **Debris:** not synced. Each machine breaks its own copy of a destroyed prop, so it must never affect the game.
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game. A knocked out or dead player's real position is still simulated and synced; their ragdoll is only pulled along with it.
 
 ## Physics layers

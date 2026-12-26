@@ -363,3 +363,29 @@ func test_cloud_turrets_can_be_bridged() -> void:
 	check(not state.can_place(Registry.props[&"box"], Vector3i(1, -2, 22), 0, map), "box inside a turret")
 	check(not state.can_place(Registry.props[&"floor"], Vector3i(0, -2, 10), 0, map), "floor inside a turret")
 	map.free()
+
+
+func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
+	var state := _match_with(7)
+	_start_placing(state)
+	var map := _map()
+	# A wall with a wall on it, and a floor on that; a wall beside them; a floating wall with a box on it.
+	var spots := [[&"wall", Vector3i(2, 0, 2)], [&"wall", Vector3i(2, 2, 2)], [&"floor", Vector3i(2, 4, 2)],
+		[&"wall", Vector3i(4, 0, 2)], [&"floor", Vector3i(-4, 2, 2)], [&"box", Vector3i(-7, 4, 5)], [&"wall", Vector3i(4, 4, 2)]]
+	for i in spots.size():
+		state.players[i + 1].prop = spots[i][0]
+		check(state.place_prop(i + 1, spots[i][1], 0, map), "place %d" % i)
+	var uids := state.props.map(func(placed: Dictionary) -> int: return placed.uid)
+	var standing := func() -> Array: return state.props.map(func(placed: Dictionary) -> bool: return placed.health > 0)
+	check(not state.damage_prop(uids[0], 10), "nothing breaks before the fight")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	check(state.damage_prop(uids[0], 10) and state.props[0].health == Registry.props[&"wall"].health - 10, "takes damage")
+	state.damage_prop(uids[0], 9999)
+	check_equal(standing.call(), [false, false, false, true, true, true, false])
+	check(not state.damage_prop(uids[0], 10), "already broken")
+	state.damage_prop(uids[4], 9999)
+	check_equal(standing.call(), [false, false, false, true, false, false, false])
+	state._begin_pick(Registry.props)
+	check(standing.call().all(func(whole: bool) -> bool: return whole), "back next round")
+	map.free()

@@ -9,3 +9,4 @@ display_name = "Testing Block"
 scene = ExtResource("scene")
 fills_tile = true
 weight = 0.0
+health = 2000

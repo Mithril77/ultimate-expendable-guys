@@ -8,3 +8,4 @@ script = ExtResource("script")
 display_name = "Wood Floor"
 scene = ExtResource("scene")
 is_floor = true
+health = 300

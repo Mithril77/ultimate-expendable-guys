@@ -22,6 +22,8 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 ## An item that lies on top of this at the start of each round, from content/items.
 @export var item := &""
 @export var item_at := Vector3.ZERO
+## How much damage it takes before it breaks. It is whole again the next round.
+@export var health := 300
 ## How often its tier comes up is `rarity_chances` in the mode's rules.
 @export var rarity := Rarity.COMMON
 ## Chance of being dealt relative to others of the same rarity. 0 is never.
@@ -31,6 +33,7 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 var id := &""
 var _boxes: Array[AABB] = []
 var _boxes_found := false
+var _bounds: Array[AABB] = []
 
 
 func snaps_to_tile() -> bool:
@@ -45,6 +48,18 @@ func solid_boxes() -> Array[AABB]:
 		root.free()
 	_boxes_found = true
 	return _boxes
+
+
+## A box round each solid part once placed, for working out what holds what up.
+func bounds_at(cell: Vector3i, rot: int) -> Array[AABB]:
+	if _bounds.is_empty() and scene:
+		var root: Node3D = scene.instantiate()
+		_bounds = FlatSurfaces.bounds(root)
+		root.free()
+	var placed: Array[AABB] = []
+	for box in _bounds:
+		placed.append(transform_at(cell, rot) * box)
+	return placed
 
 
 ## The cell to place this in when aiming at a point.
