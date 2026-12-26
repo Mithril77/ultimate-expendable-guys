@@ -9,7 +9,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not game.state.can_act(id):
 		return
 	var visual := game.get_player(id).visual
-	if visual.is_attacking():
+	if visual.is_attacking() or game.get_player(id).is_knocked_out():
 		return
 	var held := game.state.held_item(id)
 	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):

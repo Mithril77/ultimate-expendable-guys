@@ -124,7 +124,8 @@ func _process(_delta: float) -> void:
 		return
 	if _prompt.visible:
 		var item := game.item_in_reach(game.get_player(multiplayer.get_unique_id()))
-		_prompt.text = "" if item.is_empty() else "E  Pick up %s" % Registry.items[item.id].display_name
+		var out := game.get_player(multiplayer.get_unique_id()).is_knocked_out()
+		_prompt.text = "" if item.is_empty() or out else "E  Pick up %s" % Registry.items[item.id].display_name
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
