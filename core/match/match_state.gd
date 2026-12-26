@@ -11,7 +11,7 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, prop, placed, push}
+## peer id -> {name, score, health, alive, finished, prop, placed, push}
 ## prop: what they picked this round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -31,7 +31,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, health = 0, alive = false, prop = &"", placed = true,
+		name = player_name, score = 0, health = 0, alive = false, finished = false, prop = &"", placed = true,
 		push = Vector3.ZERO,
 	}
 
@@ -160,11 +160,24 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	return true
 
 
+## Marks a player as having reached the finish. They are safe for the rest of the round.
+func finish(player_id: int) -> bool:
+	if phase != Phase.FIGHT or not players.has(player_id):
+		return false
+	var player: Dictionary = players[player_id]
+	if not player.alive or player.finished:
+		return false
+	player.finished = true
+	return true
+
+
 ## Returns true if the player took damage. `push` is only for looks: it throws the body.
 func damage(player_id: int, amount: int, push := Vector3.ZERO) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
+	if player.finished:
+		return false
 	player.health = maxi(0, player.health - amount)
 	player.alive = player.health > 0
 	player.push = push
@@ -202,6 +215,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.prop = &""
 		player.placed = false
 		player.alive = false
+		player.finished = false
 	_set_phase(Phase.PICK, rules.pick_seconds)
 
 
