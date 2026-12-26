@@ -16,6 +16,9 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 @export var stage: MenuStage
 
+## Slot -> [its choice, its swatches]
+var _rows: Dictionary[StringName, Array] = {}
+
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
 
 
@@ -31,6 +34,9 @@ func _ready() -> void:
 func _show() -> void:
 	var close := visible and _tabs.get_current_tab_control().name == &"Appearance"
 	stage.look(&"face" if close else &"body" if visible else &"menu")
+	if visible: # They may have opened chests since.
+		for slot in Outfit.SLOTS:
+			_choose(slot, _outfit[slot])
 	stage.model.put_on(&"hat", &"" if close else _outfit.hat)
 
 
@@ -41,9 +47,12 @@ func _add_row(slot: StringName, rows: Container) -> void:
 	back.text = "<"
 	back.theme_type_variation = &"SmallButton"
 	back.custom_minimum_size = Vector2(48, 48)
-	var choice := Label.new()
-	choice.custom_minimum_size.x = 260
-	choice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var choice := MenuButton.new()
+	choice.flat = false
+	choice.theme_type_variation = &"SmallButton"
+	choice.custom_minimum_size = Vector2(300, 48)
+	choice.about_to_popup.connect(_list.bind(slot))
+	choice.get_popup().index_pressed.connect(func(index: int) -> void: _pick(slot, Outfit.options(slot)[index]))
 	var next := Button.new()
 	next.text = ">"
 	next.theme_type_variation = &"SmallButton"
@@ -52,8 +61,8 @@ func _add_row(slot: StringName, rows: Container) -> void:
 	swatches.custom_minimum_size.y = SWATCH.y
 	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
 	swatches.add_theme_constant_override(&"separation", 10)
-	back.pressed.connect(_step.bind(slot, -1, choice, swatches))
-	next.pressed.connect(_step.bind(slot, 1, choice, swatches))
+	back.pressed.connect(_step.bind(slot, -1))
+	next.pressed.connect(_step.bind(slot, 1))
 	var cells := [title, back, choice, next, Control.new(), Control.new(), swatches, Control.new()]
 	if Outfit.FALLBACK.has(slot) and Outfit.options(slot).size() == 1: # Nothing to choose but the colour.
 		for node: Control in [back, choice, next]:
@@ -61,29 +70,48 @@ func _add_row(slot: StringName, rows: Container) -> void:
 		cells = [title, Control.new(), swatches, Control.new(), back, choice, next]
 	for node: Control in cells:
 		rows.add_child(node)
-	_choose(slot, _outfit[slot], choice, swatches)
+	_rows[slot] = [choice, swatches]
+	_choose(slot, _outfit[slot])
 
 
-## Goes to the next thing for this slot, in the same colour if it comes in that.
-func _step(slot: StringName, by: int, choice: Label, swatches: Container) -> void:
-	var worn: StringName = _outfit[slot]
-	var base: StringName = Registry.cosmetics[worn].base if worn != &"" else &""
+## What is worn in this slot, without its colour.
+func _worn_base(slot: StringName) -> StringName:
+	return Registry.cosmetics[_outfit[slot]].base if _outfit[slot] != &"" else &""
+
+
+func _step(slot: StringName, by: int) -> void:
 	var options := Outfit.options(slot)
-	var next := options[posmod(options.find(base) + by, options.size())]
-	var same_color := StringName(next + worn.trim_prefix(base))
-	_choose(slot, same_color if Registry.cosmetics.has(same_color) else next, choice, swatches)
+	_pick(slot, options[posmod(options.find(_worn_base(slot)) + by, options.size())])
 
 
-func _choose(slot: StringName, id: StringName, choice: Label, swatches: Container) -> void:
+## Fills the dropdown with everything owned for this slot.
+func _list(slot: StringName) -> void:
+	var popup: PopupMenu = _rows[slot][0].get_popup()
+	popup.clear()
+	for base in Outfit.options(slot):
+		popup.add_radio_check_item(Registry.cosmetics[base].display_name if base != &"" else "None")
+		popup.set_item_checked(-1, base == _worn_base(slot))
+
+
+## Puts on something else, in the same colour if they own it in that.
+func _pick(slot: StringName, base: StringName) -> void:
+	var colors := Outfit.colors(base)
+	var same_color := StringName(base + _outfit[slot].trim_prefix(_worn_base(slot)))
+	_choose(slot, same_color if same_color in colors else colors[0] if not colors.is_empty() else &"")
+
+
+func _choose(slot: StringName, id: StringName) -> void:
+	var choice: MenuButton = _rows[slot][0]
+	var swatches: Container = _rows[slot][1]
 	var def: CosmeticDef = Registry.cosmetics.get(id)
 	choice.text = def.display_name if def else "None"
-	choice.modulate = PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
+		choice.add_theme_color_override(state, PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE)
 	for swatch in swatches.get_children():
 		swatch.queue_free()
 	if def and slot != &"beard": # That takes the hair's colour.
-		var colors := Outfit.colors(def.base)
-		for i in mini(colors.size(), def.swatches.size()):
-			swatches.add_child(_make_swatch(def.swatches[i], colors[i] == id, _choose.bind(slot, colors[i], choice, swatches)))
+		for color in Outfit.colors(def.base):
+			swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
 	stage.model.put_on(slot, id)
 	if id != _outfit[slot]:
 		_outfit[slot] = id

@@ -1,20 +1,23 @@
 class_name Collection
 extends RefCounted
 ## The cosmetics this player owns, the starters and whatever they have unlocked since, and
-## the loot chests they have yet to open. Saved on their machine. Owning a cosmetic means
-## owning every colour of it, so ids here have no colour.
+## the loot chests they have yet to open. Saved on their machine. Every colour is
+## unlocked separately, except a beard's, which always follow the hair.
 
 const FILE := "user://collection.cfg"
 
 
-static func owns(base: StringName) -> bool:
-	return Registry.cosmetics[base].starter or base in _load().get_value("collection", "unlocked", [])
+static func owns(id: StringName) -> bool:
+	var def: CosmeticDef = Registry.cosmetics[id]
+	var file := _load()
+	# "unlocked" is from when a piece came in all its colours at once. Those stay owned.
+	return def.starter or id in file.get_value("collection", "owned", []) or def.base in file.get_value("collection", "unlocked", [])
 
 
 static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.id == def.base and not owns(def.id):
+		if (def.slot != &"beard" or def.id == def.base) and not owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -55,7 +58,7 @@ static func open_chest(id: StringName) -> StringName:
 	var found: StringName = tiers.values()[RandomNumberGenerator.new().rand_weighted(chances)].pick_random()
 	var file := _load()
 	file.set_value("chests", id, chests(id) - 1)
-	file.set_value("collection", "unlocked", file.get_value("collection", "unlocked", []) + [found])
+	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [found])
 	file.save(FILE)
 	return found
 

@@ -15,7 +15,7 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var display_name := ""
 @export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), beard or eyes. Wearing something replaces whatever is in the same slot.
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
-@export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, in all its colours at once.
+@export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour: eyes, or the eyebrows of someone bald.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.

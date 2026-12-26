@@ -10,22 +10,22 @@ const FALLBACK := {hair = &"bald", eyes = &"eyes"}
 const FILE := "user://outfit.cfg"
 
 
-## Everything owned that fits in a slot, starting with nothing if that is allowed. Only the first colour of each.
+## Everything owned that fits in a slot, starting with nothing if that is allowed. Without their colours.
 static func options(slot: StringName) -> Array[StringName]:
 	var found: Array[StringName] = []
 	if not FALLBACK.has(slot):
 		found.append(&"")
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.slot == slot and def.id == def.base and Collection.owns(def.id):
-			found.append(def.id)
+		if def.slot == slot and not def.base in found and Collection.owns(def.id):
+			found.append(def.base)
 	return found
 
 
-## A cosmetic in all its colours.
+## A cosmetic in every colour of it that is owned.
 static func colors(base: StringName) -> Array[StringName]:
 	var found: Array[StringName] = []
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.base == base:
+		if def.base == base and Collection.owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -49,7 +49,7 @@ static func load_saved() -> Dictionary:
 		outfit[slot] = file.get_value("outfit", slot, DEFAULT[slot])
 	outfit = cleaned(outfit)
 	for slot in SLOTS:
-		if outfit[slot] != &"" and not Collection.owns(Registry.cosmetics[outfit[slot]].base):
+		if outfit[slot] != &"" and not Collection.owns(outfit[slot]):
 			outfit[slot] = FALLBACK.get(slot, &"")
 	return outfit
 

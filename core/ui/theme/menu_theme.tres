@@ -123,6 +123,21 @@ border_color = Color(0.87, 0.82, 0.72, 1)
 [sub_resource type="StyleBoxEmpty" id="tab_page"]
 content_margin_top = 28.0
 
+[sub_resource type="StyleBoxFlat" id="popup"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.13, 0.1, 0.09, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.42, 0.31, 0.23, 1)
+
+[sub_resource type="StyleBoxFlat" id="popup_hover"]
+bg_color = Color(0.36, 0.26, 0.2, 1)
+
 [resource]
 default_font = ExtResource("text")
 default_font_size = 30
@@ -161,6 +176,11 @@ LineEdit/colors/font_placeholder_color = Color(0.4, 0.345, 0.26, 1)
 LineEdit/colors/caret_color = Color(0.15, 0.11, 0.1, 1)
 LineEdit/colors/selection_color = Color(0.6, 0.47, 0.36, 0.6)
 PanelContainer/styles/panel = SubResource("panel")
+PopupMenu/styles/panel = SubResource("popup")
+PopupMenu/styles/hover = SubResource("popup_hover")
+PopupMenu/colors/font_color = Color(0.87, 0.82, 0.72, 1)
+PopupMenu/colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+PopupMenu/constants/v_separation = 12
 TabContainer/styles/panel = SubResource("tab_page")
 TabContainer/styles/tab_selected = SubResource("button_hover")
 TabContainer/styles/tab_unselected = SubResource("button_pressed")

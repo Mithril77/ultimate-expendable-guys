@@ -70,7 +70,8 @@ func _open_one(chest: StringName) -> void:
 		return
 	Sfx.play_flat(&"chest_open")
 	var def: CosmeticDef = Registry.cosmetics[id]
-	_found.text = def.display_name
+	var is_new := Outfit.colors(def.base).size() == 1
+	_found.text = def.display_name if is_new else "%s (new color)" % def.display_name
 	_found.modulate = PropDef.RARITY_COLORS[def.rarity]
 	_dress()
 	stage.model.put_on(def.slot, id)
