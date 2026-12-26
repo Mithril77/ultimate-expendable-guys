@@ -294,6 +294,20 @@ def _(i):
     x.put(whoosh(1.2, 120, 1400, 0.2), 0.05, 0.6, 0.4)
     return crumbs(x, "wood", 0.5, 3.2, 26, 150, 600, 0.22).done(2.4, 1.8)
 
+@sound("arrow", 0.5, 2)
+def _(i):
+    """A crossbow going off: the string's snap, a clack of its workings and the arrow leaving."""
+    return Mix(0.5).put(pluck(near(105), 0.3), 0, 0.9).put(knock("wood", near(260), 0.2), 0, 0.9).put(knock("metal", near(420), 0.15), 0.03, 0.25).put(whoosh(0.22, 700, 5000, 0.25), 0.01, 0.7).done()
+
+@sound("arrow_hit", 0.7, 2)
+def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).put(grunt(near(140, 0.1), 0.2), 0.03, 0.5).done()
+
+@sound("arrow_land", 0.5, 2)
+def _(i):
+    """Stuck fast, with the shaft still quivering."""
+    t = tt(0.25)
+    return Mix(0.4).put(knock("wood", near(340), 0.2), 0, 1).put(np.sin(2 * np.pi * near(95) * t) * np.sin(2 * np.pi * 24 * t) * np.exp(-t * 14), 0.02, 0.5).done()
+
 @sound("fuse_loop", 0.3)
 def _(i):
     x = looped(1.5, lambda f: peak(f, 5200, 0.7) + 0.3 * peak(f, 2200, 0.6))

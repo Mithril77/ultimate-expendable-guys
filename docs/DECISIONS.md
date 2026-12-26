@@ -7,7 +7,7 @@
 - Built so several people's AI agents can work on it together
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment, place, play, show scores
-- Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest) and uncommon (the stone ones, ice, spikes, the bat, bomb, bouncy pad, log saw, angel statue and Loot Chest) so far
+- Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest) and uncommon (the stone ones, ice, spikes, the bat, bomb, bouncy pad, autocrossbow, log saw, angel statue and Loot Chest) so far
 - Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
 - Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
@@ -38,6 +38,7 @@
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
 - Barbed wire is a roll 1 m across and 2 m long that does a lot of damage to anyone walking through it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
+- An autocrossbow is a small machine, 2 by 2 by 2 m, that shoots an arrow straight ahead about once a second while the round is on. Arrows fly level until they hit something. They hurt players and pigs a lot, knock them back hard, and wear down placed pieces a little
 - A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it kills
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects. The fire fills the range that kills, and the smoke and shock wave end where the damage does
 - The angel statue, 2 m tall, does nothing for now
@@ -76,12 +77,13 @@
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
-| Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
+| Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad and autocrossbow 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head, a fall of 8 m or more 50%, and a bomb from 100% right next to it to 0% at 7 m. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Tossed like a chest; kills go to whoever held it last |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 2 points for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
+| Autocrossbow | One arrow a second, 25 m/s, from 0.7 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces, no knockouts. Kills count for whoever placed it. Only goes on flat surfaces |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
 | What loot chests hold | 70% common, 30% uncommon (always common from a Common Loot Chest), then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
 | Still carrying a chest when time runs out | It goes back, like one left lying around |

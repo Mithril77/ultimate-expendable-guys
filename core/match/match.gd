@@ -37,6 +37,9 @@ const BLAST_DAMAGE := 160
 const BLAST_PUSH := 26.0
 const BLAST_LIFT := 9.0
 const BLAST_REACH := 7.0
+const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
+const ARROW_PROP_DAMAGE := 25
+const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
@@ -55,6 +58,7 @@ var _carrying: Dictionary[int, int] = {}
 var _hauling: Dictionary[int, int] = {}
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
+var _arrows_shot := 0
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
@@ -490,6 +494,46 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
 
 
+## Shoots an arrow from `from` towards its -Z. `by` is whoever placed what shot it.
+func shoot_arrow(from: Transform3D, by: int) -> void:
+	_arrows_shot += 1
+	_show_arrow.rpc(_arrows_shot, from, by)
+
+
+## Hits the first player or pig on the stretch an arrow just flew. Returns true if there was one.
+func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
+	var direction := from.direction_to(to)
+	var nearest := INF
+	var strike := Callable()
+	for id: int in state.living_ids():
+		var target := get_player(id)
+		if target == null:
+			continue
+		var feet := target.global_position
+		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
+		var near := Geometry3D.get_closest_points_between_segments(from, to, feet + Vector3.UP * 0.4, feet + Vector3.UP * top)
+		if near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
+			nearest = from.distance_to(near[0])
+			strike = _strike.bind(id, ARROW_HIT, direction, arrow.by, ARROW_HIT.knockout_chance)
+	for found in _pigs():
+		var near := Geometry3D.get_closest_point_to_segment(found.at, from, to)
+		if found.holder == 0 and found.pig.health > 0 and near.distance_to(found.at) < ARROW_REACH and from.distance_to(near) < nearest:
+			nearest = from.distance_to(near)
+			strike = _strike_pig.bind(found, ARROW_HIT, direction, ARROW_HIT.knockout_chance)
+	if strike.is_null():
+		return false
+	strike.call()
+	_remove_arrow.rpc(arrow.name)
+	return true
+
+
+func hit_prop_with_arrow(collider: Node) -> void:
+	while collider and collider.get_parent() != prop_holder:
+		collider = collider.get_parent()
+	if collider and state.damage_prop(str(collider.name).to_int(), ARROW_PROP_DAMAGE):
+		_dirty = true
+
+
 ## Checks the stretch something thrown just flew for players and pigs in the way.
 func _hit_with_thrown(uid: int, hat: RigidBody3D) -> void:
 	var by: int = _thrown[uid][0]
@@ -611,6 +655,19 @@ func _show_blast(at: Vector3) -> void:
 	blast.reach = BLAST_REACH
 	blast.deadly = BLAST_REACH * (1.0 - float(state.rules.max_health) / BLAST_DAMAGE)
 	add_child(blast)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_arrow(number: int, from: Transform3D, by: int) -> void:
+	var arrow := Arrow.create(self, from, by)
+	arrow.name = "Arrow%d" % number
+	add_child(arrow)
+
+
+@rpc("authority", "call_local", "reliable")
+func _remove_arrow(arrow: String) -> void:
+	if has_node(arrow):
+		get_node(arrow).queue_free()
 
 
 ## For whoever brought it to the finish, or won the match: theirs to open in the menu.
