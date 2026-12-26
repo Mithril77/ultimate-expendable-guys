@@ -60,15 +60,14 @@ gqq.......
 qq........
 """)
 FLUSHED = (196, """
-ccc.....cc
-ccccccbbbb
+cccccccccc
+ccccbbbbbb
 cccbbdddbb
 ccbbdddddb
-..cbbdddbc
+..cbbdddb.
 qq..cbbbc.
 MMM..cc...
-gqq.......
-qq........
+gq........
 """)
 DARK_FEMME = (202, """
 ......tt..
@@ -186,7 +185,7 @@ def painter(face, palette, alpha):
         if "all" in palette:  # From the hairline to the jaw, and back to the ears.
             side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
             result[(z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade("all")
-        for i in np.where((n[:, 1] > .25) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
+        for i in np.where((n[:, 1] > .25) & (p[:, 1] > .015) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
             if (key := rows[down[i]][across[i]]) != ".":
                 result[i] = shade(key)
         for level, back, front, *key in flicks[0] if flicks else ():  # Eyeliner and lashes that go on round the side of the face, where a map would smear.
