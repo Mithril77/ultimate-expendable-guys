@@ -1,0 +1,158 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/ui/menu_stage.gd" id="stage"]
+[ext_resource type="Script" path="res://core/player/model/character_model.gd" id="model"]
+[ext_resource type="PackedScene" path="res://core/player/model/character.glb" id="character"]
+[ext_resource type="PackedScene" path="res://content/items/bat/bat.tscn" id="bat"]
+[ext_resource type="PackedScene" path="res://content/props/stone_floor/stone_floor.tscn" id="paving"]
+[ext_resource type="PackedScene" path="res://content/props/box/box.tscn" id="box"]
+[ext_resource type="PackedScene" path="res://content/props/rubble/rubble.tscn" id="rubble"]
+[ext_resource type="PackedScene" path="res://content/props/stone_door/stone_door.tscn" id="stone_door"]
+[ext_resource type="PackedScene" path="res://content/props/stone_half_wall/stone_half_wall.tscn" id="stone_half_wall"]
+[ext_resource type="PackedScene" path="res://content/props/stone_wall/stone_wall.tscn" id="stone_wall"]
+[ext_resource type="PackedScene" path="res://content/props/wall/wall.tscn" id="wall"]
+
+[sub_resource type="ProceduralSkyMaterial" id="dusk"]
+sky_top_color = Color(0.09, 0.1, 0.17, 1)
+sky_horizon_color = Color(0.55, 0.32, 0.24, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.09, 0.08, 0.1, 1)
+ground_horizon_color = Color(0.55, 0.32, 0.24, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("dusk")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.56, 0.8, 1)
+ambient_light_energy = 0.55
+
+[node name="MenuStage" type="SubViewportContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+stretch = true
+script = ExtResource("stage")
+
+[node name="View" type="SubViewport" parent="."]
+own_world_3d = true
+handle_input_locally = false
+msaa_3d = 2
+
+[node name="Environment" type="WorldEnvironment" parent="View"]
+environment = SubResource("env")
+
+[node name="Moon" type="DirectionalLight3D" parent="View"]
+rotation_degrees = Vector3(-40, 150, 0)
+light_color = Color(0.72, 0.78, 1, 1)
+light_energy = 0.45
+shadow_enabled = true
+directional_shadow_max_distance = 25.0
+
+[node name="Torch" type="OmniLight3D" parent="View"]
+position = Vector3(-2.2, 2.6, -2.2)
+light_color = Color(1, 0.78, 0.55, 1)
+light_energy = 2.4
+shadow_enabled = true
+omni_range = 11.0
+
+[node name="DoorGlow" type="OmniLight3D" parent="View"]
+position = Vector3(0.6, 1.4, 5.8)
+light_color = Color(1, 0.5, 0.22, 1)
+light_energy = 2.5
+omni_range = 6.0
+
+[node name="Camera" type="Camera3D" parent="View"]
+position = Vector3(1.35, 1.35, -4.6)
+rotation_degrees = Vector3(-2, 180, 0)
+fov = 35.0
+
+[node name="Character" type="Node3D" parent="View"]
+script = ExtResource("model")
+
+[node name="Model" parent="View/Character" instance=ExtResource("character")]
+
+[node name="Set" type="Node3D" parent="View"]
+
+[node name="WallLeft" parent="View/Set" instance=ExtResource("stone_wall")]
+position = Vector3(4.6, 0, 6.4)
+
+[node name="Door" parent="View/Set" instance=ExtResource("stone_door")]
+position = Vector3(0.6, 0, 6.4)
+
+[node name="WallRight" parent="View/Set" instance=ExtResource("stone_half_wall")]
+position = Vector3(-3.4, 0, 6.4)
+
+[node name="WallFar" parent="View/Set" instance=ExtResource("wall")]
+position = Vector3(-7.4, 0, 6.4)
+
+[node name="WallFarLeft" parent="View/Set" instance=ExtResource("wall")]
+position = Vector3(8.6, 0, 6.4)
+
+[node name="Box" parent="View/Set" instance=ExtResource("box")]
+position = Vector3(-1.75, 0, 1.6)
+rotation_degrees = Vector3(0, 20, 0)
+
+[node name="BoxBehind" parent="View/Set" instance=ExtResource("box")]
+position = Vector3(-2.9, 0, 2.3)
+rotation_degrees = Vector3(0, -8, 0)
+
+[node name="BoxOnTop" parent="View/Set" instance=ExtResource("box")]
+position = Vector3(-2.4, 1, 2.0)
+rotation_degrees = Vector3(0, 35, 0)
+
+[node name="Rubble" parent="View/Set" instance=ExtResource("rubble")]
+position = Vector3(1.9, 0, 2.0)
+rotation_degrees = Vector3(0, 60, 0)
+
+[node name="Paving1" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-8, -0.1, -2)
+
+[node name="Paving2" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-8, -0.1, 2)
+
+[node name="Paving3" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-8, -0.1, 6)
+
+[node name="Paving4" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-4, -0.1, -2)
+
+[node name="Paving5" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-4, -0.1, 2)
+
+[node name="Paving6" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(-4, -0.1, 6)
+
+[node name="Paving7" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(0, -0.1, -2)
+
+[node name="Paving8" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(0, -0.1, 2)
+
+[node name="Paving9" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(0, -0.1, 6)
+
+[node name="Paving10" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(4, -0.1, -2)
+
+[node name="Paving11" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(4, -0.1, 2)
+
+[node name="Paving12" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(4, -0.1, 6)
+
+[node name="Paving13" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(8, -0.1, -2)
+
+[node name="Paving14" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(8, -0.1, 2)
+
+[node name="Paving15" parent="View/Set" instance=ExtResource("paving")]
+position = Vector3(8, -0.1, 6)
+
+[node name="Bat" parent="View/Set" instance=ExtResource("bat")]
+position = Vector3(-1.45, 0.02, 0.72)
+rotation_degrees = Vector3(17, 20, 0)

@@ -44,6 +44,8 @@ func attach(skeleton: Skeleton3D) -> Node3D:
 	var model: Node3D = scene.instantiate()
 	paint(model)
 	model.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * model.transform
+	for part: Dangle in model.find_children("*", "Dangle"):
+		part.worn = true
 	holder.add_child(model)
 	return holder
 

@@ -5,9 +5,10 @@ extends CanvasLayer
 @export var slot_style: StyleBox
 @export var active_slot_style: StyleBox
 
+@onready var _stage: Control = $Stage
 @onready var _menu: Control = $Menu
 @onready var _name: LineEdit = $Menu/Box/Name
-@onready var _address: LineEdit = $Menu/Box/Address
+@onready var _address: LineEdit = $Menu/Box/JoinRow/Address
 @onready var _status: Label = $Menu/Box/Status
 @onready var _modes: Control = $Modes
 @onready var _wardrobe: Control = $Wardrobe
@@ -28,13 +29,15 @@ func _ready() -> void:
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(func() -> void: _dressing = false)
 	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
-	$Menu/Box/Join.pressed.connect(_join)
+	$Menu/Box/JoinRow/Join.pressed.connect(_join)
+	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
 	_start.pressed.connect(game.request_start)
 	for id: StringName in Registry.modes:
 		var button := Button.new()
+		button.custom_minimum_size.y = 48
 		button.text = Registry.modes[id].display_name
 		button.pressed.connect(_host.bind(id))
-		$Modes/Box.add_child(button)
+		$Modes/Panel/Box/List.add_child(button)
 	game.changed.connect(_refresh_slots)
 	$PropTray.setup(game)
 	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
@@ -122,6 +125,7 @@ func _process(_delta: float) -> void:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	_stage.visible = not online
 	_menu.visible = not online and not _choosing_mode and not _dressing
 	_wardrobe.visible = not online and _dressing
 	_modes.visible = not online and _choosing_mode

@@ -4,6 +4,9 @@
 [ext_resource type="PackedScene" path="res://core/ui/wardrobe.tscn" id="wardrobe"]
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
+[ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
+[ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -33,6 +36,8 @@ border_color = Color(0.87, 0.82, 0.72, 1)
 script = ExtResource("ui")
 slot_style = SubResource("slot")
 active_slot_style = SubResource("slot_active")
+
+[node name="Stage" parent="." instance=ExtResource("stage")]
 
 [node name="PropTray" parent="." instance=ExtResource("tray")]
 visible = false
@@ -189,73 +194,109 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -100.0
-offset_top = -80.0
-offset_right = 100.0
-offset_bottom = -32.0
+offset_left = -120.0
+offset_top = -84.0
+offset_right = 120.0
+offset_bottom = -36.0
+texture_filter = 1
+theme = ExtResource("theme")
 text = "Start match"
 
-[node name="Menu" type="CenterContainer" parent="."]
+[node name="Menu" type="Control" parent="."]
+texture_filter = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("theme")
 
 [node name="Box" type="VBoxContainer" parent="Menu"]
-custom_minimum_size = Vector2(320, 0)
-theme_override_constants/separation = 10
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 72.0
+offset_top = 40.0
+offset_right = 472.0
+offset_bottom = -40.0
+theme_override_constants/separation = 12
+alignment = 1
 
-[node name="Title" type="Label" parent="Menu/Box"]
-theme_override_constants/outline_size = 10
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 36
-text = "ULTIMATE EXPENDABLE GUYS"
-horizontal_alignment = 1
+[node name="Logo" type="TextureRect" parent="Menu/Box"]
+texture = ExtResource("logo")
+stretch_mode = 2
+
+[node name="Gap" type="Control" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 8)
 
 [node name="Name" type="LineEdit" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 48)
 placeholder_text = "Your name"
 max_length = 20
 
 [node name="Character" type="Button" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 48)
 text = "Character"
 
 [node name="Host" type="Button" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 48)
 text = "Host game"
 
-[node name="Address" type="LineEdit" parent="Menu/Box"]
+[node name="JoinRow" type="HBoxContainer" parent="Menu/Box"]
+theme_override_constants/separation = 12
+
+[node name="Address" type="LineEdit" parent="Menu/Box/JoinRow"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
 text = "127.0.0.1"
 placeholder_text = "Host address"
 
-[node name="Join" type="Button" parent="Menu/Box"]
+[node name="Join" type="Button" parent="Menu/Box/JoinRow"]
+custom_minimum_size = Vector2(0, 48)
 text = "Join game"
 
 [node name="Status" type="Label" parent="Menu/Box"]
-horizontal_alignment = 1
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
 
-[node name="Modes" type="CenterContainer" parent="."]
+[node name="Modes" type="Control" parent="."]
 visible = false
+texture_filter = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("theme")
 
-[node name="Box" type="VBoxContainer" parent="Modes"]
-custom_minimum_size = Vector2(320, 0)
-theme_override_constants/separation = 10
+[node name="Panel" type="PanelContainer" parent="Modes"]
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = 72.0
+offset_right = 512.0
+grow_vertical = 2
 
-[node name="Title" type="Label" parent="Modes/Box"]
-theme_override_constants/outline_size = 8
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 28
+[node name="Box" type="VBoxContainer" parent="Modes/Panel"]
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Modes/Panel/Box"]
+theme_type_variation = &"TitleLabel"
 text = "Game settings"
 horizontal_alignment = 1
 
-[node name="Hint" type="Label" parent="Modes/Box"]
-theme_override_constants/outline_size = 8
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-text = "Esc to go back"
-horizontal_alignment = 1
+[node name="List" type="VBoxContainer" parent="Modes/Panel/Box"]
+theme_override_constants/separation = 12
 
-[node name="Wardrobe" parent="." instance=ExtResource("wardrobe")]
+[node name="Gap" type="Control" parent="Modes/Panel/Box"]
+custom_minimum_size = Vector2(0, 12)
+
+[node name="Back" type="Button" parent="Modes/Panel/Box"]
+custom_minimum_size = Vector2(0, 48)
+text = "Back"
+
+[node name="Wardrobe" parent="." node_paths=PackedStringArray("stage") instance=ExtResource("wardrobe")]
 visible = false
+texture_filter = 1
+theme = ExtResource("theme")
+stage = NodePath("../Stage")
 
 [node name="Board" type="CenterContainer" parent="."]
 visible = false

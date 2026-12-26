@@ -1,0 +1,176 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="Texture2D" path="res://core/ui/theme/button.png" id="button"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_hover.png" id="button_hover"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_pressed.png" id="button_pressed"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_disabled.png" id="button_disabled"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_small.png" id="button_small"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_hover_small.png" id="button_hover_small"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/button_pressed_small.png" id="button_pressed_small"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/field.png" id="field"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/panel.png" id="panel"]
+[ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="text"]
+[ext_resource type="FontFile" path="res://core/ui/theme/fonts/pirata_one.ttf" id="title"]
+
+; Texture margins are whole painted pixels: 3 screen pixels each, see tools/build_ui.py.
+[sub_resource type="StyleBoxTexture" id="button"]
+content_margin_left = 30.0
+content_margin_top = 6.0
+content_margin_right = 30.0
+content_margin_bottom = 9.0
+texture = ExtResource("button")
+texture_margin_left = 24.0
+texture_margin_top = 9.0
+texture_margin_right = 24.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_hover"]
+content_margin_left = 30.0
+content_margin_top = 6.0
+content_margin_right = 30.0
+content_margin_bottom = 9.0
+texture = ExtResource("button_hover")
+texture_margin_left = 24.0
+texture_margin_top = 9.0
+texture_margin_right = 24.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_pressed"]
+content_margin_left = 30.0
+content_margin_top = 9.0
+content_margin_right = 30.0
+content_margin_bottom = 6.0
+texture = ExtResource("button_pressed")
+texture_margin_left = 24.0
+texture_margin_top = 9.0
+texture_margin_right = 24.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_disabled"]
+content_margin_left = 30.0
+content_margin_top = 6.0
+content_margin_right = 30.0
+content_margin_bottom = 9.0
+texture = ExtResource("button_disabled")
+texture_margin_left = 24.0
+texture_margin_top = 9.0
+texture_margin_right = 24.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_small"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 9.0
+texture = ExtResource("button_small")
+texture_margin_left = 6.0
+texture_margin_top = 9.0
+texture_margin_right = 6.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_hover_small"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 9.0
+texture = ExtResource("button_hover_small")
+texture_margin_left = 6.0
+texture_margin_top = 9.0
+texture_margin_right = 6.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="button_pressed_small"]
+content_margin_left = 6.0
+content_margin_top = 9.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+texture = ExtResource("button_pressed_small")
+texture_margin_left = 6.0
+texture_margin_top = 9.0
+texture_margin_right = 6.0
+texture_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="field"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 6.0
+texture = ExtResource("field")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="panel"]
+content_margin_left = 42.0
+content_margin_top = 36.0
+content_margin_right = 42.0
+content_margin_bottom = 36.0
+texture = ExtResource("panel")
+texture_margin_left = 36.0
+texture_margin_top = 36.0
+texture_margin_right = 36.0
+texture_margin_bottom = 36.0
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.87, 0.82, 0.72, 1)
+
+[sub_resource type="StyleBoxEmpty" id="tab_page"]
+content_margin_top = 28.0
+
+[resource]
+default_font = ExtResource("text")
+default_font_size = 30
+Button/styles/normal = SubResource("button")
+Button/styles/hover = SubResource("button_hover")
+Button/styles/pressed = SubResource("button_pressed")
+Button/styles/hover_pressed = SubResource("button_pressed")
+Button/styles/disabled = SubResource("button_disabled")
+Button/styles/focus = SubResource("focus")
+Button/colors/font_color = Color(0.87, 0.82, 0.72, 1)
+Button/colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+Button/colors/font_focus_color = Color(1, 0.96, 0.86, 1)
+Button/colors/font_pressed_color = Color(0.73, 0.66, 0.53, 1)
+Button/colors/font_disabled_color = Color(0.52, 0.45, 0.35, 1)
+Button/colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
+Button/constants/outline_size = 6
+SmallButton/base_type = &"Button"
+SmallButton/styles/normal = SubResource("button_small")
+SmallButton/styles/hover = SubResource("button_hover_small")
+SmallButton/styles/pressed = SubResource("button_pressed_small")
+SmallButton/styles/hover_pressed = SubResource("button_pressed_small")
+SmallButton/styles/disabled = SubResource("button_small")
+SmallButton/styles/focus = SubResource("focus")
+SmallButton/colors/font_color = Color(0.87, 0.82, 0.72, 1)
+SmallButton/colors/font_hover_color = Color(1, 0.96, 0.86, 1)
+SmallButton/colors/font_focus_color = Color(1, 0.96, 0.86, 1)
+SmallButton/colors/font_pressed_color = Color(0.73, 0.66, 0.53, 1)
+SmallButton/colors/font_disabled_color = Color(0.52, 0.45, 0.35, 1)
+SmallButton/colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
+SmallButton/constants/outline_size = 6
+Label/colors/font_color = Color(0.87, 0.82, 0.72, 1)
+LineEdit/styles/normal = SubResource("field")
+LineEdit/styles/focus = SubResource("focus")
+LineEdit/colors/font_color = Color(0.15, 0.11, 0.1, 1)
+LineEdit/colors/font_placeholder_color = Color(0.4, 0.345, 0.26, 1)
+LineEdit/colors/caret_color = Color(0.15, 0.11, 0.1, 1)
+LineEdit/colors/selection_color = Color(0.6, 0.47, 0.36, 0.6)
+PanelContainer/styles/panel = SubResource("panel")
+TabContainer/styles/panel = SubResource("tab_page")
+TabContainer/styles/tab_selected = SubResource("button_hover")
+TabContainer/styles/tab_unselected = SubResource("button_pressed")
+TabContainer/styles/tab_hovered = SubResource("button")
+TabContainer/styles/tab_focus = SubResource("focus")
+TabContainer/colors/font_selected_color = Color(1, 0.96, 0.86, 1)
+TabContainer/colors/font_unselected_color = Color(0.73, 0.66, 0.53, 1)
+TabContainer/colors/font_hovered_color = Color(0.87, 0.82, 0.72, 1)
+TitleLabel/base_type = &"Label"
+TitleLabel/fonts/font = ExtResource("title")
+TitleLabel/font_sizes/font_size = 48
+TitleLabel/colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
+TitleLabel/constants/outline_size = 12
