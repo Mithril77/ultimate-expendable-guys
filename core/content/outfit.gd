@@ -4,19 +4,19 @@ extends RefCounted
 ## dictionary so it can travel over the network.
 
 const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"hair", &"beard", &"eyes"]
-const DEFAULT := {hat = &"bucket", upper = &"linen_shirt", lower = &"linen_pants", hair = &"buzz_cut", beard = &"", eyes = &"eyes"}
+const DEFAULT := {hat = &"", upper = &"", lower = &"", hair = &"buzz_cut", beard = &"", eyes = &"eyes"}
 ## Slots that can't be left empty, and what goes there instead.
 const FALLBACK := {hair = &"bald", eyes = &"eyes"}
 const FILE := "user://outfit.cfg"
 
 
-## Everything that fits in a slot, starting with nothing if that is allowed. Only the first colour of each.
+## Everything owned that fits in a slot, starting with nothing if that is allowed. Only the first colour of each.
 static func options(slot: StringName) -> Array[StringName]:
 	var found: Array[StringName] = []
 	if not FALLBACK.has(slot):
 		found.append(&"")
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.slot == slot and def.id == def.base:
+		if def.slot == slot and def.id == def.base and Collection.owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -40,13 +40,18 @@ static func cleaned(outfit: Dictionary) -> Dictionary:
 	return result
 
 
+## Only what is owned.
 static func load_saved() -> Dictionary:
 	var file := ConfigFile.new()
 	file.load(FILE)
 	var outfit := {}
 	for slot in SLOTS:
 		outfit[slot] = file.get_value("outfit", slot, DEFAULT[slot])
-	return cleaned(outfit)
+	outfit = cleaned(outfit)
+	for slot in SLOTS:
+		if outfit[slot] != &"" and not Collection.owns(Registry.cosmetics[outfit[slot]].base):
+			outfit[slot] = FALLBACK.get(slot, &"")
+	return outfit
 
 
 static func save(outfit: Dictionary) -> void:
