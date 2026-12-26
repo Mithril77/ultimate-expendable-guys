@@ -327,14 +327,15 @@ for high, low in (("arm2", "arm3"), ("arm3", "arm4"), ("arm4", "arm5"), ("arm5",
         face(f"{high}{a} {low}{a} {low}{b} {high}{b}")
 
 
-def digit(name, side, widths, depths, *path):
-    """A finger: blocks along a path that starts inside the palm. side runs across it."""
+def digit(name, bones, side, widths, depths, *path):
+    """A finger: blocks along a path that starts inside the palm. side runs across it.
+    bones has the bone that each point of the path follows."""
     side = Vector(side).normalized()
     path = [Vector(p) for p in path]
     for i, at in enumerate(path):
         along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
         out = side.cross(along).normalized()
-        ring(f"{name}{i}_", HAND, *[at + side * (a * widths[i]) + out * (b * depths[i]) for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+        ring(f"{name}{i}_", {bones[i]: 1}, *[at + side * (a * widths[i]) + out * (b * depths[i]) for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
     for i in range(len(path) - 1):
         for k in range(4):
             face(f"{name}{i}_{k} {name}{i + 1}_{k} {name}{i + 1}_{(k + 1) % 4} {name}{i}_{(k + 1) % 4}")
@@ -343,9 +344,9 @@ def digit(name, side, widths, depths, *path):
 
 
 for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762, .726), ("ring", .0710, .765, .737), ("little", .0465, .774, .752)):
-    digit(name, (0, 1, 0), (.0122, .0118, .0095), (.0165, .0150, .0110),
+    digit(name, ("hand", "fingers", "tips"), (0, 1, 0), (.0122, .0118, .0095), (.0165, .0150, .0110),
           (.471, y, .832), (.463, y - .002, bend), (.434, y - .005, tip))
-digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
+digit("thumb", ("hand", "hand", "thumb"), (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
 # Ears: tilted back, with a round top and a narrow lobe. The front edge lies against the head and
@@ -380,12 +381,16 @@ for side, s in (("r", 1), ("l", -1)):
             parent = f"{name}_{side}"
     BONES[f"clavicle_{side}"] = ("chest", flip @ Vector((.025, .030, 1.440)), flip @ Vector(SHOULDER))
     BONES[f"upper_arm_{side}"] = (f"clavicle_{side}", *BONES[f"upper_arm_{side}"][1:])
+    # Four fingers bend as one, at the knuckles and in the middle. Animations leave them alone; the game poses them.
+    for name, parent, head, tail in (("fingers", "hand", (.471, .083, .826), (.463, .083, .766)), ("tips", "fingers", (.463, .083, .766), (.434, .080, .732)),
+                                     ("thumb", "hand", (.408, .108, .858), (.404, .112, .792))):
+        BONES[f"{name}_{side}"] = (f"{parent}_{side}", flip @ Vector(head), flip @ Vector(tail))
     for name, (parent, below, joint) in {"shoulder": ("clavicle", "upper_arm", SHOULDER), "elbow": ("upper_arm", "forearm", ELBOW), "knee": ("thigh", "shin", KNEE)}.items():
         HALF_TURNS[f"{name}_{side}"] = f"{below}_{side}"
         BONES[f"{name}_{side}"] = (f"{parent}_{side}", flip @ Vector(joint), flip @ Vector(joint) + Vector((0, 0, .05)))
 
 
-LIMBS = {"clavicle", "shoulder", "upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
+LIMBS = {"clavicle", "shoulder", "upper_arm", "elbow", "forearm", "hand", "fingers", "tips", "thumb", "thigh", "knee", "shin", "foot"}
 
 
 def on_side(weight, side):

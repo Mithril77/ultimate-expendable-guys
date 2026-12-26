@@ -49,6 +49,10 @@ const SHOVE := {
 }
 const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE}
 
+## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
+const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
+const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
+
 ## Null when unarmed.
 var item: ItemDef:
 	set(value):
@@ -91,10 +95,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, bone, Basis(Vector3.UP, deg_to_rad(pose.turn) / 2.0) * skeleton.get_bone_global_pose(bone).basis)
 	_turn(skeleton, head, looking)
 
-	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0)
+	var shoving := item == null and _attack != null and _attack.move == &"shove"
+	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
+	if item == null:
+		_pose_fingers(skeleton, "_r", FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
 		var mirror := Vector3(-1, 1, 1)
-		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both)
+		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
+		_pose_fingers(skeleton, "_l", FLAT, pose.both)
 	if item:
 		# The fist closes round the item, so the item's direction decides the hand's.
 		var up: Vector3 = (facing * pose.item).normalized()
@@ -102,8 +110,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
 
 
-## Points one arm. `weight` is how far to go there from the playing animation.
-func _pose_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: Vector3, weight: float) -> void:
+## Points one arm. `weight` is how far to go there from the playing animation. `palm_out` turns
+## the fingers up and the palm forward.
+func _pose_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: Vector3, weight: float, palm_out: bool) -> void:
 	var arm := skeleton.find_bone("upper_arm" + side)
 	var fore := skeleton.find_bone("forearm" + side)
 	var hand := skeleton.find_bone("hand" + side)
@@ -112,6 +121,12 @@ func _pose_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: V
 	var arm_now := _aim(arm_rest, facing * arm_way)
 	var fore_now := _aim(arm_now * arm_rest.inverse() * fore_rest, facing * fore_way)
 	var goals: Dictionary[int, Basis] = {arm: arm_now, fore: fore_now, hand: fore_now * fore_rest.inverse() * skeleton.get_bone_global_rest(hand).basis}
+	if palm_out:
+		var hand_rest := skeleton.get_bone_global_rest(hand).basis
+		var fingers := hand_rest.y.normalized()
+		var palm := (Vector3.LEFT if side == "_r" else Vector3.RIGHT).slide(fingers).normalized()
+		var from_rest := Basis(fingers, palm, fingers.cross(palm)).inverse()
+		goals[hand] = facing * Basis(Vector3.UP, Vector3.FORWARD, Vector3.UP.cross(Vector3.FORWARD)) * from_rest * hand_rest
 	for bone in goals:
 		var from := skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion()
 		goals[bone] = Basis(from.slerp(goals[bone].get_rotation_quaternion(), weight))
@@ -124,6 +139,20 @@ func _pose_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: V
 		var rest := skeleton.get_bone_rest(below).basis.get_rotation_quaternion()
 		var turned := skeleton.get_bone_pose_rotation(below) * rest.inverse()
 		skeleton.set_bone_pose_rotation(bone, Quaternion.IDENTITY.slerp(turned, 0.5) * skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
+
+
+func _pose_fingers(skeleton: Skeleton3D, side: String, shape: Dictionary, weight: float) -> void:
+	var inward := Vector3.FORWARD if side == "_r" else Vector3.BACK # Turning about this closes the hand.
+	var turns: Dictionary[String, Basis] = {
+		fingers = Basis(inward, deg_to_rad(shape.fingers)),
+		tips = Basis(inward, deg_to_rad(shape.tips)),
+		thumb = Basis(inward, deg_to_rad(shape.thumb_out)) * Basis(Vector3.LEFT, deg_to_rad(shape.thumb)),
+	}
+	for part in turns:
+		var bone := skeleton.find_bone(part + side)
+		var rest := skeleton.get_bone_global_rest(bone).basis.orthonormalized()
+		var turn := (rest.inverse() * turns[part] * rest).get_rotation_quaternion()
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_rest(bone).basis.get_rotation_quaternion() * Quaternion.IDENTITY.slerp(turn, weight))
 
 
 func _pose_at(moves: Dictionary, share: float) -> Dictionary:
