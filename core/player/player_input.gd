@@ -34,6 +34,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clampf(pitch - event.relative.y * SENSITIVITY, -1.4, 1.4)
 	elif event.is_action_pressed(&"toggle_camera"):
 		player.camera_rig.toggle_mode()
+	elif event.is_action_pressed(&"fire") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.camera_rig.watch_next()
 
 
 func _gather() -> void:

@@ -21,6 +21,7 @@ var _bodies: Array[RigidBody3D] = []
 var _masks: Array[StandardMaterial3D] = []
 var _hovered := -1
 var _tween: Tween
+var _call_tween: Tween
 
 @onready var _picture: TextureRect = $Picture
 @onready var _view: SubViewport = $View
@@ -28,6 +29,7 @@ var _tween: Tween
 @onready var _items: Node3D = $View/Items
 @onready var _mask_view: SubViewport = $Mask
 @onready var _name: Label = $Name
+@onready var _call: Label = $Call
 
 
 func _ready() -> void:
@@ -186,6 +188,22 @@ func _process(_delta: float) -> void:
 	var me := game.local_player_data()
 	var free: bool = game.state.can_pick() and not me.is_empty() and me.prop == &"" and not me.placed
 	_hover(_prop_at(get_local_mouse_position()) if free else -1)
+	_call_out("Rolling Props..." if not game.state.can_pick() else "Pick a Prop!" if free else "")
+
+
+## The big text above the tray. It pops when picking opens.
+func _call_out(text: String) -> void:
+	if text == _call.text:
+		return
+	var ready := game.state.can_pick()
+	_call.text = text
+	_call.modulate = Color(1.0, 0.85, 0.35) if ready else Color.WHITE
+	_call.pivot_offset = _call.size / 2.0
+	if _call_tween:
+		_call_tween.kill()
+	_call.scale = Vector2.ONE * (1.8 if ready else 1.0)
+	_call_tween = create_tween()
+	_call_tween.tween_property(_call, ^"scale", Vector2.ONE, POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _gui_input(event: InputEvent) -> void:
