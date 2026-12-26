@@ -59,14 +59,16 @@ HEAD_SIZE, HEAD_BASE = 1.16, Vector((0, -.01, 1.575))
 ELBOW_CORNER, KNEE_CORNER = {"elbow": 1}, {"knee": 1}
 KNEECAP = {"knee": .4, "thigh": .35, "shin": .25}  # It sticks out, so its corner is blunted.
 KNEE_CREASE = {"thigh": .5, "shin": .5}  # The back of the knee, which tucks in as it folds.
-SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
+# Shoulders add a collarbone, which carries the whole shoulder up and forward with the arm.
+COLLAR, SHOULDER_TOP, DELTOID = {"clavicle": .5, "chest": .5}, {"clavicle": .5, "shoulder": .5}, {"shoulder": .5, "upper_arm": .5}
+NECK = {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
 ring("neck", HEAD, (0, .048, 1.566), (.032, .042, 1.567), (.047, .022, 1.572), (.0525, -.008, 1.584), (.0505, -.036, 1.590), (.036, -.058, 1.591), (0, -.063, 1.591))
 ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.066, .030, 1.497), (.067, .003, 1.523), (.065, -.043, 1.529), (.042, -.076, 1.518), (0, -.082, 1.511))
-ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474))
-ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
-ring("blade", CHEST, (.105, -.122, 1.460), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
+ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474, COLLAR))
+ring("trap", COLLAR, (.178, -.015, 1.495), (.160, -.072, 1.488))
+ring("blade", CHEST, (.105, -.122, 1.460, {"chest": .7, "clavicle": .3}), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
 add("sternum", (0, .130, 1.398), CHEST)
 ring("pec", CHEST, (0, .157, 1.339), (.133, .134, 1.330), (.174, .094, 1.317))
@@ -116,13 +118,17 @@ def arm(prefix, weight, *positions):
             add(prefix + letter, position[:3], position[3] if len(position) > 3 else weight)
 
 
-add("arm0q", (.234, .037, 1.453), {"chest": .6, "upper_arm": .4})
-add("arm0r", (.254, -.018, 1.476), {"chest": .6, "upper_arm": .4})
-add("arm0s", (.243, -.073, 1.474), {"chest": .6, "upper_arm": .4})
-add("arm0t", (.206, -.098, 1.468), {"chest": .8, "upper_arm": .2})
-add("arm1p", (.195, .073, 1.396), {"chest": .75, "upper_arm": .25})  # The point where chest and shoulder meet.
-arm("arm1", UPPER, None, (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388, {"chest": .75, "upper_arm": .25}))
-arm("arm2", UPPER, (.200, .056, 1.339, SOCKET), (.268, .035, 1.317), (.309, -.020, 1.329), (.291, -.073, 1.341), (.216, -.090, 1.337, SOCKET), (.196, -.012, 1.298, SOCKET))
+# How far each point follows which bone was found by trying: with the arm raised, no face in the
+# armpit may fold inside out.
+add("arm0q", (.234, .037, 1.453), SHOULDER_TOP)
+add("arm0r", (.254, -.018, 1.476), SHOULDER_TOP)
+add("arm0s", (.243, -.073, 1.474), SHOULDER_TOP)
+add("arm0t", (.206, -.098, 1.468), {"clavicle": .5, "chest": .25, "upper_arm": .25})
+add("arm1p", (.195, .073, 1.396), {"clavicle": .5, "chest": .25, "shoulder": .25})  # The point where chest and shoulder meet.
+arm("arm1", DELTOID, None, (.269, .038, 1.401, {"shoulder": .75, "upper_arm": .25}), (.299, -.020, 1.411),
+    (.284, -.077, 1.410, {"shoulder": .75, "clavicle": .25}), (.206, -.105, 1.388, {"shoulder": .75, "chest": .25}))
+arm("arm2", {"upper_arm": .75, "clavicle": .25}, (.200, .056, 1.339, {"clavicle": .4, "shoulder": .2, "upper_arm": .4}), (.268, .035, 1.317, {"upper_arm": .75, "shoulder": .25}), (.309, -.020, 1.329, UPPER),
+    (.291, -.073, 1.341), (.216, -.090, 1.337, {"chest": .5, "shoulder": .25, "upper_arm": .25}), (.196, -.012, 1.298, {"upper_arm": .5, "chest": .25, "clavicle": .25}))
 arm("arm3", UPPER, (.252, .044, 1.233), (.300, .028, 1.252), (.338, -.020, 1.272), (.324, -.077, 1.270), (.270, -.098, 1.262), (.227, -.034, 1.214))
 arm("arm4", ELBOW_CORNER, (.299, .021, 1.143), (.333, .016, 1.153), (.359, -.020, 1.188), (.351, -.073, 1.175), (.305, -.083, 1.158), (.270, -.030, 1.150))
 arm("arm5", FORE, (.315, .049, 1.074), (.358, .037, 1.098), (.415, -.004, 1.113), (.401, -.062, 1.098), (.336, -.074, 1.086), (.292, -.006, 1.062))
@@ -364,7 +370,9 @@ for side, s in (("r", 1), ("l", -1)):
         for name, head, tail in zip(names, joints, joints[1:]):
             BONES[f"{name}_{side}"] = (parent, flip @ Vector(head), flip @ Vector(tail))
             parent = f"{name}_{side}"
-    for name, (parent, below, joint) in {"elbow": ("upper_arm", "forearm", ELBOW), "knee": ("thigh", "shin", KNEE)}.items():
+    BONES[f"clavicle_{side}"] = ("chest", flip @ Vector((.025, .030, 1.440)), flip @ Vector(SHOULDER))
+    BONES[f"upper_arm_{side}"] = (f"clavicle_{side}", *BONES[f"upper_arm_{side}"][1:])
+    for name, (parent, below, joint) in {"shoulder": ("clavicle", "upper_arm", SHOULDER), "elbow": ("upper_arm", "forearm", ELBOW), "knee": ("thigh", "shin", KNEE)}.items():
         HALF_TURNS[f"{name}_{side}"] = f"{below}_{side}"
         BONES[f"{name}_{side}"] = (f"{parent}_{side}", flip @ Vector(joint), flip @ Vector(joint) + Vector((0, 0, .05)))
 
@@ -379,15 +387,16 @@ def build():
     scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    for name, (parent, head, tail) in BONES.items():
+    for name, (_, head, tail) in BONES.items():
         bone = data.edit_bones.new(name)
         bone.head, bone.tail = head, tail
-        bone.parent = data.edit_bones[parent] if parent else None
+    for name, (parent, _, _) in BONES.items():
+        data.edit_bones[name].parent = data.edit_bones[parent] if parent else None
     bpy.ops.object.mode_set(mode="OBJECT")
 
     # Mirror, sharing the vertices on the centre line.
     corners, mirrored = list(verts), []
-    limbs = {"upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
+    limbs = {"clavicle", "shoulder", "upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
     named = lambda w, side: {(n + side if n in limbs else n): v for n, v in w.items()}
     groups = [named(w, "_r") for w in weights]
     for i, p in enumerate(verts):
@@ -703,6 +712,19 @@ def lowest_foot(rig):
     return min(points)
 
 
+def lift_collarbones(pose):
+    """A raised arm takes the collarbone with it, after the first 30 degrees. The arm still points
+    where the pose says."""
+    for side, s in (("r", 1), ("l", -1)):
+        _, head, tail = BONES["upper_arm_" + side]
+        arm = pose.get("upper_arm_" + side, Quaternion())
+        way = arm @ (tail - head).normalized()
+        raised = math.degrees(way.angle(Vector((0, 0, -1))))
+        collar = turn((0, 0, 1), s * 12 * way.y) @ turn((0, 1, 0), -s * 27 * ease(raised, 30, 170))
+        pose["clavicle_" + side] = collar
+        pose["upper_arm_" + side] = collar.inverted() @ arm
+
+
 def animate(rig):
     rig.animation_data_create()
     for name, (pose_at, length) in CLIPS.items():
@@ -711,6 +733,7 @@ def animate(rig):
         hips = rig.pose.bones["hips"]
         for frame in range(0, length + 1, 2 if length < 60 else 6):
             pose, lift = pose_at(frame / length)
+            lift_collarbones(pose)
             for helper, bone in HALF_TURNS.items():
                 pose[helper] = Quaternion().slerp(pose.get(bone, Quaternion()), .5)
             for bone in rig.pose.bones:

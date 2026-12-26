@@ -39,13 +39,20 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	var simulator := PhysicalBoneSimulator3D.new()
 	skeleton.add_child(simulator)
 	for bone in skeleton.get_bone_count():
-		if skeleton.get_bone_name(bone).left(-2) not in HalfTurns.HELPERS:
+		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:
 			simulator.add_child(_make_part(skeleton, bone))
 	skeleton.add_child(HalfTurns.new())
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))
 	twist.apply(skeleton)
+	# Collarbones have no body of their own, so they go back to rest while the arms keep pointing the same way.
+	for side: String in ["_l", "_r"]:
+		var arm := skeleton.find_bone("upper_arm" + side)
+		var collarbone := skeleton.find_bone("clavicle" + side)
+		var turn := skeleton.get_bone_pose_rotation(collarbone) * skeleton.get_bone_pose_rotation(arm)
+		skeleton.reset_bone_pose(collarbone)
+		skeleton.set_bone_pose_rotation(arm, skeleton.get_bone_pose_rotation(collarbone).inverse() * turn)
 	simulator.physical_bones_start_simulation()
 	for part: PhysicalBone3D in simulator.get_children():
 		var height := (part.global_position - global_position).dot(Vector3.UP)
