@@ -159,6 +159,13 @@ for m, low in (("wood", 150), ("stone", 210), ("metal", 170)):
     def _(i, m=m, low=low):
         return Mix(0.6).put(thump(0.3, 60, 90, 18), 0, 0.7).put(knock(m, near(low * 0.8), 0.4), 0.003, 1, 0.1).put(knock(m, near(low), 0.3), 0.05, 0.5).put(cloth(0.18), 0.03, 0.15).done(0.4)
 
+# Testing Blocks are too thick to ring, so these replace the metal ones with a dull tap.
+@sound("step_metal", 0.13, 4)
+def _(i): return Mix(0.2).put(thump(0.1, near(85), 50, 50), 0, 0.8).put(burst(0.08, 250, 1400, 70), 0, 1).put(burst(0.07, 900, 2600, 60), 0.02, 0.3).done()
+
+@sound("land_metal", 0.35, 2)
+def _(i): return Mix(0.4).put(thump(0.25, 60, 80, 20)).put(burst(0.15, 200, 1400, 40), 0, 1.1).put(cloth(0.18), 0.03, 0.15).done()
+
 @sound("jump", 0.32, 2)
 def _(i): return Mix(0.35).put(whoosh(0.24, 350, 2600, 0.3), 0, 1).put(cloth(0.12), 0, 0.3).put(thump(0.1, 80, 30, 45), 0, 0.5).done()
 
@@ -327,7 +334,7 @@ def _(i): return Mix(0.4).put(knock("wood", 340, 0.2), 0, 0.7).put(whoosh(0.25, 
 @sound("hover", 0.16)
 def _(i): return Mix(0.1).put(knock("wood", 620, 0.08, 0.5)).done()
 
-@sound("click", 0.42)
+@sound("click", 0.6)
 def _(i): return Mix(0.25).put(knock("wood", 300, 0.18)).put(knock("wood", 460, 0.12), 0.045, 0.5).put(thump(0.08, 100, 40, 50), 0, 0.5).done()
 
 @sound("type", 0.2, 3)
@@ -401,11 +408,11 @@ def _(i):
     gusts = lambda k, p: 1 + 0.45 * np.sin(2 * np.pi * n * k / 12 + p) + 0.25 * np.sin(2 * np.pi * n * (2 * k + 1) / 12 + 2 * p)
     return looped(12.0, lambda f: peak(f, 260, 0.9)) * gusts(1, 0) + 0.35 * looped(12.0, lambda f: peak(f, 750, 0.25)) * gusts(2, 1.5) ** 2
 
-@sound("torch_loop", 0.35)
+@sound("torch_loop", 0.05)
 def _(i):
-    x = looped(6.0, lambda f: peak(f, 170, 1.0) + 0.12 * peak(f, 1500, 1.2)) * (1 + 0.25 * looped(6.0, lambda f: (f < 12) * (f > 1)))
-    for _ in range(60):  # Crackles.
-        at, pop = rg.integers(len(x)), burst(0.03, 1500, 8000, rg.uniform(150, 400)) * rg.uniform(1, 9)
+    x = looped(12.0, lambda f: peak(f, 220, 0.9))
+    for _ in range(16):  # A few soft crackles.
+        at, pop = rg.integers(len(x)), burst(0.04, 500, 2200, rg.uniform(120, 250)) * rg.uniform(0.8, 2.5)
         x[(at + np.arange(len(pop))) % len(x)] += pop
     return x
 
