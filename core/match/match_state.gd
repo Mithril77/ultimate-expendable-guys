@@ -131,12 +131,18 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var taken := {}
 	for placed: Dictionary in props:
 		var placed_def: PropDef = Registry.props[placed.id]
+		if placed_def.is_wall:
+			taken[Grid.wall_edge(placed.cell, placed.rot)] = true
+			continue
 		for used in Grid.occupied_cells(placed_def.size, placed.cell, placed.rot):
 			taken[used] = true
 	for used in map.protected_cells():
 		taken[used] = true
+	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
+		return false
 	for wanted in Grid.occupied_cells(def.size, cell, rot):
-		if taken.has(wanted):
+		# Walls only take up a gridline, so they may stand beside anything.
+		if not def.is_wall and taken.has(wanted):
 			return false
 		for axis in 3:
 			if wanted[axis] < map.build_min[axis] or wanted[axis] >= map.build_max[axis]:

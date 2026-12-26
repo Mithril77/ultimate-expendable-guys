@@ -12,7 +12,7 @@ enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 # Metres and seconds. Jump height is lower, so a 2 m block has to be mantled.
 const SPEED := 7.0
 const GHOST_SPEED := 10.0
-const JUMP_SPEED := 10.5 ## 1.6 m high
+const JUMP_SPEED := 11.2 ## 1.8 m high
 const GRAVITY := 39.0
 const GROUND_ACCEL := 45.0
 const GROUND_DECEL := 51.0
@@ -36,6 +36,7 @@ const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet. Low, so a jump at
 const MANTLE_MAX_HEIGHT := 2.2
 const MANTLE_REACH := 0.95
 const MANTLE_INSET := 0.4
+const MANTLE_THIN_INSET := 0.1
 const MANTLE_MIN_FLATNESS := 0.53 ## Cosine of the steepest top, 58 degrees.
 const MANTLE_FACING := 0.6 ## How directly you must face the ledge, 1 is dead on.
 const MANTLE_TIME := 0.25
@@ -252,7 +253,15 @@ func _try_mantle(wish: Vector3, tick: int) -> bool:
 	var wall := _ray(shin, shin + forward * MANTLE_REACH)
 	if wall.is_empty() or absf(wall.normal.y) > 0.3 or forward.dot(-wall.normal) < MANTLE_FACING:
 		return false
-	var above: Vector3 = wall.position + forward * MANTLE_INSET
+	# The second, shallower try finds the top of a thin wall.
+	for inset: float in [MANTLE_INSET, MANTLE_THIN_INSET]:
+		if _try_ledge(wall.position + forward * inset, tick):
+			return true
+	return false
+
+
+func _try_ledge(above: Vector3, tick: int) -> bool:
+	var feet := global_position
 	above.y = feet.y + MANTLE_MAX_HEIGHT
 	var ledge := _ray(above, above + Vector3.DOWN * (MANTLE_MAX_HEIGHT - MANTLE_MIN_HEIGHT))
 	if ledge.is_empty() or ledge.normal.y < MANTLE_MIN_FLATNESS:
@@ -260,6 +269,9 @@ func _try_mantle(wish: Vector3, tick: int) -> bool:
 	# On a slope the round bottom of the body rests a little above the point it stands on.
 	var target: Vector3 = ledge.position + Vector3.UP * (0.02 + 0.4 * (1.0 / ledge.normal.y - 1.0))
 	var up := Vector3.UP * (target.y - feet.y)
+	# Don't grab a ledge this jump will clear by itself, such as a half block.
+	if velocity.y > 0.0 and velocity.y * (velocity.y / GRAVITY - NetworkTime.ticktime) / 2.0 > up.y + 0.1:
+		return false
 	if not _is_clear(feet, up) or not _is_clear(feet + up, target - feet - up):
 		return false
 	stance = Stance.MANTLE

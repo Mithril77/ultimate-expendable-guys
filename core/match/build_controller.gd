@@ -32,8 +32,9 @@ func _process(delta: float) -> void:
 		return
 	_cell = Grid.world_to_cell(player.camera_rig.reach_point(REACH))
 	var def: PropDef = Registry.props[data.prop]
-	_ghost.transform = Transform3D(Grid.rotation_basis(_rot), Grid.cell_to_world(_cell))
-	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, _rot, game.map) else Color(1, 0.2, 0.2, 0.5))
+	var rot := _placed_rot()
+	_ghost.transform = Transform3D(Grid.rotation_basis(rot), Grid.cell_to_world(_cell))
+	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,7 +43,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"rotate_prop"):
 		_rot = (_rot + 1) % 4
 	elif event.is_action_pressed(&"fire"):
-		game.request_place(_cell, _rot)
+		game.request_place(_cell, _placed_rot())
+
+
+## Walls start out facing the player, on the far side of the cell.
+func _placed_rot() -> int:
+	if not Registry.props[_ghost_id].is_wall:
+		return _rot
+	var player := game.get_player(multiplayer.get_unique_id())
+	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)), 4)
 
 
 func _set_ghost(prop_id: StringName) -> void:

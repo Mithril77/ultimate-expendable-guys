@@ -6,6 +6,8 @@ extends Resource
 @export var scene: PackedScene
 ## Footprint in grid cells before rotation.
 @export var size := Vector3i.ONE
+## Stands on the gridline at one side of its cell instead of filling the cell.
+@export var is_wall := false
 ## Relative chance of being dealt.
 @export var weight := 1.0
 
