@@ -8,7 +8,10 @@ from pathlib import Path
 
 import bpy
 import bmesh  # Only exists once bpy is loaded.
-from mathutils import Color, Matrix, Quaternion, Vector
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+
+from paint_character import unwrap
 
 OUT = Path(__file__).resolve().parent.parent / "core/player/model/character.glb"
 FPS = 60
@@ -18,7 +21,6 @@ FPS = 60
 # straightened front and side views. x is to the right, y forward, z up, in metres. The rest
 # pose is the sculpt's own stance: arms out and bent, feet apart.
 points, verts, weights, faces = {}, [], [], []
-SKIN, BOXERS = (.84, .62, .50), (.36, .21, .12)  # sRGB
 boxer_faces = set()
 
 
@@ -401,13 +403,23 @@ def build():
         for name, value in group.items():
             (body.vertex_groups.get(name) or body.vertex_groups.new(name=name)).add([i], value, "REPLACE")
     body.modifiers.new("Skeleton", "ARMATURE").object = rig
-    for name, color in (("Skin", SKIN), ("Boxers", BOXERS)):
+    sheet, uvs = unwrap(corners, [tuple(p.vertices) for p in mesh.polygons], [p.material_index == 1 for p in mesh.polygons])
+    layer = mesh.uv_layers.new()
+    for polygon in mesh.polygons:
+        for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):
+            layer.data[loop].uv = uv
+    image = bpy.data.images.new("texture", sheet.shape[1], sheet.shape[0])
+    image.pixels.foreach_set((np.dstack([sheet, np.full(sheet.shape[:2], 255)]) / 255).astype(np.float32).ravel())
+    image.pack()
+    for name in ("Skin", "Boxers"):
         material = bpy.data.materials.new(name)
         material.use_nodes = True
         material.use_backface_culling = True
-        shader = material.node_tree.nodes["Principled BSDF"]
-        shader.inputs["Base Color"].default_value = (*Color(color).from_srgb_to_scene_linear(), 1)
-        shader.inputs["Roughness"].default_value = 1
+        nodes = material.node_tree.nodes
+        texture = nodes.new("ShaderNodeTexImage")
+        texture.image, texture.interpolation = image, "Closest"
+        material.node_tree.links.new(texture.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+        nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
         mesh.materials.append(material)
     print("triangles:", sum(len(p.vertices) - 2 for p in mesh.polygons))
     return rig, body
