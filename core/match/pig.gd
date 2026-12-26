@@ -13,7 +13,7 @@ const LOOK_AHEAD := 0.75 ## From its middle.
 const DEEPEST_STEP := 1.0 ## It turns back at bigger drops than this.
 const UPRIGHT_RATE := 9.0
 const STILL_SPEED := 1.0
-const BOUNCE := 0.5 ## Share of its speed that it keeps when it hits something, unless it is awake.
+const BOUNCE := 0.6 ## Share of its speed that it keeps when it hits something, unless it is awake.
 const NUDGE_REACH := 0.75
 const NUDGE_SPEED := 4.0
 
