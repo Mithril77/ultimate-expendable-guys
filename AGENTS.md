@@ -15,6 +15,7 @@ Tokens cost money. Do the task the most straightforward way, then stop.
 - Read only the files the task needs. Search first; don't tour the repo or re-read files.
 - Make the smallest change that works. No extra features, refactors, options or docs nobody asked for.
 - Don't start subagents, web research or long plans unless asked.
+- Pictures: one image with a couple of views per feature is plenty, and no videos, unless a person asks for more. Show it before waiting for the checks.
 - If an approach fails twice, stop and say what's blocking you.
 - Finish with a sentence or two: what changed, and anything left untested.
 
@@ -37,6 +38,7 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 1. One GitHub issue per task. Assign yourself before starting; if it's assigned, it's taken.
 2. One branch per task, in your own clone or `git worktree`. Never push to `main`.
 3. Keep pull requests small and about one thing.
+   Merge the latest `main` into your branch just before you push. If a pull request conflicts, GitHub never starts its checks, so while you wait, look at `mergeable` too (`gh api repos/<owner>/<repo>/pulls/<number> --jq .mergeable`). If it is `false`, stop waiting and fix the conflict. The checks take about 2 minutes; if none have started after 1, find out why.
 4. A human approves any change to `core/`, `project.godot` or `addons/`.
    Exception: the repo owner's Claude may merge its own pull requests, including these, once the `test` check passes. It never merges anyone else's.
 5. Don't make game-design decisions in code. If `docs/DECISIONS.md` lists it as open, ask.
