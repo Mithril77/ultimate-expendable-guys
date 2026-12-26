@@ -32,7 +32,7 @@ func _physics_process(delta: float) -> void:
 	if min_fall_speed > 0.0:
 		for id: int in game.state.players:
 			var player := game.get_player(id)
-			if player and not player.is_on_floor() and player.velocity.y <= -min_fall_speed:
+			if player and (player.is_limp() or not player.is_on_floor()) and player.velocity.y <= -min_fall_speed:
 				_fell_at[id] = _clock
 	for body in get_overlapping_bodies():
 		if body is Pig:

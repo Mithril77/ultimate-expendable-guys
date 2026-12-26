@@ -19,6 +19,10 @@ const HAT_THROW_SPEED := 13.0
 const HAT_THROW_LIFT := 2.0
 ## Where a worn hat's middle is, above the eyes.
 const HAT_HEIGHT := 0.28
+const HEAVY_HIT := preload("res://core/player/heavy_hit.tres") ## Being hit by a chest, bomb, pig or body.
+const HEAVY_HIT_SPEED := 4.0
+const HEAVY_HIT_REACH := 0.8
+const OWN_THROW_GRACE := 0.5 ## Seconds before something heavy can land on whoever threw it.
 ## Slower thrown hats don't hit anyone any more.
 const HAT_HIT_SPEED := 5.0
 const HAT_HIT_REACH := 0.5 ## Between the middles of the hat and the body.
@@ -43,7 +47,7 @@ var map: MapRoot
 var _dirty := false
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
-## Server only: hats in flight, uid -> [who threw it, its AttackDef].
+## Server only: whatever has been thrown and is still in flight, uid -> [who threw it, its AttackDef, when, where it was]. Bodies have minus the player's id.
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
 var _carrying: Dictionary[int, int] = {}
@@ -96,6 +100,13 @@ func _physics_process(delta: float) -> void:
 		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
 			_finish(player.player_id)
 	_track_loose_items()
+	for uid: int in _thrown.keys():
+		if uid < 0 and NetworkTime.tick > _thrown[uid][2] + 1:
+			var body := get_player(-uid).loose_body() if get_player(-uid) else null
+			if body:
+				_hit_with_thrown(uid, body)
+			else:
+				_thrown.erase(uid)
 	_tend_pigs(delta)
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
@@ -237,14 +248,16 @@ func _server_attack(heavy: bool) -> void:
 		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
 		var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
 		if state.throw_item(id, player.throw_spot(aim), push, player.rotation.y):
-			_thrown[state.items[-1].uid] = [id, attack]
+			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
 			_dirty = true
 	else:
 		var push := player.toss_velocity()
 		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
 		if held.is_body and _carrying.has(id):
+			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})
 		elif state.throw_item(id, spot, push, player.rotation.y + (PI / 2.0 if held.animal_health > 0 else 0.0)):
+			_thrown[state.items[-1].uid] = [id, HEAVY_HIT, NetworkTime.tick, spot]
 			_dirty = true
 			if held.animal_health > 0 and state.items[-1].pig.health > 0:
 				hear(&"pig_squeal", spot)
@@ -257,6 +270,7 @@ func _carry(id: int, body: int) -> void:
 		state.carry_body(id, get_player(id).drop_spot(), get_player(id).rotation.y)
 		_dirty = true
 		_carrying[id] = body
+		_thrown.erase(-body)
 		get_player(id).add_event({carrying = body})
 		get_player(body).add_event({carried_by = id})
 
@@ -476,21 +490,27 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
 
 
-## Checks the stretch a thrown hat just flew, from `from`, for players in the way.
-func _hit_with_hat(uid: int, hat: LooseItem, from: Vector3) -> void:
+## Checks the stretch something thrown just flew for players and pigs in the way.
+func _hit_with_thrown(uid: int, hat: RigidBody3D) -> void:
 	var by: int = _thrown[uid][0]
 	var attack: AttackDef = _thrown[uid][1]
-	if hat.linear_velocity.length() < HAT_HIT_SPEED:
-		_thrown.erase(uid)
+	var from: Vector3 = _thrown[uid][3]
+	_thrown[uid][3] = hat.position
+	var heavy := attack == HEAVY_HIT
+	var reach := HEAVY_HIT_REACH if heavy else HAT_HIT_REACH
+	if hat.linear_velocity.length() < (HEAVY_HIT_SPEED if heavy else HAT_HIT_SPEED):
+		if not heavy or hat.get_contact_count() > 0: # Heavy things thrown straight up slow down on the way.
+			_thrown.erase(uid)
 		return
+	var may_hit_thrower: bool = heavy and (NetworkTime.tick - _thrown[uid][2]) * NetworkTime.ticktime > OWN_THROW_GRACE
 	for id: int in state.living_ids():
 		var target := get_player(id)
-		if id == by or target == null:
+		if id == -uid or target == null or id == by and not may_hit_thrower or heavy and target.is_knocked_out():
 			continue
 		var feet := target.global_position
 		var near := Geometry3D.get_closest_points_between_segments(from, hat.position,
 			feet + Vector3.UP * 0.3, feet + Vector3.UP * (target.eye_height() + 0.2))
-		if near[0].distance_to(near[1]) > HAT_HIT_REACH:
+		if near[0].distance_to(near[1]) > reach:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
@@ -499,13 +519,13 @@ func _hit_with_hat(uid: int, hat: LooseItem, from: Vector3) -> void:
 		return
 	for found in _pigs():
 		var near := Geometry3D.get_closest_point_to_segment(found.at, from, hat.position)
-		if found.holder == 0 and found.pig.health > 0 and near.distance_to(found.at) < HAT_HIT_REACH:
+		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near.distance_to(found.at) < reach:
 			_strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance)
 			_bounce_hat(uid, hat)
 			return
 
 
-func _bounce_hat(uid: int, hat: LooseItem) -> void:
+func _bounce_hat(uid: int, hat: RigidBody3D) -> void:
 	hat.linear_velocity = hat.linear_velocity * -0.25 + Vector3.UP * 2.0
 	_thrown.erase(uid)
 
@@ -518,7 +538,7 @@ func _track_loose_items() -> void:
 		if hat == null or hat.is_settled:
 			continue
 		if _thrown.has(item.uid):
-			_hit_with_hat(item.uid, hat, item.at)
+			_hit_with_thrown(item.uid, hat)
 		item.at = hat.position
 		item.turn = hat.quaternion
 		moved[item.uid] = [item.at, item.turn]

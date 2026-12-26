@@ -89,6 +89,7 @@ const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
+const BODY_MEMORY := 128 ## Ticks. Replays never go back this far.
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
 const EYE_HEIGHT := 1.5
@@ -132,6 +133,10 @@ var _stop_tick := NEVER
 var _stop_form := Form.NONE
 var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), at, carrying and carried_by.
 var _seen_spawns := 0
+var _body: LimpBody ## Server only: there while knocked out or dead, unless carried.
+var _body_events := 0 ## How many of the `_events` it has felt.
+var _body_track: Dictionary[int, Array] = {} ## Tick -> where it was and how fast, so that replays agree.
+var _body_spot := Vector3.ZERO ## The last place it was with room to get up.
 var _ragdoll: Ragdoll
 var _limp: Ragdoll ## While knocked out.
 
@@ -357,7 +362,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_carried()
 		return
 	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
-		_step_limp(delta, knocked)
+		_step_limp(delta, tick, knocked)
 		jump_held = input.jump
 		return
 	rotation.y = input.yaw
@@ -405,12 +410,16 @@ func _step_carried() -> void:
 	fall_top = global_position.y
 
 
-## Knocked out: slides to a stop and falls, whatever the player presses.
-func _step_limp(delta: float, knocked: bool) -> void:
+## Knocked out: tumbles and falls, whatever the player presses. The server has a real body for it;
+## others only guess, with a simple slide, until they hear from it.
+func _step_limp(delta: float, tick: int, knocked: bool) -> void:
 	fall_top = global_position.y
 	stance = Stance.CROUCH # Takes up less room, and stands up afterwards if there is headroom.
 	look_pitch = 0.0
 	_fit_shape()
+	if multiplayer.is_server():
+		_follow_body(tick, knocked)
+		return
 	_refresh_floor(LIMP_BOUNCE_SPEED)
 	if is_on_floor() and velocity.y <= -LIMP_REBOUND_MIN: # Landed without quite touching.
 		velocity.y *= -LIMP_REBOUND
@@ -421,6 +430,55 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta
 	_move(flat, rise, LIMP_BOUNCE_SPEED)
 	_rebound(Vector3(flat.x, rise, flat.z))
+
+
+## Server only. Goes wherever the body went during this tick.
+func _follow_body(tick: int, knocked: bool) -> void:
+	if _body and events_taken > _body_events: # Never true in a replay.
+		_body_events = events_taken
+		if knocked:
+			_body.push(velocity)
+			_catch_up(tick)
+	if not _body_track.has(tick):
+		if _body == null:
+			_body = LimpBody.new()
+			_body.top_level = true
+			add_child(_body)
+			var thrown: bool = events_taken > 0 and _events[events_taken - 1].has("at") and _events[events_taken - 1].tick == tick
+			_body.place(global_position, rotation.y, thrown)
+			_body.push(velocity)
+			_body_events = events_taken
+			_body_spot = global_position
+		_catch_up(tick)
+	global_position = _body_track[tick][0]
+	velocity = _body_track[tick][1]
+	if form == Form.ALIVE and tick + 1 >= out_until: # About to get up.
+		global_position = _body_track[tick][2]
+	fall_top = global_position.y
+
+
+## Lagging players are simulated late. Flies the body on to where it would be by now.
+func _catch_up(from_tick: int) -> void:
+	_note_body(from_tick)
+	for tick in range(from_tick + 1, NetworkTime.tick + 1):
+		var step := _body.linear_velocity * NetworkTime.ticktime
+		if _is_clear(_body.feet(), step, true):
+			_body.position += step
+			_body.linear_velocity += Vector3.DOWN * LIMP_GRAVITY * NetworkTime.ticktime
+		_note_body(tick)
+
+
+func _note_body(tick: int) -> void:
+	var feet := _body.feet()
+	if get_world_3d().direct_space_state.intersect_shape(_probe_at(feet, true), 1).is_empty():
+		_body_spot = feet
+	_body_track[tick] = [feet, _body.linear_velocity, _body_spot]
+	_body_track.erase(tick - BODY_MEMORY)
+
+
+## Server only: the loose body, if there is one.
+func loose_body() -> LimpBody:
+	return _body
 
 
 ## Bounces a body off whatever it just hit, having moved at `before`.
@@ -443,7 +501,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
 	if grounded and _falls_unconscious(tick):
-		_step_limp(delta, false)
+		_step_limp(delta, tick, false)
 		return
 	# Only counts once going down, and starts over on a wall slide.
 	if grounded or velocity.y >= 0.0:
@@ -747,6 +805,12 @@ func _after_tick_loop() -> void:
 	# Other players aren't simulated here, so take their size from synced state.
 	_fit_shape()
 	_fit_collision()
+	if _body:
+		if carried_by != 0 or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
+			_body.queue_free()
+			_body = null
+		elif not _body_track.has(NetworkTime.tick): # Even if this player's input is late.
+			_note_body(NetworkTime.tick)
 	var ghost := form == Form.GHOST
 	visual.set_ghost(ghost)
 	var out := is_knocked_out()
