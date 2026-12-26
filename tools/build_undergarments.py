@@ -30,8 +30,8 @@ def one_piece(p, n, soft, _):
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     pixel, ahead = 1 / male.DENSITY, forward > 0
     on = lambda distance: np.abs(distance) < pixel * .55
-    neck = np.where(ahead, 1.378, 1.424) + .11 * (side / .076) ** 3.4
-    arm = np.interp(z, (1.300, 1.335, 1.390, 1.480), (.206, .172, .138, .124))
+    neck = np.where(ahead, 1.378, 1.424) + .11 * (side / .102) ** 3.4
+    arm = np.interp(z, (1.300, 1.335, 1.390, 1.480), (.206, .184, .164, .154))
     leg = .806 + np.maximum(side - .032, 0) * np.interp(forward, (-.070, .040), (.42, .84))
     worn = (z > leg) & (z < neck) & (side < arm) & (z < 1.56)
     worn &= (side < .17) | (z < 1.2) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.

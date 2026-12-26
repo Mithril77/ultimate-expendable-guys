@@ -417,13 +417,13 @@ def one_piece(result, p, n, soft, cloth):
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     ahead, pixel = forward > -.01, 1 / DENSITY
     on = lambda distance: np.abs(distance) < pixel * .55
-    neck = np.where(ahead, 1.296 + .046 * (side / .066) ** 2.4, 1.240 + .040 * (side / .080) ** 2)
-    out = np.where(forward > .005, np.interp(z, (1.285, 1.345), (.116, .080)), .110)
+    neck = np.where(ahead, 1.262 + .080 * (side / .066) ** 2.6, 1.150 + .130 * (side / .073) ** 2.4)
+    out = np.where(forward > .005, np.interp(z, (1.285, 1.345), (.116, .080)), np.interp(z, (1.235, 1.300), (.114, .076)))
     out = np.where(z < 1.250, np.interp(z, (.900, .966, 1.050, 1.160, 1.250), (.185, .168, .130, .122, .114)), out)
     leg = np.where(ahead, .862 + np.maximum(side - .020, 0) * .98, .854 + np.maximum(side - .018, 0) * .45 + np.maximum(side - .090, 0) * 1.15)
-    worn = (z > leg) & (z < neck) & (z < np.where(ahead, 1.346, 1.290)) & (side < out)
+    worn = (z > leg) & (z < neck) & (z < np.where(ahead, 1.346, 1.300)) & (side < out)
     worn &= (side < .09) | (z < 1.0) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    straps = (np.abs(side - .070) < .0075) & (z > np.where(ahead, 1.325, 1.262)) & (z < 1.43)
+    straps = (np.abs(side - .070) < .0075) & (z > np.where(ahead, 1.325, 1.220)) & (z < 1.43)
     weave = 2.6 + .8 * soft[:, 2]
     # Gathered at the sides: folds that run in and sag towards the middle.
     way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
