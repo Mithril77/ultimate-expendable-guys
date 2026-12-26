@@ -5,8 +5,8 @@ extends Control
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", hair = "Hair", eyes = "Eyes"}
-const LOOKS: Array[StringName] = [&"hair", &"eyes"]
+const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", hair = "Hair", beard = "Beard", eyes = "Eyes"}
+const LOOKS: Array[StringName] = [&"hair", &"beard", &"eyes"]
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
@@ -79,7 +79,7 @@ func _choose(slot: StringName, id: StringName, choice: Label, swatches: Containe
 	choice.text = def.display_name if def else "None"
 	for swatch in swatches.get_children():
 		swatch.queue_free()
-	if def:
+	if def and slot != &"beard": # That takes the hair's colour.
 		var colors := Outfit.colors(def.base)
 		for i in mini(colors.size(), def.swatches.size()):
 			swatches.add_child(_make_swatch(def.swatches[i], colors[i] == id, _choose.bind(slot, colors[i], choice, swatches)))
