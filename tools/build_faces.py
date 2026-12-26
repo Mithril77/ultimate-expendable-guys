@@ -14,9 +14,9 @@ import build_character_female as female
 CONTENT = Path(__file__).resolve().parent.parent / "content" / "cosmetics_female"
 # Each map is a face in the texture's own pixels. The number is the row that it starts at: the eyes are rows 200 to 196,
 # the mouth 190 and 189. A map of 10 columns is the right half, from the centre line out. One of 19 is a whole face.
-# After it can come flicks from the corner of the eye: their row, and from where to where they go from back to front.
+# After it can come flicks from the corner of the eye: their row, and from where to where they go from back to front, and a letter if not w.
 # Letters are colours, and how much each covers. As the eyes keep the colour that the player chose, maps leave irises alone:
-# e keeps the eyes clear of "all", the colour of a whole painted face, or "band", of one painted only as high as its map.
+# e keeps the eyes clear of "all", the colour of a whole painted face.
 MAKEUP = (202, """
 ...tttttt.
 ...ssssssl
@@ -121,30 +121,21 @@ RUNNY_MASCARA = (202, """
 ..c...........b....
 ..............c....
 """)
-WAR_PAINT = (205, """
-..........
-..........
-..........
-..........
-..........
-...eeeeee.
-...eeeeee.
-...eeeee..
-...eeeee..
-....eee...
-..........
-""")
-VALKYRIE_PAINT = (208, """
-..............b....
-..............a....
-..............a....
-.............ba....
-..............b....
-..............a....
-aabbbb.......bbbbaa
-aaaaaaab...baaaaaaa
-a......ab.ba......a
+WAR_PAINT = (204, """
+.bb.............b..
+abaaaaaaaaaaaaaaaba
+aaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaa
 a......aaaaa......a
+a......aaaaa......a
+aa.....aaaaa.....aa
+aa.....aaaaa.....aa
+aaa...aaaaaaa...aaa
+baaaaaaaaaaaaaaaaab
+bab............bbab
+.b..............b..
+""", ((203, 0.062, .080), (203, 0.046, 0.062, "b"), (202, 0.036, .080), (202, 0.020, 0.036, "b"), (201, 0.050, .080), (201, 0.040, 0.050, "b"), (200, 0.022, .080), (200, 0.004, 0.022, "b"), (199, 0.034, .080), (199, 0.022, 0.034, "b"), (198, 0.014, .080), (198, 0.000, 0.014, "b"), (197, 0.040, .080), (197, 0.020, 0.040, "b"), (196, 0.030, .080), (196, 0.016, 0.030, "b"), (195, 0.052, .080), (195, 0.034, 0.052, "b")))
+VALKYRIE_PAINT = (198, """
 aa.....aaaaa.....aa
 aa.....aaaaa.....aa
 aaa...aaaaaaa...aaa
@@ -154,7 +145,7 @@ b.a..a......a..a.ab
 ..a..b......a..a.b.
 ..b.........a..b...
 ............b......
-""", ((202, .045, .080), (201, .028, .080), (200, .018, .080), (199, .022, .080), (198, .038, .080), (197, .054, .080)))
+""", ((198, .030, .080), (197, .048, .080)))
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
@@ -164,7 +155,7 @@ PALETTES = {
     "e_girl": [{"s": (shadow, cover), "l": ("120d10", 1), "w": ("120d10", 1), "c": ("dd5468", .22), "b": ("dd5468", .38), "f": ("93402f", .62), "q": ("c4606a", .9), "M": ("7d343f", 1)}
                for shadow, cover in (("bf896c", 0), ("4fb8a4", .85), ("cf3a3c", .75), ("9a5cb8", .8))],
     "runny_mascara": [{"l": ("120d10", 1), "s": ("1c161c", .45), "a": ("1c161c", .85), "b": ("1c161c", .58), "c": ("1c161c", .3)}],
-    "war_paint": [{"band": (color, .94), "e": ("", 0)} for color in ("ab1f2a", "1f4c98")],
+    "war_paint": [{"a": (color, .94), "w": (color, .94), "b": (color, .5)} for color in ("ab1f2a", "1f4c98")],
     "valkyrie_paint": [{"a": (color, .92), "w": (color, .92), "b": (color, .5)} for color in ("17151a", "9c1f26", "dedad2")],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
@@ -176,8 +167,8 @@ FACES = {
     "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)", "brow = Color(0.071, 0.055, 0.063, 1)"]),
     "e_girl": (E_GIRL, "E-Girl", 1, "s", ["drawn_brows = true"]),
     "runny_mascara": (RUNNY_MASCARA, "Runny Mascara", 1, "a", ["drawn_brows = true"]),
-    "war_paint": (WAR_PAINT, "War Paint", 1, "band", ["painted_lids = true"]),
-    "valkyrie_paint": (VALKYRIE_PAINT, "Valkyrie Paint", 1, "a", ["painted_lids = true"]),
+    "war_paint": (WAR_PAINT, "War Paint", 1, "a", ["painted_lids = true"]),
+    "valkyrie_paint": (VALKYRIE_PAINT, "Valkyrie Paint", 1, "a", []),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
@@ -192,15 +183,14 @@ def painter(face, palette, alpha):
         across = across + 9 if len(rows[0]) == 19 else np.abs(across)
         result = np.zeros((len(p), 3))
         shade = lambda key: palette[key][1] * 255 if alpha else [int(palette[key][0][k:k + 2] or "0", 16) for k in (0, 2, 4)]
-        if whole := {"all", "band"} & palette.keys():  # From the hairline to the jaw, and back to the ears.
+        if "all" in palette:  # From the hairline to the jaw, and back to the ears.
             side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-            within = "all" in whole or (down >= 0) & (down < len(rows))
-            result[within & (z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade(*whole)
+            result[(z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade("all")
         for i in np.where((n[:, 1] > .25) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
             if (key := rows[down[i]][across[i]]) != ".":
                 result[i] = shade(key)
-        for level, back, front in flicks[0] if flicks else ():  # Eyeliner and lashes that go on round the side of the face, where a map would smear.
-            result[(top - down == level) & (n[:, 1] > .1) & (n[:, 1] < .35) & (p[:, 1] > back) & (p[:, 1] < front)] = shade("w")
+        for level, back, front, *key in flicks[0] if flicks else ():  # Eyeliner and lashes that go on round the side of the face, where a map would smear.
+            result[(top - down == level) & (n[:, 1] > -.1) & (n[:, 1] < .35) & (p[:, 1] > back) & (p[:, 1] < front)] = shade(*key or "w")
         return result
 
     return paint
