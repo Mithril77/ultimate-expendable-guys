@@ -9,9 +9,12 @@ extends Resource
 @export var icon: Texture2D
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
+## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
+## nobody has it, it tumbles around as a LooseHat.
+@export var is_hat := false
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click.
+@export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
 
 ## Folder name, filled in by Registry.
 var id := &""

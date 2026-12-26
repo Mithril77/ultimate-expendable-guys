@@ -22,6 +22,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 
 - **Match state:** a full reliable snapshot after every change. It is small, and it makes late joining work with no extra code.
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
+- **Loose hats:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game.
 
 ## Physics layers

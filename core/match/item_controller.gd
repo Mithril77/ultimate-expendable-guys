@@ -1,5 +1,5 @@
 extends Node
-## Turns the local player's clicks and keys into requests to swap, pick up and use items.
+## Turns the local player's clicks and keys into requests to swap, pick up, use and wear items.
 
 @export var game: Match
 
@@ -11,7 +11,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var visual := game.get_player(id).visual
 	if visual.is_attacking():
 		return
-	if event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
+	var held := game.state.held_item(id)
+	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
+		game.request_wear()
+	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
 		var heavy := event.is_action_pressed(&"alt_fire")
 		visual.attack(heavy)
 		game.request_attack(heavy)

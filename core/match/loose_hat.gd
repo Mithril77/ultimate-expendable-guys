@@ -1,0 +1,49 @@
+class_name LooseHat
+extends RigidBody3D
+## A hat nobody has, tumbling around. Only the server simulates it; clients glide to
+## wherever the server says it is. Its origin is the middle of the hat.
+
+const GLIDE_RATE := 20.0
+
+## Server only: it has come to rest, and everyone has been told where.
+var is_settled := false
+
+var _goal := Transform3D.IDENTITY
+
+
+## `item` is an entry of MatchState.items.
+static func create(item: Dictionary, simulated: bool) -> LooseHat:
+	var hat := LooseHat.new()
+	hat.collision_layer = 0
+	hat.collision_mask = Player.SOLID_MASK
+	hat.continuous_cd = true
+	hat.angular_damp = 1.0
+	var model: Node3D = Registry.cosmetics[item.id].scene.instantiate()
+	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
+	var in_model := model.transform * mesh.transform
+	var middle := in_model * mesh.get_aabb().get_center()
+	model.position -= middle
+	hat.add_child(model)
+	hat.transform = Transform3D(Basis(item.turn), item.at)
+	hat._goal = hat.transform
+	hat.freeze = not simulated
+	if simulated:
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_convex_shape()
+		shape.transform = in_model.translated(-middle)
+		hat.add_child(shape)
+		hat.linear_velocity = item.push
+		hat.angular_velocity = Vector3.UP.cross(item.push).limit_length(4.0) + hat.basis.x * 3.0
+	return hat
+
+
+func _ready() -> void:
+	set_process(freeze) # Only here: entering the tree switches it back on.
+
+
+func glide_to(at: Vector3, turn: Quaternion) -> void:
+	_goal = Transform3D(Basis(turn), at)
+
+
+func _process(delta: float) -> void:
+	transform = transform.interpolate_with(_goal, 1.0 - exp(-GLIDE_RATE * delta))
