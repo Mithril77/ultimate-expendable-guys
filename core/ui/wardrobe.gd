@@ -5,7 +5,7 @@ extends Control
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", hair = "Hair", beard = "Beard", eyes = "Eyes"}
+const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments", hair = "Hair", beard = "Beard", eyes = "Eyes"}
 const LOOKS: Array[StringName] = [&"hair", &"beard", &"eyes"]
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
@@ -115,6 +115,8 @@ func _choose(slot: StringName, id: StringName) -> void:
 	stage.model.put_on(slot, id)
 	if id != _outfit[slot]:
 		_outfit[slot] = id
+		for cover: StringName in [&"upper", &"lower"]: # Out of the way while they choose what is under them.
+			stage.model.put_on(cover, &"" if slot == &"under" else _outfit[cover])
 		Outfit.save(_outfit)
 
 

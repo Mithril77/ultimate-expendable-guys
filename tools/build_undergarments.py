@@ -1,0 +1,103 @@
+"""Builds the undergarments: textures of the whole body with them painted on, for the male and the female.
+
+Run after changing a body or its paint: python tools/build_undergarments.py
+Saves content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
+Every texture is laid out like the body's own, so that they can be swapped.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+import build_character as body
+import paint_character as male
+
+CONTENT = Path(__file__).resolve().parent.parent / "content"
+# Dark to light. The first is each one's own colour.
+LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
+GREIGE = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]
+UMBER = ["2e2119", "443226", "5d4636", "745a47", "8b705a"]
+BOXERS = [male.CLOTH, ["0f0f12", "19191d", "25252b", "34343b", "44444c"], ["2f3033", "46484c", "606368", "797c81", "93969a"], ["111826", "1a2538", "26354f", "354868", "475c80"]]  # Brown, black, grey, navy.
+UNDERWEAR = [["32121a", "4d1c27", "6b2a36", "8a3f49", "b06a6c"], ["0d0c10", "17161b", "232128", "35323c", "5b5664"], ["7d7466", "a1978a", "c4bbac", "ddd5c7", "f0ebe0"], ["10221c", "19342a", "264a3c", "3a6451", "638a75"]]  # Wine, black, ivory, forest.
+
+
+def thrall(p, n, soft, _):
+    """A strip of cloth wound low round the hips, gathered into a drawstring, with the end brought up between the legs."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    column, row = np.floor(side * male.DENSITY + .5).astype(int), np.floor(z * male.DENSITY + .5).astype(int)
+    out = np.clip(side / .15, 0, 1)
+    top = np.where(ahead, .942 + .038 * out, .980)
+    hem = np.where(ahead, .806 + .046 * out**2, .808 + .040 * out**2)
+    wrap = (z > hem) & (z < top) & (side < .25)
+    weave = 2.5 + .8 * soft[:, 2]
+    # The end that hangs in front: narrow at the drawstring, widest half way down.
+    wide = np.interp(z, (.790, .826, .868, .925), (.044, .060, .070, .034))
+    panel = ahead & (soft[:, 1] > -.1) & (side < wide) & (z < top - .012)
+    weave -= 1.5 * (panel & (side > wide - pixel * 1.2))
+    for share, high in ((.26, .900), (.66, .888)):  # Gathers, running down from the drawstring.
+        weave -= panel & (np.abs(side - wide * share) < pixel * .55) & (z > .838) & (z < high)
+        weave += panel & (np.abs(side - wide * share - pixel) < pixel * .5) & (z > .846) & (z < high)
+    # The rest is pulled in towards it, in long slanting folds.
+    for start, slope, near, far in ((.846, .42, .072, .150), (.884, .30, .066, .190)):
+        fold = wrap & ahead & ~panel & (side > near) & (side < far)
+        weave -= fold & (np.abs(z - start - (side - .05) * slope) < pixel * .6)
+        weave += fold & (np.abs(z - start - pixel * 1.1 - (side - .05) * slope) < pixel * .6)
+    for start, slope, near, far in ((.862, .26, .020, .150), (.918, -.10, .040, .190)):
+        weave -= wrap & ~ahead & (np.abs(z - start - side * slope) < pixel * .6) & (side > near) & (side < far)
+    weave -= wrap & ~ahead & (side < pixel * .6) & (z < .93)
+    # The gathered band that the drawstring runs through, and the hem.
+    band = wrap & (z > top - .022)
+    weave = np.where(band, 3.2 - 1.2 * (np.mod(np.round((side + np.abs(forward)) * male.DENSITY), 3) == 0), weave)
+    weave -= 1.3 * (wrap & ~band & (z > top - .022 - pixel))
+    weave -= 1.0 * (wrap & (z < hem + pixel * 1.1))
+    result = np.where(wrap[:, None], pick(CLOTH, weave), result)
+    # The bow, its right half.
+    BOW = """
+..##..
+.####.
+##.##.
+#.....
+.#....
+.##...
+..#...
+"""
+    rows, down = BOW.split(), 121 - row
+    tied = ahead & (n[:, 1] > .3) & np.array([0 <= d < 7 and c < 6 and rows[d][c] == "#" for d, c in zip(down, column)])
+    shaded = ahead & (n[:, 1] > .3) & ~tied & np.array([1 <= d < 8 and c < 6 and rows[d - 1][c] == "#" for d, c in zip(down, column)])
+    result = np.where(shaded[:, None], pick(CLOTH, np.ones(len(p))), result)
+    return np.where(tied[:, None], pick(CLOTH, np.full(len(p), 4)), result)
+
+
+def pick(ramp, tone):
+    return np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
+
+
+def save(folder, name, number, sheet):
+    (CONTENT / folder / name).mkdir(parents=True, exist_ok=True)
+    Image.fromarray(sheet[::-1]).save(CONTENT / folder / name / (f"{name}_{number}.png" if number else f"{name}.png"))
+
+
+# What build() passes to unwrap() decides the layout.
+layout = {}
+unwrap = male.unwrap
+body.unwrap = lambda *given: layout.update(male=given) or unwrap(*given)
+body.build()
+for number, male.CLOTH in enumerate(BOXERS):
+    save("cosmetics", "boxers", number, unwrap(*layout["male"])[0])
+for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
+    save("cosmetics", "thrall", number, unwrap(*layout["male"], thrall)[0])
+
+import build_character_female as female  # Only now: it reshapes the body.
+
+body.eye_marks = female.eye_marks
+cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
+body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
+body.build()
+for number, female.LINGERIE in enumerate(UNDERWEAR):
+    save("cosmetics_female", "underwear", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.thrall
+for number, female.THRALL in enumerate((GREIGE, LINEN, UMBER)):
+    save("cosmetics_female", "thrall", number, unwrap(*layout["female"], female.paint)[0])
