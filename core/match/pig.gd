@@ -13,6 +13,7 @@ const LOOK_AHEAD := 0.75 ## From its middle.
 const DEEPEST_STEP := 1.0 ## It turns back at bigger drops than this.
 const UPRIGHT_RATE := 9.0
 const STILL_SPEED := 1.0
+const BOUNCE := 0.5 ## Share of its speed that it keeps when it hits something, unless it is awake.
 const NUDGE_REACH := 0.75
 const NUDGE_SPEED := 4.0
 
@@ -98,6 +99,7 @@ func show_pig(now: Dictionary) -> void:
 	_standing.set_deferred(&"disabled", not awake)
 	_lying.set_deferred(&"disabled", awake)
 	_surface.friction = 0.6
+	_surface.bounce = 0.0 if awake else BOUNCE
 	if awake:
 		_yaw = atan2(basis.z.x, basis.z.z)
 		_goal_yaw = _yaw
