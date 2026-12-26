@@ -1,7 +1,7 @@
 extends Node3D
 ## Camera for the local player. First or third person is still undecided, so both
-## work and toggle_camera (V) swaps them while playing. The dead watch their own body, always
-## in third person, and can click through whoever is still alive.
+## work and toggle_camera (V) swaps them while playing. The dead and those who have finished
+## watch their own body, always in third person, and can click through whoever is still alive.
 
 const THIRD_PERSON_LENGTH := 4.0
 const SHOULDER := 0.7
@@ -15,7 +15,7 @@ var watched: Player ## Whoever the camera follows.
 
 var _player: Player
 var _eye := Player.EYE_HEIGHT
-var _dead_time := 0.0
+var _watch_time := 0.0
 var _length := THIRD_PERSON_LENGTH
 
 @onready var _camera: Camera3D = $Camera
@@ -44,16 +44,16 @@ func reach_point(reach: float) -> Vector3:
 
 func _process(delta: float) -> void:
 	_camera.current = _player.form != Player.Form.NONE
-	var dead := _player.form == Player.Form.DEAD
-	_dead_time = _dead_time + delta if dead else 0.0
-	if not dead or not is_instance_valid(watched):
+	var watching := _player.is_spectating()
+	_watch_time = _watch_time + delta if watching else 0.0
+	if not watching or not is_instance_valid(watched):
 		watched = _player
 	_eye = lerpf(_eye, watched.eye_height(), 1.0 - exp(-12.0 * delta))
 	global_position = watched.global_position + Vector3.UP * _eye
-	if dead:
+	if watching:
 		global_position.y = maxf(global_position.y, _player.lowest_view())
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
-	if first_person and not dead:
+	if first_person and not watching:
 		_camera.position = Vector3.ZERO
 		return
 	var room := room_for_camera(get_world_3d().direct_space_state, global_transform, _player.form == Player.Form.GHOST)
@@ -68,7 +68,7 @@ func aside() -> float:
 
 ## True when it is pulled in so far that your own body would block the view.
 func is_inside_head() -> bool:
-	return first_person or _camera.position.length() < 0.6
+	return first_person and not _player.is_spectating() or _camera.position.length() < 0.6
 
 
 ## Where the camera fits behind a head, relative to it: first out to the shoulder, then back from there.
@@ -88,9 +88,9 @@ static func room_for_camera(space: PhysicsDirectSpaceState3D, head: Transform3D,
 	return Vector3(aside, 0, THIRD_PERSON_LENGTH * space.cast_motion(query)[0])
 
 
-## Your own body, then everyone still alive, and round again. Does nothing while you live.
+## Your own body, then everyone still alive, and round again. Does nothing while you play.
 func watch_next() -> void:
-	if _dead_time < CLICK_DELAY:
+	if _watch_time < CLICK_DELAY:
 		return
 	var choices: Array[Player] = [_player]
 	choices.append_array(_player.others_alive())

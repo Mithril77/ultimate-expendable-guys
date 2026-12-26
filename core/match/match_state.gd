@@ -20,12 +20,14 @@ var rules: MatchRules
 var objective: Objective
 var phase := Phase.LOBBY
 var round_number := 0
+## Which pick and place this is before the round's fight, from 1 to `rules.placement_rounds`.
+var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
-## prop: what they picked this round. hat: the item on their head, &"" for none.
+## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
@@ -63,7 +65,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAULT) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", placed = true,
+		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
 	}
@@ -135,7 +137,10 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 				return true
 		Phase.PLACE:
 			if time_left <= 0.0 or players.values().all(func(p: Dictionary) -> bool: return p.placed):
-				_begin_fight()
+				if placement_round < rules.placement_rounds:
+					_deal(prop_defs)
+				else:
+					_begin_fight()
 				return true
 		Phase.FIGHT:
 			if time_left <= 0.0 or objective.is_fight_over(self):
@@ -255,7 +260,8 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	_next_uid += 1
 	_join_up(props[-1], map)
 	_lay_out_item(props[-1])
-	player.placed = true
+	player.laid += 1
+	player.placed = player.laid >= Registry.props[player.prop].placements
 	return true
 
 
@@ -586,7 +592,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 
 func to_dict() -> Dictionary:
 	return {
-		phase = phase, round_number = round_number, time_left = time_left,
+		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left,
 		players = players.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
@@ -595,6 +601,7 @@ func to_dict() -> Dictionary:
 func from_dict(data: Dictionary) -> void:
 	phase = data.phase
 	round_number = data.round_number
+	placement_round = data.placement_round
 	time_left = data.time_left
 	players = data.players
 	props = data.props
@@ -609,12 +616,8 @@ func _is_done_picking(player_id: int) -> bool:
 
 func _begin_pick(prop_defs: Dictionary) -> void:
 	round_number += 1
-	offers.clear()
-	for i in players.size() + rules.spare_offers:
-		offers.append({id = _random_prop(prop_defs), taken_by = 0})
+	placement_round = 0
 	for player: Dictionary in players.values():
-		player.prop = &""
-		player.placed = false
 		player.alive = false
 		player.finished = false
 		player.kills = 0
@@ -631,6 +634,19 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		placed.health = Registry.props[placed.id].health
 		_lay_out_item(placed)
 	first_finisher = 0
+	_deal(prop_defs)
+
+
+## Fills the tray for the next pick. A round can have several before its fight.
+func _deal(prop_defs: Dictionary) -> void:
+	placement_round += 1
+	offers.clear()
+	for i in players.size() + rules.spare_offers:
+		offers.append({id = _random_prop(prop_defs), taken_by = 0})
+	for player: Dictionary in players.values():
+		player.prop = &""
+		player.laid = 0
+		player.placed = false
 	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
 
 

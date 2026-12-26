@@ -8,6 +8,7 @@ script = ExtResource("script")
 display_name = "Rubble Pile"
 scene = ExtResource("scene")
 is_small = true
+placements = 3
 needs_floor = true
 health = 2000
 sound_material = &"stone"
