@@ -1,4 +1,4 @@
-# Party Shooter (working title)
+# Ultimate Expendable Guys (working title)
 
 A party game for Steam: everyone places a prop on the map, then you fight on what you built. Repeat.
 

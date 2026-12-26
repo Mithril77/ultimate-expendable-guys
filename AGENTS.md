@@ -1,4 +1,4 @@
-# Working on Party Shooter
+# Working on Ultimate Expendable Guys
 
 Several people and their AI agents work on this at once. These rules keep them out of each other's way.
 
