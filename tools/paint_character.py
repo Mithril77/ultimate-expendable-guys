@@ -15,13 +15,13 @@ CLOTH = ["1b100c", "2d1c15", "432a1e", "5a3a28", "744c34"]
 BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles, nose and ears.
 # The right half of the face, pixel by pixel, from the centre line out. The top row is FACE_TOP pixels up.
 FACE = """
-......bbb
+.....bbbb
 ..bbbbbb.
-..bb.....
-.......dd
+..sssssss
+...ssssss
 ...ddddd.
 ....vppv.
-....wii..
+....viiv.
 .........
 .........
 .........
@@ -33,7 +33,7 @@ FACE = """
 mmmn.....
 """
 FACE_TOP = 220
-FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "cfc3bd", "w": "f0e6dc", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white in shade, white, pupil, iris, mouth.
+FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "dcd0c8", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c", "s": "865545"}  # Eyebrow, lashes, white, pupil, iris, mouth, shade under the brow.
 SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
@@ -140,7 +140,7 @@ def color(p, n, soft, cloth):
 
     # The head: shade between brow and nose, and under the lip, nose and chin. FACE goes on top.
     here = (z > 1.56) & (n[:, 1] > .35)
-    dark |= here & (shape(side, z, (.012, 1.704), (.026, 1.704), (.018, 1.688), (.014, 1.680)) | (side < .014) & (np.abs(z - 1.584) < .005))
+    dark |= here & (shape(side, z, (.012, 1.700), (.024, 1.700), (.018, 1.684), (.014, 1.676)) | (side < .014) & (np.abs(z - 1.584) < .005))
     dark |= (n[:, 2] < -.6) & (z > 1.45) | (np.linalg.norm(at - [.094, -.003, 1.667], axis=1) < .013)
     skin = 1.0 * light - 1.0 * dark - 1.0 * (dark & (n[:, 2] < -.6))
 
@@ -158,7 +158,7 @@ def color(p, n, soft, cloth):
     tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
     blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
-        (z > 1.56) * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .135, 1.365, .014)], 0)
+        (z > 1.56) * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .127, 1.365, .014)], 0)
     blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
