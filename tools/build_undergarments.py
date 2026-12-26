@@ -21,6 +21,34 @@ UMBER = ["2e2119", "443226", "5d4636", "745a47", "8b705a"]
 BOXERS = [male.CLOTH, ["0f0f12", "19191d", "25252b", "34343b", "44444c"], ["2f3033", "46484c", "606368", "797c81", "93969a"], ["111826", "1a2538", "26354f", "354868", "475c80"]]  # Brown, black, grey, navy.
 UNDERWEAR = [["32121a", "4d1c27", "6b2a36", "8a3f49", "b06a6c"], ["0d0c10", "17161b", "232128", "35323c", "5b5664"], ["7d7466", "a1978a", "c4bbac", "ddd5c7", "f0ebe0"], ["10221c", "19342a", "264a3c", "3a6451", "638a75"]]  # Wine, black, ivory, forest.
 
+ONE_PIECE = [["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"], ["0b0b0e", "15151a", "202027", "2e2e37", "42424d"]]  # White, black.
+
+
+def one_piece(p, n, soft, _):
+    """A ribbed tank top and briefs in one, with bound edges."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    neck = np.where(ahead, 1.378, 1.424) + .11 * (side / .076) ** 3.4
+    arm = np.interp(z, (1.300, 1.335, 1.390, 1.480), (.206, .172, .138, .124))
+    leg = .806 + np.maximum(side - .032, 0) * np.interp(forward, (-.070, .040), (.42, .84))
+    worn = (z > leg) & (z < neck) & (side < arm) & (z < 1.56)
+    worn &= (side < .17) | (z < 1.2) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    weave = 2.6 + .8 * soft[:, 2]
+    # The body shows through: under the chest, down the middle, and pulled a little at the waist.
+    weave -= ahead & on(z - 1.306 - 1.6 * (side - .085) ** 2) & (side > .024) & (side < .155)
+    weave -= ahead & on(side) & (z > 1.330) & (z < 1.372)
+    weave -= ~ahead & on(side) & (z > 1.010) & (z < 1.390)
+    for start, slope, near, far in ((1.062, .30, .070, .150), (1.026, .22, .090, .160), (1.120, -.20, .096, .150)):
+        weave -= on(z - start - (side - near) * slope) & (side > near) & (side < far)
+    # The briefs: a waist seam, and the two seams that meet in front.
+    weave -= on(z - .966)
+    weave -= ahead & (z < .960) & (on(side - np.interp(z, (.836, .960), (.022, .062))) | (on(side) & (z < .900)))
+    weave -= ~ahead & (z < .960) & on(side)
+    weave -= (z < leg + pixel * 1.1) | (z > neck - pixel * 1.1) | (side > arm - pixel * 1.1) & (z > 1.312)
+    return np.where(worn[:, None], pick(CLOTH, weave), result)
+
 
 def thrall(p, n, soft, _):
     """A strip of cloth wound low round the hips, gathered into a drawstring, with the end brought up between the legs."""
@@ -90,6 +118,9 @@ for number, male.CLOTH in enumerate(BOXERS):
 for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
     save("cosmetics", "thrall", number, unwrap(*layout["male"], thrall)[0])
 
+for number, CLOTH in enumerate(ONE_PIECE):
+    save("cosmetics", "one_piece", number, unwrap(*layout["male"], one_piece)[0])
+
 import build_character_female as female  # Only now: it reshapes the body.
 
 body.eye_marks = female.eye_marks
@@ -101,3 +132,6 @@ for number, female.LINGERIE in enumerate(UNDERWEAR):
 female.GARMENT = female.thrall
 for number, female.THRALL in enumerate((GREIGE, LINEN, UMBER)):
     save("cosmetics_female", "thrall", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.one_piece
+for number, female.SUIT in enumerate(ONE_PIECE):
+    save("cosmetics_female", "one_piece", number, unwrap(*layout["female"], female.paint)[0])
