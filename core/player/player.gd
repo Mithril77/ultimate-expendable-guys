@@ -335,13 +335,13 @@ func _fit_shape() -> void:
 		_shape.position.y = height / 2.0
 
 
-## Ghosts pass through everything but stay around the map.
+## Ghosts pass through everything but stay inside the buildable area, so not behind a room's walls.
 func _fly(delta: float) -> void:
 	var direction := Basis(Vector3.UP, input.yaw) * input.movement
 	direction.y = float(input.jump) - float(input.descend)
 	velocity = direction.limit_length() * GHOST_SPEED
-	var low := Vector3(_match.map.build_min) * Grid.CELL - Vector3(6, 0, 6)
-	var high := Vector3(_match.map.build_max) * Grid.CELL + Vector3(6, 4, 6)
+	var low := Vector3(_match.map.build_min) * Grid.CELL + Vector3(0.5, 0, 0.5)
+	var high := Vector3(_match.map.build_max) * Grid.CELL - Vector3(0.5, 2, 0.5)
 	global_position = (global_position + velocity * delta).clamp(low, high)
 
 
