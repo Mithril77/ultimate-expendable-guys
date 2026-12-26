@@ -27,7 +27,7 @@ func _before_tick_loop() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_multiplayer_authority() or Session.options.has("bot"):
+	if not is_multiplayer_authority():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw = wrapf(yaw - event.relative.x * SENSITIVITY, -PI, PI)
@@ -37,27 +37,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _gather() -> void:
-	if Session.options.has("bot"):
-		_gather_bot()
-		return
 	var active := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var move := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back") if active else Vector2.ZERO
 	movement = Vector3(move.x, 0, move.y)
 	jump = active and Input.is_action_pressed(&"jump")
 	descend = active and Input.is_action_pressed(&"descend")
-
-
-## Test bot: wanders, facing the nearest living player.
-func _gather_bot() -> void:
-	if randf() < 0.05:
-		movement = Vector3(randf_range(-1, 1), 0, randf_range(-1, 0.2)).limit_length()
-	# Held for a while, so bots mantle, crouch and slide too.
-	jump = randf() < (0.85 if jump else 0.03)
-	descend = randf() < (0.95 if descend else 0.02)
-	var nearest := INF
-	for other: Player in player.get_parent().get_children():
-		var distance := other.global_position.distance_to(player.global_position)
-		if other != player and other.alive and distance < nearest:
-			nearest = distance
-			var to := other.global_position - player.global_position
-			yaw = atan2(-to.x, -to.z)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plays a short real match over the network with bots and checks every machine agrees.
+"""Plays a short real match over the network with idle players and checks every machine agrees.
 
 Usage: python tools/smoke_test.py [path-to-godot] [--players N] [--lag MS] [--loss PERCENT]
 Always use --lag 60 --loss 2 as well when you touch movement, damage or syncing.
@@ -60,7 +60,7 @@ def launch(*options):
     # A file, not a pipe: a full pipe freezes the game and looks like a network fault.
     log = tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace")
     game = subprocess.Popen(
-        [args.godot, "--headless", "--path", str(project), "--", "--bot", "--smoke", "--fast", *options],
+        [args.godot, "--headless", "--path", str(project), "--", "--smoke", "--fast", *options],
         stdout=log, stderr=subprocess.STDOUT)
     game.log = log
     return game
@@ -73,7 +73,7 @@ for i in range(1, args.players):
     if args.lag or args.loss:
         port += i
         threading.Thread(target=bad_network, args=(port,), daemon=True).start()
-    games.append(launch(f"--join=127.0.0.1:{port}", f"--name=Bot{i}"))
+    games.append(launch(f"--join=127.0.0.1:{port}", f"--name=Player{i}"))
 
 results, failed = [], False
 deadline = time.time() + 90

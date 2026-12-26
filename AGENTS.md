@@ -30,7 +30,7 @@ GitHub runs the unit tests and the smoke test, with and without lag, on every pu
 
 When a person does ask for thorough testing, run `python tools/smoke_test.py <path-to-godot>`. For movement, damage or syncing, add `--lag 60 --loss 2` and repeat it, because sync bugs are intermittent.
 
-To see the game, run one copy with a window and `-- --host --bot --autostart=2 --shots=<folder>`, and a second with `--headless` and `-- --join=127.0.0.1 --bot`. The first saves a picture of each phase. More options are in `docs/ARCHITECTURE.md`.
+To see the game, run one copy with a window and `-- --host --autostart=2 --shots=<folder>`, and a second with `--headless` and `-- --join=127.0.0.1`. The first saves a picture of each phase. More options are in `docs/ARCHITECTURE.md`.
 
 ## How we share work
 
