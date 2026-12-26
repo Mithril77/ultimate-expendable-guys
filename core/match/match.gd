@@ -93,6 +93,7 @@ func _physics_process(delta: float) -> void:
 		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
 			_finish(player.player_id)
 	_track_loose_items()
+	_tend_pigs(delta)
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
 	_settle_items()
@@ -241,8 +242,10 @@ func _server_attack(heavy: bool) -> void:
 		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
 		if held.is_body and _carrying.has(id):
 			_put_down(id, spot, {velocity = push})
-		elif state.throw_item(id, spot, push, player.rotation.y):
+		elif state.throw_item(id, spot, push, player.rotation.y + (PI / 2.0 if held.animal_health > 0 else 0.0)):
 			_dirty = true
+			if held.animal_health > 0 and state.items[-1].pig.health > 0:
+				hear(&"pig_squeal", spot)
 
 
 func _carry(id: int, body: int) -> void:
@@ -301,8 +304,11 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 		var target := get_player(id)
 		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
 			continue
-		if attacker.can_reach(target):
+		if attacker.can_reach(target.global_position + Vector3.UP * 1.1):
 			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
+	for found in _pigs():
+		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
+			_strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance)
 	var uid := _prop_in_reach(attacker, attack.reach)
 	if state.damage_prop(uid, attack.damage):
 		_dirty = true
@@ -364,7 +370,7 @@ func _check_carriers() -> void:
 	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests and bombs.
 	for id: int in state.players:
 		var held := state.held_item(id)
-		var burden := 0 if held == null or not held.in_arms else Player.CHEST if held.is_loot else Player.BOMB
+		var burden := 0 if held == null or not held.in_arms else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
 		if get_player(id) and burden != _hauling.get(id, 0):
 			_hauling[id] = burden
 			get_player(id).add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
@@ -378,6 +384,58 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 		hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
+
+
+## Every pig there is, as {pig, body, at, holder}. body: its Pig, or null while a player holds it.
+func _pigs() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for item: Dictionary in state.items:
+		var body := item_holder.get_node_or_null(str(item.uid)) as Pig
+		if body:
+			found.append({pig = item.pig, body = body, at = body.position, holder = 0})
+	for id: int in state.players:
+		if not state.players[id].pig.is_empty() and get_player(id):
+			found.append({pig = state.players[id].pig, body = null, at = get_player(id).global_position + Vector3.UP, holder = id})
+	return found
+
+
+## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
+func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false) -> bool:
+	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out):
+		return false
+	_dirty = true
+	if body:
+		body.show_pig(pig)
+	hear(&"pig_squeal", at)
+	return true
+
+
+func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> void:
+	if hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance):
+		hear(attack.sound_name() + "_hit", found.at)
+		if found.body:
+			var push := Vector3(direction.x, 0, direction.z) * attack.knockback
+			found.body.knock(push + Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE))
+
+
+## Wakes the knocked out ones once they lie still, and has players nudge the others out of their way.
+func _tend_pigs(delta: float) -> void:
+	for found in _pigs():
+		var body: Pig = found.body
+		if (body == null or body.is_still()) and state.rest_pig(found.pig, delta):
+			_dirty = true
+		if body == null:
+			continue
+		body.nudge = Vector3.ZERO
+		for id: int in state.living_ids():
+			var player := get_player(id)
+			if player and player.form == Player.Form.ALIVE and player.carried_by == 0:
+				body.nudge_from(player.global_position)
+
+
+func _on_pig_fell(distance: float, body: Pig) -> void:
+	if distance >= state.rules.fall_knockout_height and randf() < state.rules.fall_knockout_chance:
+		hurt_pig(body.pig, body, body.position, 0, true)
 
 
 ## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take the same damage.
@@ -400,6 +458,14 @@ func _explode(blast: Dictionary) -> void:
 			if knocked_out or not alive or player.is_limp():
 				push.y *= Player.LIMP_LIFT
 			player.add_event({velocity = push, out = roundi(state.rules.knockout_seconds / NetworkTime.ticktime) if knocked_out else 0})
+	for found in _pigs():
+		var strength: float = 1.0 - found.at.distance_to(at) / BLAST_REACH
+		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK)
+		if strength <= 0.0 or not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+			continue
+		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength)
+		if found.body:
+			found.body.knock((at.direction_to(found.at) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength)
 	for placed: Dictionary in state.props:
 		var gap := INF
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):
@@ -427,9 +493,19 @@ func _hit_with_hat(uid: int, hat: LooseItem, from: Vector3) -> void:
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
 		_strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance)
-		hat.linear_velocity = hat.linear_velocity * -0.25 + Vector3.UP * 2.0
-		_thrown.erase(uid)
+		_bounce_hat(uid, hat)
 		return
+	for found in _pigs():
+		var near := Geometry3D.get_closest_point_to_segment(found.at, from, hat.position)
+		if found.holder == 0 and found.pig.health > 0 and near.distance_to(found.at) < HAT_HIT_REACH:
+			_strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance)
+			_bounce_hat(uid, hat)
+			return
+
+
+func _bounce_hat(uid: int, hat: LooseItem) -> void:
+	hat.linear_velocity = hat.linear_velocity * -0.25 + Vector3.UP * 2.0
+	_thrown.erase(uid)
 
 
 ## The server moves the hats and chests that are tumbling around and tells everyone where they are.
@@ -448,6 +524,8 @@ func _track_loose_items() -> void:
 			hat.is_settled = true
 			_dirty = true # Reliable, in case the last update got lost.
 		if item.at.y < map.kill_height:
+			if item.has("pig") and item.pig.health > 0:
+				hear(&"pig_squeal", item.at + Vector3.UP * 6.0)
 			state.items.erase(item)
 			_dirty = true
 	if not moved.is_empty() and Engine.get_physics_frames() % 2 == 0:
@@ -619,10 +697,16 @@ func _sync_items() -> void:
 			var node: Node3D = LooseItem.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
 			node.name = key
 			if node is LooseItem and multiplayer.is_server():
-				node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
+				if node is Pig:
+					node.landed.connect(func() -> void: hear(&"body_fall", node.position))
+					node.fell.connect(_on_pig_fell.bind(node), CONNECT_DEFERRED)
+				else:
+					node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
 			item_holder.add_child(node)
+		if item_holder.get_node(key) is Pig:
+			item_holder.get_node(key).show_pig(item.pig)
 
 
 ## Clients only: the server's loose items move by themselves.

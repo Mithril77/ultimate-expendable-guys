@@ -7,6 +7,7 @@ extends RefCounted
 const UNARMED := preload("res://core/player/unarmed.tres")
 const LOOSE_DROP_HEIGHT := 1.0
 const CHEST_MIDDLE := 0.22 ## Above its bottom, and about a bomb's.
+const PIG_MIDDLE := 0.36 ## Above its feet.
 const BODY := &"body" ## In the slot of someone carrying a body. Match knows whose.
 ## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
 const MAX_INSIDE := 0.3
@@ -19,12 +20,13 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb}
+## peer id -> {name, score, earned, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
+## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with one.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -35,7 +37,8 @@ var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
 ## Lit bombs also have {fuse, by}, as in players.
-## Hats, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
+## Pigs also have {pig}, as in players.
+## Hats, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
 var items: Array = []
 ## Server only. 0 until someone finishes this round.
@@ -59,7 +62,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, earned = [], health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
 		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {},
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
 	}
 
 
@@ -300,6 +303,10 @@ func finish(player_id: int) -> bool:
 		for placed: Dictionary in props:
 			if placed.uid == player.chest_from:
 				placed.looted = true
+	if held and held.animal_health > 0:
+		player.brought_pig = true
+		player.pig = {}
+		player.slots[player.active] = &""
 	return true
 
 
@@ -349,12 +356,32 @@ func burn_fuses(delta: float) -> Array[Dictionary]:
 	return blasts
 
 
-## Throws the hat, chest or bomb in hand. `at` is where it starts.
+## Hurts a pig, held or not. Returns false if it can't be, or is dead already.
+func hurt_pig(pig: Dictionary, amount: int, knocks_out := false) -> bool:
+	if phase != Phase.FIGHT or pig.health <= 0:
+		return false
+	pig.health = maxi(0, pig.health - amount)
+	if knocks_out and pig.out <= 0.0:
+		pig.out = rules.knockout_seconds
+	return true
+
+
+## Brings a knocked out pig closer to coming round. Returns true when it does.
+func rest_pig(pig: Dictionary, delta: float) -> bool:
+	if pig.out <= 0.0:
+		return false
+	pig.out = maxf(0.0, pig.out - delta)
+	return pig.out == 0.0
+
+
+## Throws the hat, chest, bomb or pig in hand. `at` is where it starts. Pigs are knocked out by it.
 func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or not held.is_thrown() or held.is_body:
 		return false
 	var player: Dictionary = players[player_id]
+	if not player.pig.is_empty():
+		player.pig.out = rules.knockout_seconds
 	_let_go(player, player.active, at, yaw, push)
 	return true
 
@@ -409,10 +436,12 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var id: StringName = items[index].id
 	var chest_from: int = items[index].get("from", 0)
 	var fuse: float = items[index].get("fuse", Registry.items[id].fuse_seconds)
+	var pig: Dictionary = items[index].get("pig", {})
 	items.remove_at(index)
 	player.slots[_make_room(player_id, id, spot, yaw)] = id
 	if chest_from != 0:
 		player.chest_from = chest_from
+	player.pig = pig if not pig.is_empty() else player.pig
 	if fuse > 0.0: # Picking it up lights it. Whoever had it last gets the credit.
 		player.bomb = {fuse = fuse, by = player_id}
 	return true
@@ -476,11 +505,14 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 	if not player.bomb.is_empty() and Registry.items[id].fuse_seconds > 0.0:
 		items[-1].merge(player.bomb)
 		player.bomb = {}
+	if Registry.items[id].animal_health > 0:
+		items[-1].pig = player.pig
+		player.pig = {}
 
 
-## Knocks a chest or bomb off whatever it stood on.
+## Knocks a chest or bomb off whatever it stood on, or lets a pig walk off.
 func loosen_chest(item: Dictionary) -> void:
-	item.at += Vector3.UP * CHEST_MIDDLE
+	item.at += Vector3.UP * (PIG_MIDDLE if item.has("pig") else CHEST_MIDDLE)
 	item.yaw += PI / 4.0 # They stand at an angle to their prop, see ItemDef.lay_out().
 	_loosen(item, Vector3.ZERO)
 
@@ -501,6 +533,8 @@ func _lay_out_item(placed: Dictionary) -> void:
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
+	if Registry.items[id].animal_health > 0:
+		items[-1].pig = {health = Registry.items[id].animal_health, out = 0.0}
 	_next_uid += 1
 
 
@@ -557,6 +591,8 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.active = 0
 		player.looted = &""
 		player.bomb = {}
+		player.pig = {}
+		player.brought_pig = false
 		player.hat = player.outfit.hat
 	# Everything goes back where it came from.
 	items.clear()
@@ -580,6 +616,9 @@ func _begin_fight() -> void:
 	for player: Dictionary in players.values():
 		player.health = rules.max_health
 		player.alive = true
+	for item: Dictionary in items:
+		if item.has("pig"):
+			loosen_chest(item)
 	_set_phase(Phase.FIGHT, rules.fight_seconds)
 
 

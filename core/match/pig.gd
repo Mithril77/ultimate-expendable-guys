@@ -1,0 +1,191 @@
+class_name Pig
+extends LooseItem
+## A pig nobody holds. Awake, it wanders around by itself; knocked out or dead, it tumbles like any
+## other loose item. Only the server simulates it.
+
+signal fell(distance: float) ## Server only: it landed.
+
+const LAYER := 0b1000 ## What hazards look for. Players walk through it, but nudge it aside.
+const WALK_SPEED := 1.6
+const ACCEL := 25.0
+const TURN_RATE := 4.0
+const LOOK_AHEAD := 0.75 ## From its middle.
+const DEEPEST_STEP := 1.0 ## It turns back at bigger drops than this.
+const UPRIGHT_RATE := 9.0
+const STILL_SPEED := 1.0
+const NUDGE_REACH := 0.75
+const NUDGE_SPEED := 4.0
+
+## See MatchState.players.
+var pig: Dictionary
+var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
+var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
+
+var _model: PigModel
+var _mood := -1
+var _standing := CollisionShape3D.new()
+var _lying := CollisionShape3D.new()
+var _surface := PhysicsMaterial.new()
+var _yaw := 0.0
+var _goal_yaw := 0.0
+var _is_walking := false
+var _next_whim := 0.0
+var _since_fall := 0.0
+var _last_rise := 0.0
+var _fall_top := -INF
+
+
+static func create_pig(item: Dictionary, simulated: bool) -> Pig:
+	var loose := Pig.new()
+	loose._model = Registry.items[item.id].scene.instantiate()
+	loose._model.position = Vector3.DOWN * MatchState.PIG_MIDDLE
+	loose.add_child(loose._model)
+	loose.transform = Transform3D(Basis(item.turn), item.at)
+	loose._goal = loose.transform
+	loose.freeze = not simulated
+	loose.collision_layer = LAYER if simulated else 0
+	loose.collision_mask = Player.SOLID_MASK
+	if simulated:
+		loose._add_shapes()
+		loose.linear_velocity = item.push
+	loose.show_pig(item.pig)
+	if simulated and loose._mood != PigModel.Mood.AWAKE:
+		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(7.0)
+	return loose
+
+
+func _add_shapes() -> void:
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = MatchState.PIG_MIDDLE
+	capsule.height = 1.0
+	_standing.shape = capsule
+	_standing.rotation.x = PI / 2.0
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.5, 0.7, 0.95)
+	_lying.shape = box
+	add_child(_standing)
+	add_child(_lying)
+	continuous_cd = true
+	angular_damp = 1.0
+	physics_material_override = _surface
+	contact_monitor = true
+	max_contacts_reported = 8
+	body_entered.connect(func(_body: Node) -> void:
+		if _mood != PigModel.Mood.AWAKE and linear_velocity.length() > HEARD_SPEED:
+			landed.emit())
+
+
+func _ready() -> void:
+	set_process(freeze) # Clients only.
+
+
+## Call whenever `now` has changed.
+func show_pig(now: Dictionary) -> void:
+	pig = now
+	var mood := PigModel.mood_of(now)
+	if mood == _mood:
+		return
+	_mood = mood
+	_model.show_pig(now)
+	if freeze:
+		return
+	var awake := mood == PigModel.Mood.AWAKE
+	lock_rotation = awake
+	can_sleep = mood == PigModel.Mood.DEAD
+	is_settled = false
+	sleeping = false
+	gravity_scale = (Player.GRAVITY if awake else Player.LIMP_GRAVITY) / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	_standing.set_deferred(&"disabled", not awake)
+	_lying.set_deferred(&"disabled", awake)
+	_surface.friction = 0.6
+	if awake:
+		_yaw = atan2(basis.z.x, basis.z.z)
+		_goal_yaw = _yaw
+		_is_walking = false
+		_next_whim = randf_range(0.5, 1.5)
+
+
+func is_still() -> bool:
+	return linear_velocity.length() < STILL_SPEED
+
+
+## Server only.
+func knock(push: Vector3) -> void:
+	is_settled = false
+	sleeping = false
+	var limp := _mood != PigModel.Mood.AWAKE
+	if limp:
+		push.y *= Player.LIMP_LIFT
+		angular_velocity += Vector3.UP.cross(push).limit_length(7.0)
+	linear_velocity = Vector3(linear_velocity.x + push.x, maxf(linear_velocity.y, push.y), linear_velocity.z + push.z)
+
+
+## Makes room for a player whose feet are at `feet`.
+func nudge_from(feet: Vector3) -> void:
+	var gap := position - feet
+	if absf(gap.y) < 1.5:
+		gap.y = 0.0
+		if gap.length() < NUDGE_REACH:
+			nudge += gap.normalized() * NUDGE_SPEED
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var speed := state.linear_velocity
+	var ground: Node = null
+	for i in state.get_contact_count():
+		if state.get_contact_local_normal(i).y > 0.6:
+			ground = state.get_contact_collider_object(i) as Node
+	_since_fall += state.step
+	if -speed.y >= fall_speed or _since_fall > HazardArea.FALL_MEMORY:
+		fall_speed = maxf(-speed.y, 0.0)
+		_since_fall = 0.0
+	var surface: PhysicsMaterial = ground.physics_material_override if ground is StaticBody3D else null
+	if surface and surface.bounce > 0.0 and _last_rise < -Player.BOUNCE_MIN_FALL:
+		speed.y = Player.BOUNCE_SPEED if _mood == PigModel.Mood.AWAKE else Player.LIMP_BOUNCE_SPEED
+		_fall_top = position.y
+	elif ground:
+		if _fall_top - position.y > 1.0:
+			fell.emit(_fall_top - position.y)
+		_fall_top = position.y
+	else:
+		_fall_top = maxf(_fall_top, position.y)
+	_last_rise = speed.y
+	if _mood == PigModel.Mood.AWAKE:
+		speed = _wander(state, speed, ground != null, Player.ICE_GRIP if surface and surface.friction < Player.ICE_FRICTION else 1.0)
+	state.linear_velocity = speed
+
+
+## Stands, turns and walks as it pleases. Returns its new speed.
+func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, grip: float) -> Vector3:
+	_next_whim -= state.step
+	if _next_whim <= 0.0:
+		_is_walking = randf() < 0.65
+		_next_whim = randf_range(1.5, 4.0) if _is_walking else randf_range(1.0, 3.0)
+		_goal_yaw = _yaw + randf_range(-2.0, 2.0)
+	if grounded:
+		_yaw = rotate_toward(_yaw, _goal_yaw, TURN_RATE * state.step)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _yaw)
+	var going := _is_walking and grounded and absf(angle_difference(_yaw, _goal_yaw)) < 0.5
+	if going and not _is_clear(state, ahead):
+		_goal_yaw = _yaw + randf_range(1.5, PI) * (1.0 if randf() < 0.5 else -1.0)
+		going = false
+	_surface.friction = 0.0 if going or not grounded or nudge != Vector3.ZERO else 1.0
+	var upright := Basis(Vector3.UP, _yaw)
+	state.transform.basis = state.transform.basis.orthonormalized().slerp(upright, 1.0 - exp(-UPRIGHT_RATE * state.step))
+	state.angular_velocity = Vector3.ZERO
+	if not grounded:
+		return speed
+	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * WALK_SPEED if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
+	return Vector3(flat.x, speed.y, flat.z)
+
+
+## Whether there is no wall ahead and something to walk on.
+func _is_clear(state: PhysicsDirectBodyState3D, ahead: Vector3) -> bool:
+	var space := state.get_space_state()
+	var middle := state.transform.origin
+	var spot := middle + ahead * LOOK_AHEAD
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(middle, spot, Player.SOLID_MASK))
+	if not wall.is_empty() and wall.normal.y < 0.5:
+		return false
+	var deepest: Vector3 = Vector3.DOWN * (MatchState.PIG_MIDDLE + DEEPEST_STEP)
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.6, spot + deepest, Player.SOLID_MASK)).is_empty()

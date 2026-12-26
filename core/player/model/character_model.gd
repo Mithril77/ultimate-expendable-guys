@@ -137,9 +137,18 @@ func burn(seconds: float) -> void:
 			holder.get_child(0).light(seconds)
 
 
+## Shows whether the pig in their arms is awake, knocked out or dead.
+func hold_pig(pig: Dictionary) -> void:
+	for holder in _carried:
+		var model := holder.get_child(0) as PigModel
+		if model:
+			model.held = true
+			model.show_pig(pig)
+
+
 func _hold(skeleton: Skeleton3D, item: ItemDef) -> Node3D:
 	if item.in_arms:
-		return _attach(skeleton, item, &"chest", ItemPose.IN_ARMS)
+		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS)
 	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP)
 
 

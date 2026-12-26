@@ -28,7 +28,9 @@ CREAM = ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "
 ROTTEN = ["12100e", "1f1c18", "2f2a24", "403a31", "524a3e", "655c4d", "7a705e", "92866f"]
 # Smooth stuff, painted in a few flat tones by paint_plain.
 PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2e8ec", "e6f7f6"], "padding": CLOTH["red"],
-    "rope": CREAM}
+    "rope": CREAM,
+    "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
+    "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -321,6 +323,8 @@ def paint_plain(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
                     tone[int(y), int(x)] = .95
                 way += rng.uniform(-.35, .35)
                 x, y = x + np.cos(way), y + np.sin(way)
+    if isinstance(board, Loft):  # Outlining every facet would make it look quilted.
+        corners = corners[:0]
     for a, b in zip(corners, np.roll(corners, -1, 0)):
         if np.linalg.norm(b - a) < 1e-6:
             continue
@@ -1135,6 +1139,66 @@ def bomb():
     return parts, False, PROPS.parent / "items/bomb"
 
 
+class Loft(Board):
+    """A closed eight-sided tube along z, for rounder things. `rings` are (z, x, y, radius), back to front."""
+    CORNERS = [(.42, -1), (1, -.42), (1, .42), (.42, 1), (-.42, 1), (-1, .42), (-1, -.42), (-.42, -1)]
+
+    def __init__(self, rings, tone=0.0, stone="pig", decal=None, wide=1.0):
+        self.tone, self.stamp, self.spin, self.stone, self.decal, self.swatch = tone, "", 1, stone, decal, None
+        self.upright, self.grain = True, np.array([0, .3, 1.0])
+        r = [np.array([[x + a * size * wide, y + b * size, z] for a, b in self.CORNERS]) for z, x, y, size in rings]
+        self.faces = [(np.array([a[i], a[(i + 1) % 8], b[(i + 1) % 8], b[i]]), False) for a, b in zip(r, r[1:]) for i in range(8)]
+        for ring, way in ((r[-1], 1), (r[0], -1)):
+            self.faces += [(ring[quad][::way], False) for quad in ([0, 1, 2, 3], [7, 0, 3, 4], [4, 5, 6, 7])]
+
+    def contains(self, p):
+        return np.zeros(p.shape[:-1], bool)
+
+
+def pig_body():
+    """The Pig without its legs, standing over its origin and facing -z. The eyes are in pig.tscn."""
+    rng = np.random.default_rng(91)
+    mud = [np.array(rgb(PLAIN["mud"][i])) for i in (3, 5)]
+    spots = [(rng.uniform(-.3, .3), rng.uniform(.25, .55), rng.uniform(-.2, .4), rng.uniform(.03, .07)) for _ in range(9)]
+
+    def dirty(image, at):
+        """Mud up to the belly, and splashes above it."""
+        a = np.floor(at * 48) / 48
+        on = a[..., 1] < .29 + .035 * np.sin(a[..., 2] * 23) + .025 * np.sin(a[..., 2] * 51 + a[..., 0] * 9)
+        for x, y, z, r in spots:
+            on |= (a[..., 0] - x) ** 2 + (a[..., 1] - y) ** 2 + (a[..., 2] - z) ** 2 < r ** 2
+        image[on] = np.where((np.sin(a[..., 2] * 40 + a[..., 1] * 33) > .4)[..., None], mud[1], mud[0])[on]
+
+    def nostrils(image, at):
+        a = np.floor(at * 64) / 64 + 1 / 128
+        image[(abs(abs(a[..., 0]) - .035) < .017) & (abs(a[..., 1] - .47) < .03) & (at[..., 2] < -.565)] = rgb(PLAIN["pig"][1])
+
+    # Rings go back to front along +z, so everything is built facing +z and turned round.
+    round_ = np.diag([-1., 1., -1.])
+    parts = [([Loft([(-.42, 0, .46, .13), (-.33, 0, .43, .235), (-.05, 0, .42, .27), (.2, 0, .43, .25), (.3, 0, .45, .18)], .06, decal=dirty)], [], round_, HERE),
+        ([Loft([(.17, 0, .52, .15), (.26, 0, .53, .185), (.41, 0, .53, .175), (.49, 0, .5, .115)], .12)], [], round_, HERE),
+        ([Loft([(.47, 0, .47, .085), (.575, 0, .47, .08)], -.1, decal=nostrils)], [], round_, HERE)]
+    for s in (-1, 1):
+        parts.append(limb((s * .1, .67, -.31), (s * .15, .78, -.36), (.065, .05), .014, -.04, "pig"))
+        parts.append(limb((s * .15, .775, -.355), (s * .185, .72, -.43), (.05, .012), .014, -.1, "pig", (0, .5, -1)))
+    curl = [(0, .5, .41), (.03, .55, .46), (.0, .6, .48), (-.035, .565, .5), (-.01, .52, .52)]
+    for a, b in zip(curl, curl[1:]):
+        parts.append(limb(a, b, .015, .015, -.04, "pig"))
+    return parts, False, PROPS.parent / "items/pig", 512
+
+
+def pig_leg():
+    """One of the Pig's legs, hanging from its origin."""
+    return [limb((0, -.21, 0), (0, .06, 0), (.05, .07), .058, -.02, "pig"), limb((0, -.24, 0), (0, -.17, 0), .056, .063, -.2, "mud")], False, PROPS.parent / "items/pig", 256
+
+
+def pig():
+    """The Pig's mud pad: a churned-up wallow within 2 m."""
+    blobs = [([(0, -.08, .05, .84), (.065, -.08, .05, .77)], .0), ([(0, .42, -.42, .55), (.052, .42, -.42, .49)], -.08), ([(0, -.5, .5, .46), (.05, -.5, .5, .4)], .05),
+        ([(.02, -.05, .02, .5), (.076, -.05, .02, .47)], -.22), ([(.02, .5, .45, .24), (.09, .5, .45, .17)], .08), ([(.02, -.6, -.35, .2), (.095, -.6, -.35, .13)], -.04)]
+    return [([Loft(rings, tone, "mud")], [], LAID, HERE) for rings, tone in blobs], False
+
+
 def testing_block():
     """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
     grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
@@ -1294,7 +1358,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "angel", "bomb", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         build(name, *globals()[name]())
         if name == "saw_blade":
             half_blades()
