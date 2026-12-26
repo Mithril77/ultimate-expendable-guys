@@ -17,6 +17,8 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/match/build_controller.gd` | Placing props, and the overhead camera |
 | `core/match/item_controller.gd` | Turns clicks and keys into requests to swap, pick up and use items |
 | `core/player/` | Movement, input and camera |
+| `core/sfx.gd` (autoload `Sfx`) | Plays sounds by name from `content/sounds`, and gives every button its clicks |
+| `core/match/match_sounds.gd`, `core/player/player_sounds.gd` | Sounds for whatever changes in the match, and for how a player moves |
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
@@ -28,6 +30,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
 - **Loose hats:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
 - **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
+- **Sounds:** worked out on each machine from what it sees. Only what the server alone notices, such as a hit landing, is sent, unreliably, with `Match.hear()`.
 - **Debris:** not synced. Each machine breaks its own copy of a destroyed prop, so it must never affect the game.
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game. A knocked out or dead player's real position is still simulated and synced; their ragdoll is only pulled along with it.
 

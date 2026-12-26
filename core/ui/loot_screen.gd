@@ -46,6 +46,7 @@ func _open_one() -> void:
 	var id := Collection.open_chest(CHEST)
 	if id == &"":
 		return
+	Sfx.play_flat(&"chest_open")
 	var def: CosmeticDef = Registry.cosmetics[id]
 	_found.text = def.display_name
 	_found.modulate = PropDef.RARITY_COLORS[def.rarity]

@@ -121,10 +121,15 @@ func _ready() -> void:
 	_probe.height = 1.6
 	camera_rig.setup(self)
 	visual.setup(self)
+	add_child(PlayerSounds.new())
 
 
 func is_local() -> bool:
 	return player_id == multiplayer.get_unique_id()
+
+
+func surface_sound(collider: Node) -> StringName:
+	return _match.sound_material_of(collider)
 
 
 func eye_height() -> float:
@@ -141,6 +146,8 @@ func apply_data(data: Dictionary) -> void:
 		stop(Form.DEAD if data.health <= 0 else Form.NONE)
 		if data.health <= 0:
 			_drop_ragdoll(data.push)
+			var fell := global_position.y < _match.map.kill_height + 1.0
+			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	name_label.text = data.name
@@ -515,9 +522,11 @@ func _after_tick_loop() -> void:
 	if out and _limp == null:
 		_limp = visual.drop_ragdoll(_last_push, true)
 		_limp.follow = self
+		Sfx.play(&"knockout", global_position + Vector3.UP)
 	elif not out and _limp:
 		if alive and form == Form.ALIVE:
 			visual.get_up(_limp)
+			Sfx.play(&"get_up", global_position + Vector3.UP)
 		_limp.queue_free()
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.

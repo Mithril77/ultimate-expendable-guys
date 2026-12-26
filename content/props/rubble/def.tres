@@ -11,3 +11,4 @@ is_small = true
 needs_floor = true
 rarity = 1
 health = 2000
+sound_material = &"stone"

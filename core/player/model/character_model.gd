@@ -19,6 +19,7 @@ const MAX_LEAN := 0.24
 const LEAN_RATE := 7.0
 const TURN_RATE := 12.0
 const FLOOR_REACH := 0.35
+const WHOOSH_TIME := 0.18 ## How far into its sound an attack is loudest.
 
 var _player: Player
 var _animation: AnimationPlayer
@@ -161,7 +162,9 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 
 ## Plays one attack with the item in hand, or without one.
 func attack(heavy: bool) -> void:
-	_arm.start((_held if _held else MatchState.UNARMED).attack(heavy))
+	var move := (_held if _held else MatchState.UNARMED).attack(heavy)
+	_arm.start(move)
+	Sfx.play_later(move.sound_name(), _player, move.hit_delay - WHOOSH_TIME)
 
 
 func is_attacking() -> bool:

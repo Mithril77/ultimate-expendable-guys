@@ -12,6 +12,8 @@ extends Resource
 ## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
 ## nobody has it, it tumbles around as a LooseHat.
 @export var is_hat := false
+## What a hat sounds like when it lands: wood, metal or cloth.
+@export var sound_material := &"wood"
 ## A chest, carried in both hands by someone who can't attack or carry a body meanwhile. Whoever
 ## brings it to the finish keeps it, to open in the menu. Its scene stands on its origin.
 @export var is_loot := false

@@ -1,0 +1,93 @@
+class_name PlayerSounds
+extends Node3D
+## Footsteps, jumps, landings, slides and so on, worked out from the player's synced movement.
+
+const STRIDE := 2.3 ## Metres per footstep.
+const CROUCH_STRIDE := 1.4
+const CROUCH_VOLUME := -9.0
+const FLOOR_REACH := 0.35
+const JUMP_RISE := 8.0 ## Knockback never lifts anyone this fast.
+const LAND_AIR_TIME := 0.15
+const HARD_LANDING := 14.0 ## Metres per second for a landing at full volume.
+
+var _player: Player
+var _slide: AudioStreamPlayer3D
+var _fly: AudioStreamPlayer3D
+var _stance := Player.Stance.STAND
+var _was_on_floor := true
+var _air_time := 0.0
+var _fall_speed := 0.0
+var _walked := 0.0
+var _carrier := 0
+
+
+func _ready() -> void:
+	_player = get_parent()
+	_slide = Sfx.loop(&"slide_loop", self)
+	_slide.stream_paused = true
+	if _player.is_local():
+		_fly = Sfx.loop(&"ghost_fly_loop", self)
+		_fly.stream_paused = true
+
+
+func _physics_process(delta: float) -> void:
+	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
+	if _fly:
+		_fly.stream_paused = _player.form != Player.Form.GHOST
+		_fly.volume_db = lerpf(_fly.volume_db, lerpf(-24.0, 0.0, minf(_player.velocity.length() / Player.GHOST_SPEED, 1.0)), 0.15)
+	_listen_for_carrying()
+	var walking := _player.form == Player.Form.ALIVE and _player.alive and not _player.is_knocked_out()
+	var sliding := walking and _player.stance == Player.Stance.SLIDE
+	_slide.stream_paused = not sliding
+	if sliding:
+		_slide.volume_db = lerpf(-14.0, 0.0, clampf(speed / Player.SLIDE_START_SPEED, 0.0, 1.0))
+	if not walking:
+		_was_on_floor = true
+		_air_time = 0.0
+		_stance = Player.Stance.STAND
+		return
+	if _player.stance == Player.Stance.MANTLE:
+		if _stance != Player.Stance.MANTLE:
+			Sfx.play(&"mantle", global_position + Vector3.UP)
+		_air_time = 0.0
+		_was_on_floor = true
+		_stance = _player.stance
+		return
+	_stance = _player.stance
+	var ground := _ground()
+	var on_floor := not ground.is_empty()
+	if not on_floor:
+		if _was_on_floor and _player.velocity.y > JUMP_RISE:
+			Sfx.play(&"jump", global_position)
+		_air_time += delta
+		_fall_speed = maxf(-_player.velocity.y, 0.0)
+	else:
+		var surface := _player.surface_sound(ground.collider)
+		if _air_time > LAND_AIR_TIME:
+			Sfx.play("land_" + surface, global_position, linear_to_db(clampf(_fall_speed / HARD_LANDING, 0.3, 1.0)))
+			_walked = 0.0
+		_air_time = 0.0
+		if not sliding:
+			var crouched := _stance == Player.Stance.CROUCH
+			_walked += speed * delta
+			if _walked > (CROUCH_STRIDE if crouched else STRIDE):
+				_walked = 0.0
+				Sfx.play("step_" + surface, global_position, CROUCH_VOLUME if crouched else 0.0)
+	_was_on_floor = on_floor
+
+
+## Being picked up, and being tossed or dropped again.
+func _listen_for_carrying() -> void:
+	if _player.carried_by == _carrier:
+		return
+	if _carrier == 0:
+		Sfx.play(&"lift", global_position + Vector3.UP)
+	elif _player.form in [Player.Form.ALIVE, Player.Form.DEAD] and _player.velocity.length() > Player.TOSS_SPEED * 0.8:
+		Sfx.play(&"toss", global_position + Vector3.UP)
+	_carrier = _player.carried_by
+
+
+func _ground() -> Dictionary:
+	var feet := _player.global_position
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+		feet + Vector3.UP * 0.3, feet + Vector3.DOWN * FLOOR_REACH, Player.SOLID_MASK))

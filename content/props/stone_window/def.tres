@@ -10,3 +10,4 @@ scene = ExtResource("scene")
 is_wall = true
 rarity = 1
 health = 3000
+sound_material = &"stone"

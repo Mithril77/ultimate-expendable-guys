@@ -10,3 +10,4 @@ scene = ExtResource("scene")
 fills_tile = true
 weight = 0.0
 health = 10000
+sound_material = &"metal"

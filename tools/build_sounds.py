@@ -1,0 +1,435 @@
+"""Every sound effect, made by code: no recordings and no AI audio. The instruments follow
+StreetWizard HexBrawl's make_sounds.py, plus wood, stone and metal ones.
+
+    python3 tools/build_sounds.py [name ...]     (needs numpy, scipy and ffmpeg)
+
+Writes content/sounds/<name>.ogg, or <name>_1.ogg, <name>_2.ogg... for variants, which Sfx
+picks from at random. A name ending in _loop repeats. Each sound has its own random seed, so
+changing one leaves the rest alone. `level` is how loud it is next to the others, 0 to 1.
+"""
+import os, subprocess, sys, zlib
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import butter, fftconvolve, sosfilt
+
+SR = 44100
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "content", "sounds")
+SOUNDS = {}
+rg = np.random.default_rng(0)
+
+
+def sound(name, level=0.6, count=1):
+    """Registers a function that makes one sound. It gets the variant's number, from 0."""
+    def add(make):
+        SOUNDS[name] = (make, level, count)
+        return make
+    return add
+
+
+# ---- instruments
+def tt(d): return np.arange(int(SR * d)) / SR
+def noise(d): return rg.normal(size=int(SR * d))
+def near(x, by=0.06): return x * rg.uniform(1 - by, 1 + by)
+def pitch(note): return 440 * 2 ** ((note - 69) / 12)
+
+def filt(x, f, kind, order=2):
+    return sosfilt(butter(order, np.array(f) / (SR / 2), kind, output="sos"), x)
+
+def burst(d, low, high, fall):
+    """A puff of noise between two pitches."""
+    return filt(noise(d), [low, high], "band") * np.exp(-tt(d) * fall)
+
+def modes(d, parts):
+    """Something solid ringing: (pitch, loudness, how fast it dies)."""
+    t = tt(d)
+    return sum(a * np.sin(2 * np.pi * near(f, 0.03) * t + rg.random() * 0.6) * np.exp(-t * k) for f, a, k in parts)
+
+def thump(d=0.3, low=55, drop=60, fall=14):
+    """A soft, deep blow whose pitch falls."""
+    t = tt(d)
+    return np.tanh(1.8 * np.sin(2 * np.pi * (low * t + drop * (1 - np.exp(-t * 30)) / 30)) * np.exp(-t * fall))
+
+def boom(d=1.4):
+    t = tt(d)
+    return np.tanh(6 * filt(noise(d), 420, "low", 3) * np.exp(-t * 3.2)) + 0.3 * burst(d, 1500, 7000, 14)
+
+def whoosh(d, low, high, peak=0.55):
+    """Air rushing by, brightest at `peak`, a share of its length."""
+    t = tt(d) / d
+    shape = np.where(t < peak, (t / peak) ** 2, ((1 - t) / (1 - peak)) ** 1.5)
+    dull = filt(noise(d), [low, (low + high) / 2.5], "band")
+    bright = filt(noise(d), [(low + high) / 3, high], "band")
+    return dull * shape + bright * shape ** 3
+
+def bell(f, d=2.0):
+    return modes(d, [(f, 0.5, 2.2), (f * 2.0, 0.25, 3.4), (f * 2.76, 0.2, 4.5), (f * 5.4, 0.1, 8)])
+
+def pluck(f, d=1.2):
+    """A lute string."""
+    n = int(SR / f)
+    b = filt(rg.uniform(-1, 1, n), 3500, "low", 1)
+    out = np.empty(int(SR * d))
+    for i in range(0, len(out), n):
+        out[i:i + n] = b[:len(out[i:i + n])]
+        b = 0.5 * (b + np.roll(b, 1)) * 0.995
+    return out * np.exp(-tt(d) * 1.8)
+
+def horn(f, d, attack=0.05):
+    """A battered war horn: brighter the louder it is, with a scoop up to the note."""
+    t = tt(d)
+    e = np.minimum(1, t / attack) * np.minimum(1, (d - t) / 0.12)
+    phase = 2 * np.pi * np.cumsum(f * (1 - 0.06 * np.exp(-t * 22)) * (1 + 0.004 * np.sin(2 * np.pi * 5 * t))) / SR
+    x = sum(np.sin(phase * n) / n * e ** (0.6 + n * 0.35) for n in range(1, 11))
+    return np.tanh(1.5 * x) * 0.6 + 0.03 * filt(noise(d), [400, 3000], "band") * e
+
+def snare(d=0.25):
+    return np.tanh(1.5 * (0.7 * burst(d, 900, 8000, 16) + 0.6 * modes(d, [(185, 1, 22)])))
+
+WOOD = [(1, 1, 26), (2.31, 0.6, 38), (3.9, 0.35, 55), (6.2, 0.2, 80)]
+STONE = [(1, 0.6, 45), (1.7, 0.6, 60), (2.9, 0.4, 85), (5.1, 0.3, 120)]
+METAL = [(1, 0.6, 7), (1.58, 0.5, 9), (2.24, 0.45, 11), (2.92, 0.35, 13), (4.16, 0.25, 18), (5.43, 0.15, 24)]
+
+def knock(material, f, d=0.4, hard=1.0):
+    """Something striking wood, stone or metal. `hard` is how much of a click it has."""
+    if material == "wood":
+        return np.tanh(1.5 * modes(d, [(f * r, a, k) for r, a, k in WOOD])) + 0.6 * hard * burst(d, 500, 3500, 90)
+    if material == "stone":
+        return modes(d, [(f * 2 * r, a, k) for r, a, k in STONE]) + 1.6 * hard * burst(d, 1200, 7000, 65) + 1.5 * burst(d, 250, 1100, 35)
+    return 0.6 * modes(d, [(f * 2.2 * r, a, k) for r, a, k in METAL]) + 0.6 * hard * burst(d, 2000, 9000, 110) + 0.3 * modes(d, [(f * 0.6, 1, 25)])
+
+def crumbs(x, material, start, end, count, low, high, loud):
+    """Scatters small knocks, thinning out towards the end."""
+    for _ in range(count):
+        at = start + (end - start) * rg.random() ** 1.7
+        x.put(knock(material, rg.uniform(low, high), 0.25), at, loud * rg.uniform(0.3, 1) * (1.15 - (at - start) / (end - start)))
+    return x
+
+def cloth(d=0.2):
+    t = tt(d)
+    return filt(noise(d), [700, 5000], "band") * np.sin(np.pi * t / d) ** 2 * (0.6 + 0.4 * np.sin(2 * np.pi * near(28) * t))
+
+def grunt(f, d, fall=0.35):
+    """A wordless "oof": a buzzing throat through two vowel peaks."""
+    t = tt(d)
+    buzz = 2 * ((np.cumsum(f * (1 - fall * t / d) * (1 + 0.02 * filt(noise(d), 30, "low", 1))) / SR) % 1) - 1
+    e = np.minimum(1, t / 0.02) * (1 - t / d) ** 1.3
+    return (filt(buzz, [380, 720], "band") + 0.5 * filt(buzz, [850, 1300], "band") + 0.1 * filt(noise(d), [600, 3000], "band")) * e
+
+def looped(d, shape):
+    """Noise that repeats without a seam. `shape` gives the loudness of each pitch."""
+    n = int(SR * d)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    spectrum = shape(np.maximum(f, 1)) * np.exp(2j * np.pi * rg.random(len(f)))
+    x = np.fft.irfft(spectrum, n)
+    return x / x.std()
+
+def peak(f, middle, width):
+    return np.exp(-(np.log2(f / middle) / width) ** 2)
+
+
+class Mix:
+    def __init__(self, d):
+        self.dry = np.zeros(int(SR * d))
+        self.wet = np.zeros(int(SR * d))
+
+    def put(self, x, at=0.0, loud=1.0, echo=0.0):
+        i = int(at * SR)
+        n = min(len(x), len(self.dry) - i)
+        if n > 0:
+            self.dry[i:i + n] += x[:n] * loud
+            self.wet[i:i + n] += x[:n] * loud * echo
+        return self
+
+    def done(self, room=0.8, drive=1.1):
+        x = self.dry.copy()
+        if self.wet.any():
+            n = int(SR * room)
+            tail = np.random.default_rng(9).normal(size=n) * np.exp(-np.arange(n) / SR * 6.2 / room)
+            x += filt(fftconvolve(self.wet, tail / np.sqrt((tail ** 2).sum()))[:len(x)], [180, 6000], "band") * 0.9
+        return np.tanh(x / np.percentile(abs(x), 99.9) * drive)
+
+
+# ---- moving about
+for m, low in (("wood", 150), ("stone", 210), ("metal", 170)):
+    @sound(f"step_{m}", 0.3, 4)
+    def _(i, m=m, low=low):
+        return Mix(0.3).put(thump(0.12, 85, 60, 45), 0, 0.35).put(knock(m, near(low, 0.12), 0.25, 0.5), 0.004, 0.8).put(burst(0.1, 900, 4000, 50), 0.02, 0.45).done()
+
+    @sound(f"land_{m}", 0.55, 2)
+    def _(i, m=m, low=low):
+        return Mix(0.6).put(thump(0.3, 60, 90, 18), 0, 0.7).put(knock(m, near(low * 0.8), 0.4), 0.003, 1, 0.1).put(knock(m, near(low), 0.3), 0.05, 0.5).put(cloth(0.18), 0.03, 0.15).done(0.4)
+
+@sound("jump", 0.32, 2)
+def _(i): return Mix(0.35).put(whoosh(0.24, 350, 2600, 0.3), 0, 1).put(cloth(0.12), 0, 0.3).put(thump(0.1, 80, 30, 45), 0, 0.5).done()
+
+@sound("mantle", 0.45, 2)
+def _(i): return Mix(0.5).put(knock("wood", near(230), 0.15, 0.4), 0, 0.35).put(cloth(0.24), 0.03, 0.6).put(grunt(near(135), 0.16, 0.1), 0.05, 0.9).put(thump(0.12, 70, 40, 40), 0.24, 0.6).done()
+
+@sound("slide_loop", 0.4)
+def _(i):
+    x = looped(1.5, lambda f: peak(f, 900, 1.3) + 0.5 * peak(f, 3200, 0.8) + 0.8 * peak(f, 180, 0.7))
+    return x * (1 + 0.25 * looped(1.5, lambda f: (f < 40) * (f > 3)))
+
+@sound("ghost", 0.45)
+def _(i):
+    t = tt(1.1)
+    wail = np.sin(2 * np.pi * np.cumsum(420 + 260 * t + 14 * np.sin(2 * np.pi * 6 * t)) / SR) * np.sin(np.pi * t / 1.1) ** 2
+    return Mix(1.8).put(wail, 0, 0.35, 0.8).put(whoosh(1.0, 400, 3500, 0.4), 0, 0.6, 0.4).done(1.4)
+
+@sound("ghost_fly_loop", 0.3)
+def _(i):
+    x = looped(3.0, lambda f: peak(f, 520, 0.35) + 0.35 * peak(f, 1250, 0.3))
+    return x * (1 + 0.3 * np.sin(2 * np.pi * tt(3.0)))
+
+
+# ---- fighting: each attack through the air, then landing on someone
+@sound("punch", 0.3, 2)
+def _(i): return Mix(0.3).put(whoosh(0.2, 500, 3500), 0, 1).put(cloth(0.1), 0.02, 0.2).done()
+
+@sound("shove", 0.4)
+def _(i): return Mix(0.45).put(whoosh(0.3, 250, 2000), 0, 1).put(cloth(0.2), 0.04, 0.35).put(grunt(125, 0.18, 0.1), 0.06, 0.5).done()
+
+@sound("swing", 0.42, 2)
+def _(i): return Mix(0.4).put(whoosh(near(0.3), 380, 4200), 0, 1).done()
+
+@sound("heavy_swing", 0.6)
+def _(i): return Mix(0.6).put(whoosh(0.4, 160, 2600, 0.5), 0, 1).put(whoosh(0.3, 900, 5500), 0.06, 0.5).put(grunt(115, 0.22, 0.2), 0.02, 0.5).done()
+
+@sound("throw", 0.4)
+def _(i): return Mix(0.45).put(whoosh(0.22, 450, 3600), 0, 1).put(whoosh(0.2, 700, 3000), 0.14, 0.4).put(cloth(0.12), 0, 0.3).done()
+
+@sound("throw_soft", 0.35)
+def _(i): return Mix(0.4).put(whoosh(0.2, 450, 3000), 0, 0.7).put(cloth(0.3), 0.03, 0.8).done()
+
+@sound("throw_soft_hit", 0.5, 2)
+def _(i): return Mix(0.4).put(burst(0.12, 700, 5000, 40), 0, 1).put(cloth(0.2), 0.02, 0.6).put(grunt(near(145), 0.14), 0.03, 0.4).done()
+
+@sound("punch_hit", 0.6, 3)
+def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).put(grunt(near(140, 0.12), 0.16), 0.03, 0.5).done()
+
+@sound("shove_hit", 0.55, 2)
+def _(i): return Mix(0.5).put(thump(0.3, 60, 50, 18)).put(cloth(0.2), 0, 0.5).put(grunt(near(125, 0.1), 0.24), 0.03, 0.7).done()
+
+@sound("swing_hit", 0.75, 3)
+def _(i): return Mix(0.6).put(thump(0.28, 65, 100, 18), 0, 0.7).put(knock("wood", near(310, 0.1), 0.3), 0, 1.2, 0.15).put(burst(0.12, 900, 5000, 45), 0, 0.6).put(grunt(near(135, 0.12), 0.2), 0.04, 0.45).done(0.5)
+
+@sound("heavy_swing_hit", 0.95, 2)
+def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood", near(240), 0.4), 0, 0.8, 0.3).put(boom(0.6), 0, 0.45, 0.2).put(grunt(near(120), 0.34), 0.05, 0.5).done(0.9, 1.3)
+
+@sound("throw_hit", 0.6, 2)
+def _(i): return Mix(0.6).put(knock("wood", near(420), 0.3), 0, 0.8, 0.15).put(thump(0.15, 80, 70, 30), 0, 0.7).put(grunt(near(145), 0.16), 0.03, 0.4).done(0.5)
+
+@sound("knockout", 0.7)
+def _(i):
+    """A clonk, then birds round the head."""
+    x = Mix(1.7).put(knock("wood", 520, 0.3), 0, 0.8, 0.3).put(bell(pitch(67), 1.0), 0.01, 0.6, 0.4)
+    for k in range(6):
+        t = tt(0.09)
+        chirp = np.sin(2 * np.pi * np.cumsum(2300 + 1500 * np.sin(np.pi * t / 0.09)) / SR) * np.sin(np.pi * t / 0.09)
+        x.put(chirp, 0.32 + k * 0.15 + 0.03 * (k % 2), 0.28 - 0.03 * k, 0.4)
+    return x.done(0.9)
+
+@sound("get_up", 0.4)
+def _(i): return Mix(0.6).put(cloth(0.35), 0, 0.6).put(grunt(120, 0.3, -0.25), 0.08, 1).done()
+
+@sound("death", 0.8, 2)
+def _(i): return Mix(1.6).put(grunt([150, 132][i], 0.5, 0.5), 0, 1.0, 0.3).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
+
+@sound("fall_death", 0.75)
+def _(i):
+    """Shrinking away into the clouds, then a puff."""
+    t = tt(0.9)
+    whistle = np.sin(2 * np.pi * np.cumsum(1500 * np.exp(-t * 1.6)) / SR) * np.minimum(1, t / 0.03) * (1 - t / 0.9) ** 0.7
+    return Mix(1.8).put(whistle, 0, 0.45, 0.4).put(boom(0.6), 0.86, 0.6, 0.4).put(whoosh(0.7, 200, 1800, 0.2), 0.84, 0.8, 0.3).done(1.2)
+
+@sound("spike", 0.85)
+def _(i): return Mix(0.8).put(knock("wood", 380, 0.2), 0, 0.5).put(burst(0.2, 1500, 8000, 28), 0, 0.8).put(burst(0.35, 250, 1500, 14), 0.03, 0.8).put(thump(0.3, 55, 90, 16), 0.01, 0.8).done(0.5, 1.3)
+
+@sound("body_fall", 0.5, 3)
+def _(i): return Mix(0.6).put(thump(0.3, near(48), 50, 16)).put(burst(0.2, 150, 900, 25), 0, 0.6).put(thump(0.2, near(60), 40, 22), rg.uniform(0.07, 0.12), 0.5).put(cloth(0.2), 0.03, 0.2).done()
+
+@sound("lift", 0.5)
+def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0.05, 1).put(thump(0.15, 60, 30, 30), 0.3, 0.7).done()
+
+@sound("toss", 0.5)
+def _(i): return Mix(0.5).put(grunt(140, 0.2, 0.1), 0, 0.8).put(whoosh(0.35, 250, 2200, 0.4), 0.02, 1).done()
+
+
+# ---- items
+@sound("pick_up", 0.45)
+def _(i): return Mix(0.4).put(cloth(0.12), 0, 0.4).put(knock("wood", 480, 0.2, 0.5), 0.05, 0.6).put(knock("wood", 640, 0.2, 0.5), 0.12, 0.6).done()
+
+@sound("drop", 0.45)
+def _(i): return Mix(0.6).put(knock("wood", 300, 0.3), 0, 0.9, 0.1).put(knock("wood", 340, 0.25), 0.13, 0.45, 0.1).put(knock("wood", 370, 0.2), 0.21, 0.25).done(0.4)
+
+@sound("swap", 0.35)
+def _(i): return Mix(0.35).put(whoosh(0.18, 500, 3000), 0, 0.6).put(cloth(0.14), 0.02, 0.5).put(knock("wood", 520, 0.12, 0.4), 0.13, 0.4).done()
+
+@sound("wear", 0.45)
+def _(i): return Mix(0.4).put(cloth(0.16), 0, 0.6).put(thump(0.12, 110, 40, 35), 0.12, 0.8).put(knock("wood", 260, 0.15, 0.3), 0.12, 0.4).done()
+
+for m, f in (("wood", 330), ("metal", 360)):
+    @sound(f"hat_{m}", 0.45, 3)
+    def _(i, m=m, f=f):
+        return Mix(1.0).put(knock(m, near(f, 0.1), 0.7), 0, 1, 0.15).put(knock(m, near(f * 1.1), 0.4), 0.07, 0.3).done(0.5)
+
+@sound("hat_cloth", 0.3, 2)
+def _(i): return Mix(0.3).put(cloth(0.2), 0, 1).put(thump(0.1, 90, 30, 40), 0.05, 0.4).done()
+
+
+# ---- building and breaking
+for m, f in (("wood", 170), ("stone", 150), ("metal", 130)):
+    @sound(f"place_{m}", 0.7)
+    def _(i, m=m, f=f):
+        return Mix(0.9).put(thump(0.3, 55, 80, 16), 0, 0.6).put(knock(m, f, 0.5), 0, 1.1, 0.2).put(knock(m, f * 1.5, 0.3), 0.11, 0.5, 0.2).put(knock(m, f * 1.6, 0.3), 0.2, 0.35, 0.2).done(0.6)
+
+    @sound(f"hit_{m}", 0.6, 3)
+    def _(i, m=m, f=f):
+        return crumbs(Mix(0.7).put(knock(m, near(f * 1.3, 0.1), 0.45), 0, 1, 0.15).put(thump(0.15, 80, 80, 28), 0, 0.4), m, 0.06, 0.4, 4, f * 3, f * 6, 0.18).done(0.5)
+
+    @sound(f"break_{m}", 0.95, 2)
+    def _(i, m=m, f=f):
+        x = Mix(2.0).put(boom(1.0), 0, 0.6, 0.2).put(thump(0.5, 40, 120, 9), 0, 0.8)
+        for k in range(5):  # Cracks, one after the other.
+            x.put(knock(m, near(f * (1.6 - k * 0.15), 0.15), 0.4), k * rg.uniform(0.02, 0.05), 0.9 - k * 0.1, 0.2)
+        return crumbs(x, m, 0.15, 1.5, 26, f * 1.5, f * 5, 0.45).done(0.8, 1.3)
+
+@sound("rotate", 0.35)
+def _(i): return Mix(0.25).put(knock("wood", 420, 0.1), 0, 0.7).put(knock("wood", 560, 0.12), 0.06, 0.8).done()
+
+@sound("denied", 0.45)
+def _(i): return Mix(0.45).put(knock("wood", 150, 0.18, 0.3), 0, 1).put(knock("wood", 125, 0.22, 0.3), 0.12, 1).put(horn(pitch(38), 0.2, 0.01), 0.02, 0.2).done()
+
+
+# ---- the dice tray
+@sound("tray_open", 0.6)
+def _(i): return Mix(1.0).put(whoosh(0.35, 250, 2500, 0.7), 0, 0.7).put(thump(0.3, 60, 60, 16), 0.26, 0.9).put(knock("wood", 140, 0.4), 0.26, 0.9, 0.2).done(0.5)
+
+@sound("tray_close", 0.45)
+def _(i): return Mix(0.5).put(knock("wood", 170, 0.2), 0, 0.5).put(whoosh(0.35, 250, 2500, 0.3), 0, 0.9).done()
+
+for m, f in (("wood", 380), ("stone", 330), ("metal", 400)):
+    @sound(f"tray_{m}", 0.5, 4)
+    def _(i, m=m, f=f):
+        return Mix(0.35).put(knock(m, near(f, 0.15), 0.25), 0, 1).put(thump(0.1, 110, 40, 45), 0, 0.5).done()
+
+@sound("tray_ready", 0.5)
+def _(i): return Mix(1.2).put(pluck(pitch(69), 0.9), 0, 0.8, 0.3).put(pluck(pitch(76), 0.9), 0.09, 0.9, 0.3).done(0.7)
+
+@sound("tray_grab", 0.55)
+def _(i): return Mix(0.9).put(knock("wood", 430, 0.2), 0, 0.7).put(whoosh(0.25, 500, 4000, 0.4), 0.02, 0.5).put(pluck(pitch(81), 0.7), 0.05, 0.6, 0.3).done(0.6)
+
+@sound("tray_taken", 0.4)
+def _(i): return Mix(0.4).put(knock("wood", 340, 0.2), 0, 0.7).put(whoosh(0.25, 400, 2500, 0.4), 0.02, 0.5).done()
+
+
+# ---- menus
+@sound("hover", 0.16)
+def _(i): return Mix(0.1).put(knock("wood", 620, 0.08, 0.5)).done()
+
+@sound("click", 0.42)
+def _(i): return Mix(0.25).put(knock("wood", 300, 0.18)).put(knock("wood", 460, 0.12), 0.045, 0.5).put(thump(0.08, 100, 40, 50), 0, 0.5).done()
+
+@sound("type", 0.2, 3)
+def _(i): return Mix(0.12).put(burst(0.08, 1800, 6500, 70)).put(knock("wood", near(700, 0.1), 0.08, 0.4), 0, 0.4).done()
+
+
+# ---- the match
+@sound("countdown", 0.4)
+def _(i): return Mix(0.4).put(knock("wood", 760, 0.15), 0, 0.9, 0.2).put(knock("wood", 380, 0.15), 0, 0.5).done(0.4)
+
+@sound("place_start", 0.55)
+def _(i): return Mix(1.3).put(horn(pitch(57), 0.18), 0, 0.7, 0.4).put(horn(pitch(62), 0.45), 0.2, 0.8, 0.4).done(1.0)
+
+@sound("fight_start", 0.8)
+def _(i):
+    x = Mix(2.2).put(thump(0.5, 45, 90, 8), 0, 0.8, 0.3).put(snare(), 0, 0.5, 0.3)
+    for f, loud in ((50, 0.6), (57, 0.7), (62, 0.7)):
+        x.put(horn(pitch(f), 1.0), 0, loud, 0.5)
+    return x.done(1.6)
+
+@sound("round_over", 0.65)
+def _(i): return Mix(2.6).put(bell(pitch(50), 2.4), 0, 1, 0.4).put(bell(pitch(57), 2.0), 0.0, 0.3, 0.4).put(thump(0.4, 50, 60, 10), 0, 0.6).done(1.4)
+
+@sound("finish", 0.7)
+def _(i):
+    x = Mix(1.9)
+    for k, n in enumerate((62, 66, 69, 74)):
+        x.put(horn(pitch(n), 0.14 if k < 3 else 0.6, 0.02), k * 0.11, 0.6, 0.4).put(pluck(pitch(n + 12), 1.0), k * 0.11, 0.6, 0.4)
+    return x.done(1.1)
+
+@sound("finish_other", 0.4)
+def _(i): return Mix(1.3).put(pluck(pitch(69), 0.9), 0, 0.8, 0.4).put(pluck(pitch(74), 0.9), 0.1, 0.8, 0.4).done(0.9)
+
+@sound("victory", 0.8)
+def _(i):
+    x = Mix(3.4)
+    for at, d, chord in ((0, 0.13, (62, 66)), (0.17, 0.13, (62, 66)), (0.34, 0.13, (62, 66)), (0.51, 0.4, (66, 69)), (0.98, 0.2, (64, 69)), (1.22, 1.2, (62, 66, 69, 74))):
+        for n in chord:
+            x.put(horn(pitch(n), d, 0.02), at, 0.55, 0.5)
+        x.put(snare(), at, 0.3, 0.3)
+    return x.put(thump(0.6, 42, 90, 7), 1.22, 0.9, 0.3).done(1.5)
+
+@sound("match_over", 0.65)
+def _(i):
+    x = Mix(2.8)
+    for at, d, n in ((0, 0.3, 62), (0.36, 0.3, 60), (0.72, 1.1, 57)):
+        x.put(horn(pitch(n), d), at, 0.7, 0.5).put(horn(pitch(n - 12), d), at, 0.5, 0.4)
+    return x.done(1.4)
+
+@sound("chest_open", 0.65)
+def _(i):
+    """A latch, a creaking lid and a glimmer from inside."""
+    t = tt(0.5)
+    creak = np.sin(2 * np.pi * np.cumsum(28 + 45 * t) / SR) > 0.93
+    x = Mix(2.2).put(knock("metal", 420, 0.3), 0, 0.6, 0.2).put(filt(creak * noise(0.5), [500, 2600], "band"), 0.08, 1.6, 0.2).put(knock("wood", 150, 0.4), 0.58, 1, 0.3)
+    for k, n in enumerate((74, 78, 81, 86)):
+        x.put(pluck(pitch(n), 1.2), 0.6 + k * 0.08, 0.6, 0.5)
+    return x.done(1.2)
+
+@sound("join", 0.45)
+def _(i): return Mix(0.9).put(knock("wood", 200, 0.3), 0, 0.8, 0.2).put(knock("wood", 200, 0.3), 0.14, 0.8, 0.2).put(pluck(pitch(74), 0.6), 0.26, 0.6, 0.3).done(0.6)
+
+@sound("leave", 0.45)
+def _(i): return Mix(1.0).put(modes(0.35, [(330, 0.3, 6), (505, 0.2, 8)]) * np.sin(np.pi * tt(0.35) / 0.35), 0, 0.3).put(knock("wood", 120, 0.5), 0.32, 1, 0.3).put(thump(0.3, 50, 50, 16), 0.32, 0.8).done(0.6)
+
+
+# ---- places
+@sound("wind_loop", 0.4)
+def _(i):
+    n = tt(12.0)
+    gusts = lambda k, p: 1 + 0.45 * np.sin(2 * np.pi * n * k / 12 + p) + 0.25 * np.sin(2 * np.pi * n * (2 * k + 1) / 12 + 2 * p)
+    return looped(12.0, lambda f: peak(f, 260, 0.9)) * gusts(1, 0) + 0.35 * looped(12.0, lambda f: peak(f, 750, 0.25)) * gusts(2, 1.5) ** 2
+
+@sound("torch_loop", 0.35)
+def _(i):
+    x = looped(6.0, lambda f: peak(f, 170, 1.0) + 0.12 * peak(f, 1500, 1.2)) * (1 + 0.25 * looped(6.0, lambda f: (f < 12) * (f > 1)))
+    for _ in range(60):  # Crackles.
+        at, pop = rg.integers(len(x)), burst(0.03, 1500, 8000, rg.uniform(150, 400)) * rg.uniform(1, 9)
+        x[(at + np.arange(len(pop))) % len(x)] += pop
+    return x
+
+
+def save(name, x, level, loop):
+    if not loop:
+        loud = np.convolve(abs(x), np.ones(441) / 441, "same")
+        x = x[:np.where(loud > 0.004)[0][-1] + 1000].copy()
+        fade = min(len(x) // 3, int(SR * 0.1))
+        x[-fade:] *= np.linspace(1, 0, fade)
+        x[:30] *= np.linspace(0, 1, 30)  # No click.
+    x = x / abs(x).max() * level
+    path = os.path.join(OUT, name)
+    wavfile.write(path + ".tmp.wav", SR, (x * 32767).astype(np.int16))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path + ".tmp.wav", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+        "-c:a", "libvorbis", "-q:a", "5", path + ".ogg"], check=True)
+    os.remove(path + ".tmp.wav")
+
+
+os.makedirs(OUT, exist_ok=True)
+for name in sys.argv[1:] or SOUNDS:
+    make, level, count = SOUNDS[name]
+    for i in range(count):
+        full = name if count == 1 else f"{name}_{i + 1}"
+        rg = np.random.default_rng(zlib.crc32(full.encode()))
+        save(full, make(i), level, name.endswith("_loop"))
+print(len(os.listdir(OUT)), "files")

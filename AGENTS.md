@@ -52,11 +52,12 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 | Map | `content/maps/<id>/def.tres` and scene | No |
 | Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
 | Cosmetic | `content/cosmetics/<id>/def.tres` and scene, built in place on the body in its rest pose (`tools/build_cosmetics.py`) | No |
+| Sound | A function in `tools/build_sounds.py`, which makes them all in code, then `Sfx.play(&"<name>", where)` | No |
 | Balance numbers | `content/modes/<id>/rules.tres` | Yes, so keep the PR tiny |
 
 Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
 
-**Prop rules:** set `rarity` (0 common, 1 uncommon); it decides how often the prop is dealt. Set `health`: how much damage breaks it. The origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre; floors set `is_floor` and lie centred on that origin; ramps and anything else that needs a tile to itself set `fills_tile`. Props that are a 1 m cube set `is_small`, with the origin at their own bottom centre. Set `needs_floor` on anything that must stand on a flat surface; `FlatSurfaces` works those out from box collision shapes. The look of all three may overhang by 0.2 m to hide joins. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
+**Prop rules:** set `rarity` (0 common, 1 uncommon); it decides how often the prop is dealt. Set `health`: how much damage breaks it. Set `sound_material` if it isn't wood: stone or metal. The origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre; floors set `is_floor` and lie centred on that origin; ramps and anything else that needs a tile to itself set `fills_tile`. Props that are a 1 m cube set `is_small`, with the origin at their own bottom centre. Set `needs_floor` on anything that must stand on a flat surface; `FlatSurfaces` works those out from box collision shapes. The look of all three may overhang by 0.2 m to hide joins. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
 
 **Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked.
 

@@ -10,3 +10,4 @@ scene = ExtResource("scene")
 needs_floor = true
 rarity = 1
 health = 2500
+sound_material = &"metal"

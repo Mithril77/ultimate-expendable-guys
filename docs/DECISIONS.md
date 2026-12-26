@@ -33,6 +33,7 @@
 - A loot chest is an uncommon prop. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, and whoever has it can't attack or carry a body. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic they don't own yet
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
+- Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
 
 ## Technical defaults (changeable, but costly later)
 

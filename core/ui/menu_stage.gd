@@ -21,6 +21,8 @@ func _ready() -> void:
 	model.set_process(false) # It would follow a player.
 	model.get_node(^"Model/AnimationPlayer").play(&"idle")
 	# The match behind the stage can't be seen, so don't draw it.
+	var fire := Sfx.loop(&"torch_loop", self)
+	visibility_changed.connect(func() -> void: fire.stream_paused = not visible)
 	visibility_changed.connect(func() -> void: get_viewport().disable_3d = visible)
 	get_viewport().disable_3d = visible
 
