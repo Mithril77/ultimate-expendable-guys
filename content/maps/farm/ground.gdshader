@@ -29,7 +29,7 @@ void fragment() {
 	vec3 high = vec3(0.27, 0.35, 0.12);
 	bool yard = p.x > -20.6 && p.x < 24.6 && p.y > -40.6 && p.y < 36.6;
 	if (yard) {
-		float edge = abs(p.x - mix(-0.4, 2.0, smoothstep(-17.0, -4.0, p.y))) + (noise(p * 1.1) - 0.5) * 1.1 + (noise(p * 6.0) - 0.5) * 0.5;
+		float edge = abs(p.x - mix(-2.0, 2.0, smoothstep(-16.0, 0.0, p.y))) + (noise(p * 1.1) - 0.5) * 1.1 + (noise(p * 6.0) - 0.5) * 0.5;
 		if (edge < 1.5 && p.y > -20.0 && p.y < 21.0) {
 			low = vec3(0.2, 0.13, 0.075);
 			high = vec3(0.38, 0.27, 0.16);

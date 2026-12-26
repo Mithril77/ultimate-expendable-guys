@@ -241,7 +241,7 @@ shape = SubResource("bale_box")
 position = Vector3(2, 4.1, 26)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
-position = Vector3(0.2, 11.1, -24.5)
+position = Vector3(-2, 11.1, -24)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(2, 4.15, 26)
