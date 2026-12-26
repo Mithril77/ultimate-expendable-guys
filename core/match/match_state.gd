@@ -142,6 +142,12 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		return false
 	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
 		return false
+	var buried := def.small_cells(cell, rot).filter(func(wanted: Vector3i) -> bool:
+		return map.solid_boxes().any(func(box: AABB) -> bool:
+			return box.has_point((Vector3(wanted) + Vector3.ONE / 2.0) * Grid.SMALL)))
+	# Walls and floors may be partly inside the map, but not hidden in it.
+	if buried.size() >= (def.small_cells(cell, rot).size() if def.is_wall or def.is_floor else 1):
+		return false
 	for wanted in def.small_cells(cell, rot):
 		# Walls and floors only take up one side of a tile, so they may touch anything.
 		if not def.is_wall and not def.is_floor and taken.has(wanted):
@@ -154,7 +160,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 
 ## True if a flat surface lies under everything this prop covers.
 func on_floor(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
-	var boxes := FlatSurfaces.solid_boxes(map)
+	var boxes := map.solid_boxes().duplicate()
 	for placed: Dictionary in props:
 		var placed_def: PropDef = Registry.props[placed.id]
 		for box in placed_def.solid_boxes():

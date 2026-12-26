@@ -9,6 +9,7 @@ signal changed
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"solo_debug"
+const DEFAULT_MAP := &"arena"
 const PICK_UP_REACH := 2.0
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
@@ -23,6 +24,7 @@ const NECK_DROP := 0.15 ## Below the eyes.
 
 var state: MatchState
 var mode_id := &""
+var map_id := &""
 var map: MapRoot
 
 var _dirty := false
@@ -42,9 +44,7 @@ var _carrying: Dictionary[int, int] = {}
 func _ready() -> void:
 	add_to_group(&"match")
 	set_mode(DEFAULT_MODE)
-	# Placeholder choice: the first map found.
-	map = Registry.maps.values()[0].scene.instantiate()
-	map_holder.add_child(map)
+	set_map(StringName(Session.options.get("map", DEFAULT_MAP)))
 	Session.started.connect(_on_session_started)
 	Session.ended.connect(_on_session_ended)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	_check_carriers()
 	if _dirty:
 		_dirty = false
-		_receive_state.rpc(mode_id, state.to_dict())
+		_receive_state.rpc(mode_id, map_id, state.to_dict())
 
 
 ## Starts from a clean slate with this mode's rules. Call before hosting.
@@ -96,6 +96,18 @@ func set_mode(id: StringName) -> void:
 		rules.fight_seconds = 8.0
 		rules.score_seconds = 1.0
 	state = MatchState.new(rules, mode.objective.new())
+
+
+## Swaps the map. Call before hosting; clients follow the host.
+func set_map(id: StringName) -> void:
+	if id == map_id:
+		return
+	if map:
+		map_holder.remove_child(map)
+		map.queue_free()
+	map_id = id
+	map = Registry.maps[id].scene.instantiate()
+	map_holder.add_child(map)
 
 
 func get_player(id: int) -> Player:
@@ -365,10 +377,11 @@ func _respawn_everyone(form: Player.Form) -> void:
 # --- Messages from the server ----------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
-func _receive_state(mode: StringName, data: Dictionary) -> void:
+func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) -> void:
 	if not multiplayer.is_server():
 		if mode != mode_id:
 			set_mode(mode)
+		set_map(map_name)
 		state.from_dict(data)
 	_sync_players()
 	_sync_props()

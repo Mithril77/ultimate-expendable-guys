@@ -32,6 +32,9 @@ func _ready() -> void:
 	$Menu/Box/JoinRow/Join.pressed.connect(_join)
 	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
 	_start.pressed.connect(game.request_start)
+	$Modes/Panel/Box/Map/Previous.pressed.connect(_step_map.bind(-1))
+	$Modes/Panel/Box/Map/Next.pressed.connect(_step_map.bind(1))
+	_step_map(0)
 	for id: StringName in Registry.modes:
 		var button := Button.new()
 		button.custom_minimum_size.y = 48
@@ -40,12 +43,20 @@ func _ready() -> void:
 		$Modes/Panel/Box/List.add_child(button)
 	game.changed.connect(_refresh_slots)
 	$PropTray.setup(game)
-	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
+	Session.ended.connect(func(reason: String) -> void:
+		_status.text = reason
+		_step_map(0)) # The last host may have had another map.
 	if Session.options.has("host"):
 		_host(Match.DEFAULT_MODE)
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
+
+
+func _step_map(by: int) -> void:
+	var ids := Registry.maps.keys()
+	game.set_map(ids[posmod(ids.find(game.map_id) + by, ids.size())])
+	$Modes/Panel/Box/Map/Name.text = Registry.maps[game.map_id].display_name
 
 
 func _host(mode: StringName) -> void:

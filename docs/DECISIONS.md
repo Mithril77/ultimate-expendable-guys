@@ -19,6 +19,7 @@
 - Weapons and items come from placed props. The only one so far is the Bat, lying on a wood crate: left click swings it, hurting everyone in an arc in front. Right click is a heavy swing, with a short delay before and after
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
+- The host also picks the map: the Testing Room, or Cloud Turrets, a broken bridge between two castle turrets above the clouds. Falling into the clouds kills. Props can be placed anywhere along the bridge, but never inside solid parts of a map
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp until it wears off, then get up

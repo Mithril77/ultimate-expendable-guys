@@ -13,6 +13,15 @@ const FINISH_RADIUS := 2.0
 ## Anyone below this height is eliminated.
 @export var kill_height := -10.0
 
+var _solid: Array[AABB] = []
+
+
+## The map's own solid boxes, for FlatSurfaces and to keep props out of them.
+func solid_boxes() -> Array[AABB]:
+	if _solid.is_empty():
+		_solid = FlatSurfaces.solid_boxes(self)
+	return _solid
+
 
 ## Relative to the map root, which always sits at the world origin.
 func spawn_transforms() -> Array[Transform3D]:
