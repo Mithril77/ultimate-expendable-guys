@@ -88,6 +88,29 @@ func test_round_runs_until_everyone_finishes_or_dies() -> void:
 	check_equal(state.phase, Phase.SCORE)
 
 
+func test_finish_scoring() -> void:
+	var state := MatchState.new(null, ReachFinishObjective.new())
+	for id in [1, 2, 3]:
+		state.add_player(id, "P%d" % id)
+	_start_placing(state)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	state.finish(2)
+	state.finish(1)
+	state.damage(3, 1000, Vector3.ZERO, 1)
+	state.tick(0.1, Registry.props)
+	check_equal(state.players[1].score, state.rules.finish_points + state.rules.trap_points)
+	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points)
+	check_equal(state.players[3].score, 0)
+	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	state.tick(state.rules.pick_seconds + 1.0, Registry.props)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	for id in [1, 2, 3]:
+		state.finish(id)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+	check_equal(state.players[1].score, state.rules.finish_points + state.rules.trap_points)  # Too easy: nothing added.
+
+
 func test_timeout_scores_nobody() -> void:
 	var state := _to_fight(2)
 	state.tick(state.rules.fight_seconds + 1.0, Registry.props)

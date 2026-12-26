@@ -121,9 +121,9 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 
 # --- Server-only game actions ----------------------------------------------
 
-## The one way to hurt a player. Hazards call this.
-func damage(player_id: int, amount: int, push := Vector3.ZERO) -> void:
-	if multiplayer.is_server() and state.damage(player_id, amount, push):
+## The one way to hurt a player. Hazards call this. `by` is whoever placed the hazard, or 0.
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> void:
+	if multiplayer.is_server() and state.damage(player_id, amount, push, by):
 		_dirty = true
 
 
@@ -180,6 +180,7 @@ func _sync_props() -> void:
 		var def: PropDef = Registry.props[placed.id]
 		var node: Node3D = def.scene.instantiate()
 		node.name = key
+		node.set_meta(&"placed_by", placed.owner)
 		node.transform = def.transform_at(placed.cell, placed.rot)
 		prop_holder.add_child(node)
 

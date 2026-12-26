@@ -124,6 +124,8 @@ func _scoreboard(state: MatchState) -> String:
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
 	var lines := PackedStringArray(["Final score" if state.phase == MatchState.Phase.MATCH_OVER
 		else "Round %d of %d" % [state.round_number, state.rules.rounds], ""])
+	if state.phase == MatchState.Phase.SCORE and state.objective is ReachFinishObjective and state.objective.is_too_easy(state):
+		lines.append("Too easy! Everyone made it, so no points for finishing.\n")
 	for player: Dictionary in ranked:
 		lines.append("%s   %d" % [player.name, player.score])
 	return "\n".join(lines)
