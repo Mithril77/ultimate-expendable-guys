@@ -111,8 +111,8 @@ func request_pick_up() -> void:
 	_server_pick_up.rpc_id(1)
 
 
-func request_use() -> void:
-	_server_use.rpc_id(1)
+func request_attack(heavy: bool) -> void:
+	_server_attack.rpc_id(1, heavy)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -155,42 +155,46 @@ func _server_pick_up() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_use() -> void:
+func _server_attack(heavy: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_free(id):
 		return
-	var item := state.attack_of(id)
-	_busy_until[id] = NetworkTime.tick + roundi((item.swing_time - LAG_SLACK) / NetworkTime.ticktime)
-	_show_swing.rpc(id)
-	await get_tree().create_timer(item.hit_delay).timeout
-	if Session.is_online() and state.can_act(id) and state.attack_of(id) == item:
-		_hit_in_arc(id, item)
+	var attack := state.attack_of(id, heavy)
+	_busy_until[id] = NetworkTime.tick + roundi((attack.duration - LAG_SLACK) / NetworkTime.ticktime)
+	_show_attack.rpc(id, heavy)
+	await get_tree().create_timer(attack.hit_delay).timeout
+	if Session.is_online() and state.can_act(id) and state.attack_of(id, heavy) == attack:
+		_hit_in_arc(id, attack)
 
 
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards call this. `by` is the attacker or whoever placed the hazard, or 0.
-func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> void:
+## Returns true if it did.
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 	if multiplayer.is_server() and state.damage(player_id, amount, push, by):
 		_dirty = true
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
 			state.drop_all(player_id, player.drop_spot(), player.rotation.y)
+		return true
+	return false
 
 
 func _is_free(id: int) -> bool:
 	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and NetworkTime.tick >= _busy_until.get(id, 0)
 
 
-func _hit_in_arc(attacker_id: int, item: ItemDef) -> void:
+func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 	var attacker := get_player(attacker_id)
 	for id: int in state.living_ids():
 		var target := get_player(id)
-		if id == attacker_id or target == null or not item.reaches(attacker.global_transform, target.global_position):
+		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
 			continue
 		if attacker.can_reach(target):
-			var push := attacker.global_position.direction_to(target.global_position) * item.push
-			damage(id, item.damage, push, attacker_id)
+			var push := attacker.global_position.direction_to(target.global_position) * attack.knockback
+			if damage(id, attack.damage, push, attacker_id) and state.players[id].alive:
+				target.knock_back(push)
 
 
 func _respawn_everyone(form: Player.Form) -> void:
@@ -216,12 +220,12 @@ func _receive_state(mode: StringName, data: Dictionary) -> void:
 	changed.emit()
 
 
-## Whoever swung has already seen it, because their own machine doesn't wait for the server.
+## Whoever attacked has already seen it, because their own machine doesn't wait for the server.
 @rpc("authority", "call_local", "reliable")
-func _show_swing(player_id: int) -> void:
+func _show_attack(player_id: int, heavy: bool) -> void:
 	var player := get_player(player_id)
 	if player and not player.is_local():
-		player.visual.swing()
+		player.visual.attack(heavy)
 
 
 # --- Scene sync ------------------------------------------------------------

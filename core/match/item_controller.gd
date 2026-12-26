@@ -9,11 +9,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not game.state.can_act(id):
 		return
 	var visual := game.get_player(id).visual
-	if visual.is_swinging():
+	if visual.is_attacking():
 		return
-	if event.is_action_pressed(&"fire"):
-		visual.swing()
-		game.request_use()
+	if event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
+		var heavy := event.is_action_pressed(&"alt_fire")
+		visual.attack(heavy)
+		game.request_attack(heavy)
 	elif event.is_action_pressed(&"slot_1"):
 		game.request_swap(0)
 	elif event.is_action_pressed(&"slot_2"):

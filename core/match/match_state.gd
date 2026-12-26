@@ -194,9 +194,9 @@ func held_item(player_id: int) -> ItemDef:
 
 
 ## What a player attacks with: the item in hand, or their fists.
-func attack_of(player_id: int) -> ItemDef:
+func attack_of(player_id: int, heavy: bool) -> AttackDef:
 	var held := held_item(player_id)
-	return held if held else UNARMED
+	return (held if held else UNARMED).attack(heavy)
 
 
 ## Leaves everything a player carries at `spot`, for others to pick up.
