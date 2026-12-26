@@ -9,7 +9,6 @@
 script = ExtResource("script")
 display_name = "Monk Cut"
 slot = &"hair"
-rarity = 1
 bald_under_helmet = true
 bone = &"head"
 scene = ExtResource("scene")
