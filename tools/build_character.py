@@ -749,6 +749,15 @@ def slide(t):
     return pose, None
 
 
+def wall_slide(t):
+    """Facing the wall, palms and toes dragging down it."""
+    sway, rattle = math.sin(t * math.tau), math.sin(3 * t * math.tau)
+    pose = {"hips": pitch(10 + rattle), "spine": pitch(-8 + sway), "chest": yaw(3 * sway) @ pitch(-4 - rattle), "head": pitch(8 + rattle)}
+    pose |= limb_pose("r", 62 + 2 * rattle, 100 + 2 * rattle, -8, 100 + 3 * sway, 55 + 2 * rattle, 18, 12, wrist=25)
+    pose |= limb_pose("l", 34 - 2 * rattle, 78 - 2 * rattle, -8, 82 - 3 * sway, 75 - 2 * rattle, 22, 12, wrist=25)
+    return pose, None
+
+
 def mantle(t):
     """Hands up on the ledge, the right knee up and over first, then the arms push down into a crouch on top."""
     push, down = ease(t, .02, .6), ease(t, .1, .6)
@@ -765,7 +774,7 @@ def mantle(t):
 
 
 CLIPS = {"idle": (idle, 240), "run": (run, 32), "jump": (jump, 24), "fall": (fall, 40), "land": (land, 22), "ghost": (ghost, 120),
-         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 36), "turn": (turn_step, 28), "slide": (slide, 60), "mantle": (mantle, 24)}
+         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 36), "turn": (turn_step, 28), "slide": (slide, 60), "mantle": (mantle, 24), "wall_slide": (wall_slide, 60)}
 
 
 def lowest_foot(rig):

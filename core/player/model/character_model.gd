@@ -231,6 +231,11 @@ func _process(delta: float) -> void:
 		var local := _player.global_basis.inverse() * _player.velocity
 		if local.z < 0.5:
 			heading = atan2(-local.x, -local.z)
+	elif _player.wall_slide != Vector3.ZERO:
+		_animation.play(&"wall_slide", BLEND)
+		var wall := _player.global_basis.inverse() * -_player.wall_slide
+		heading = atan2(-wall.x, -wall.z)
+		_air_time = 0.0
 	elif _player.ground_below(_player.collision_mask) == null:
 		_air_time += delta
 		if _player.velocity.y > 0.0:
