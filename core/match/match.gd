@@ -316,6 +316,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 func _finish(id: int) -> void:
 	if state.finish(id):
 		_dirty = true
+		if state.players[id].alive and get_player(id):
+			get_player(id).stop(Player.Form.FINISHED)
 		if state.players[id].looted != &"":
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if _carrying.has(id):
@@ -774,8 +776,8 @@ func _sync_props() -> void:
 		debris.prepare(def)
 		node.transform = def.transform_at(placed.cell, placed.rot)
 		prop_holder.add_child(node)
-		# The last one to be placed arrives together with the fight.
-		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT]:
+		# The last one to be placed arrives together with the fight or the next pick.
+		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT] or state.phase == MatchState.Phase.PICK and state.placement_round > 1:
 			Sfx.play("place_" + def.sound_material, node.position)
 
 

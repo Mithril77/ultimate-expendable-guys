@@ -6,7 +6,7 @@
 - Godot, aiming for a Steam release
 - Built so several people's AI agents can work on it together
 - The host picks a game mode, each with its own settings, before hosting
-- Each round: pick from a shared random assortment, place, play, show scores
+- Each round: pick from a shared random assortment and place, twice over, then play and show scores. The small building props, the wood box and the rubble pile, give three to place each time; everything else gives one
 - Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest) and uncommon (the stone ones, ice, spikes, the bat, shortsword, crossbow, bomb, bouncy pad, fire trap, spike trap, bear trap, pyro turret, autocrossbow, log saw, angel statue and Loot Chest) so far
 - Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
 - Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
@@ -25,12 +25,12 @@
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The host also picks the map: the Testing Room, whose floor has spikes on every other tile, like a checkerboard; Cloud Turrets, a broken bridge between two castle turrets above the clouds, where falling into the clouds kills and props can be placed all along the bridge, past little towers and, halfway and off to one side, a big tower with two rooms and a deck to climb through; or the Farm, from the roof of a shed across a field to the roof of a large medieval farmhouse, where the ground is safe to walk on. The house has two floors joined by a stair, with ways in from the ground and from the balcony upstairs
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
-- Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
+- Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish. From the moment they enter its ring they only watch, like the dead: no moving, fighting, picking up or dropping. Their character stays standing there, in nobody's way
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing, a thrown hat, an arrow or a bomb, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
 - Landing after a fall of 8 m or more can knock someone out too. Sliding down a wall, climbing a ledge or hitting a bouncy pad breaks the fall
 - Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - What kills someone decides how they die. A normal death just goes limp. A dismembered one, from the log saw, the Shortsword or a bear trap, first loses one to three random arms or legs, at the shoulder, elbow, hip or knee, with a light spray of blood. The limbs stay where they land and are only for show. A burned one, from a bomb, a fire trap or a pyro turret, turns the body and everything on it to black charcoal that gives off light smoke
-- The dead watch their own body, and click to switch between it and everyone still alive
+- The dead, and those who have finished, watch their own body, and click to switch between it and everyone still playing
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Bodies keep the momentum they had, plus the knock that felled them, and tumble as far as that carries them
 - Hats are items. A dead player's hat flings off, further the harder the hit, for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
@@ -70,7 +70,7 @@
 |---|---|
 | Final name | "Ultimate Expendable Guys" is the working title |
 | First or third person | Both; V swaps them |
-| How many props are on offer | One per player plus two spare; slow pickers get a leftover |
+| How many props are on offer | One per player plus two spare, each time; slow pickers get a leftover |
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
@@ -96,13 +96,12 @@
 | Bear trap | 50 damage, once, and holds for 5 s |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
-| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 2 points for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
+| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 1 point for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
 | Autocrossbow | One arrow a second, 25 m/s, from 0.8 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces. Kills count for whoever placed it. Only goes on flat surfaces |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
 | What loot chests hold | 70% common, 30% uncommon (always common from a Common Loot Chest), then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
 | Still carrying a chest when time runs out | It goes back, like one left lying around |
 | Which cosmetics are uncommon | Kettle Helm, Wolf Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
-| Fighting after finishing | Players who have finished can't use items |
 | Other objectives | None yet |
 | Character and map art | A male and a female low-poly body, wearing the outfit they chose; the map is a closed 40 m room of Testing Blocks |
 
