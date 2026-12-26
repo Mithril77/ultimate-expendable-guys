@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/ui/loot_screen.gd" id="loot"]
-[ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="icon"]
 
 [node name="LootScreen" type="Control"]
 anchors_preset = 15
@@ -21,7 +20,7 @@ grow_horizontal = 0
 grow_vertical = 2
 
 [node name="Box" type="VBoxContainer" parent="Panel"]
-custom_minimum_size = Vector2(440, 0)
+custom_minimum_size = Vector2(500, 0)
 theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Panel/Box"]
@@ -29,21 +28,13 @@ theme_type_variation = &"TitleLabel"
 text = "Loot Chests"
 horizontal_alignment = 1
 
-[node name="Icon" type="TextureRect" parent="Panel/Box"]
-custom_minimum_size = Vector2(0, 192)
-stretch_mode = 5
-script = ExtResource("icon")
-
-[node name="Count" type="Label" parent="Panel/Box"]
-horizontal_alignment = 1
+[node name="Chests" type="HBoxContainer" parent="Panel/Box"]
+alignment = 1
+theme_override_constants/separation = 24
 
 [node name="Found" type="Label" parent="Panel/Box"]
 theme_override_font_sizes/font_size = 28
 horizontal_alignment = 1
-
-[node name="Open" type="Button" parent="Panel/Box"]
-custom_minimum_size = Vector2(0, 48)
-text = "Open one"
 
 [node name="Back" type="Button" parent="Panel/Box"]
 text = "Back"

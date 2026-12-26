@@ -9,6 +9,9 @@ extends Area3D
 ## If set, only hurts players who come down on it at least this fast, in metres per second.
 @export var min_fall_speed := 0.0
 
+## What everyone hears when it hurts someone, from content/sounds.
+@export var sound := &"spike"
+
 ## Landing stops a player at once, so a fall still counts for this many seconds.
 const FALL_MEMORY := 0.1
 
@@ -33,4 +36,4 @@ func _physics_process(delta: float) -> void:
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
 			if game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0):
-				game.hear(&"spike", body.global_position)
+				game.hear(sound, body.global_position)

@@ -17,10 +17,11 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat, chest_from, looted}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat, chest_from, looted, bomb}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
+## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -30,7 +31,8 @@ var offers: Array = []
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
-## Hats also have {turn, push}: at is their middle, and Match keeps at and turn up to date
+## Lit bombs also have {fuse, by}, as in players.
+## Hats and lit bombs also have {turn, push}: at is their middle, and Match keeps at and turn up to date
 ## while they tumble. push is the speed they start with.
 var items: Array = []
 ## Server only. 0 until someone finishes this round.
@@ -54,7 +56,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
 		push = Vector3.ZERO, slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"",
+		chest_from = 0, looted = &"", bomb = {},
 	}
 
 
@@ -141,23 +143,35 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			taken[Grid.wall_edge(placed.cell, placed.rot)] = true
 			continue
 		if placed_def.is_floor:
-			taken[Grid.floor_side(placed.cell)] = true
+			for used in placed_def.floor_cells(placed.cell, placed.rot):
+				taken[Grid.floor_side(used)] = true
 			continue
 		for used in placed_def.small_cells(placed.cell, placed.rot):
-			taken[used] = true
+			taken[used] = placed.uid
 	for used in map.protected_cells():
 		for small in Grid.small_cells(used):
-			taken[small] = true
-		if def.is_floor and Grid.floor_side(used) == Grid.floor_side(cell) and posmod(used.y, 2) == 0:
+			taken[small] = 0
+		if def.is_floor and used in def.floor_cells(cell, rot):
 			return false
-	if def.is_floor and taken.has(Grid.floor_side(cell)):
-		return false
+	if def.is_floor:
+		for covered in def.floor_cells(cell, rot):
+			if taken.has(Grid.floor_side(covered)):
+				return false
+			# Not through the middle of something tall.
+			for small in Grid.small_cells(covered):
+				if small.y == covered.y * 2 and taken.has(small) and taken[small] == taken.get(small + Vector3i.DOWN):
+					return false
 	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
 		return false
-	for wanted in def.small_cells(cell, rot):
+	var covers := def.small_cells(cell, rot)
+	for wanted in covers:
 		# Walls and floors only take up one side of a tile, so they may touch anything.
-		if not def.is_wall and not def.is_floor and taken.has(wanted):
-			return false
+		if not def.is_wall and not def.is_floor:
+			if taken.has(wanted):
+				return false
+			if posmod(wanted.y, 2) == 0 and wanted + Vector3i.DOWN in covers \
+					and taken.has(Grid.floor_side(Vector3i(wanted.x >> 1, wanted.y >> 1, wanted.z >> 1))):
+				return false
 		for axis in 3:
 			if wanted[axis] < map.build_min[axis] * 2 or wanted[axis] >= map.build_max[axis] * 2:
 				return false
@@ -297,13 +311,44 @@ func is_holding_hat(player_id: int) -> bool:
 	return held != null and held.is_hat
 
 
-## Throws the hat in hand. `at` is where it starts.
-func throw_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
-	if not can_act(player_id) or not is_holding_hat(player_id):
+## Whether what they hold can be thrown: a hat or a bomb.
+func can_throw(player_id: int) -> bool:
+	var held := held_item(player_id)
+	return held != null and held.tumbles()
+
+
+## Counts down every lit bomb. Returns the ones that go off now, already gone from the game, as
+## {by} with either {at} or {holder}.
+func burn_fuses(delta: float) -> Array[Dictionary]:
+	var blasts: Array[Dictionary] = []
+	if phase != Phase.FIGHT:
+		return blasts
+	for id: int in players:
+		var player: Dictionary = players[id]
+		if player.bomb.is_empty():
+			continue
+		player.bomb.fuse -= delta
+		if player.bomb.fuse <= 0.0:
+			blasts.append({by = player.bomb.by, holder = id})
+			player.bomb = {}
+			player.slots[player.active] = &"" # Too big to be anywhere else.
+	for item: Dictionary in items.duplicate():
+		if item.has("fuse"):
+			item.fuse -= delta
+			if item.fuse <= 0.0:
+				blasts.append({by = item.by, at = item.at})
+				items.erase(item)
+	return blasts
+
+
+## Throws the hat or bomb in hand. `at` is where it starts.
+func throw_held(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
+	if not can_act(player_id) or not can_throw(player_id):
 		return false
 	var player: Dictionary = players[player_id]
 	_add_item(player.slots[player.active], at, yaw, push)
 	player.slots[player.active] = &""
+	_hand_over_bomb(player)
 	return true
 
 
@@ -355,6 +400,7 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
 	var chest_from: int = items[index].get("from", 0)
+	var fuse: float = items[index].get("fuse", Registry.items[id].fuse_seconds)
 	items.remove_at(index)
 	var slot: int = player.active
 	if player.slots[slot] != &"":
@@ -368,6 +414,8 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	player.slots[slot] = id
 	if chest_from != 0:
 		player.chest_from = chest_from
+	if fuse > 0.0: # Picking it up lights it. Whoever had it last gets the credit.
+		player.bomb = {fuse = fuse, by = player_id}
 	return true
 
 
@@ -376,11 +424,19 @@ func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	_drop(player, player.active, spot, yaw)
 
 
-## Hats tumble, so they start above the floor.
+## Moves a lit bomb's fuse from the player who had it to the item they just let go of.
+func _hand_over_bomb(player: Dictionary) -> void:
+	if Registry.items[items[-1].id].fuse_seconds > 0.0:
+		items[-1].merge(player.bomb)
+		player.bomb = {}
+
+
+## Hats and bombs tumble, so they start above the floor.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
 	var id: StringName = player.slots[slot]
 	player.slots[slot] = &""
-	_add_item(id, spot + Vector3.UP * HAT_DROP_HEIGHT if Registry.items[id].is_hat else spot, yaw)
+	_add_item(id, spot + Vector3.UP * HAT_DROP_HEIGHT if Registry.items[id].tumbles() else spot, yaw)
+	_hand_over_bomb(player)
 	if Registry.items[id].is_loot:
 		items[-1].from = player.chest_from
 
@@ -390,13 +446,14 @@ func _lay_out_item(placed: Dictionary) -> void:
 	if def.item == &"" or placed.get("looted", false):
 		return
 	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
+	items[-1].erase("turn") # It stands still until someone takes it.
 	if Registry.items[def.item].is_loot:
 		items[-1].from = placed.uid
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
-	if Registry.items[id].is_hat:
+	if Registry.items[id].tumbles():
 		items[-1].merge({turn = Quaternion(Vector3.UP, yaw), push = push})
 	_next_uid += 1
 
@@ -454,6 +511,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.slots = [&"", &""]
 		player.active = 0
 		player.looted = &""
+		player.bomb = {}
 		player.hat = player.outfit.hat
 	# Everything goes back where it came from.
 	items.clear()

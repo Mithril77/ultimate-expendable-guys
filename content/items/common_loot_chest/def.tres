@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/common_loot_chest/common_loot_chest.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/common_loot_chest/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Common Loot Chest"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+fits_on_back = false
+in_arms = true
+is_loot = true
+loot_chances = Array[float]([100.0, 0.0])

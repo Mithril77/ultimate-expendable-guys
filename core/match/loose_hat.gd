@@ -1,6 +1,6 @@
 class_name LooseHat
 extends RigidBody3D
-## A hat nobody has, tumbling around. Only the server simulates it; clients glide to
+## A hat or lit bomb nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is the middle of the hat.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -21,8 +21,13 @@ static func create(item: Dictionary, simulated: bool) -> LooseHat:
 	hat.collision_mask = Player.SOLID_MASK
 	hat.continuous_cd = true
 	hat.angular_damp = 1.0
-	var model: Node3D = Registry.cosmetics[item.id].scene.instantiate()
-	Registry.cosmetics[item.id].paint(model)
+	var model: Node3D = Registry.items[item.id].scene.instantiate()
+	if Registry.items[item.id].is_hat:
+		model.free()
+		model = Registry.cosmetics[item.id].scene.instantiate()
+		Registry.cosmetics[item.id].paint(model)
+	if model is BombFuse:
+		model.light(item.fuse)
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
 	var in_model := model.transform * mesh.transform
 	var middle := in_model * mesh.get_aabb().get_center()

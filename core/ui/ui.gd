@@ -62,7 +62,7 @@ func _ready() -> void:
 
 
 func _count_chests() -> void:
-	var chests := Collection.chests(&"loot_chest")
+	var chests := Collection.all_chests()
 	$Menu/Box/LootChests.text = "Loot Chests (%d)" % chests if chests > 0 else "Loot Chests"
 
 
@@ -118,6 +118,8 @@ func _prompt_for(player: Player) -> String:
 	var held := game.state.held_item(player.player_id)
 	if held and held.is_loot:
 		lines.append("Carry it to the finish!")
+	elif held and held.fuse_seconds > 0.0:
+		lines.append("Left click  Throw")
 	var item := game.item_in_reach(player)
 	if not item.is_empty():
 		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)

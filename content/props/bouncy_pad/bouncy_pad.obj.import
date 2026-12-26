@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://copdmiaoejdxl"
+path="res://.godot/imported/bouncy_pad.obj-3c49d5a7c8aa2b40d4bfdbfb6d6daaeb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/bouncy_pad.obj-3c49d5a7c8aa2b40d4bfdbfb6d6daaeb.mesh"]
+
+source_file="res://content/props/bouncy_pad/bouncy_pad.obj"
+dest_files=["res://.godot/imported/bouncy_pad.obj-3c49d5a7c8aa2b40d4bfdbfb6d6daaeb.mesh", "res://.godot/imported/bouncy_pad.obj-3c49d5a7c8aa2b40d4bfdbfb6d6daaeb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

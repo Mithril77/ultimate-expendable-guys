@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/loot_chest/loot_chest.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Common Loot Chest"
+scene = ExtResource("scene")
+is_small = true
+item = &"common_loot_chest"
+item_at = Vector3(0, 0.14, 0)
+health = 1000

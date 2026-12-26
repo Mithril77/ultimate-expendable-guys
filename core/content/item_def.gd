@@ -14,9 +14,14 @@ extends Resource
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
-## A chest, carried in both hands by someone who can't attack or carry a body meanwhile. Whoever
-## brings it to the finish keeps it, to open in the menu. Its scene stands on its origin.
+## Held in both hands, by someone who can't carry a body meanwhile. Its scene stands on its origin.
+@export var in_arms := false
+## A chest. Whoever brings it to the finish keeps it, to open in the menu.
 @export var is_loot := false
+## Relative chance of each PropDef.Rarity coming out of a chest, common first.
+@export var loot_chances: Array[float] = [70.0, 30.0]
+## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
+@export var fuse_seconds := 0.0
 
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
@@ -29,10 +34,15 @@ func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
 
 
-## A model of this lying flat, or standing if it is a chest, with its middle on `at`.
+## Whether it rolls around when let go of, as a LooseHat, and can be thrown with `light`.
+func tumbles() -> bool:
+	return is_hat or fuse_seconds > 0.0
+
+
+## A model of this lying flat, or standing if it is held in both arms, with its middle on `at`.
 func lay_out(at: Vector3, yaw: float) -> Node3D:
 	var model: Node3D = scene.instantiate()
-	if is_loot: # Standing up, square with the prop it comes on.
+	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()

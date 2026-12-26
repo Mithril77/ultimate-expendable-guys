@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b1ac7kdhcmeib"
+path="res://.godot/imported/common_loot_chest_item.obj-d767ead5f4d917e84b243402d58762fc.mesh"
+
+[deps]
+
+files=["res://.godot/imported/common_loot_chest_item.obj-d767ead5f4d917e84b243402d58762fc.mesh"]
+
+source_file="res://content/items/common_loot_chest/common_loot_chest_item.obj"
+dest_files=["res://.godot/imported/common_loot_chest_item.obj-d767ead5f4d917e84b243402d58762fc.mesh", "res://.godot/imported/common_loot_chest_item.obj-d767ead5f4d917e84b243402d58762fc.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

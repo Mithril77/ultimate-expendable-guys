@@ -13,10 +13,14 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 @export var is_wall := false
 ## Lies flat on the bottom of its tile and ignores `size`.
 @export var is_floor := false
+## With `is_floor`: covers `size` in cells instead of a whole tile, and can lie half a wall high too.
+@export var is_slab := false
 ## Fills a whole tile and ignores `size`.
 @export var fills_tile := false
-## Is a 1 m cube on a 1 m grid. Its cell counts in those smaller steps, and it ignores `size`.
+## Goes by a 1 m grid. Its cell counts in those smaller steps, and it uses `small_size` instead of `size`.
 @export var is_small := false
+## Footprint in metres before rotation.
+@export var small_size := Vector3i.ONE
 ## Can only be placed on a flat surface: the ground, a floor, the top of a box.
 @export var needs_floor := false
 ## An item that lies on top of this at the start of each round, from content/items.
@@ -40,7 +44,12 @@ var _samples := PackedVector3Array()
 
 
 func snaps_to_tile() -> bool:
-	return is_wall or is_floor or fills_tile
+	return is_wall or is_floor and not is_slab or fills_tile
+
+
+## Reaches well past its first cell, so it is easier to place starting out pointing away.
+func is_long() -> bool:
+	return size.z > 1 or small_size.z > 1
 
 
 ## The scene's solid boxes, for FlatSurfaces.
@@ -92,9 +101,8 @@ func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 ## Every small cell this covers. Walls and floors only take up one side of theirs.
 func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	if is_small:
-		if item != &"":
-			return [cell, cell + Vector3i.UP] # Nothing may be built on top of an item.
-		return [cell]
+		# Nothing may be built on top of an item.
+		return Grid.occupied_cells(small_size + (Vector3i.UP if item != &"" else Vector3i.ZERO), cell, rot)
 	var covered := Grid.occupied_cells(size, cell, rot)
 	if fills_tile:
 		covered = Grid.occupied_cells(Vector3i.ONE * 2, Grid.cell_to_tile(cell) * 2, 0)
@@ -102,3 +110,10 @@ func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	for used in covered:
 		result.append_array(Grid.small_cells(used))
 	return result
+
+
+## The cells whose bottom this floor covers.
+func floor_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
+	if is_slab:
+		return Grid.occupied_cells(size, cell, rot)
+	return Grid.occupied_cells(Vector3i(2, 1, 2), Grid.cell_to_tile(cell) * 2, 0)

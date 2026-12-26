@@ -361,7 +361,7 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	check_equal(state.items.size(), 1)
 	check(state.items[0].has("turn"), "swapping away drops the hat, tumbling")
 	state.players[1].slots = [&"bucket", &""]
-	check(state.throw_hat(1, Vector3.ONE, Vector3.UP), "throw")
+	check(state.throw_held(1, Vector3.ONE, Vector3.UP), "throw")
 	check_equal([state.items[1].at, state.items[1].push, state.held_item(1)], [Vector3.ONE, Vector3.UP, null])
 	state.lose_hat(1, Vector3.ZERO, Vector3.UP)
 	check_equal([state.items.size(), state.players[1].hat], [3, &""])
@@ -428,3 +428,49 @@ func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	state._begin_pick(Registry.props)
 	check(standing.call().all(func(whole: bool) -> bool: return whole), "back next round")
 	map.free()
+
+
+func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
+	var state := _match_with(5)
+	_start_placing(state)
+	var picks: Array[StringName] = [&"wall", &"narrow_floor", &"ice_floor", &"angel", &"saw"]
+	for id: int in state.players:
+		state.players[id].prop = picks[id - 1]
+	var map := _map()
+	check(state.place_prop(1, Vector3i(2, 0, 2), 0, map), "a wall to lean on")
+	check(state.place_prop(2, Vector3i(2, 1, 2), 0, map), "a slab halfway up it")
+	check(not state.can_place(Registry.props[&"ice_floor"], Vector3i(2, 1, 3), 0, map), "on the slab's far half")
+	check(state.can_place(Registry.props[&"ice_floor"], Vector3i(3, 1, 2), 0, map), "beside it")
+	check(not state.can_place(Registry.props[&"ramp"], Vector3i(2, 0, 2), 0, map), "a ramp through the slab")
+	check(state.can_place(Registry.props[&"box"], Vector3i(4, 2, 4), 0, map), "a box on the slab")
+	check(state.place_prop(4, Vector3i(9, 0, 9), 0, map), "a statue")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(9, 1, 9), 0, map), "in the statue's upper half")
+	check(state.place_prop(5, Vector3i(-8, 0, -3), 0, map), "a saw")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(-8, 0, 4), 0, map), "at the far end of its track")
+	map.free()
+
+
+func test_bombs_burn_from_the_first_pick_up() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"bomb"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a bomb")
+	map.free()
+	state._begin_fight()
+	check(state.burn_fuses(60.0).is_empty(), "not lit yet")
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	check(state.burn_fuses(3.0).is_empty(), "still burning")
+	check(state.throw_held(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal([state.players[1].bomb, state.items[0].by], [{}, 1])
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	check_equal(state.burn_fuses(2.1), [{by = 2, holder = 2}] as Array[Dictionary])
+	check_equal([state.players[2].slots, state.items.size()], [[&"", &""], 0])
+	state._begin_pick(Registry.props)
+	check_equal(state.items.size(), 1) # Back, and not lit.
+	check(not state.items[0].has("fuse"), "a fresh fuse")
+
+
+func test_common_chests_only_hold_commons() -> void:
+	for id in Collection.left_in(&"common_loot_chest"):
+		check_equal(Registry.cosmetics[id].rarity, PropDef.Rarity.COMMON)

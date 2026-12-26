@@ -43,13 +43,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_place(_cell, _placed_rot())
 
 
-## Walls start out facing the player, on the far side of the tile. Ramps start out rising away.
+## Walls start out facing the player, on the far side of the tile. Ramps start out rising away, and long things pointing away.
 func _placed_rot() -> int:
 	var def: PropDef = Registry.props[_ghost_id]
-	if not def.is_wall and not def.fills_tile:
+	if not def.is_wall and not def.fills_tile and not def.is_long():
 		return _rot
 	var player := game.get_player(multiplayer.get_unique_id())
-	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)), 4)
+	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)) + (2 if def.is_long() else 0), 4)
 
 
 func _set_ghost(prop_id: StringName) -> void:

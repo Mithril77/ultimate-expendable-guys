@@ -66,7 +66,6 @@ static func wall_edge(cell: Vector3i, rot: int) -> Vector4i:
 	return Vector4i(tile.x, tile.y, tile.z, 2)
 
 
-## The side of a tile a floor covers, in the same form as `wall_edge` so the two never clash.
+## The side of a cell a floor covers, in the same form as `wall_edge` so the two never clash.
 static func floor_side(cell: Vector3i) -> Vector4i:
-	var tile := cell_to_tile(cell)
-	return Vector4i(tile.x, tile.y, tile.z, 1)
+	return Vector4i(cell.x, cell.y, cell.z, 1)

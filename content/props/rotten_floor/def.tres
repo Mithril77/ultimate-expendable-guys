@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/rotten_floor/rotten_floor.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Rotten Wood Floor"
+scene = ExtResource("scene")
+is_floor = true
+health = 60

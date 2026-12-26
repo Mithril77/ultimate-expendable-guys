@@ -25,6 +25,10 @@ RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "
 CLOTH = {"green": ["0c1a12", "12291b", "193a25", "214c30", "2b5f3c", "397349", "4e8a5b", "6ba274"],
     "red": ["1f0b0b", "331010", "4a1616", "631d1c", "7c2724", "95352f", "ab4a40", "c06a5c"]}
 CREAM = ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "dfd1b7"]
+ROTTEN = ["12100e", "1f1c18", "2f2a24", "403a31", "524a3e", "655c4d", "7a705e", "92866f"]
+# Smooth stuff, painted in a few flat tones by paint_plain.
+PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2e8ec", "e6f7f6"], "padding": CLOTH["red"],
+    "rope": CREAM}
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -37,13 +41,15 @@ class Board:
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
-    blocks, or "block" for one stone. "iron" makes it metal and "green" or "red" banner cloth instead.
+    blocks, or "block" for one stone. "iron" makes it metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
+    `decal` paints on top of it: a function that gets the picture and where each pixel is in the finished prop.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
     """
 
-    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None):
+    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None, decal=None):
         self.outline = np.array(outline, float)
         self.back, self.front, self.tone, self.stamp, self.spin, self.stone = back, front, tone, stamp, spin, stone
+        self.decal = decal
         at = lambda z: np.array([[x, y, z - np.sign(z) * taper * y] for x, y in outline], float)
         b, f = at(back), at(front)
         across, up = self.outline[1] - self.outline[0], self.outline[3] - self.outline[0]
@@ -126,7 +132,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
         height = np.kron(rng.uniform(.25, .6, w // 7 + 1), np.ones(7))[:w]
         tone -= np.clip(height - ground(world), 0, .5) * .5
 
-    ramp = np.array([rgb(c) for c in WOOD])
+    ramp = np.array([rgb(c) for c in (ROTTEN if board.stone == "rotten" else WOOD)])
     image = ramp[np.clip(tone * len(WOOD), 0, len(WOOD) - 1).astype(int)]
 
     for point, facing in nails:
@@ -295,6 +301,36 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
     return image
 
 
+def paint_plain(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
+    """Paints one face of something smooth: lit and shaded edges and a few patches, plus cracks in ice."""
+    w, h = size
+    X, Y = np.meshgrid(np.arange(w), np.arange(h))
+    world = origin + ((X[..., None] + .5 - PAD) * u + (Y[..., None] + .5 - PAD) * v) / DENSITY
+    tone = np.full((h, w), .56 + board.tone)
+    centre = corners.mean(0)
+    for _ in range(rng.poisson(w * h / 3500)):
+        x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.uniform(5, 26), rng.uniform(3, 10)
+        tone[abs(X - x) / wide + abs(Y - y) / tall < 1] += rng.choice([-.125, .125])
+    if board.stone == "ice":
+        for _ in range(rng.poisson(w * h / 6000)):
+            x, y, way = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(0, 2 * np.pi)
+            for _ in range(rng.integers(20, 70)):
+                if 0 <= x < w and 0 <= y < h:
+                    tone[int(y), int(x)] = .95
+                way += rng.uniform(-.35, .35)
+                x, y = x + np.cos(way), y + np.sin(way)
+    for a, b in zip(corners, np.roll(corners, -1, 0)):
+        if np.linalg.norm(b - a) < 1e-6:
+            continue
+        out = np.cross(b - a, normal)
+        out /= np.linalg.norm(out)
+        out *= np.sign((a - centre) @ out)
+        near = (a - world) @ out * DENSITY < 3
+        tone[near] += .2 if out[1] > .5 or out[0] < -.5 else -.2
+    ramp = np.array([rgb(c) for c in PLAIN[board.stone]])
+    return ramp[np.clip(tone * len(ramp), 0, len(ramp) - 1).astype(int)]
+
+
 def paint_cloth(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
     """Paints one face of a hanging banner. Drawn flat, so its pattern runs on across every fold.
 
@@ -347,7 +383,10 @@ def build(name, parts, muddy=True, folder=None, SHEET=SHEET):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_iron if board.stone == "iron" else paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_plain if isinstance(board.stone, str) and board.stone in PLAIN else paint_iron if board.stone == "iron" else paint_stone if board.stone and board.stone != "rotten" else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                if board.decal:
+                    X, Y = np.meshgrid(np.arange(size[0]) + .5 - PAD, np.arange(size[1]) + .5 - PAD)
+                    board.decal(stamps[key][1], (origin + (X[..., None] * u + Y[..., None] * v) / DENSITY) @ turn.T + offset)
             islands.append((*stamps[key], corners @ turn.T + offset, turn @ normal, (spots - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
@@ -477,10 +516,10 @@ def door():
         (-2, 2, 3.1, 3.16, .17, .03)], hole=(-.75, .75, 0, 2.7)), STANDING, HERE)],
 
 
-def decking(rng, x, y, joists):
+def decking(rng, x, y, joists, count=8):
     """Planks running up from y[0] to y[1], nailed to joists behind them. Their tops are at .085 to .1."""
     boards, nails = [], []
-    seams = lanes(rng, *x, 8, .2)
+    seams = lanes(rng, *x, count, .2)
     for j in joists:
         boards.append(Board(level(*x, j, j, .15), -.09, -.03, .06))
     last = None
@@ -510,17 +549,69 @@ def floor():
     boards look the same from either end, because the next floor puts one in the same spot.
     """
     boards, nails = decking(np.random.default_rng(3), (-1.9, 1.9), (-1.9, 1.9), [-.95, 0, .95])
+    return [(boards + floor_frame(2), nails, LAID, HERE)], False
+
+
+def floor_frame(wide, stone=None):
+    """Beams round a floor 4 m long and twice `wide` across."""
+    boards, mark = [], stone or ""
     # Whole pixels, so the matching boards of two floors line up exactly.
-    half, end = 18 / DENSITY, 2 - 18 / DENSITY
-    for s in (-2, 2):
-        boards.append(Board([(-end, s - half), (end, s - half), (end, s + half), (-end, s + half)],
-            -.1, 28 / DENSITY - .1, -.05, stamp="beam", spin=2))
-        boards.append(Board([(s - half, -end), (s + half, -end), (s + half, end), (s - half, end)],
-            -.1, 28 / DENSITY - .1, -.05, stamp="beam", spin=2))
+    half, end = 18 / DENSITY, 18 / DENSITY
+    for s in (-1, 1):
+        x, y = wide - end, s * 2
+        boards.append(Board([(-x, y - half), (x, y - half), (x, y + half), (-x, y + half)],
+            -.1, 28 / DENSITY - .1, -.05, stamp=mark + "beam", spin=2, stone=stone))
+        x, y = s * wide, 2 - end
+        boards.append(Board([(x - half, -y), (x + half, -y), (x + half, y), (x - half, y)],
+            -.1, 28 / DENSITY - .1, -.05, stamp=mark + "beam", spin=2, stone=stone))
         for t in (-2, 2):
-            boards.append(Board([(s - half, t - half), (s + half, t - half), (s + half, t + half), (s - half, t + half)],
-                -.105, 32 / DENSITY - .105, 0, stamp="corner", spin=4))
-    return [(boards, nails, LAID, HERE)], False
+            boards.append(Board([(x - half, t - half), (x + half, t - half), (x + half, t + half), (x - half, t + half)],
+                -.105, 32 / DENSITY - .105, 0, stamp=mark + "corner", spin=4, stone=stone))
+    return boards
+
+
+def narrow_floor():
+    """Narrow Wood Floor: half a Wood Floor, 2 by 4 m. Its origin is in the middle of one of its two cells."""
+    boards, nails = decking(np.random.default_rng(4), (-.9, .9), (-1.9, 1.9), [-.95, 0, .95], 4)
+    return [(boards + floor_frame(1), nails, LAID, np.array([0, 0, 1]))], False
+
+
+def rotten_floor():
+    """Rotten Floor: shrunken, snapped planks with holes between them, on the Wood Floor's frame."""
+    rng = np.random.default_rng(71)
+    seams = lanes(rng, -1.9, 1.9, 8, .2)
+    boards, nails = [Board(level(-1.9, 1.9, j, j + rng.uniform(-.05, .05), .1), -.09, -.03, 0, stone="rotten") for j in (-.95, 0, .95)], []
+    for i, (a, b) in enumerate(zip(seams, seams[1:])):
+        a, b = a + rng.uniform(.02, .07), b - rng.uniform(.02, .07)
+        gap = {1: (-.7, .1), 3: (.5, 1.2), 4: (-1.5, -.85), 6: (.1, .75)}.get(i)
+        for low, high in [(-1.9, gap[0]), (gap[1], 1.9)] if gap else [(-1.9, 1.9)]:
+            ends = [y + rng.uniform(-.16, .16) * (abs(y) < 1.9) for y in (low, low, high, high)]
+            top = rng.uniform(.07, .1)
+            boards.append(Board([(a, ends[0]), (b, ends[1]), (b, ends[2]), (a, ends[3])], -.03, top, rng.uniform(-.12, .1), stone="rotten"))
+            nails += [(np.array([(a + b) / 2, j, top]), np.array([0, 0, 1])) for j in (-.95, 0, .95) if low + .2 < j < high - .2]
+    return [(boards + floor_frame(2, "rotten"), nails, LAID, HERE)], False
+
+
+def rotten_wall():
+    """Rotten Wall: like the Wood Wall, but its planks have shrunk apart and some have snapped."""
+    rng = np.random.default_rng(72)
+    seams = lanes(rng, -1.95, 1.95, 9, .2)
+    boards, nails = [], []
+    for i, (a, b) in enumerate(zip(seams, seams[1:])):
+        a, b = a + rng.uniform(.02, .08), b - rng.uniform(.02, .08)
+        lean = rng.uniform(-.03, .03)
+        pieces = {1: [(0, 2.5)], 3: [(0, 1.15), (1.9, 4)], 5: [(.75, 4)], 7: [(0, 3.2)]}.get(i, [(0, 4)])
+        for low, high in pieces:
+            ends = [y + (rng.uniform(-.2, .2) if 0 < y < 4 else rng.uniform(.01, .06) * (y > 0)) for y in (low, low, high, high)]
+            boards.append(Board([(a, ends[0]), (b, ends[1]), (b + lean, ends[2]), (a + lean, ends[3])],
+                -rng.uniform(.045, .06), rng.uniform(.045, .06), rng.uniform(-.12, .1), stone="rotten"))
+    for x in (-2, 2):
+        boards.append(Board([(x - .145, 0), (x + .145, 0), (x + .125, 4.12), (x - .125, 4.12)], -.145, .145, -.05, .02 / 4.12, "rotten post", stone="rotten"))
+    for side in (1, -1):
+        for a, b, x0, x1 in ((.78, .7, -2, 2), (3.0, 3.18, -2, 2)) + (((2.3, 1.7, -1.3, .9),) if side > 0 else ()):
+            boards.append(Board(level(x0, x1, a, b, .13), *((.03, .09) if side > 0 else (-.09, -.03)), .03, stone="rotten"))
+            nails += [(np.array([x, a + (b - a) * (x - x0) / (x1 - x0), side * .09]), np.array([0, 0, side])) for x in np.arange(x0 + .25, x1, .5)]
+    return [(boards, nails, STANDING, HERE)],
 
 
 def ramp():
@@ -662,25 +753,32 @@ def stone_door():
     return stonework(24, hole=(-.75, .75, 0, 2.7), spring=2.0)
 
 
-def stone_floor():
+def stone_floor(wide=2, seed=25, at=HERE):
     """Stone Floor: uneven flagstones inside a border like the Wood Floor's, slightly larger to cover it."""
-    rng = np.random.default_rng(25)
-    flags = Masonry(rng, (-1.9, 1.9), (-1.9, 1.9), (.45, .72), (.5, 1.05))
+    rng = np.random.default_rng(seed)
+    flags = Masonry(rng, (.1 - wide, wide - .1), (-1.9, 1.9), (.45, .72), (.5, 1.05))
     square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
-    boards = [Board(square(0, 0, 1.88), -.08, .088, stone=flags)]
+    x, y = wide - .12, 1.88
+    boards = [Board([(-x, -y), (x, -y), (x, y), (-x, y)], -.08, .088, stone=flags)]
     for i in range(len(flags.joints)):  # One raised flag in most rows.
         j = rng.integers(0, len(flags.joints[i]) - 1)
         (a, b), (c, d) = flags.joints[i][j:j + 2] + [.015, -.015], flags.rows[i:i + 2] + [.015, -.015]
-        if a > -1.8 and b < 1.8:
+        if a > .2 - wide and b < wide - .2:
             boards.append(Board([(a, c), (b, c), (b, d), (a, d)], .05, .102, stone=flags))
-    half, end = 21 / DENSITY, 2 - 21 / DENSITY
-    for s in (-2, 2):
-        for outline in ([(-end, s - half), (end, s - half), (end, s + half), (-end, s + half)],
-                [(s - half, -end), (s + half, -end), (s + half, end), (s - half, end)]):
+    half = 21 / DENSITY
+    for side in (-1, 1):
+        s, x, y = side * wide, wide - half, 2 - half
+        for outline in ([(-x, side * 2 - half), (x, side * 2 - half), (x, side * 2 + half), (-x, side * 2 + half)],
+                [(s - half, -y), (s + half, -y), (s + half, y), (s - half, y)]):
             boards.append(Board(outline, -.11, 30 / DENSITY - .11, 0, stamp="border", spin=2, stone="stack"))
         for t in (-2, 2):
             boards.append(Board(square(s, t, half), -.115, 34 / DENSITY - .115, .06, stamp="cornerstone", spin=4, stone="block"))
-    return [(boards, [], LAID, HERE)], False
+    return [(boards, [], LAID, at)], False
+
+
+def stone_narrow_floor():
+    """Narrow Stone Floor: half a Stone Floor, laid out like the Narrow Wood Floor."""
+    return stone_floor(1, 26, np.array([0, 0, 1]))
 
 
 def rubble():
@@ -804,28 +902,202 @@ def loot_chest():
     return [(deck + runners, nails, LAID, HERE)],
 
 
-def loot_chest_item():
+def common_loot_chest_item():
+    """The Common Loot Chest: the same chest gone rotten, with a lid that no longer fits, most of its iron
+    gone and a plank nailed over the hole."""
+    parts, muddy, _ = loot_chest_item("rotten")
+    tilt = np.radians(5)
+    turn = np.array([[np.cos(tilt), -np.sin(tilt), 0], [np.sin(tilt), np.cos(tilt), 0], [0, 0, 1]])
+    for i in range(5, len(parts)):  # The lid.
+        boards, nails, way, at = parts[i]
+        parts[i] = boards, nails, turn @ way, at + [.02, .02, .012]
+    patch = Board(level(-.3, .24, .1, .24, .05), .22, .252, .12)
+    parts.append(([patch], [(np.array([x, .1 + .26 * (x + .3), .252]), np.array([0, 0, 1])) for x in (-.24, .18)], STANDING, HERE))
+    return parts, muddy, PROPS.parent / "items/common_loot_chest"
+
+
+def loot_chest_item(wood=None):
     """The Loot Chest itself: planks under a round lid, bound in iron. 0.8 m wide, standing on its origin."""
     rng = np.random.default_rng(62)
+    straps = (-.25,) if wood else (-.25, .25)
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     parts = []
     for turn, half, front in ((STANDING, .38, .23), (quarter @ quarter, .38, .23), (quarter, .2, .37), (quarter.T, .2, .37)):
-        boards = [Board(level(-half, half, y, y, .054), front - .03, front, rng.uniform(-.1, .06)) for y in (.054, .162, .27)]
+        boards = [Board(level(-half, half, y, y, .054), front - .03, front, rng.uniform(-.1, .06), stone=wood) for y in (.054, .162, .27)]
         if half > .3:
-            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone="iron") for x in (-.25, .25)]
-        if turn is STANDING:
+            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone="iron") for x in straps]
+        if turn is STANDING and not wood:
             boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone="iron"))
         parts.append((boards, [], turn, HERE))
-    parts.append(([Board(level(-.36, .36, 0, 0, .2), 0, .02, -.15)], [], LAID, HERE))
+    parts.append(([Board(level(-.36, .36, 0, 0, .2), 0, .02, -.15, stone=wood)], [], LAID, HERE))
     lid = np.array([0, .324, 0])
     for angle in np.radians([18, 54, 90, 126, 162]):  # Slats round the lid, front to back.
         c, s = np.cos(angle), np.sin(angle)
-        slat = [Board(level(-.39, .39, 0, 0, .0765), .205, .235, rng.uniform(-.06, .1))]
-        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone="iron") for x in (-.25, .25)]
+        slat = [Board(level(-.39, .39, 0, 0, .0765), .205, .235, rng.uniform(-.06, .1), stone=wood)]
+        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone="iron") for x in straps]
         parts.append((slat, [], np.array([[1, 0, 0], [0, c, s], [0, -s, c]]), lid))
     ends = [[(-.236, 0), (.236, 0), (.191, .139), (-.191, .139)], [(-.191, .139), (.191, .139), (.073, .225), (-.073, .225)]]
-    parts.append(([Board(outline, -.37, .37, -.12, keep=(0, 1)) for outline in ends], [], quarter, lid))
+    parts.append(([Board(outline, -.37, .37, -.12, keep=(0, 1), stone=wood) for outline in ends], [], quarter, lid))
     return parts, False, PROPS.parent / "items/loot_chest"
+
+
+def limb(a, b, half, thick, tone=0.0, stone="block", ahead=(0, 0, 1), **more):
+    """A part with one straight board from a to b, `half` its width to either side, its flat front facing `ahead`."""
+    a, b = np.array(a, float), np.array(b, float)
+    long = np.linalg.norm(b - a)
+    y = (b - a) / long
+    z = np.array(ahead) - (np.array(ahead) @ y) * y
+    z /= np.linalg.norm(z)
+    ends = half if isinstance(half, tuple) else (half, half)
+    board = Board([(-ends[0], 0), (ends[0], 0), (ends[1], long), (-ends[1], long)], -thick, thick, tone, stone=stone, **more)
+    return [board], [], np.stack([np.cross(y, z), y, z], 1), a
+
+
+def coil(point, count, half, tone=0.0):
+    """Wire through point(0), point(1)... point(count), in straight pieces."""
+    spots = [np.array(point(i), float) for i in range(count + 1)]
+    middle = np.mean(spots, 0)
+    return [limb(a, b, half, half, tone, "iron", (a + b) / 2 - middle + [.001, 0, 0], keep=(0, 1, 3, 5), stamp="wire") for a, b in zip(spots, spots[1:])]
+
+
+def barbed_wire():
+    """Barbed Wire: a roll 1 m across and 2 m long, lying on two skids."""
+    rng = np.random.default_rng(81)
+    ring = lambda i: (.4 * np.cos(i * np.pi / 4), .5 + .4 * np.sin(i * np.pi / 4), -.44 + 1.88 * i / 64)
+    parts = coil(ring, 64, .011)
+    for i in range(0, 64):
+        at, way = (np.array(ring(i)) + ring(i + 1)) / 2, rng.normal(size=3)
+        way *= .075 / np.linalg.norm(way)
+        low, high = np.maximum(at - way, [-.5, 0, -.5]), np.minimum(at + way, [.5, 1, 1.5])
+        parts.append(limb(low, high, (.014, .003), .003, .2, "iron", rng.normal(size=3), keep=(0, 1), stamp="barb"))
+    for x in (-.26, .26):
+        parts.append(limb((x, .035, -.5), (x, .035, 1.5), .07, .035, -.1, None, (0, 1, 0)))
+    return parts, False
+
+
+def ice_floor():
+    """Ice Floor: a 2 m slab of cracked ice."""
+    rng = np.random.default_rng(82)
+    square = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    boards = [Board(square, -.1, .092, stone="ice"), Board(np.array(square) * [.86, .82] + [.03, -.04], -.17, -.1, -.15, stone="ice")]
+    for x, y, w, h in ((-.5, .45, .33, .26), (.42, -.4, .38, .3), (.55, .6, .2, .24)):
+        boards.append(Board([(x - w, y - h * .7), (x + w * .8, y - h), (x + w, y + h * .8), (x - w * .7, y + h)], .05, rng.uniform(.097, .102), .1, stone="ice"))
+    return [(boards, [], LAID, HERE)], False
+
+
+def bouncy_pad():
+    """Bouncy Pad: a padded board on a fat iron spring. 2 m square and 1 m tall."""
+    rng = np.random.default_rng(83)
+    square = lambda r: [(-r, -r), (r, -r), (r, r), (-r, r)]
+    seams = lanes(rng, -.9, .9, 5, .15)
+    base = [Board([(a, -.9), (b, -.9), (b, .9), (a, .9)], 0, rng.uniform(.08, .1), rng.uniform(-.14, 0)) for a, b in zip(seams, seams[1:])]
+    base += [Board(level(-.92, .92, y, y, .07), .07, .13, -.05) for y in (-.6, .6)]
+    top = [Board(square(.95), .8, .88, -.05), Board(square(.88), .88, .96, stone="padding"), Board(square(.6), .96, 1.0, .12, stone="padding")]
+    nails = [(np.array([x, y, .13]), np.array([0, 0, 1])) for x in (-.7, 0, .7) for y in (-.6, .6)]
+    spring = coil(lambda i: (.5 * np.cos(i * np.pi / 5), .13 + .68 * i / 35, .5 * np.sin(i * np.pi / 5)), 35, .045, .1)
+    return [(base + top, nails, LAID, HERE)] + spring, False
+
+
+def saw():
+    """The track of the Log Saw: two beams 8 m long with a slot between them. Its origin is half a metre in from one end."""
+    rng = np.random.default_rng(84)
+    boards, nails = [], []
+    for s in (-1, 1):
+        for low, high in ((-7.5, -3.6), (-3.6, .5)):
+            boards.append(Board([(s * .28 - .2, low), (s * .28 + .2, low), (s * .28 + .2, high), (s * .28 - .2, high)], .02, .11, rng.uniform(-.1, .05)))
+        boards.append(Board([(s * .1 - .025, -7.5), (s * .1 + .025, -7.5), (s * .1 + .025, .5), (s * .1 - .025, .5)], .04, .135, .05, stone="iron"))
+    for y in np.linspace(-7.38, .38, 7):
+        boards.append(Board(level(-.5, .5, y, y, .11), 0, .06, -.12))
+        nails += [(np.array([x, y, .11]), np.array([0, 0, 1])) for x in (-.36, .36)]
+    return [(boards, nails, LAID, HERE)], False
+
+
+def saw_blade():
+    """The Log Saw's blade, facing along x with its middle on the origin."""
+    side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    parts, spoke, rim = [], np.pi / 6, .8
+    at = lambda way, r: (r * np.cos(way), r * np.sin(way))
+    for i in range(12):
+        turn = side @ np.array([[np.cos(i * spoke), -np.sin(i * spoke), 0], [np.sin(i * spoke), np.cos(i * spoke), 0], [0, 0, 1]])
+        boards = [Board([at(0, .08), at(0, rim), at(spoke, rim), at(spoke, .08)], -.018, .018, .06, keep=(0, 1), stamp="blade", stone="iron")]
+        for k in (0, .5):
+            a, b = k * spoke, (k + .5) * spoke
+            boards.append(Board([at(a, rim - .03), at(b - .02, .93), at(b, .92), at(b, rim - .03)], -.018, .018, .2, stamp="tooth%s" % k, stone="iron"))
+        parts.append((boards, [], turn, HERE))
+    parts.append(([Board([(-.13, -.13), (.13, -.13), (.13, .13), (-.13, .13)], -.05, .05, -.1, stone="iron")], [], side, HERE))
+    return parts, False, PROPS / "saw"
+
+
+def saw_cart():
+    """What carries the blade along: two posts and the axle between them."""
+    parts = []
+    for s in (-1, 1):
+        parts += [limb((s * .16, .1, z), (s * .13, 1.12, z * .1), .06, .035, 0, None, (1, 0, 0)) for z in (-.38, .38)]
+        parts.append(limb((s * .24, .15, -.46), (s * .24, .15, .46), .07, .05, -.05, None, (0, 1, 0)))
+    parts.append(limb((-.24, 1.04, 0), (.24, 1.04, 0), .045, .045, 0, "iron"))
+    return parts, False, PROPS / "saw"
+
+
+def angel():
+    """Angel Statue: hands folded and wings half spread, on a plinth. 2 m tall."""
+    rng = np.random.default_rng(85)
+    block = lambda x, z, y0, y1, tone=0.0, top=None, **more: Board([(-x, y0), (x, y0), (top or x, y1), (-(top or x), y1)], -z, z, tone, stone="block", **more)
+    parts = [([board], [], STANDING, HERE) for board in (block(.46, .46, 0, .16, -.06), block(.39, .39, .16, .26))]
+    parts.append(([block(.31, .27, 0, .92, 0, .17, taper=.15)], [], STANDING, np.array([0, .26, 0])))
+    for x, tall, tone in ((-.17, .72, -.1), (0, .82, .06), (.17, .7, -.06)):  # Folds of the robe.
+        parts.append(limb((x * 1.2, .26, .27), (x * .6, .26 + tall, .165), (.055, .025), .025, tone))
+    parts.append(([block(.165, .12, 1.14, 1.52, .04, .2)], [], STANDING, HERE))
+    parts.append(([block(.06, .06, 1.5, 1.62)], [], STANDING, HERE))
+    nod = np.radians(16)
+    bowed = np.array([[1, 0, 0], [0, np.cos(nod), -np.sin(nod)], [0, np.sin(nod), np.cos(nod)]])
+    head = [block(.085, .09, 0, .2, .12, .095), Board([(-.115, .02), (.115, .02), (.1, .235), (-.1, .235)], -.12, .03, -.05, stone="block"),
+        Board([(-.1, .16), (.1, .16), (.09, .235), (-.09, .235)], .0, .105, -.05, stone="block")]
+    parts.append((head, [], bowed, np.array([0, 1.57, 0])))
+    for s in (-1, 1):
+        parts.append(limb((s * .215, 1.5, 0), (s * .25, 1.2, .08), (.065, .055), .06))
+        parts.append(limb((s * .25, 1.2, .07), (s * .03, 1.36, .23), (.06, .035), .05, .06))
+        parts.append(limb((s * .02, 1.33, .23), (s * .012, 1.47, .235), (.03, .015), .02, .12, ahead=(1, 0, 0)))
+        parts.append(limb((s * .06, 1.36, -.16), (s * .33, 1.9, -.2), (.06, .045), .045, .1))  # The top edge of a wing.
+        for i, (a, b) in enumerate((((.1, 1.45), (.15, .62)), ((.16, 1.58), (.25, .7)), ((.22, 1.7), (.335, .86)), ((.28, 1.8), (.4, 1.06)), ((.32, 1.88), (.44, 1.32)))):
+            depth = -.17 - .018 * i
+            parts.append(limb((s * a[0], a[1], depth), (s * b[0], b[1], depth - .06), (.075, .045), .016, (.06, -.08)[i % 2]))
+    return parts,
+
+
+def bomb():
+    """The Bomb item: a small barrel with a skull on it, standing on its origin, and a fuse on top."""
+    parts, n = [], 10
+    skull_tone = [np.array(rgb(CREAM[i])) for i in (4, 6)]
+
+    def skull(image, at):
+        x, y = np.floor(at[..., 0] * 64) / 64 + 1 / 128, np.floor(at[..., 1] * 64) / 64 + 1 / 128 - .25
+        on = ((x / .115) ** 2 + ((y - .025) / .095) ** 2 < 1) | ((abs(x) < .062) & (y < 0) & (y > -.105))
+        on &= ((abs(x) - .048) ** 2 + (y - .015) ** 2 > .028 ** 2) & ~((abs(x) < .012) & (y < -.025) & (y > -.05))
+        on &= ~((y < -.07) & (np.mod(np.floor(x * 64), 3) == 1))
+        on &= at[..., 2] > 0
+        image[on] = np.where((x + y < -.03)[..., None], *skull_tone)[on]
+
+    wide, thin, tall, bulge = .21, .165, .24, .045 / .24
+    half = lambda r: r * np.tan(np.pi / n)
+    flip = np.diag([1., -1., -1.])
+    for i in range(n):
+        way = 2 * np.pi * i / n
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        for up in (STANDING, flip):
+            # Turning a stave upside down also turns it to the back.
+            stave = Board([(-half(wide), 0), (half(wide), 0), (half(thin), tall), (-half(thin), tall)], .1, wide, -.16 + .05 * (i % 3), bulge, keep=(0,), decal=skull)
+            low, high = .15, .185
+            r = [wide + .009 - bulge * y for y in (low, high)]
+            band = Board([(-half(r[0]), low), (half(r[0]), low), (half(r[1]), high), (-half(r[1]), high)], .1, wide + .009, 0, bulge, keep=(0, 2, 4), stone="iron")
+            parts.append(([stave, band], [], turn @ up, np.array([0, tall, 0])))
+    rim = [(.169 * np.cos(np.pi * (2 * i + 1) / n), .169 * np.sin(np.pi * (2 * i + 1) / n)) for i in range(n)]
+    for way in (LAID, LAID.T):
+        for i in range(0, n, 2):
+            lid = Board([(0, 0), rim[i], rim[(i + 1) % n], rim[(i + 2) % n]], 0, tall - .012, -.1, keep=(0,))
+            parts.append(([lid], [], way, np.array([0, tall, 0])))
+    for a, b in (((0, .46, 0), (.01, .54, 0)), ((.01, .535, 0), (.05, .59, .01)), ((.048, .585, .01), (.1, .6, .02))):
+        parts.append(limb(a, b, .013, .013, 0, "rope"))
+    return parts, False, PROPS.parent / "items/bomb"
 
 
 def testing_block():
@@ -986,5 +1258,6 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "start_banner", "finish_banner", "dice_tray"]:
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "saw_cart", "angel", "bomb", "start_banner", "finish_banner", "dice_tray"]:
         build(name, *globals()[name]())

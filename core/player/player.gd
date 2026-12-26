@@ -56,6 +56,12 @@ const TOSS_HEIGHT := 0.9
 const KNOCK_LIFT := 2.0
 const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
 
+const ICE_GRIP := 0.08 ## Share of the normal control on ice.
+const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction than this is ice.
+const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
+const BOUNCE_MIN_FALL := 3.0
+const SPRINGING := 20.0 ## Only a bounce sends anyone up faster than this.
+
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
 const EYE_HEIGHT := 1.5
@@ -155,8 +161,8 @@ func surface_sound(collider: Node) -> StringName:
 	return _match.sound_material_of(collider)
 
 
-## What is under any part of the feet, or null in the air. For show only: clients don't simulate
-## other players, so is_on_floor() can't be trusted for them.
+## What is under any part of the feet, or null in the air. Unlike is_on_floor(), it also works for
+## other players, whom clients don't simulate.
 func ground_below(mask: int) -> Node:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _feet
@@ -185,6 +191,8 @@ func apply_data(data: Dictionary) -> void:
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
+	if not data.bomb.is_empty():
+		visual.burn(data.bomb.fuse)
 	name_label.text = data.name
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
@@ -354,17 +362,18 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	look_pitch = 0.0
 	_fit_shape()
 	_refresh_floor()
-	var grounded := is_on_floor() and not knocked
+	var grounded := is_on_floor() and not knocked and velocity.y <= SPRINGING
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if grounded:
-		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * delta)
+		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * _grip() * delta)
 	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta)
 
 
 func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	_fit_shape()
 	_refresh_floor()
-	var grounded := is_on_floor() and not knocked
+	var grounded := is_on_floor() and not knocked and velocity.y <= SPRINGING
+	var grip := _grip() if grounded else 1.0
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
 	var share := CARRY_SPEED if carrying != 0 else 1.0
 	var fastest := SPEED * share
@@ -390,7 +399,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			flat = flat.normalized() * clampf(flat.length(), SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
 
 	if stance == Stance.SLIDE:
-		flat = _slide(flat, wish, delta)
+		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
 			stance = Stance.CROUCH
 			slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
@@ -399,7 +408,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		var rate := GROUND_DECEL if wish.is_zero_approx() else GROUND_ACCEL
 		if flat.length() > top + 0.15:
 			rate = GROUND_OVERSPEED_DECEL
-		flat = flat.move_toward(wish * top, rate * delta)
+		flat = flat.move_toward(wish * top, rate * grip * delta)
 	else:
 		if not wish.is_zero_approx():
 			flat = flat.move_toward(wish * maxf(fastest, flat.length()), AIR_ACCEL * delta)
@@ -417,13 +426,29 @@ func _move(flat: Vector3, rise: float) -> void:
 	floor_snap_length = FLOOR_SNAP
 	move_and_slide()
 	velocity /= NetworkTime.physics_factor
+	_try_bounce(rise)
+
+
+## Springs back up after coming down on a bouncy pad.
+func _try_bounce(rise: float) -> void:
+	if rise < -BOUNCE_MIN_FALL and is_on_floor():
+		var pad := ground_below(SOLID_MASK) as StaticBody3D
+		if pad and pad.physics_material_override and pad.physics_material_override.bounce > 0.0:
+			velocity.y = BOUNCE_SPEED
+
+
+## How much control the ground gives: 1, or far less on ice.
+func _grip() -> float:
+	var ground: StaticBody3D = _ray(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.3).get("collider") as StaticBody3D
+	var icy := ground and ground.physics_material_override and ground.physics_material_override.friction < ICE_FRICTION
+	return ICE_GRIP if icy else 1.0
 
 
 ## Slopes speed a slide up or slow it down; friction always slows it.
-func _slide(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
+func _slide(flat: Vector3, wish: Vector3, grip: float, delta: float) -> Vector3:
 	var normal := get_floor_normal()
 	flat += Vector3(normal.x, 0, normal.z) * normal.y * SLIDE_SLOPE_PULL * delta
-	var speed := clampf(flat.length() - SLIDE_FRICTION * delta, 0.0, SLIDE_MAX_SPEED)
+	var speed := clampf(flat.length() - SLIDE_FRICTION * grip * delta, 0.0, SLIDE_MAX_SPEED)
 	return (flat.normalized() + wish * SLIDE_STEER * delta).normalized() * speed
 
 
@@ -551,6 +576,7 @@ func _refresh_floor() -> void:
 	velocity = Vector3.ZERO
 	move_and_slide()
 	velocity = kept
+	_try_bounce(kept.y) # Already close enough to count as landed.
 
 
 func _after_tick_loop() -> void:
