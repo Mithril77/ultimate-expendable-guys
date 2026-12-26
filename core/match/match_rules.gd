@@ -11,7 +11,7 @@ extends Resource
 ## Relative chance of each PropDef.Rarity, common first.
 @export var rarity_chances: Array[float] = [70.0, 30.0]
 ## How long the props tumble into the tray before anyone may pick.
-@export var roll_seconds := 3.0
+@export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
 @export var place_seconds := 20.0
 @export var fight_seconds := 60.0

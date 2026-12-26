@@ -53,6 +53,8 @@ const TOSS_HEIGHT := 0.9
 const KNOCK_LIFT := 2.0
 const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
 
+const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
+
 const EYE_HEIGHT := 1.5
 const LOW_EYE_HEIGHT := 1.05
 const HEIGHT := 1.8
@@ -99,6 +101,8 @@ var _last_push := Vector3.ZERO
 @onready var name_label: Label3D = $NameLabel
 ## Slightly slimmer than the body and clear of the floor, for checking free space.
 var _probe := CapsuleShape3D.new()
+## Just as slim, so that walls beside the body don't count as ground.
+var _feet := SphereShape3D.new()
 
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _interpolator: TickInterpolator = $TickInterpolator
@@ -119,6 +123,7 @@ func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
 	_probe.radius = 0.36
 	_probe.height = 1.6
+	_feet.radius = _probe.radius
 	camera_rig.setup(self)
 	visual.setup(self)
 	add_child(PlayerSounds.new())
@@ -128,8 +133,35 @@ func is_local() -> bool:
 	return player_id == multiplayer.get_unique_id()
 
 
+## Everyone else still in the round, for the dead to watch.
+func others_alive() -> Array[Player]:
+	var others: Array[Player] = []
+	for id: int in _match.state.players:
+		var other := _match.get_player(id)
+		if other and other != self and other.alive and other.form == Form.ALIVE:
+			others.append(other)
+	return others
+
+
+## The lowest a camera should follow anyone who fell off the map.
+func lowest_view() -> float:
+	return _match.map.kill_height + 7.0
+
+
 func surface_sound(collider: Node) -> StringName:
 	return _match.sound_material_of(collider)
+
+
+## What is under any part of the feet, or null in the air. For show only: clients don't simulate
+## other players, so is_on_floor() can't be trusted for them.
+func ground_below(mask: int) -> Node:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _feet
+	query.collision_mask = mask
+	query.exclude = [get_rid()]
+	query.transform.origin = global_position + Vector3.UP * (_feet.radius - FLOOR_REACH)
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	return null if hits.is_empty() else hits[0].collider
 
 
 func eye_height() -> float:

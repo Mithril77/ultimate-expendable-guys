@@ -18,7 +18,6 @@ const LEAN := 0.032 ## Radians per m/s of recent speed change.
 const MAX_LEAN := 0.24
 const LEAN_RATE := 7.0
 const TURN_RATE := 12.0
-const FLOOR_REACH := 0.35
 const WHOOSH_TIME := 0.18 ## How far into its sound an attack is loudest.
 
 var _player: Player
@@ -233,7 +232,7 @@ func _process(delta: float) -> void:
 		var local := _player.global_basis.inverse() * _player.velocity
 		if local.z < 0.5:
 			heading = atan2(-local.x, -local.z)
-	elif not _near_floor():
+	elif _player.ground_below(_player.collision_mask) == null:
 		_air_time += delta
 		if _player.velocity.y > 0.0:
 			_play_once(&"jump", 0.06)
@@ -293,11 +292,3 @@ func _lean(delta: float) -> Basis:
 func _play_once(clip: StringName, blend: float) -> void:
 	if _animation.assigned_animation != clip:
 		_animation.play(clip, blend)
-
-
-## Clients don't simulate other players, so is_on_floor() can't be trusted here.
-func _near_floor() -> bool:
-	var feet := _player.global_position
-	var query := PhysicsRayQueryParameters3D.create(
-		feet + Vector3.UP * 0.3, feet + Vector3.DOWN * FLOOR_REACH, _player.collision_mask, [_player.get_rid()])
-	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()

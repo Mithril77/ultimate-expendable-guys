@@ -5,7 +5,6 @@ extends Node3D
 const STRIDE := 2.3 ## Metres per footstep.
 const CROUCH_STRIDE := 1.4
 const CROUCH_VOLUME := -9.0
-const FLOOR_REACH := 0.35
 const JUMP_RISE := 8.0 ## Knockback never lifts anyone this fast.
 const LAND_AIR_TIME := 0.15
 const HARD_LANDING := 14.0 ## Metres per second for a landing at full volume.
@@ -54,15 +53,15 @@ func _physics_process(delta: float) -> void:
 		_stance = _player.stance
 		return
 	_stance = _player.stance
-	var ground := _ground()
-	var on_floor := not ground.is_empty()
+	var ground := _player.ground_below(Player.SOLID_MASK)
+	var on_floor := ground != null
 	if not on_floor:
 		if _was_on_floor and _player.velocity.y > JUMP_RISE:
 			Sfx.play(&"jump", global_position)
 		_air_time += delta
 		_fall_speed = maxf(-_player.velocity.y, 0.0)
 	else:
-		var surface := _player.surface_sound(ground.collider)
+		var surface := _player.surface_sound(ground)
 		if _air_time > LAND_AIR_TIME:
 			Sfx.play("land_" + surface, global_position, linear_to_db(clampf(_fall_speed / HARD_LANDING, 0.3, 1.0)))
 			_walked = 0.0
@@ -85,9 +84,3 @@ func _listen_for_carrying() -> void:
 	elif _player.form in [Player.Form.ALIVE, Player.Form.DEAD] and _player.velocity.length() > Player.TOSS_SPEED * 0.8:
 		Sfx.play(&"toss", global_position + Vector3.UP)
 	_carrier = _player.carried_by
-
-
-func _ground() -> Dictionary:
-	var feet := _player.global_position
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		feet + Vector3.UP * 0.3, feet + Vector3.DOWN * FLOOR_REACH, Player.SOLID_MASK))

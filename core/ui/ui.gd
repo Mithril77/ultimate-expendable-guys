@@ -98,13 +98,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## True while the local player steers a character, so the mouse aims.
+## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form not in [Player.Form.NONE, Player.Form.DEAD] and game.state.phase != MatchState.Phase.MATCH_OVER
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER
 
 
 func _prompt_for(player: Player) -> String:
+	if player.form == Player.Form.DEAD:
+		var watched: Player = player.camera_rig.watched
+		var watching := "" if watched == player else "Watching %s" % watched.name_label.text
+		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
+		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if player.is_knocked_out():
 		return ""
 	if player.carrying != 0:
@@ -168,8 +173,9 @@ func _process(_delta: float) -> void:
 	_health.visible = fighting
 	_slots.visible = fighting
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
-	_prompt.visible = online and state.can_act(multiplayer.get_unique_id())
-	_crosshair.visible = in_body
+	var watching := in_body and game.get_player(multiplayer.get_unique_id()).form == Player.Form.DEAD
+	_prompt.visible = online and not scoring and (watching or state.can_act(multiplayer.get_unique_id()))
+	_crosshair.visible = in_body and not watching
 	if not online:
 		return
 	if _prompt.visible:

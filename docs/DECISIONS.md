@@ -8,7 +8,7 @@
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment, place, play, show scores
 - Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces) and uncommon (the stone ones, rubble, spikes and the bat) so far
-- Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). A few seconds later players may click one to grab it. Placing starts once everyone has one, or when time runs out
+- Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
 - Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
@@ -25,6 +25,7 @@
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
 - Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
+- The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
@@ -51,7 +52,7 @@
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
-| Rounds and timers | 5 rounds, 3 s for the tray to settle, 15 s to pick, 20 s to place, 30 s to fight |
+| Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 30 s to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. |
@@ -68,7 +69,6 @@
 | Which cosmetics are uncommon | Bandana, Kettle Helm, Compression Shirt, Cargo Pants, Monk Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
 | Colours of cosmetics | Unlocking a piece unlocks all its colours |
 | Fighting after finishing | Players who have finished can't use items |
-| What eliminated players do | Watch from above |
 | Other objectives | None yet |
 | Character and map art | One low-poly body for every player, wearing the outfit they chose; the map is a closed 40 m room of Testing Blocks |
 
