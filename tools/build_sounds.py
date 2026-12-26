@@ -302,6 +302,12 @@ def _(i):
     x = Mix(1.6).put(knock("metal", near(300), 0.15), 0, 0.6).put(filt(noise(1.4), [70, 700], "band") * roar, 0.03, 1.3)
     return x.put(filt(noise(1.4), [900, 5000], "band") * roar * (0.7 + 0.3 * np.sin(2 * np.pi * near(17) * t)), 0.03, 0.5).put(whoosh(0.35, 200, 3000, 0.3), 0.02, 0.9).done()
 
+@sound("spikes_up", 0.8, 2)
+def _(i):
+    """A click underfoot, then sixteen points scraping out of their holes and stopping dead."""
+    x = Mix(0.8).put(knock("wood", near(210), 0.2), 0, 0.7).put(whoosh(0.12, 900, 6000), 0.01, 0.9).put(burst(0.12, 2500, 9000, 30), 0.02, 0.8)
+    return x.put(knock("metal", near(330), 0.3), 0.07, 0.9).put(modes(0.6, [(near(2100), 0.5, 9), (near(3300), 0.35, 12), (near(4700), 0.2, 15)]), 0.06, 0.3).done()
+
 @sound("slash", 0.5, 2)
 def _(i):
     """A blade through the air: thinner and brighter than the bat, with a faint ring."""

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/spike_trap/spike_trap.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Spike Trap"
+scene = ExtResource("scene")
+needs_floor = true
+rarity = 1
+health = 2500
+sound_material = &"metal"
