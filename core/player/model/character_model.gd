@@ -39,6 +39,7 @@ var _holders: Dictionary[StringName, Node3D] = {}
 var _buzz_cut: Node3D ## Stands in for thick hair under a hat that covers everything.
 var _ghost := false
 var _air_time := 0.0
+var _last_rise := 0.0
 var _landing := 0.0
 
 
@@ -234,6 +235,9 @@ func _process(delta: float) -> void:
 		_air_time += delta
 		if _player.velocity.y > 0.0:
 			_play_once(&"jump", 0.06)
+			if _player.velocity.y > _last_rise + 1.0: # Off a wall, while still in the last jump.
+				_animation.play(&"jump")
+				_animation.seek(0.0)
 		else:
 			_animation.play(&"fall", 0.25)
 	else:
@@ -259,6 +263,7 @@ func _process(delta: float) -> void:
 			heading = atan2(-local.x, -local.z)
 			var speed := local.length() / (Player.CROUCH_SPEED if crouched else Player.SPEED)
 			_animation.play(&"crouch_walk" if crouched else &"run", BLEND, -speed if backwards else speed)
+	_last_rise = _player.velocity.y
 	if not grounded:
 		_landing = 0.0
 	_landing -= delta
