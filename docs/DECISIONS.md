@@ -9,6 +9,7 @@
 - Each round: pick from a shared random assortment, place, play, show scores
 - Players place props as flying ghosts of their own character
 - Players start unarmed, with one inventory slot for a weapon or item
+- Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
 - Weapons and items come from placed props, such as a box with a pistol on top
 
 ## Technical defaults (changeable, but costly later)

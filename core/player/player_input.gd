@@ -8,9 +8,9 @@ const SENSITIVITY := 0.003
 var movement := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
-## Also climbs, as a ghost.
+## Held to mantle. Climbs, as a ghost.
 var jump := false
-## Ghost only.
+## Crouches, or slides at speed. Goes down, as a ghost.
 var descend := false
 var fire := false
 ## World point under the crosshair, so shots land there in either camera mode.
@@ -56,7 +56,9 @@ func _gather() -> void:
 func _gather_bot() -> void:
 	if randf() < 0.05:
 		movement = Vector3(randf_range(-1, 1), 0, randf_range(-1, 0.2)).limit_length()
-	jump = randf() < 0.03
+	# Held for a while, so bots mantle, crouch and slide too.
+	jump = randf() < (0.85 if jump else 0.03)
+	descend = randf() < (0.95 if descend else 0.02)
 	fire = false
 	var nearest := INF
 	for other: Player in player.get_parent().get_children():

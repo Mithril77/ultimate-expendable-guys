@@ -5,12 +5,48 @@ extends CharacterBody3D
 
 ## NONE: hidden and frozen. GHOST: flying around to place props. ALIVE: fighting.
 enum Form { NONE, GHOST, ALIVE }
+## What a living character's body is doing.
+enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 
+# Movement is ported from StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
+# Metres and seconds. Jump height is lower, so a 2 m block has to be mantled.
 const SPEED := 7.0
 const GHOST_SPEED := 10.0
-const JUMP_SPEED := 8.0
-const GRAVITY := 20.0
+const JUMP_SPEED := 10.5 ## 1.6 m high
+const GRAVITY := 39.0
+const GROUND_ACCEL := 45.0
+const GROUND_DECEL := 51.0
+const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
+const AIR_ACCEL := 11.0
+const AIR_OVERSPEED_DECEL := 1.0
+const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
+
+const CROUCH_SPEED := 3.2
+const SLIDE_MIN_SPEED := 4.5 ## Crouching at this speed or faster slides instead.
+const SLIDE_START_SPEED := 10.8
+const SLIDE_MAX_START_SPEED := 19.0
+const SLIDE_MAX_SPEED := 27.0
+const SLIDE_END_SPEED := 3.8
+const SLIDE_FRICTION := 5.1
+const SLIDE_SLOPE_PULL := 31.0
+const SLIDE_STEER := 2.5
+const SLIDE_COOLDOWN := 0.6
+
+const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet. Low, so a jump at a 2 m block grabs at once.
+const MANTLE_MAX_HEIGHT := 2.2
+const MANTLE_REACH := 0.95
+const MANTLE_INSET := 0.4
+const MANTLE_MIN_FLATNESS := 0.53 ## Cosine of the steepest top, 58 degrees.
+const MANTLE_FACING := 0.6 ## How directly you must face the ledge, 1 is dead on.
+const MANTLE_TIME := 0.25
+const MANTLE_RISE := 0.6 ## Share of the time spent going up, before going forward.
+const MANTLE_EXIT_SPEED := 3.8
+
 const EYE_HEIGHT := 1.5
+const LOW_EYE_HEIGHT := 1.05
+const HEIGHT := 1.8
+const LOW_HEIGHT := 1.3
+const SOLID_MASK := 0b101
 const NEVER := 0x7fffffff
 
 var player_id := 0
@@ -19,6 +55,13 @@ var alive := false
 var spawn_count := 0
 ## Synced. What the simulation treats this player as, so replayed ticks agree.
 var form := Form.NONE
+## The rest is synced too: the simulation reads it back when ticks are replayed.
+var stance := Stance.STAND
+var jump_held := false
+var slide_ready_tick := 0
+var mantle_tick := 0
+var mantle_from := Vector3.ZERO
+var mantle_to := Vector3.ZERO
 
 var _match: Match
 var _spawn_target := 0
@@ -33,6 +76,9 @@ var _material := StandardMaterial3D.new()
 @onready var visual: CharacterModel = $Visual
 @onready var camera_rig: Node3D = $CameraRig
 @onready var name_label: Label3D = $NameLabel
+## Slightly slimmer than the body and clear of the floor, for checking free space.
+var _probe := CapsuleShape3D.new()
+
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _interpolator: TickInterpolator = $TickInterpolator
 
@@ -50,6 +96,8 @@ func setup(id: int, game: Match) -> void:
 
 func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
+	_probe.radius = 0.36
+	_probe.height = 1.6
 	camera_rig.setup(self)
 	var hue := fmod(player_id * 0.618034, 1.0)
 	_material.albedo_color = Color.from_hsv(hue, 0.65, 0.95)
@@ -58,6 +106,10 @@ func _ready() -> void:
 
 func is_local() -> bool:
 	return player_id == multiplayer.get_unique_id()
+
+
+func eye_height() -> float:
+	return LOW_EYE_HEIGHT if stance == Stance.CROUCH or stance == Stance.SLIDE else EYE_HEIGHT
 
 
 func apply_data(data: Dictionary) -> void:
@@ -96,6 +148,7 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 		global_position = _spawn_transform.origin
 		velocity = Vector3.ZERO
 		form = _spawn_form
+		stance = Stance.STAND
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = Form.NONE
@@ -106,22 +159,153 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	if form == Form.GHOST:
 		_fly(delta)
 		return
-	_refresh_floor()
-	if is_on_floor():
-		velocity.y = JUMP_SPEED if input.jump else 0.0
+	if stance == Stance.MANTLE:
+		_step_mantle(tick)
 	else:
-		velocity.y -= GRAVITY * delta
-	var direction := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
-	velocity.x = direction.x * SPEED
-	velocity.z = direction.z * SPEED
+		_step_body(delta, tick)
+	jump_held = input.jump
+
+	if multiplayer.is_server() and is_fresh and input.fire:
+		var origin := global_position + Vector3.UP * eye_height()
+		_match.try_fire(player_id, origin, origin.direction_to(input.aim_point), tick)
+
+
+func _step_body(delta: float, tick: int) -> void:
+	_fit_shape()
+	_refresh_floor()
+	var grounded := is_on_floor()
+	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	var rise := 0.0 if grounded else velocity.y - GRAVITY * delta
+
+	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
+	if grounded and input.jump and not jump_held and _has_headroom():
+		grounded = false
+		rise = JUMP_SPEED
+	elif not grounded and input.jump and _try_mantle(wish, tick):
+		return
+
+	var low := grounded and input.descend
+	if stance == Stance.SLIDE and not low:
+		slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
+	if not low:
+		stance = Stance.STAND if stance == Stance.STAND or _has_headroom() else Stance.CROUCH
+	elif stance != Stance.SLIDE:
+		stance = Stance.CROUCH
+		if flat.length() >= SLIDE_MIN_SPEED and tick >= slide_ready_tick:
+			stance = Stance.SLIDE
+			flat = flat.normalized() * clampf(flat.length(), SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
+
+	if stance == Stance.SLIDE:
+		flat = _slide(flat, wish, delta)
+		if flat.length() < SLIDE_END_SPEED:
+			stance = Stance.CROUCH
+			slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
+	elif grounded:
+		var top := CROUCH_SPEED if stance == Stance.CROUCH else SPEED
+		var rate := GROUND_DECEL if wish.is_zero_approx() else GROUND_ACCEL
+		if flat.length() > top + 0.15:
+			rate = GROUND_OVERSPEED_DECEL
+		flat = flat.move_toward(wish * top, rate * delta)
+	else:
+		if not wish.is_zero_approx():
+			flat = flat.move_toward(wish * maxf(SPEED, flat.length()), AIR_ACCEL * delta)
+		if flat.length() > SPEED:
+			flat = flat.limit_length(maxf(SPEED, flat.length() - AIR_OVERSPEED_DECEL * delta))
+
+	_fit_shape()
+	velocity = Vector3(flat.x, rise, flat.z)
 	# move_and_slide() assumes a physics frame; netfox ticks are a different length.
 	velocity *= NetworkTime.physics_factor
+	floor_snap_length = FLOOR_SNAP
 	move_and_slide()
 	velocity /= NetworkTime.physics_factor
 
-	if multiplayer.is_server() and is_fresh and input.fire:
-		var origin := global_position + Vector3.UP * EYE_HEIGHT
-		_match.try_fire(player_id, origin, origin.direction_to(input.aim_point), tick)
+
+## Slopes speed a slide up or slow it down; friction always slows it.
+func _slide(flat: Vector3, wish: Vector3, delta: float) -> Vector3:
+	var normal := get_floor_normal()
+	flat += Vector3(normal.x, 0, normal.z) * normal.y * SLIDE_SLOPE_PULL * delta
+	var speed := clampf(flat.length() - SLIDE_FRICTION * delta, 0.0, SLIDE_MAX_SPEED)
+	return (flat.normalized() + wish * SLIDE_STEER * delta).normalized() * speed
+
+
+## Starts climbing if you hold jump while moving towards a ledge you're facing.
+func _try_mantle(wish: Vector3, tick: int) -> bool:
+	var forward := Basis(Vector3.UP, input.yaw) * Vector3.FORWARD
+	if wish.is_zero_approx() or wish.normalized().dot(forward) < 0.3:
+		return false
+	var feet := global_position
+	var shin := feet + Vector3.UP * MANTLE_MIN_HEIGHT * 0.5
+	var wall := _ray(shin, shin + forward * MANTLE_REACH)
+	if wall.is_empty() or absf(wall.normal.y) > 0.3 or forward.dot(-wall.normal) < MANTLE_FACING:
+		return false
+	var above: Vector3 = wall.position + forward * MANTLE_INSET
+	above.y = feet.y + MANTLE_MAX_HEIGHT
+	var ledge := _ray(above, above + Vector3.DOWN * (MANTLE_MAX_HEIGHT - MANTLE_MIN_HEIGHT))
+	if ledge.is_empty() or ledge.normal.y < MANTLE_MIN_FLATNESS:
+		return false
+	# On a slope the round bottom of the body rests a little above the point it stands on.
+	var target: Vector3 = ledge.position + Vector3.UP * (0.02 + 0.4 * (1.0 / ledge.normal.y - 1.0))
+	var up := Vector3.UP * (target.y - feet.y)
+	if not _is_clear(feet, up) or not _is_clear(feet + up, target - feet - up):
+		return false
+	stance = Stance.MANTLE
+	mantle_tick = tick
+	mantle_from = feet
+	mantle_to = target
+	velocity = Vector3.ZERO
+	return true
+
+
+## Straight up, then onto the ledge.
+func _step_mantle(tick: int) -> void:
+	var progress := minf(float(tick - mantle_tick) / _to_ticks(MANTLE_TIME), 1.0)
+	var corner := Vector3(mantle_from.x, mantle_to.y, mantle_from.z)
+	if progress < MANTLE_RISE:
+		global_position = mantle_from.lerp(corner, smoothstep(0.0, MANTLE_RISE, progress))
+	else:
+		global_position = corner.lerp(mantle_to, smoothstep(MANTLE_RISE, 1.0, progress))
+	velocity = Vector3.ZERO
+	if progress >= 1.0:
+		stance = Stance.STAND
+		velocity = corner.direction_to(mantle_to) * MANTLE_EXIT_SPEED
+
+
+func _to_ticks(seconds: float) -> int:
+	return roundi(seconds / NetworkTime.ticktime)
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK))
+
+
+func _probe_at(feet: Vector3) -> PhysicsShapeQueryParameters3D:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _probe
+	query.collision_mask = SOLID_MASK
+	query.transform.origin = feet + Vector3.UP * 0.95
+	return query
+
+
+## Whether a standing body can move from `feet` by `motion`.
+func _is_clear(feet: Vector3, motion: Vector3) -> bool:
+	var query := _probe_at(feet)
+	query.motion = motion
+	return get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
+
+
+func _has_headroom() -> bool:
+	return get_world_3d().direct_space_state.intersect_shape(_probe_at(global_position), 1).is_empty()
+
+
+## Crouching and sliding make a smaller target.
+func _fit_shape() -> void:
+	var height := LOW_HEIGHT if stance == Stance.CROUCH or stance == Stance.SLIDE else HEIGHT
+	var capsule: CapsuleShape3D = _shape.shape
+	if capsule.height != height:
+		capsule.height = height
+		_shape.position.y = height / 2.0
 
 
 ## Ghosts pass through everything but stay around the map.
@@ -137,12 +321,16 @@ func _fly(delta: float) -> void:
 ## After a rollback is_on_floor() is stale, so refresh it without moving.
 func _refresh_floor() -> void:
 	var kept := velocity
+	# Barely any snap: a stale "on floor" must not pull a jumping character down.
+	floor_snap_length = 0.05
 	velocity = Vector3.ZERO
 	move_and_slide()
 	velocity = kept
 
 
 func _after_tick_loop() -> void:
+	# Other players aren't simulated here, so take their size from synced state.
+	_fit_shape()
 	var ghost := form == Form.GHOST
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if ghost else BaseMaterial3D.TRANSPARENCY_DISABLED
 	_material.albedo_color.a = 0.4 if ghost else 1.0

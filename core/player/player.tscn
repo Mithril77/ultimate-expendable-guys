@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://core/player/model/character.glb" id="character"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
+resource_local_to_scene = true
 radius = 0.4
 height = 1.8
 
@@ -47,7 +48,7 @@ script = ExtResource("input")
 [node name="RollbackSynchronizer" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("sync")
 root = NodePath("..")
-state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":spawn_count", ":form"])
+state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":spawn_count", ":form", ":stance", ":jump_held", ":slide_ready_tick", ":mantle_tick", ":mantle_from", ":mantle_to"])
 input_properties = Array[String](["Input:movement", "Input:yaw", "Input:pitch", "Input:jump", "Input:descend", "Input:fire", "Input:aim_point"])
 
 [node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]
