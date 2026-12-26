@@ -102,15 +102,15 @@ RUNNY_MASCARA = (202, """
 .l...............l.
 .l...............l.
 .l...............l.
-.sl...l.....l...ls.
-..sllls.....sllls..
+.slllll.....llllls.
 ...asa.......assa..
 ...a.a.......a..a..
 ...a.b.......a..b..
 ...a.c.......a..b..
-..b...........b.c..
-..b...........b....
-..c...........b....
+....b.........b.c..
+....b.........b....
+....c.........b....
+..............b....
 ..............c....
 """)
 WAR_PAINT = (204, """
@@ -122,7 +122,7 @@ a......aaaaa......a
 a......aaaaa......a
 aa.....aaaaa.....aa
 aa.....aaaaa.....aa
-aaa...aaaaaaa...aaa
+aaaaaaaaaaaaaaaaaaa
 baaaaaaaaaaaaaaaaab
 bab............bbab
 .b..............b..
@@ -130,7 +130,7 @@ bab............bbab
 VALKYRIE_PAINT = (198, """
 aa.....aaaaa.....aa
 aa.....aaaaa.....aa
-aaa...aaaaaaa...aaa
+aaaaaaaaaaaaaaaaaaa
 aaaaaaab...baaaaaaa
 a.aa.ab.....aa.a.aa
 b.a..a......a..a.ab
