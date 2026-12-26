@@ -370,31 +370,33 @@ def thrall(result, p, n, soft, cloth):
     line = lambda level, thick=.6: np.abs(z - level) < pixel * thick
     # The chest: from under the bust to over it, dipping in the middle.
     mid = np.clip(1 - side / .085, 0, 1)
-    top = np.where(ahead, 1.300 - .014 * mid, 1.272)
-    low = np.where(ahead, 1.172 + .006 * mid, 1.180)
-    chest = (z > low) & (z < top) & (side < np.where(forward > .005, np.interp(z, (1.235, 1.275), (.126, .106)), .108 + np.maximum(1.250 - z, 0) * .4))
+    top = np.where(ahead, 1.287 - .012 * mid, 1.260)
+    low = np.where(ahead, 1.188 + .005 * mid, 1.194)
+    chest = (z > low) & (z < top) & (side < np.where(forward > .005, .116, .108 + np.maximum(1.250 - z, 0) * .4))
     chest &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
     chest |= cloth & (z < top)
     weave = 2.4 + .7 * soft[:, 2]
-    for level, bend in ((1.272, -.40), (1.212, .20)):  # Folds run in to where it is gathered.
+    for level, bend in ((1.266, -.40), (1.214, .20)):  # Folds run in to where it is gathered.
         weave -= chest & ahead & line(1.238 + (level - 1.238) * (1 - .62 * mid) + bend * .010 * mid) & (side > .004)
-    for level in (1.212, 1.240):
+    for level in (1.214, 1.236):
         weave -= chest & ~ahead & line(level + .10 * (side - .05))
     weave += chest & ahead & (np.abs(z - 1.256) < .009) & (side > .035) & (side < .085)
     weave -= 1.0 * (chest & ((z < low + pixel) | (z > top - pixel)))
     weave -= 1.0 * (chest & ahead & (side < pixel * 1.5) & (np.abs(z - 1.238) < .016))
-    # The hips: a wide front narrowing between the legs, a narrower back, and a band up to a knot at each side.
+    # The hips: a wide front narrowing between the legs, a small triangle behind that runs into a thin strip, and a band up to a knot at each side.
     way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
     level = np.interp(way, (.55, 1.45, 2.65), (.940, .985, .966))
     band = (way > .50) & (way < 2.72) & (np.abs(z - level) < .0125) & (side < .172)
     before = (z < .936 + .16 * side) & (z > .866 + np.maximum(side - .022, 0) * 1.22) & (side < .090)
-    behind = (z < .976 - .05 * side) & (z > .858 + np.maximum(side - .014, 0) * 1.45) & (side < .095)
+    strip = np.interp(z, (.900, .930, .966), (.011, .017, .050))  # Half as wide as it is behind.
+    behind = (z < .972) & (z > .850) & (side < strip)
     front = np.where(ahead, before, behind)
     hips = band | front
     weave -= band & ~front & (np.abs(z - level + .003) < pixel * .55)
     folds = np.abs(np.mod(side * DENSITY - (z - .868) * DENSITY * .42 * np.sign(side - .02) + .5, 5) - .5) < .8
-    weave -= front & folds & (z < .930) & (side > .008)
-    weave -= .9 * (front & ((z > np.where(ahead, .936 + .16 * side, .976 - .05 * side) - pixel) | (z < np.where(ahead, .866 + np.maximum(side - .022, 0) * 1.22, .858 + np.maximum(side - .014, 0) * 1.45) + pixel * .9)))
+    weave -= front & ahead & folds & (z < .930) & (side > .008)
+    weave -= .9 * (before & ahead & ((z > .936 + .16 * side - pixel) | (z < .866 + np.maximum(side - .022, 0) * 1.22 + pixel * .9)))
+    weave -= .9 * (behind & ~ahead & (side > strip - pixel * .9) & (z > .905))
     result = np.where((chest | hips)[:, None], garment_pick(THRALL, weave), result)
     # A knot on each hip: two loops and two loose ends.
     KNOT = """
