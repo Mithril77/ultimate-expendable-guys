@@ -8,8 +8,6 @@ extends Node3D
 const SKIN := preload("res://core/player/model/skin.gdshader")
 const SKIN_GHOST := preload("res://core/player/model/skin_ghost.gdshader")
 const BLEND := 0.15
-## The eyebrows are in the shade of the brow ridge, so they are lighter than the hair to match it.
-const BROW_TONE := Color(1.474, 1.321, 1.333)
 const IRIS_SHADE := Color(0.629, 0.685, 0.75)
 const ONCE: Array[String] = ["jump", "land", "mantle"] ## Hold their last frame instead of looping.
 const LAND_TIME := 0.36
@@ -60,7 +58,7 @@ func wear(cosmetic: CosmeticDef) -> void:
 	set_ghost(_ghost)
 	var skin: ShaderMaterial = _head().get_surface_override_material(0)
 	if cosmetic.slot == &"hair":
-		skin.set_shader_parameter(&"brow", cosmetic.swatch * BROW_TONE)
+		skin.set_shader_parameter(&"brow", cosmetic.swatch)
 	elif cosmetic.slot == &"eyes":
 		skin.set_shader_parameter(&"iris", cosmetic.swatch)
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)

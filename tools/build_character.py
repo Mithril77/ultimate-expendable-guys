@@ -460,13 +460,20 @@ def build():
             (body.vertex_groups.get(name) or body.vertex_groups.new(name=name)).add([i], value, "REPLACE")
     body.modifiers.new("Skeleton", "ARMATURE").object = rig
     sheet, uvs = unwrap(corners, [tuple(p.vertices) for p in mesh.polygons], [p.material_index == 1 for p in mesh.polygons])
-    # Which pixels the game recolours: eyebrows in red, irises in green, their shaded top in blue.
-    parts = [(sheet == [int(FACE_COLORS[key][i:i + 2], 16) for i in (0, 2, 4)]).all(2) for key in "bik"]
-    Image.fromarray(np.dstack(parts)[::-1].astype(np.uint8) * 255).save(OUT.parent / "character_face.png")
+    # Which pixels the game recolours: irises in red, their shaded top in green.
+    parts = [(sheet == [int(FACE_COLORS[key][i:i + 2], 16) for i in (0, 2, 4)]).all(2) for key in "ik"]
+    Image.fromarray(np.dstack(parts + [parts[0] & False])[::-1].astype(np.uint8) * 255).save(OUT.parent / "character_face.png")
     layer = mesh.uv_layers.new()
     for polygon in mesh.polygons:
         for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):
             layer.data[loop].uv = uv
+    # The eyebrows are the underside of the brow ridge. The game colours that whole strip, which it
+    # knows by its second UV.
+    is_brow = lambda polygon: polygon.normal.z < -.3 and polygon.normal.y > .35 and polygon.center.z > 1.69
+    brows = mesh.uv_layers.new()
+    for polygon in mesh.polygons:
+        for loop in polygon.loop_indices:
+            brows.data[loop].uv = (is_brow(polygon), 0)
     image = bpy.data.images.new("texture", sheet.shape[1], sheet.shape[0])
     image.pixels.foreach_set((np.dstack([sheet, np.full(sheet.shape[:2], 255)]) / 255).astype(np.float32).ravel())
     image.pack()
@@ -499,6 +506,14 @@ def build():
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index % len(faces) not in own], context="FACES")
         bm.to_mesh(part.data)
         bm.free()
+    # That strip is lit as if it were upright. Its shade would look like eyebrows on someone without any.
+    normals = []
+    for polygon in body.data.polygons:
+        n = polygon.normal.copy()
+        if is_brow(polygon):
+            n = Vector((n.x, n.y, 0)).normalized()
+        normals += [n] * polygon.loop_total
+    body.data.normals_split_custom_set(normals)
     return rig, body
 
 
