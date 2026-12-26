@@ -95,8 +95,7 @@ func _process(_delta: float) -> void:
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
-		if not Session.options.has("bot"):
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
 	_menu.visible = not online and not _choosing_mode
 	_modes.visible = not online and _choosing_mode

@@ -11,24 +11,18 @@ var _rot := 0
 var _cell := Vector3i.ZERO
 var _ghost: Node3D
 var _ghost_id := &""
-var _bot_wait := 0.5
 
 @onready var _camera: Camera3D = $Camera
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var data := game.local_player_data()
 	var player := game.get_player(multiplayer.get_unique_id())
 	_camera.current = player == null or player.form == Player.Form.NONE
-	if Session.options.has("bot") and game.state.phase == MatchState.Phase.PICK and not game.state.offers.is_empty():
-		_bot_pick(delta)
 	var placing: bool = game.state.phase == MatchState.Phase.PLACE and not data.is_empty() and not data.placed \
 		and player != null and player.form == Player.Form.GHOST
 	_set_ghost(data.prop if placing else &"")
 	if not placing:
-		return
-	if Session.options.has("bot"):
-		_bot_place(delta)
 		return
 	_cell = Grid.world_to_cell(player.camera_rig.reach_point(REACH))
 	var def: PropDef = Registry.props[data.prop]
@@ -38,7 +32,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _ghost == null or Session.options.has("bot"):
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _ghost == null:
 		return
 	if event.is_action_pressed(&"rotate_prop"):
 		_rot = (_rot + 1) % 4
@@ -76,17 +70,3 @@ func _tint(root: Node, color: Color) -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = material
-
-
-func _bot_place(delta: float) -> void:
-	_bot_wait -= delta
-	if _bot_wait <= 0.0:
-		_bot_wait = 0.3
-		game.request_place(Vector3i(randi_range(-6, 5), 0, randi_range(-6, 5)), randi() % 4)
-
-
-func _bot_pick(delta: float) -> void:
-	_bot_wait -= delta
-	if _bot_wait <= 0.0:
-		_bot_wait = 0.3
-		game.request_pick(randi() % game.state.offers.size())

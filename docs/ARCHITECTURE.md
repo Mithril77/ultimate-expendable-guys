@@ -35,7 +35,6 @@ Put these after a bare `--`.
 |---|---|
 | `--host` / `--join=<address[:port]>` | Skip the menu |
 | `--name=<text>` | Player name |
-| `--bot` | Play automatically |
 | `--autostart=<n>` | Host starts once n players are in (never below the minimum) |
 | `--fast` | Two very short rounds |
 | `--shots=<folder>` | Save a picture of each phase (needs a window) |
