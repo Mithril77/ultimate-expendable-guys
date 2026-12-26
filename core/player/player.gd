@@ -56,6 +56,8 @@ var alive := false
 var spawn_count := 0
 ## Synced. What the simulation treats this player as, so replayed ticks agree.
 var form := Form.NONE
+## Synced for show: how far up the player is looking, in radians.
+var look_pitch := 0.0
 ## The rest is synced too: the simulation reads it back when ticks are replayed.
 var stance := Stance.STAND
 var jump_held := false
@@ -169,6 +171,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		return
 	rotation.y = input.yaw
+	look_pitch = input.pitch
 	if form == Form.GHOST:
 		_fly(delta)
 		return

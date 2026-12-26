@@ -24,7 +24,7 @@ const PARTS := {
 
 
 ## Copies the pose of `source`, then lets go. `push` hits the upper body hardest, to topple it.
-func start(source: Skeleton3D, twist: float, velocity: Vector3, push: Vector3) -> void:
+func start(source: Skeleton3D, twist: TorsoTwist, velocity: Vector3, push: Vector3) -> void:
 	top_level = true
 	var model: Node3D = CHARACTER.instantiate()
 	add_child(model)
@@ -40,7 +40,7 @@ func start(source: Skeleton3D, twist: float, velocity: Vector3, push: Vector3) -
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))
-	TorsoTwist.twist(skeleton, twist)
+	twist.apply(skeleton)
 	simulator.physical_bones_start_simulation()
 	for part: PhysicalBone3D in simulator.get_children():
 		var height := (part.global_position - global_position).dot(Vector3.UP)

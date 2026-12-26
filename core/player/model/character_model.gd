@@ -49,7 +49,7 @@ func set_ghost(ghost: bool) -> void:
 func drop_ragdoll(push: Vector3) -> Ragdoll:
 	var ragdoll := Ragdoll.new()
 	_player.add_child(ragdoll)
-	ragdoll.start($Model.find_child("Skeleton3D"), _twist.angle, _player.velocity, push)
+	ragdoll.start($Model.find_child("Skeleton3D"), _twist, _player.velocity, push)
 	return ragdoll
 
 
@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 				_animation.play(&"crouch" if crouched else &"idle", 0.2)
 		else:
 			# One clip covers every direction: the legs turn towards the movement,
-			# running in reverse when backing up, while the torso keeps facing the aim.
+			# running in reverse when backing up, while the head keeps facing the aim.
 			var backwards := local.z > 0.5
 			if backwards:
 				local = -local
@@ -99,8 +99,10 @@ func _process(delta: float) -> void:
 		_landing = 0.0
 	_landing -= delta
 	_heading = lerpf(_heading, heading, 1.0 - exp(-TURN_RATE * delta))
-	_twist.angle = -_heading
 	basis = _lean(delta) * Basis(Vector3.UP, _heading)
+	_twist.angle = -_heading
+	_twist.pitch = _player.look_pitch
+	_twist.facing = basis.inverse()
 
 
 ## Tips the body into starts, stops and changes of direction, pivoting at the feet.
