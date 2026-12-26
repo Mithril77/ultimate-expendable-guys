@@ -13,14 +13,15 @@
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
-- Weapons and items will come from placed props. Until we build up to them there are none, and the Wood Wall and Wood Floor are the only pieces
+- A ramp fills one tile and climbs a full wall height. A box is one block. A half-wall is half a wall high
+- Weapons and items will come from placed props. Until we build up to them there are none, and the wooden building pieces are all there is: wall, half-wall, window, door, floor, ramp and box. The window and door are empty openings
 - The solo debug mode is the only game mode for now
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)
 
 - One player hosts; no dedicated servers
-- Props snap to a 2 m grid (half tiles); walls and floors snap to whole 4 m tiles
+- Props snap to a 2 m grid (half tiles); walls, floors and ramps snap to whole 4 m tiles
 - Shots are visible projectiles, not instant hits
 
 ## Open: placeholders are in the code

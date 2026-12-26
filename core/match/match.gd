@@ -178,7 +178,7 @@ func _sync_props() -> void:
 		var def: PropDef = Registry.props[placed.id]
 		var node: Node3D = def.scene.instantiate()
 		node.name = key
-		node.transform = Grid.prop_transform(placed.cell, placed.rot, def.is_wall or def.is_floor)
+		node.transform = Grid.prop_transform(placed.cell, placed.rot, def.snaps_to_tile())
 		prop_holder.add_child(node)
 
 

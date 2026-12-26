@@ -39,7 +39,7 @@ static func cell_to_tile(cell: Vector3i) -> Vector3i:
 	return Vector3i((Vector3(cell) * CELL / TILE).floor())
 
 
-## Where a placed prop's scene goes. Walls and floors belong to a whole tile, the rest to a cell.
+## Where a placed prop's scene goes. `whole_tile` props belong to a tile, the rest to a cell.
 static func prop_transform(cell: Vector3i, rot: int, whole_tile: bool) -> Transform3D:
 	var origin := cell_to_world(cell)
 	if whole_tile:
