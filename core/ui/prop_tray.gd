@@ -102,7 +102,7 @@ func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var box := PropModel.bounds(model)
 	# Big props stay bigger than small ones, but not by as much as they really are.
 	var longest := box.size[box.size.max_axis_index()]
-	var fit := Transform3D().scaled(Vector3.ONE * shrink * 1.3 * pow(longest, 0.35) / longest) * Transform3D(Basis(), -box.get_center())
+	var fit := Transform3D().scaled(Vector3.ONE * shrink * 1.05 * pow(longest, 0.35) / longest) * Transform3D(Basis(), -box.get_center())
 	var body := RigidBody3D.new()
 	body.gravity_scale = 2.5
 	body.continuous_cd = true

@@ -1,7 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/ui/prop_tray.gd" id="script"]
-[ext_resource type="Shader" path="res://core/ui/tray_surface.gdshader" id="surface"]
+[ext_resource type="Shader" path="res://core/ui/tray_felt.gdshader" id="surface"]
+[ext_resource type="ArrayMesh" path="res://content/tray/dice_tray/dice_tray.obj" id="rim"]
+[ext_resource type="Texture2D" path="res://content/tray/dice_tray/dice_tray.png" id="rim_texture"]
 [ext_resource type="Shader" path="res://core/ui/tray_outline.gdshader" id="outline"]
 
 [sub_resource type="ShaderMaterial" id="outline_mat"]
@@ -13,19 +15,10 @@ shader_parameter/dark = Color(0.2, 0.063, 0.063, 1)
 shader_parameter/middle = Color(0.29, 0.086, 0.086, 1)
 shader_parameter/light = Color(0.34, 0.1, 0.098, 1)
 
-[sub_resource type="ShaderMaterial" id="wood_x"]
-shader = ExtResource("surface")
-shader_parameter/dark = Color(0.306, 0.227, 0.188, 1)
-shader_parameter/middle = Color(0.396, 0.298, 0.235, 1)
-shader_parameter/light = Color(0.49, 0.376, 0.29, 1)
-shader_parameter/pixels = Vector2(2.5, 24)
-
-[sub_resource type="ShaderMaterial" id="wood_z"]
-shader = ExtResource("surface")
-shader_parameter/dark = Color(0.306, 0.227, 0.188, 1)
-shader_parameter/middle = Color(0.396, 0.298, 0.235, 1)
-shader_parameter/light = Color(0.49, 0.376, 0.29, 1)
-shader_parameter/pixels = Vector2(24, 2.5)
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_texture = ExtResource("rim_texture")
+metallic_specular = 0.1
+texture_filter = 2
 
 [sub_resource type="PhysicsMaterial" id="slippery"]
 friction = 0.0
@@ -39,14 +32,6 @@ ambient_light_energy = 0.55
 [sub_resource type="BoxMesh" id="floor_mesh"]
 material = SubResource("felt")
 size = Vector3(9, 0.2, 5.5)
-
-[sub_resource type="BoxMesh" id="long_mesh"]
-material = SubResource("wood_x")
-size = Vector3(10, 0.8, 0.5)
-
-[sub_resource type="BoxMesh" id="short_mesh"]
-material = SubResource("wood_z")
-size = Vector3(0.5, 0.8, 5.5)
 
 [sub_resource type="BoxShape3D" id="floor_shape"]
 size = Vector3(13, 2, 9.5)
@@ -113,21 +98,9 @@ physics_material_override = SubResource("slippery")
 position = Vector3(0, -0.1, 0)
 mesh = SubResource("floor_mesh")
 
-[node name="RimBack" type="MeshInstance3D" parent="View/Tray"]
-position = Vector3(0, 0.2, -3)
-mesh = SubResource("long_mesh")
-
-[node name="RimFront" type="MeshInstance3D" parent="View/Tray"]
-position = Vector3(0, 0.2, 3)
-mesh = SubResource("long_mesh")
-
-[node name="RimLeft" type="MeshInstance3D" parent="View/Tray"]
-position = Vector3(-4.75, 0.2, 0)
-mesh = SubResource("short_mesh")
-
-[node name="RimRight" type="MeshInstance3D" parent="View/Tray"]
-position = Vector3(4.75, 0.2, 0)
-mesh = SubResource("short_mesh")
+[node name="Rim" type="MeshInstance3D" parent="View/Tray"]
+mesh = ExtResource("rim")
+surface_material_override/0 = SubResource("wood")
 
 [node name="WallBack" type="CollisionShape3D" parent="View/Tray"]
 position = Vector3(0, 19, -3.75)

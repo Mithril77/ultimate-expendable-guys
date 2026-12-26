@@ -370,7 +370,7 @@ def build(name, parts, muddy=True):
             uvs.append("vt %.6f %.6f" % ((x + s) / SHEET, 1 - (y + t) / tall))
         normals.append("vn %.4f %.4f %.4f" % tuple(normal))
         polygons.append("f " + " ".join(f"{4 * i + k}/{4 * i + k}/{i + 1}" for k in (1, 2, 3, 4)))
-    folder = PROPS.parent / ("banners" if name.endswith("_banner") else "props") / name
+    folder = PROPS.parent / ("banners" if name.endswith("_banner") else "tray" if name == "dice_tray" else "props") / name
     (folder / f"{name}.obj").write_text("\n".join(lines + uvs + normals + polygons) + "\n", newline="\n")
     Image.fromarray(sheet).save(folder / f"{name}.png")
     print(f"{name}: {len(polygons) * 2} triangles, {SHEET}x{tall} texture")
@@ -750,6 +750,25 @@ def finish_banner():
     return banner("red")
 
 
+def dice_tray():
+    """The rim of the tray props are picked from: 9 x 5.5 m inside. Drawn flat, as seen from above."""
+    rng = np.random.default_rng(77)
+    boards, nails = [], []
+    def side(ends, middle, along):
+        for a, b in zip(ends, ends[1:]):
+            low, high = ((a, middle - .25), (b, middle + .25)) if along else ((middle - .25, a), (middle + .25, b))
+            boards.append(Board([low, (high[0], low[1]), high, (low[0], high[1])], -.2, rng.uniform(.57, .6), rng.uniform(-.1, .04)))
+            for end in (a + .12, b - .12):
+                for off in (-.13, .13):
+                    spot = [end, middle + off] if along else [middle + off, end]
+                    nails.append((np.array([*spot, boards[-1].front]), np.array([0, 0, 1])))
+    side([-5, -2.6, .1, 2.4, 5], 3, True)
+    side([-5, -2.3, -.2, 2.7, 5], -3, True)
+    side([-2.75, .2, 2.75], -4.75, False)
+    side([-2.75, -.3, 2.75], 4.75, False)
+    return [(boards, nails, LAID, HERE)], False
+
+
 def spikes():
     """Spikes: sixteen forged iron points in a 2 m plank base, 1 m tall."""
     rng = np.random.default_rng(41)
@@ -932,5 +951,5 @@ for name in SPECIAL:
     if not sys.argv[1:] or name in sys.argv:
         SPECIAL[name]()
 for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner"]:
+        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner", "dice_tray"]:
     build(name, *globals()[name]())
