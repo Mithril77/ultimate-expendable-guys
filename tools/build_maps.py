@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Masonry, build, level
+from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Masonry, build, level, stonework
 
 OUT = PROPS.parent / "maps/cloud_turrets"
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
@@ -187,9 +187,12 @@ PLAIN.update({"white": ["3f3f3c", "5d5c55", "7f7c70", "a09b8a", "bdb7a3", "d0cab
     "barn": ["1f0e0c", "331612", "4a1f19", "612a21", "77362a", "8a4535", "9d5846", "b0705c"],
     "shutter": ["0f1a1c", "17282a", "20383a", "2b494a", "385b5a", "486e6b", "5c827d", "759791"],
     "glass": ["0d1419", "141f27", "1c2c37", "263b48", "33505e", "476a78", "668b96", "93b2b8"],
+    "clay": ["2c1410", "47211a", "643024", "81402d", "9b5137", "b16444", "c47b57", "d49a78"],
     "blade": ["1a240d", "26340f", "334416", "42561d", "526927", "647c33", "7a9142", "93a657"],
     "hay": ["3a2a12", "5a421c", "7a5b28", "977436", "b08c47", "c5a35b", "d6b974", "e6cf93"]})
 FARM_MODELS = {"farmhouse": 2048, "shed": 1024, "bale": 1024, "fence": 512, "wheat": 256, "grass": 256, "trunk": 512}  # And how wide their textures are.
+# Which walls of the farmhouse have a doorway: side (quarter turns from +Z), middle along it, height.
+FARM_DOORS = [(0, 0, 0), (0, -4, 4), (3, 4, 0)]
 framed = lambda x0, x1, y0, y1, r: [box(x0 - r, x1 + r, y1, y1 + r), box(x0 - r, x1 + r, y0 - r, y0), box(x0 - r, x0, y0, y1), box(x1, x1 + r, y0, y1)]
 
 
@@ -206,61 +209,107 @@ def pane(x, y, wide, tall, wall, shutters=True):
     return boards
 
 
+def tiled(image, at):
+    """Paints rows of clay tiles, each a mix of its own tone, with a shadow where the next row overlaps it."""
+    ramp = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in PLAIN["clay"]])
+    down = (8.0 - at[..., 1]) * 2.247  # Metres along the slope, from the eave.
+    row, column = np.floor(down / .42), np.floor(at[..., 0] / .25 + .25)
+    tone = 3.6 + 2.2 * (np.abs(np.sin(row * 12.9898 + column * 78.233) * 43758.5453) % 1) + image.mean(-1) / 90 - 1.3
+    into = down / .42 - row
+    tone -= 2.6 * (into < .1) - 1.0 * (into > .9)
+    image[:] = ramp[np.clip(tone, 0, 7).astype(int)]
+
+
 def farmhouse():
-    """A white farmhouse, 20 m square, with a porch along +Z and a flat walk on the ridge. The planks to walk on are Wood Floors."""
-    parts, wide = [], 10.0
-    base = Masonry(np.random.default_rng(91), (-2.2, 2.2), (0, .5), (.2, .3), (.35, .8))
-    lap = lambda n: f"lap{n % 6}"
+    """A medieval stone farmhouse, 20 m square, with two hollow floors, a timber gallery along +Z and a flat walk
+    on the ridge. The flags and planks to walk on are Stone and Wood Floors. The scene's collision matches."""
+    parts = []
+
+    def put(boards, at=(0, 0, 0), turn=STANDING):
+        parts.append((boards, [], turn, np.array(at, float)))
+
+    # Walls, made like the Stone Wall props. Every wall of one kind shares its painting.
+    kinds = {"wall": stonework(21)[0][0][0], "door": stonework(24, hole=(-.75, .75, 0, 2.7), spring=2.0)[0][0][0],
+        "window": stonework(27, hole=(-.45, .45, 1.2, 2.6), spring=2.15)[0][0][0]}
+    for kind, boards in kinds.items():
+        for i, board in enumerate(boards):
+            board.stamp = board.stamp or f"{kind}{i}"
+    kinds["window"] += [Board(box(x - .025, x + .025, 1.2, 2.58), -.025, .025, stamp="bar", keep=(0, 1, 3, 5), stone="iron") for x in (-.22, 0, .22)]
+    kinds["window"] += [Board(box(-.45, .45, y, y + .05), -.03, .03, stamp="crossbar", keep=(0, 1, 2, 4), stone="iron") for y in (1.6, 2.05)]
     for k in range(4):
         turn = facing(k * 90)
-        for i, x in enumerate((-8, -4, 0, 4, 8)):
-            boards = [Board(box(-2, 2, 0, .5), wide - .3, wide + .06, stamp="base", keep=(0, 4), stone=base)]
-            for j in range(30):
-                boards.append(Board(box(-2, 2, .5 + j / 4, .75 + j / 4), wide - .3, wide, .06 - .03 * ((i * 3 + j * 5) % 3), stamp=lap(i * 3 + j * 5), keep=(0,), stone="white"))
-            trim = [Board(box(-2, 2, *y), wide - .1, wide + .05, .1, stamp="trim", keep=(0, 2, 4), stone="white") for y in ((.5, .62), (4.1, 4.3))]
-            if k == 0 and x == 0:
-                trim += [Board(o, wide - .05, wide + .12, .1, stamp="doorframe", stone="white") for o in framed(-.6, .6, .1, 2.5, .16)]
-                trim += [Board(box(-.6, .6, .1, 2.5), wide - .05, wide + .07, stamp="door", stone="barn")]
-                trim += [Board(box(a, a + .42, *y), wide, wide + .1, -.08, stamp="panel", stone="barn") for a in (-.5, .08) for y in ((.3, 1.1), (1.3, 2.3))]
-                trim += [Board(box(.42, .5, 1.16, 1.24), wide, wide + .16, stamp="knob", stone="iron")]
-            else:
-                trim += pane(0, 2.1, 1.2, 1.7, wide)
-            trim += pane(0, 6, 1.2, 1.7, wide)
-            parts += [(boards, [], turn, turn @ np.array([x, 0, 0])), (trim, [], turn, turn @ np.array([x, 0, 0]))]
-        parts.append(([Board(box(-.18, .18, 0, 7.95), -.18, .18, .1, stamp="corner", stone="white")], [], turn, turn @ np.array([wide - .1, 0, wide - .1])))
-        if k % 2:  # Gables, cut off flat by the walk along the ridge.
-            boards = []
-            for j in range(16):
-                y0, y1 = 8 + j / 4, 8.25 + j / 4
-                a, b = [10.2 - (y - 8) * 2 for y in (y0, y1)]
-                full = int(b / 2) * 2
-                boards += [Board(box(x, x + 2, y0, y1), wide - .3, wide, .03 * (j % 3 - 1), stamp=f"gable{(j * 5 + x) % 4}", keep=(0,), stone="white") for x in range(-full, full, 2)]
-                boards.append(Board([(full, y0), (a, y0), (b, y1), (full, y1)], wide - .3, wide, keep=(0,), stamp=f"end{j}", stone="white"))
-                boards.append(Board([(-a, y0), (-full, y0), (-full, y1), (-b, y1)], wide - .3, wide, keep=(0,), stamp=f"far{j}", stone="white"))
-            parts += [(boards, [], turn, HERE), (pane(0, 9.8, 1.4, 1.5, wide, False), [], turn, HERE)]
-            continue
-        # The slate, laid on the slope the scene's collision has.
-        rise, run = 4.1, 8.25
-        long = np.hypot(rise, run)
-        c, s = rise / long, run / long
-        slope = turn @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
-        slates = Masonry(np.random.default_rng(92), (-2.1, 2.1), (-.2, long), (.24, .3), (.24, .42))
         for x in (-8, -4, 0, 4, 8):
-            parts.append(([Board(box(-2, 2, -.2, long), -.2, .03, -.05, stamp="slates", keep=(0, 1, 2), stone=slates)], [], slope, turn @ np.array([x, 8, 10.25])))
-            parts.append(([Board(box(-2, 2, 7.72, 7.98), 9.9, 10.24, .1, stamp="eave", keep=(0, 1, 2), stone="white")], [], turn, turn @ np.array([x, 0, 0])))
-        for x in (-10.1, 10.1):
-            parts.append(([Board(box(-.14, .14, -.2, long), -.3, .1, .1, stamp="rake", stone="white")], [], slope, turn @ np.array([x, 8, 10.25])))
-    for x in (-9.8, -6, -2, 2, 6, 9.8):  # The porch.
-        boards = [Board(box(-.12, .12, 0, 3.9), -.12, .12, .05, stamp="porchpost", stone="white")]
-        boards += [Board(box(-.19, .19, *y), -.19, .19, .1, stamp="porchcap", stone="white") for y in ((0, .25), (3.45, 3.62))]
-        parts.append((boards, [], STANDING, np.array([x, 0, 13.8])))
+            for y in (0, 4):
+                kind = "door" if (k, x, y) in FARM_DOORS else "wall" if (k, x) in ((1, 4), (2, 0), (2, 4)) else "window"
+                put(kinds[kind], turn @ np.array([x, y, 10]), turn)
+        if k % 2:  # Gables, with a barred slit.
+            stones = Masonry(np.random.default_rng(95), (-10.4, 10.4), (8, 12.2), (.24, .36), (.34, .72))
+            put([Board([(-10.1, 8), (0, 8), (0, 12.05), (-2, 12.05)], 9.9, 10.1, stamp="gable1", keep=(0,), stone=stones),
+                Board([(0, 8), (10.1, 8), (2, 12.05), (0, 12.05)], 9.9, 10.1, stamp="gable2", keep=(0,), stone=stones),
+                Board(box(-.18, .18, 9.3, 10.6), 10, 10.12, stamp="slit", stone="iron")]
+                + [Board(o, 10, 10.17, .1, stamp="slitstone", stone="block") for o in framed(-.18, .18, 9.3, 10.6, .2)], turn=turn)
+            continue
+        # The roof, on the slope the scene's collision has: rounded rows of tiles over a flat bed.
+        rise, run = 4.1, 8.15
+        long = np.hypot(rise, run)
+        c, sn = rise / long, run / long
+        slope = turn @ np.array([[1, 0, 0], [0, c, sn], [0, -sn, c]])
+        for x in (-8, -4, 0, 4, 8):
+            at = turn @ np.array([x, 8, 10.15])
+            put([Board(box(-2, 2, -.45, long), -.12, .0, -.25, stamp="bed", keep=(0, 1, 2), stone="clay", decal=tiled)], at, slope)
+            for i in range(16):
+                a = -2 + i * .25
+                put([Board([(a + .03, -.5), (a + .19, -.5), (a + .19, long), (a + .03, long)], 0, .075, .1, stamp=f"tiles{i % 4}", keep=(0, 2, 3, 5), stone="clay", decal=tiled)], at, slope)
+            put([Board(box(-2, 2, 7.74, 8.0), 9.95, 10.2, stamp="plate", keep=(0, 1, 2))], turn @ np.array([x, 0, 0]), turn)
+            for i in range(4):  # Rafter ends under the eave.
+                put([Board(box(-.07, .07, -.4, .5), -.3, -.12, -.1, stamp="rafter", keep=(0, 1, 2, 3, 5))], turn @ np.array([x - 1.5 + i, 8, 10.15]), slope)
+        for x in (-10.2, 10.2):
+            put([Board(box(-.13, .13, -.5, long), -.3, .12, -.05, stamp="verge")], turn @ np.array([x, 8, 10.15]), slope)
+
+    # The gallery: rough posts with braces, and a rail with a gap in the middle.
+    for x in (-9.8, -6, -2, 2, 6, 9.8):
+        put([Board(box(-.15, .15, .3, 3.9), -.15, .15, stamp="gallerypost"), Board(box(-.24, .24, 0, .34), -.24, .24, stamp="gallerybase", stone="block")], (x, 0, 13.8))
+        for way in (-1, 1):
+            if abs(x + way) < 10:
+                put([Board([(way * .1 - .08, 2.75), (way * .1 + .08, 2.75), (way * .85 + .08, 3.68), (way * .85 - .08, 3.68)], -.07, .07, .05, stamp=f"brace{way}")], (x, 0, 13.8))
     for x in (-8, -4, 0, 4, 8):
-        parts.append(([Board(box(-2, 2, 3.62, 3.92), -.1, .1, .08, stamp="beam", stone="white")], [], STANDING, np.array([x, 0, 13.8])))
-    for x in (-9.8, 9.8):
-        parts.append(([Board(box(-1.85, 1.85, 3.62, 3.92), -.1, .1, .08, stamp="sidebeam", stone="white")], [], facing(90), np.array([x, 0, 11.85])))
-    for k in range(4):  # The chimney, on the far slope.
-        stones = masonry(93, .7, 5)
-        parts.append(([Board(box(-.7, .7, 0, 5), .4, .7, stamp="chimney", keep=(0,), stone=stones), Board(box(-.8, .8, 4.9, 5.2), 0, .8, .1, stamp="pot", keep=(0, 1, 2, 4), stone="stack")], [], facing(k * 90), np.array([6, 9.3, -5])))
+        put([Board(box(-2, 2, 3.64, 3.92), -.12, .12, -.05, stamp="beam")], (x, 0, 13.8))
+        for a in (-1, 1):
+            put([Board(box(-1.9, 1.9, 3.7, 3.92), -.08, .08, stamp="joist")], (x + a, 0, 12), facing(90))
+
+    # Inside: ceilings, a stair of stone with wooden treads, a rail round the stairwell, and a hearth.
+    for x in (-8, -4, 0, 4, 8):
+        for z in (-8, -4, 0, 4, 8):
+            put([Board(box(-2 + i * .5, -1.5 + i * .5, -2, 2), -.03, .05, .04 * (i % 3) - .1, stamp=f"ceiling{i % 4}", keep=(1,)) for i in range(8)], (x, 8, z), LAID)
+            for y in (7.7, 3.64):
+                if y > 7 or z != -8 or abs(x + 2) > 2:
+                    put([Board(box(-2, 2, y, y + .28), -.13, .13, -.08, stamp="ceilingbeam", keep=(0, 1, 2))], (x, 0, z))
+    for i in range(14):
+        x, top = -5 + i / 2, .1 + (i + .8) * 4 / 14
+        put([Board(box(x, x + .5, 0, top - .07), -9.85, -6.2, stamp=f"step{i}", keep=(0, 5), stone="stack"), Board(box(x - .05, x + .5, top - .07, top), -9.85, -6.14, .05, stamp=f"tread{i % 3}", keep=(0, 4, 5))])
+    put([Board(box(1.9, 2.0, 0, 3.9), -9.85, -6.2, stamp="stairback", keep=(0, 3), stone="stack")])
+    for x in (-6, -4, -2, 0, 2):
+        put([Board(box(-.07, .07, 0, 1.05), -.07, .07, stamp="railpost")], (x, 4.05, -6))
+    put([Board(box(-6, 2, y, y + .11), -.05, .05, .05, stamp="rail") for y in (4.55, 5.0)], (0, 0, -6))
+    put([Board(box(-1.9, 1.9, y, y + .11), -.05, .05, .05, stamp="siderail") for y in (4.55, 5.0)], (-6, 0, -8), facing(90))
+    stones = Masonry(np.random.default_rng(93), (-1, 1), (1.8, 13.9), (.24, .36), (.34, .72))
+    for k in range(4):
+        put([Board(box(-.7, .7, 1.8, 13.8), .4, .7, stamp="chimney", keep=(0,), stone=stones),
+            Board(box(-.82, .82, 13.7, 13.9), 0, .82, .1, stamp="chimneytop", keep=(0, 1, 2, 4), stone="stack"),
+            Board(box(.38, .66, 13.9, 14.4), .38, .66, stamp="chimneyleg", stone="block"),
+            Board([(-.95, 14.4), (.95, 14.4), (.1, 14.85), (-.1, 14.85)], -.0, .95, taper=0, stamp="cowl", stone="clay")], (9.1, 0, -4), facing(k * 90))
+    hearth = [Board(box(*x, 0, 1.4), -.7, .8, stamp="jamb", stone="stack") for x in ((-1.2, -.75), (.75, 1.2))]
+    hearth += [Board(box(-1.3, 1.3, 1.4, 1.85), -.7, .9, .05, stamp="mantel", stone="block"), Board(box(-.75, .75, 0, 1.4), -.7, -.3, -.3, keep=(0,), stamp="soot", stone="block"),
+        Board(box(-.75, .75, 0, .16), -.7, 1.0, -.1, stamp="hob", stone="block")]
+    hearth += [Board(box(-.5, .5, .16 + .13 * i, .29 + .13 * i), .05 - .02 * i, .3 - .05 * i, -.15, stamp="log") for i in range(2)]
+    put(hearth, (9.1, .1, -4), facing(-90))
+
+    # A table with benches downstairs, and two beds upstairs.
+    put([Board(box(-1.4, 1.4, .78, .88), -.5, .5, .05, stamp="table")] + [Board(box(x - .07, x + .07, 0, .78), z - .07, z + .07, stamp="tableleg") for x in (-1.2, 1.2) for z in (-.35, .35)]
+        + [Board(box(-1.3, 1.3, .4, .48), z - .17, z + .17, stamp="bench") for z in (-.95, .95)] + [Board(box(x - .05, x + .05, 0, .4), z - .12, z + .12, stamp="benchleg") for x in (-1, 1) for z in (-.95, .95)], (-5, .1, 3))
+    for z in (4, 7):
+        put([Board(box(-.6, .6, .1, .4), -1.1, 1.1, stamp="bed_"), Board(box(-.62, .62, 0, 1.1), 1.05, 1.17, stamp="headboard"), Board(box(-.62, .62, 0, .65), -1.17, -1.05, stamp="footboard"),
+            Board(box(-.56, .56, .4, .56), -1.05, .45, stamp="blanket", stone="padding"), Board(box(-.54, .54, .4, .52), .45, 1.05, stamp="sheet", stone="white"), Board(box(-.4, .4, .52, .64), .6, .98, .1, stamp="pillow", stone="white")], (8.5, 4.1, z), facing(90))
     return parts
 
 
