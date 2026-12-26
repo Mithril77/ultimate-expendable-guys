@@ -99,6 +99,11 @@ func _animate(to_scale: Vector2, to_alpha: float, trans: Tween.TransitionType, e
 
 func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var model := PropModel.create(def)
+	if def.item != &"":
+		# Just the item, without the prop it lies on.
+		model.free()
+		model = Node3D.new()
+		model.add_child(Registry.items[def.item].lay_out(Vector3.ZERO, 0.0))
 	var box := PropModel.bounds(model)
 	# Big props stay bigger than small ones, but not by as much as they really are.
 	var longest := box.size[box.size.max_axis_index()]

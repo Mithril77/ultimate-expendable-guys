@@ -1,5 +1,5 @@
 shader_type spatial;
-// Felt in a few flat tones, at 128 pixels per metre like everything else.
+// Soft felt: a few close tones that drift into each other, at 128 pixels per metre like everything else.
 
 uniform vec3 dark : source_color;
 uniform vec3 middle : source_color;
@@ -22,9 +22,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Worn patches about eight pixels wide.
-	float wear = noise(floor(at.xz * 128.0 + 0.01) / 8.0);
-	ALBEDO = wear < 0.22 ? dark : wear > 0.8 ? light : middle;
+	vec2 pixel = floor(at.xz * 128.0 + 0.01);
+	// Broad, gentle shading with a little fuzz to blur where one tone meets the next.
+	float nap = noise(pixel / 90.0) * 0.6 + noise(pixel / 30.0 + 7.0) * 0.25 + hash(pixel) * 0.15;
+	nap = floor(smoothstep(0.2, 0.8, nap) * 6.0) / 5.0;
+	ALBEDO = nap < 0.5 ? mix(dark, middle, nap * 2.0) : mix(middle, light, nap * 2.0 - 1.0);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 }
