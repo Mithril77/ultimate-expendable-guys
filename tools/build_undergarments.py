@@ -84,9 +84,7 @@ def designer(p, n, soft, _):
     weave -= 1.2 * (row == 120)  # The shade under the waistband.
     weave = np.where(band, 1.4 + .5 * soft[:, 2] + .8 * np.isin(row, (121, 127)), weave)
     result = np.where(worn[:, None], pick(CLOTH, weave), result)
-    # How far round the waist a pixel is, from the middle of the front.
-    face = np.where(np.abs(n[:, 0]) > .75, .215 - forward, np.where(ahead, side, .465 - side))
-    along = np.floor(face * male.DENSITY + .5).astype(int)
+    along = round_waist(p, n)
     CHAIN = """
 ..#...
 .#.#..
@@ -109,6 +107,44 @@ def designer(p, n, soft, _):
     gold = np.array([chain[126 - d][(a - 6) % 6] == "#" if 122 <= d <= 126 else False for d, a in zip(row, along)]) & band & ~(ahead & (across < 6) & (n[:, 1] > .3))
     gold |= np.array([skull[127 - d][c] == "#" if f and 121 <= d <= 127 else False for d, c, f in zip(row, across, front)])
     return np.where(gold[:, None], pick(GOLD, 1.3 + soft[:, 2] + .5 * (row > 124)), result)
+
+
+def round_waist(p, n):
+    """How many pixels round the waist a pixel is, from the middle of the front."""
+    side, forward = np.abs(p[:, 0]), p[:, 1]
+    face = np.where(np.abs(n[:, 0]) > .75, .215 - forward, np.where(forward > 0, side, .465 - side))
+    return np.floor(face * male.DENSITY + .5).astype(int)
+
+
+PLAID = [("c4262c", "1d1210", "e8b45c"), ("31558c", "17302b", "c4d0dc"), ("2b2a2d", "0e0d0f", "c9c6c4")]  # The cloth, the wide stripes and the thin lines: red, blue, black.
+
+
+def plaid(p, n, soft, _):
+    """Loose boxer shorts, woven in wide stripes and thin lines, with a gathered waist and a fly."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    row, along = np.floor(z * male.DENSITY + .5).astype(int), round_waist(p, n)
+    worn = (row >= 89) & (row <= 126) & (side < .25)
+    cloth, stripe, line = [np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], float) for c in CLOTH]
+    across, up = (along + 1) % 10, row % 10
+    dark = ((across < 4).astype(int) + (up < 4)) / 2
+    woven = cloth * (1 - dark[:, None]) + stripe * dark[:, None]
+    lines = np.minimum(.62 * (across == 6) + .62 * (up == 6), .95)[:, None]
+    woven = woven * (1 - lines) + line * lines
+    # Shade in steps: the body's form, folds from the waist and the crotch, the fly, the side seams and the hem.
+    shade = np.round(1.2 * soft[:, 2])
+    shade += np.where(row >= 123, np.where(along % 3 == 0, -1, .6), 0)
+    shade -= (row == 122) | (row == 90)
+    shade -= (row >= 117) & (row < 122) & (along % 5 == 2)
+    shade -= ahead & (on(side) & (z < .955) | on(side - .024) & (z < .940) & (z > .850))
+    shade -= ~ahead & on(side)
+    shade -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
+    for start, slope, near, far in ((.842, .50, .045, .120), (.812, .34, .070, .150)):
+        shade -= on(z - start - (side - near) * slope) & (side > near) & (side < far)
+    woven = np.clip(woven * (1 + .16 * np.clip(shade, -2, 1))[:, None], 0, 255)
+    return np.where(worn[:, None], np.round(woven).astype(int), result)
 
 
 def thrall(p, n, soft, _):
@@ -183,6 +219,8 @@ for number, CLOTH in enumerate(ONE_PIECE):
     save("cosmetics", "one_piece", number, unwrap(*layout["male"], one_piece)[0])
 for number, (CLOTH, GOLD) in enumerate(DESIGNER):
     save("cosmetics", "designer", number, unwrap(*layout["male"], designer)[0])
+for number, CLOTH in enumerate(PLAID):
+    save("cosmetics", "plaid", number, unwrap(*layout["male"], plaid)[0])
 
 import build_character_female as female  # Only now: it reshapes the body.
 
