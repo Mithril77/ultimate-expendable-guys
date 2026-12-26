@@ -12,7 +12,7 @@
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
-- Weapons and items come from placed props, such as a box with a pistol on top
+- Weapons and items will come from placed props. For now the wall is the only piece, so there are none
 
 ## Technical defaults (changeable, but costly later)
 
@@ -32,7 +32,7 @@
 | Scoring | 1 point to the last one standing, none if time runs out |
 | Rounds and timers | 5 rounds, 15 s to pick, 20 s to place, 60 s to fight |
 | Player count | 2 to 8 |
-| Pickup rules | Touch to take, first come; each prop refills every round; a full slot takes nothing; no dropping |
+| Pickup rules | No pickups yet |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
 | Art style | Plain low-poly body in brown boxers, the same for every player; everything else is grey boxes |

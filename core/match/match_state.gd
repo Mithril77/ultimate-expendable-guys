@@ -16,7 +16,7 @@ var time_left := 0.0
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
-## [{uid, id, cell, rot, owner, taken}], where taken means its pickup is gone this round.
+## [{uid, id, cell, rot, owner}]
 var props: Array = []
 
 var _next_uid := 1
@@ -112,21 +112,6 @@ func give_item(player_id: int, item: StringName) -> bool:
 	return true
 
 
-func is_taken(prop_uid: int) -> bool:
-	return props.any(func(p: Dictionary) -> bool: return p.uid == prop_uid and p.taken)
-
-
-## Moves a prop's pickup into a living player's empty slot. One per prop per round.
-func take_item(player_id: int, prop_uid: int, item: StringName) -> bool:
-	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
-		return false
-	for placed: Dictionary in props:
-		if placed.uid == prop_uid and not placed.taken and give_item(player_id, item):
-			placed.taken = true
-			return true
-	return false
-
-
 func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var taken := {}
 	for placed: Dictionary in props:
@@ -157,7 +142,7 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var player: Dictionary = players[player_id]
 	if player.placed or not can_place(Registry.props[player.prop], cell, rot, map):
 		return false
-	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id, taken = false})
+	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id})
 	_next_uid += 1
 	player.placed = true
 	return true
@@ -218,8 +203,6 @@ func _begin_place() -> void:
 
 
 func _begin_fight() -> void:
-	for placed: Dictionary in props:
-		placed.taken = false
 	for player: Dictionary in players.values():
 		player.health = rules.max_health
 		player.alive = true

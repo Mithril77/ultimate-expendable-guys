@@ -129,12 +129,6 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO) -> void:
 		_dirty = true
 
 
-## Called by PickupArea when a player touches it.
-func take_item(player_id: int, prop_uid: int, item: StringName) -> void:
-	if multiplayer.is_server() and state.take_item(player_id, prop_uid, item):
-		_dirty = true
-
-
 ## Called by Player on the server for each tick the trigger is held. Uses whatever
 ## is in the shooter's slot; unarmed does nothing.
 func try_fire(shooter_id: int, origin: Vector3, direction: Vector3, tick: int) -> void:

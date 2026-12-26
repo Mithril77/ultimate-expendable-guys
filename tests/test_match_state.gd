@@ -50,17 +50,6 @@ func test_one_inventory_slot() -> void:
 	check(not state.give_item(1, &"pistol"), "slot is full")
 
 
-func test_pickup_goes_to_one_player_per_round() -> void:
-	var state := _to_fight(3)
-	state.props = [{uid = 7, id = &"pistol_box", cell = Vector3i.ZERO, rot = 0, owner = 1, taken = false}]
-	check(state.take_item(1, 7, &"pistol"), "first to touch it")
-	check(not state.take_item(2, 7, &"pistol"), "already gone")
-	check_equal(state.players[2].item, &"")
-	while state.phase != Phase.FIGHT or state.round_number == 1:
-		state.tick(1000.0, Registry.props)
-	check(not state.is_taken(7), "refills next round")
-
-
 func test_slow_pickers_still_get_a_prop() -> void:
 	var state := _match_with(4)
 	_start_placing(state)
@@ -121,8 +110,9 @@ func test_no_damage_outside_the_fight() -> void:
 func test_placement_rules() -> void:
 	var state := _match_with(2)
 	_start_placing(state)
-	state.players[1].prop = &"block"
-	state.players[2].prop = &"block"
+	Registry.props[&"cube"] = PropDef.new()
+	state.players[1].prop = &"cube"
+	state.players[2].prop = &"cube"
 	var map := _map()
 	check(not state.place_prop(1, Vector3i(50, 0, 0), 0, map), "outside the map")
 	check(not state.place_prop(1, map.protected_cells()[0], 0, map), "on a spawn point")
@@ -130,6 +120,7 @@ func test_placement_rules() -> void:
 	check(not state.place_prop(1, Vector3i(4, 0, 3), 0, map), "only one prop each")
 	check(not state.place_prop(2, Vector3i(3, 0, 3), 0, map), "cell already taken")
 	map.free()
+	Registry.props.erase(&"cube")
 
 
 func test_walls_only_take_their_gridline() -> void:
@@ -137,14 +128,16 @@ func test_walls_only_take_their_gridline() -> void:
 	_start_placing(state)
 	for id: int in state.players:
 		state.players[id].prop = &"wall"
-	state.players[4].prop = &"block"
+	Registry.props[&"cube"] = PropDef.new()
+	state.players[4].prop = &"cube"
 	var map := _map()
 	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "free gridline")
 	check(not state.place_prop(2, Vector3i(2, 0, 1), 2, map), "same gridline from the other side")
 	check(state.place_prop(2, Vector3i(3, 0, 3), 1, map), "another side of the same tile")
 	check(not state.place_prop(3, Vector3i(6, 0, 3), 1, map), "outside the map")
-	check(state.place_prop(4, Vector3i(3, 0, 3), 0, map), "a block beside walls")
+	check(state.place_prop(4, Vector3i(3, 0, 3), 0, map), "a cube beside walls")
 	map.free()
+	Registry.props.erase(&"cube")
 
 
 func test_snapshot_round_trip() -> void:
