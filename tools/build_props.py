@@ -13,9 +13,9 @@ import numpy as np
 from PIL import Image
 
 PROPS = Path(__file__).resolve().parent.parent / "content/props"
-DENSITY = 32  # Pixels per metre, the same for everything in the game.
+DENSITY = 64  # Pixels per metre, the same for everything in the game.
 PAD = 2  # Spare painted pixels round each face, so neighbours don't bleed in at a distance.
-SHEET = 256
+SHEET = 512
 WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
 IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
@@ -62,26 +62,29 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
 
     # Grain: flat colour with a few long streaks, one palette step lighter or darker.
     for _ in range(max(1, w // 4)):
-        x, y = rng.integers(0, w), rng.integers(-10, h)
-        tone[max(y, 0):y + rng.integers(14, 60), x] += rng.choice([-.12, -.12, .12])
+        x, y = rng.integers(0, w), rng.integers(-20, h)
+        tone[max(y, 0):y + rng.integers(24, 120), x:x + rng.choice([1, 1, 1, 2])] += rng.choice([-.12, -.12, .12])
     if sawn:
         tone += .08
 
     # Splits running in from the ends.
-    if not sawn and w > 10 + 2 * PAD:
+    if not sawn and w > 20 + 2 * PAD:
         for _ in range(rng.integers(0, 3)):
-            x, length = rng.integers(PAD + 2, w - PAD - 2), rng.integers(6, 30)
+            x, length = rng.integers(PAD + 4, w - PAD - 4), rng.integers(12, 60)
             rows = range(PAD, PAD + length) if rng.random() < .5 else range(h - PAD - length, h - PAD)
             for y in rows:
                 if 0 <= y < h:
                     tone[y, x] -= .27
+                    if min(y - PAD, h - PAD - y) < length / 3:  # Widest at the end of the board.
+                        tone[y, x + 1] -= .27
                 if rng.random() < .12:
                     x = int(np.clip(x + rng.choice([-1, 1]), 1, w - 2))
-        if rng.random() < .3 and h > 40:  # A knot.
-            x, y = rng.integers(PAD + 3, w - PAD - 3), rng.integers(12, h - 12)
+        if rng.random() < .3 and h > 80:  # A knot.
+            x, y = rng.integers(PAD + 7, w - PAD - 7), rng.integers(24, h - 24)
             d = np.hypot(px + PAD - x, (py + PAD - y) * .7)
-            tone[d < 3.2] += .07
-            tone[(d < 2.4)] -= .22
+            tone[d < 6.4] += .07
+            tone[d < 4.8] -= .22
+            tone[(d > 2) & (d < 3)] += .13
 
     # Worn edges: light catches the upper ones, dirt gathers on the rest.
     centre = corners.mean(0)
@@ -92,9 +95,10 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
         out /= np.linalg.norm(out)
         out *= np.sign((a - centre) @ out)
         lit = out[1] > .5 or out[0] < -.5 or board.spin > 1
-        near = (a - world) @ out * DENSITY < 1.0
-        chipped = rng.random((h, w)) < .94
-        tone[near & chipped] += .13 if lit else -.26
+        depth = (a - world) @ out * DENSITY
+        # One pixel deep, two in places.
+        worn = (depth < 1) & (rng.random((h, w)) < .96) | (depth < 2) & (rng.random(w + h) < .5)[((px + py + 2 * PAD) // 9).astype(int)]
+        tone[worn] += .13 if lit else -.26
 
     # Shadow under and beside whatever sits on top of this face.
     for other in boards:
@@ -103,7 +107,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
                 tone[other.contains(world + normal * .012 + [-drop * .5, drop, 0])] -= dark
 
     # Mud splashed up from the ground, with a ragged top.
-    height = 0 if flat else np.kron(rng.uniform(.25, .6, w // 3 + 1), np.ones(3))[:w]
+    height = 0 if flat else np.kron(rng.uniform(.25, .6, w // 4 + 1), np.ones(4))[:w]
     if not flat:
         tone -= np.clip(height - world[..., 1], 0, .5) * .5
 
@@ -121,10 +125,10 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
         dot = lambda dx, dy, c: image.__setitem__((
             np.clip(y + int(round(np.array([dx, dy, 0]) @ v)), 0, h - 1),
             np.clip(x + int(round(np.array([dx, dy, 0]) @ u)), 0, w - 1)), rgb(c))
-        for drip in range(2, 2 + rng.integers(1, 4)):
+        for drip in range(2, 4 + rng.integers(1, 7)):
             dot(0, -drip, RUST)
-        for dx, dy, c in ((0, 0, IRON[1]), (1, 0, IRON[1]), (0, -1, IRON[0]), (1, -1, IRON[0]), (0, 0, IRON[2])):
-            dot(dx, dy, c)
+        for dx, dy in np.ndindex(3, 3):  # Lit from the top left.
+            dot(dx - 1, dy - 1, IRON[0 if dy == 0 or dx == 2 else 2 if dx + 2 == dy or dx == 1 and dy == 2 else 1])
     if board.spin == 4 and w == h:
         for y, x in np.ndindex(h, w):
             image[y, x] = image[min((y, x), (x, h - 1 - y), (h - 1 - y, w - 1 - x), (w - 1 - x, y))]
@@ -260,15 +264,15 @@ def floor():
         for y in joists:
             nails.append((np.array([(a + b) / 2, y, -.09]), np.array([0, 0, -1])))
     # Whole pixels, so the matching boards of two floors line up exactly.
-    half, end = 4.5 / DENSITY, 2 - 4.5 / DENSITY
+    half, end = 9 / DENSITY, 2 - 9 / DENSITY
     for s in (-2, 2):
         boards.append(Board([(-end, s - half), (end, s - half), (end, s + half), (-end, s + half)],
-            -.1, 7 / DENSITY - .1, -.05, stamp="beam", spin=2))
+            -.1, 14 / DENSITY - .1, -.05, stamp="beam", spin=2))
         boards.append(Board([(s - half, -end), (s + half, -end), (s + half, end), (s - half, end)],
-            -.1, 7 / DENSITY - .1, -.05, stamp="beam", spin=2))
+            -.1, 14 / DENSITY - .1, -.05, stamp="beam", spin=2))
         for t in (-2, 2):
             boards.append(Board([(s - half, t - half), (s + half, t - half), (s + half, t + half), (s - half, t + half)],
-                -.105, 8 / DENSITY - .105, 0, stamp="corner", spin=4))
+                -.105, 16 / DENSITY - .105, 0, stamp="corner", spin=4))
     return boards, nails, True
 
 

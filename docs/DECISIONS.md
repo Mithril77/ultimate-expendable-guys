@@ -15,7 +15,7 @@
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
 - Weapons and items will come from placed props. Until we build up to them there are none, and the Wood Wall and Wood Floor are the only pieces
 - The solo debug mode is the only game mode for now
-- Art style: low-poly models with chunky pixel textures at 32 pixels per metre, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
+- Art style: low-poly models with chunky pixel textures at 64 pixels per metre, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)
 
