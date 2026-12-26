@@ -269,7 +269,12 @@ def _(i): return Mix(0.5).put(grunt(140, 0.2, 0.1), 0, 0.8).put(whoosh(0.35, 250
 
 
 @sound("explosion", 1.0, 2)
-def _(i): return crumbs(Mix(2.6).put(boom(1.8), 0, 1, 0.4).put(thump(1.0, 32, 150, 4.5), 0, 1.2, 0.3).put(burst(0.3, 1500, 9000, 22), 0, 0.7), "wood", 0.25, 1.8, 16, 200, 700, 0.25).done(1.4, 1.5)
+def _(i):
+    """Big enough to match a blast 14 m across: a crack, a long deep boom and debris raining down."""
+    x = Mix(4.5).put(burst(0.25, 1200, 9000, 26), 0, 1.0, 0.5).put(boom(3.2), 0, 1.1, 0.7).put(thump(2.2, near(26), 170, 2.4), 0, 1.5, 0.3)
+    x.put(filt(noise(3.5), [35, 240], "band") * np.exp(-tt(3.5) * 1.5), 0.05, 1.4, 0.3)
+    x.put(whoosh(1.2, 120, 1400, 0.2), 0.05, 0.6, 0.4)
+    return crumbs(x, "wood", 0.5, 3.2, 26, 150, 600, 0.22).done(2.4, 1.8)
 
 @sound("fuse_loop", 0.3)
 def _(i):

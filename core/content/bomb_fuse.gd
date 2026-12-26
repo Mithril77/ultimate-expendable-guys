@@ -2,7 +2,7 @@ class_name BombFuse
 extends Node3D
 ## Root script for bomb scenes. Once lit it sparks, hisses, and flashes red faster and faster. Only for show.
 
-const TIP := Vector3(0.1, 0.6, 0.02) ## The end of the fuse.
+const TIP := Vector3(0.14, 0.84, 0.03) ## The end of the fuse.
 
 var _left := 0.0
 var _phase := 0.0
@@ -20,7 +20,7 @@ func light(seconds: float) -> void:
 	$Mesh.material_overlay = _glow
 	_spark = MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3.ONE * 0.06
+	box.size = Vector3.ONE * 0.08
 	box.material = StandardMaterial3D.new()
 	box.material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	box.material.albedo_color = Color(1.0, 0.85, 0.35)

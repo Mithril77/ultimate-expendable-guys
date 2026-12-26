@@ -377,7 +377,6 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
 	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
-	hear(&"explosion", at)
 	_show_blast.rpc(at)
 	for player: Player in player_holder.get_children():
 		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
@@ -499,6 +498,8 @@ func _hear(sound: StringName, at: Vector3) -> void:
 func _show_blast(at: Vector3) -> void:
 	var blast := Blast.new()
 	blast.position = at
+	blast.reach = BLAST_REACH
+	blast.deadly = BLAST_REACH * (1.0 - float(state.rules.max_health) / BLAST_DAMAGE)
 	add_child(blast)
 
 
