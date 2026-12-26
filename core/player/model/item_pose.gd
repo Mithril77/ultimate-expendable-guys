@@ -1,7 +1,7 @@
 class_name ItemPose
 extends SkeletonModifier3D
 ## Holds up the right arm while there is an item in hand, and swings it from right to
-## left, on top of the playing animation. Purely cosmetic.
+## left, on top of the playing animation. Without an item it punches. Purely cosmetic.
 
 ## Where the item sits on the hand and chest bones.
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.025, 0.085, 0))
@@ -18,6 +18,15 @@ const SWING := {
 	0.43: {turn = 45.0, arm = Vector3(-0.1, -0.25, -0.95), fore = Vector3(-0.6, 0.0, -0.8), item = Vector3(-0.75, 0.05, -0.65)},
 	0.6: {turn = 45.0, arm = Vector3(-0.1, -0.35, -0.9), fore = Vector3(-0.85, 0.1, -0.5), item = Vector3(-0.75, 0.2, 0.6)},
 	1.0: HOLD,
+}
+
+const GUARD := {turn = 0.0, arm = Vector3(0.35, -0.9, 0.15), fore = Vector3(-0.1, 0.5, -0.85)}
+const PUNCH := {
+	0.0: GUARD,
+	0.18: {turn = -25.0, arm = Vector3(0.6, -0.6, 0.55), fore = Vector3(0.0, 0.25, -1.0)},
+	0.35: {turn = 30.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
+	0.5: {turn = 30.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
+	1.0: GUARD,
 }
 
 ## Null when unarmed.
@@ -42,16 +51,20 @@ func swing() -> void:
 
 
 func is_swinging() -> bool:
-	return item != null and _time < item.swing_time
+	return _time < _swing_time()
+
+
+func _swing_time() -> float:
+	return item.swing_time if item else MatchState.UNARMED.swing_time
 
 
 func advance(delta: float) -> void:
 	_time += delta
-	influence = move_toward(influence, 1.0 if item and free else 0.0, BLEND_RATE * delta)
+	influence = move_toward(influence, 1.0 if free and (item or is_swinging()) else 0.0, BLEND_RATE * delta)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	var pose := _pose_at(_time / item.swing_time) if is_swinging() else HOLD
+	var pose := _pose_at(SWING if item else PUNCH, minf(_time / _swing_time(), 1.0))
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
 	var looking := skeleton.get_bone_global_pose(head).basis
@@ -74,26 +87,29 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var rest := skeleton.get_bone_rest(below).basis.get_rotation_quaternion()
 		var turned := skeleton.get_bone_pose_rotation(below) * rest.inverse()
 		skeleton.set_bone_pose_rotation(bone, Quaternion.IDENTITY.slerp(turned, 0.5) * skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
+	var hand := skeleton.find_bone("hand_r")
+	if item == null:
+		_turn(skeleton, hand, fore_now * skeleton.get_bone_global_rest(fore).basis.inverse() * skeleton.get_bone_global_rest(hand).basis)
+		return
 	# The fist closes round the item, so the item's direction decides the hand's.
 	var up: Vector3 = (facing * pose.item).normalized()
 	var ahead := fore_now.y.slide(up).normalized()
-	_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
+	_turn(skeleton, hand, Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
 
 
-func _pose_at(share: float) -> Dictionary:
-	var times := SWING.keys()
+func _pose_at(moves: Dictionary, share: float) -> Dictionary:
+	var times := moves.keys()
 	var next := 1
 	while times[next] < share:
 		next += 1
-	var from: Dictionary = SWING[times[next - 1]]
-	var to: Dictionary = SWING[times[next]]
+	var from: Dictionary = moves[times[next - 1]]
+	var to: Dictionary = moves[times[next]]
 	var weight := smoothstep(times[next - 1], times[next], share)
-	return {
-		turn = lerpf(from.turn, to.turn, weight),
-		arm = from.arm.normalized().slerp(to.arm.normalized(), weight),
-		fore = from.fore.normalized().slerp(to.fore.normalized(), weight),
-		item = from.item.normalized().slerp(to.item.normalized(), weight),
-	}
+	var pose := {turn = lerpf(from.turn, to.turn, weight)}
+	for part: String in from:
+		if part != "turn":
+			pose[part] = from[part].normalized().slerp(to[part].normalized(), weight)
+	return pose
 
 
 ## The shortest turn that points a bone, which runs along its own +Y, in a direction.

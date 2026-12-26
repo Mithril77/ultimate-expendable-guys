@@ -95,7 +95,7 @@ func _attach(item: ItemDef, bone: StringName, where: Transform3D) -> void:
 	_carried.append(holder)
 
 
-## Plays one swing of the item in hand.
+## Plays one swing of the item in hand, or a punch.
 func swing() -> void:
 	_arm.swing()
 

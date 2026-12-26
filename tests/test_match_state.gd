@@ -98,7 +98,7 @@ func test_finish_scoring() -> void:
 	state.finish(1)
 	state.damage(3, 1000, Vector3.ZERO, 1)
 	state.tick(0.1, Registry.props)
-	check_equal(state.players[1].score, state.rules.finish_points + state.rules.trap_points)
+	check_equal(state.players[1].score, state.rules.finish_points + state.rules.kill_points)
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points)
 	check_equal(state.players[3].score, 0)
 	state.tick(state.rules.score_seconds + 1.0, Registry.props)
@@ -108,7 +108,7 @@ func test_finish_scoring() -> void:
 		state.finish(id)
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.SCORE)
-	check_equal(state.players[1].score, state.rules.finish_points + state.rules.trap_points)  # Too easy: nothing added.
+	check_equal(state.players[1].score, state.rules.finish_points + state.rules.kill_points)  # Too easy: nothing added.
 
 
 func test_timeout_scores_nobody() -> void:
@@ -289,3 +289,15 @@ func test_swing_only_reaches_the_arc_in_front() -> void:
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, 1.5)), "behind")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, -3)), "too far")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 2, -1)), "too high")
+
+
+func test_the_dead_drop_everything_and_killers_score() -> void:
+	var state := _fighter_with([&"bat", &"bat"])
+	state.items.clear()
+	state.damage(1, state.rules.max_health, Vector3.ZERO, 2)
+	state.drop_all(1, Vector3.ONE)
+	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE, Vector3.ONE])
+	check_equal(state.players[1].slots, [&"", &""])
+	check_equal(state.players[2].kills, 1)
+	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "someone else takes one")
+	check(state.attack_of(1) == MatchState.UNARMED, "empty hands punch")
