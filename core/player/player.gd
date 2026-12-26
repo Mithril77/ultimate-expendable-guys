@@ -32,6 +32,9 @@ const COYOTE_TIME := 0.15 ## A jump still works this long after running off an e
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
 const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
 const WALL_JUMP_PUSH := 7.0 ## Away from the wall. Speed along it is kept.
+const WALL_SLIDE_SPEED := 3.0 ## Falling while pushing into a wall slows down to this,
+const WALL_SLIDE_BRAKE := 60.0 ## this quickly.
+const WALL_SLIDE_FACING := 0.5 ## How directly you must push into the wall, 1 is dead on.
 const WALL_REACH := 0.75 ## From the middle of the body.
 const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
@@ -106,6 +109,8 @@ var look_pitch := 0.0
 var stance := Stance.STAND
 var jump_held := false
 var jump_tick := LONG_AGO ## When jump was last pressed, unless that press has been used.
+var wall_slide := Vector3.ZERO ## Which way the wall being slid down faces, or zero.
+var fall_top := 0.0 ## Where the current fall began.
 var wall_jumped := false ## Since the feet last touched the ground.
 var ground_tick := LONG_AGO ## When the feet were last on the ground, unless they jumped off it.
 var slide_ready_tick := 0
@@ -318,6 +323,7 @@ func is_settled() -> bool:
 
 
 func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
+	wall_slide = Vector3.ZERO
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
 	if multiplayer.is_server() and spawn_count != _spawn_target and tick >= _spawn_tick:
@@ -329,6 +335,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		jump_tick = LONG_AGO
 		ground_tick = LONG_AGO
 		wall_jumped = false
+		fall_top = global_position.y
 		events_taken = _events.size()
 		out_until = 0
 		carrying = 0
@@ -390,10 +397,12 @@ func _step_carried() -> void:
 	if by:
 		global_position = by.global_position
 		velocity = by.velocity
+	fall_top = global_position.y
 
 
 ## Knocked out: slides to a stop and falls, whatever the player presses.
 func _step_limp(delta: float, knocked: bool) -> void:
+	fall_top = global_position.y
 	stance = Stance.CROUCH # Takes up less room, and stands up afterwards if there is headroom.
 	look_pitch = 0.0
 	_fit_shape()
@@ -414,6 +423,13 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var fastest := _top_speed()
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
+
+	if grounded and _falls_unconscious(tick):
+		_step_limp(delta, false)
+		return
+	# Only counts once going down, and starts over on a wall slide.
+	if grounded or velocity.y >= 0.0:
+		fall_top = global_position.y
 
 	if grounded:
 		ground_tick = tick
@@ -464,9 +480,27 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			flat = flat.move_toward(wish * maxf(fastest, flat.length()), AIR_ACCEL * delta)
 		if flat.length() > fastest:
 			flat = flat.limit_length(maxf(fastest, flat.length() - AIR_OVERSPEED_DECEL * delta))
+		if rise < 0.0 and carrying == 0 and not knocked and not wish.is_zero_approx():
+			var away := _wall_beside()
+			if wish.normalized().dot(-away) > WALL_SLIDE_FACING:
+				wall_slide = away
+				fall_top = global_position.y
+				rise = maxf(rise, minf(velocity.y + WALL_SLIDE_BRAKE * delta, -WALL_SLIDE_SPEED))
 
 	_fit_shape()
 	_move(flat, rise)
+
+
+## Server only. Whether landing now knocks the player out. The roll depends only on the tick,
+## so that replays agree.
+func _falls_unconscious(tick: int) -> bool:
+	var rules := _match.state.rules
+	if not multiplayer.is_server() or fall_top - global_position.y < rules.fall_knockout_height - 0.1:
+		return false
+	if rand_from_seed(hash([player_id, tick]))[0] / float(0xffffffff) >= rules.fall_knockout_chance:
+		return false
+	out_until = tick + _to_ticks(rules.knockout_seconds)
+	return true
 
 
 ## Whether a jump pressed now had better wait for the ground.
@@ -600,6 +634,7 @@ func _try_ledge(above: Vector3, tick: int, min_flatness := MANTLE_MIN_FLATNESS) 
 	velocity = Vector3.ZERO
 	jump_tick = LONG_AGO
 	ground_tick = LONG_AGO
+	fall_top = target.y
 	return true
 
 
@@ -676,6 +711,7 @@ func _fly(delta: float) -> void:
 	var low := Vector3(_match.map.build_min) * Grid.CELL + Vector3(0.5, 0, 0.5)
 	var high := Vector3(_match.map.build_max) * Grid.CELL - Vector3(0.5, 2, 0.5)
 	global_position = (global_position + velocity * delta).clamp(low, high)
+	fall_top = global_position.y
 
 
 ## After a rollback is_on_floor() is stale, so refresh it without moving.
@@ -697,7 +733,8 @@ func _after_tick_loop() -> void:
 	visual.set_ghost(ghost)
 	var out := is_knocked_out()
 	if out and _limp == null:
-		_limp = visual.drop_ragdoll(_last_push, true)
+		# Hits lift people, falls don't, and those shouldn't repeat the last hit's push.
+		_limp = visual.drop_ragdoll(_last_push if velocity.y > 0.0 else Vector3.ZERO, true)
 		_limp.follow = self
 		Sfx.play(&"knockout", global_position + Vector3.UP)
 	elif not out and _limp:

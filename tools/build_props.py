@@ -1101,18 +1101,18 @@ def angel():
 
 def bomb():
     """The Bomb item: a small barrel with a skull on it, standing on its origin, and a fuse on top."""
-    parts, n = [], 10
+    parts, n, big = [], 10, 1.4
     skull_tone = [np.array(rgb(CREAM[i])) for i in (4, 6)]
 
     def skull(image, at):
-        x, y = np.floor(at[..., 0] * 64) / 64 + 1 / 128, np.floor(at[..., 1] * 64) / 64 + 1 / 128 - .25
+        x, y = (np.floor(at[..., 0] * 64) / 64 + 1 / 128) / big, (np.floor(at[..., 1] * 64) / 64 + 1 / 128) / big - .25
         on = ((x / .115) ** 2 + ((y - .025) / .095) ** 2 < 1) | ((abs(x) < .062) & (y < 0) & (y > -.105))
         on &= ((abs(x) - .048) ** 2 + (y - .015) ** 2 > .028 ** 2) & ~((abs(x) < .012) & (y < -.025) & (y > -.05))
-        on &= ~((y < -.07) & (np.mod(np.floor(x * 64), 3) == 1))
+        on &= ~((y < -.07) & (np.mod(np.floor(x * big * 64), 4) == 1))
         on &= at[..., 2] > 0
         image[on] = np.where((x + y < -.03)[..., None], *skull_tone)[on]
 
-    wide, thin, tall, bulge = .21, .165, .24, .045 / .24
+    wide, thin, tall, bulge = .21 * big, .165 * big, .24 * big, .045 / .24
     half = lambda r: r * np.tan(np.pi / n)
     flip = np.diag([1., -1., -1.])
     for i in range(n):
@@ -1121,17 +1121,17 @@ def bomb():
         for up in (STANDING, flip):
             # Turning a stave upside down also turns it to the back.
             stave = Board([(-half(wide), 0), (half(wide), 0), (half(thin), tall), (-half(thin), tall)], .1, wide, -.16 + .05 * (i % 3), bulge, keep=(0,), decal=skull)
-            low, high = .15, .185
+            low, high = .15 * big, .185 * big
             r = [wide + .009 - bulge * y for y in (low, high)]
             band = Board([(-half(r[0]), low), (half(r[0]), low), (half(r[1]), high), (-half(r[1]), high)], .1, wide + .009, 0, bulge, keep=(0, 2, 4), stone="iron")
             parts.append(([stave, band], [], turn @ up, np.array([0, tall, 0])))
-    rim = [(.169 * np.cos(np.pi * (2 * i + 1) / n), .169 * np.sin(np.pi * (2 * i + 1) / n)) for i in range(n)]
+    rim = [(.169 * big * np.cos(np.pi * (2 * i + 1) / n), .169 * big * np.sin(np.pi * (2 * i + 1) / n)) for i in range(n)]
     for way in (LAID, LAID.T):
         for i in range(0, n, 2):
             lid = Board([(0, 0), rim[i], rim[(i + 1) % n], rim[(i + 2) % n]], 0, tall - .012, -.1, keep=(0,))
             parts.append(([lid], [], way, np.array([0, tall, 0])))
     for a, b in (((0, .46, 0), (.01, .54, 0)), ((.01, .535, 0), (.05, .59, .01)), ((.048, .585, .01), (.1, .6, .02))):
-        parts.append(limb(a, b, .013, .013, 0, "rope"))
+        parts.append(limb(np.array(a) * big, np.array(b) * big, .017, .017, 0, "rope"))
     return parts, False, PROPS.parent / "items/bomb"
 
 

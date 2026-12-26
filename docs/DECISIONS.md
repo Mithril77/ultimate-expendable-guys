@@ -11,7 +11,7 @@
 - Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
 - Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
-- Movement is built for parkour, and started from StreetWizard Hexbrawl: momentum, Shift to sprint (for now), one button to crouch or slide, hold jump to mantle. Jumps near edges and mantles are forgiving. A mantle climbs into a crouch on top of the ledge. Pressing jump against a wall in the air jumps up and away from it, once until touching the ground again. Nobody can mantle or wall jump with something heavy, meaning a chest, bomb or body. No stamina yet, so no dash or double jump
+- Movement is built for parkour, and started from StreetWizard Hexbrawl: momentum, Shift to sprint (for now), one button to crouch or slide, hold jump to mantle. Jumps near edges and mantles are forgiving. A mantle climbs into a crouch on top of the ledge. Pushing into a wall while falling slides slowly down it. Pressing jump against a wall in the air jumps up and away from it, once until touching the ground again. Nobody can mantle, wall slide or wall jump with something heavy, meaning a chest, bomb or body. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
@@ -24,6 +24,7 @@
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
+- Landing after a fall of 8 m or more can knock someone out too. Sliding down a wall, climbing a ledge or hitting a bouncy pad breaks the fall
 - Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
@@ -36,7 +37,7 @@
 - Barbed wire is a roll 1 m across and 2 m long that does a lot of damage to anyone walking through it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
 - A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it kills
-- A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects
+- A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects. The fire fills the range that kills, and the smoke and shock wave end where the damage does
 - The angel statue, 2 m tall, does nothing for now
 - A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic, in one colour, that they don't own yet, more often a common one
@@ -62,7 +63,7 @@
 | Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
-| Movement numbers | Run 7 m/s, sprint 10.5 (forwards only), building up over about half a second. A slide adds 1.5, up to 12. Jumps work up to 0.15 s after leaving an edge, or pressed 0.15 s before landing. Mantles reach ledges 1.5 m ahead and 2.55 m above the feet, and take 0.26 to 0.42 s. A wall jump goes 1.8 m up and 7 m/s away; a ledge in reach is climbed instead. Hats don't count as heavy |
+| Movement numbers | Run 7 m/s, sprint 10.5 (forwards only), building up over about half a second. A slide adds 1.5, up to 12. Jumps work up to 0.15 s after leaving an edge, or pressed 0.15 s before landing. Mantles reach ledges 1.5 m ahead and 2.55 m above the feet, and take 0.26 to 0.42 s. A wall slide falls at 3 m/s. A wall jump goes 1.8 m up and 7 m/s away; a ledge in reach is climbed instead. Hats don't count as heavy |
 | Carrying | E picks up a body within reach, unless an item is about as near. Bodies and chests slow the carrier to 80% speed. Being knocked out, dying or finishing drops the body. |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
@@ -71,7 +72,7 @@
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
-| Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
+| Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head, and a fall of 8 m or more 50%. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Tossed like a chest; kills go to whoever held it last |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |

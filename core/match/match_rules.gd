@@ -25,3 +25,6 @@ extends Resource
 @export var post_mortem_points := 2
 @export var kill_points := 1
 @export var knockout_seconds := 2.5
+## Landing after a fall of this many metres or more may knock the player out.
+@export var fall_knockout_height := 8.0
+@export var fall_knockout_chance := 0.5
