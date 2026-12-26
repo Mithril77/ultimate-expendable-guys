@@ -11,8 +11,6 @@ extends CanvasLayer
 @onready var _status: Label = $Menu/Box/Status
 @onready var _modes: Control = $Modes
 @onready var _wardrobe: Control = $Wardrobe
-@onready var _pick: Control = $Pick
-@onready var _offers: Container = $Pick/Box/Offers
 @onready var _board: Control = $Board
 @onready var _board_text: Label = $Board/Panel/Text
 @onready var _start: Button = $Start
@@ -20,6 +18,7 @@ extends CanvasLayer
 @onready var _scores: Label = $Scores
 @onready var _health: Label = $Health
 @onready var _slots: Container = $Slots
+@onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
 @onready var _crosshair: Label = $Crosshair
 
@@ -36,8 +35,8 @@ func _ready() -> void:
 		button.text = Registry.modes[id].display_name
 		button.pressed.connect(_host.bind(id))
 		$Modes/Box.add_child(button)
-	game.changed.connect(_refresh_offers)
 	game.changed.connect(_refresh_slots)
+	$PropTray.setup(game)
 	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
 	if Session.options.has("host"):
 		_host(Match.DEFAULT_MODE)
@@ -77,25 +76,14 @@ func _in_body() -> bool:
 	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER
 
 
-func _refresh_offers() -> void:
-	for child in _offers.get_children():
-		child.queue_free()
-	for i in game.state.offers.size():
-		var offer: Dictionary = game.state.offers[i]
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(140, 90)
-		button.text = Registry.props[offer.id].display_name
-		if offer.taken_by != 0:
-			button.text += "\n" + game.state.players.get(offer.taken_by, {name = "taken"}).name
-		button.disabled = offer.taken_by != 0 or game.local_player_data().get("prop", &"") != &""
-		button.pressed.connect(game.request_pick.bind(i))
-		_offers.add_child(button)
-
-
 func _refresh_slots() -> void:
 	var me := game.local_player_data()
 	if me.is_empty():
 		return
+	# Ghosts have a single slot, holding the prop they are about to place.
+	var prop: StringName = &"" if me.placed else me.prop
+	$PropSlot/Icon.show_prop(prop)
+	$PropSlot/Name.text = Registry.props[prop].display_name if prop != &"" else ""
 	for i in 2:
 		var slot := _slots.get_child(i)
 		var item: ItemDef = Registry.items.get(me.slots[i])
@@ -122,7 +110,6 @@ func _process(_delta: float) -> void:
 	_menu.visible = not online and not _choosing_mode and not _dressing
 	_wardrobe.visible = not online and _dressing
 	_modes.visible = not online and _choosing_mode
-	_pick.visible = online and state.phase == MatchState.Phase.PICK
 	_board.visible = online and scoring
 	_start.visible = online and multiplayer.is_server() and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
 	_start.disabled = not state.can_start()
@@ -130,6 +117,7 @@ func _process(_delta: float) -> void:
 	_scores.visible = online and not scoring
 	_health.visible = fighting
 	_slots.visible = fighting
+	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
 	_prompt.visible = online and state.can_act(multiplayer.get_unique_id())
 	_crosshair.visible = in_body
 	if not online:
@@ -165,7 +153,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 		MatchState.Phase.LOBBY:
 			return "Lobby: %d of at least %d players" % [state.players.size(), state.rules.min_players]
 		MatchState.Phase.PICK:
-			return "Round %d: pick a prop  %d" % [state.round_number, clock]
+			if not state.can_pick():
+				return "Round %d" % state.round_number
+			return "Round %d: %s  %d" % [state.round_number, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
 			if me.placed:
 				return "Round %d: waiting for others  %d" % [state.round_number, clock]

@@ -23,7 +23,7 @@ func _to_fight(count: int) -> MatchState:
 
 func _start_placing(state: MatchState) -> void:
 	state.start_match(Registry.props)
-	state.tick(state.rules.pick_seconds + 1.0, Registry.props)
+	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 1.0, Registry.props)
 
 
 func test_needs_enough_players() -> void:
@@ -35,12 +35,25 @@ func test_picking_is_first_come_first_served() -> void:
 	var state := _match_with(2)
 	state.start_match(Registry.props)
 	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
+	check(not state.pick_prop(1, 0), "still rolling")
+	state.tick(state.rules.roll_seconds + 0.01, Registry.props)
 	check(state.pick_prop(1, 0), "free offer")
 	check(not state.pick_prop(2, 0), "already taken")
 	check(not state.pick_prop(1, 1), "only one pick each")
 	check(state.pick_prop(2, 1), "another free offer")
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
+
+
+func test_rarity_decides_what_is_dealt() -> void:
+	var state := MatchState.new()
+	state.rules.rarity_chances = [0.0, 1.0]
+	for i in 20:
+		check_equal(Registry.props[state._random_prop(Registry.props)].rarity, PropDef.Rarity.UNCOMMON)
+	state.rules.rarity_chances = [1.0, 0.0]
+	for i in 20:
+		var id := state._random_prop(Registry.props)
+		check(Registry.props[id].rarity == PropDef.Rarity.COMMON and id != &"testing_block", "dealt %s" % id)
 
 
 func test_slow_pickers_still_get_a_prop() -> void:
@@ -102,7 +115,7 @@ func test_finish_scoring() -> void:
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points)
 	check_equal(state.players[3].score, 0)
 	state.tick(state.rules.score_seconds + 1.0, Registry.props)
-	state.tick(state.rules.pick_seconds + 1.0, Registry.props)
+	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 1.0, Registry.props)
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	for id in [1, 2, 3]:
 		state.finish(id)

@@ -105,9 +105,14 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 	return false
 
 
+## False while the props are still rolling around in the tray.
+func can_pick() -> bool:
+	return phase == Phase.PICK and time_left <= rules.pick_seconds
+
+
 ## First come, first served. Returns false if the choice isn't allowed.
 func pick_prop(player_id: int, index: int) -> bool:
-	if phase != Phase.PICK or not players.has(player_id) or _is_done_picking(player_id):
+	if not can_pick() or not players.has(player_id) or _is_done_picking(player_id):
 		return false
 	if index < 0 or index >= offers.size() or offers[index].taken_by != 0:
 		return false
@@ -362,7 +367,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 	for placed: Dictionary in props:
 		_lay_out_item(placed)
 	first_finisher = 0
-	_set_phase(Phase.PICK, rules.pick_seconds)
+	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
 
 
 func _begin_place() -> void:
@@ -386,13 +391,12 @@ func _set_phase(next: Phase, seconds: float) -> void:
 	time_left = seconds
 
 
+## Rolls for a tier first, then for a prop within it.
 func _random_prop(prop_defs: Dictionary) -> StringName:
-	var total := 0.0
-	for def: PropDef in prop_defs.values():
-		total += def.weight
-	var roll := _rng.randf() * total
+	var tiers := {}
 	for id: StringName in prop_defs:
-		roll -= prop_defs[id].weight
-		if roll <= 0.0:
-			return id
-	return &""
+		if prop_defs[id].weight > 0.0:
+			tiers.get_or_add(prop_defs[id].rarity, []).append(id)
+	var chances := tiers.keys().map(func(rarity: int) -> float: return rules.rarity_chances[rarity])
+	var tier: Array = tiers.values()[_rng.rand_weighted(chances)]
+	return tier[_rng.rand_weighted(tier.map(func(id: StringName) -> float: return prop_defs[id].weight))]

@@ -17,6 +17,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/match/item_controller.gd` | Turns clicks and keys into requests to swap, pick up and use items |
 | `core/player/` | Movement, input and camera |
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
+| `core/ui/prop_tray.gd` | The dice tray players pick props from |
 | `core/ui/` | Placeholder menu, outfit screen and HUD |
 
 ## What travels over the network
@@ -24,6 +25,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **Match state:** a full reliable snapshot after every change. It is small, and it makes late joining work with no extra code.
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
 - **Loose hats:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
+- **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game.
 
 ## Physics layers
