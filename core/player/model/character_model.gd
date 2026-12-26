@@ -106,23 +106,11 @@ func take_off(slot: StringName) -> void:
 
 ## `id` is a cosmetic, or &"" for nothing.
 func put_on(slot: StringName, id: StringName) -> void:
-	if slot == &"beard" and id != &"":
-		id = _in_hair_color(id)
 	var worn: CosmeticDef = _worn.get(slot)
 	if id == &"":
 		take_off(slot)
 	elif worn == null or worn.id != id:
 		wear(Registry.cosmetics[id])
-		if slot == &"hair" and _worn.has(&"beard"):
-			put_on(&"beard", _worn[&"beard"].base)
-
-
-## The same beard in the hair's colour, or the first colour if there is no such beard.
-func _in_hair_color(id: StringName) -> StringName:
-	var base: StringName = Registry.cosmetics[id].base
-	var hair: CosmeticDef = _worn.get(&"hair")
-	var colored := StringName(base + hair.id.trim_prefix(hair.base)) if hair else base
-	return colored if Registry.cosmetics.has(colored) else base
 
 
 ## Shows what is in the player's hand and on their back. Either can be null.
