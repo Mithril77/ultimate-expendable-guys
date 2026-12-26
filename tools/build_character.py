@@ -63,9 +63,9 @@ ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474))
 ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
 ring("blade", CHEST, (.105, -.122, 1.460), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
-add("sternum", (0, .134, 1.398), CHEST)
-ring("pec", CHEST, (0, .168, 1.339), (.133, .142, 1.330), (.174, .096, 1.317))
-ring("under", CHEST, (0, .153, 1.290), (.113, .126, 1.274), (.167, .083, 1.285))
+add("sternum", (0, .130, 1.398), CHEST)
+ring("pec", CHEST, (0, .157, 1.339), (.133, .134, 1.330), (.174, .094, 1.317))
+ring("under", CHEST, (0, .149, 1.290), (.113, .1235, 1.274), (.167, .083, 1.285))
 ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236), (.165, -.078, 1.234), (.105, -.114, 1.232), (0, -.102, 1.232))
 ring("waist", SPINE, (0, .138, 1.127), (.091, .108, 1.127), (.136, .048, 1.132), (.148, -.010, 1.136), (.132, -.058, 1.134), (.082, -.080, 1.131), (0, -.072, 1.130))
 ring("navel", {"hips": .45, "spine": .55}, (0, .141, 1.017), (.104, .109, 1.022), (.142, .055, 1.029), (.152, -.002, 1.033), (.137, -.052, 1.034), (.085, -.080, 1.034), (0, -.070, 1.031))
@@ -123,7 +123,7 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# A round skull with a flat face: one front plane each side, a wedge nose, and the sides of the
+# A round skull with a flat face: a brow ridge, one front plane each side, a wedge nose, and the sides of the
 # head behind it. The rest of the face is painted on.
 # Rows of the skull run from front centre (0) round to back centre.
 for name, *position in (
@@ -135,12 +135,14 @@ for name, *position in (
     ("line2", 0.068, -0.012, 1.742),
     ("line3", 0.046, -0.078, 1.739),
     ("line4", 0, -0.094, 1.739),
-    ("brow0", 0, 0.099, 1.686),
-    ("brow1", 0.008, 0.0982, 1.685),
-    ("brow2", 0.0545, 0.0845, 1.687),
+    ("brow0", 0, 0.1035, 1.688),
+    ("brow1", 0.009, 0.103, 1.6875),
+    ("brow2", 0.056, 0.0885, 1.689),
     ("brow3", 0.0765, -0.008, 1.687),
     ("brow4", 0.052, -0.083, 1.684),
     ("brow5", 0, -0.0995, 1.684),
+    ("ridge0", 0.0095, 0.0965, 1.679),
+    ("ridge1", 0.055, 0.0815, 1.6795),
     ("cheek0", 0.063, 0.0775, 1.65),
     ("nose0", 0, 0.1155, 1.642),
     ("nose1", 0.0085, 0.1132, 1.6412),
@@ -165,12 +167,13 @@ brow0 brow1 brow2 line1 line0
 brow2 brow3 line2 line1
 brow3 brow4 line3 line2
 brow4 brow5 line4 line3
-brow1 brow2 cheek0 chin1 nose2
+brow1 brow2 ridge1 ridge0
+ridge0 ridge1 cheek0 chin1 nose2
 nose3 nose2 chin1 chin0
 brow0 brow1 nose1 nose0
-brow1 nose2 nose1
+brow1 ridge0 nose2 nose1
 nose0 nose1 nose2 nose3
-brow2 brow3 cheek0
+brow2 brow3 cheek0 ridge1
 cheek0 brow3 jaw0
 cheek0 jaw0 jaw1
 cheek0 jaw1 chin1
