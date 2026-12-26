@@ -18,7 +18,7 @@ cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
 # Dark to light: chestnut, then black, blonde and red.
 cosmetics.HAIR = ["321c15", "48291d", "613a29", "7c4f38"]
 OTHER_HAIR = [["131014", "1e1a20", "2b262e", "3d3741"], ["6b4f30", "8d6e43", "ae8d59", "c9ab76"], ["451611", "651f18", "872f22", "a6452f"]]
-cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("bob", "half_up", "braided_bun")}
+cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("shaved", "bob", "half_up", "braided_bun")}
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -90,8 +90,44 @@ def tube(points, polygons, rings, cap=False):
 # --- Cosmetics -----------------------------------------------------------------------
 
 
+def shaved():
+    """The default: stubble where the hair would grow, thinning out along the hairline.
+    A thin copy of the skull's own polygons, so that no skin pokes through. Past the hairline it is painted as skin."""
+    # How low the hair grows, by degrees round the head as in sheet().
+    turns = [-90, -60, -42, -22, -14, 12, 18, 30, 38, 47, 60, 90]
+    lows = [1.478, 1.480, 1.492, 1.535, 1.582, 1.584, 1.545, 1.548, 1.588, 1.606, 1.626, 1.640]
+    round_ = lambda p: math.degrees(math.atan2(p.y - MIDDLE.y, max(p.x, 0)))
+    scalp = [f for f in body.faces if all(set(body.weights[v]) == {"head"} for v in f) and not ears & set(f)
+             and any(body.verts[v].z > np.interp(round_(body.verts[v]), turns, lows) - .004 for v in f) and all(body.verts[v].z > 1.45 for v in f)
+             and sum(body.verts[v].z for v in f) / len(f) > (1.598 if sum(body.verts[v].y for v in f) / len(f) > .045 else 0)]
+    used = sorted({v for f in scalp for v in f})
+    facing, uses, polygons = {v: Vector() for v in used}, {}, []
+    for f in scalp:
+        q = [body.verts[v] for v in f]
+        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+        if normal.dot(sum(q, Vector()) / len(q) - MIDDLE) < 0:
+            f, normal = f[::-1], -normal
+        polygons.append(tuple(used.index(v) for v in f))
+        for a, b in zip(f, f[1:] + f[:1]):
+            facing[a] += normal
+            uses[frozenset((a, b))] = uses.get(frozenset((a, b)), 0) + 1
+    rim = {v for edge, count in uses.items() if count == 1 and any(body.verts[v].x > 1e-6 for v in edge) for v in edge}
+    points = []
+    for v in used:  # The rim lies on the skin, so there is no step.
+        out = Vector((0 if body.verts[v].x < 1e-6 else facing[v].x, facing[v].y, facing[v].z)).normalized()
+        points.append(body.verts[v] + out * (.0006 if v in rim else .0045))
+
+    def paint(p, n, soft, _):
+        turn = np.degrees(np.arctan2(p[:, 1] - MIDDLE.y, np.abs(p[:, 0])))
+        inside = p[:, 2] - np.interp(turn, turns, lows)
+        bare = np.array(cosmetics.rgb(cosmetics.SKIN[3]))
+        return np.where((inside < 0)[:, None], bare, cosmetics.stubbled(p, .14 + .32 * np.clip(inside / .022, 0, 1), .9))
+
+    return points, polygons, paint
+
+
 def bob():
-    """The default: a chin-length wavy bob, swept over from a parting on her right, with more hair on her left.
+    """A chin-length wavy bob, swept over from a parting on her right, with more hair on her left.
     One sheet like the wolf cut's, but all the way round, as it is not the same on both sides."""
     def around(turn, down, off):
         """A spot off the head: 90 degrees is ahead, 0 her right, 180 her left, -90 or 270 behind. Then as in sheet()."""
@@ -410,6 +446,6 @@ def braided_bun():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["bob", "half_up", "braided_bun"]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun"]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         cosmetics.build(name, *globals()[name]())

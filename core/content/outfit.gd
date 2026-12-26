@@ -4,7 +4,7 @@ extends RefCounted
 ## dictionary so it can travel over the network.
 
 const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"hair", &"beard", &"eyes"]
-const DEFAULT := {hat = &"", upper = &"", lower = &"", hair = &"buzz_cut", beard = &"", eyes = &"eyes"}
+const DEFAULT := {hat = &"", upper = &"", lower = &"", hair = &"shaved", beard = &"", eyes = &"eyes"}
 ## Slots that can't be left empty, and what goes there instead.
 const FALLBACK := {hair = &"bald", eyes = &"eyes"}
 const FILE := "user://outfit.cfg"

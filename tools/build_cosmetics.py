@@ -33,6 +33,7 @@ STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63"
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
+    "shaved": ("HAIR", OTHER_HAIR),
     "buzz_cut": ("HAIR", OTHER_HAIR),
     "monk_cut": ("HAIR", OTHER_HAIR),
     "shaggy_hair": ("HAIR", OTHER_HAIR),
@@ -376,6 +377,22 @@ def stubbled(p, amount, patchy=.9):
     bare, hair = np.array(rgb(SKIN[3])), np.array(rgb(HAIR[1]))
     shades = np.array([bare + (hair - bare) * share for share in (0, .22, .42, .62, .82, 1)])
     return shades[np.clip(np.floor(amount * 5 + grain * patchy), 0, 5).astype(int)]
+
+
+def shaved():
+    """The default: stubble where the hair would grow, thinning out along the hairline."""
+    points, polygons, _ = buzz_cut(.0025)
+    hairline = [np.array(p) for p in points[-14:]]  # buzz_cut() puts the foot of its edge last.
+
+    def paint(p, n, soft, _):
+        at = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+        far = np.full(len(p), np.inf)
+        for a, b in zip(hairline, hairline[1:]):
+            t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+            far = np.minimum(far, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
+        return stubbled(p, .16 + .30 * np.clip(far / .022, 0, 1), .9)
+
+    return points, polygons, paint
 
 
 def warrior_cut():
@@ -1365,5 +1382,5 @@ def kettle_helm():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
