@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1")
 min_players = 1
-fight_seconds = 30.0
+fight_seconds = 300.0

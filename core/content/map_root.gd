@@ -15,9 +15,10 @@ const FINISH_RADIUS := 2.0
 
 var _solid: Array[AABB] = []
 var _bounds: Array[AABB] = []
+var _solids: Array[Dictionary] = []
 
 
-## The map's own solid boxes, for FlatSurfaces and to keep props out of them.
+## The map's own solid boxes, for finding flat surfaces.
 func solid_boxes() -> Array[AABB]:
 	if _solid.is_empty():
 		_solid = FlatSurfaces.solid_boxes(self)
@@ -29,6 +30,13 @@ func bounds() -> Array[AABB]:
 	if _bounds.is_empty():
 		_bounds = FlatSurfaces.bounds(self)
 	return _bounds
+
+
+## The exact form of each solid part, to keep props out of them.
+func solids() -> Array[Dictionary]:
+	if _solids.is_empty():
+		_solids = FlatSurfaces.solids(self)
+	return _solids
 
 
 ## Relative to the map root, which always sits at the world origin.

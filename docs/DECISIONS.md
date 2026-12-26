@@ -16,12 +16,12 @@
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
 - A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box. Spikes cover 2 m, stand 1 m tall, and follow the same rule. Walking through them is harmless; falling onto them, even from a jump, kills at once A half-wall is half a wall high
-- Placed pieces can be destroyed, but it should be rare. They take a lot of damage, more the rarer and tougher they are. A white health bar shows on damaged pieces when near. Whatever a broken piece was holding up breaks too: anything no longer joined, through other pieces, to the map. A piece placed in mid-air holds itself up. Broken pieces fall apart into debris that nobody can touch, which lies there until the round ends, and they are back whole the next round
+- Placed pieces can be destroyed, but it should be rare. They take a lot of damage, more the rarer and tougher they are. A white health bar shows on damaged pieces when near. Whatever a broken piece was holding up breaks too: anything no longer joined, through other pieces, to the map. Every piece has to touch the map or another piece when it is placed, along an edge or a side, and nothing can go inside the map's own walls and floors. Broken pieces fall apart into debris that nobody can touch, which lies there until the round ends, and they are back whole the next round
 - Weapons and items come from placed props. The only one so far is the Bat, lying on a wood crate: left click swings it, hurting everyone in an arc in front. Right click is a heavy swing, with a short delay before and after
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
-- The host also picks the map: the Testing Room, or Cloud Turrets, a broken bridge between two castle turrets above the clouds. Falling into the clouds kills. Props can be placed anywhere along the bridge, but never inside solid parts of a map
-- The solo debug mode is the only game mode for now
+- The host also picks the map: the Testing Room, or Cloud Turrets, a broken bridge between two castle turrets above the clouds. Falling into the clouds kills. Props can be placed all along the bridge
+- Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
 - Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
@@ -52,7 +52,7 @@
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
-| Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 30 s to fight |
+| Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. |

@@ -8,7 +8,7 @@ signal changed
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 ## Used until the host picks one, and by --host.
-const DEFAULT_MODE := &"solo_debug"
+const DEFAULT_MODE := &"normal"
 const DEFAULT_MAP := &"arena"
 const PICK_UP_REACH := 2.0
 ## Forgives requests that arrive a little early, because lag varies.

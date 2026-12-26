@@ -6,6 +6,8 @@ extends RefCounted
 ## What an empty hand attacks with.
 const UNARMED := preload("res://core/player/unarmed.tres")
 const HAT_DROP_HEIGHT := 1.0
+## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
+const MAX_INSIDE := 0.3
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 
@@ -36,7 +38,7 @@ var first_finisher := 0
 
 ## Server only: prop uid -> the uids of the props touching it.
 var _joined: Dictionary[int, Array] = {}
-## Server only: uids of the props that stand by themselves, on the map or placed in mid-air.
+## Server only: uids of the props that touch the map.
 var _anchors: Dictionary[int, bool] = {}
 var _next_uid := 1
 var _rng := RandomNumberGenerator.new()
@@ -152,12 +154,6 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		return false
 	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
 		return false
-	var buried := def.small_cells(cell, rot).filter(func(wanted: Vector3i) -> bool:
-		return map.solid_boxes().any(func(box: AABB) -> bool:
-			return box.has_point((Vector3(wanted) + Vector3.ONE / 2.0) * Grid.SMALL)))
-	# Walls and floors may be partly inside the map, but not hidden in it.
-	if buried.size() >= (def.small_cells(cell, rot).size() if def.is_wall or def.is_floor else 1):
-		return false
 	for wanted in def.small_cells(cell, rot):
 		# Walls and floors only take up one side of a tile, so they may touch anything.
 		if not def.is_wall and not def.is_floor and taken.has(wanted):
@@ -165,7 +161,20 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		for axis in 3:
 			if wanted[axis] < map.build_min[axis] * 2 or wanted[axis] >= map.build_max[axis] * 2:
 				return false
-	return not def.needs_floor or on_floor(def, cell, rot, map)
+	var samples := def.samples_at(cell, rot)
+	if not def.is_wall and not def.is_floor:
+		# Things that stand on the map sink a little into floors that are proud of their cell.
+		samples = Transform3D(Basis.IDENTITY, Vector3.UP * FlatSurfaces.TOLERANCE) * samples
+	if FlatSurfaces.share_inside(samples, map.solids()) > MAX_INSIDE:
+		return false
+	return on_floor(def, cell, rot, map) if def.needs_floor else is_held(def, cell, rot, map)
+
+
+## True if this would touch the map or another prop. Nothing can hang in mid-air.
+func is_held(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
+	var solid := def.bounds_at(cell, rot)
+	return FlatSurfaces.touch(solid, map.bounds()) or props.any(func(placed: Dictionary) -> bool:
+		return FlatSurfaces.touch(solid, Registry.props[placed.id].bounds_at(placed.cell, placed.rot)))
 
 
 ## True if a flat surface lies under everything this prop covers.
@@ -204,7 +213,7 @@ func _join_up(placed: Dictionary, map: MapRoot) -> void:
 		if other.uid != placed.uid and FlatSurfaces.touch(solid, Registry.props[other.id].bounds_at(other.cell, other.rot)):
 			_joined[placed.uid].append(other.uid)
 			_joined[other.uid].append(placed.uid)
-	if _joined[placed.uid].is_empty() or FlatSurfaces.touch(solid, map.bounds()):
+	if FlatSurfaces.touch(solid, map.bounds()):
 		_anchors[placed.uid] = true
 
 

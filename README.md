@@ -8,7 +8,7 @@ This is the bare foundation. The art is grey boxes and the numbers are placehold
 
 1. Install **Godot 4.8 stable**, the standard version (not .NET). Everyone must use the same version.
 2. In Godot's Project Manager choose **Import** and pick `project.godot`.
-3. Press **F5**, then **Host game** and **Debug**. One player is enough.
+3. Press **F5**, then **Host game** and **Normal mode**. One player is enough.
 
 To try it with two players on one computer, use **Debug > Customize Run Instances** to open two windows. Host in one and join `127.0.0.1` from the other.
 Over the internet, the host must forward UDP port 24565 until Steam networking is added.

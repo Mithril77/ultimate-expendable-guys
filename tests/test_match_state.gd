@@ -158,6 +158,7 @@ func test_placement_rules() -> void:
 	var state := _match_with(2)
 	_start_placing(state)
 	Registry.props[&"cube"] = PropDef.new()
+	Registry.props[&"cube"].scene = Registry.props[&"box"].scene
 	state.players[1].prop = &"cube"
 	state.players[2].prop = &"cube"
 	var map := _map()
@@ -176,6 +177,7 @@ func test_walls_only_take_their_gridline() -> void:
 	for id: int in state.players:
 		state.players[id].prop = &"wall"
 	Registry.props[&"cube"] = PropDef.new()
+	Registry.props[&"cube"].scene = Registry.props[&"box"].scene
 	state.players[4].prop = &"cube"
 	var map := _map()
 	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "free gridline")
@@ -195,10 +197,12 @@ func test_floors_only_take_the_bottom_of_their_tile() -> void:
 	state.players[4].prop = &"wall"
 	var map := _map()
 	check(not state.place_prop(1, map.protected_cells()[0], 0, map), "on a spawn point")
-	check(state.place_prop(1, Vector3i(2, 0, 2), 0, map), "free tile")
-	check(not state.place_prop(2, Vector3i(3, 1, 3), 1, map), "same tile from another cell")
-	check(state.place_prop(2, Vector3i(2, 2, 2), 1, map), "one storey up")
-	check(state.place_prop(4, Vector3i(2, 0, 2), 0, map), "a wall on the same tile")
+	check(not state.place_prop(1, Vector3i(2, 0, 2), 0, map), "in the ground")
+	check(not state.place_prop(1, Vector3i(2, 2, 2), 0, map), "in mid-air")
+	check(state.place_prop(4, Vector3i(2, 0, 2), 0, map), "a wall")
+	check(state.place_prop(1, Vector3i(2, 2, 2), 0, map), "on the wall")
+	check(not state.place_prop(2, Vector3i(3, 3, 3), 1, map), "same tile from another cell")
+	check(state.place_prop(2, Vector3i(4, 2, 2), 1, map), "beside the first")
 	map.free()
 
 
@@ -217,18 +221,19 @@ func test_ramps_fill_their_tile_and_boxes_a_metre() -> void:
 	check(not state.place_prop(5, Vector3i(3, 0, 5), 0, map), "a box in a box")
 	check(state.place_prop(5, Vector3i(3, 1, 5), 0, map), "a box on a box")
 	check(state.place_prop(3, Vector3i(2, 0, 2), 0, map), "a wall beside the ramp")
-	check(state.place_prop(4, Vector3i(2, 0, 2), 0, map), "a floor under the ramp")
+	check(state.place_prop(4, Vector3i(2, 2, 2), 0, map), "a floor above the ramp")
 	map.free()
 
 
 func test_rubble_needs_a_flat_surface() -> void:
-	var state := _match_with(6)
+	var state := _match_with(7)
 	_start_placing(state)
-	var picks: Array[StringName] = [&"ramp", &"floor", &"box", &"wall", &"rubble", &"rubble"]
+	var picks: Array[StringName] = [&"ramp", &"floor", &"box", &"wall", &"rubble", &"rubble", &"wall"]
 	for id: int in state.players:
 		state.players[id].prop = picks[id - 1]
 	var map := _map()
 	state.place_prop(1, Vector3i(2, 0, 2), 0, map)
+	state.place_prop(7, Vector3i(-4, 0, 2), 0, map) # Holds up the floor.
 	state.place_prop(2, Vector3i(-4, 2, 2), 0, map)
 	state.place_prop(3, Vector3i(9, 0, 4), 0, map)
 	state.place_prop(4, Vector3i(-4, 0, -4), 0, map)
@@ -387,6 +392,12 @@ func test_cloud_turrets_can_be_bridged() -> void:
 	check(not state.can_place(Registry.props[&"rubble"], Vector3i(1, 0, 9), 0, map), "rubble on thin air")
 	check(not state.can_place(Registry.props[&"box"], Vector3i(1, -2, 22), 0, map), "box inside a turret")
 	check(not state.can_place(Registry.props[&"floor"], Vector3i(0, -2, 10), 0, map), "floor inside a turret")
+	for in_deck: Vector3i in [Vector3i(0, 0, 0), Vector3i(0, 0, 6), Vector3i(-2, 0, 10)]:
+		check(not state.can_place(Registry.props[&"floor"], in_deck, 0, map), "floor in the map's own floor: %s" % in_deck)
+	for in_air: Vector3i in [Vector3i(-4, 0, 0), Vector3i(0, 4, 2)]:
+		check(not state.can_place(Registry.props[&"floor"], in_air, 0, map), "floor touching nothing: %s" % in_air)
+	check(not state.can_place(Registry.props[&"wall"], Vector3i(0, 4, 2), 0, map), "wall touching nothing")
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, 0), 0, map), "spikes on the bridge")
 	map.free()
 
 
@@ -394,9 +405,9 @@ func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	var state := _match_with(7)
 	_start_placing(state)
 	var map := _map()
-	# A wall with a wall on it, and a floor on that; a wall beside them; a floating wall with a box on it.
+	# A wall with a wall on it, and a floor on that; a wall beside them; a wall further off with a box on it.
 	var spots := [[&"wall", Vector3i(2, 0, 2)], [&"wall", Vector3i(2, 2, 2)], [&"floor", Vector3i(2, 4, 2)],
-		[&"wall", Vector3i(4, 0, 2)], [&"floor", Vector3i(-4, 2, 2)], [&"box", Vector3i(-7, 4, 5)], [&"wall", Vector3i(4, 4, 2)]]
+		[&"wall", Vector3i(4, 0, 2)], [&"wall", Vector3i(-4, 0, 2)], [&"box", Vector3i(-7, 4, 4)], [&"wall", Vector3i(4, 4, 2)]]
 	for i in spots.size():
 		state.players[i + 1].prop = spots[i][0]
 		check(state.place_prop(i + 1, spots[i][1], 0, map), "place %d" % i)

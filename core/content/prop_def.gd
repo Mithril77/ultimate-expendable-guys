@@ -36,6 +36,7 @@ var id := &""
 var _boxes: Array[AABB] = []
 var _boxes_found := false
 var _bounds: Array[AABB] = []
+var _samples := PackedVector3Array()
 
 
 func snaps_to_tile() -> bool:
@@ -62,6 +63,15 @@ func bounds_at(cell: Vector3i, rot: int) -> Array[AABB]:
 	for box in _bounds:
 		placed.append(transform_at(cell, rot) * box)
 	return placed
+
+
+## Points spread through it once placed, for working out how much of it is inside the map.
+func samples_at(cell: Vector3i, rot: int) -> PackedVector3Array:
+	if _samples.is_empty() and scene:
+		var root: Node3D = scene.instantiate()
+		_samples = FlatSurfaces.samples(FlatSurfaces.solids(root))
+		root.free()
+	return transform_at(cell, rot) * _samples
 
 
 ## The cell to place this in when aiming at a point.
