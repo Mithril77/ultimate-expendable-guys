@@ -36,6 +36,8 @@ COLORS = {
     "monk_cut": ("HAIR", OTHER_HAIR),
     "shaggy_hair": ("HAIR", OTHER_HAIR),
     "wolf_cut": ("HAIR", OTHER_HAIR),
+    "warrior_cut": ("HAIR", OTHER_HAIR),
+    "stubble": ("HAIR", OTHER_HAIR),
     "short_beard": ("HAIR", OTHER_HAIR),
     "van_dyke": ("HAIR", OTHER_HAIR),
     "long_beard": ("HAIR", OTHER_HAIR),
@@ -134,9 +136,8 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
 # --- Cosmetics -----------------------------------------------------------------------
 
 
-def buzz_cut():
+def buzz_cut(thickness=.0075):
     """A thin shell over the skull, equally thick all over, following the head's own edges."""
-    thickness = .0075
     on_head = lambda *p: body.HEAD_BASE + (Vector(p) - body.HEAD_BASE) * body.HEAD_SIZE
     ears = {i for name, i in body.points.items() if name.startswith("ear")}
     skull = [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)]
@@ -351,6 +352,45 @@ def wolf_cut():
         lambda i: (upper[i] + .012 if i < bangs else 1.69, -.006)])
 
 
+def stubbled(p, amount, patchy=.9):
+    """Hair so short that the skin shows between: amount is 0 for bare skin to 1 for all hair."""
+    cell = np.floor(np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) * DENSITY + .5)
+    grain = np.modf(np.abs(np.sin(cell @ [12.9898, 78.233, 37.719]) * 43758.5453))[0]
+    bare, hair = np.array(rgb(SKIN[3])), np.array(rgb(HAIR[1]))
+    shades = np.array([bare + (hair - bare) * share for share in (0, .22, .42, .62, .82, 1)])
+    return shades[np.clip(np.floor(amount * 5 + grain * patchy), 0, 5).astype(int)]
+
+
+def warrior_cut():
+    """Short and choppy on top, brushed forward into a rough fringe, over sides that fade to skin."""
+    sides, under, _ = buzz_cut(.004)
+    columns = [90, 79, 68, 57, 46, 34, 20, 4, -14, -32, -50, -70, -90]
+    ends = [1.742, 1.766, 1.738, 1.764, 1.741, 1.757, 1.744, 1.752, 1.743, 1.750, 1.741, 1.748, 1.740]
+    rough = lambda i, by: by if i % 2 else -by
+    top, over, _, _, _, squeezed = haircut(columns, [
+        lambda i: (90, .022), lambda i: (68 + rough(i, 4), .025 + rough(i, .006)),
+        lambda i: (50 + rough(i, 3), .028 - rough(i, .006)),
+        lambda i: (37, (.027 if i < 6 else .021) + rough(i, .005)),
+        lambda i: (ends[i], (.022 if i < 6 else .012) - rough(i, .003)),
+        lambda i: (ends[i] + .004, -.003)])
+
+    def paint(p, n, soft, side):
+        across, ahead, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        # The fade: hair at the ridge of the head, skin by the ears, lower down at the back.
+        bare = np.interp(ahead, [-.07, -.03, .03], [1.650, 1.676, 1.694])
+        fade = stubbled(p, np.clip((z - bare) / (1.752 - bare), 0, 1) ** 1.2)
+        # Short tufts, all lying forwards.
+        tuft = np.floor(across * DENSITY / 3 + .7 * np.sin(ahead * 70))
+        chance = lambda seed: np.modf(np.abs(np.sin(tuft * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        piece = np.floor((ahead - z + .04 * chance(3)) * DENSITY / 5)
+        tone = 1 + (n[:, 2] > .55) - (n[:, 2] < -.4) + (chance(piece) > .72) - (chance(piece + 40) > .78)
+        return np.where(side[:, None], fade, dye(HAIR, tone))
+
+    points = [Vector(p) for p in sides] + top
+    polygons = under + [tuple(v + len(sides) for v in f) for f in over]
+    return points, polygons, paint, [True] * len(under) + [False] * len(over), None, [Vector(p) for p in sides] + squeezed
+
+
 def beard(cheeks, moustache, thick, drop=None, streaks=False):
     """A beard in columns, from the middle of the chin round the jaw to the ear.
 
@@ -437,6 +477,23 @@ def beard(cheeks, moustache, thick, drop=None, streaks=False):
 def short_beard():
     """Full but trimmed close, from the sideburns round the mouth."""
     return beard([1.590, 1.585, 1.603, 1.618, 1.630, 1.668, 1.668], [(0, 1.632, 1.609), (.018, 1.634, 1.609), (.037, 1.622, 1.603)], (.006, .009, .010, .008))
+
+
+def stubble():
+    """A few days' growth: painted skin, too thin to stand out."""
+    cheeks = [1.590, 1.585, 1.603, 1.622, 1.636, 1.668, 1.668]
+    points, polygons, _ = beard(cheeks, [(0, 1.634, 1.609), (.018, 1.636, 1.609), (.037, 1.626, 1.603)], (.0025, .0035, .003, .0025))
+
+    def paint(p, n, soft, _):
+        side, ahead, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        # Thins out up the cheeks and under the jaw. Thickest on the lip and the chin.
+        edge = np.interp(ahead, [.019, .037, .062, .090, .112], [1.690, 1.676, 1.638, 1.624, 1.640])
+        amount = .30 * np.clip((edge - z) / .030, 0, 1)
+        amount = np.where((side < .044) & (ahead > .09), .45, amount)
+        amount = np.where(n[:, 2] < -.6, .2, amount)
+        return stubbled(p, amount, 1.7 * np.clip(amount / .2, 0, 1))
+
+    return points, polygons, paint
 
 
 def van_dyke():
@@ -1199,5 +1256,5 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble"]:
     build(name, *globals()[name]())
