@@ -15,6 +15,24 @@ func _ready() -> void:
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
 	cosmetics = _scan("res://content/cosmetics/")
+	for def: CosmeticDef in cosmetics.values():
+		_add_colors(def)
+
+
+## Every colour is a cosmetic of its own, and for hats an item too, so that whatever
+## carries the id around carries the colour with it.
+func _add_colors(def: CosmeticDef) -> void:
+	def.base = def.id
+	for i in def.colors.size():
+		var variant: CosmeticDef = def.duplicate()
+		variant.id = StringName("%s.%d" % [def.id, i + 1])
+		variant.base = def.id
+		variant.texture = def.colors[i]
+		cosmetics[variant.id] = variant
+		if items.has(def.id):
+			var item: ItemDef = items[def.id].duplicate()
+			item.id = variant.id
+			items[item.id] = item
 
 
 func _scan(root: String) -> Dictionary[StringName, Resource]:

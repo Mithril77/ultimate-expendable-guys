@@ -14,6 +14,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from PIL import Image
 
 from paint_character import DENSITY, unwrap
 
@@ -24,6 +25,13 @@ LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
+# Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
+COLORS = {
+    "buzz_cut": ("HAIR", [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]),  # Black, dark blond.
+    "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
+    "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
+    "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
+}
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -39,6 +47,13 @@ def build(name, points, polygons, paint, second=None, weights=None):
     second = second or [False] * (len(polygons) // 2)
     second = (second * 2)[:len(polygons)]
     sheet, uvs = unwrap(corners, polygons, second, paint, 256 if weights else 128)
+
+    if name in COLORS:
+        palette, others = COLORS[name]
+        for number, tones in enumerate(others, 1):
+            own, globals()[palette] = globals()[palette], tones
+            Image.fromarray(unwrap(corners, polygons, second, paint, sheet.shape[1])[0][::-1]).save(COSMETICS / name / f"{name}_{number}.png")
+            globals()[palette] = own
 
     if weights:  # Bends with the body, so it comes with the body's skeleton.
         rig, naked = body.build()

@@ -96,6 +96,8 @@ func _attach(item: ItemDef, bone: StringName, where: Transform3D) -> void:
 	_skeleton.add_child(holder)
 	holder.bone_name = bone
 	var model: Node3D = item.scene.instantiate()
+	if item.is_hat:
+		Registry.cosmetics[item.id].paint(model)
 	model.transform = where
 	holder.add_child(model)
 	_carried.append(holder)

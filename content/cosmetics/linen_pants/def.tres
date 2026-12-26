@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/cosmetics/linen_pants/linen_pants.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/linen_pants/linen_pants_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/linen_pants/linen_pants_2.png" id="color_2"]
 
 [resource]
 script = ExtResource("script")
@@ -10,3 +12,5 @@ slot = &"lower"
 bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Legs"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.678, 0.612, 0.486, 1), Color(0.314, 0.306, 0.212, 1), Color(0.322, 0.239, 0.176, 1)])

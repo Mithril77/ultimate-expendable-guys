@@ -19,6 +19,7 @@ static func create(item: Dictionary, simulated: bool) -> LooseHat:
 	hat.continuous_cd = true
 	hat.angular_damp = 1.0
 	var model: Node3D = Registry.cosmetics[item.id].scene.instantiate()
+	Registry.cosmetics[item.id].paint(model)
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
 	var in_model := model.transform * mesh.transform
 	var middle := in_model * mesh.get_aabb().get_center()

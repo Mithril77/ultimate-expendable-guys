@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/cosmetics/bucket/bucket.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bucket/bucket_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bucket/bucket_2.png" id="color_2"]
 
 [resource]
 script = ExtResource("script")
@@ -9,3 +11,5 @@ display_name = "Bucket"
 slot = &"hat"
 bone = &"head"
 scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.490, 0.376, 0.290, 1), Color(0.427, 0.404, 0.365, 1), Color(0.278, 0.176, 0.133, 1)])
