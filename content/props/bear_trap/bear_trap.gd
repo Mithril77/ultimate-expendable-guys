@@ -47,11 +47,6 @@ func hurt(body: Node3D, game: Match) -> void:
 		body.stick(Vector3(global_position.x, body.global_position.y, global_position.z), HOLD_TIME)
 
 
-## Bodies that are thrown over it, or lie on it, don't step in it.
-func _is_living(body: Node3D, game: Match) -> bool:
-	return super(body, game) and not (body is Player and body.is_limp())
-
-
 func set_off() -> void:
 	Sfx.play(&"bear_trap", global_position)
 	_is_shut = true

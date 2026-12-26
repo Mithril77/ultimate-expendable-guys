@@ -837,7 +837,7 @@ func body_in_reach(player: Player) -> int:
 		distance = (player.global_position + Vector3.UP).distance_to(item.at) - ITEMS_FIRST
 	for body: Player in player_holder.get_children():
 		var gap := (player.global_position + Vector3.UP).distance_to(body.global_position)
-		if body != player and body.is_limp() and body.carried_by == 0 and gap < distance:
+		if body != player and body.is_limp() and not body.is_stuck() and body.carried_by == 0 and gap < distance:
 			nearest = body.player_id
 			distance = gap
 	return nearest

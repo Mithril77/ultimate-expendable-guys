@@ -253,6 +253,10 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 	_spawn_target += 1
 
 
+func is_stuck() -> bool:
+	return form == Form.ALIVE and NetworkTime.tick < stuck_until
+
+
 func is_knocked_out() -> bool:
 	return alive and form == Form.ALIVE and (NetworkTime.tick < out_until or carried_by != 0)
 
@@ -381,6 +385,10 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	if carried_by != 0:
 		_step_carried()
 		return
+	if form == Form.ALIVE and tick < stuck_until:
+		_step_stuck(delta, tick)
+		jump_held = input.jump
+		return
 	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
 		_step_limp(delta, tick, knocked)
 		jump_held = input.jump
@@ -389,10 +397,6 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	look_pitch = input.pitch
 	if form == Form.GHOST:
 		_fly(delta)
-		return
-	if tick < stuck_until:
-		_step_stuck(delta)
-		jump_held = input.jump
 		return
 	if input.jump and not jump_held:
 		jump_tick = tick
@@ -420,16 +424,21 @@ func _take_events(tick: int) -> bool:
 			knocked = true
 		if event.get("out", 0) > 0:
 			out_until = event.tick + event.out
-			stuck_until = 0 # Hit hard enough to come free.
 		if event.has("stuck"):
 			stuck_until = event.tick + event.stuck
 	return knocked
 
 
-## Held by the foot in a trap: can look around and fight, but not go anywhere.
-func _step_stuck(delta: float) -> void:
-	if _has_headroom():
-		stance = Stance.STAND
+## Held by the foot in a trap: can look around and fight, unless knocked out, but not go anywhere.
+func _step_stuck(delta: float, tick: int) -> void:
+	if tick < out_until:
+		stance = Stance.CROUCH
+		look_pitch = 0.0
+	else:
+		rotation.y = input.yaw
+		look_pitch = input.pitch
+		if _has_headroom():
+			stance = Stance.STAND
 	jump_tick = LONG_AGO
 	fall_top = global_position.y
 	_fit_shape()
@@ -849,7 +858,7 @@ func _after_tick_loop() -> void:
 	_fit_shape()
 	_fit_collision()
 	if _body:
-		if carried_by != 0 or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
+		if carried_by != 0 or is_stuck() or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
 			_body.queue_free()
 			_body = null
 		elif not _body_track.has(NetworkTime.tick): # Even if this player's input is late.
