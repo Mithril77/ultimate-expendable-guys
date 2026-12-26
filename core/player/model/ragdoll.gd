@@ -39,7 +39,9 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	var simulator := PhysicalBoneSimulator3D.new()
 	skeleton.add_child(simulator)
 	for bone in skeleton.get_bone_count():
-		simulator.add_child(_make_part(skeleton, bone))
+		if skeleton.get_bone_name(bone).left(-2) not in HalfTurns.HELPERS:
+			simulator.add_child(_make_part(skeleton, bone))
+	skeleton.add_child(HalfTurns.new())
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))

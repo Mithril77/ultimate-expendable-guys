@@ -54,6 +54,11 @@ HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
 HEAD_SIZE, HEAD_BASE = 1.16, Vector((0, -.01, 1.575))
+# Joints fold at a hard corner: rigid above and below, and the points on the corner follow a helper
+# bone that turns half as far. Blending them between two bones instead would bend it like a hose.
+ELBOW_CORNER, KNEE_CORNER = {"elbow": 1}, {"knee": 1}
+KNEECAP = {"knee": .4, "thigh": .35, "shin": .25}  # It sticks out, so its corner is blunted.
+KNEE_CREASE = {"thigh": .5, "shin": .5}  # The back of the knee, which tucks in as it folds.
 SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
@@ -84,17 +89,19 @@ def leg(prefix, weight, *positions):
             add(prefix + letter, position[:3], position[3] if len(position) > 3 else weight)
 
 
-HIP_JOINT = {"thigh": .6, "hips": .4}
+HIP_JOINT = {"thigh": .75, "hips": .25}
 leg("top", HIP_JOINT, (.048, .122, .820), (.141, .090, .836), (.207, -.008, .852), (.140, -.090, .829), (.050, -.088, .829), (.009, .000, .815), (.018, .074, .820))
 leg("mid", THIGH, (.064, .120, .682), (.158, .064, .691), (.219, -.008, .706), (.160, -.094, .702), (.070, -.092, .696), (.023, -.010, .683), (.032, .074, .683))
-between("hem", "mida midb midc midd mide midf midg", "topa topb topc topd tope topf topg", .775, {"thigh": .9, "hips": .1})
-leg("cap", {"thigh": .8, "shin": .2}, (.114, .083, .556), (.154, .050, .562), (.183, .000, .552), (.186, -.058, .556), (.108, -.062, .552), (.085, -.008, .545), (.094, .044, .541))
-ring("knee", {"thigh": .5, "shin": .5}, (.125, .080, .510), (.163, .056, .512))
-leg("calf", {"thigh": .15, "shin": .85}, (.125, .046, .447), (.163, .025, .449), (.191, -.006, .476), (.197, -.070, .496), (.116, -.072, .490), (.088, -.012, .474), (.107, .058, .461))
+between("hem", "mida midb midc midd mide midf midg", "topa topb topc topd tope topf topg", .775, THIGH)
+leg("cap", THIGH, (.114, .083, .556), (.154, .050, .562), (.183, .000, .552), (.186, -.058, .556), (.108, -.062, .552), (.085, -.008, .545), (.094, .044, .541))
+ring("knee", KNEECAP, (.125, .080, .510), (.163, .056, .512))
+leg("calf", SHIN, (.125, .046, .447), (.163, .025, .449), (.191, -.006, .476), (.197, -.070, .496), (.116, -.072, .490), (.088, -.012, .474), (.107, .058, .461))
+for letter in "cdefg":  # The rest of the way round the knee, straight between its neighbours.
+    add("knee_" + letter, (verts[points["cap" + letter]] + verts[points["calf" + letter]]) / 2, KNEE_CREASE if letter in "de" else KNEE_CORNER)
 leg("shin", SHIN, None, (.171, .000, .358), (.234, -.078, .374), (.196, -.138, .370), (.108, -.136, .366), (.067, -.066, .356), (.104, .038, .354))
 add("bend", (.108, -.058, .250), SHIN)  # Curves the inside of the calf without adding an edge.
-leg("low", {"shin": .8, "foot": .2}, None, (.180, -.026, .153), (.209, -.066, .151), (.190, -.098, .150), (.146, -.098, .150), (.128, -.048, .152), (.150, .006, .153))
-leg("cuff", {"shin": .3, "foot": .7}, None, (.184, .006, .110), (.216, -.064, .068), (.205, -.102, .100), (.146, -.102, .098), (.126, -.050, .082), (.154, .017, .108))
+leg("low", SHIN, None, (.180, -.026, .153), (.209, -.066, .151), (.190, -.098, .150), (.146, -.098, .150), (.128, -.048, .152), (.150, .006, .153))
+leg("cuff", FOOT, None, (.184, .006, .110), (.216, -.064, .068), (.205, -.102, .100), (.146, -.102, .098), (.126, -.050, .082), (.154, .017, .108))
 # Feet: an instep row, a toe row, then the sole.
 ring("step", FOOT, (.158, .112, .062), (.190, .114, .066), (.242, .092, .052))
 ring("toe", FOOT, (.142, .192, .032), (.176, .202, .034), (.250, .176, .031))
@@ -114,10 +121,10 @@ add("arm0r", (.254, -.018, 1.476), {"chest": .6, "upper_arm": .4})
 add("arm0s", (.243, -.073, 1.474), {"chest": .6, "upper_arm": .4})
 add("arm0t", (.206, -.098, 1.468), {"chest": .8, "upper_arm": .2})
 add("arm1p", (.195, .073, 1.396), {"chest": .75, "upper_arm": .25})  # The point where chest and shoulder meet.
-arm("arm1", {"upper_arm": .85, "chest": .15}, None, (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388, {"chest": .75, "upper_arm": .25}))
+arm("arm1", UPPER, None, (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388, {"chest": .75, "upper_arm": .25}))
 arm("arm2", UPPER, (.200, .056, 1.339, SOCKET), (.268, .035, 1.317), (.309, -.020, 1.329), (.291, -.073, 1.341), (.216, -.090, 1.337, SOCKET), (.196, -.012, 1.298, SOCKET))
 arm("arm3", UPPER, (.252, .044, 1.233), (.300, .028, 1.252), (.338, -.020, 1.272), (.324, -.077, 1.270), (.270, -.098, 1.262), (.227, -.034, 1.214))
-arm("arm4", {"upper_arm": .5, "forearm": .5}, (.299, .021, 1.143), (.333, .016, 1.153), (.359, -.020, 1.188), (.351, -.073, 1.175), (.305, -.083, 1.158), (.270, -.030, 1.150))
+arm("arm4", ELBOW_CORNER, (.299, .021, 1.143), (.333, .016, 1.153), (.359, -.020, 1.188), (.351, -.073, 1.175), (.305, -.083, 1.158), (.270, -.030, 1.150))
 arm("arm5", FORE, (.315, .049, 1.074), (.358, .037, 1.098), (.415, -.004, 1.113), (.401, -.062, 1.098), (.336, -.074, 1.086), (.292, -.006, 1.062))
 arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943), (.456, .056, .945), (.453, .022, .927), (.411, .017, .916), (.392, .040, .926))
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
@@ -235,14 +242,20 @@ navel2 side0 side1 navel3
 navel3 side1 side2 navel4
 navel4 side2 side3 navel5
 navel5 side3 side4 navel6
-capa knee0 calfa calfg capg
-capb capc calfc calfb knee1
+capa knee0 knee_g capg
+knee0 calfa calfg knee_g
+capb capc knee_c knee1
+knee1 knee_c calfc calfb
 capa capb knee1 knee0
 knee0 knee1 calfb calfa
-capc capd calfd calfc
-capd cape calfe calfd
-cape capf calff calfe
-capf capg calfg calff
+capc capd knee_d knee_c
+knee_c knee_d calfd calfc
+capd cape knee_e knee_d
+knee_d knee_e calfe calfd
+cape capf knee_f knee_e
+knee_e knee_f calff calfe
+capf capg knee_g knee_f
+knee_f knee_g calfg calff
 calfg calfa calfb shinb shing
 calfb calfc shinc shinb
 calfc calfd shind shinc
@@ -342,6 +355,7 @@ BONES = {
     "head": ("chest", (0, 0, 1.50), (0, 0, 1.80)),
 }
 SHOULDER, ELBOW, WRIST, KNUCKLES = (.236, -.022, 1.408), (.316, -.030, 1.166), (.425, .049, .933), (.471, .083, .826)
+HALF_TURNS = {}  # Helper bone -> the bone it turns half as far as.
 HIP, KNEE, ANKLE, TOES = (.110, .004, .860), (.141, .004, .505), (.172, -.050, .110), (.190, .130, .030)
 for side, s in (("r", 1), ("l", -1)):
     flip = Matrix.Diagonal((s, 1, 1))
@@ -350,6 +364,9 @@ for side, s in (("r", 1), ("l", -1)):
         for name, head, tail in zip(names, joints, joints[1:]):
             BONES[f"{name}_{side}"] = (parent, flip @ Vector(head), flip @ Vector(tail))
             parent = f"{name}_{side}"
+    for name, (parent, below, joint) in {"elbow": ("upper_arm", "forearm", ELBOW), "knee": ("thigh", "shin", KNEE)}.items():
+        HALF_TURNS[f"{name}_{side}"] = f"{below}_{side}"
+        BONES[f"{name}_{side}"] = (f"{parent}_{side}", flip @ Vector(joint), flip @ Vector(joint) + Vector((0, 0, .05)))
 
 
 def build():
@@ -370,7 +387,7 @@ def build():
 
     # Mirror, sharing the vertices on the centre line.
     corners, mirrored = list(verts), []
-    limbs = {"upper_arm", "forearm", "hand", "thigh", "shin", "foot"}
+    limbs = {"upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
     named = lambda w, side: {(n + side if n in limbs else n): v for n, v in w.items()}
     groups = [named(w, "_r") for w in weights]
     for i, p in enumerate(verts):
@@ -694,6 +711,8 @@ def animate(rig):
         hips = rig.pose.bones["hips"]
         for frame in range(0, length + 1, 2 if length < 60 else 6):
             pose, lift = pose_at(frame / length)
+            for helper, bone in HALF_TURNS.items():
+                pose[helper] = Quaternion().slerp(pose.get(bone, Quaternion()), .5)
             for bone in rig.pose.bones:
                 rest = bone.bone.matrix_local.to_quaternion()
                 bone.rotation_mode = "QUATERNION"
