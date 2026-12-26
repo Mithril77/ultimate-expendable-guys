@@ -9,6 +9,7 @@
 script = ExtResource("script")
 display_name = "Bucket"
 slot = &"hat"
+hair_fit = 1
 bone = &"head"
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
