@@ -69,11 +69,29 @@ MMM..cc...
 gqq.......
 qq........
 """)
+DARK_FEMME = (202, """
+......tt..
+....tssss.
+...sssssl.
+...llllll.
+........l.
+........l.
+...uuuuu..
+..........
+..........
+..........
+..........
+qq........
+MMM.......
+gqq.......
+qq........
+""")
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
     "porcelain": [{"all": ("e8dad7", .9), "e": ("", 0), "s": ("d99db0", .95), "t": ("e6c2ca", .95), "c": ("e8b9c4", .95), "b": ("e093a7", .95), "l": ("2a1518", 1), "h": (brow, .85), "q": (lip, 1), "M": (mouth, 1), "g": (gloss, 1)} for lip, mouth, gloss, brow in (("8c0f1f", "3d050d", "cf5468", "a83350"), ("1b181d", "070609", "625c68", "3b2a33"))],
     "flushed": [{"c": ("d6424f", .20), "b": ("d6424f", .36), "d": ("d6424f", .50), "q": ("b5413c", 1), "M": ("742423", 1), "g": ("dc8d82", 1)}],
+    "dark_femme": [{"s": ("4a2c30", .80), "t": ("4a2c30", .42), "u": ("a8735e", .96), "l": ("120d10", 1), "w": ("120d10", 1), "q": ("6b0e18", 1), "M": ("2b0408", 1), "g": ("b9535c", 1)}],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
 # The map, the name, whether it is uncommon, the letter that stands for each colour, and other lines for def.tres.
@@ -81,6 +99,7 @@ FACES = {
     "makeup": (MAKEUP, "Makeup", 0, "q", []),
     "porcelain": (PORCELAIN, "Porcelain", 1, "q", ["lid = Color(0.902, 0.761, 0.792, 1)", "drawn_brows = true"]),
     "flushed": (FLUSHED, "Flushed", 0, "q", []),
+    "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
@@ -101,6 +120,10 @@ def painter(face, palette, alpha):
         for i in np.where((n[:, 1] > .25) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
             if (key := rows[down[i]][across[i]]) != ".":
                 result[i] = shade(key)
+        if "w" in palette:  # Eyeliner that flicks up past the corner of the eye, round the side of the face, where a map would smear.
+            row = top - down
+            for level, back, front in ((200, .066, .080), (201, .051, .080), (202, .043, .060)):
+                result[(row == level) & (n[:, 1] > .1) & (n[:, 1] < .35) & (p[:, 1] > back) & (p[:, 1] < front)] = shade("w")
         return result
 
     return paint
