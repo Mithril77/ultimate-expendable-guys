@@ -134,6 +134,17 @@ func test_timeout_scores_nobody() -> void:
 	check_equal(state.players[1].score + state.players[2].score, 0)
 
 
+func test_match_ends_once_someone_has_enough_points() -> void:
+	var state := _to_fight(2)
+	state.award(1, &"kill", state.rules.win_score)
+	check_equal(state.players[1].earned, [[1, &"kill", state.rules.win_score]])
+	state.damage(2, 999)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	check_equal(state.phase, Phase.MATCH_OVER)
+
+
 func test_match_ends_after_all_rounds_and_can_restart() -> void:
 	var state := _match_with(2)
 	state.start_match(Registry.props)

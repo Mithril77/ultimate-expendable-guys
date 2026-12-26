@@ -10,4 +10,4 @@ func is_fight_over(state: MatchState) -> bool:
 func award_points(state: MatchState) -> void:
 	var living := state.living_ids()
 	if living.size() == 1:
-		state.players[living[0]].score += state.rules.win_points
+		state.award(living[0], &"win", state.rules.win_points)

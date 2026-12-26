@@ -379,6 +379,16 @@ def _(i): return Mix(0.12).put(burst(0.08, 1800, 6500, 70)).put(knock("wood", ne
 @sound("countdown", 0.4)
 def _(i): return Mix(0.4).put(knock("wood", 760, 0.15), 0, 0.9, 0.2).put(knock("wood", 380, 0.15), 0, 0.5).done(0.4)
 
+@sound("scroll_open", 0.5)
+def _(i):
+    m = Mix(1.0).put(whoosh(0.6, 600, 4500, 0.4), 0, 0.5).put(knock("wood", 260, 0.2), 0, 0.5).put(knock("wood", 190, 0.25), 0.62, 0.7, 0.1)
+    for at in np.linspace(0.03, 0.58, 14):  # Paper crackling as it turns.
+        m.put(burst(0.05, 1500, 7000, 70), at + rg.uniform(0, 0.03), rg.uniform(0.2, 0.6))
+    return m.done(0.4)
+
+@sound("score_block", 0.35, 3)
+def _(i): return Mix(0.25).put(filt(noise(0.09), [2200, 7000], "band") * np.sin(np.pi * tt(0.09) / 0.09), 0, 0.5).put(knock("wood", near(560), 0.14, 0.5), 0.06, 0.8).done()
+
 @sound("place_start", 0.55)
 def _(i): return Mix(1.3).put(horn(pitch(57), 0.18), 0, 0.7, 0.4).put(horn(pitch(62), 0.45), 0.2, 0.8, 0.4).done(1.0)
 

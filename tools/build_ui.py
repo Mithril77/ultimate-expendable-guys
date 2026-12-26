@@ -12,7 +12,11 @@ STEEL = [rgb(c) for c in ["16161a", "25272c", "383b41", "4d5157", "656a70", "818
 CREAM = [rgb(c) for c in ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "dfd1b7"]]
 
 
-def save(name, tones, ramp, extra=()):
+def write(name, image):
+    Image.fromarray(image.repeat(SCALE, 0).repeat(SCALE, 1)).save(OUT / f"{name}.png")
+
+
+def save_pixels(tones, ramp, extra=()):
     """`tones` index the ramp; -1 is see-through. `extra` holds (x, y, colour)."""
     height, width = tones.shape
     image = np.zeros((height, width, 4), np.uint8)
@@ -21,7 +25,11 @@ def save(name, tones, ramp, extra=()):
             image[y, x] = (*ramp[tones[y, x]], 255)
     for x, y, color in extra:
         image[y, x] = (*color, 255)
-    Image.fromarray(image.repeat(SCALE, 0).repeat(SCALE, 1)).save(OUT / f"{name}.png")
+    return image
+
+
+def save(name, tones, ramp, extra=()):
+    write(name, save_pixels(tones, ramp, extra))
 
 
 def plank(name, width, base, pressed=False):
@@ -95,6 +103,61 @@ def logo(lines, size=33, step=30):
     save("logo", tones, CREAM)
 
 
+def scroll():
+    """Worn paper with torn sides, and the rod it rolls up on."""
+    rng = np.random.default_rng(7)
+    height, width = 192, 340
+    y, x = np.mgrid[:height, :width]
+    stains = sum(np.sin(x / a + p) * np.sin(y / b + q) for a, b, p, q in ((37, 23, 1, 2), (17, 29, 4, 0), (61, 41, 2, 5)))
+    tones = np.where(stains > 1.5, 6, 7)
+    left, right = (np.repeat(rng.integers(0, 3, height // 3), 3) for _ in range(2))
+    from_edge = np.minimum(x - left[:, None], width - 1 - right[:, None] - x)
+    tones[from_edge < 7] = 6
+    tones[(from_edge < 4) | ((from_edge < 7) & ((x + y) % 4 == 0))] = 5
+    tones[from_edge == 0] = 2
+    tones[from_edge < 0] = -1
+    for _ in range(90):  # Fibres.
+        fy, fx = rng.integers(0, height), rng.integers(12, width - 20)
+        tones[fy, fx:fx + rng.integers(2, 7)] = 6
+    save("scroll_paper", tones, CREAM)
+
+    n = 368
+    rod = np.full((15, n), -1)
+    rod[:, 10:-10] = np.array([0, 5, 6, 7, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 0])[:, None]
+    rod[4, 14:-14:9] = rod[8, 18:-18:13] = 4
+    rod[:, [10, -11]] = 0
+    paper = save_pixels(rod, CREAM)
+    knob = np.full((15, 10), -1)
+    knob[3:12, 6:] = np.array([0, 5, 6, 5, 4, 4, 3, 2, 0])[:, None]
+    knob[2:13, 1:6] = np.array([0, 5, 6, 6, 5, 4, 4, 3, 3, 2, 0])[:, None]
+    knob[3:12, [0, 5]] = 0
+    knob[2, 1] = knob[12, 1] = -1
+    wood = save_pixels(np.hstack([knob, np.full((15, n - 20), -1), knob[:, ::-1]]), WOOD)
+    write("scroll_rod", np.where(wood[..., 3:] > 0, wood, paper))
+
+
+def score_block(name, color, symbol):
+    """A point on the scoreboard, as if inked and coloured in by hand. Two versions, side by side."""
+    ink = (42, 29, 23)
+    rng = np.random.default_rng(len(name))
+    image = np.zeros((12, 16, 4), np.uint8)
+    for version in range(2):
+        for y, x in np.ndindex(12, 8):
+            edge = x in (0, 7) or y in (0, 11)
+            if edge and (x in (0, 7)) and (y in (0, 11)):
+                continue  # Rounded corners.
+            stroke = (x + y + version) % 4 == 0  # Slanted pencil strokes.
+            shade = 0.82 if stroke else 1.12 if y < 4 else 1.0
+            image[y, x + 8 * version] = (*ink, 255) if edge else (*(min(255, int(c * shade)) for c in color), 255)
+        for y, row in enumerate(symbol):
+            for x, dot in enumerate(row):
+                if dot == "#":
+                    image[y + 3 + version % 2, x + 1 + 8 * version] = (*(int(c * 0.55) for c in color), 255)
+        gap = rng.integers(2, 9)  # The pen skipped here.
+        image[gap, 7 * version + 8 * version, :3] = (102, 88, 66)
+    write("score_" + name, image)
+
+
 for size, suffix in ((48, ""), (16, "_small")):
     plank("button" + suffix, size, 4)
     plank("button_hover" + suffix, size, 5)
@@ -103,3 +166,9 @@ plank("button_disabled", 48, 2)
 field()
 panel()
 logo(["Ultimate", "Expendable", "Guys"])
+scroll()
+score_block("finish", rgb("6fa552"), [".##...", ".####.", ".####.", ".##...", ".#....", ".#...."])
+score_block("first", rgb("e3ad35"), ["..##..", ".###..", "..##..", "..##..", "..##..", ".####."])
+score_block("post_mortem", rgb("9a86b8"), [".####.", "######", "#.##.#", "######", ".####.", ".#..#."])
+score_block("kill", rgb("c04c3a"), ["#....#", "##..##", "..##..", "..##..", "##..##", "#....#"])
+score_block("win", rgb("5b8fb5"), ["......", "#.##.#", "######", "######", "######", "......"])

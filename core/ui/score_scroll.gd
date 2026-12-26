@@ -1,0 +1,210 @@
+class_name ScoreScroll
+extends Control
+## The scoreboard: a scroll that unrolls after each round. Every player has a bar of drawn
+## blocks, one per point, and this round's are drawn in one kind at a time. Only for show.
+
+## In the order they are drawn in. Kinds with `rare` are only in the legend once somebody has some.
+const KINDS: Dictionary[StringName, Dictionary] = {
+	&"finish": {label = "Finished", art = preload("res://core/ui/theme/score_finish.png")},
+	&"post_mortem": {label = "Post-mortem", art = preload("res://core/ui/theme/score_post_mortem.png")},
+	&"first": {label = "First", art = preload("res://core/ui/theme/score_first.png")},
+	&"kill": {label = "Kill", art = preload("res://core/ui/theme/score_kill.png")},
+	&"win": {label = "Last standing", art = preload("res://core/ui/theme/score_win.png"), rare = true},
+}
+const PAPER := preload("res://core/ui/theme/scroll_paper.png")
+const ROD := preload("res://core/ui/theme/scroll_rod.png")
+const TITLE_FONT := preload("res://core/ui/theme/fonts/pirata_one.ttf")
+const TEXT_FONT := preload("res://core/ui/theme/fonts/jersey_15.ttf")
+const INK := Color("2a1d17")
+const FAINT_INK := Color(0.165, 0.114, 0.09, 0.22)
+const RED_INK := Color("9c2f24")
+
+const PIXEL := 3.0 ## Screen pixels per painted pixel, as in tools/build_ui.py.
+const BLOCK := Vector2(24, 36)
+const OPEN_SECONDS := 0.7
+const CLOSE_SECONDS := 0.3
+const BLOCK_GAP := 0.13 ## Seconds between one block and the next.
+const DRAW_SECONDS := 0.16 ## How long one block takes to draw.
+const KIND_GAP := 0.3
+const NAMES_X := 48.0
+const BARS_X := 222.0
+const BARS_WIDTH := 672.0
+const ROWS_Y := 154.0
+const FOOTER := 84.0
+const SPARE_COLUMNS := 3 ## Room past the winning line.
+
+var _open := 0.0
+var _time := 0.0
+var _wanted := false
+var _title := ""
+var _subtitle := ""
+var _win_score := 1
+var _columns := 1
+var _legend: Array[StringName] = []
+## [{name, blocks: [{kind, at}]}], where `at` is when the block starts being drawn.
+var _rows: Array[Dictionary] = []
+var _unheard: Array[float] = []
+
+@onready var _paper: Control = $Paper
+@onready var _rods: Control = $Rods
+
+
+func _ready() -> void:
+	_paper.draw.connect(_draw_paper)
+	_rods.draw.connect(_draw_rods)
+	hide()
+
+
+## Call every frame. Opens while the match shows scores, and rolls up again after.
+func follow(state: MatchState, online: bool) -> void:
+	var wanted := online and state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	if wanted and not _wanted:
+		_read(state)
+		_open = 0.0
+		_time = 0.0
+		show()
+		Sfx.play_flat(&"scroll_open")
+	_wanted = wanted
+	if wanted:
+		_write_title(state)
+	elif not online:
+		hide()
+
+
+func _read(state: MatchState) -> void:
+	_win_score = state.rules.win_score
+	_columns = _win_score + SPARE_COLUMNS
+	_rows.clear()
+	_unheard.clear()
+	_legend.assign(KINDS.keys().filter(func(kind: StringName) -> bool: return not KINDS[kind].has("rare")))
+	for player: Dictionary in state.players.values():
+		var blocks: Array[Dictionary] = []
+		for entry: Array in player.earned:
+			if entry[0] != state.round_number:
+				_add_blocks(blocks, entry, -1.0)
+		_rows.append({name = player.name, blocks = blocks})
+	var start := OPEN_SECONDS + KIND_GAP
+	for kind in KINDS:
+		var most := 0
+		var row := 0
+		for player: Dictionary in state.players.values():
+			for entry: Array in player.earned:
+				if entry[0] == state.round_number and entry[1] == kind:
+					_add_blocks(_rows[row].blocks, entry, start)
+					most = maxi(most, entry[2])
+			row += 1
+		for i in most:
+			_unheard.append(start + i * BLOCK_GAP)
+		if most > 0:
+			start += most * BLOCK_GAP + KIND_GAP
+	for row in _rows:
+		_columns = maxi(_columns, row.blocks.size())
+
+
+func _add_blocks(blocks: Array[Dictionary], entry: Array, start: float) -> void:
+	for i: int in entry[2]:
+		blocks.append({kind = entry[1], at = start + i * BLOCK_GAP})
+	if entry[1] not in _legend:
+		_legend.append(entry[1])
+
+
+func _write_title(state: MatchState) -> void:
+	_title = "Round %d" % state.round_number
+	_subtitle = "First to %d wins" % _win_score
+	if state.phase == MatchState.Phase.MATCH_OVER:
+		var best := 0
+		for player: Dictionary in state.players.values():
+			best = maxi(best, player.score)
+		var winners := state.players.values().filter(func(p: Dictionary) -> bool: return p.score == best)
+		_title = "%s wins!" % winners[0].name if winners.size() == 1 else "It's a draw!"
+		_subtitle = "Final score"
+	elif state.objective is ReachFinishObjective and state.objective.is_too_easy(state):
+		_subtitle = "Too easy! Everyone made it, so no points for finishing."
+	elif state.round_number >= state.rules.rounds:
+		_subtitle = "That was the last round!"
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_time += delta
+	_open = move_toward(_open, 1.0 if _wanted else 0.0, delta / (OPEN_SECONDS if _wanted else CLOSE_SECONDS))
+	if _open == 0.0 and not _wanted:
+		hide()
+	while not _unheard.is_empty() and _time >= _unheard[0]:
+		_unheard.pop_front()
+		if _wanted:
+			Sfx.play_flat(&"score_block")
+	var full := ROWS_Y + _rows.size() * _row_height() + FOOTER
+	var rod := ROD.get_size()
+	# Leaves room for the buttons below when the match is over.
+	var top := maxf(18.0, (size.y - 84.0 - full - rod.y) / 2.0)
+	_paper.position = Vector2((size.x - PAPER.get_width()) / 2.0, top + rod.y / 2.0).snappedf(PIXEL)
+	_paper.size = Vector2(PAPER.get_width(), snappedf(full * ease(_open, 0.4), PIXEL))
+	_paper.queue_redraw()
+	_rods.queue_redraw()
+
+
+func _row_height() -> float:
+	return clampf(336.0 / maxi(_rows.size(), 1), 42.0, 57.0)
+
+
+func _draw_rods() -> void:
+	var at := _paper.position + Vector2((_paper.size.x - ROD.get_width()) / 2.0, -ROD.get_height() / 2.0).snappedf(PIXEL)
+	_rods.draw_texture(ROD, at)
+	_rods.draw_texture(ROD, at + Vector2(0, _paper.size.y))
+
+
+func _draw_paper() -> void:
+	var width := _paper.size.x
+	_paper.draw_texture(PAPER, Vector2.ZERO)
+	_paper.draw_string(TITLE_FONT, Vector2(0, 72), _title, HORIZONTAL_ALIGNMENT_CENTER, width, 54, INK)
+	_paper.draw_string(TEXT_FONT, Vector2(0, 102), _subtitle, HORIZONTAL_ALIGNMENT_CENTER, width, 27, INK)
+	var row_height := _row_height()
+	var bottom := ROWS_Y + _rows.size() * row_height
+	var cell := minf(BLOCK.x, BARS_WIDTH / _columns)
+	for mark in range(0, _win_score, 5):
+		var x := BARS_X + mark * cell
+		_paper.draw_rect(Rect2(x - PIXEL, ROWS_Y, PIXEL, bottom - ROWS_Y), INK if mark == 0 else FAINT_INK)
+		if mark > 0 and _win_score - mark > 1:
+			_paper.draw_string(TEXT_FONT, Vector2(x - 30, ROWS_Y - 6), str(mark), HORIZONTAL_ALIGNMENT_CENTER, 60, 21, Color(INK, 0.5))
+	for i in _rows.size():
+		_draw_row(_rows[i], ROWS_Y + i * row_height, row_height, cell)
+	# The winning line goes on top, dashed.
+	var goal := BARS_X + _win_score * cell
+	for y in range(int(ROWS_Y), int(bottom), 15):
+		_paper.draw_rect(Rect2(goal - PIXEL, y, PIXEL * 2, minf(9.0, bottom - y)), RED_INK)
+	_paper.draw_string(TEXT_FONT, Vector2(goal - 40, ROWS_Y - 6), str(_win_score), HORIZONTAL_ALIGNMENT_CENTER, 80, 33, RED_INK)
+	_draw_legend(bottom + 15.0)
+
+
+func _draw_row(row: Dictionary, y: float, height: float, cell: float) -> void:
+	var baseline := y + height / 2.0 + 9.0
+	var block_y := snappedf(y + (height - BLOCK.y) / 2.0, PIXEL)
+	_paper.draw_string(TEXT_FONT, Vector2(NAMES_X, baseline), row.name, HORIZONTAL_ALIGNMENT_RIGHT, BARS_X - NAMES_X - 15.0, 27, INK)
+	var total := 0
+	for i: int in row.blocks.size():
+		var block: Dictionary = row.blocks[i]
+		var done := clampf((_time - block.at) / DRAW_SECONDS, 0.0, 1.0)
+		if done > 0.0:
+			total += 1
+			_draw_block(block.kind, i, Vector2(BARS_X + i * cell, block_y), cell, done)
+	_paper.draw_string(TEXT_FONT, Vector2(BARS_X + BARS_WIDTH + 6.0, baseline + 3.0), str(total), HORIZONTAL_ALIGNMENT_CENTER, 72, 39, INK)
+
+
+## Drawn from the bottom up. Each picture holds two versions side by side, so that bars don't look stamped.
+func _draw_block(kind: StringName, index: int, at: Vector2, width: float, done := 1.0) -> void:
+	var shown := snappedf(BLOCK.y * done, PIXEL)
+	var part := Rect2(BLOCK.x * (index % 2), BLOCK.y - shown, BLOCK.x, shown)
+	_paper.draw_texture_rect_region(KINDS[kind].art, Rect2(at.x, at.y + BLOCK.y - shown, width, shown), part)
+
+
+func _draw_legend(y: float) -> void:
+	var widths := _legend.map(func(kind: StringName) -> float:
+		return BLOCK.x + 9.0 + TEXT_FONT.get_string_size(KINDS[kind].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+	var gap := 36.0
+	var x: float = (_paper.size.x - widths.reduce(func(sum: float, w: float) -> float: return sum + w) - gap * (widths.size() - 1)) / 2.0
+	for i in _legend.size():
+		_draw_block(_legend[i], 0, Vector2(x, y).snappedf(PIXEL), BLOCK.x)
+		_paper.draw_string(TEXT_FONT, Vector2(x + BLOCK.x + 9.0, y + 26.0), KINDS[_legend[i]].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+		x += widths[i] + gap

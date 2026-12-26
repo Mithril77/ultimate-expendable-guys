@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
 [ext_resource type="Script" path="res://core/ui/prop_health.gd" id="prop_health"]
+[ext_resource type="Script" path="res://core/ui/score_scroll.gd" id="score_scroll"]
 [ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
@@ -345,17 +346,18 @@ texture_filter = 1
 theme = ExtResource("theme")
 stage = NodePath("../Stage")
 
-[node name="Board" type="CenterContainer" parent="."]
+[node name="ScoreScroll" type="Control" parent="."]
 visible = false
+texture_filter = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
+script = ExtResource("score_scroll")
 
-[node name="Panel" type="PanelContainer" parent="Board"]
-custom_minimum_size = Vector2(360, 0)
+[node name="Paper" type="Control" parent="ScoreScroll"]
+clip_contents = true
 mouse_filter = 2
 
-[node name="Text" type="Label" parent="Board/Panel"]
-theme_override_font_sizes/font_size = 28
-horizontal_alignment = 1
+[node name="Rods" type="Control" parent="ScoreScroll"]
+mouse_filter = 2
