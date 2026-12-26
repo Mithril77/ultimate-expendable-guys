@@ -412,7 +412,32 @@ def thrall(result, p, n, soft, cloth):
     return np.where(tied[:, None], garment_pick(THRALL, np.where(down == 2, 1, np.where(down < 2, 4, 3))), result)
 
 
+def one_piece(result, p, n, soft, cloth):
+    """A swimsuit cut: a scooped neck on thin straps, gathered at the waist, and cut high on the hips."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    on = lambda distance: np.abs(distance) < pixel * .55
+    neck = np.where(ahead, 1.296 + .046 * (side / .066) ** 2.4, 1.240 + .040 * (side / .080) ** 2)
+    out = np.where(forward > .005, np.interp(z, (1.285, 1.345), (.116, .080)), .110)
+    out = np.where(z < 1.250, np.interp(z, (.900, .966, 1.050, 1.160, 1.250), (.185, .168, .130, .122, .114)), out)
+    leg = np.where(ahead, .862 + np.maximum(side - .020, 0) * .98, .854 + np.maximum(side - .018, 0) * .45 + np.maximum(side - .090, 0) * 1.15)
+    worn = (z > leg) & (z < neck) & (z < np.where(ahead, 1.346, 1.290)) & (side < out)
+    worn &= (side < .09) | (z < 1.0) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    straps = (np.abs(side - .070) < .0075) & (z > np.where(ahead, 1.325, 1.262)) & (z < 1.43)
+    weave = 2.6 + .8 * soft[:, 2]
+    # Gathered at the sides: folds that run in and sag towards the middle.
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    for level, near in ((1.092, .95), (1.070, .55), (1.048, .80), (1.026, .30), (1.004, .60)):
+        at = level - .012 * np.cos(way)
+        weave -= on(z - at) & (way > near) & (way < 2.5)
+        weave += on(z - at - pixel) & (way > near + .15) & (way < 2.2)
+    weave -= ahead & on(z - .980 + .012 * np.cos(way))
+    weave -= (z < leg + pixel * 1.1) | (z > neck - pixel * 1.1) | (side > out - pixel) & (z > 1.290)
+    return np.where((worn | straps)[:, None], garment_pick(SUIT, np.where(worn, weave, 2)), result)
+
+
 GARMENT = underwear
+SUIT = ["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"]
 THRALL = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]
 
 
