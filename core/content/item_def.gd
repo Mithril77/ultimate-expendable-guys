@@ -57,5 +57,9 @@ func lay_out(at: Vector3, yaw: float) -> Node3D:
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
 	var lying := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI / 2.0)
-	model.transform = Transform3D(lying, at + Vector3.UP * box.size.x / 2.0 - lying * box.get_center())
+	var height := box.size.x
+	if not is_aimed and box.size.z < box.size.x: # A blade lies on its flat side, not its edge.
+		lying *= Basis(Vector3.UP, PI / 2.0)
+		height = box.size.z
+	model.transform = Transform3D(lying, at + Vector3.UP * height / 2.0 - lying * box.get_center())
 	return model
