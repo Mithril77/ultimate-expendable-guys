@@ -52,7 +52,7 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 
 Folders are discovered automatically and `tests/test_content.gd` checks them. Copy an existing one to start.
 
-**Prop rules:** the origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre; floors set `is_floor` and lie centred on that origin. The look of both may overhang by 0.15 m to hide joins. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
+**Prop rules:** the origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre; floors set `is_floor` and lie centred on that origin; ramps and anything else that needs a tile to itself set `fills_tile`. The look of all three may overhang by 0.15 m to hide joins. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
 
 ## Rules that prevent multiplayer bugs
 

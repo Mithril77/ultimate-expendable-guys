@@ -13,7 +13,7 @@ func test_props_fit_their_footprint() -> void:
 		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
 		var root := def.scene.instantiate()
 		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.05)
-		if def.is_wall:
+		if def.is_wall or def.fills_tile:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3.ONE * Grid.TILE).grow(0.15)
 		if def.is_floor:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3(1, 0, 1) * Grid.TILE).grow(0.15)
