@@ -40,6 +40,7 @@ var follow: Player
 ## Things that come off if the player dies.
 var loose: Array[Node3D] = []
 
+var _hair: Node3D
 var _simulator: PhysicalBoneSimulator3D
 var _was_carried := false
 
@@ -88,6 +89,7 @@ func let_go(push: Vector3) -> void:
 	for node in loose:
 		node.queue_free()
 	loose.clear()
+	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
 	for part: PhysicalBone3D in _simulator.get_children():
 		part.linear_velocity += push * 0.5
 
@@ -109,10 +111,17 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	var skeleton: Skeleton3D = model.find_child("Skeleton3D")
 	global_transform = source.global_transform * (global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
 
+	var hat: Node3D
+	var fit := CosmeticDef.HairFit.LOOSE
 	for cosmetic: CosmeticDef in worn:
 		var holder := cosmetic.attach(skeleton)
 		if cosmetic.slot == &"hat":
 			loose.append(holder)
+			hat = holder
+			fit = cosmetic.hair_fit
+		elif cosmetic.slot == &"hair":
+			_hair = holder
+	CosmeticDef.fit_together(_hair, hat, fit)
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()
