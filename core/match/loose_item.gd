@@ -46,7 +46,7 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 			if loose.linear_velocity.length() > HEARD_SPEED:
 				loose.landed.emit())
 		loose.linear_velocity = item.push
-		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(4.0) + (loose.basis.x * 3.0 if def.is_hat else Vector3.ZERO)
+		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(10.0 if def.is_hat else 4.0) + (loose.basis.x * 3.0 if def.is_hat else Vector3.ZERO)
 	return loose
 
 

@@ -185,10 +185,10 @@ func set_ghost(ghost: bool) -> void:
 
 ## Leaves a limp copy of the body here, in its current pose. The caller frees it.
 ## The knocked out keep hold of what they carry; the dead have dropped it.
-func drop_ragdoll(push: Vector3, carrying := false) -> Ragdoll:
+func drop_ragdoll(carrying := false) -> Ragdoll:
 	var ragdoll := Ragdoll.new()
 	_player.add_child(ragdoll)
-	ragdoll.start(_skeleton, _twist, _worn.values(), _player.velocity, push)
+	ragdoll.start(_skeleton, _twist, _worn.values(), _player)
 	var head: MeshInstance3D = ragdoll.find_child("Body", true, false)
 	head.set_surface_override_material(0, _head().get_surface_override_material(0).duplicate())
 	ragdoll.mark(not carrying)
