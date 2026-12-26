@@ -3,6 +3,11 @@
 uniform sampler2D albedo : source_color, filter_nearest_mipmap;
 // Where to paint the irises (red) and their shaded top (green). UV2.x is 1 on the eyebrows. Clothes have neither.
 uniform sampler2D face : filter_nearest_mipmap, hint_default_black;
+// The eyes when closed or dead: red is painted over with skin, green is the lashes of closed eyes, blue the Xs.
+uniform sampler2D marks : filter_nearest_mipmap, hint_default_black;
+uniform int eyes = 0; // 0 open, 1 closed, 2 dead.
+uniform vec3 lid : source_color = vec3(0.749, 0.537, 0.424);
+uniform vec3 lash : source_color = vec3(0.2, 0.125, 0.114);
 uniform vec3 brow : source_color;
 uniform vec3 iris : source_color;
 uniform vec3 iris_shade : source_color;
@@ -12,6 +17,11 @@ const float BENT = 0.2; // Radians per metre.
 void fragment() {
 	vec2 part = texture(face, UV).rg;
 	ALBEDO = texture(albedo, UV).rgb * (1.0 - part.r - part.g) + part.r * iris + part.g * iris_shade;
+	if (eyes > 0) {
+		vec3 mark = texture(marks, UV).rgb;
+		ALBEDO = mix(ALBEDO, lid, mark.r);
+		ALBEDO = eyes == 1 ? mix(ALBEDO, lash, mark.g) : ALBEDO * (1.0 - mark.b);
+	}
 	ALBEDO = mix(ALBEDO, brow, UV2.x);
 	ROUGHNESS = 1.0;
 	if (length(fwidth(NORMAL)) > BENT * length(fwidth(VERTEX))) {

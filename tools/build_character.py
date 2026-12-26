@@ -11,7 +11,7 @@ import bmesh  # Only exists once bpy is loaded.
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from paint_character import FACE_COLORS, unwrap
+from paint_character import FACE_COLORS, eye_marks, unwrap
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "core/player/model/character.glb"
@@ -463,6 +463,7 @@ def build():
     # Which pixels the game recolours: irises in red, their shaded top in green.
     parts = [(sheet == [int(FACE_COLORS[key][i:i + 2], 16) for i in (0, 2, 4)]).all(2) for key in "ik"]
     Image.fromarray(np.dstack(parts + [parts[0] & False])[::-1].astype(np.uint8) * 255).save(OUT.parent / "character_face.png")
+    Image.fromarray(eye_marks((parts[0] | parts[1])[::-1])).save(OUT.parent / "character_marks.png")
     layer = mesh.uv_layers.new()
     for polygon in mesh.polygons:
         for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):
