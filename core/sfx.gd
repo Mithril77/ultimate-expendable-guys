@@ -38,14 +38,14 @@ func hush() -> void:
 			player.stop()
 
 
-## Plays a sound somewhere in the world.
-func play(sound: StringName, at: Vector3, volume_db := 0.0) -> void:
+## Plays a sound somewhere in the world. Bigger things are at full volume, and heard, from further away.
+func play(sound: StringName, at: Vector3, volume_db := 0.0, full_volume_range := FULL_VOLUME_RANGE) -> void:
 	if not _may_play(sound):
 		return
 	var player := AudioStreamPlayer3D.new()
 	player.position = at
-	player.unit_size = FULL_VOLUME_RANGE
-	player.max_distance = HEARING_RANGE
+	player.unit_size = full_volume_range
+	player.max_distance = HEARING_RANGE * full_volume_range / FULL_VOLUME_RANGE
 	player.pitch_scale = randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
 	_start(player, sound, volume_db)
 
