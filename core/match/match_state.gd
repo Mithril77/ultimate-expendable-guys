@@ -11,8 +11,8 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, prop, placed, item, push}
-## prop: what they picked this round. item: their one inventory slot, empty = unarmed.
+## peer id -> {name, score, health, alive, prop, placed, push}
+## prop: what they picked this round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
@@ -32,7 +32,7 @@ func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, prop = &"", placed = true,
-		item = &"", push = Vector3.ZERO,
+		push = Vector3.ZERO,
 	}
 
 
@@ -101,14 +101,6 @@ func pick_prop(player_id: int, index: int) -> bool:
 		return false
 	offers[index].taken_by = player_id
 	players[player_id].prop = offers[index].id
-	return true
-
-
-## Puts a weapon or item in the player's slot. Returns false if it is full.
-func give_item(player_id: int, item: StringName) -> bool:
-	if not players.has(player_id) or players[player_id].item != &"":
-		return false
-	players[player_id].item = item
 	return true
 
 
@@ -206,7 +198,6 @@ func _begin_fight() -> void:
 	for player: Dictionary in players.values():
 		player.health = rules.max_health
 		player.alive = true
-		player.item = &""
 	_set_phase(Phase.FIGHT, rules.fight_seconds)
 
 

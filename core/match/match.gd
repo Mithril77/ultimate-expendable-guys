@@ -7,24 +7,23 @@ extends Node3D
 signal changed
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
-const PROJECTILE_SCRIPT := preload("res://core/match/projectile.gd")
+## Used until the host picks one, and by --host.
+const DEFAULT_MODE := &"solo_debug"
 
 var state: MatchState
 var mode_id := &""
 var map: MapRoot
 
-var _last_shot: Dictionary[int, int] = {}
 var _dirty := false
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
 @onready var player_holder: Node3D = $Players
-@onready var shot_holder: Node3D = $Shots
 
 
 func _ready() -> void:
 	add_to_group(&"match")
-	set_mode(&"default")
+	set_mode(DEFAULT_MODE)
 	# Placeholder choice: the first map found.
 	map = Registry.maps.values()[0].scene.instantiate()
 	map_holder.add_child(map)
@@ -44,9 +43,6 @@ func _physics_process(delta: float) -> void:
 		_dirty = true
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
 			_respawn_everyone(Player.Form.ALIVE)
-			if Session.options.has("arm"):
-				for id: int in state.players:
-					state.give_item(id, StringName(Session.options.arm))
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			_respawn_everyone(Player.Form.GHOST)
 		elif before != state.phase and state.phase in [MatchState.Phase.PICK, MatchState.Phase.LOBBY]:
@@ -123,25 +119,10 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 
 # --- Server-only game actions ----------------------------------------------
 
-## The one way to hurt a player. Hazards and weapons both call this.
+## The one way to hurt a player. Hazards call this.
 func damage(player_id: int, amount: int, push := Vector3.ZERO) -> void:
 	if multiplayer.is_server() and state.damage(player_id, amount, push):
 		_dirty = true
-
-
-## Called by Player on the server for each tick the trigger is held. Uses whatever
-## is in the shooter's slot; unarmed does nothing.
-func try_fire(shooter_id: int, origin: Vector3, direction: Vector3, tick: int) -> void:
-	if state.phase != MatchState.Phase.FIGHT or not state.players[shooter_id].alive:
-		return
-	var weapon: WeaponDef = Registry.weapons.get(state.players[shooter_id].item)
-	if weapon == null:
-		return
-	var wait := int(ceil(weapon.cooldown * NetworkTime.tickrate))
-	if tick - _last_shot.get(shooter_id, -wait) < wait:
-		return
-	_last_shot[shooter_id] = tick
-	_spawn_shot.rpc(weapon.id, origin, direction, shooter_id)
 
 
 func _respawn_everyone(form: Player.Form) -> void:
@@ -163,18 +144,7 @@ func _receive_state(mode: StringName, data: Dictionary) -> void:
 		state.from_dict(data)
 	_sync_players()
 	_sync_props()
-	if state.phase != MatchState.Phase.FIGHT:
-		for shot in shot_holder.get_children():
-			shot.queue_free()
 	changed.emit()
-
-
-@rpc("authority", "call_local", "reliable")
-func _spawn_shot(weapon_id: StringName, origin: Vector3, direction: Vector3, shooter_id: int) -> void:
-	var def: WeaponDef = Registry.weapons[weapon_id]
-	var shot: Node3D = PROJECTILE_SCRIPT.new()
-	shot_holder.add_child(shot)
-	shot.launch(self, def, origin, direction, shooter_id)
 
 
 # --- Scene sync ------------------------------------------------------------
@@ -216,8 +186,7 @@ func _on_session_started() -> void:
 
 
 func _on_session_ended(_reason: String) -> void:
-	set_mode(&"default")
-	_last_shot.clear()
+	set_mode(DEFAULT_MODE)
 	_sync_players()
 	_sync_props()
 	changed.emit()

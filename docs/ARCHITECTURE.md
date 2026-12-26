@@ -9,7 +9,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | File | Job |
 |---|---|
 | `core/session.gd` (autoload `Session`) | Connect, host, leave. The only place that knows the transport |
-| `core/content/registry.gd` (autoload `Registry`) | Finds props, weapons, maps and game modes by folder |
+| `core/content/registry.gd` (autoload `Registry`) | Finds props, maps and game modes by folder |
 | `core/match/match_state.gd` | The rules, as plain data |
 | `core/match/match.gd` | Runs the rules on the server, sends snapshots, builds the scene from them |
 | `core/match/objectives/` | When a fight ends and who scores |
@@ -21,8 +21,6 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 
 - **Match state:** a full reliable snapshot after every change. It is small, and it makes late joining work with no extra code.
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
-- **Shots:** the server announces each one and every machine flies its own copy. Only the server's copy deals damage. Your own shot therefore appears after a round trip; predicting it is a future improvement.
-
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game.
 
 ## Physics layers
@@ -39,7 +37,6 @@ Put these after a bare `--`.
 | `--name=<text>` | Player name |
 | `--bot` | Play automatically |
 | `--autostart=<n>` | Host starts once n players are in (never below the minimum) |
-| `--arm=<weapon id>` | Host gives everyone this weapon each fight |
 | `--fast` | Two very short rounds |
 | `--shots=<folder>` | Save a picture of each phase (needs a window) |
 | `--smoke` | Print the result and quit when the match ends |

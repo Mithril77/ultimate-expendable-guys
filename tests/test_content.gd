@@ -1,11 +1,10 @@
 extends TestSuite
-## Checks every prop, weapon and map folder, so new content is tested for free.
+## Checks every prop and map folder, so new content is tested for free.
 
 
 func test_there_is_content() -> void:
 	check(not Registry.props.is_empty(), "no props")
-	check(not Registry.weapons.is_empty(), "no weapons")
-	check(Registry.modes.has(&"default"), "no default mode")
+	check(Registry.modes.has(Match.DEFAULT_MODE), "no default mode")
 	check(not Registry.maps.is_empty(), "no maps")
 
 
@@ -33,8 +32,3 @@ func test_maps_have_spawns() -> void:
 		check(root is MapRoot, "%s: root must use map_root.gd" % def.id)
 		check(root.has_node("SpawnPoints") and root.get_node("SpawnPoints").get_child_count() >= 8, "%s: needs 8 spawns" % def.id)
 		root.free()
-
-
-func test_weapons_can_fire() -> void:
-	for def: WeaponDef in Registry.weapons.values():
-		check(def.projectile_scene != null, "%s: no projectile scene" % def.id)

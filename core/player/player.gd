@@ -153,7 +153,7 @@ func is_settled() -> bool:
 	return spawn_count == _spawn_target
 
 
-func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
+func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
 	if multiplayer.is_server() and spawn_count != _spawn_target and tick >= _spawn_tick:
@@ -177,10 +177,6 @@ func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:
 	else:
 		_step_body(delta, tick)
 	jump_held = input.jump
-
-	if multiplayer.is_server() and is_fresh and input.fire:
-		var origin := global_position + Vector3.UP * eye_height()
-		_match.try_fire(player_id, origin, origin.direction_to(input.aim_point), tick)
 
 
 func _step_body(delta: float, tick: int) -> void:

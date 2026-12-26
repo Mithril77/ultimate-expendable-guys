@@ -43,13 +43,6 @@ func test_picking_is_first_come_first_served() -> void:
 	check_equal(state.phase, Phase.PLACE)
 
 
-func test_one_inventory_slot() -> void:
-	var state := _to_fight(2)
-	check_equal(state.players[1].item, &"")
-	check(state.give_item(1, &"pistol"), "empty slot")
-	check(not state.give_item(1, &"pistol"), "slot is full")
-
-
 func test_slow_pickers_still_get_a_prop() -> void:
 	var state := _match_with(4)
 	_start_placing(state)

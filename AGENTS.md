@@ -46,7 +46,6 @@ To see the game, run one copy with a window and `-- --host --bot --autostart=2 -
 | To add | Create | Edit anything shared? |
 |---|---|---|
 | Prop | `content/props/<id>/def.tres` and scene | No |
-| Weapon | `content/weapons/<id>/def.tres` and shot scene | No |
 | Map | `content/maps/<id>/def.tres` and scene | No |
 | Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
 | Balance numbers | `content/modes/<id>/rules.tres` | Yes, so keep the PR tiny |
