@@ -11,9 +11,9 @@ shader = ExtResource("outline")
 
 [sub_resource type="ShaderMaterial" id="felt"]
 shader = ExtResource("surface")
-shader_parameter/dark = Color(0.2, 0.063, 0.063, 1)
+shader_parameter/dark = Color(0.255, 0.076, 0.076, 1)
 shader_parameter/middle = Color(0.29, 0.086, 0.086, 1)
-shader_parameter/light = Color(0.34, 0.1, 0.098, 1)
+shader_parameter/light = Color(0.325, 0.097, 0.096, 1)
 
 [sub_resource type="StandardMaterial3D" id="wood"]
 albedo_texture = ExtResource("rim_texture")
