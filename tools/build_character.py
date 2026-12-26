@@ -281,7 +281,44 @@ def ghost(t):
     return pose, None
 
 
-CLIPS = {"idle": (idle, 144), "run": (run, 32), "jump": (jump, 60), "fall": (fall, 36), "ghost": (ghost, 120)}
+def crouch(t):
+    breath = math.sin(t * math.tau)
+    pose = {"hips": pitch(-15), "spine": pitch(-14 + breath), "chest": pitch(-6), "head": pitch(32 - breath)}
+    for side in "rl":
+        pose |= limb_pose(side, 90, 125, 50, 22, 55 + 2 * breath, 20, 14)
+    return pose, 0.0
+
+
+def crouch_walk(t):
+    phase = t * math.tau
+    pose = {"hips": yaw(5 * math.sin(phase)) @ pitch(-16), "spine": yaw(-5 * math.sin(phase)) @ pitch(-14), "chest": pitch(-6), "head": pitch(33)}
+    for side, p in (("r", phase), ("l", phase + math.pi)):
+        thigh, knee = 76 + 24 * math.sin(p), 104 + 26 * max(0.0, math.cos(p)) - 8 * math.sin(p)
+        pose |= limb_pose(side, thigh, knee, 16 - thigh + knee, 18 - 14 * math.sin(p), 58, 20, 10)
+    return pose, 0.0
+
+
+def slide(t):
+    """Low on one hip: right leg out in front, left folded under, left arm out for balance."""
+    sway = math.sin(t * math.tau)
+    pose = {"drop": -.68, "hips": pitch(28), "spine": pitch(-14 + sway), "chest": pitch(-8), "head": pitch(-8)}
+    pose |= limb_pose("r", 57, 6, -25, 35 + 2 * sway, 45, 32)
+    pose |= limb_pose("l", 52, 140, -30, -20 + 3 * sway, 25, 58 + 3 * sway, 28)
+    return pose, None
+
+
+def mantle(t):
+    """Hands up on the ledge, knees tucked, then the arms push down."""
+    reach = min(1.0, 2 - 2 * t)
+    tuck = .5 + t if t < .5 else 1 - .8 * (t - .5)
+    pose = {"spine": pitch(-16), "chest": pitch(-10), "head": pitch(17)}
+    for side, thigh, knee in (("r", 74, 109), ("l", 43, 80)):
+        pose |= limb_pose(side, thigh * tuck, knee * tuck, -25 * tuck, 14 + 135 * reach, 14 + 34 * (1 - abs(reach * 2 - 1)), 8)
+    return pose, None
+
+
+CLIPS = {"idle": (idle, 144), "run": (run, 32), "jump": (jump, 60), "fall": (fall, 36), "ghost": (ghost, 120),
+         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 48), "slide": (slide, 60), "mantle": (mantle, 16)}
 
 
 def lowest_foot(rig):
@@ -306,7 +343,7 @@ def animate(rig):
                 rest = bone.bone.matrix_local.to_quaternion()
                 bone.rotation_mode = "QUATERNION"
                 bone.rotation_quaternion = rest.inverted() @ pose.get(bone.name, Quaternion()) @ rest
-            hips.location = (0, 0, 0)
+            hips.location = hips.bone.matrix_local.to_quaternion().inverted() @ Vector((0, 0, pose.get("drop", 0)))
             bpy.context.view_layer.update()
             if lift is not None:  # Keep the lower foot on the floor.
                 offset = Vector((0, 0, lift - lowest_foot(rig)))

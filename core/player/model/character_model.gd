@@ -18,7 +18,8 @@ func setup(player: Player, material: Material) -> void:
 	_player = player
 	_animation = $Model/AnimationPlayer
 	for clip in _animation.get_animation_list():
-		_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		if clip != "mantle":
+			_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var body: MeshInstance3D = $Model.find_child("Body")
 	body.material_override = material
 	body.get_parent().add_child(_twist)
@@ -30,22 +31,30 @@ func _process(delta: float) -> void:
 	var heading := 0.0
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
+	elif _player.stance == Player.Stance.MANTLE:
+		_animation.play(&"mantle", 0.05)
+	elif _player.stance == Player.Stance.SLIDE:
+		_animation.play(&"slide", BLEND)
+		var local := _player.global_basis.inverse() * _player.velocity
+		if local.z < 0.5:
+			heading = atan2(-local.x, -local.z)
 	elif not _near_floor():
 		_animation.play(&"jump" if _player.velocity.y > 0.0 else &"fall", BLEND)
 	else:
+		var crouched := _player.stance == Player.Stance.CROUCH
 		var local := _player.global_basis.inverse() * _player.velocity
 		local.y = 0.0
 		if local.length() < 0.5:
-			_animation.play(&"idle", BLEND)
+			_animation.play(&"crouch" if crouched else &"idle", BLEND)
 		else:
-			# One run clip covers every direction: the legs turn towards the movement,
+			# One clip covers every direction: the legs turn towards the movement,
 			# running in reverse when backing up, while the torso keeps facing the aim.
 			var backwards := local.z > 0.5
 			if backwards:
 				local = -local
 			heading = atan2(-local.x, -local.z)
-			var speed := local.length() / Player.SPEED
-			_animation.play(&"run", BLEND, -speed if backwards else speed)
+			var speed := local.length() / (Player.CROUCH_SPEED if crouched else Player.SPEED)
+			_animation.play(&"crouch_walk" if crouched else &"run", BLEND, -speed if backwards else speed)
 	rotation.y = lerpf(rotation.y, heading, 1.0 - exp(-TURN_RATE * delta))
 	_twist.angle = -rotation.y
 

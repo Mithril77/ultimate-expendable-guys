@@ -9,6 +9,7 @@ const SHOULDER := 0.7
 var first_person := false
 
 var _player: Player
+var _eye := Player.EYE_HEIGHT
 
 @onready var _arm: SpringArm3D = $Arm
 @onready var _camera: Camera3D = $Arm/Camera
@@ -48,9 +49,10 @@ func aim_point() -> Vector3:
 	return hit.position
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_camera.current = _player.form != Player.Form.NONE
-	global_position = _player.global_position + Vector3.UP * Player.EYE_HEIGHT
+	_eye = lerpf(_eye, _player.eye_height(), 1.0 - exp(-12.0 * delta))
+	global_position = _player.global_position + Vector3.UP * _eye
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
 
 
