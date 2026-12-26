@@ -16,7 +16,7 @@
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
 - A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box. Spikes cover 2 m, stand 1 m tall, and follow the same rule. Walking through them is harmless; falling onto them, even from a jump, kills at once A half-wall is half a wall high
-- Placed pieces can be destroyed. They take a lot of damage, more the rarer and tougher they are. A white health bar shows on damaged pieces when near. Whatever a broken piece was holding up breaks too: anything no longer joined, through other pieces, to the map. A piece placed in mid-air holds itself up. Broken pieces fall apart into debris that nobody can touch, which lies there until the round ends, and they are back whole the next round
+- Placed pieces can be destroyed, but it should be rare. They take a lot of damage, more the rarer and tougher they are. A white health bar shows on damaged pieces when near. Whatever a broken piece was holding up breaks too: anything no longer joined, through other pieces, to the map. A piece placed in mid-air holds itself up. Broken pieces fall apart into debris that nobody can touch, which lies there until the round ends, and they are back whole the next round
 - Weapons and items come from placed props. The only one so far is the Bat, lying on a wood crate: left click swings it, hurting everyone in an arc in front. Right click is a heavy swing, with a short delay before and after
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
@@ -56,7 +56,7 @@
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
-| Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rubble 2000, spikes 2500. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 6 m |
+| Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rubble 2000, spikes 2500. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Fighting after finishing | Players who have finished can't use items |
