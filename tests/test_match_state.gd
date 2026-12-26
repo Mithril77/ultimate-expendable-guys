@@ -424,6 +424,15 @@ func test_cloud_turrets_can_be_bridged() -> void:
 	map.free()
 
 
+func test_small_props_fit_on_the_farmhouse_furniture() -> void:
+	var state := MatchState.new()
+	var map: MapRoot = Registry.maps[&"farm"].scene.instantiate()
+	for x in 3:
+		check(state.can_place(Registry.props[&"rubble"], Vector3i(-6 + x, 1, -25), 0, map), "on the table at %d" % x)
+		check(state.can_place(Registry.props[&"rubble"], Vector3i(2 + x, 2, -28), 0, map), "on the mantelpiece at %d" % x)
+	map.free()
+
+
 func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	var state := _match_with(7)
 	_start_placing(state)
