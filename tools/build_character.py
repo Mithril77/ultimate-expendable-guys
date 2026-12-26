@@ -164,10 +164,12 @@ for name, *position in (
     ("ridge0", 0.0095, 0.0965, 1.6762),
     ("ridge1", 0.055, 0.0815, 1.6818),
     ("cheek0", 0.063, 0.0775, 1.65),
-    ("nose0", 0, 0.1155, 1.642),
-    ("nose1", 0.0085, 0.1132, 1.6412),
-    ("nose2", 0.0155, 0.0938, 1.633),
-    ("nose3", 0, 0.0975, 1.6315),
+    ("bridge0", 0, 0.1018, 1.6690),  # The nose goes in below the brow, and out again from here, level with the eyes.
+    ("bridge1", 0.009, 0.1008, 1.6685),
+    ("nose0", 0, 0.1130, 1.6335),
+    ("nose1", 0.0085, 0.1108, 1.6330),
+    ("nose2", 0.0155, 0.0938, 1.6310),
+    ("nose3", 0, 0.0975, 1.6312),
     ("chin0", 0, 0.0975, 1.5635),
     ("chin1", 0.028, 0.0895, 1.565),
     ("jaw0", 0.0655, 0.004, 1.587),
@@ -192,8 +194,11 @@ brow4 brow5 line4 line3
 brow1 brow2 ridge1 ridge0
 ridge0 ridge1 cheek0 chin1 nose2
 nose3 nose2 chin1 chin0
-brow0 brow1 nose1 nose0
-brow1 ridge0 nose2 nose1
+brow0 brow1 bridge1 bridge0
+bridge0 bridge1 nose1 nose0
+brow1 ridge0 bridge1
+ridge0 nose2 bridge1
+bridge1 nose2 nose1
 nose0 nose1 nose2 nose3
 brow2 brow3 cheek0 ridge1
 cheek0 brow3 jaw0

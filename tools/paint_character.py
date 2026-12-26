@@ -155,7 +155,7 @@ def color(p, n, soft, cloth):
 
     tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
-    blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
+    blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.641, .018),
         1.6 * front * spot(.10, .127, 1.365, .014)], 0)
     blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
