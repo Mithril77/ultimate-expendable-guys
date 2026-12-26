@@ -22,3 +22,4 @@ extends Resource
 @export var finish_points := 5
 @export var first_points := 1
 @export var kill_points := 1
+@export var knockout_seconds := 2.5

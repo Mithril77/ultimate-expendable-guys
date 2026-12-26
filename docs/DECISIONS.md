@@ -21,6 +21,7 @@
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
+- Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp until it wears off, then get up
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone
@@ -50,7 +51,8 @@
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
-| Hats | Everyone gets the hat they chose back each round. Thrown hats hurt nobody |
+| Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
+| Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |

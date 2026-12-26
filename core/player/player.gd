@@ -70,6 +70,7 @@ var mantle_tick := 0
 var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
 var knocks_taken := 0 ## How many of the server's `_knocks` have been applied.
+var out_until := 0 ## The tick a knocked out player comes round.
 
 var _match: Match
 var _spawn_target := 0
@@ -77,9 +78,11 @@ var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
-var _knocks: Array[Dictionary] = [] ## Server only: [{tick, velocity}], every one so far.
+var _knocks: Array[Dictionary] = [] ## Server only: [{tick, velocity, out}], every one so far. `out` is in ticks.
 var _seen_spawns := 0
 var _ragdoll: Ragdoll
+var _limp: Ragdoll ## While knocked out. It trails after the real position.
+var _last_push := Vector3.ZERO
 
 @onready var input: PlayerInput = $Input
 @onready var visual: CharacterModel = $Visual
@@ -123,6 +126,7 @@ func apply_data(data: Dictionary) -> void:
 	# Before a ragdoll copies what he is wearing.
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
+	_last_push = data.push
 	if alive and not data.alive:
 		stop()
 		# Health is left over when a round simply ends.
@@ -143,10 +147,14 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 	_spawn_target += 1
 
 
-## Server only. Throws the player on the next simulated tick.
-func knock_back(push: Vector3) -> void:
+func is_knocked_out() -> bool:
+	return alive and form == Form.ALIVE and NetworkTime.tick < out_until
+
+
+## Server only. Throws the player on the next simulated tick, and knocks them out for `out_seconds`.
+func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
-	_knocks.append({tick = NetworkTime.tick + 1, velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE)})
+	_knocks.append({tick = NetworkTime.tick + 1, velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE), out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn.
@@ -174,7 +182,12 @@ func can_reach(other: Player) -> bool:
 
 func _drop_ragdoll(push: Vector3) -> void:
 	_clear_ragdoll()
-	_ragdoll = visual.drop_ragdoll(push)
+	if _limp: # Already on the floor.
+		_ragdoll = _limp
+		_limp = null
+		_ragdoll.let_go(push)
+	else:
+		_ragdoll = visual.drop_ragdoll(push)
 
 
 func _clear_ragdoll() -> void:
@@ -198,18 +211,23 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		form = _spawn_form
 		stance = Stance.STAND
 		knocks_taken = _knocks.size()
+		out_until = 0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = Form.NONE
 	if form == Form.NONE:
 		velocity = Vector3.ZERO
 		return
+	var knocked := form == Form.ALIVE and _take_knocks(tick)
+	if form == Form.ALIVE and tick < out_until:
+		_step_limp(delta, knocked)
+		jump_held = input.jump
+		return
 	rotation.y = input.yaw
 	look_pitch = input.pitch
 	if form == Form.GHOST:
 		_fly(delta)
 		return
-	var knocked := _take_knocks(tick)
 	if stance == Stance.MANTLE:
 		_step_mantle(tick)
 	else:
@@ -223,10 +241,25 @@ func _take_knocks(tick: int) -> bool:
 	while multiplayer.is_server() and knocks_taken < _knocks.size() and tick >= _knocks[knocks_taken].tick:
 		var push: Vector3 = _knocks[knocks_taken].velocity
 		velocity = Vector3(velocity.x + push.x, maxf(velocity.y, push.y), velocity.z + push.z)
+		if _knocks[knocks_taken].out > 0:
+			out_until = _knocks[knocks_taken].tick + _knocks[knocks_taken].out
 		knocks_taken += 1
 		stance = Stance.STAND # Lets go of a ledge.
 		knocked = true
 	return knocked
+
+
+## Knocked out: slides to a stop and falls, whatever the player presses.
+func _step_limp(delta: float, knocked: bool) -> void:
+	stance = Stance.CROUCH # Takes up less room, and stands up afterwards if there is headroom.
+	look_pitch = 0.0
+	_fit_shape()
+	_refresh_floor()
+	var grounded := is_on_floor() and not knocked
+	var flat := Vector3(velocity.x, 0, velocity.z)
+	if grounded:
+		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * delta)
+	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta)
 
 
 func _step_body(delta: float, tick: int, knocked: bool) -> void:
@@ -273,6 +306,10 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			flat = flat.limit_length(maxf(SPEED, flat.length() - AIR_OVERSPEED_DECEL * delta))
 
 	_fit_shape()
+	_move(flat, rise)
+
+
+func _move(flat: Vector3, rise: float) -> void:
 	velocity = Vector3(flat.x, rise, flat.z)
 	# move_and_slide() assumes a physics frame; netfox ticks are a different length.
 	velocity *= NetworkTime.physics_factor
@@ -407,8 +444,17 @@ func _after_tick_loop() -> void:
 	_fit_shape()
 	var ghost := form == Form.GHOST
 	visual.set_ghost(ghost)
+	var out := is_knocked_out()
+	if out and _limp == null:
+		_limp = visual.drop_ragdoll(_last_push, true)
+		_limp.follow = self
+	elif not out and _limp:
+		if alive and form == Form.ALIVE:
+			visual.get_up(_limp)
+		_limp.queue_free()
+		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
-	visual.visible = (ghost or form == Form.ALIVE and alive) and not (is_local() and camera_rig.first_person)
+	visual.visible = (ghost or form == Form.ALIVE and alive) and not out and not (is_local() and camera_rig.first_person)
 	name_label.visible = form != Form.NONE and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count

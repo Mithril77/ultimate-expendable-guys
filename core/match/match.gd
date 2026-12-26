@@ -16,6 +16,10 @@ const HAT_THROW_SPEED := 13.0
 const HAT_THROW_LIFT := 2.0
 ## Where a worn hat's middle is, above the eyes.
 const HAT_HEIGHT := 0.28
+## Slower thrown hats don't hit anyone any more.
+const HAT_HIT_SPEED := 5.0
+const HAT_HIT_REACH := 0.5 ## Between the middles of the hat and the body.
+const NECK_DROP := 0.15 ## Below the eyes.
 
 var state: MatchState
 var mode_id := &""
@@ -24,6 +28,8 @@ var map: MapRoot
 var _dirty := false
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
+## Server only: hats in flight, uid -> [who threw it, its AttackDef].
+var _thrown: Dictionary[int, Array] = {}
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
@@ -175,7 +181,7 @@ func _server_attack(heavy: bool) -> void:
 	_busy_until[id] = NetworkTime.tick + roundi((attack.duration - LAG_SLACK) / NetworkTime.ticktime)
 	_show_attack.rpc(id, heavy)
 	await get_tree().create_timer(attack.hit_delay).timeout
-	if not Session.is_online() or not state.can_act(id) or state.attack_of(id, heavy) != attack:
+	if not Session.is_online() or not state.can_act(id) or get_player(id).is_knocked_out() or state.attack_of(id, heavy) != attack:
 		return
 	if not state.is_holding_hat(id):
 		_hit_in_arc(id, attack)
@@ -184,6 +190,7 @@ func _server_attack(heavy: bool) -> void:
 	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
 	var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
 	if state.throw_hat(id, player.throw_spot(aim), push, player.rotation.y):
+		_thrown[state.items[-1].uid] = [id, attack]
 		_dirty = true
 
 
@@ -211,7 +218,7 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 
 
 func _is_free(id: int) -> bool:
-	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and NetworkTime.tick >= _busy_until.get(id, 0)
+	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and not get_player(id).is_knocked_out() and NetworkTime.tick >= _busy_until.get(id, 0)
 
 
 func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
@@ -221,9 +228,40 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
 			continue
 		if attacker.can_reach(target):
-			var push := attacker.global_position.direction_to(target.global_position) * attack.knockback
-			if damage(id, attack.damage, push, attacker_id) and state.players[id].alive:
-				target.knock_back(push)
+			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
+
+
+## Hurts, pushes and maybe knocks out one player.
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> void:
+	var push := direction * attack.knockback
+	if damage(id, attack.damage, push, by) and state.players[id].alive:
+		var target := get_player(id)
+		var knocked_out := not target.is_knocked_out() and randf() < knockout_chance
+		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
+
+
+## Checks the stretch a thrown hat just flew, from `from`, for players in the way.
+func _hit_with_hat(uid: int, hat: LooseHat, from: Vector3) -> void:
+	var by: int = _thrown[uid][0]
+	var attack: AttackDef = _thrown[uid][1]
+	if hat.linear_velocity.length() < HAT_HIT_SPEED:
+		_thrown.erase(uid)
+		return
+	for id: int in state.living_ids():
+		var target := get_player(id)
+		if id == by or target == null:
+			continue
+		var feet := target.global_position
+		var near := Geometry3D.get_closest_points_between_segments(from, hat.position,
+			feet + Vector3.UP * 0.3, feet + Vector3.UP * (target.eye_height() + 0.2))
+		if near[0].distance_to(near[1]) > HAT_HIT_REACH:
+			continue
+		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
+		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
+		_strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance)
+		hat.linear_velocity = hat.linear_velocity * -0.25 + Vector3.UP * 2.0
+		_thrown.erase(uid)
+		return
 
 
 ## The server moves the hats that are tumbling around and tells everyone where they are.
@@ -233,6 +271,8 @@ func _track_hats() -> void:
 		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
 		if hat == null or hat.is_settled:
 			continue
+		if _thrown.has(item.uid):
+			_hit_with_hat(item.uid, hat, item.at)
 		item.at = hat.position
 		item.turn = hat.quaternion
 		moved[item.uid] = [item.at, item.turn]
@@ -247,6 +287,7 @@ func _track_hats() -> void:
 
 
 func _respawn_everyone(form: Player.Form) -> void:
+	_thrown.clear()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
 	var index := 0

@@ -22,6 +22,46 @@ const PARTS := {
 	foot = [0.2, 0.045, 1.5, 25.0],
 }
 
+const PULL := 30.0
+const SLACK := 0.3 ## How far the hips may lie from the player before being pulled along.
+const FALL_SLACK := 0.8
+
+## The knocked out player this belongs to. The body is pulled along to stay near them.
+var follow: Player
+## Things that come off if the player dies.
+var loose: Array[Node3D] = []
+
+var _simulator: PhysicalBoneSimulator3D
+
+
+func _physics_process(delta: float) -> void:
+	if follow == null:
+		return
+	var gap: Vector3 = follow.global_position + Vector3.UP * 0.2 - _simulator.get_node(^"hips").global_position
+	if absf(gap.y) < FALL_SLACK:
+		gap.y = 0.0
+	if gap.length() > SLACK:
+		for part: String in ["hips", "spine", "chest"]:
+			_simulator.get_node(part).linear_velocity += gap * PULL * delta
+
+
+## They died: stop following, and leave the hat and items to the game.
+func let_go(push: Vector3) -> void:
+	follow = null
+	for node in loose:
+		node.queue_free()
+	loose.clear()
+	for part: PhysicalBone3D in _simulator.get_children():
+		part.linear_velocity += push * 0.5
+
+
+## Bone -> where it is in the world.
+func bone_transforms() -> Dictionary[int, Transform3D]:
+	var found: Dictionary[int, Transform3D] = {}
+	for part: PhysicalBone3D in _simulator.get_children():
+		found[part.get_bone_id()] = part.global_transform * part.body_offset.affine_inverse()
+	return found
+
 
 ## Copies the pose of `source`, then lets go. `push` hits the upper body hardest, to topple it.
 func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3, push: Vector3) -> void:
@@ -33,10 +73,13 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	global_transform = source.global_transform * (global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
 
 	for cosmetic: CosmeticDef in worn:
-		cosmetic.attach(skeleton)
+		var holder := cosmetic.attach(skeleton)
+		if cosmetic.slot == &"hat":
+			loose.append(holder)
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()
+	_simulator = simulator
 	skeleton.add_child(simulator)
 	for bone in skeleton.get_bone_count():
 		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:

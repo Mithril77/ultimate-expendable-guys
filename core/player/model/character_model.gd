@@ -24,6 +24,8 @@ var _player: Player
 var _animation: AnimationPlayer
 var _twist := TorsoTwist.new()
 var _arm := ItemPose.new()
+var _get_up := GetUp.new()
+var _half_turns := HalfTurns.new() ## Only needed while getting up.
 var _held: ItemDef
 var _stowed: ItemDef
 var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
@@ -48,6 +50,8 @@ func setup(player: Player) -> void:
 	_skeleton = $Model.find_child("Skeleton3D")
 	_skeleton.add_child(_twist)
 	_skeleton.add_child(_arm)
+	_skeleton.add_child(_get_up)
+	_skeleton.add_child(_half_turns)
 
 
 ## Puts a cosmetic on, in place of whatever is in its slot.
@@ -109,21 +113,21 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	_carried.clear()
 	_arm.item = held
 	if held:
-		_attach(held, &"hand_r", ItemPose.GRIP)
+		_carried.append(_attach(_skeleton, held, &"hand_r", ItemPose.GRIP))
 	if stowed:
-		_attach(stowed, &"chest", ItemPose.ON_BACK)
+		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK))
 
 
-func _attach(item: ItemDef, bone: StringName, where: Transform3D) -> void:
+func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D) -> Node3D:
 	var holder := BoneAttachment3D.new()
-	_skeleton.add_child(holder)
+	skeleton.add_child(holder)
 	holder.bone_name = bone
 	var model: Node3D = item.scene.instantiate()
 	if item.is_hat:
 		Registry.cosmetics[item.id].paint(model)
 	model.transform = where
 	holder.add_child(model)
-	_carried.append(holder)
+	return holder
 
 
 ## Plays one attack with the item in hand, or without one.
@@ -152,17 +156,31 @@ func set_ghost(ghost: bool) -> void:
 
 
 ## Leaves a limp copy of the body here, in its current pose. The caller frees it.
-func drop_ragdoll(push: Vector3) -> Ragdoll:
+## The knocked out keep hold of what they carry; the dead have dropped it.
+func drop_ragdoll(push: Vector3, carrying := false) -> Ragdoll:
 	var ragdoll := Ragdoll.new()
 	_player.add_child(ragdoll)
 	ragdoll.start(_skeleton, _twist, _worn.values(), _player.velocity, push)
 	var head: MeshInstance3D = ragdoll.find_child("Body", true, false)
 	head.set_surface_override_material(0, _head().get_surface_override_material(0).duplicate())
+	if carrying:
+		var body: Skeleton3D = head.get_parent()
+		if _held:
+			ragdoll.loose.append(_attach(body, _held, &"hand_r", ItemPose.GRIP))
+		if _stowed:
+			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.ON_BACK))
 	return ragdoll
+
+
+## Stands up from where a ragdoll lies.
+func get_up(ragdoll: Ragdoll) -> void:
+	_get_up.start(ragdoll)
 
 
 func _process(delta: float) -> void:
 	_arm.advance(delta)
+	_get_up.advance(delta)
+	_half_turns.active = _get_up.active
 	if not is_visible_in_tree():
 		return
 	var heading := 0.0
