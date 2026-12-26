@@ -3,14 +3,18 @@ extends RefCounted
 ## What a player chose to wear: slot -> cosmetic id, or &"" for nothing. Kept as a plain
 ## dictionary so it can travel over the network.
 
-const SLOTS: Array[StringName] = [&"hat", &"hair", &"upper", &"lower"]
-const DEFAULT := {hat = &"bucket", hair = &"buzz_cut", upper = &"linen_shirt", lower = &"linen_pants"}
+const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"hair", &"eyes"]
+const DEFAULT := {hat = &"bucket", upper = &"linen_shirt", lower = &"linen_pants", hair = &"buzz_cut", eyes = &"eyes"}
+## Slots that can't be left empty, and what goes there instead.
+const FALLBACK := {hair = &"bald", eyes = &"eyes"}
 const FILE := "user://outfit.cfg"
 
 
-## Everything that fits in a slot, starting with nothing. Only the first colour of each.
+## Everything that fits in a slot, starting with nothing if that is allowed. Only the first colour of each.
 static func options(slot: StringName) -> Array[StringName]:
-	var found: Array[StringName] = [&""]
+	var found: Array[StringName] = []
+	if not FALLBACK.has(slot):
+		found.append(&"")
 	for def: CosmeticDef in Registry.cosmetics.values():
 		if def.slot == slot and def.id == def.base:
 			found.append(def.id)
@@ -32,7 +36,7 @@ static func cleaned(outfit: Dictionary) -> Dictionary:
 	for slot in SLOTS:
 		var id := StringName(str(outfit.get(slot, "")))
 		var def: CosmeticDef = Registry.cosmetics.get(id)
-		result[slot] = id if def and def.slot == slot else &""
+		result[slot] = id if def and def.slot == slot else FALLBACK.get(slot, &"")
 	return result
 
 

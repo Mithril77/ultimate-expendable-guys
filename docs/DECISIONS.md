@@ -22,7 +22,7 @@
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone
-- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the outfit screen in the main menu, and everyone sees it. Each piece comes in three drab, earthy colours; leather stays leather
+- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), hair colour, which the eyebrows match, and eye colour. Each piece comes in three drab, earthy colours; leather stays leather
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)

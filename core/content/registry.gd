@@ -23,11 +23,14 @@ func _ready() -> void:
 ## carries the id around carries the colour with it.
 func _add_colors(def: CosmeticDef) -> void:
 	def.base = def.id
-	for i in def.colors.size():
+	if not def.swatches.is_empty():
+		def.swatch = def.swatches[0]
+	for i in def.swatches.size() - 1:
 		var variant: CosmeticDef = def.duplicate()
 		variant.id = StringName("%s.%d" % [def.id, i + 1])
 		variant.base = def.id
-		variant.texture = def.colors[i]
+		variant.swatch = def.swatches[i + 1]
+		variant.texture = def.colors[i] if i < def.colors.size() else null
 		cosmetics[variant.id] = variant
 		if items.has(def.id):
 			var item: ItemDef = items[def.id].duplicate()

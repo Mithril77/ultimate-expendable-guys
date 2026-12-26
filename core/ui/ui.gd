@@ -26,8 +26,8 @@ extends CanvasLayer
 
 func _ready() -> void:
 	_name.text = Session.player_name
-	$Menu/Box/Outfit.pressed.connect(func() -> void: _choosing_outfit = true)
-	_wardrobe.closed.connect(func() -> void: _choosing_outfit = false)
+	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
+	_wardrobe.closed.connect(func() -> void: _dressing = false)
 	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
 	$Menu/Box/Join.pressed.connect(_join)
 	_start.pressed.connect(game.request_start)
@@ -64,7 +64,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_choosing_mode = false
-		_choosing_outfit = false
+		_dressing = false
 	elif event is InputEventMouseButton and event.pressed and _in_body() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -105,7 +105,7 @@ func _refresh_slots() -> void:
 
 
 var _choosing_mode := false
-var _choosing_outfit := false
+var _dressing := false
 var _was_in_body := false
 
 
@@ -119,8 +119,8 @@ func _process(_delta: float) -> void:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
-	_menu.visible = not online and not _choosing_mode and not _choosing_outfit
-	_wardrobe.visible = not online and _choosing_outfit
+	_menu.visible = not online and not _choosing_mode and not _dressing
+	_wardrobe.visible = not online and _dressing
 	_modes.visible = not online and _choosing_mode
 	_pick.visible = online and state.phase == MatchState.Phase.PICK
 	_board.visible = online and scoring

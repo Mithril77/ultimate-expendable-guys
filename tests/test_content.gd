@@ -40,7 +40,7 @@ func test_cosmetics_fit_the_body() -> void:
 	var body: Node = Ragdoll.CHARACTER.instantiate()
 	var skeleton: Skeleton3D = body.find_child("Skeleton3D")
 	for def: CosmeticDef in Registry.cosmetics.values():
-		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
+		check((def.scene != null or Outfit.FALLBACK.has(def.slot)) and def.display_name != "", "%s: missing scene or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
 		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
 		check(def.colors.is_empty() or def.swatches.size() == def.colors.size() + 1, "%s: needs a swatch per colour" % def.id)
@@ -51,6 +51,6 @@ func test_cosmetics_fit_the_body() -> void:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
 			check(not item.fits_on_back, "%s: hats don't go on the back" % item.id)
 	check_equal(Outfit.cleaned(Outfit.DEFAULT), Outfit.DEFAULT)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {hat = &"bucket.1", hair = &"", upper = &"", lower = &""})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", hair = &"", upper = &"", lower = &""})
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {hat = &"bucket.1", upper = &"", lower = &"", hair = &"bald", eyes = &"eyes"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", upper = &"", lower = &"", hair = &"bald", eyes = &"eyes"})
 	body.free()
