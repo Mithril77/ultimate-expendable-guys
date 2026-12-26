@@ -491,7 +491,7 @@ func _explode(blast: Dictionary) -> void:
 		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK)
 		if strength <= 0.0 or not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
-		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength)
+		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength, true)
 		if found.body:
 			found.body.knock((at.direction_to(found.at) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength)
 	for placed: Dictionary in state.props:
