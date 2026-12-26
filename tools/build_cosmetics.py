@@ -124,15 +124,15 @@ nape1 nape2 occiput1 occiput0
         shell += [(f[0], f[1], f[2]), (f[0], f[2], f[3])] if len(f) == 4 else [f]
     polygons = shell[:]
     # The hairline is a small step down into the skin.
-    inner = [points[name] - out[name].normalized() * .001 for name in edge]
+    inner = [points[name] - out[name].normalized() * .004 for name in edge]
     for i in range(len(edge) - 1):
         a, b = order.index(edge[i]), order.index(edge[i + 1])
-        strip = (a, b, len(order) + i + 1, len(order) + i)
-        q = [(outer + inner)[v] for v in strip]
-        normal = (q[1] - q[0]).cross(q[3] - q[0])
-        ring = [f for f in shell if a in f and b in f][0]
-        inside = sum((outer[v] for v in ring), Vector()) / len(ring)
-        polygons.append(strip if normal.dot(q[0] - inside) > 0 else tuple(reversed(strip)))
+        # Neighbouring polygons run along a shared edge in opposite directions. That makes the strip
+        # face outwards too; facing in, it would be invisible and the skin would show.
+        forwards = any((a, b) in zip(f, f[1:] + f[:1]) for f in shell)
+        i, k = (i, i + 1) if forwards else (i + 1, i)
+        a, b = (a, b) if forwards else (b, a)
+        polygons.append((b, a, len(order) + i, len(order) + k))
 
     def paint(p, n, soft, _):
         at = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)

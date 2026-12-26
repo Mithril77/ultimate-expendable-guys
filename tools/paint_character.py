@@ -75,7 +75,7 @@ def color(p, n, soft, cloth):
         return np.where(away < .125, t, 9), out[:, 1] / away, out[:, 0] / away
 
     # Light and dark each move a pixel one step along the palette, whatever overlaps.
-    light, dark = (soft[:, 2] > .55) & (z < 1.56), (soft[:, 2] < -.5) & (z < 1.56)
+    light, dark = (soft[:, 2] > .55) & (z < 1.56), (soft[:, 2] < -.5) & (z < 1.5)
     trunk = (side < .21) & (z < 1.5) & (z > .96)
     front, back = soft[:, 1] > .25, soft[:, 1] < -.25
 
