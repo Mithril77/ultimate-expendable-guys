@@ -514,7 +514,74 @@ def lace(result, p, n, soft, cloth):
     return np.where((shadow & ~trim)[:, None], np.round(result * .86).astype(int), result)
 
 
+def tactical(result, p, n, soft, cloth):
+    """A leather harness with steel rings, over a plain bra and briefs with a mesh top."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    column, row = np.floor(side * DENSITY + .5).astype(int), np.floor(z * DENSITY + .5).astype(int)
+    depth = np.floor(forward * DENSITY + .5).astype(int)
+    outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    under = lambda which, ramp, tone: np.where(which[:, None], garment_pick(ramp, tone), result)
+
+    # The bra: rounded tops that dip in the middle, a plain band behind, and strings tied round the neck.
+    cups_top = np.interp(side, (0, .012, .035, .060, .085, .116), (1.258, 1.260, 1.300, 1.330, 1.322, 1.290))
+    bra = (cloth & (z < cups_top)) | (ahead & (row >= 152) & (z < np.interp(side, (0, .030, .090, .116), (1.258, 1.240, 1.270, 1.290))) & (side < .116) & outside)
+    bra |= ~ahead & (row >= 153) & (z < np.interp(way, (1.6, 2.2), (1.262, 1.236))) & (side < .122) & outside
+    strings = ahead & (z > 1.318) & (z < 1.415) & (np.abs(side - np.interp(z, (1.325, 1.400), (.068, .040))) < .0040)
+    # The briefs: solid below, mesh above, with a band over the hips and a small bow.
+    level = np.interp(way, (.55, 1.45, 2.65), (.936, .966, .958))
+    band = (np.abs(z - level) < .0115) & (side < .172) & (z < 1.0)
+    before = ahead & (z < .932 + .12 * side) & (z > .864 + np.maximum(side - .022, 0) * 1.15) & (side < .090)
+    behind = ~ahead & (z < .966) & (z > .854 + np.maximum(side - .016, 0) * 1.20) & (side < .100)
+    mesh = before & (row > 115) & (z < .925 + .12 * side)
+    weave = 1.9 + .8 * soft[:, 2]
+    weave -= bra & (z > cups_top - pixel) & cloth
+    weave -= (before | behind) & (side > .020) & (z < np.where(ahead, .864 + np.maximum(side - .022, 0) * 1.15, .854 + np.maximum(side - .016, 0) * 1.20) + pixel)
+    bare = result
+    result = under(bra | strings | band | before | behind, FABRIC, weave)
+    net = np.where((column + row) % 2 == 0, .92, .58)[:, None]
+    result = np.where(mesh[:, None], np.round(bare * (1 - net) + garment_pick(FABRIC, weave) * net).astype(int), result)
+    result = under(ahead & (((column == 2) & np.isin(row, (119, 120))) | ((column == 1) & (row == 119)) | ((column == 1) & (row == 117))), FABRIC, np.full(len(p), 4))
+
+    # The leather. Every strap catches light along its top or middle.
+    legs = side < .20
+    ring = lambda across, up: (np.maximum(np.abs(column - across), np.abs(row - up)) == 2) & ~((np.abs(column - across) == 2) & (np.abs(row - up) == 2))
+    hole = lambda across, up: np.maximum(np.abs(column - across), np.abs(row - up)) < 2
+    CHEST, HIP = (178, 169, 158, 147), (8, 120)
+    choker = np.isin(row, (181, 182, 183)) & (forward > -.11) & (forward < .045) & (side < .07)
+    middle = ahead & (column <= 1) & (row <= 180) & (row >= 147)
+    ribs = np.interp(way, (0, 1.2, 3.1), (1.150, 1.108, 1.112))
+    chest = (np.abs(z - ribs) < .0118) & (side < .13) & outside
+    belt = (row >= 128) & (row <= 134) & (side < .150)
+    down = legs & (np.abs(column - 8) <= 1) & (row >= 98) & (row <= 128)
+    cuff = legs & (row >= 93) & (row <= 99)
+    gaps = ahead & np.any([hole(0, up) for up in CHEST], axis=0) | hole(*HIP)
+    leather = (choker | middle | chest | belt | down | cuff) & ~gaps
+    tone = 2.2 + .7 * soft[:, 2]
+    tone += choker & (row == 183) | chest & (z > ribs + .004) | (belt & (row == 134)) | (cuff & (row == 99))
+    tone += (middle & (column == 0) | down & (column == 8)) * .8
+    tone -= 1.2 * (belt & (row == 131) | cuff & (row == 96))  # Two layers, one over the other.
+    edge = (middle | down) & ~belt & ~cuff & (np.abs(column - np.where(down, 8, 0)) == 1)
+    tone -= .7 * edge
+    result = under(leather, LEATHER, tone)
+
+    # The steel: rings, rivets, a buckle in front and one on the outside of each thigh.
+    steel = ahead & np.any([ring(0, up) for up in CHEST], axis=0) | legs & ring(*HIP)
+    steel |= ahead & (column == 0) & np.isin(row, (174, 164, 153))
+    steel |= legs & (column == 8) & np.isin(row, (133, 126, 123, 117, 101, 98))
+    buckle = ahead & (np.maximum(column, np.abs(row - 131)) == 2)
+    buckle |= ahead & np.isin(column, (4, 6)) & (row >= 129) & (row <= 132)
+    out = legs & (n[:, 0] * np.sign(p[:, 0]) > .5)
+    buckle |= out & (np.maximum(np.abs(depth - 2), np.abs(row - 96)) == 2)
+    buckle |= out & np.isin(depth, (-3, -6)) & (row >= 94) & (row <= 97)
+    return under(steel | buckle, STEEL, 1.4 + soft[:, 2] + .8 * (row % 2))
+
+
 GARMENT = underwear
+FABRIC = ["08080c", "101017", "191922", "262633", "3d3d50"]
+LEATHER = ["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"]
+STEEL = ["7b8089", "b4bac3", "e6e9ee"]
 LACE = ["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"]
 SUIT = ["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"]
 THRALL = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]

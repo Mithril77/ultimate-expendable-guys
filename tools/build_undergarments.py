@@ -23,6 +23,9 @@ UNDERWEAR = [["32121a", "4d1c27", "6b2a36", "8a3f49", "b06a6c"], ["0d0c10", "171
 
 ONE_PIECE = [["8b898f", "b1afb4", "cfcdd0", "e5e3e4", "f6f4f2"], ["0b0b0e", "15151a", "202027", "2e2e37", "42424d"]]  # White, black.
 
+RED = ["4a0c13", "76141d", "a01e28", "c22f38", "de5a5c"]
+# The harness, then the cloth under it: black, olive, brown.
+TACTICAL = [(["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"], ["08080c", "101017", "191922", "262633", "3d3d50"]), (["1c1f13", "2e321f", "444a2f", "5f6643", "7f875d"], ["0f110c", "191c14", "25291e", "343a2b", "4c543f"]), (["27160c", "422614", "633b20", "865432", "a97249"], ["120d0a", "1e1611", "2c211a", "3f3027", "59463a"])]
 
 def one_piece(p, n, soft, _):
     """A ribbed tank top and briefs in one, with bound edges."""
@@ -136,5 +139,8 @@ female.GARMENT = female.one_piece
 for number, female.SUIT in enumerate(ONE_PIECE):
     save("cosmetics_female", "one_piece", number, unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.lace
-for number, female.LACE in enumerate(ONE_PIECE):
+for number, female.LACE in enumerate(ONE_PIECE + [RED]):
     save("cosmetics_female", "lace", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.tactical
+for number, (female.LEATHER, female.FABRIC) in enumerate(TACTICAL):
+    save("cosmetics_female", "tactical", number, unwrap(*layout["female"], female.paint)[0])
