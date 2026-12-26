@@ -11,6 +11,7 @@ const ROLL_AREA := Vector2(9.0, 5.5)
 const ROOMY_COUNT := 5.0
 const POP_SECONDS := 0.35
 const MASK_LAYER := 2
+const KNOCK_SPEED := 0.8 ## Slower bumps are silent.
 const LINE_WIDTH := 3.0 ## On a 720 pixel high screen.
 
 var game: Match
@@ -74,6 +75,7 @@ func _deal() -> void:
 		body.basis = Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
 		body.linear_velocity = Vector3(rng.randf_range(1, 9), -3, rng.randf_range(-3, 3))
 		body.angular_velocity = Vector3(rng.randf_range(-8, 8), rng.randf_range(-4, 4), rng.randf_range(-12, -4))
+	Sfx.play_flat(&"tray_open")
 	_picture.pivot_offset = size / 2.0
 	_picture.scale = Vector2.ONE * 0.5
 	modulate.a = 0.0
@@ -83,6 +85,7 @@ func _deal() -> void:
 func _close() -> void:
 	_open = false
 	_name.text = ""
+	Sfx.play_flat(&"tray_close")
 	_animate(Vector2.ONE * 0.5, 0.0, Tween.TRANS_QUAD, Tween.EASE_IN)
 	_tween.finished.connect(func() -> void:
 		_clear()
@@ -112,6 +115,12 @@ func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	body.gravity_scale = 2.5
 	body.continuous_cd = true
 	body.angular_damp = 1.0
+	body.contact_monitor = true
+	body.max_contacts_reported = 2
+	body.body_entered.connect(func(_other: Node) -> void:
+		var speed := body.linear_velocity.length()
+		if speed > KNOCK_SPEED:
+			Sfx.play_flat("tray_" + def.sound_material, linear_to_db(minf(speed / 8.0, 1.0))))
 	body.physics_material_override = PhysicsMaterial.new()
 	body.physics_material_override.friction = 0.35 # So that they slide down flat, not lean on the rim.
 	var mask := StandardMaterial3D.new()
@@ -145,6 +154,8 @@ func _take(index: int) -> void:
 	body.freeze = true
 	body.collision_layer = 0
 	body.collision_mask = 0
+	var mine: bool = game.state.offers[index].taken_by == multiplayer.get_unique_id()
+	Sfx.play_flat(&"tray_grab" if mine else &"tray_taken")
 	var label := _name.duplicate()
 	label.text = game.state.players.get(game.state.offers[index].taken_by, {name = ""}).name
 	label.modulate = Color.WHITE
@@ -184,6 +195,8 @@ func _gui_input(event: InputEvent) -> void:
 
 func _hover(index: int) -> void:
 	if index != _hovered:
+		if index >= 0:
+			Sfx.play_flat(&"hover")
 		for i in _masks.size():
 			_masks[i].albedo_color.b = 1.0 if i == index else 0.0
 	_hovered = index

@@ -30,6 +30,7 @@
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows and beard match, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
+- Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
 
 ## Technical defaults (changeable, but costly later)
 

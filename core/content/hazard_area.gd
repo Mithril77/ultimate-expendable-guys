@@ -32,4 +32,5 @@ func _physics_process(delta: float) -> void:
 			continue
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
-			game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0)
+			if game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0):
+				game.hear(&"spike", body.global_position)

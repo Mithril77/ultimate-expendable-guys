@@ -36,7 +36,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"rotate_prop"):
 		_rot = (_rot + 1) % 4
+		Sfx.play_flat(&"rotate")
 	elif event.is_action_pressed(&"fire"):
+		if not game.state.can_place(Registry.props[_ghost_id], _cell, _placed_rot(), game.map):
+			Sfx.play_flat(&"denied")
 		game.request_place(_cell, _placed_rot())
 
 

@@ -23,6 +23,7 @@ const PARTS := {
 }
 
 const PULL := 30.0
+const THUD_SPEED := 2.5 ## Falls that end from this speed can be heard, in m/s.
 const SLACK := 0.3 ## How far the hips may lie from the player before being pulled along.
 const FALL_SLACK := 0.8
 ## Over the left shoulder, seen by the carrier: legs in front, head behind, face down.
@@ -42,6 +43,7 @@ var loose: Array[Node3D] = []
 
 var _simulator: PhysicalBoneSimulator3D
 var _was_carried := false
+var _fall_speed := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -53,6 +55,12 @@ func _physics_process(delta: float) -> void:
 		if _was_carried and not carrier:
 			part.linear_velocity = follow.velocity # Leaves with the toss.
 	_was_carried = carrier != null
+	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
+	_fall_speed = maxf(_fall_speed, -hips.linear_velocity.y)
+	if -hips.linear_velocity.y < _fall_speed * 0.4:
+		if carrier == null and _fall_speed > THUD_SPEED:
+			Sfx.play(&"body_fall", hips.global_position)
+		_fall_speed = 0.0
 	if carrier:
 		_hang_on(carrier, delta)
 		return

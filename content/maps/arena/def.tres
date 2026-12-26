@@ -7,3 +7,4 @@
 script = ExtResource("script")
 display_name = "Testing Room"
 scene = ExtResource("scene")
+sound_material = &"metal"

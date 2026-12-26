@@ -281,8 +281,11 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 			continue
 		if attacker.can_reach(target):
 			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
-	if state.damage_prop(_prop_in_reach(attacker, attack.reach), attack.damage):
+	var uid := _prop_in_reach(attacker, attack.reach)
+	if state.damage_prop(uid, attack.damage):
 		_dirty = true
+		var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
+		hear("hit_" + sound_material_of(prop_holder.get_node(str(uid))), attacker.global_position + Vector3.UP + ahead)
 
 
 ## The placed prop a swing hits, or 0: the one being looked at, else whatever is in front of the legs.
@@ -350,6 +353,7 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	var push := direction * attack.knockback
 	if damage(id, attack.damage, push, by):
 		var target := get_player(id)
+		hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 
@@ -433,7 +437,17 @@ func _respawn_everyone(form: Player.Form) -> void:
 		index += 1
 
 
+## Plays a sound for everyone, for things only the server notices.
+func hear(sound: StringName, at: Vector3) -> void:
+	_hear.rpc(sound, at)
+
+
 # --- Messages from the server ----------------------------------------------
+
+@rpc("authority", "call_local", "unreliable")
+func _hear(sound: StringName, at: Vector3) -> void:
+	Sfx.play(sound, at)
+
 
 @rpc("authority", "call_local", "reliable")
 func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) -> void:
@@ -496,6 +510,7 @@ func _sync_props() -> void:
 		if not wanted.has(str(node.name)):
 			if broken.has(str(node.name)):
 				debris.shatter(node.get_meta(&"def"), node.transform)
+				Sfx.play("break_" + node.get_meta(&"def").sound_material, node.position)
 				_items_unsettled = multiplayer.is_server()
 			prop_holder.remove_child(node)
 			node.queue_free()
@@ -511,6 +526,9 @@ func _sync_props() -> void:
 		debris.prepare(def)
 		node.transform = def.transform_at(placed.cell, placed.rot)
 		prop_holder.add_child(node)
+		# The last one to be placed arrives together with the fight.
+		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT]:
+			Sfx.play("place_" + def.sound_material, node.position)
 
 
 func _sync_items() -> void:
@@ -530,6 +548,8 @@ func _sync_items() -> void:
 		else:
 			var node: Node3D = LooseHat.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
 			node.name = key
+			if node is LooseHat and multiplayer.is_server():
+				node.landed.connect(func() -> void: hear("hat_" + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
 			item_holder.add_child(node)
@@ -564,6 +584,15 @@ func body_in_reach(player: Player) -> int:
 			nearest = body.player_id
 			distance = gap
 	return nearest
+
+
+## What a surface the player touches sounds like: wood, stone or metal.
+func sound_material_of(collider: Node) -> StringName:
+	while collider and collider != self:
+		if collider.has_meta(&"def"):
+			return collider.get_meta(&"def").sound_material
+		collider = collider.get_parent()
+	return Registry.maps[map_id].sound_material
 
 
 func _on_session_started() -> void:

@@ -3,7 +3,10 @@ extends RigidBody3D
 ## A hat nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is the middle of the hat.
 
+signal landed ## Server only: it bumped into something, hard enough to hear.
+
 const GLIDE_RATE := 20.0
+const HEARD_SPEED := 1.5
 
 ## Server only: it has come to rest, and everyone has been told where.
 var is_settled := false
@@ -33,6 +36,11 @@ static func create(item: Dictionary, simulated: bool) -> LooseHat:
 		shape.shape = mesh.mesh.create_convex_shape()
 		shape.transform = in_model.translated(-middle)
 		hat.add_child(shape)
+		hat.contact_monitor = true
+		hat.max_contacts_reported = 1
+		hat.body_entered.connect(func(_body: Node) -> void:
+			if hat.linear_velocity.length() > HEARD_SPEED:
+				hat.landed.emit())
 		hat.linear_velocity = item.push
 		hat.angular_velocity = Vector3.UP.cross(item.push).limit_length(4.0) + hat.basis.x * 3.0
 	return hat

@@ -3,6 +3,8 @@ extends Resource
 ## One way to hit people, by hand or with an item.
 
 @export var move := &"swing" ## The animation, from ItemPose.MOVES.
+## Its sound, from content/sounds, and with "_hit" added for when it lands. The same as `move` if left empty.
+@export var sound := &""
 @export var damage := 35
 ## How far it hits, in metres between the middles of both players.
 @export var reach := 2.4
@@ -20,6 +22,10 @@ extends Resource
 @export var head_knockout_chance := 0.0
 
 const MAX_HEIGHT_GAP := 1.5
+
+
+func sound_name() -> StringName:
+	return sound if sound != &"" else move
 
 
 ## Whether an attack from `from` catches someone whose feet are at `target`.

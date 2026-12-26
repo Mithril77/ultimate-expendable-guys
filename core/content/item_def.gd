@@ -12,6 +12,8 @@ extends Resource
 ## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
 ## nobody has it, it tumbles around as a LooseHat.
 @export var is_hat := false
+## What a hat sounds like when it lands: wood or metal.
+@export var sound_material := &"wood"
 
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
