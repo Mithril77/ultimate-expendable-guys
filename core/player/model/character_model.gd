@@ -36,6 +36,7 @@ var _trailing_velocity := Vector3.ZERO
 var _skeleton: Skeleton3D
 var _worn: Dictionary[StringName, CosmeticDef] = {} ## By slot.
 var _holders: Dictionary[StringName, Node3D] = {}
+var _buzz_cut: Node3D ## Stands in for thick hair under a hat that covers everything.
 var _ghost := false
 var _air_time := 0.0
 var _landing := 0.0
@@ -69,14 +70,25 @@ func wear(cosmetic: CosmeticDef) -> void:
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
 
 
-## Thick hair has a flatter shape to wear under a hat.
+## Makes room for the hat. Only thick hair has the shape for it.
 func _fit_hair() -> void:
+	if _buzz_cut:
+		_buzz_cut.queue_free()
+		_buzz_cut = null
 	if not _holders.has(&"hair"):
 		return
+	var hat: CosmeticDef = _worn.get(&"hat")
+	var fit := hat.hair_fit if hat else CosmeticDef.HairFit.LOOSE
 	for mesh: MeshInstance3D in _holders[&"hair"].find_children("*", "MeshInstance3D", true, false):
 		var shape := mesh.find_blend_shape_by_name(&"under_hat")
-		if shape >= 0:
-			mesh.set_blend_shape_value(shape, 1.0 if _worn.has(&"hat") else 0.0)
+		if shape < 0:
+			continue
+		mesh.set_blend_shape_value(shape, 1.0 if fit == CosmeticDef.HairFit.SQUEEZED else 0.0)
+		mesh.visible = fit != CosmeticDef.HairFit.BUZZED
+		if not mesh.visible:
+			var hair: CosmeticDef = _worn[&"hair"]
+			_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "buzz_cut"))].attach(_skeleton)
+			set_ghost(_ghost)
 
 
 func _head() -> MeshInstance3D:
