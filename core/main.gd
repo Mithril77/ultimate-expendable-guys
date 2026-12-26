@@ -34,7 +34,9 @@ func _report_when_over() -> void:
 		var at := game.get_player(id).global_position
 		result.positions[id] = [at.x, at.y, at.z]
 	print("SMOKE_RESULT ", JSON.stringify(result, "", true))
-	await get_tree().create_timer(2.0).timeout
+	await get_tree().create_timer(1.0).timeout
+	Sfx.hush()
+	await get_tree().create_timer(1.0).timeout
 	get_tree().quit()
 
 

@@ -12,6 +12,7 @@ const HEARING_RANGE := 60.0
 ## Name -> its variants. "punch_hit_2" is a variant of "punch_hit".
 var _streams: Dictionary[StringName, Array] = {}
 var _last_played: Dictionary[StringName, int] = {}
+var _hushed := false
 
 
 func _ready() -> void:
@@ -28,11 +29,13 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 
 
-## Godot complains about sounds that are still playing when the game quits.
-func _exit_tree() -> void:
-	for player: Node in get_tree().root.find_children("*", "AudioStreamPlayer", true, false) + get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
-		player.stop()
-	OS.delay_msec(50) # The audio thread lets go of them on its next turn.
+## Stops everything. Godot reports sounds that are still playing when the game quits as an
+## error, so automated runs call this a moment before they do.
+func hush() -> void:
+	_hushed = true
+	for type: String in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for player in get_tree().root.find_children("*", type, true, false):
+			player.stop()
 
 
 ## Plays a sound somewhere in the world.
@@ -82,7 +85,7 @@ func _may_play(sound: StringName) -> bool:
 		push_error("There is no sound called %s" % sound)
 		return false
 	var now := Time.get_ticks_msec()
-	if get_child_count() >= MOST_AT_ONCE or now - _last_played.get(sound, -REPEAT_GAP) < REPEAT_GAP:
+	if _hushed or get_child_count() >= MOST_AT_ONCE or now - _last_played.get(sound, -REPEAT_GAP) < REPEAT_GAP:
 		return false
 	_last_played[sound] = now
 	return true
