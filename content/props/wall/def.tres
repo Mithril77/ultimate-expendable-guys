@@ -5,6 +5,6 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Wall"
+display_name = "Wood Wall"
 scene = ExtResource("scene")
 is_wall = true
