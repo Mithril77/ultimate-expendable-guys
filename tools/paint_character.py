@@ -15,9 +15,9 @@ CLOTH = ["1b100c", "2d1c15", "432a1e", "5a3a28", "744c34"]
 BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles, nose and ears.
 # The right half of the face, pixel by pixel, from the centre line out. The top row is FACE_TOP pixels up.
 FACE = """
-.....bbbb
-..bbbb...
-.........
+......bbb
+..bbbbbb.
+..bb.....
 .......dd
 ...ddddd.
 ....vppv.
@@ -29,10 +29,11 @@ FACE = """
 .........
 .........
 .........
-mmm......
+.........
+mmmn.....
 """
-FACE_TOP = 219
-FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "cfc3bd", "w": "f0e6dc", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a"}  # Eyebrow, lashes, white in shade, white, pupil, iris, mouth.
+FACE_TOP = 220
+FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "cfc3bd", "w": "f0e6dc", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white in shade, white, pupil, iris, mouth.
 SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
@@ -50,55 +51,101 @@ def color(p, n, soft, cloth):
     mark = lambda distance, width: np.exp(-(distance / width)**2)
     within = lambda x, low, high, edge=.02: fade(x, low - edge, low + edge) * (1 - fade(x, high - edge, high + edge))
     spot = lambda x, y, height, size: mark(np.linalg.norm(at - [x, y, height], axis=1), size)
-    front, back = fade(soft[:, 1], .1, .6), fade(-soft[:, 1], .1, .6)
 
-    def along(start, end):
-        """How far down a limb a pixel is, from 0 to 1, or far outside that when it's not on the limb."""
+    def shape(u, v, *corners):
+        """True inside a flat outline."""
+        inside = np.zeros(len(u), bool)
+        for (a, b), (c, d) in zip(corners, corners[1:] + corners[:1]):
+            crosses = (b > v) != (d > v)
+            inside ^= crosses & (u < (c - a) * (v - b) / (d - b if d != b else 1) + a)
+        return inside
+
+    def stroke(u, v, width, *path):
+        """True along a line, widest in the middle."""
+        near = np.zeros(len(u), bool)
+        for i, (a, b) in enumerate(zip(path, path[1:])):
+            a, b = np.array(a), np.array(b)
+            t = np.clip(((u - a[0]) * (b - a)[0] + (v - a[1]) * (b - a)[1]) / ((b - a) @ (b - a)), 0, 1)
+            done = (i + t) / (len(path) - 1)
+            near |= np.hypot(u - a[0] - t * (b - a)[0], v - a[1] - t * (b - a)[1]) < width * (.55 + .45 * np.sin(np.pi * done)) / 2
+        return near
+
+    def limb(start, end):
+        """How far down a limb a pixel is, 0 to 1, and how far round it: towards the front and the outside."""
         start, end = np.array(start), np.array(end)
         t = (at - start) @ (end - start) / ((end - start) @ (end - start))
-        away = np.linalg.norm(at - start - t[:, None] * (end - start), axis=1)
-        return np.where(away < .12, t, 9)
+        out = at - start - t[:, None] * (end - start)
+        away = np.linalg.norm(out, axis=1)
+        return np.where(away < .125, t, 9), out[:, 1] / away, out[:, 0] / away
 
-    skin = np.where(z > 1.56, np.maximum(soft[:, 2], 0), .9 * soft[:, 2])  # Light from above.
+    # Light and dark each move a pixel one step along the palette, whatever overlaps.
+    light, dark = (soft[:, 2] > .55) & (z < 1.56), (soft[:, 2] < -.5) & (z < 1.56)
+    trunk = (side < .21) & (z < 1.5) & (z > .96)
+    front, back = soft[:, 1] > .25, soft[:, 1] < -.25
 
-    # Chest and stomach.
-    trunk = front * (side < .2) * (z < 1.5)
-    collar = z - 1.455 - .15 * side
-    skin += trunk * within(side, .03, .14) * (.9 * mark(collar, .014) - .9 * mark(collar + .036, .018))
-    skin += trunk * .8 * mark(np.hypot((side - .085) / 1.7, z - 1.375), .04)
-    skin -= trunk * 1.5 * mark(side, .012) * within(z, 1.345, 1.43)
-    skin -= trunk * .8 * mark(side, .008) * within(z, 1.0, 1.27)
-    for low, high in ((1.035, 1.10), (1.115, 1.175), (1.19, 1.25)):
-        skin += trunk * 1.1 * within(side, .014, .062, .006) * within(z - side**2 * 2, low, high, .006)
-    skin -= 3.0 * spot(0, .14, 1.06, .012)
+    # Chest: collarbones, the upper chest catching light, the groove beside the shoulder, shade below.
+    here = trunk & front
+    light |= here & shape(side, z, (.022, 1.462), (.13, 1.484), (.135, 1.474), (.024, 1.450))
+    light |= here & shape(side, z, (.014, 1.372), (.030, 1.408), (.090, 1.428), (.135, 1.412), (.128, 1.385), (.070, 1.366))
+    dark |= here & (stroke(side, z, .013, (.150, 1.462), (.168, 1.425), (.178, 1.375), (.165, 1.335)) | stroke(side, z, .014, (0, 1.425), (0, 1.335)))
+    dark |= here & shape(side, z, (0, 1.334), (.130, 1.326), (.172, 1.316), (.150, 1.290), (.080, 1.300), (.020, 1.306), (0, 1.296))
+    # Stomach: the arch of the ribs, the abs as lit blocks, the muscles over the ribs, the hip lines.
+    dark |= here & stroke(side, z, .012, (.022, 1.288), (.066, 1.256), (.088, 1.200), (.090, 1.150))
+    dark |= here & stroke(side, z, .011, (0, 1.290), (0, 1.045))
+    for low, high, wide in ((1.190, 1.246, .056), (1.128, 1.180, .066), (1.050, 1.118, .062)):
+        light |= here & shape(side, z, (.012, high - .004), (wide - .012, high), (wide, high - .014), (wide - .004, low + .010), (wide - .018, low), (.012, low + .004))
+    for row in (1.262, 1.228):
+        dark |= here & stroke(side, z, .014, (.158, row + .012), (.120, row - .010))
+    dark |= here & (stroke(side, z, .013, (.142, 1.045), (.112, 1.005), (.072, .965)))
+    navel = here & (np.hypot(side, z - 1.066) < .011)
+    dark, light = dark | navel, light & ~navel
 
-    # Back.
-    trunk = back * (side < .2) * (z < 1.5)
-    blade = np.hypot((side - .085) / .055, (z - 1.375) / .075)
-    skin -= trunk * 1.6 * mark(side, .012) * within(z, 1.0, 1.46)
-    skin += trunk * .7 * mark(blade, .7) - trunk * .9 * mark(blade - 1, .28) * fade(1.42 - z, 0, .06)
-    skin -= 1.6 * spot(.045, -.075, .995, .012)
+    # Back: the spine, shoulder blades, the V of the back muscles and the columns beside the spine.
+    here = trunk & back
+    dark |= here & (stroke(side, z, .016, (0, 1.47), (0, 1.0)) | stroke(side, z, .013, (.062, 1.440), (.070, 1.380), (.092, 1.335), (.140, 1.318)))
+    dark |= here & (stroke(side, z, .013, (.150, 1.235), (.118, 1.165), (.070, 1.100)))
+    light |= here & shape(side, z, (.082, 1.425), (.130, 1.420), (.142, 1.370), (.105, 1.348), (.084, 1.380))
+    light |= here & shape(side, z, (.070, 1.300), (.135, 1.292), (.138, 1.245), (.108, 1.190), (.078, 1.235))
+    light |= here & shape(side, z, (.016, 1.130), (.034, 1.120), (.040, 1.030), (.018, 1.010))
 
-    # Arms: over the shoulder, biceps, triceps and forearm.
-    upper, lower = along((.236, -.022, 1.408), (.316, -.030, 1.166)), along((.316, -.030, 1.166), (.425, .049, .933))
-    skin += .8 * mark(upper - .1, .22)
-    skin += (front + back) * .7 * mark(upper - .68, .13)
-    skin += .7 * mark(lower - .28, .16)
+    # Arms: the shoulder's cap ends in a point on the outside; biceps in front, triceps behind.
+    t, f, o = limb((.236, -.022, 1.408), (.316, -.030, 1.166))
+    cap = .52 - .30 * np.abs(f)
+    dark |= (o > -.2) & (t > cap) & (t < cap + .055)
+    light |= (o > -.3) & (t > -.35) & (t < cap - .20)
+    light |= (f > .45) & (t > .50) & (t < .80) & (np.abs(o - .1) < .45)
+    light |= (f < -.45) & (t > .36) & (t < .68) & (o > -.3)
+    t, f, o = limb((.316, -.030, 1.166), (.425, .049, .933))
+    light |= (o > .1) & (f > -.25) & (t > .06) & (t < .44 - .15 * np.abs(f - .3))
 
-    # Legs: thigh muscles, kneecap, calves, shin and ankle.
-    skin += front * (1.0 * spot(.112, .08, .605, .035) + .9 * spot(.172, .05, .62, .035))
-    skin += 1.2 * spot(.142, .085, .535, .022) - 1.2 * spot(.142, .07, .485, .022) - .7 * spot(.142, .08, .575, .018)
-    skin += back * .7 * mark(np.abs(side - .152) - .028, .018) * within(z, .37, .46, .03)
-    skin += front * .8 * mark(side - .155 - (.45 - z) * .06, .010) * within(z, .16, .43, .03)
-    skin += .9 * spot(.213, -.06, .118, .016)
+    # Thighs: a long muscle down the middle, a teardrop each side of the knee, higher on the outside.
+    t, f, o = limb((.110, .004, .860), (.141, .004, .505))
+    here = (f > .15) & (z < .80)
+    light |= here & shape(o, t, (-.30, .20), (.30, .20), (.34, .45), (.12, .68), (-.10, .68), (-.34, .45))
+    light |= here & (shape(o, t, (-.80, .66), (-.50, .64), (-.32, .80), (-.42, .90), (-.72, .86)) | shape(o, t, (.52, .58), (.80, .58), (.72, .78), (.42, .82)))
+    dark |= (f < -.1) & (z < .80) & shape(o, t, (.05, .74), (.40, .98), (.05, 1.06), (-.35, .98))
+    # The kneecap, with shade under it.
+    light |= (forward > .03) & shape(side, z, (.126, .545), (.158, .545), (.160, .520), (.142, .508), (.126, .520))
+    dark |= (forward > .02) & shape(side, z, (.122, .508), (.142, .500), (.164, .508), (.156, .482), (.130, .482))
+    # Calves: two heads ending unevenly, the shin's edge, and the tendon above the heel.
+    t, f, o = limb((.141, .004, .505), (.172, -.050, .110))
+    behind = f < -.15
+    light |= behind & (shape(o, t, (-.70, .10), (-.12, .08), (-.10, .36), (-.40, .42), (-.72, .34)) | shape(o, t, (.12, .08), (.70, .10), (.70, .28), (.38, .36), (.10, .30)))
+    dark |= behind & (stroke(o, t, .07, (-.80, .38), (-.42, .47), (-.06, .40), (.06, .35), (.42, .41), (.80, .32)))
+    light |= behind & (np.abs(o) < .22) & (t > .62) & (t < .95)
+    light |= (f > .2) & (np.abs(o + .22) < .13) & (t > .12) & (t < .85)
+    light |= np.linalg.norm(at - [.213, -.06, .118], axis=1) < .014
     for toe in (.166, .187, .207, .227):
-        skin -= 1.6 * mark(side - toe, .007) * (soft[:, 2] > .2) * (z < .075) * fade(forward, .15, .175)
+        dark |= (np.abs(side - toe) < .006) & (soft[:, 2] > .2) & (z < .075) & (forward > .165)
 
-    # The head: shade under the brow, nose and chin. FACE goes on top.
-    face = (z > 1.56) * 1.0
-    skin -= 1.2 * (n[:, 2] < -.6) * (z > 1.45) + 1.6 * spot(.094, -.003, 1.667, .013)
+    # The head: shade between brow and nose, and under the lip, nose and chin. FACE goes on top.
+    here = (z > 1.56) & (n[:, 1] > .35)
+    dark |= here & (shape(side, z, (.012, 1.704), (.026, 1.704), (.018, 1.688), (.014, 1.680)) | (side < .014) & (np.abs(z - 1.584) < .005))
+    dark |= (n[:, 2] < -.6) & (z > 1.45) | (np.linalg.norm(at - [.094, -.003, 1.667], axis=1) < .013)
+    skin = 1.0 * light - 1.0 * dark - 1.0 * (dark & (n[:, 2] < -.6))
 
     # Boxers: a stitched waistband and hem, seams down the front and sides, soft folds from the hips.
+    front, back = fade(soft[:, 1], .1, .6), fade(-soft[:, 1], .1, .6)
     stitch = np.mod(np.floor(at * DENSITY + .5).sum(1), 3) > 0
     on = lambda distance: np.abs(distance) < pixel / 2
     weave = .8 * soft[:, 2] + 1.0 * (z > .930) - 1.2 * on(z - .926) - .9 * (on(z - .944) & ~stitch)
@@ -111,7 +158,7 @@ def color(p, n, soft, cloth):
     tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
     blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
-        face * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .135, 1.365, .014)], 0)
+        (z > 1.56) * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .135, 1.365, .014)], 0)
     blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
