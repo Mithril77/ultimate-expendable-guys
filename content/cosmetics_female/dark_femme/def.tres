@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/dark_femme/dark_femme.png" id="skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Dark Femme"
+slot = &"face"
+rarity = 1
+bone = &""
+skin = ExtResource("skin")
+lid = Color(0.478, 0.306, 0.286, 1)
+swatches = Array[Color]([Color(0.420, 0.055, 0.094, 1)])
