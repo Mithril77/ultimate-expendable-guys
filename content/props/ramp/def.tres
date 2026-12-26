@@ -8,4 +8,4 @@ script = ExtResource("script")
 display_name = "Wood Ramp"
 scene = ExtResource("scene")
 fills_tile = true
-health = 300
+health = 1500

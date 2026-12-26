@@ -8,4 +8,4 @@ script = ExtResource("script")
 display_name = "Wood Box"
 scene = ExtResource("scene")
 is_small = true
-health = 150
+health = 750

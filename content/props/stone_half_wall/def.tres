@@ -9,4 +9,4 @@ display_name = "Stone Half-Wall"
 scene = ExtResource("scene")
 is_wall = true
 rarity = 1
-health = 450
+health = 2250
