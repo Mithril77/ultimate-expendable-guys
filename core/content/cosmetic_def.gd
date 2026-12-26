@@ -13,12 +13,13 @@ enum HairFit { LOOSE, SQUEEZED, BUZZED }
 const SKIN := preload("res://core/player/model/skin.gdshader")
 
 @export var display_name := ""
-@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard or eyes. Wearing something replaces whatever is in the same slot.
+@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint) or eyes. Wearing something replaces whatever is in the same slot.
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var bone := &"head"
-@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, undergarments, or the eyebrows of someone bald.
-@export var skin: Texture2D ## Only for undergarments, which have no scene: the whole body with them painted on.
+@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, faces, undergarments, or the eyebrows of someone bald.
+@export var skin: Texture2D ## Only for what is painted on, which has no scene. For undergarments, the whole body with them on it. For faces, only the paint, laid out like the body.
+@export var painted_lids := false ## Only for faces: closed eyes show the swatch's colour.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
@@ -35,7 +36,9 @@ var swatch := Color.BLACK
 func attach(skeleton: Skeleton3D) -> Node3D:
 	for part in hides:
 		(skeleton.get_node(NodePath(part)) as Node3D).hide()
-	if skin:
+	if slot == &"face":
+		_paint_face(skeleton)
+	elif skin:
 		_paint_body(skeleton)
 	if scene == null:
 		var nothing := Node3D.new()
@@ -92,6 +95,15 @@ func _paint_body(skeleton: Skeleton3D) -> void:
 			if not mesh.get_surface_override_material(surface): # An own copy, or everyone would change.
 				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
 			mesh.get_surface_override_material(surface).set_shader_parameter(&"albedo", texture if texture else skin)
+
+
+func _paint_face(skeleton: Skeleton3D) -> void:
+	var head: MeshInstance3D = skeleton.get_node(^"Body")
+	if not head.get_surface_override_material(0):
+		head.set_surface_override_material(0, head.mesh.surface_get_material(0).duplicate())
+	var material: ShaderMaterial = head.get_surface_override_material(0)
+	material.set_shader_parameter(&"paint", texture if texture else skin)
+	material.set_shader_parameter(&"lid", swatch if painted_lids else null) # Null goes back to skin.
 
 
 func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
