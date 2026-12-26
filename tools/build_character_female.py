@@ -25,7 +25,7 @@ HEAD_BACK = .012
 HEAD = .93  # Its size next to his. Hair and hats need the same scale.
 HAND = .72
 OLD = {name: Vector(getattr(base, name)) for name in ("SHOULDER", "ELBOW", "WRIST")}
-base.HIP, base.KNEE, base.ANKLE = (.095, .004, .860), (.087, .008, .505), (.062, -.018, .110)
+base.HIP, base.KNEE, base.ANKLE = (.085, .004, .860), (.081, .008, .505), (.060, -.018, .110)
 SHOULDER, ELBOW, WRIST = Vector((.127, -.038, 1.322)), Vector((.205, -.036, 1.088)), Vector((.274, -.004, .888))
 base.TOE = .168
 base.BROWS_FROM -= DOWN
@@ -93,25 +93,25 @@ for name, position in {
 place("pec", (0, .076, 1.255), (0, 0, 0), (.104, .026, 1.250))
 place("under", (0, .098, 1.205), (.060, .093, 1.188), (.096, .040, 1.208))
 verts[points["sternum"]] = Vector((0, .060, 1.302))
-torso("rib", 1.165, .094, .104, -.080)
-torso("waist", 1.100, .091, .098, -.058)
-torso("navel", 1.030, .131, .096, -.074)
-place("band", (0, .097, .966), (.094, .094, .966))
-place("side", (.140, .052, .966), (.159, -.006, .966), (.145, -.066, .966), (.082, -.114, .972), (0, -.092, .968))
-place("groin", (0, .094, .922), (.104, .103, .932))
+torso("rib", 1.160, .093, .102, -.077)
+torso("waist", 1.083, .086, .094, -.056)
+torso("navel", 1.024, .113, .093, -.066)
+place("band", (0, .093, .966), (.082, .090, .966))
+place("side", (.121, .048, .966), (.138, -.006, .966), (.126, -.060, .966), (.074, -.100, .972), (0, -.083, .968))
+place("groin", (0, .090, .922), (.092, .095, .932))
 place("fork", (0, .066, .872), (.014, .066, .872), (.032, .090, .892), (0, -.004, .862), (0, -.058, .868))
-place("glute", (.150, -.078, .910), (.088, -.122, .922), (0, -.096, .892))
-for letter, position in zip("abcdefg", ((.044, .111, .856), (.129, .096, .866), (.176, -.008, .872), (.131, -.092, .858), (.044, -.102, .856), (.006, 0, .850), (.012, .070, .854))):
+place("glute", (.131, -.069, .910), (.078, -.107, .922), (0, -.086, .892))
+for letter, position in zip("abcdefg", ((.044, .101, .856), (.116, .086, .866), (.156, -.008, .870), (.117, -.080, .858), (.044, -.089, .856), (.009, 0, .848), (.015, .066, .852))):
     verts[points["top" + letter]] = Vector(position)
-leg("hem", .785, .005, .170, .112, -.082)
-leg("mid", .680, .010, .151, .101, -.073)
-leg("cap", .556, .033, .126, .071, -.046)
-leg("calf", .452, .036, .134, .049, -.069)
-leg("shin", .392, .023, .142, .044, -.090)
-leg("low", .155, .030, .087, .020, -.050)
-leg("cuff", .096, .029, .088, .030, -.060)
-verts[points["bend"]] = Vector((.031, -.036, .265))
-place("knee", (.064, .068, .506), (.102, .062, .507))
+leg("hem", .785, .014, .155, .102, -.074)
+leg("mid", .680, .019, .139, .092, -.066)
+leg("cap", .556, .036, .120, .066, -.043)
+leg("calf", .452, .039, .126, .046, -.063)
+leg("shin", .392, .031, .131, .042, -.081)
+leg("low", .155, .033, .084, .019, -.047)
+leg("cuff", .096, .030, .088, .030, -.060)
+verts[points["bend"]] = Vector((.034, -.034, .265))
+place("knee", (.063, .063, .506), (.097, .057, .507))
 for letter in "cdefg":
     verts[points["knee_" + letter]] = (verts[points["cap" + letter]] + verts[points["calf" + letter]]) / 2 + Vector((-.004 if letter in "cd" else .002, 0, 0))
 arm("arm3", (OLD["SHOULDER"], OLD["ELBOW"]), (SHOULDER, ELBOW), .55, .035)
@@ -358,8 +358,8 @@ def paint(p, n, soft, cloth):
     lit(front & oval(side, z, .030, 1.105, .026, .055))
     lit(front & oval(side, z, 0, .985, .058, .030)), lit(front & oval(side, z, 0, .988, .034, .017))
     shade(front & line(side, z, .008, (0, 1.150), (0, 1.045)))
-    shade((np.abs(soft[:, 0]) > .80) & (z > 1.045) & (z < 1.160) & (side < .135))
-    shade(front & line(side, z, .009, (.122, .990), (.100, .955), (.078, .930)))
+    shade((np.abs(soft[:, 0]) > .80) & (z > 1.030) & (z < 1.145) & (side < .125))
+    shade(front & line(side, z, .009, (.106, .990), (.088, .955), (.070, .930)))
     navel = front & (column == 0) & (np.abs(z - 1.022) < .009)
     shade(navel), shade(navel)
     # The back: the spine, soft shoulder blades, two dimples, and the seat, lit above and shaded under.
@@ -367,9 +367,9 @@ def paint(p, n, soft, cloth):
     shade(back & line(side, z, .009, (.046, 1.310), (.052, 1.270), (.074, 1.245)))
     lit(back & oval(side, z, .030, 1.090, .017, .060))
     shade(back & (column >= 4) & (column <= 5) & (np.abs(z - 1.004) < .008))
-    lit(back & oval(side, z, .078, .935, .046, .034))
+    lit(back & oval(side, z, .068, .935, .040, .032))
     seat = (soft[:, 1] < -.1) & (z > .8) & (side < .16)
-    shade(seat & line(side, z, .012, (.016, .858), (.050, .850), (.092, .854)))
+    shade(seat & line(side, z, .012, (.016, .858), (.046, .850), (.082, .854)))
     # Arms: light on the shoulder and along the outside.
     t, f, o = limb(SHOULDER, ELBOW)
     lit((o > -.1) & (t > -.35) & (t < .26 - .14 * np.abs(f)))
@@ -406,31 +406,31 @@ def paint(p, n, soft, cloth):
     blood = blood[:, None] * .22 + (here & (np.hypot(side - .056, (head - 1.640) * 1.5) < .015))[:, None] * .12  # Cheeks.
     result = skin * (1 - blood) + BLOOD * blood
 
-    # Underwear. The cups are whole polygons, so their edges are clean. A band with a frilled hem holds them, laced in
-    # the middle. The briefs are small, and hang from two thin strings that sit high on the hips.
+    # Underwear. The cups are whole polygons, so their edges are clean. The band fills everything under and between them,
+    # rises to the cups at the sides and narrows round the back, so it is all one piece. It has a frilled hem and is laced
+    # in the middle. The briefs are small, and hang from one thin string that sits high on each hip.
     ahead, pixel = forward > -.01, 1 / DENSITY
     near = np.full(len(p), 9.0)
     for a, b in rims:
         t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
         near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
     frill = 1.170 + pixel * (np.mod(np.floor((side + forward) * DENSITY), 3) == 0)
-    band = (side < .120) & (z > np.where(ahead, frill, 1.178)) & (z < np.where(ahead, 1.215, 1.200))
-    band |= ahead & (side < .030) & (z > 1.18) & (z < 1.238)
+    wing = np.interp(forward, [-.070, .030], [1.200, 1.250])
+    band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
+    band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
     straps = (np.abs(side - .068) < .0058) & (z > np.where(ahead, 1.320, 1.195)) & (z < 1.42)
     def briefs(grow):
         before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
         behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
         return np.where(ahead, before, behind) & (side < .095)
     way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
-    strings = np.zeros(len(p), bool)
-    for start, end, *heights in ((.44, 2.72, .941, .992, .966), (.40, 2.62, .926, .962, .950)):
-        strings |= (way > start) & (way < end) & (np.abs(z - np.interp(way, (start, 1.45, end), heights)) < .0046) & (side < .185)
+    strings = (way > .44) & (way < 2.72) & (np.abs(z - np.interp(way, (.44, 1.45, 2.72), (.941, .992, .966))) < .0046) & (side < .170)
     lace = cloth | band | briefs(0)
-    edge = (cloth & (near < .006)) | (briefs(0) & ~briefs(-pixel)) | (band & ~cloth & (z < 1.180))
-    weave = 2.6 + .7 * soft[:, 2] - 1.0 * edge
+    edge = (cloth & (near < .006) & (z > 1.250)) | (briefs(0) & ~briefs(-pixel)) | (band & ~cloth & ((z < 1.180) | (z > wing - pixel)))
+    weave = 2.6 + np.where(band & ~cloth, .3, .7) * soft[:, 2] - 1.0 * edge
     weave -= .8 * (cloth & (np.abs(side - .082) < pixel / 2) & (z < 1.30))  # The seam of each cup.
     weave = np.where(lace, weave, 1.6)
-    laced = ahead & (z > 1.185) & (z < 1.235) & (column == np.mod(row, 2))
+    laced = ahead & (z > 1.185) & (z < 1.240) & (column == np.mod(row, 2))
     result = np.where((lace | straps | strings)[:, None], pick(LINGERIE, np.where(laced, 4, weave)), result)
     knot = ahead & (column >= 6) & (column <= 7) & (np.abs(z - .940) < .008) & (soft[:, 1] > 0)  # Where the strings are tied.
     result[knot] = pick(LINGERIE, np.full(knot.sum(), 4))
