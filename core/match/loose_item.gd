@@ -1,6 +1,6 @@
 class_name LooseItem
 extends RigidBody3D
-## A hat, chest or lit bomb nobody has, tumbling around. Only the server simulates it; clients glide to
+## A hat, chest, lit bomb or pig nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -16,6 +16,8 @@ var _goal := Transform3D.IDENTITY
 
 ## `item` is an entry of MatchState.items.
 static func create(item: Dictionary, simulated: bool) -> LooseItem:
+	if item.has("pig"):
+		return Pig.create_pig(item, simulated)
 	var loose := LooseItem.new()
 	loose.collision_layer = 0
 	loose.collision_mask = Player.SOLID_MASK

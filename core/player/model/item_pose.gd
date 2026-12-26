@@ -7,6 +7,7 @@ extends SkeletonModifier3D
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.036, 0.08, 0))
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
 const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
+const PIG_IN_ARMS := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0, -0.32, -0.56)) ## The same, but sideways.
 const BLEND_RATE := 14.0
 
 ## Directions seen by the player: x right, y up, z backwards. `turn` is the chest's, in degrees to the left.

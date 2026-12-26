@@ -25,6 +25,9 @@ extends Resource
 ## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
 @export var is_body := false
 
+## If above 0 this is an animal with that much health: awake, it wanders around by itself. Its scene uses pig_model.gd.
+@export var animal_health := 0
+
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
 

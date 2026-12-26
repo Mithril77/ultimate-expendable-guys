@@ -20,6 +20,10 @@ var _fell_at: Dictionary[int, float] = {}
 var _clock := 0.0
 
 
+func _ready() -> void:
+	collision_mask |= Pig.LAYER # Whatever hurts players hurts pigs.
+
+
 func _physics_process(delta: float) -> void:
 	if not Session.is_online() or not multiplayer.is_server():
 		return
@@ -31,6 +35,13 @@ func _physics_process(delta: float) -> void:
 			if player and not player.is_on_floor() and player.velocity.y <= -min_fall_speed:
 				_fell_at[id] = _clock
 	for body in get_overlapping_bodies():
+		if body is Pig:
+			var key := -str(body.name).to_int() # Players have the positive ones.
+			if body.fall_speed >= min_fall_speed and _clock >= _ready_at.get(key, 0.0):
+				_ready_at[key] = _clock + interval
+				if game.hurt_pig(body.pig, body, body.position, damage):
+					game.hear(sound, body.global_position)
+			continue
 		if min_fall_speed > 0.0 and body is Player and _clock - _fell_at.get(body.player_id, -INF) > FALL_MEMORY:
 			continue
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):

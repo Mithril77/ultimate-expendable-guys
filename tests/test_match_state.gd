@@ -500,6 +500,30 @@ func test_bombs_burn_from_the_first_pick_up() -> void:
 	check(not state.items[0].has("fuse"), "a fresh fuse")
 
 
+func test_pigs_are_carried_thrown_and_scored() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"pig"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a pig")
+	map.free()
+	state._begin_fight()
+	check(state.items[0].has("turn"), "walks off")
+	check(state.hurt_pig(state.items[0].pig, 40, true), "hurt")
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	check(state.rest_pig(state.players[1].pig, 60.0), "comes round")
+	check_equal([state.players[1].slots[0], state.players[1].pig], [&"pig", {health = 60, out = 0.0}])
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal([state.players[1].pig, state.items[0].pig], [{}, {health = 60, out = state.rules.knockout_seconds}])
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	state.finish(2)
+	check_equal([state.players[2].slots, state.items.size()], [[&"", &""], 0])
+	ReachFinishObjective.new().award_points(state)
+	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points + state.rules.pig_points)
+	state._begin_pick(Registry.props)
+	check_equal([state.items[0].pig.health, state.players[2].brought_pig], [100, false])
+
+
 func test_common_chests_only_hold_commons() -> void:
 	for id in Collection.left_in(&"common_loot_chest"):
 		check_equal(Registry.cosmetics[id].rarity, PropDef.Rarity.COMMON)

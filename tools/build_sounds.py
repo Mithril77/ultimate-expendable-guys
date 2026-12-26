@@ -261,6 +261,24 @@ def _(i): return Mix(0.8).put(knock("wood", 380, 0.2), 0, 0.5).put(burst(0.2, 15
 @sound("body_fall", 0.5, 3)
 def _(i): return Mix(0.6).put(thump(0.3, near(48), 50, 16)).put(burst(0.2, 150, 900, 25), 0, 0.6).put(thump(0.2, near(60), 40, 22), rg.uniform(0.07, 0.12), 0.5).put(cloth(0.2), 0.03, 0.2).done()
 
+def squeal(d, low, high):
+    """A shrill, rasping throat that shoots up and sinks again."""
+    t = tt(d)
+    f = low + (high - low) * np.sin(np.pi * np.minimum(1, t / d * 1.25)) ** 0.7
+    buzz = 2 * ((np.cumsum(f * (1 + 0.05 * np.sin(2 * np.pi * near(34) * t))) / SR) % 1) - 1
+    return (filt(buzz, [900, 2200], "band") + 0.6 * filt(buzz, [2600, 4200], "band") + 0.15 * filt(noise(d), [1500, 5000], "band")) * np.minimum(1, t / 0.03) * (1 - t / d) ** 0.7
+
+@sound("pig_oink", 0.35, 3)
+def _(i):
+    x = Mix(0.8)
+    for at, d, f in (((0, 0.16, 115), (0.2, 0.22, 95)), ((0, 0.26, 105),), ((0, 0.12, 125), (0.15, 0.12, 120), (0.31, 0.24, 98)))[i]:
+        snort = filt(noise(d), [500, 2200], "band") * (np.sin(2 * np.pi * 42 * tt(d)) > 0) * np.sin(np.pi * tt(d) / d)
+        x.put(grunt(f, d, -0.2), at, 1).put(snort, at, 0.35)
+    return x.done()
+
+@sound("pig_squeal", 0.55, 2)
+def _(i): return Mix(1.0).put(squeal([0.55, 0.4][i], [480, 560][i], [1050, 1250][i]), 0, 1, 0.2).done(0.5)
+
 @sound("lift", 0.5)
 def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0.05, 1).put(thump(0.15, 60, 30, 30), 0.3, 0.7).done()
 

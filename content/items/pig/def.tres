@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/pig/pig.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/pig/icon.png" id="icon"]
+[ext_resource type="Resource" path="res://core/player/two_hand_throw.tres" id="throw"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Pig"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+fits_on_back = false
+in_arms = true
+animal_health = 100
+light = ExtResource("throw")

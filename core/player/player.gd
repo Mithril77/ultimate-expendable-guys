@@ -26,7 +26,7 @@ const LIMP_DECEL := 12.0
 const AIR_ACCEL := 16.0
 const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
-const CHEST := -1 ## In `carrying`, for a chest.
+const CHEST := -1 ## In `carrying`, for a chest or pig.
 const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
 const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
@@ -226,6 +226,8 @@ func apply_data(data: Dictionary) -> void:
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
+	if not data.pig.is_empty():
+		visual.hold_pig(data.pig)
 	name_label.text = data.name
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
@@ -293,9 +295,9 @@ func throw_spot(aim: Vector3) -> Vector3:
 	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
 
 
-## False if there is a wall between this player and another.
-func can_reach(other: Player) -> bool:
-	return _ray(global_position + Vector3.UP * 1.1, other.global_position + Vector3.UP * 1.1).is_empty()
+## False if there is a wall between this player's chest and a point.
+func can_reach(point: Vector3) -> bool:
+	return _ray(global_position + Vector3.UP * 1.1, point).is_empty()
 
 
 func _drop_ragdoll() -> void:
