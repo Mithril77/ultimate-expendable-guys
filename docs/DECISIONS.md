@@ -8,13 +8,14 @@
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment, place, play, show scores
 - Players place props as flying ghosts of their own character
-- Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches, and shoving comes later
+- Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
 - A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box. Spikes cover 2 m, stand 1 m tall, and follow the same rule. Walking through them is harmless; falling onto them, even from a jump, kills at once A half-wall is half a wall high
-- Weapons and items come from placed props. The only one so far is the Bat, lying on a wood crate: left click swings it, hurting everyone in an arc in front
+- Weapons and items come from placed props. The only one so far is the Bat, lying on a wood crate: left click swings it, hurting everyone in an arc in front. Right click is a heavy swing, with a short delay before and after
+- Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
@@ -42,8 +43,9 @@
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Item controls | 1, 2 or the mouse wheel to swap |
-| Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc, one swing every 0.6 s |
-| Punch numbers | 15 damage, 1.7 m reach, 70 degree arc, one every 0.4 s. Punch kills score like item kills |
+| Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
+| Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
+| Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |

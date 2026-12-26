@@ -1,13 +1,30 @@
 [gd_resource type="Resource" script_class="ItemDef" format=3]
 
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
 
-[resource]
-script = ExtResource("script")
-display_name = "Unarmed"
+[sub_resource type="Resource" id="punch"]
+script = ExtResource("attack")
+move = &"punch"
 damage = 15
 reach = 1.7
 arc_degrees = 70.0
 hit_delay = 0.14
-swing_time = 0.4
-push = 4.0
+duration = 0.4
+knockback = 4.0
+
+[sub_resource type="Resource" id="shove"]
+script = ExtResource("attack")
+move = &"shove"
+damage = 0
+reach = 1.8
+arc_degrees = 80.0
+hit_delay = 0.18
+duration = 0.6
+knockback = 10.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Unarmed"
+light = SubResource("punch")
+heavy = SubResource("shove")
