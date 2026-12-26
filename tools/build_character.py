@@ -11,7 +11,8 @@ import bmesh  # Only exists once bpy is loaded.
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-from paint_character import unwrap
+from paint_character import FACE_COLORS, unwrap
+from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent / "core/player/model/character.glb"
 FPS = 60
@@ -459,6 +460,9 @@ def build():
             (body.vertex_groups.get(name) or body.vertex_groups.new(name=name)).add([i], value, "REPLACE")
     body.modifiers.new("Skeleton", "ARMATURE").object = rig
     sheet, uvs = unwrap(corners, [tuple(p.vertices) for p in mesh.polygons], [p.material_index == 1 for p in mesh.polygons])
+    # Which pixels the game recolours: eyebrows in red, irises in green, their shaded top in blue.
+    parts = [(sheet == [int(FACE_COLORS[key][i:i + 2], 16) for i in (0, 2, 4)]).all(2) for key in "bik"]
+    Image.fromarray(np.dstack(parts)[::-1].astype(np.uint8) * 255).save(OUT.parent / "character_face.png")
     layer = mesh.uv_layers.new()
     for polygon in mesh.polygons:
         for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):

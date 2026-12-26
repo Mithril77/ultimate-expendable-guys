@@ -182,8 +182,8 @@ horizontal_alignment = 1
 placeholder_text = "Your name"
 max_length = 20
 
-[node name="Outfit" type="Button" parent="Menu/Box"]
-text = "Outfit"
+[node name="Character" type="Button" parent="Menu/Box"]
+text = "Character"
 
 [node name="Host" type="Button" parent="Menu/Box"]
 text = "Host game"

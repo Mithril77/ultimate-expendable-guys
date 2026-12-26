@@ -1,16 +1,21 @@
 extends Control
-## The outfit screen in the menu: a choice and its colours per slot, next to a model wearing them.
+## The character screen in the menu: clothes on one tab and looks on the other, next to a model
+## wearing them. Each slot has a choice and its colours.
 ## Every change is saved at once and used the next time you host or join.
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", hair = "Hair", upper = "Upper", lower = "Lower"}
+const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", hair = "Hair", eyes = "Eyes"}
+const LOOKS: Array[StringName] = [&"hair", &"eyes"]
+const BODY_VIEW := Vector3(0, 1.25, -5.2)
+const FACE_VIEW := Vector3(0, 1.73, -1.25)
 const SWATCH := Vector2(44, 24)
 const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 var _outfit: Dictionary = Outfit.load_saved()
 
-@onready var _rows: GridContainer = $Center/Panel/Columns/Choices/Rows
+@onready var _tabs: TabContainer = $Center/Panel/Columns/Choices/Tabs
+@onready var _camera: Camera3D = $Center/Panel/Columns/Preview/View/Camera
 @onready var _preview: Control = $Center/Panel/Columns/Preview
 @onready var _model: CharacterModel = $Center/Panel/Columns/Preview/View/Character
 
@@ -22,10 +27,18 @@ func _ready() -> void:
 	_preview.gui_input.connect(_turn_model)
 	$Center/Panel/Columns/Choices/Back.pressed.connect(closed.emit)
 	for slot in Outfit.SLOTS:
-		_add_row(slot)
+		_add_row(slot, _tabs.get_node(^"Appearance" if slot in LOOKS else ^"Outfit"))
+	_tabs.tab_changed.connect(_show_tab)
 
 
-func _add_row(slot: StringName) -> void:
+## Looks are seen up close, without a hat in the way.
+func _show_tab(_tab: int) -> void:
+	var close := _tabs.get_current_tab_control().name == &"Appearance"
+	_camera.position = FACE_VIEW if close else BODY_VIEW
+	_model.put_on(&"hat", &"" if close else _outfit.hat)
+
+
+func _add_row(slot: StringName, rows: Container) -> void:
 	var title := Label.new()
 	title.text = SLOT_NAMES[slot]
 	var back := Button.new()
@@ -43,17 +56,24 @@ func _add_row(slot: StringName) -> void:
 	swatches.add_theme_constant_override(&"separation", 10)
 	back.pressed.connect(_step.bind(slot, -1, choice, swatches))
 	next.pressed.connect(_step.bind(slot, 1, choice, swatches))
-	for node: Control in [title, back, choice, next, Control.new(), Control.new(), swatches, Control.new()]:
-		_rows.add_child(node)
+	var cells := [title, back, choice, next, Control.new(), Control.new(), swatches, Control.new()]
+	if Outfit.options(slot).size() == 1: # Nothing to choose but the colour.
+		for node: Control in [back, choice, next]:
+			node.hide()
+		cells = [title, Control.new(), swatches, Control.new(), back, choice, next]
+	for node: Control in cells:
+		rows.add_child(node)
 	_choose(slot, _outfit[slot], choice, swatches)
 
 
-## Goes to the next thing for this slot.
+## Goes to the next thing for this slot, in the same colour if it comes in that.
 func _step(slot: StringName, by: int, choice: Label, swatches: Container) -> void:
 	var worn: StringName = _outfit[slot]
 	var base: StringName = Registry.cosmetics[worn].base if worn != &"" else &""
 	var options := Outfit.options(slot)
-	_choose(slot, options[posmod(options.find(base) + by, options.size())], choice, swatches)
+	var next := options[posmod(options.find(base) + by, options.size())]
+	var same_color := StringName(next + worn.trim_prefix(base))
+	_choose(slot, same_color if Registry.cosmetics.has(same_color) else next, choice, swatches)
 
 
 func _choose(slot: StringName, id: StringName, choice: Label, swatches: Container) -> void:

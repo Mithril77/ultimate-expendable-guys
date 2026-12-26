@@ -8,6 +8,9 @@ extends Node3D
 const SKIN := preload("res://core/player/model/skin.gdshader")
 const SKIN_GHOST := preload("res://core/player/model/skin_ghost.gdshader")
 const BLEND := 0.15
+## The eyebrows are in the shade of the brow ridge, so they are lighter than the hair to match it.
+const BROW_TONE := Color(1.474, 1.321, 1.333)
+const IRIS_SHADE := Color(0.629, 0.685, 0.75)
 const ONCE: Array[String] = ["jump", "land", "mantle"] ## Hold their last frame instead of looping.
 const LAND_TIME := 0.36
 const LAND_AIR_TIME := 0.25 ## Shorter hops don't get a landing.
@@ -55,6 +58,16 @@ func wear(cosmetic: CosmeticDef) -> void:
 	_worn[cosmetic.slot] = cosmetic
 	_holders[cosmetic.slot] = cosmetic.attach(_skeleton)
 	set_ghost(_ghost)
+	var skin: ShaderMaterial = _head().get_surface_override_material(0)
+	if cosmetic.slot == &"hair":
+		skin.set_shader_parameter(&"brow", cosmetic.swatch * BROW_TONE)
+	elif cosmetic.slot == &"eyes":
+		skin.set_shader_parameter(&"iris", cosmetic.swatch)
+		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
+
+
+func _head() -> MeshInstance3D:
+	return _skeleton.get_node(^"Body")
 
 
 func take_off(slot: StringName) -> void:
@@ -133,6 +146,8 @@ func drop_ragdoll(push: Vector3) -> Ragdoll:
 	var ragdoll := Ragdoll.new()
 	_player.add_child(ragdoll)
 	ragdoll.start(_skeleton, _twist, _worn.values(), _player.velocity, push)
+	var head: MeshInstance3D = ragdoll.find_child("Body", true, false)
+	head.set_surface_override_material(0, _head().get_surface_override_material(0).duplicate())
 	return ragdoll
 
 
