@@ -127,7 +127,7 @@ func test_walls_only_take_their_gridline() -> void:
 	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "free gridline")
 	check(not state.place_prop(2, Vector3i(2, 0, 1), 2, map), "same gridline from the other side")
 	check(state.place_prop(2, Vector3i(3, 0, 3), 1, map), "another side of the same tile")
-	check(not state.place_prop(3, Vector3i(6, 0, 3), 1, map), "outside the map")
+	check(not state.place_prop(3, Vector3i(10, 0, 3), 1, map), "outside the map")
 	check(state.place_prop(4, Vector3i(3, 0, 3), 0, map), "a cube beside walls")
 	map.free()
 	Registry.props.erase(&"cube")
@@ -179,10 +179,10 @@ func test_rubble_needs_a_flat_surface() -> void:
 	state.place_prop(3, Vector3i(9, 0, 4), 0, map)
 	state.place_prop(4, Vector3i(-4, 0, -4), 0, map)
 	var rubble: PropDef = Registry.props[&"rubble"]
-	for good: Vector3i in [Vector3i(9, 0, 6), Vector3i(-7, 4, 5), Vector3i(9, 1, 4), Vector3i(0, 2, 0)]:
-		check(state.can_place(rubble, good, 0, map), "ground, floor, box and block: %s" % good)
-	for bad: Vector3i in [Vector3i(9, 1, 6), Vector3i(5, 4, 4), Vector3i(-7, 4, -8), Vector3i(0, 0, 0), Vector3i(9, 0, 4)]:
-		check(not state.can_place(rubble, bad, 0, map), "air, ramp, wall top, inside a block, on a box's spot: %s" % bad)
+	for good: Vector3i in [Vector3i(9, 0, 6), Vector3i(-7, 4, 5), Vector3i(9, 1, 4)]:
+		check(state.can_place(rubble, good, 0, map), "ground, floor and box: %s" % good)
+	for bad: Vector3i in [Vector3i(9, 1, 6), Vector3i(5, 4, 4), Vector3i(-7, 4, -8), Vector3i(9, 0, 4)]:
+		check(not state.can_place(rubble, bad, 0, map), "air, ramp, wall top, on a box's spot: %s" % bad)
 	map.free()
 
 

@@ -654,6 +654,86 @@ def rubble():
     return parts, False
 
 
-for name in sys.argv[1:] or ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
+def testing_block():
+    """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
+    grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
+
+    Clean and machine-made, so it's drawn directly instead of being built from boards."""
+    tones = np.array([rgb(c) for c in ["17191d", "2f343a", "474d55", "5b636b", "6a727a", "7a838b", "8d969d", "a5adb3"]])
+    n = 4 * DENSITY
+    X, Y = np.meshgrid(np.arange(n) + .5 - n / 2, np.arange(n) + .5 - n / 2)
+    far, near = np.maximum(abs(X), abs(Y)), np.minimum(abs(X), abs(Y))
+    edge = n / 2 - far  # Pixels in from the side of the face.
+    inset = np.minimum(edge, (n - abs(X) - abs(Y)) / 2 ** .5 - 34) - 40  # The same from the inner panel, corners cut.
+    lit = np.where(abs(Y) > abs(X), Y > 0, X < 0)  # Light comes from the top left.
+    face = np.full((n, n), 5)
+    face[edge < 40] = 4
+    face[inset < 0] = 4
+    face[(edge >= 11) & (edge < 14)] = np.where(lit, 6, 3)[(edge >= 11) & (edge < 14)]
+    face[(inset >= 0) & (inset < 3)] = 1
+    rim = (inset >= 3) & (inset < 6)
+    face[rim] = np.where(lit, 3, 7)[rim]
+    inside = inset >= 6
+    for line, after in ((abs(X + 1) < 1, (X > 0) & (X < 2)), (abs(Y - 1) < 1, (Y > -2) & (Y < 0))):  # 2 m seams.
+        face[inside & line], face[inside & after] = 2, 7
+    a, b = abs(abs(X) - DENSITY), abs(abs(Y) - DENSITY)
+    face[(np.minimum(a, b) < 1) & (np.maximum(a, b) < 7)] = 3  # 1 m ticks.
+    hub = far
+    face[hub < 20], face[hub < 18], face[hub < 5] = 1, 4, 2
+    for x in (-1, 1):
+        for y in (-1, 1):
+            r = np.hypot(X - x * (n / 2 - 34), Y - y * (n / 2 - 34))
+            face[r < 10], face[r < 8] = 1, 3
+            face[(r < 7) & (X - x * (n / 2 - 34) < Y - y * (n / 2 - 34))] = 6
+            face[(r < 5) & (abs(X - x * (n / 2 - 34) + Y - y * (n / 2 - 34)) < 2)] = 1
+    face[edge < 11] = 2
+    image = tones[face].astype(np.uint8)
+    image[(edge >= 23) & (edge < 31) & (near < 30)] = rgb("c0641f")
+    image[(edge >= 23) & (edge < 25) & (near < 30)] = rgb("864214")
+
+    bevel = 10 / DENSITY
+    lines, uvs, normals, polygons = [], [], [], []
+
+    def polygon(points, normal, spots):
+        i = len(lines) + 1
+        lines.extend("v %.4f %.4f %.4f" % (x, y + 2, z) for x, y, z in points)
+        uvs.extend("vt %.6f %.6f" % tuple(spot) for spot in spots)
+        normals.append("vn %.4f %.4f %.4f" % tuple(normal))
+        polygons.append("f " + " ".join(f"{i + k}/{i + k}/{len(normals)}" for k in range(len(points))))
+
+    def around(points, normal):
+        """Puts corners in counter-clockwise order, seen from outside."""
+        middle = np.mean(points, 0)
+        side = points[0] - middle
+        return sorted(points, key=lambda p: np.arctan2(np.cross(side, p - middle) @ normal, side @ (p - middle)))
+
+    # Every corner of the cube becomes three points, one per face it touches.
+    signs = [np.array(s) for s in np.ndindex(2, 2, 2)]
+    corner = lambda s, axis: (2 * s - 1) * np.where(np.arange(3) == axis, 2, 2 - bevel)
+    for axis in range(3):
+        for sign in (0, 1):
+            normal = np.eye(3)[axis] * (2 * sign - 1)
+            up = np.array([0, 0, -1.]) if axis == 1 else np.array([0, 1., 0])
+            points = around([corner(s, axis) for s in signs if s[axis] == sign], normal)
+            polygon(points, normal, [((p @ np.cross(up, normal) + 2) / 4, 1 - (p @ up + 2) / 4) for p in points])
+        # The bevels between this face and the next one round.
+        other = (axis + 1) % 3
+        for i, j in np.ndindex(2, 2):
+            normal = (np.eye(3)[axis] * (2 * i - 1) + np.eye(3)[other] * (2 * j - 1)) / 2 ** .5
+            ends = [s for s in signs if s[axis] == i and s[other] == j]
+            polygon(around([corner(s, k) for s in ends for k in (axis, other)], normal), normal, [(.006, .006)] * 4)
+    for s in signs:
+        normal = (2 * s - 1) / 3 ** .5
+        polygon(around([corner(s, k) for k in range(3)], normal), normal, [(.006, .006)] * 3)
+    folder = PROPS / "testing_block"
+    (folder / "testing_block.obj").write_text("\n".join(lines + uvs + normals + polygons) + "\n", newline="\n")
+    # Rows were drawn bottom up, so the light lands on the top edges.
+    Image.fromarray(image).save(folder / "testing_block.png")
+    print(f"testing_block: {sum(len(p.split()) - 3 for p in polygons)} triangles, {n}x{n} texture")
+
+
+if not sys.argv[1:] or "testing_block" in sys.argv:
+    testing_block()
+for name in [n for n in sys.argv[1:] if n != "testing_block"] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
         "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble"]:
     build(name, *globals()[name]())

@@ -1,35 +1,23 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
-[ext_resource type="Texture2D" path="res://content/maps/arena/tile.svg" id="tile"]
+[ext_resource type="Script" path="res://content/maps/arena/block_room.gd" id="room"]
+[ext_resource type="Texture2D" path="res://content/props/testing_block/testing_block.png" id="texture"]
 
-[sub_resource type="BoxShape3D" id="floor_shape"]
-size = Vector3(24, 1, 24)
+[sub_resource type="BoxShape3D" id="level"]
+size = Vector3(48, 4, 48)
 
-[sub_resource type="StandardMaterial3D" id="floor_mat"]
-albedo_color = Color(0.45, 0.48, 0.55, 1)
-albedo_texture = ExtResource("tile")
-uv1_scale = Vector3(0.25, 0.25, 0.25)
-uv1_triplanar = true
-uv1_world_triplanar = true
+[sub_resource type="BoxShape3D" id="side"]
+size = Vector3(4, 40, 48)
 
-[sub_resource type="BoxMesh" id="floor_mesh"]
-material = SubResource("floor_mat")
-size = Vector3(24, 1, 24)
+[sub_resource type="BoxShape3D" id="end"]
+size = Vector3(40, 40, 4)
 
-[sub_resource type="BoxShape3D" id="centre_shape"]
-size = Vector3(4, 2, 4)
-
-[sub_resource type="StandardMaterial3D" id="centre_mat"]
-albedo_color = Color(0.6, 0.62, 0.7, 1)
-albedo_texture = ExtResource("tile")
-uv1_scale = Vector3(0.25, 0.25, 0.25)
-uv1_triplanar = true
-uv1_world_triplanar = true
-
-[sub_resource type="BoxMesh" id="centre_mesh"]
-material = SubResource("centre_mat")
-size = Vector3(4, 2, 4)
+[sub_resource type="StandardMaterial3D" id="block"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.4
+roughness = 0.55
+texture_filter = 2
 
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
 sky_top_color = Color(0.25, 0.45, 0.75, 1)
@@ -49,28 +37,41 @@ ambient_light_energy = 0.45
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("root")
+build_min = Vector3i(-10, 0, -10)
+build_max = Vector3i(10, 20, 10)
 
-[node name="Floor" type="StaticBody3D" parent="."]
-position = Vector3(0, -0.5, 0)
+[node name="Room" type="StaticBody3D" parent="."]
 collision_layer = 1
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Floor"]
-shape = SubResource("floor_shape")
+[node name="Floor" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, -2, 0)
+shape = SubResource("level")
 
-[node name="Mesh" type="MeshInstance3D" parent="Floor"]
-mesh = SubResource("floor_mesh")
+[node name="Ceiling" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, 42, 0)
+shape = SubResource("level")
 
-[node name="Centre" type="StaticBody3D" parent="."]
-position = Vector3(0, 1, 0)
-collision_layer = 1
-collision_mask = 0
+[node name="West" type="CollisionShape3D" parent="Room"]
+position = Vector3(-22, 20, 0)
+shape = SubResource("side")
 
-[node name="Shape" type="CollisionShape3D" parent="Centre"]
-shape = SubResource("centre_shape")
+[node name="East" type="CollisionShape3D" parent="Room"]
+position = Vector3(22, 20, 0)
+shape = SubResource("side")
 
-[node name="Mesh" type="MeshInstance3D" parent="Centre"]
-mesh = SubResource("centre_mesh")
+[node name="North" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, 20, -22)
+shape = SubResource("end")
+
+[node name="South" type="CollisionShape3D" parent="Room"]
+position = Vector3(0, 20, 22)
+shape = SubResource("end")
+
+[node name="Blocks" type="MultiMeshInstance3D" parent="Room"]
+material_override = SubResource("block")
+cast_shadow = 0
+script = ExtResource("room")
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
