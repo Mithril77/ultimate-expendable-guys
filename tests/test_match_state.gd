@@ -380,6 +380,14 @@ func test_the_dead_drop_everything_and_killers_score() -> void:
 	check(state.attack_of(1, false) == MatchState.UNARMED.light, "empty hands punch")
 
 
+func test_what_kills_decides_the_death() -> void:
+	var state := _fighter_with([&"", &""])
+	state.damage(1, 1, 0, MatchState.Death.DISMEMBERED)
+	check_equal(state.players[1].death, MatchState.Death.NORMAL)
+	state.damage(1, 999, 0, MatchState.Death.DISMEMBERED)
+	check_equal(state.players[1].death, MatchState.Death.DISMEMBERED)
+
+
 func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	var state := _fighter_with([&"bat", &""])
 	state.players[1].hat = &""

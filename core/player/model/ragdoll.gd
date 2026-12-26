@@ -29,6 +29,8 @@ const SPRUNG := 1.0 ## A sudden gain in upward speed like this is a bounce.
 const THUD_SPEED := 2.5 ## Falls that end from this speed can be heard, in m/s.
 const SLACK := 0.6 ## How far the hips may lie from a player at rest before being pulled along.
 const FALL_SLACK := 0.8
+const FLING := 3.0 ## How fast cut off limbs fly, in m/s,
+const FLING_SPIN := 9.0 ## and turn, in radians per second.
 ## Over the left shoulder, seen by the carrier: legs in front, head behind, face down.
 const SHOULDER := Vector3(-0.24, 1.52, 0.02)
 const OVER_SHOULDER := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
@@ -47,6 +49,8 @@ var loose: Array[Node3D] = []
 var _hair: Node3D
 var _stars: StarRing
 var _simulator: PhysicalBoneSimulator3D
+var _half_turns := HalfTurns.new()
+var _lost: Array[PhysicalBone3D] = [] ## Parts of limbs that were cut off. They lie wherever they land.
 var _was_carried := false
 var _fall_speed := 0.0
 var _led := Vector3.ZERO ## The player's speed a moment ago,
@@ -65,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	_events_seen = follow.events_taken
 	if thrown and not carrier and not _was_carried:
 		_throw(change)
-	for part: PhysicalBone3D in _simulator.get_children():
+	for part in _attached():
 		part.collision_mask = 0 if carrier else SOLID_MASK # Don't snag on things while carried.
 		if _was_carried and not carrier:
 			part.linear_velocity = follow.velocity # Leaves with the toss.
@@ -97,7 +101,7 @@ func _physics_process(delta: float) -> void:
 ## Changes the speed of the whole body, the upper half most, to topple it.
 func _throw(change: Vector3) -> void:
 	var middle: float = _simulator.get_node(^"hips").global_position.y
-	for part: PhysicalBone3D in _simulator.get_children():
+	for part in _attached():
 		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
 
 
@@ -110,6 +114,8 @@ func _hang_on(carrier: Player, delta: float) -> void:
 	_turn_part(hips, (carrier.global_basis * OVER_SHOULDER * hips.global_basis.orthonormalized().inverse()).get_rotation_quaternion(), delta)
 	for part_name in DROOP:
 		var part: PhysicalBone3D = _simulator.get_node(part_name)
+		if part in _lost:
+			continue
 		_turn_part(part, Quaternion(part.global_basis.y.normalized(), (carrier.global_basis * DROOP[part_name]).normalized()), delta)
 
 
@@ -118,6 +124,47 @@ func _turn_part(part: PhysicalBone3D, turn: Quaternion, delta: float) -> void:
 		turn = -turn
 	if turn.get_angle() > 0.01:
 		part.angular_velocity = turn.get_axis() * turn.get_angle() * 0.25 / delta
+
+
+func _attached() -> Array[PhysicalBone3D]:
+	var parts: Array[PhysicalBone3D] = []
+	for part: PhysicalBone3D in _simulator.get_children():
+		if part not in _lost:
+			parts.append(part)
+	return parts
+
+
+## Cuts off a limb or a few. The same `luck` picks the same ones on every machine.
+func dismember(luck: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = luck
+	var skeleton: Skeleton3D = _simulator.get_parent()
+	var middle: Vector3 = _simulator.get_node(^"spine").global_position
+	var bones: Array[int] = []
+	for bone_name in Dismember.pick(rng):
+		var bone := skeleton.find_bone(bone_name)
+		bones.append(bone)
+		_half_turns.cut.append(bone_name)
+		var limb: PhysicalBone3D = _simulator.get_node(bone_name)
+		# Choosing no joint would leave the old one in place, so use one that holds nothing.
+		limb.joint_type = PhysicalBone3D.JOINT_TYPE_6DOF
+		for axis: String in ["x", "y", "z"]:
+			limb.set("joint_constraints/%s/linear_limit_enabled" % axis, false)
+			limb.set("joint_constraints/%s/angular_limit_enabled" % axis, false)
+		var away := ((limb.global_position - middle) * Vector3(1, 0, 1)).normalized() * FLING + Vector3.UP * FLING
+		var spin := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * FLING_SPIN
+		for part: PhysicalBone3D in _simulator.get_children():
+			var up := part.get_bone_id()
+			while up >= 0 and up != bone:
+				up = skeleton.get_bone_parent(up)
+			if up == bone:
+				_lost.append(part)
+				part.collision_mask = SOLID_MASK
+				part.linear_velocity += away
+				part.angular_velocity += spin
+	Dismember.cut(skeleton, bones)
+	for bone in bones:
+		Dismember.bleed(skeleton, bone)
 
 
 ## They died: leave the hat and items to the game.
@@ -180,7 +227,7 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player) -
 	for bone in skeleton.get_bone_count():
 		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:
 			simulator.add_child(_make_part(skeleton, bone))
-	skeleton.add_child(HalfTurns.new())
+	skeleton.add_child(_half_turns)
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))

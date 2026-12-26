@@ -13,6 +13,8 @@ const BODY := &"body" ## In the slot of someone carrying a body. Match knows who
 const MAX_INSIDE := 0.3
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
+## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first.
+enum Death { NORMAL, DISMEMBERED }
 
 var rules: MatchRules
 var objective: Objective
@@ -20,13 +22,14 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
+## death: what kind their last one was.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -60,7 +63,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAULT) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, earned = [], health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
+		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", placed = true,
 		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
 	}
@@ -561,8 +564,8 @@ func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 
 
 ## Returns true if the player took damage.
-## `by` is the attacker or whoever placed the trap, or 0.
-func damage(player_id: int, amount: int, by := 0) -> bool:
+## `by` is the attacker or whoever placed the trap, or 0. `death` is how they die if this kills them.
+func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
@@ -570,6 +573,8 @@ func damage(player_id: int, amount: int, by := 0) -> bool:
 		return false
 	player.health = maxi(0, player.health - amount)
 	player.alive = player.health > 0
+	if not player.alive:
+		player.death = death
 	if not player.alive and by != player_id and players.has(by):
 		players[by].kills += 1
 	return true
