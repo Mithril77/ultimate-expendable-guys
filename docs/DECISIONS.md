@@ -42,7 +42,7 @@
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
 - Barbed wire is a roll 1 m across and 2 m long that does a lot of damage to anyone walking through it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
-- A fire trap is a flat iron plate, 2 m square. When a living player or pig steps on it, jets of fire shoot up 2 m from all of it and burn everyone in them once. Then it takes a moment to recharge. Pigs it kills are charred too
+- A fire trap is a flat iron plate, 2 m square. When a living player or pig steps on it, jets of fire shoot up 2 m from all of it and burn everyone in them once. Then it takes a moment to recharge. Pigs killed by it or by a bomb are charred too
 - An autocrossbow is a small machine, 2 m square and about 1 m tall, that shoots an arrow straight ahead about once a second while the round is on. Arrows fly level until they hit something. They hurt players and pigs a lot, knock them back hard, and wear down placed pieces a little
 - A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it kills
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects. The fire fills the range that kills, and the smoke and shock wave end where the damage does
