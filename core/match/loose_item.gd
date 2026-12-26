@@ -7,7 +7,7 @@ signal landed ## Server only: it bumped into something, hard enough to hear.
 
 const GLIDE_RATE := 20.0
 const HEARD_SPEED := 1.5
-const HEAVY_BOUNCE := 0.2 ## Share of their speed that chests and bombs keep when they hit something.
+const HEAVY_BOUNCE := 0.45 ## Share of their speed that chests and bombs keep when they hit something.
 
 ## Server only: it has come to rest, and everyone has been told where.
 var is_settled := false

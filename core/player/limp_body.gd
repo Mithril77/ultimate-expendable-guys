@@ -5,7 +5,7 @@ extends RigidBody3D
 
 const RADIUS := 0.28
 const LENGTH := 1.7
-const BOUNCE := 0.3 ## Share of its speed that it keeps when it hits something.
+const BOUNCE := 0.45 ## Share of its speed that it keeps when it hits something.
 const TOPPLE := 7.0 ## The fastest it starts turning over, in radians per second.
 const MASS := 60.0
 const REST_SPEED := 2.0 ## Slower than this on the ground, it stops rolling,
