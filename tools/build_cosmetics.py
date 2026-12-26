@@ -25,9 +25,12 @@ LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
+OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
-    "buzz_cut": ("HAIR", [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]),  # Black, dark blond.
+    "buzz_cut": ("HAIR", OTHER_HAIR),
+    "monk_cut": ("HAIR", OTHER_HAIR),
+    "shaggy_hair": ("HAIR", OTHER_HAIR),
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
@@ -37,7 +40,8 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None):
+    """under_hat: where the points go while a hat is worn. The game knows it as a blend shape."""
     corners, mirrored = [tuple(p) for p in points], []
     for i, (x, y, z) in enumerate(corners[:]):
         mirrored.append(i if abs(x) < 1e-5 else len(corners))
@@ -81,6 +85,13 @@ def build(name, points, polygons, paint, second=None, weights=None):
     mesh.materials.append(material)
     model = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(model)
+    if under_hat:
+        model.shape_key_add(name="Basis")
+        flat = model.shape_key_add(name="under_hat")
+        for i, (x, y, z) in enumerate(under_hat):
+            flat.data[i].co = (x, y, z)
+            if mirrored[i] != i:
+                flat.data[mirrored[i]].co = (-x, y, z)
     if weights:
         model.parent = rig
         groups = [body.on_side(w, "_r") for w in weights] + [None] * (len(corners) - len(points))
@@ -183,6 +194,112 @@ nape1 nape2 occiput1 occiput0
         return np.array([rgb(c) for c in HAIR])[np.clip(tone, 0, len(HAIR) - 1)]
 
     return outer + inner, polygons, paint
+
+
+def haircut(columns, rows):
+    """Thick hair as one sheet, wrapped from its top edge down the outside and back up underneath.
+
+    columns: degrees round the head, 90 at the front to -90 at the back. rows: for each, a function
+    from the column's number to (how far down, thickness). How far down is a height, or degrees above
+    level if it is over 2.
+    """
+    middle = Vector((0, -.005, 1.70))
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
+
+    def spot(turn, down, thick):
+        round_ = Vector((math.cos(math.radians(turn)) if abs(turn) != 90 else 0, math.sin(math.radians(turn)), 0))
+        if down > 2:
+            start, way = middle, (round_ * math.cos(math.radians(down)) + Vector((0, 0, math.sin(math.radians(down))))).normalized()
+            if down >= 90:
+                way = Vector((0, 0, 1))
+        else:
+            start, way = Vector((0, middle.y, down)), round_
+        far = skull.ray_cast(start, way)[3] or 0
+        # Below the ears it hangs straight down instead of following the neck.
+        if down < 1.66:
+            far = max(far, .088)
+        return start + way * (far + thick)
+
+    points, grid = [], []
+    for row in rows:
+        line = []
+        for number, turn in enumerate(columns):
+            down, thick = row(number)
+            if down >= 90 and line:
+                line.append(line[0])
+                continue
+            line.append(len(points))
+            points.append(spot(turn, down, thick))
+        grid.append(line)
+    polygons = []
+    for high, low in zip(grid, grid[1:]):
+        for a in range(len(columns) - 1):
+            f = [high[a], high[a + 1], low[a + 1], low[a]]
+            f = [v for i, v in enumerate(f) if v not in f[:i]]
+            # Split so that it bulges. Dents would make it look crumpled.
+            if len(f) == 4:
+                q = [points[v] for v in f]
+                f = f[1:] + f[:1] if ((q[0] + q[2]) / 2 - middle).length < ((q[1] + q[3]) / 2 - middle).length else f
+                polygons += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
+            else:
+                polygons.append(tuple(f))
+
+    # Room inside a hat: the bucket's, which is the tightest there is.
+    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
+    up = Vector((0, math.sin(tip), math.cos(tip)))
+    squeezed = []
+    for p in points:
+        height = (p - rim).dot(up)
+        if height > -.015:
+            axis = rim + up * height
+            room = (.1335 - .0912 * max(height, 0)) * .966 - .006
+            out = p - axis
+            p = axis + out * min(1, room / max(out.length, 1e-6)) - up * max(height - .160, 0)
+        squeezed.append(p)
+
+    def paint(p, n, soft, _):
+        # Locks running down from the crown, each one flat tone, with a few dark gaps between them.
+        side, ahead = np.abs(p[:, 0]), p[:, 1] - middle.y
+        turn = np.arctan2(ahead, side) + .05 * np.sin(p[:, 2] * 95)
+        lock = np.floor(turn * .11 * DENSITY / 2)
+        chance = lambda seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        length = np.floor((p[:, 2] + .03 * chance(3)) * DENSITY / 9)
+        tone = 1 + (n[:, 2] > .45) - (n[:, 2] < -.5) + (chance(length) > .74) - (chance(length + 40) > .84)
+        return dye(HAIR, tone)
+
+    return points, polygons, paint, None, None, squeezed
+
+
+def monk_cut():
+    """A bald crown in a thick ring of hair, cut straight round like a bowl."""
+    ends = [1.719, 1.718, 1.713, 1.690, 1.676, 1.660, 1.652]
+    full = [.017, .018, .021, .029, .029, .022, .018]  # Enough at the sides to cover the tops of the ears.
+    return haircut([90, 62, 36, 8, -22, -56, -90], [
+        lambda i: (48, -.004), lambda i: (45, .011), lambda i: (24, full[i] + .003),
+        lambda i: (ends[i], full[i]), lambda i: (ends[i] + .003, -.004)])
+
+
+def shaggy_hair():
+    """Medium length and wavy: parted in the middle, off the forehead but for a few loose locks, over the ears."""
+    columns = [90, 78, 66, 54, 43, 31, 16, 0, -16, -34, -52, -71, -90]
+    ends = [1.768, 1.733, 1.752, 1.708, 1.690, 1.612, 1.642, 1.594, 1.630, 1.586, 1.622, 1.582, 1.606]
+    fringe = 5  # The first columns end on the forehead.
+
+    def between(share, thick, wave):
+        def row(i):
+            end = math.degrees(math.atan2(ends[i] - 1.70, .10))
+            angle = 58 + (end - 58) * share
+            z = 1.70 + .10 * math.tan(math.radians(angle))
+            return (angle if angle > 12 else z), (.013 if i == 0 else thick) + (wave if i % 2 else -wave)
+        return row
+
+    return haircut(columns, [
+        lambda i: (90, .018), lambda i: (58, .013 if i == 0 else .028),
+        between(.34, .031, .005), between(.60, .030, -.007), between(.82, .027, .007),
+        lambda i: (ends[i], .013 if i < fringe else (.027 if i % 2 else .016)),
+        lambda i: (ends[i] + .004, -.002 if i < fringe else .002),
+        lambda i: (ends[i] + .012 if i < fringe else 1.69, -.006)])
 
 
 def threads(column, deep, row):
@@ -669,5 +786,5 @@ def bucket():
     return [Vector(s) for s in spots], polygons, paint, handle
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair"]:
     build(name, *globals()[name]())
