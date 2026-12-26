@@ -26,7 +26,7 @@ extends Resource
 ## For a dead body that gets to the finish, instead of finish_points.
 @export var post_mortem_points := 2
 @export var kill_points := 1
-## For finishing with a pig in your arms, even if everyone makes it.
+## For finishing with a living pig in your arms, even if everyone makes it.
 @export var pig_points := 2
 @export var knockout_seconds := 2.5
 ## Landing after a fall of this many metres or more may knock the player out.

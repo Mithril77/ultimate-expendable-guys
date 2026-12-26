@@ -3,6 +3,7 @@ extends BaseNetInput
 ## Reads the local player's controls once per network tick. Owned by that player;
 ## these values are the only thing a client sends about its character.
 
+const MAX_PITCH := 1.4 ## How far up and down players can look, in radians.
 const SENSITIVITY := 0.003
 
 var movement := Vector3.ZERO
@@ -32,7 +33,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw = wrapf(yaw - event.relative.x * SENSITIVITY, -PI, PI)
-		pitch = clampf(pitch - event.relative.y * SENSITIVITY, -1.4, 1.4)
+		pitch = clampf(pitch - event.relative.y * SENSITIVITY, -MAX_PITCH, MAX_PITCH)
 	elif event.is_action_pressed(&"toggle_camera"):
 		player.camera_rig.toggle_mode()
 	elif event.is_action_pressed(&"fire") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
