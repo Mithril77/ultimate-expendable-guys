@@ -29,6 +29,7 @@
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows and beard match, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
+- Players collect cosmetics. They start with bald, the buzz cut, no beard, and every hair and eye colour, and have to unlock the rest. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, common and uncommon so far
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 - Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
 
@@ -60,6 +61,9 @@
 | Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rubble 2000, spikes 2500. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
+| How cosmetics are unlocked | No way yet; `Collection.unlock()` is there for it |
+| Which cosmetics are uncommon | Bandana, Kettle Helm, Compression Shirt, Cargo Pants, Monk Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
+| Colours of cosmetics | Unlocking a piece unlocks all its colours |
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |

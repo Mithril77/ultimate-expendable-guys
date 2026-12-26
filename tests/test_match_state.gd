@@ -1,12 +1,13 @@
 extends TestSuite
 
 const Phase := MatchState.Phase
+const OUTFIT := {hat = &"bucket", upper = &"linen_shirt", lower = &"linen_pants", hair = &"buzz_cut", beard = &"", eyes = &"eyes"}
 
 
 func _match_with(count: int) -> MatchState:
 	var state := MatchState.new()
 	for id in range(1, count + 1):
-		state.add_player(id, "P%d" % id)
+		state.add_player(id, "P%d" % id, OUTFIT)
 	return state
 
 
@@ -86,7 +87,7 @@ func test_last_player_standing_scores() -> void:
 func test_round_runs_until_everyone_finishes_or_dies() -> void:
 	var state := MatchState.new(null, ReachFinishObjective.new())
 	for id in [1, 2, 3]:
-		state.add_player(id, "P%d" % id)
+		state.add_player(id, "P%d" % id, OUTFIT)
 	_start_placing(state)
 	check(not state.finish(1), "no finishing before the fight")
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
@@ -103,7 +104,7 @@ func test_round_runs_until_everyone_finishes_or_dies() -> void:
 func test_finish_scoring() -> void:
 	var state := MatchState.new(null, ReachFinishObjective.new())
 	for id in [1, 2, 3]:
-		state.add_player(id, "P%d" % id)
+		state.add_player(id, "P%d" % id, OUTFIT)
 	_start_placing(state)
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	state.finish(2)
@@ -336,7 +337,7 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	state.lose_hat(1, Vector3.ZERO, Vector3.UP)
 	check_equal([state.items.size(), state.players[1].hat], [3, &""])
 	state._begin_pick(Registry.props)
-	check_equal([state.items.size(), state.players[1].hat], [0, Outfit.DEFAULT.hat])
+	check_equal([state.items.size(), state.players[1].hat], [0, OUTFIT.hat])
 
 
 func test_the_dead_finish_for_fewer_points() -> void:
@@ -349,7 +350,7 @@ func test_the_dead_finish_for_fewer_points() -> void:
 	state.objective.award_points(state)
 	check_equal(state.players[2].score, state.rules.post_mortem_points)
 	check_equal(state.players[1].score, state.rules.finish_points + state.rules.first_points)
-	state.add_player(3, "Late")
+	state.add_player(3, "Late", OUTFIT)
 	check(not state.finish(3), "someone who only just joined")
 
 
