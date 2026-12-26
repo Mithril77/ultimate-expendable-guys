@@ -21,5 +21,7 @@ extends Resource
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.
 @export var finish_points := 5
 @export var first_points := 1
+## For a dead body that gets to the finish, instead of finish_points.
+@export var post_mortem_points := 2
 @export var kill_points := 1
 @export var knockout_seconds := 2.5
