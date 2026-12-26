@@ -1,7 +1,7 @@
 class_name ScoreScroll
 extends Control
 ## The scoreboard: a scroll that unrolls after each round. Every player has a bar of drawn
-## blocks, one per point, and this round's are drawn in one kind at a time. Only for show.
+## blocks, each as wide as the points it was worth, and this round's are drawn in one kind at a time. Only for show.
 
 ## In the order they are drawn in. Kinds with `rare` are only in the legend once somebody has some.
 const KINDS: Dictionary[StringName, Dictionary] = {
@@ -21,11 +21,10 @@ const FAINT_INK := Color(0.165, 0.114, 0.09, 0.22)
 const RED_INK := Color("9c2f24")
 
 const PIXEL := 3.0 ## Screen pixels per painted pixel, as in tools/build_ui.py.
-const BLOCK := Vector2(24, 36)
+const BLOCK := Vector2(24, 36) ## One point.
 const OPEN_SECONDS := 0.7
 const CLOSE_SECONDS := 0.3
-const BLOCK_GAP := 0.13 ## Seconds between one block and the next.
-const DRAW_SECONDS := 0.16 ## How long one block takes to draw.
+const POINT_SECONDS := 0.13 ## How long one point takes to draw.
 const KIND_GAP := 0.3
 const NAMES_X := 48.0
 const BARS_X := 222.0
@@ -42,7 +41,7 @@ var _subtitle := ""
 var _win_score := 1
 var _columns := 1
 var _legend: Array[StringName] = []
-## [{name, blocks: [{kind, at}]}], where `at` is when the block starts being drawn.
+## [{name, blocks: [{kind, points, at}]}], where `at` is when the block starts being drawn.
 var _rows: Array[Dictionary] = []
 var _unheard: Array[float] = []
 
@@ -82,29 +81,30 @@ func _read(state: MatchState) -> void:
 		var blocks: Array[Dictionary] = []
 		for entry: Array in player.earned:
 			if entry[0] != state.round_number:
-				_add_blocks(blocks, entry, -1.0)
+				_add_block(blocks, entry, -INF)
 		_rows.append({name = player.name, blocks = blocks})
 	var start := OPEN_SECONDS + KIND_GAP
 	for kind in KINDS:
 		var most := 0
 		var row := 0
 		for player: Dictionary in state.players.values():
+			var points := 0
 			for entry: Array in player.earned:
 				if entry[0] == state.round_number and entry[1] == kind:
-					_add_blocks(_rows[row].blocks, entry, start)
-					most = maxi(most, entry[2])
+					_add_block(_rows[row].blocks, entry, start + points * POINT_SECONDS)
+					points += entry[2]
+			most = maxi(most, points)
 			row += 1
 		for i in most:
-			_unheard.append(start + i * BLOCK_GAP)
+			_unheard.append(start + i * POINT_SECONDS)
 		if most > 0:
-			start += most * BLOCK_GAP + KIND_GAP
+			start += most * POINT_SECONDS + KIND_GAP
 	for row in _rows:
-		_columns = maxi(_columns, row.blocks.size())
+		_columns = maxi(_columns, row.blocks.reduce(func(sum: int, block: Dictionary) -> int: return sum + block.points, 0))
 
 
-func _add_blocks(blocks: Array[Dictionary], entry: Array, start: float) -> void:
-	for i: int in entry[2]:
-		blocks.append({kind = entry[1], at = start + i * BLOCK_GAP})
+func _add_block(blocks: Array[Dictionary], entry: Array, at: float) -> void:
+	blocks.append({kind = entry[1], points = entry[2], at = at})
 	if entry[1] not in _legend:
 		_legend.append(entry[1])
 
@@ -184,20 +184,32 @@ func _draw_row(row: Dictionary, y: float, height: float, cell: float) -> void:
 	var block_y := snappedf(y + (height - BLOCK.y) / 2.0, PIXEL)
 	_paper.draw_string(TEXT_FONT, Vector2(NAMES_X, baseline), row.name, HORIZONTAL_ALIGNMENT_RIGHT, BARS_X - NAMES_X - 15.0, 27, INK)
 	var total := 0
-	for i: int in row.blocks.size():
-		var block: Dictionary = row.blocks[i]
-		var done := clampf((_time - block.at) / DRAW_SECONDS, 0.0, 1.0)
-		if done > 0.0:
-			total += 1
-			_draw_block(block.kind, i, Vector2(BARS_X + i * cell, block_y), cell, done)
+	var x := BARS_X
+	for block: Dictionary in row.blocks:
+		var drawn := clampf((_time - block.at) / POINT_SECONDS, 0.0, block.points)
+		total += floori(drawn)
+		_draw_block(block.kind, block.points, Vector2(x, block_y), cell, drawn)
+		x += block.points * cell
 	_paper.draw_string(TEXT_FONT, Vector2(BARS_X + BARS_WIDTH + 6.0, baseline + 3.0), str(total), HORIZONTAL_ALIGNMENT_CENTER, 72, 39, INK)
 
 
-## Drawn from the bottom up. Each picture holds two versions side by side, so that bars don't look stamped.
-func _draw_block(kind: StringName, index: int, at: Vector2, width: float, done := 1.0) -> void:
-	var shown := snappedf(BLOCK.y * done, PIXEL)
-	var part := Rect2(BLOCK.x * (index % 2), BLOCK.y - shown, BLOCK.x, shown)
-	_paper.draw_texture_rect_region(KINDS[kind].art, Rect2(at.x, at.y + BLOCK.y - shown, width, shown), part)
+## Drawn from left to right, `drawn` points of it so far. Each picture holds a block's two ends,
+## a middle that repeats, and the symbol that goes in the centre.
+func _draw_block(kind: StringName, points: int, at: Vector2, cell: float, drawn: float) -> void:
+	var art: Texture2D = KINDS[kind].art
+	var full := points * BLOCK.x
+	var shown := snappedf(drawn * BLOCK.x, PIXEL)
+	var parts: Array[Vector3] = [Vector3(0, 0, PIXEL)] # Where it goes, where it is in the picture, and its width.
+	for i in points:
+		var from := PIXEL if i == 0 else 0.0
+		parts.append(Vector3(i * BLOCK.x + from, BLOCK.x + from, BLOCK.x - from - (PIXEL if i == points - 1 else 0.0)))
+	parts.append(Vector3(full - PIXEL, BLOCK.x - PIXEL, PIXEL))
+	parts.append(Vector3(snappedf((full - BLOCK.x) / 2.0, PIXEL), BLOCK.x * 2.0, BLOCK.x))
+	var squeeze := cell / BLOCK.x
+	for part in parts:
+		var width := minf(part.z, shown - part.x)
+		if width > 0.0:
+			_paper.draw_texture_rect_region(art, Rect2(at.x + part.x * squeeze, at.y, width * squeeze, BLOCK.y), Rect2(part.y, 0, width, BLOCK.y))
 
 
 func _draw_legend(y: float) -> void:
@@ -206,6 +218,6 @@ func _draw_legend(y: float) -> void:
 	var gap := 36.0
 	var x: float = (_paper.size.x - widths.reduce(func(sum: float, w: float) -> float: return sum + w) - gap * (widths.size() - 1)) / 2.0
 	for i in _legend.size():
-		_draw_block(_legend[i], 0, Vector2(x, y).snappedf(PIXEL), BLOCK.x)
+		_draw_block(_legend[i], 1, Vector2(x, y).snappedf(PIXEL), BLOCK.x, 1.0)
 		_paper.draw_string(TEXT_FONT, Vector2(x + BLOCK.x + 9.0, y + 26.0), KINDS[_legend[i]].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 		x += widths[i] + gap
