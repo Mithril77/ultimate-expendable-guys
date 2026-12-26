@@ -104,7 +104,7 @@ func take_off(slot: StringName) -> void:
 		_holders.erase(slot)
 		_fit_hair()
 		if slot == &"face":
-			for parameter: StringName in [&"paint", &"lid"]:
+			for parameter: StringName in [&"paint", &"lid", &"drawn_brows"]:
 				(_head().get_surface_override_material(0) as ShaderMaterial).set_shader_parameter(parameter, null)
 
 

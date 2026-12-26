@@ -14,7 +14,8 @@ import build_character_female as female
 CONTENT = Path(__file__).resolve().parent.parent / "content" / "cosmetics_female"
 # Each map is a face in the texture's own pixels. The number is the row that it starts at: the eyes are rows 200 to 196,
 # the mouth 190 and 189. A map of 10 columns is the right half, from the centre line out. One of 19 is a whole face.
-# Letters are colours, and how much each covers. As the eyes keep the colour that the player chose, maps leave irises alone.
+# Letters are colours, and how much each covers. As the eyes keep the colour that the player chose, maps leave irises alone:
+# e keeps the eyes clear of "all", the colour of a whole painted face.
 MAKEUP = (202, """
 ...tttttt.
 ...ssssssl
@@ -37,15 +38,37 @@ FRECKLES = (196, """
 .f..g.f..g..f..g.f.
 ...f...g...g..f....
 """)
+PORCELAIN = (205, """
+...hhhh...
+.......hh.
+....tttt.h
+...ssssss.
+...ssssss.
+...tttttsl
+...llllll.
+...eeeeel.
+...eeeee..
+....ttt...
+......cccc
+.....cbbbb
+.....cbbbb
+......cbbc
+qq.....cc.
+MMM.......
+gqq.......
+qq........
+""")
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
+    "porcelain": [{"all": ("e8dad7", .9), "e": ("", 0), "s": ("d99db0", .95), "t": ("e6c2ca", .95), "c": ("e8b9c4", .95), "b": ("e093a7", .95), "l": ("2a1518", 1), "h": (brow, .85), "q": (lip, 1), "M": (mouth, 1), "g": (gloss, 1)} for lip, mouth, gloss, brow in (("8c0f1f", "3d050d", "cf5468", "a83350"), ("1b181d", "070609", "625c68", "3b2a33"))],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
-# The map, the name, whether it is uncommon, whether it covers the eyelids, and the letter that stands for each colour.
+# The map, the name, whether it is uncommon, the letter that stands for each colour, and other lines for def.tres.
 FACES = {
-    "makeup": (MAKEUP, "Makeup", 0, False, "q"),
-    "freckles": (FRECKLES, "Freckles", 0, False, "f"),
+    "makeup": (MAKEUP, "Makeup", 0, "q", []),
+    "porcelain": (PORCELAIN, "Porcelain", 1, "q", ["lid = Color(0.902, 0.761, 0.792, 1)", "drawn_brows = true"]),
+    "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
 
@@ -58,10 +81,13 @@ def painter(face, palette, alpha):
         across, down = np.floor(p[:, 0] * female.DENSITY + .5).astype(int), top - np.floor(p[:, 2] * female.DENSITY + .5).astype(int)
         across = across + 9 if len(rows[0]) == 19 else np.abs(across)
         result = np.zeros((len(p), 3))
+        shade = lambda key: palette[key][1] * 255 if alpha else [int(palette[key][0][k:k + 2] or "0", 16) for k in (0, 2, 4)]
+        if "all" in palette:  # From the hairline to the jaw, and back to the ears.
+            side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+            result[(z < 1.668) & (side < .088) & (z > 1.430) & (forward > np.interp(z, (1.440, 1.520), (.030, .002)))] = shade("all")
         for i in np.where((n[:, 1] > .25) & (down >= 0) & (down < len(rows)) & (across >= 0) & (across < len(rows[0])))[0]:
             if (key := rows[down[i]][across[i]]) != ".":
-                color, cover = palette[key]
-                result[i] = cover * 255 if alpha else [int(color[k:k + 2], 16) for k in (0, 2, 4)]
+                result[i] = shade(key)
         return result
 
     return paint
@@ -72,7 +98,7 @@ cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.eye_marks = female.eye_marks
 body.unwrap = lambda corners, polygons, _: layout.extend((corners, polygons, cups)) or female.unwrap(corners, polygons, cups, female.paint)
 body.build()
-for name, (face, title, rarity, lids, main) in FACES.items():
+for name, (face, title, rarity, main, extra) in FACES.items():
     folder = CONTENT / name
     folder.mkdir(parents=True, exist_ok=True)
     palettes = PALETTES[name]
@@ -82,7 +108,7 @@ for name, (face, title, rarity, lids, main) in FACES.items():
     files = [("skin", f"{name}.png")] + [(f"color_{i}", f"{name}_{i}.png") for i in range(1, len(palettes))]
     lines = ['[gd_resource type="Resource" script_class="CosmeticDef" format=3]', "", '[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]']
     lines += [f'[ext_resource type="Texture2D" path="res://content/cosmetics_female/{name}/{file}" id="{key}"]' for key, file in files]
-    lines += ["", "[resource]", 'script = ExtResource("script")', f'display_name = "{title}"', 'slot = &"face"'] + ["rarity = 1"] * rarity + ['bone = &""', 'skin = ExtResource("skin")'] + ["painted_lids = true"] * lids
+    lines += ["", "[resource]", 'script = ExtResource("script")', f'display_name = "{title}"', 'slot = &"face"'] + ["rarity = 1"] * rarity + ['bone = &""', 'skin = ExtResource("skin")'] + extra
     if len(palettes) > 1:
         lines.append("colors = Array[Texture2D]([" + ", ".join(f'ExtResource("{key}")' for key, _ in files[1:]) + "])")
     colors = [[int(palette[main][0][k:k + 2], 16) / 255 for k in (0, 2, 4)] for palette in palettes]

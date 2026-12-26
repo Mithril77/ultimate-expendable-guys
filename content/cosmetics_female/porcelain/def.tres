@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/porcelain/porcelain.png" id="skin"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/porcelain/porcelain_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Porcelain"
+slot = &"face"
+rarity = 1
+bone = &""
+skin = ExtResource("skin")
+lid = Color(0.902, 0.761, 0.792, 1)
+drawn_brows = true
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.549, 0.059, 0.122, 1), Color(0.106, 0.094, 0.114, 1)])
