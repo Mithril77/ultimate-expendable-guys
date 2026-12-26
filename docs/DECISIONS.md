@@ -18,7 +18,7 @@
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player your traps kill. If everyone finishes, finishing scores nothing, except when playing alone
-- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped
+- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes)
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)
@@ -41,6 +41,6 @@
 | Pickup rules | No pickups yet |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
-| Character and map art | Plain low-poly body in brown boxers, the same for every player; the map is a closed 40 m room of Testing Blocks |
+| Character and map art | One low-poly body with a buzz cut, linen pants and leather boots, the same for every player; the map is a closed 40 m room of Testing Blocks |
 
 When something is decided, move it to Settled in the same pull request that builds it.

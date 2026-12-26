@@ -385,6 +385,14 @@ for side, s in (("r", 1), ("l", -1)):
         BONES[f"{name}_{side}"] = (f"{parent}_{side}", flip @ Vector(joint), flip @ Vector(joint) + Vector((0, 0, .05)))
 
 
+LIMBS = {"clavicle", "shoulder", "upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
+
+
+def on_side(weight, side):
+    """The same weights with the bones of one side: thigh becomes thigh_r."""
+    return {(name + side if name in LIMBS else name): value for name, value in weight.items()}
+
+
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -404,16 +412,14 @@ def build():
 
     # Mirror, sharing the vertices on the centre line.
     corners, mirrored = list(verts), []
-    limbs = {"clavicle", "shoulder", "upper_arm", "elbow", "forearm", "hand", "thigh", "knee", "shin", "foot"}
-    named = lambda w, side: {(n + side if n in limbs else n): v for n, v in w.items()}
-    groups = [named(w, "_r") for w in weights]
+    groups = [on_side(w, "_r") for w in weights]
     for i, p in enumerate(verts):
         if abs(p.x) < 1e-6:
             mirrored.append(i)
         else:
             mirrored.append(len(corners))
             corners.append(Vector((-p.x, p.y, p.z)))
-            groups.append(named(weights[i], "_l"))
+            groups.append(on_side(weights[i], "_l"))
     polygons = faces + [tuple(mirrored[i] for i in reversed(f)) for f in faces]
 
     mesh = bpy.data.meshes.new("Body")
@@ -466,6 +472,17 @@ def build():
         nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
         mesh.materials.append(material)
     print("triangles:", sum(len(p.vertices) - 2 for p in mesh.polygons))
+    # From the waistband down is a mesh of its own, which clothes can hide.
+    legs = body.copy()
+    legs.name, legs.data = "Legs", mesh.copy()
+    scene.collection.objects.link(legs)
+    lower = {i for i, f in enumerate(faces) if i in boxer_faces or any({"thigh", "shin", "foot"} & set(weights[v]) for v in f)}
+    for part, keep in ((body, False), (legs, True)):
+        bm = bmesh.new()
+        bm.from_mesh(part.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.index % len(faces) in lower) != keep], context="FACES")
+        bm.to_mesh(part.data)
+        bm.free()
     return rig, body
 
 

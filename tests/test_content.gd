@@ -41,7 +41,9 @@ func test_cosmetics_fit_the_body() -> void:
 	var skeleton: Skeleton3D = body.find_child("Skeleton3D")
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
-		check(skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
+		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
+		for part in def.hides:
+			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for id in CharacterModel.DEFAULT_COSMETICS:
 		check(Registry.cosmetics.has(id), "no cosmetic called %s" % id)
 	body.free()
