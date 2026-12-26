@@ -1028,6 +1028,44 @@ def fire_trap():
     return [(plate, nails, LAID, HERE)], False
 
 
+def pyro_turret():
+    """Pyro Turret: a keg of pitch on a low wooden stand, with a flared iron nozzle towards -Z.
+    2 m square and 1.2 m tall. The fire comes out 0.72 m up."""
+    up = (0, 1, 0)
+    mid, wide = .72, np.tan(np.pi / 8)
+    ways = [np.array([np.cos(a), np.sin(a), 0]) for a in np.arange(8) * np.pi / 4 + np.pi / 8]
+    parts = []
+
+    def ring(r0, z0, r1, z1, thick, tones, stone, **more):
+        for i, out in enumerate(ways):
+            a, b = out * r0 + [0, mid, z0], out * r1 + [0, mid, z1]
+            parts.append(limb(a, b, (r0 * wide, r1 * wide), thick, tones[i % len(tones)], stone, out, **more))
+
+    def lid(r, z, tone, stone, **more):
+        for out in ways:
+            parts.append(limb([0, mid, z], out * r + [0, mid, z], (.005, r * wide), .015, tone, stone, (0, 0, 1), **more))
+
+    for s in (-1, 1):
+        parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
+        for z in (.62, .08):
+            parts.append(limb((s * .56, .12, z), (s * .27, .5, z), .07, .06, .02, None, (0, 0, 1)))
+    for z in (.62, .08, -.52):
+        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
+    ring(.36, .8, .36, -.1, .03, (.04, -.06, .08, -.02, .02, -.09, .06, -.04), None)
+    for z in (.7, .35, 0):
+        ring(.395, z + .04, .395, z - .04, .012, (-.08,), "iron", stamp="hoop")
+    lid(.36, .77, -.1, None, stamp="lid")
+    lid(.36, -.07, -.1, None, stamp="lid")
+    ring(.13, -.05, .12, -.66, .02, (-.05,), "iron", stamp="barrel")
+    ring(.12, -.64, .2, -.84, .02, (-.16,), "iron", stamp="flare")
+    lid(.13, -.7, .1, "ember", stamp="glow")
+    parts.append(limb((0, 1.04, .35), (0, 1.2, .35), .08, .08, -.1, "iron"))  # The filler cap.
+    # A little brazier under the mouth keeps it lit.
+    parts.append(limb((0, .2, -.58), (0, .42, -.58), (.07, .12), .1, -.2, "iron"))
+    parts.append(limb((0, .42, -.58), (0, .435, -.58), .09, .07, .1, "ember"))
+    return parts, False
+
+
 def arrow_parts(tip=HERE):
     """One arrow, 0.8 m long, flying towards -Z with its tip at `tip`."""
     tip = np.array(tip, float)
@@ -1470,7 +1508,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))

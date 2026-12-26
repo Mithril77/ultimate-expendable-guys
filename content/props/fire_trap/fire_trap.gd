@@ -3,12 +3,12 @@ extends Node3D
 
 const DAMAGE := 50
 const BURN_TIME := 1.0
-const RECHARGE_TIME := 1.5
 
-var _since := INF ## Seconds since it last went off.
+var _recharge_time := 1.5
+var _at_rest := INF
+var _since := INF ## Seconds since it last went off, or `_at_rest` between rounds.
 var _burned: Array[Node3D] = [] ## Each body only once every time.
 
-@onready var _plate: Area3D = $Plate
 @onready var _fire: Area3D = $Fire
 @onready var _jets: CPUParticles3D = $Jets
 @onready var _lamp: OmniLight3D = $Lamp
@@ -19,23 +19,37 @@ func _physics_process(delta: float) -> void:
 		return
 	var game: Match = get_tree().get_first_node_in_group(&"match")
 	if game.state.phase != MatchState.Phase.FIGHT:
-		_since = INF
+		_since = _at_rest
 		return
 	_since += delta
-	if _since >= BURN_TIME + RECHARGE_TIME and _plate.get_overlapping_bodies().any(_is_living.bind(game)):
+	if _since >= BURN_TIME + _recharge_time and _is_triggered(game):
 		_since = 0.0
 		_burned.clear()
 		game.set_off(str(name).to_int())
+		_go_off(game)
 	if _since >= BURN_TIME:
 		return
 	for body in _fire.get_overlapping_bodies():
-		if body in _burned or not _is_living(body, game):
+		if body in _burned or not _is_living(body, game) or not _reaches(body):
 			continue
 		_burned.append(body)
 		if body is Pig:
 			game.hurt_pig(body.pig, body, body.position, DAMAGE, false, true)
 		else:
 			game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.BURNED)
+
+
+func _is_triggered(game: Match) -> bool:
+	return $Plate.get_overlapping_bodies().any(_is_living.bind(game))
+
+
+## Whatever else happens on the server when it goes off.
+func _go_off(_game: Match) -> void:
+	pass
+
+
+func _reaches(_body: Node3D) -> bool:
+	return true
 
 
 func _is_living(body: Node3D, game: Match) -> bool:

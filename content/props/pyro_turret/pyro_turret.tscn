@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/props/pyro_turret/pyro_turret.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/props/pyro_turret/pyro_turret.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/pyro_turret/pyro_turret.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="base"]
+size = Vector3(1.4, 0.2, 1.65)
+
+[sub_resource type="BoxShape3D" id="keg"]
+size = Vector3(0.9, 1.1, 0.95)
+
+[sub_resource type="BoxShape3D" id="nozzle"]
+size = Vector3(0.4, 0.72, 0.65)
+
+[sub_resource type="BoxShape3D" id="fire"]
+size = Vector3(1, 1, 2)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="flame"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("flame")
+radius = 0.22
+height = 0.44
+radial_segments = 6
+rings = 3
+
+[sub_resource type="Curve" id="size"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(0.6, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="heat"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25, 0.55, 0.85)
+colors = PackedColorArray(1, 0.914, 0.627, 1, 1, 0.706, 0.235, 1, 0.941, 0.439, 0.118, 1, 0.722, 0.204, 0.102, 1)
+
+[node name="PyroTurretProp" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Base" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.1, 0.09)
+shape = SubResource("base")
+
+[node name="Keg" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.55, 0.35)
+shape = SubResource("keg")
+
+[node name="Nozzle" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.56, -0.455)
+shape = SubResource("nozzle")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Fire" type="Area3D" parent="."]
+position = Vector3(0, 0.75, -1.86)
+collision_layer = 0
+collision_mask = 10
+
+[node name="Shape" type="CollisionShape3D" parent="Fire"]
+shape = SubResource("fire")
+
+[node name="Jets" type="CPUParticles3D" parent="."]
+position = Vector3(0, 0.72, -0.82)
+emitting = false
+amount = 90
+lifetime = 0.4
+randomness = 0.3
+cast_shadow = 0
+mesh = SubResource("puff")
+emission_shape = 1
+emission_sphere_radius = 0.07
+direction = Vector3(0, 0, -1)
+spread = 11.0
+gravity = Vector3(0, 1, 0)
+initial_velocity_min = 3.6
+initial_velocity_max = 4.9
+scale_amount_min = 0.7
+scale_amount_max = 1.2
+scale_amount_curve = SubResource("size")
+color_ramp = SubResource("heat")
+
+[node name="Lamp" type="OmniLight3D" parent="."]
+position = Vector3(0, 1, -1.8)
+light_color = Color(1, 0.706, 0.235, 1)
+light_energy = 0.0
+omni_range = 5.0
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.72, -0.8)
