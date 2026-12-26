@@ -760,7 +760,7 @@ func _after_tick_loop() -> void:
 		_limp.queue_free()
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
-	visual.visible = (ghost or form == Form.ALIVE and alive) and not out and not (is_local() and camera_rig.first_person)
+	visual.visible = (ghost or form == Form.ALIVE and alive) and not out and not (is_local() and camera_rig.is_inside_head())
 	name_label.visible = (ghost or form == Form.ALIVE and carried_by == 0) and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count

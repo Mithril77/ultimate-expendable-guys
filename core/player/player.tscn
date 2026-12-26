@@ -36,11 +36,7 @@ outline_size = 12
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("rig")
 
-[node name="Arm" type="SpringArm3D" parent="CameraRig"]
-collision_mask = 5
-margin = 0.2
-
-[node name="Camera" type="Camera3D" parent="CameraRig/Arm"]
+[node name="Camera" type="Camera3D" parent="CameraRig"]
 
 [node name="Input" type="Node" parent="."]
 script = ExtResource("input")
