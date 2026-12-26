@@ -34,6 +34,8 @@ position = Vector3(0, 0.5, 0)
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("hazard")
+damage = 1000
+min_fall_speed = 10.0
 
 [node name="Shape" type="CollisionShape3D" parent="Points"]
 shape = SubResource("points")
