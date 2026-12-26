@@ -120,58 +120,51 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# Only the landmarks of the head reference, joined by single large planes: no hair, blank eyes,
-# no lips. Rows of the skull run from front centre (0) round to back centre.
+# Construction planes: a round skull, one slanted plane for each eye socket, a box nose, a front
+# plane from the cheekbone to the chin, the side of the jaw and a chin bevel. No hair, eyes or lips.
+# Rows of the skull run from front centre (0) round to back centre.
 for name, *position in (
-    ("cap0", 0, 0.01, 1.7815),
-    ("cap1", 0, -0.036, 1.7815),
-    ("dome0", 0, 0.0565, 1.77),
-    ("dome1", 0.029, 0.046, 1.769),
-    ("dome2", 0.045, 0.015, 1.7675),
-    ("dome3", 0.049, -0.017, 1.767),
-    ("dome4", 0.0415, -0.055, 1.767),
-    ("dome5", 0.023, -0.072, 1.767),
-    ("dome6", 0, -0.0775, 1.767),
-    ("line0", 0, 0.093, 1.735),
-    ("line1", 0.042, 0.0735, 1.734),
-    ("line2", 0.0635, 0.036, 1.734),
-    ("line3", 0.071, -0.014, 1.734),
-    ("line4", 0.062, -0.066, 1.733),
-    ("line5", 0.036, -0.0915, 1.732),
-    ("line6", 0, -0.0985, 1.732),
-    ("brow0", 0, 0.0995, 1.6905),
-    ("brow1", 0.014, 0.0982, 1.6875),
-    ("brow2", 0.051, 0.0812, 1.689),
-    ("brow3", 0.0668, 0.048, 1.6905),
-    ("brow4", 0.073, -0.006, 1.691),
+    ("cap0", 0, 0.012, 1.7805),
+    ("cap1", 0, -0.036, 1.7805),
+    ("dome0", 0, 0.06, 1.7685),
+    ("dome1", 0.03, 0.049, 1.768),
+    ("dome2", 0.0465, 0.016, 1.7665),
+    ("dome3", 0.0505, -0.017, 1.766),
+    ("dome4", 0.043, -0.054, 1.766),
+    ("dome5", 0.024, -0.0715, 1.766),
+    ("dome6", 0, -0.077, 1.766),
+    ("line0", 0, 0.091, 1.736),
+    ("line1", 0.043, 0.073, 1.736),
+    ("line2", 0.063, 0.035, 1.736),
+    ("line3", 0.07, -0.014, 1.736),
+    ("line4", 0.061, -0.065, 1.736),
+    ("line5", 0.0355, -0.0905, 1.736),
+    ("line6", 0, -0.097, 1.736),
+    ("brow0", 0, 0.0985, 1.6925),
+    ("brow1", 0.015, 0.0965, 1.6905),
+    ("brow2", 0.049, 0.08, 1.692),
+    ("brow3", 0.0665, 0.047, 1.692),
+    ("brow4", 0.073, -0.006, 1.692),
     ("brow5", 0.067, -0.062, 1.689),
     ("brow6", 0.041, -0.09, 1.688),
     ("brow7", 0, -0.0985, 1.688),
-    ("eye0", 0.017, 0.0865, 1.6795),
-    ("eye1", 0.049, 0.0765, 1.68),
-    ("eye2", 0.052, 0.0755, 1.669),
-    ("eye3", 0.019, 0.0885, 1.664),
-    ("cheek0", 0.0155, 0.089, 1.657),
-    ("cheek1", 0.057, 0.0758, 1.6545),
-    ("cheek2", 0.0685, 0.0475, 1.655),
-    ("cheek3", 0.07, 0.002, 1.654),
-    ("nose0", 0, 0.0965, 1.68),
-    ("nose1", 0.007, 0.094, 1.679),
-    ("nose2", 0, 0.116, 1.6405),
-    ("nose3", 0.0075, 0.112, 1.6395),
-    ("nose4", 0.0142, 0.0945, 1.6315),
-    ("nose5", 0, 0.098, 1.628),
-    ("mouth0", 0, 0.0968, 1.604),
-    ("mouth1", 0.0232, 0.0882, 1.603),
-    ("mouth2", 0.0428, 0.0685, 1.6055),
-    ("mouth3", 0.058, 0.04, 1.6095),
-    ("chin0", 0, 0.095, 1.571),
-    ("chin1", 0.015, 0.0905, 1.571),
-    ("chin2", 0, 0.0835, 1.554),
-    ("chin3", 0.0135, 0.0795, 1.5555),
-    ("jaw0", 0.03, 0.07, 1.5625),
-    ("jaw1", 0.046, 0.04, 1.571),
-    ("jaw2", 0.059, 0, 1.587),
+    ("cheek0", 0.0165, 0.0835, 1.669),
+    ("cheek1", 0.057, 0.0615, 1.671),
+    ("cheek2", 0.0665, 0.052, 1.655),
+    ("cheek3", 0.0705, 0.004, 1.657),
+    ("cheek4", 0.0455, 0.0693, 1.612),
+    ("nose0", 0, 0.0955, 1.682),
+    ("nose1", 0.0085, 0.0935, 1.681),
+    ("nose2", 0, 0.117, 1.637),
+    ("nose3", 0.0085, 0.114, 1.636),
+    ("nose4", 0.016, 0.0905, 1.628),
+    ("nose5", 0, 0.0965, 1.625),
+    ("chin0", 0, 0.0965, 1.5735),
+    ("chin1", 0.0155, 0.092, 1.5735),
+    ("chin2", 0, 0.0885, 1.556),
+    ("chin3", 0.0215, 0.083, 1.5595),
+    ("jaw0", 0.043, 0.043, 1.567),
+    ("jaw1", 0.0585, -0.002, 1.585),
     ("nape0", 0.0605, -0.022, 1.621),
     ("nape1", 0.056, -0.051, 1.619),
     ("nape2", 0.034, -0.0715, 1.618),
@@ -187,34 +180,25 @@ dome4 dome5 cap1
 dome5 dome6 cap1
 brow0 brow1 brow2 line1 line0
 brow0 brow1 nose1 nose0
-brow1 brow2 eye1 eye0
-eye0 eye1 eye2 eye3
-eye3 eye2 cheek1 cheek0
-brow2 brow3 cheek2 cheek1 eye2 eye1
+brow1 brow2 cheek1 cheek0 nose1
+brow2 brow3 cheek2 cheek1
 brow3 brow4 cheek3 cheek2
-brow1 eye0 nose1
-nose1 eye0 eye3 cheek0
 nose0 nose1 nose3 nose2
 nose1 cheek0 nose4 nose3
 nose2 nose3 nose4 nose5
-cheek0 cheek1 mouth2 mouth1 nose4
-cheek1 cheek2 mouth3 mouth2
-cheek2 cheek3 jaw2 mouth3
-nose5 nose4 mouth1 mouth0
-mouth0 mouth1 chin1 chin0
-mouth1 mouth2 jaw0 chin1
-mouth2 mouth3 jaw2 jaw1 jaw0
+cheek0 cheek1 cheek2 cheek4 chin1 nose4
+nose5 nose4 chin1 chin0
+cheek2 cheek3 jaw1 jaw0 cheek4
+cheek4 jaw0 chin3 chin1
 chin0 chin1 chin3 chin2
-chin1 jaw0 chin3
 brow4 brow5 nape1 nape0 cheek3
-cheek3 nape0 jaw2
+cheek3 nape0 jaw1
 brow5 brow6 nape2 nape1
 brow6 brow7 nape3 nape2
 chin2 chin3 neck1 neck0
-chin3 jaw0 neck1
-jaw0 jaw1 neck2 neck1
-jaw1 jaw2 neck3 neck2
-jaw2 nape0 neck3
+chin3 jaw0 neck2 neck1
+jaw0 jaw1 neck3 neck2
+jaw1 nape0 neck3
 nape0 nape1 neck4 neck3
 nape1 nape2 neck5 neck4
 nape2 nape3 neck6 neck5
