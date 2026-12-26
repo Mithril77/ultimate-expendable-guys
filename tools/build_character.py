@@ -147,12 +147,12 @@ for name, *position in (
     ("brow5", 0.067, -0.062, 1.689),
     ("brow6", 0.041, -0.09, 1.688),
     ("brow7", 0, -0.0985, 1.688),
-    ("eye0", 0.017, 0.086, 1.68),
-    ("eye1", 0.049, 0.0755, 1.6805),
-    ("eye2", 0.052, 0.0735, 1.667),
-    ("eye3", 0.019, 0.085, 1.6655),
-    ("cheek0", 0.0165, 0.0915, 1.6615),
-    ("cheek1", 0.057, 0.0775, 1.6615),
+    ("eye0", 0.017, 0.0865, 1.6795),
+    ("eye1", 0.049, 0.0765, 1.68),
+    ("eye2", 0.052, 0.0755, 1.669),
+    ("eye3", 0.019, 0.0885, 1.664),
+    ("cheek0", 0.0155, 0.089, 1.657),
+    ("cheek1", 0.0565, 0.0745, 1.654),
     ("cheek2", 0.069, 0.049, 1.654),
     ("cheek3", 0.071, 0.002, 1.652),
     ("nose0", 0, 0.0985, 1.68),
@@ -190,8 +190,7 @@ brow0 brow1 nose1 nose0
 brow1 brow2 eye1 eye0
 eye0 eye1 eye2 eye3
 eye3 eye2 cheek1 cheek0
-brow2 cheek1 eye2 eye1
-brow2 brow3 cheek2 cheek1
+brow2 brow3 cheek2 cheek1 eye2 eye1
 brow3 brow4 cheek3 cheek2
 brow1 eye0 nose1
 nose1 eye0 eye3 cheek0
