@@ -80,6 +80,19 @@ func award(id: int, kind: StringName, points: int) -> void:
 		players[id].earned.append([round_number, kind, points])
 
 
+## Who has the most points, or 0 if that is a draw or nobody has any.
+func winner() -> int:
+	var best := 0
+	var leader := 0
+	for id: int in players:
+		if players[id].score > best:
+			best = players[id].score
+			leader = id
+		elif players[id].score == best:
+			leader = 0
+	return leader
+
+
 func has_winner() -> bool:
 	return players.values().any(func(p: Dictionary) -> bool: return p.score >= rules.win_score)
 

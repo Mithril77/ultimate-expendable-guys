@@ -9,6 +9,7 @@ signal changed
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"normal"
+const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
@@ -76,6 +77,8 @@ func _physics_process(delta: float) -> void:
 	var before := state.phase
 	if state.tick(delta, Registry.props):
 		_dirty = true
+		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER and state.winner() != 0:
+			_receive_chest.rpc_id(state.winner(), WIN_CHEST)
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
 			_respawn_everyone(Player.Form.ALIVE)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
@@ -590,7 +593,7 @@ func _show_blast(at: Vector3) -> void:
 	add_child(blast)
 
 
-## For whoever brought it to the finish: theirs to open in the menu.
+## For whoever brought it to the finish, or won the match: theirs to open in the menu.
 @rpc("authority", "call_local", "reliable")
 func _receive_chest(id: StringName) -> void:
 	Collection.add_chest(id)

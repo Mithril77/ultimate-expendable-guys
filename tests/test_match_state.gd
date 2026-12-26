@@ -145,6 +145,15 @@ func test_match_ends_once_someone_has_enough_points() -> void:
 	check_equal(state.phase, Phase.MATCH_OVER)
 
 
+func test_a_draw_has_no_winner() -> void:
+	var state := _match_with(2)
+	check_equal(state.winner(), 0)
+	state.award(1, &"kill", 1)
+	check_equal(state.winner(), 1)
+	state.award(2, &"kill", 1)
+	check_equal(state.winner(), 0)
+
+
 func test_match_ends_after_all_rounds_and_can_restart() -> void:
 	var state := _match_with(2)
 	state.start_match(Registry.props)

@@ -113,12 +113,9 @@ func _write_title(state: MatchState) -> void:
 	_title = "Round %d" % state.round_number
 	_subtitle = "First to %d wins" % _win_score
 	if state.phase == MatchState.Phase.MATCH_OVER:
-		var best := 0
-		for player: Dictionary in state.players.values():
-			best = maxi(best, player.score)
-		var winners := state.players.values().filter(func(p: Dictionary) -> bool: return p.score == best)
-		_title = "%s wins!" % winners[0].name if winners.size() == 1 else "It's a draw!"
-		_subtitle = "Final score"
+		var winner := state.winner()
+		_title = "%s wins!" % state.players[winner].name if winner != 0 else "It's a draw!"
+		_subtitle = "The prize is a %s!" % Registry.items[Match.WIN_CHEST].display_name if winner != 0 else "Final score"
 	elif state.objective is ReachFinishObjective and state.objective.is_too_easy(state):
 		_subtitle = "Too easy! Everyone made it, so no points for finishing."
 	elif state.round_number >= state.rules.rounds:

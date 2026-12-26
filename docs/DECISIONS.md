@@ -43,6 +43,7 @@
 - The angel statue, 2 m tall, does nothing for now
 - A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
 - The Pig is a common prop: a mud pad, 2 m square, with a pig on it that wanders off when the round starts. It is hurt by whatever hurts players, and can be knocked out and killed the same way. Players carry it in both hands by the same rules as a chest, whether awake, knocked out or dead, and it coming round doesn't make them drop it. Throwing it knocks it out. Finishing with it in hand, alive, gives a small bonus, and it is back on its pad the next round
+- Winning a match gives a Loot Chest, the uncommon kind. A draw gives nobody one
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic, in one colour, that they don't own yet, more often a common one
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 - Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
