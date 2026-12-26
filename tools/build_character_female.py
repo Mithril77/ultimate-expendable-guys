@@ -138,7 +138,7 @@ for row in (
     ("cap0", 0, .040, 1.7770), ("cap1", .040, -.006, 1.7770), ("cap2", 0, -.052, 1.7750),
     ("line0", 0, .0800, 1.7440), ("line1", .0460, .0620, 1.7430), ("line2", .0665, -.006, 1.7430), ("line3", .0500, -.0730, 1.7400), ("line4", 0, -.0905, 1.7390),
     ("brow3", .0785, -.008, 1.6890), ("brow4", .0570, -.0830, 1.6880), ("brow5", 0, -.1020, 1.6880),
-    ("occiput0", .0530, -.0700, 1.6440), ("occiput1", 0, -.0880, 1.6430), ("nape0", .0590, -.0200, 1.6140), ("nape1", .0460, -.0500, 1.6100), ("nape2", 0, -.0620, 1.6090),
+    ("occiput0", .0530, -.0700, 1.6440), ("occiput1", 0, -.0880, 1.6430), ("nape0", .0565, -.0200, 1.6100), ("nape1", .0460, -.0500, 1.6100), ("nape2", 0, -.0620, 1.6090),
 ):
     head_point(*row)
 
@@ -147,10 +147,12 @@ for row in (
     ("brow0", 0, .1008, 1.6920), ("brow1", .0150, .0993, 1.6930), ("brow_arch", .0400, .0948, 1.6985), ("brow2", .0600, .0858, 1.6915),
     ("ridge0", .0150, .0943, 1.6875), ("ridge_arch", .0400, .0898, 1.6930), ("ridge1", .0600, .0811, 1.6875),
     ("bridge0", 0, .0960, 1.6730), ("bridge1", .0105, .0949, 1.6727), ("nose0", 0, .1040, 1.6300), ("nose1", .0055, .1027, 1.6295), ("nose2", .0100, .0925, 1.6235), ("nose3", 0, .0945, 1.6230),
-    ("cheek0", .0675, .0730, 1.6440), ("cheek1", .0525, .0755, 1.6000), ("chin0", 0, .0910, 1.5640), ("chin1", .0125, .0870, 1.5655),
-    ("jaw0", .0595, .0040, 1.5950), ("jaw1", .0390, .0460, 1.5735),
+    ("cheek0", .0675, .0730, 1.6440), ("cheek1", .0490, .0785, 1.6000), ("chin0", 0, .0910, 1.5640), ("chin1", .0130, .0870, 1.5650),
+    ("jaw0", .0575, .0020, 1.6000), ("jaw1", .0324, .0443, 1.5796),  # Level with the flat plane from the mouth to the corner of the jaw to the chin.
 ):
     head_point(*row)
+for name, up in (("neck0", .004), ("neck1", .005), ("neck2", .012), ("neck3", .012)):
+    verts[points[name]].z += up  # Tucked up behind the jawline, so that nothing hangs below it from the side.
 
 # The bust: a low dome of two rings and a middle, round against the chest. They are
 # wide, nearly meet in the middle, and are fullest on that side and above.
@@ -180,7 +182,8 @@ NEW_FACES = {
     "brow0 brow1 brow2 line1 line0": "brow0 brow1 brow_arch brow2 line1 line0",
     "brow1 brow2 ridge1 ridge0": "brow1 brow_arch ridge_arch ridge0, brow_arch brow2 ridge1 ridge_arch",
     "ridge0 ridge1 cheek0 chin1 nose2": "ridge0 ridge_arch ridge1 cheek0 cheek1 chin1 nose2",
-    "cheek0 jaw1 chin1": "cheek0 jaw1 cheek1, cheek1 jaw1 chin1",
+    "cheek0 jaw0 jaw1": "cheek0 jaw0 cheek1",  # The jaw is two flat planes, that meet from its corner to the mouth.
+    "cheek0 jaw1 chin1": "cheek1 jaw0 jaw1 chin1",
     "clav0 sternum pec0 pec1 arm1p clav2 clav1": "clav0 sternum bust_top clav2 clav1, clav2 bust_top arm1p," + ",".join(bust_faces),
     "pec1 pec2 arm2p arm1p": "pec2 arm2p arm1p",
     "pec0 under0 under1 pec1": cup_faces[0],
