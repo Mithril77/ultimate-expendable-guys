@@ -10,16 +10,18 @@ extends Resource
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
 ## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
-## nobody has it, it tumbles around as a LooseHat.
+## nobody has it, it tumbles around as a LooseItem.
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
-## A chest, carried in both hands by someone who can't attack or carry a body meanwhile. Whoever
-## brings it to the finish keeps it, to open in the menu. Its scene stands on its origin.
+## A chest, carried in both hands by someone who can't attack meanwhile. Whoever brings it to the
+## finish keeps it, to open in the menu. Its scene stands on its origin. Once moved, it is a LooseItem.
 @export var is_loot := false
+## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
+@export var is_body := false
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
+@export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
 
 ## Folder name, filled in by Registry.
 var id := &""
@@ -27,6 +29,11 @@ var id := &""
 
 func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
+
+
+## Whether left click throws it.
+func is_thrown() -> bool:
+	return is_hat or is_loot or is_body
 
 
 ## A model of this lying flat, or standing if it is a chest, with its middle on `at`.

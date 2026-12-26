@@ -80,7 +80,7 @@ func _compare_player(id: int, was: Dictionary, now: Dictionary) -> void:
 		Sfx.play(&"pick_up", at)
 	elif _count(now.slots) < _count(was.slots):
 		var held: ItemDef = Registry.items.get(was.slots[was.active])
-		if held == null or not held.is_hat: # Hats are heard when they are thrown and land.
+		if held == null or not held.is_thrown(): # Those are heard when they are thrown and land.
 			Sfx.play(&"drop", at)
 	elif now.slots != was.slots: # Traded for one on the floor.
 		Sfx.play(&"pick_up", at)

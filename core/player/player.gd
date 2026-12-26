@@ -14,6 +14,7 @@ const SPEED := 7.0
 const GHOST_SPEED := 10.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
+const LIMP_GRAVITY := 12.0 ## For bodies, about what their ragdolls fall at. The living's would yank them down.
 const GROUND_ACCEL := 45.0
 const GROUND_DECEL := 51.0
 const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
@@ -55,6 +56,7 @@ const TOSS_HEIGHT := 0.9
 ## Knockback lifts people off the floor, or friction would stop them at once.
 const KNOCK_LIFT := 2.0
 const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
+const LIMP_LIFT := 0.6 ## Share of the lift for the knocked out, who fall more slowly.
 
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
@@ -229,7 +231,8 @@ func put_down_spot(lift := 0.0) -> Vector3:
 ## Server only. Throws the player on the next simulated tick, and knocks them out for `out_seconds`.
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
-	add_event({velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE), out = _to_ticks(out_seconds)})
+	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or not _match.state.players[player_id].alive else 1.0)
+	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn, or leaves their body lying there.
@@ -358,7 +361,7 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if grounded:
 		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * delta)
-	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta)
+	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta)
 
 
 func _step_body(delta: float, tick: int, knocked: bool) -> void:

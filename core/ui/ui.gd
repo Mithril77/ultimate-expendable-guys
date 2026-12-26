@@ -112,12 +112,12 @@ func _prompt_for(player: Player) -> String:
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if player.is_knocked_out():
 		return ""
-	if player.carrying != 0:
-		return "Left click  Toss"
 	var lines := PackedStringArray()
 	var held := game.state.held_item(player.player_id)
 	if held and held.is_loot:
 		lines.append("Carry it to the finish!")
+	if held and (held.is_loot or held.is_body):
+		lines.append("Left click  Throw")
 	var item := game.item_in_reach(player)
 	if not item.is_empty():
 		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)

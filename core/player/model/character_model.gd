@@ -134,8 +134,8 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
-	_arm.item = held
-	if held:
+	_arm.item = null if held and held.is_body else held
+	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held))
 	if stowed:
 		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK))
@@ -163,7 +163,7 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 func attack(heavy: bool) -> void:
 	var move := (_held if _held else MatchState.UNARMED).attack(heavy)
 	_arm.start(move)
-	if move: # There is none with a chest in hand.
+	if move: # There is no heavy one for everything.
 		Sfx.play_later(move.sound_name(), _player, move.hit_delay - WHOOSH_TIME)
 
 
@@ -198,7 +198,7 @@ func drop_ragdoll(push: Vector3, carrying := false) -> Ragdoll:
 	ragdoll.mark(not carrying)
 	if carrying:
 		var body: Skeleton3D = head.get_parent()
-		if _held:
+		if _held and not _held.is_body:
 			ragdoll.loose.append(_hold(body, _held))
 		if _stowed:
 			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.ON_BACK))

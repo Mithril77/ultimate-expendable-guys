@@ -24,14 +24,14 @@
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
-- Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
+- Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Carrying someone also makes them slow. The knocked out are dropped when they come round
 - The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows and beard match, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
 - Players collect cosmetics. They start with bald, the buzz cut, no beard, and every hair and eye colour, and have to unlock the rest from loot chests. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, common and uncommon so far
-- A loot chest is an uncommon prop. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, and whoever has it can't attack or carry a body. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
+- A loot chest is an uncommon prop. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic they don't own yet, more often a common one
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 - Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
@@ -55,7 +55,7 @@
 | Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
-| Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. |
+| Carrying | F picks up a body within reach, at half speed. Being knocked out, dying or finishing drops the body. |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
