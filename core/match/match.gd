@@ -78,6 +78,7 @@ func set_mode(id: StringName) -> void:
 	if Session.options.has("fast"):
 		rules = rules.duplicate()
 		rules.rounds = 2
+		rules.roll_seconds = 1.0
 		rules.pick_seconds = 3.0
 		rules.place_seconds = 4.0
 		rules.fight_seconds = 8.0

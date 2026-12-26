@@ -7,7 +7,9 @@
 - Built so several people's AI agents can work on it together
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment, place, play, show scores
-- Players place props as flying ghosts of their own character
+- Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces) and uncommon (the stone ones, rubble, spikes and the bat) so far
+- Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). A few seconds later players may click one to grab it. Placing starts once everyone has one, or when time runs out
+- Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
@@ -40,7 +42,8 @@
 | How many props are on offer | One per player plus two spare; slow pickers get a leftover |
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
-| Rounds and timers | 5 rounds, 15 s to pick, 20 s to place, 30 s to fight |
+| Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
+| Rounds and timers | 5 rounds, 3 s for the tray to settle, 15 s to pick, 20 s to place, 30 s to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Item controls | 1, 2 or the mouse wheel to swap |

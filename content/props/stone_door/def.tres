@@ -8,3 +8,4 @@ script = ExtResource("script")
 display_name = "Stone Door"
 scene = ExtResource("scene")
 is_wall = true
+rarity = 1

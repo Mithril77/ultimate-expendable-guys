@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://core/ui/ui.gd" id="ui"]
 [ext_resource type="PackedScene" path="res://core/ui/wardrobe.tscn" id="wardrobe"]
+[ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
+[ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -31,6 +33,9 @@ border_color = Color(0.87, 0.82, 0.72, 1)
 script = ExtResource("ui")
 slot_style = SubResource("slot")
 active_slot_style = SubResource("slot_active")
+
+[node name="PropTray" parent="." instance=ExtResource("tray")]
+visible = false
 
 [node name="Top" type="Label" parent="."]
 anchors_preset = 10
@@ -135,6 +140,34 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 14
 horizontal_alignment = 1
 
+[node name="PropSlot" type="PanelContainer" parent="."]
+visible = false
+custom_minimum_size = Vector2(96, 96)
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -48.0
+offset_top = -112.0
+offset_right = 48.0
+offset_bottom = -16.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("slot_active")
+
+[node name="Icon" type="TextureRect" parent="PropSlot"]
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("prop_icon")
+
+[node name="Name" type="Label" parent="PropSlot"]
+size_flags_vertical = 8
+theme_override_constants/outline_size = 6
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+
 [node name="Prompt" type="Label" parent="."]
 anchors_preset = 7
 anchor_left = 0.5
@@ -223,18 +256,6 @@ horizontal_alignment = 1
 
 [node name="Wardrobe" parent="." instance=ExtResource("wardrobe")]
 visible = false
-
-[node name="Pick" type="CenterContainer" parent="."]
-visible = false
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Box" type="PanelContainer" parent="Pick"]
-
-[node name="Offers" type="HFlowContainer" parent="Pick/Box"]
-custom_minimum_size = Vector2(740, 0)
-alignment = 1
 
 [node name="Board" type="CenterContainer" parent="."]
 visible = false

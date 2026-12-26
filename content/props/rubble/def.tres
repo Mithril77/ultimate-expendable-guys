@@ -9,3 +9,4 @@ display_name = "Rubble Pile"
 scene = ExtResource("scene")
 is_small = true
 needs_floor = true
+rarity = 1

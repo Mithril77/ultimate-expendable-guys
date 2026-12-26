@@ -2,6 +2,9 @@ class_name PropDef
 extends Resource
 ## One placeable prop. Lives at content/props/<id>/def.tres
 
+enum Rarity { COMMON, UNCOMMON }
+const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
+
 @export var display_name := ""
 @export var scene: PackedScene
 ## Footprint in grid cells before rotation.
@@ -19,7 +22,9 @@ extends Resource
 ## An item that lies on top of this at the start of each round, from content/items.
 @export var item := &""
 @export var item_at := Vector3.ZERO
-## Relative chance of being dealt.
+## How often its tier comes up is `rarity_chances` in the mode's rules.
+@export var rarity := Rarity.COMMON
+## Chance of being dealt relative to others of the same rarity. 0 is never.
 @export var weight := 1.0
 
 ## Folder name, filled in by Registry.

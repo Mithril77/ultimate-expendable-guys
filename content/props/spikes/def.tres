@@ -8,3 +8,4 @@ script = ExtResource("script")
 display_name = "Spikes"
 scene = ExtResource("scene")
 needs_floor = true
+rarity = 1

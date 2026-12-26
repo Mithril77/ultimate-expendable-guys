@@ -8,6 +8,10 @@ extends Resource
 @export var rounds := 5
 ## Props on offer beyond one per player.
 @export var spare_offers := 2
+## Relative chance of each PropDef.Rarity, common first.
+@export var rarity_chances: Array[float] = [70.0, 30.0]
+## How long the props tumble into the tray before anyone may pick.
+@export var roll_seconds := 3.0
 @export var pick_seconds := 15.0
 @export var place_seconds := 20.0
 @export var fight_seconds := 60.0
