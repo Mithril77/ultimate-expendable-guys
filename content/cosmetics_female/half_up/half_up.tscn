@@ -1,0 +1,91 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/half_up/half_up.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="HalfUp" instance=ExtResource("model")]
+
+[node name="curl" parent="half_up" index="0"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-22, 22)
+drag = 4.0
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_end" parent="half_up/curl" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-25, 25)
+drag = 5.4
+wind = 1.5
+clear_of = &"chest"
+
+[node name="curl_1_r" parent="half_up" index="1"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-24, 30)
+drag = 3.6
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_1_r_end" parent="half_up/curl_1_r" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-25, 25)
+drag = 5.0
+wind = 1.5
+clear_of = &"chest"
+
+[node name="curl_1_l" parent="half_up" index="2"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-30, 24)
+drag = 4.4
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_1_l_end" parent="half_up/curl_1_l" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-25, 25)
+drag = 5.8
+wind = 1.5
+clear_of = &"chest"
+
+[node name="curl_2_r" parent="half_up" index="3"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-14, 34)
+drag = 3.2
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_2_r_end" parent="half_up/curl_2_r" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-25, 25)
+drag = 4.6
+wind = 1.5
+clear_of = &"chest"
+
+[node name="curl_2_l" parent="half_up" index="4"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-34, 14)
+drag = 3.8
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_2_l_end" parent="half_up/curl_2_l" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-25, 25)
+drag = 5.2
+wind = 1.5
+clear_of = &"chest"
