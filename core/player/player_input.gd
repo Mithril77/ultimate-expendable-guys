@@ -3,7 +3,7 @@ extends BaseNetInput
 ## Reads the local player's controls once per network tick. Owned by that player;
 ## these values are the only thing a client sends about its character.
 
-const MAX_PITCH := 1.4 ## How far up and down players can look, in radians.
+const MAX_PITCH := 1.55 ## How far up and down players can look, in radians.
 const SENSITIVITY := 0.003
 
 var movement := Vector3.ZERO
