@@ -198,6 +198,12 @@ def _(i): return Mix(0.6).put(whoosh(0.4, 160, 2600, 0.5), 0, 1).put(whoosh(0.3,
 @sound("throw", 0.4)
 def _(i): return Mix(0.45).put(whoosh(0.22, 450, 3600), 0, 1).put(whoosh(0.2, 700, 3000), 0.14, 0.4).put(cloth(0.12), 0, 0.3).done()
 
+@sound("throw_soft", 0.35)
+def _(i): return Mix(0.4).put(whoosh(0.2, 450, 3000), 0, 0.7).put(cloth(0.3), 0.03, 0.8).done()
+
+@sound("throw_soft_hit", 0.5, 2)
+def _(i): return Mix(0.4).put(burst(0.12, 700, 5000, 40), 0, 1).put(cloth(0.2), 0.02, 0.6).put(grunt(near(145), 0.14), 0.03, 0.4).done()
+
 @sound("punch_hit", 0.6, 3)
 def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).put(grunt(near(140, 0.12), 0.16), 0.03, 0.5).done()
 
@@ -266,6 +272,9 @@ for m, f in (("wood", 330), ("metal", 360)):
     @sound(f"hat_{m}", 0.45, 3)
     def _(i, m=m, f=f):
         return Mix(1.0).put(knock(m, near(f, 0.1), 0.7), 0, 1, 0.15).put(knock(m, near(f * 1.1), 0.4), 0.07, 0.3).done(0.5)
+
+@sound("hat_cloth", 0.3, 2)
+def _(i): return Mix(0.3).put(cloth(0.2), 0, 1).put(thump(0.1, 90, 30, 40), 0.05, 0.4).done()
 
 
 # ---- building and breaking
