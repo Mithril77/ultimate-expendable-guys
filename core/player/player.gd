@@ -3,8 +3,8 @@ extends CharacterBody3D
 ## A character. Movement is server-authoritative with client prediction: all
 ## movement code must stay inside _rollback_tick, which netfox may re-run.
 
-## NONE: hidden and frozen. GHOST: flying around to place props. ALIVE: fighting.
-enum Form { NONE, GHOST, ALIVE }
+## NONE: hidden and frozen. GHOST: flying around to place props. ALIVE: fighting. DEAD: a body on the floor.
+enum Form { NONE, GHOST, ALIVE, DEAD }
 ## What a living character's body is doing.
 enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 
@@ -19,6 +19,7 @@ const GROUND_DECEL := 51.0
 const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
 const AIR_ACCEL := 11.0
 const AIR_OVERSPEED_DECEL := 1.0
+const CARRY_SPEED := 0.5 ## Share of the normal speed while carrying someone.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
 const CROUCH_SPEED := 3.2
@@ -42,6 +43,11 @@ const MANTLE_FACING := 0.6 ## How directly you must face the ledge, 1 is dead on
 const MANTLE_TIME := 0.25
 const MANTLE_RISE := 0.6 ## Share of the time spent going up, before going forward.
 const MANTLE_EXIT_SPEED := 3.8
+
+const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
+const TOSS_SPEED := 6.0
+const TOSS_LIFT := 4.0
+const TOSS_HEIGHT := 0.9
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
 const KNOCK_LIFT := 2.0
@@ -69,8 +75,10 @@ var slide_ready_tick := 0
 var mantle_tick := 0
 var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
-var knocks_taken := 0 ## How many of the server's `_knocks` have been applied.
+var events_taken := 0 ## How many of the server's `_events` have been applied.
 var out_until := 0 ## The tick a knocked out player comes round.
+var carrying := 0 ## Whose body is on this player's shoulder, or 0.
+var carried_by := 0
 
 var _match: Match
 var _spawn_target := 0
@@ -78,7 +86,8 @@ var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
-var _knocks: Array[Dictionary] = [] ## Server only: [{tick, velocity, out}], every one so far. `out` is in ticks.
+var _stop_form := Form.NONE
+var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), at, carrying and carried_by.
 var _seen_spawns := 0
 var _ragdoll: Ragdoll
 var _limp: Ragdoll ## While knocked out. It trails after the real position.
@@ -128,14 +137,14 @@ func apply_data(data: Dictionary) -> void:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
 	_last_push = data.push
 	if alive and not data.alive:
-		stop()
 		# Health is left over when a round simply ends.
+		stop(Form.DEAD if data.health <= 0 else Form.NONE)
 		if data.health <= 0:
 			_drop_ragdoll(data.push)
 	alive = data.alive
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	name_label.text = data.name
-	_shape.set_deferred(&"disabled", not alive)
+	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
 ## Server only. Takes effect on the next simulated tick.
@@ -148,17 +157,42 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 
 
 func is_knocked_out() -> bool:
-	return alive and form == Form.ALIVE and NetworkTime.tick < out_until
+	return alive and form == Form.ALIVE and (NetworkTime.tick < out_until or carried_by != 0)
+
+
+## True for a body that someone could pick up.
+func is_limp() -> bool:
+	return form == Form.DEAD or is_knocked_out()
+
+
+func carrier() -> Player:
+	return _match.get_player(carried_by) if carried_by != 0 else null
+
+
+## Server only. See `_events`. Takes effect on the next simulated tick.
+func add_event(event: Dictionary) -> void:
+	event.tick = NetworkTime.tick + 1
+	_events.append(event)
+
+
+## Where someone this player carries goes, `lift` above the floor.
+func put_down_spot(lift := 0.0) -> Vector3:
+	var up := Vector3.UP * lift
+	if not _is_clear(global_position, up):
+		up = Vector3.ZERO
+	var ahead := Basis(Vector3.UP, rotation.y) * Vector3.FORWARD * PUT_DOWN_DISTANCE
+	return global_position + up + (ahead if _is_clear(global_position + up, ahead) else Vector3.ZERO)
 
 
 ## Server only. Throws the player on the next simulated tick, and knocks them out for `out_seconds`.
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
-	_knocks.append({tick = NetworkTime.tick + 1, velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE), out = _to_ticks(out_seconds)})
+	add_event({velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE), out = _to_ticks(out_seconds)})
 
 
-## Hides and freezes the player until the next respawn.
-func stop() -> void:
+## Hides and freezes the player until the next respawn, or leaves their body lying there.
+func stop(as_form := Form.NONE) -> void:
+	_stop_form = as_form
 	# Never change a tick that may already have been simulated and sent.
 	_stop_tick = NetworkTime.tick + 1
 
@@ -188,6 +222,7 @@ func _drop_ragdoll(push: Vector3) -> void:
 		_ragdoll.let_go(push)
 	else:
 		_ragdoll = visual.drop_ragdoll(push)
+		_ragdoll.follow = self
 
 
 func _clear_ragdoll() -> void:
@@ -210,16 +245,22 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		form = _spawn_form
 		stance = Stance.STAND
-		knocks_taken = _knocks.size()
+		events_taken = _events.size()
 		out_until = 0
+		carrying = 0
+		carried_by = 0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
-		form = Form.NONE
+		form = _stop_form
 	if form == Form.NONE:
 		velocity = Vector3.ZERO
 		return
-	var knocked := form == Form.ALIVE and _take_knocks(tick)
-	if form == Form.ALIVE and tick < out_until:
+	var knocked := form != Form.GHOST and _take_events(tick)
+	_fit_collision()
+	if carried_by != 0:
+		_step_carried()
+		return
+	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
 		_step_limp(delta, knocked)
 		jump_held = input.jump
 		return
@@ -235,18 +276,34 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	jump_held = input.jump
 
 
-## Counting them in synced state makes replays apply each one exactly once.
-func _take_knocks(tick: int) -> bool:
+## Counting them in synced state makes replays apply each one exactly once. Returns true if one was a knock.
+func _take_events(tick: int) -> bool:
 	var knocked := false
-	while multiplayer.is_server() and knocks_taken < _knocks.size() and tick >= _knocks[knocks_taken].tick:
-		var push: Vector3 = _knocks[knocks_taken].velocity
-		velocity = Vector3(velocity.x + push.x, maxf(velocity.y, push.y), velocity.z + push.z)
-		if _knocks[knocks_taken].out > 0:
-			out_until = _knocks[knocks_taken].tick + _knocks[knocks_taken].out
-		knocks_taken += 1
-		stance = Stance.STAND # Lets go of a ledge.
-		knocked = true
+	while multiplayer.is_server() and events_taken < _events.size() and tick >= _events[events_taken].tick:
+		var event := _events[events_taken]
+		events_taken += 1
+		carrying = event.get("carrying", carrying)
+		carried_by = event.get("carried_by", carried_by)
+		if event.has("at"):
+			global_position = event.at
+			velocity = Vector3.ZERO
+		if event.has("velocity"):
+			velocity = Vector3(velocity.x + event.velocity.x, maxf(velocity.y, event.velocity.y), velocity.z + event.velocity.z)
+			stance = Stance.STAND # Lets go of a ledge.
+			knocked = true
+		if event.get("out", 0) > 0:
+			out_until = event.tick + event.out
 	return knocked
+
+
+## Goes wherever the carrier goes.
+func _step_carried() -> void:
+	stance = Stance.CROUCH
+	look_pitch = 0.0
+	var by := carrier()
+	if by:
+		global_position = by.global_position
+		velocity = by.velocity
 
 
 ## Knocked out: slides to a stop and falls, whatever the player presses.
@@ -267,6 +324,8 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	_refresh_floor()
 	var grounded := is_on_floor() and not knocked
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
+	var share := CARRY_SPEED if carrying != 0 else 1.0
+	var fastest := SPEED * share
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
@@ -294,16 +353,16 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			stance = Stance.CROUCH
 			slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	elif grounded:
-		var top := CROUCH_SPEED if stance == Stance.CROUCH else SPEED
+		var top := CROUCH_SPEED * share if stance == Stance.CROUCH else fastest
 		var rate := GROUND_DECEL if wish.is_zero_approx() else GROUND_ACCEL
 		if flat.length() > top + 0.15:
 			rate = GROUND_OVERSPEED_DECEL
 		flat = flat.move_toward(wish * top, rate * delta)
 	else:
 		if not wish.is_zero_approx():
-			flat = flat.move_toward(wish * maxf(SPEED, flat.length()), AIR_ACCEL * delta)
-		if flat.length() > SPEED:
-			flat = flat.limit_length(maxf(SPEED, flat.length() - AIR_OVERSPEED_DECEL * delta))
+			flat = flat.move_toward(wish * maxf(fastest, flat.length()), AIR_ACCEL * delta)
+		if flat.length() > fastest:
+			flat = flat.limit_length(maxf(fastest, flat.length() - AIR_OVERSPEED_DECEL * delta))
 
 	_fit_shape()
 	_move(flat, rise)
@@ -410,6 +469,13 @@ func _has_headroom() -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(_probe_at(global_position), 1).is_empty()
 
 
+## The dead and the carried don't get in anyone's way.
+func _fit_collision() -> void:
+	var solid := form == Form.ALIVE and carried_by == 0
+	collision_layer = 2 if solid else 0
+	collision_mask = 7 if solid else SOLID_MASK
+
+
 ## Crouching and sliding make a smaller target.
 func _fit_shape() -> void:
 	var height := LOW_HEIGHT if stance == Stance.CROUCH or stance == Stance.SLIDE else HEIGHT
@@ -442,6 +508,7 @@ func _refresh_floor() -> void:
 func _after_tick_loop() -> void:
 	# Other players aren't simulated here, so take their size from synced state.
 	_fit_shape()
+	_fit_collision()
 	var ghost := form == Form.GHOST
 	visual.set_ghost(ghost)
 	var out := is_knocked_out()
@@ -455,7 +522,7 @@ func _after_tick_loop() -> void:
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
 	visual.visible = (ghost or form == Form.ALIVE and alive) and not out and not (is_local() and camera_rig.first_person)
-	name_label.visible = form != Form.NONE and not is_local()
+	name_label.visible = (ghost or form == Form.ALIVE and carried_by == 0) and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()

@@ -30,6 +30,8 @@ var _dirty := false
 var _busy_until: Dictionary[int, int] = {}
 ## Server only: hats in flight, uid -> [who threw it, its AttackDef].
 var _thrown: Dictionary[int, Array] = {}
+## Server only: carrier -> the body on their shoulder.
+var _carrying: Dictionary[int, int] = {}
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
@@ -71,6 +73,7 @@ func _physics_process(delta: float) -> void:
 		if player and player.is_settled() and map.is_at_finish(player.global_position) and state.finish(id):
 			_dirty = true
 	_track_hats()
+	_check_carriers()
 	if _dirty:
 		_dirty = false
 		_receive_state.rpc(mode_id, state.to_dict())
@@ -127,6 +130,10 @@ func request_attack(heavy: bool) -> void:
 	_server_attack.rpc_id(1, heavy)
 
 
+func request_carry() -> void:
+	_server_carry.rpc_id(1)
+
+
 func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
@@ -173,6 +180,9 @@ func _server_pick_up() -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_attack(heavy: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
+	if _carrying.has(id) and _is_able(id) and not heavy:
+		_toss(id)
+		return
 	if not _is_free(id):
 		return
 	var attack := state.attack_of(id, heavy)
@@ -192,6 +202,16 @@ func _server_attack(heavy: bool) -> void:
 	if state.throw_hat(id, player.throw_spot(aim), push, player.rotation.y):
 		_thrown[state.items[-1].uid] = [id, attack]
 		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_carry() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	var body := body_in_reach(get_player(id)) if _is_free(id) else 0
+	if body != 0 and body not in _carrying.values():
+		_carrying[id] = body
+		get_player(id).add_event({carrying = body})
+		get_player(body).add_event({carried_by = id})
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -218,6 +238,10 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 
 
 func _is_free(id: int) -> bool:
+	return _is_able(id) and not _carrying.has(id)
+
+
+func _is_able(id: int) -> bool:
 	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and not get_player(id).is_knocked_out() and NetworkTime.tick >= _busy_until.get(id, 0)
 
 
@@ -231,12 +255,42 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
 
 
+func _toss(id: int) -> void:
+	var player := get_player(id)
+	var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD
+	if state.held_item(id) == null:
+		_show_attack.rpc(id, true)
+	_put_down(id, player.put_down_spot(Player.TOSS_HEIGHT),
+		{velocity = player.velocity + ahead * Player.TOSS_SPEED + Vector3.UP * Player.TOSS_LIFT})
+
+
+## Takes the body off a carrier's shoulder. Either of them may have left the game.
+func _put_down(id: int, spot: Vector3, event := {}) -> void:
+	var body := get_player(_carrying[id])
+	_carrying.erase(id)
+	if get_player(id):
+		get_player(id).add_event({carrying = 0})
+	if body:
+		event.merge({carried_by = 0, at = spot})
+		body.add_event(event)
+
+
+## Drops whoever has come round, and everyone whose carrier can't hold them any more.
+func _check_carriers() -> void:
+	for id: int in _carrying.keys():
+		var carrier := get_player(id)
+		var body := get_player(_carrying[id])
+		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
+		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out():
+			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
+
+
 ## Hurts, pushes and maybe knocks out one player.
 func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> void:
 	var push := direction * attack.knockback
-	if damage(id, attack.damage, push, by) and state.players[id].alive:
+	if damage(id, attack.damage, push, by):
 		var target := get_player(id)
-		var knocked_out := not target.is_knocked_out() and randf() < knockout_chance
+		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 
 
@@ -288,6 +342,7 @@ func _track_hats() -> void:
 
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
+	_carrying.clear()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
 	var index := 0
@@ -401,12 +456,25 @@ func item_in_reach(player: Player) -> Dictionary:
 	return nearest
 
 
+## The nearest knocked out or dead player someone could pick up, or 0.
+func body_in_reach(player: Player) -> int:
+	var nearest := 0
+	var distance := PICK_UP_REACH
+	for body: Player in player_holder.get_children():
+		var gap := (player.global_position + Vector3.UP).distance_to(body.global_position)
+		if body != player and body.is_limp() and body.carried_by == 0 and gap < distance:
+			nearest = body.player_id
+			distance = gap
+	return nearest
+
+
 func _on_session_started() -> void:
 	_server_register.rpc_id(1, Session.player_name, Outfit.load_saved())
 
 
 func _on_session_ended(_reason: String) -> void:
 	set_mode(DEFAULT_MODE)
+	_carrying.clear()
 	_sync_players()
 	_sync_props()
 	_sync_items()

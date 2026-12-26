@@ -73,7 +73,22 @@ func _unhandled_input(event: InputEvent) -> void:
 ## True while the local player steers a character, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER
+	return player != null and player.form not in [Player.Form.NONE, Player.Form.DEAD] and game.state.phase != MatchState.Phase.MATCH_OVER
+
+
+func _prompt_for(player: Player) -> String:
+	if player.is_knocked_out():
+		return ""
+	if player.carrying != 0:
+		return "Left click  Toss"
+	var lines := PackedStringArray()
+	var item := game.item_in_reach(player)
+	if not item.is_empty():
+		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)
+	var body := game.body_in_reach(player)
+	if body != 0:
+		lines.append("F  Carry %s" % game.state.players[body].name)
+	return "      ".join(lines)
 
 
 func _refresh_slots() -> void:
@@ -123,9 +138,7 @@ func _process(_delta: float) -> void:
 	if not online:
 		return
 	if _prompt.visible:
-		var item := game.item_in_reach(game.get_player(multiplayer.get_unique_id()))
-		var out := game.get_player(multiplayer.get_unique_id()).is_knocked_out()
-		_prompt.text = "" if item.is_empty() or out else "E  Pick up %s" % Registry.items[item.id].display_name
+		_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()

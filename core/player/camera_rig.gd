@@ -38,7 +38,7 @@ func reach_point(reach: float) -> Vector3:
 
 
 func _process(delta: float) -> void:
-	_camera.current = _player.form != Player.Form.NONE
+	_camera.current = _player.form not in [Player.Form.NONE, Player.Form.DEAD]
 	_eye = lerpf(_eye, _player.eye_height(), 1.0 - exp(-12.0 * delta))
 	global_position = _player.global_position + Vector3.UP * _eye
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
