@@ -66,7 +66,7 @@ def launch(*options):
     return game
 
 
-games = [launch("--host", "--arm=pistol", "--name=Host", f"--autostart={args.players}")]
+games = [launch("--host", "--name=Host", f"--autostart={args.players}")]
 time.sleep(2)
 for i in range(1, args.players):
     port = PORT

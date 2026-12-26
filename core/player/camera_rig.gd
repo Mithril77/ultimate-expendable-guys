@@ -2,7 +2,6 @@ extends Node3D
 ## Camera for the local player. First or third person is still undecided, so both
 ## work and toggle_camera (V) swaps them while playing.
 
-const AIM_RANGE := 200.0
 const THIRD_PERSON_LENGTH := 4.0
 const SHOULDER := 0.7
 
@@ -36,17 +35,6 @@ func reach_point(reach: float) -> Vector3:
 	var query := PhysicsRayQueryParameters3D.create(from, to, 0b101)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return to if hit.is_empty() else hit.position + hit.normal * 0.1
-
-
-func aim_point() -> Vector3:
-	var from := _camera.global_position
-	var to := from - _camera.global_basis.z * AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(from, to, 0b111, [_player.get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	# Ignore anything between the camera and the character.
-	if hit.is_empty() or hit.position.distance_to(from) < _arm.get_hit_length() + 0.5:
-		return to
-	return hit.position
 
 
 func _process(delta: float) -> void:

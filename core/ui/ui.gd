@@ -15,7 +15,6 @@ extends CanvasLayer
 @onready var _start: Button = $Start
 @onready var _top: Label = $Top
 @onready var _scores: Label = $Scores
-@onready var _item: Label = $Item
 @onready var _health: Label = $Health
 @onready var _crosshair: Label = $Crosshair
 
@@ -33,7 +32,7 @@ func _ready() -> void:
 	game.changed.connect(_refresh_offers)
 	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
 	if Session.options.has("host"):
-		_host(&"default")
+		_host(Match.DEFAULT_MODE)
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
@@ -108,12 +107,10 @@ func _process(_delta: float) -> void:
 	_top.visible = online
 	_scores.visible = online and not scoring
 	_health.visible = fighting
-	_item.visible = fighting
 	_crosshair.visible = in_body
 	if not online:
 		return
 	_health.text = "Health %d" % me.health
-	_item.text = Registry.weapons[me.item].display_name if Registry.weapons.has(me.item) else "Unarmed"
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():

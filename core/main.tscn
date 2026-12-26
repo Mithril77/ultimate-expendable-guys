@@ -17,8 +17,6 @@ script = ExtResource("match")
 
 [node name="Players" type="Node3D" parent="Match"]
 
-[node name="Shots" type="Node3D" parent="Match"]
-
 [node name="BuildController" type="Node3D" parent="." node_paths=PackedStringArray("game")]
 script = ExtResource("build")
 game = NodePath("../Match")

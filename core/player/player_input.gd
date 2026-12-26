@@ -12,9 +12,6 @@ var pitch := 0.0
 var jump := false
 ## Crouches, or slides at speed. Goes down, as a ghost.
 var descend := false
-var fire := false
-## World point under the crosshair, so shots land there in either camera mode.
-var aim_point := Vector3.FORWARD
 
 @onready var player: Player = get_parent()
 
@@ -48,24 +45,19 @@ func _gather() -> void:
 	movement = Vector3(move.x, 0, move.y)
 	jump = active and Input.is_action_pressed(&"jump")
 	descend = active and Input.is_action_pressed(&"descend")
-	fire = active and Input.is_action_pressed(&"fire")
-	aim_point = player.camera_rig.aim_point()
 
 
-## Test bot: wanders, and shoots at the nearest living player.
+## Test bot: wanders, facing the nearest living player.
 func _gather_bot() -> void:
 	if randf() < 0.05:
 		movement = Vector3(randf_range(-1, 1), 0, randf_range(-1, 0.2)).limit_length()
 	# Held for a while, so bots mantle, crouch and slide too.
 	jump = randf() < (0.85 if jump else 0.03)
 	descend = randf() < (0.95 if descend else 0.02)
-	fire = false
 	var nearest := INF
 	for other: Player in player.get_parent().get_children():
 		var distance := other.global_position.distance_to(player.global_position)
 		if other != player and other.alive and distance < nearest:
 			nearest = distance
-			aim_point = other.global_position + Vector3.UP
 			var to := other.global_position - player.global_position
 			yaw = atan2(-to.x, -to.z)
-			fire = true
