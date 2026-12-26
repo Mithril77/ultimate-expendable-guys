@@ -6,8 +6,14 @@ extends Area3D
 @export var damage := 25
 ## Seconds between hits on the same player.
 @export var interval := 0.5
+## If set, only hurts players who come down on it at least this fast, in metres per second.
+@export var min_fall_speed := 0.0
+
+## Landing stops a player at once, so a fall still counts for this many seconds.
+const FALL_MEMORY := 0.1
 
 var _ready_at: Dictionary[int, float] = {}
+var _fell_at: Dictionary[int, float] = {}
 var _clock := 0.0
 
 
@@ -16,7 +22,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_clock += delta
 	var game: Match = get_tree().get_first_node_in_group(&"match")
+	if min_fall_speed > 0.0:
+		for id: int in game.state.players:
+			var player := game.get_player(id)
+			if player and not player.is_on_floor() and player.velocity.y <= -min_fall_speed:
+				_fell_at[id] = _clock
 	for body in get_overlapping_bodies():
+		if min_fall_speed > 0.0 and body is Player and _clock - _fell_at.get(body.player_id, -INF) > FALL_MEMORY:
+			continue
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
 			game.damage(body.player_id, damage)
