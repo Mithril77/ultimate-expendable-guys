@@ -14,6 +14,9 @@
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pier.png" id="pier_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar"]
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/lookout.obj" id="lookout"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/lookout.png" id="lookout_png"]
+[ext_resource type="PackedScene" path="res://content/maps/cloud_turrets/keep.tscn" id="keep"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/roof.obj" id="roof"]
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/roof.png" id="roof_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/flag_green.obj" id="flag_green"]
@@ -38,6 +41,11 @@ texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="pillar_mat"]
 albedo_texture = ExtResource("pillar_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="lookout_mat"]
+albedo_texture = ExtResource("lookout_png")
 metallic_specular = 0.1
 texture_filter = 2
 
@@ -95,6 +103,15 @@ size = Vector3(3.1, 1.2, 7.6)
 [sub_resource type="BoxShape3D" id="ledge"]
 size = Vector3(3.6, 0.5, 3.6)
 
+[sub_resource type="BoxShape3D" id="lookout_column"]
+size = Vector3(3.2, 24, 3.2)
+
+[sub_resource type="BoxShape3D" id="lookout_ledge"]
+size = Vector3(4.7, 0.45, 4.7)
+
+[sub_resource type="BoxShape3D" id="stump"]
+size = Vector3(0.6, 1.15, 0.6)
+
 [sub_resource type="BoxShape3D" id="ruin1"]
 size = Vector3(0.34, 1.1, 2.4)
 
@@ -131,8 +148,8 @@ fog_sky_affect = 0.0
 
 [node name="CloudTurrets" type="Node3D"]
 script = ExtResource("root")
-build_min = Vector3i(-8, -2, -18)
-build_max = Vector3i(10, 8, 18)
+build_min = Vector3i(-10, -2, -34)
+build_max = Vector3i(10, 10, 18)
 kill_height = -14.0
 
 [node name="StartTurret" type="StaticBody3D" parent="."]
@@ -326,7 +343,7 @@ mesh = ExtResource("flag_green")
 surface_material_override/0 = SubResource("flag_green_mat")
 
 [node name="FinishTurret" type="StaticBody3D" parent="."]
-position = Vector3(2, 0, -30)
+position = Vector3(2, 0, -62)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -532,7 +549,7 @@ shape = SubResource("stub_arch")
 [node name="Paving" parent="StartStub" instance=ExtResource("paving")]
 
 [node name="FinishStub" type="StaticBody3D" parent="."]
-position = Vector3(2, 0, -22)
+position = Vector3(2, 0, -54)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -616,11 +633,312 @@ shape = SubResource("ledge")
 
 [node name="Paving" parent="EastPillar" instance=ExtResource("paving")]
 
+[node name="FarPier" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, -32)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="FarPier"]
+mesh = ExtResource("pier")
+surface_material_override/0 = SubResource("pier_mat")
+
+[node name="Column" type="CollisionShape3D" parent="FarPier"]
+position = Vector3(0, -12.5, 0)
+shape = SubResource("pier_column")
+
+[node name="Arches" type="CollisionShape3D" parent="FarPier"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("pier_arch")
+
+[node name="Ruin1" type="CollisionShape3D" parent="FarPier"]
+position = Vector3(-1.75, 0.55, -2.2)
+shape = SubResource("ruin1")
+
+[node name="Ruin2" type="CollisionShape3D" parent="FarPier"]
+position = Vector3(1.75, 0.48, 2.05)
+shape = SubResource("ruin2")
+
+[node name="Paving1" parent="FarPier" instance=ExtResource("paving")]
+position = Vector3(0, 0, 2)
+
+[node name="Paving2" parent="FarPier" instance=ExtResource("paving")]
+position = Vector3(0, 0, -2)
+
+[node name="Pillar3" type="StaticBody3D" parent="."]
+position = Vector3(14, 2, -2)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar3"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar3"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar3"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar3" instance=ExtResource("paving")]
+
+[node name="Pillar4" type="StaticBody3D" parent="."]
+position = Vector3(-14, 2, 2)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar4"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar4"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar4"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar4" instance=ExtResource("paving")]
+
+[node name="Pillar5" type="StaticBody3D" parent="."]
+position = Vector3(-6, -2, -34)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar5"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar5"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar5"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar5" instance=ExtResource("paving")]
+
+[node name="Pillar6" type="StaticBody3D" parent="."]
+position = Vector3(10, 2, -42)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar6"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar6"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar6"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar6" instance=ExtResource("paving")]
+
+[node name="Pillar7" type="StaticBody3D" parent="."]
+position = Vector3(14, -2, -54)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar7"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar7"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar7"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar7" instance=ExtResource("paving")]
+
+[node name="Pillar8" type="StaticBody3D" parent="."]
+position = Vector3(-14, -2, -54)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar8"]
+mesh = ExtResource("pillar")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Pillar8"]
+position = Vector3(0, -12, 0)
+shape = SubResource("column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Pillar8"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("ledge")
+
+[node name="Paving" parent="Pillar8" instance=ExtResource("paving")]
+
+[node name="Keep" parent="." instance=ExtResource("keep")]
+position = Vector3(-10, 0, -16)
+
+[node name="KeepStubSouth" type="StaticBody3D" parent="."]
+position = Vector3(-10, 0, -8)
+rotation_degrees = Vector3(0, 0, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="KeepStubSouth"]
+mesh = ExtResource("stub")
+surface_material_override/0 = SubResource("stub_mat")
+
+[node name="Arch" type="CollisionShape3D" parent="KeepStubSouth"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("stub_arch")
+
+[node name="Paving" parent="KeepStubSouth" instance=ExtResource("paving")]
+
+[node name="KeepStubEast" type="StaticBody3D" parent="."]
+position = Vector3(-2, 0, -16)
+rotation_degrees = Vector3(0, 90, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="KeepStubEast"]
+mesh = ExtResource("stub")
+surface_material_override/0 = SubResource("stub_mat")
+
+[node name="Arch" type="CollisionShape3D" parent="KeepStubEast"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("stub_arch")
+
+[node name="Paving" parent="KeepStubEast" instance=ExtResource("paving")]
+
+[node name="KeepStubNorth" type="StaticBody3D" parent="."]
+position = Vector3(-10, 0, -24)
+rotation_degrees = Vector3(0, 180, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="KeepStubNorth"]
+mesh = ExtResource("stub")
+surface_material_override/0 = SubResource("stub_mat")
+
+[node name="Arch" type="CollisionShape3D" parent="KeepStubNorth"]
+position = Vector3(0, -0.6, 0)
+shape = SubResource("stub_arch")
+
+[node name="Paving" parent="KeepStubNorth" instance=ExtResource("paving")]
+
+[node name="Lookout1" type="StaticBody3D" parent="."]
+position = Vector3(10, 0, 14)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Lookout1"]
+mesh = ExtResource("lookout")
+surface_material_override/0 = SubResource("lookout_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(0, -12.4, 0)
+shape = SubResource("lookout_column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(0, -0.275, 0)
+shape = SubResource("lookout_ledge")
+
+[node name="Stump1" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Stump2" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump3" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(-2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump4" type="CollisionShape3D" parent="Lookout1"]
+position = Vector3(-2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Paving" parent="Lookout1" instance=ExtResource("paving")]
+
+[node name="Lookout2" type="StaticBody3D" parent="."]
+position = Vector3(10, 0, -26)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Lookout2"]
+mesh = ExtResource("lookout")
+surface_material_override/0 = SubResource("lookout_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(0, -12.4, 0)
+shape = SubResource("lookout_column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(0, -0.275, 0)
+shape = SubResource("lookout_ledge")
+
+[node name="Stump1" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Stump2" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump3" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(-2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump4" type="CollisionShape3D" parent="Lookout2"]
+position = Vector3(-2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Paving" parent="Lookout2" instance=ExtResource("paving")]
+
+[node name="Lookout3" type="StaticBody3D" parent="."]
+position = Vector3(-10, 0, -42)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Lookout3"]
+mesh = ExtResource("lookout")
+surface_material_override/0 = SubResource("lookout_mat")
+
+[node name="Column" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(0, -12.4, 0)
+shape = SubResource("lookout_column")
+
+[node name="Ledge" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(0, -0.275, 0)
+shape = SubResource("lookout_ledge")
+
+[node name="Stump1" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Stump2" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump3" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(-2.05, 0.525, -2.05)
+shape = SubResource("stump")
+
+[node name="Stump4" type="CollisionShape3D" parent="Lookout3"]
+position = Vector3(-2.05, 0.525, 2.05)
+shape = SubResource("stump")
+
+[node name="Paving" parent="Lookout3" instance=ExtResource("paving")]
+
 [node name="Start" parent="." instance=ExtResource("start")]
 position = Vector3(2, 0.1, 30)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
-position = Vector3(2, 0.1, -30)
+position = Vector3(2, 0.1, -62)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(2, 0.15, 30)
@@ -725,6 +1043,7 @@ surface_material_override/0 = SubResource("roof_mat")
 material_override = SubResource("cloud_mat")
 cast_shadow = 0
 script = ExtResource("sea")
+position = Vector3(0, 0, -16)
 
 [node name="Bottom" type="MeshInstance3D" parent="CloudSea"]
 position = Vector3(0, -16, 0)
