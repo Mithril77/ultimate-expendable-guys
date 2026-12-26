@@ -48,9 +48,79 @@ def between(prefix, low, high, z, weight):
         add(f"{prefix}{i}", a.lerp(b, (z - a.z) / (b.z - a.z)), weight)
 
 
+def refine(longest, roundness):
+    """Halves edges longer than this, so the body's polygons match the head's in size.
+
+    Placed points stay put and new ones bulge slightly with the surface. Edges facing each other
+    across a quad are split together, which keeps the rows running cleanly round the body.
+    """
+    edges = lambda f: [tuple(sorted(e)) for e in zip(f, f[1:] + f[:1])]
+    body = [i for i, f in enumerate(faces) if any(weights[v] != HEAD for v in f)]
+    row = {e: e for i in body for e in edges(faces[i])}
+
+    def find(e):
+        while row[e] != e:
+            e = row[e]
+        return e
+
+    normals = [Vector() for _ in verts]
+    for i in body:
+        f = faces[i]
+        if len(f) == 4:
+            a, b, c, d = edges(f)
+            row[find(a)], row[find(b)] = find(c), find(d)
+        middle = sum((verts[v] for v in f), Vector()) / len(f)
+        for a, b in zip(f, f[1:] + f[:1]):
+            area = (verts[a] - middle).cross(verts[b] - middle)
+            normals[a] += area
+            normals[b] += area
+    for v, n in zip(verts, normals):
+        if v.x == 0:
+            n.x = 0  # The other half pulls the other way.
+        n.normalize()
+    rows = {}
+    for e in row:
+        rows.setdefault(find(e), []).append((verts[e[0]] - verts[e[1]]).length)
+    trim = {e for i in boxer_faces for e in edges(faces[i])} & {e for i in body if i not in boxer_faces for e in edges(faces[i])}
+
+    def middle_of(corners, level=False):
+        at = sum((verts[v] for v in corners), Vector()) / len(corners)
+        out = sum((normals[v] * (verts[v] - at).dot(normals[v]) for v in corners), Vector()) / len(corners)
+        if level:
+            out.z = 0  # Keeps the edges of the boxers straight.
+        blend = {}
+        for v in corners:
+            for bone, weight in weights[v].items():
+                blend[bone] = blend.get(bone, 0) + weight / len(corners)
+        verts.append(at + out * roundness)
+        weights.append(blend)
+        return len(verts) - 1
+
+    middles = {e: middle_of(e, e in trim) for e in row if sum(rows[find(e)]) / len(rows[find(e)]) > longest}
+    old, boxers = list(faces), set(boxer_faces)
+    faces.clear()
+    boxer_faces.clear()
+    for i, f in enumerate(old):
+        loop, cuts = [], []
+        for v, e in zip(f, edges(f)):
+            loop.append(v)
+            if e in middles:
+                cuts.append(len(loop))
+                loop.append(middles[e])
+        parts = [tuple(loop)]
+        if i in body and len(cuts) > 1:
+            centre = [middle_of(f)] if len(cuts) > 2 else []
+            turned = lambda a, b: loop[a:b + 1] if a < b else loop[a:] + loop[:b + 1]
+            parts = [tuple(turned(a, b) + centre) for a, b in zip(cuts, cuts[1:] + cuts[:1])]
+        if i in boxers:
+            boxer_faces.update(range(len(faces), len(faces) + len(parts)))
+        faces.extend(parts)
+
+
 HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
+HEAD_SIZE, HEAD_BASE = 1.08, Vector((0, -.01, 1.575))
 SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
@@ -61,6 +131,7 @@ ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
 ring("blade", CHEST, (.105, -.122, 1.460), (0, -.110, 1.454), (.115, -.138, 1.336), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
 add("sternum", (0, .134, 1.398), CHEST)
+add("plate", (.092, .112, 1.405), CHEST)
 ring("pec", CHEST, (0, .168, 1.339), (.133, .142, 1.330), (.174, .096, 1.317))
 ring("under", CHEST, (0, .153, 1.290), (.113, .126, 1.274), (.167, .083, 1.285))
 ring("rib", {"spine": .4, "chest": .6}, (0, .152, 1.234), (.102, .122, 1.211), (.157, .066, 1.226), (.182, -.008, 1.236), (.165, -.078, 1.234), (.105, -.114, 1.232), (0, -.102, 1.232))
@@ -215,7 +286,10 @@ clav2 trap0 base3 base2
 trap0 trap1 base4 base3
 trap1 arm0t blade0 base5 base4
 blade0 blade1 base6 base5
-clav0 sternum pec0 pec1 arm1p clav2 clav1
+clav0 sternum plate clav1
+sternum pec0 pec1 plate
+plate pec1 arm1p
+clav1 plate arm1p clav2
 pec1 pec2 arm2p arm1p
 pec0 under0 under1 pec1
 pec1 under1 under2 pec2
@@ -248,15 +322,18 @@ navel2 side0 side1 navel3
 navel3 side1 side2 navel4
 navel4 side2 side3 navel5
 navel5 side3 side4 navel6
-capa knee0 calfa calfg capg
-capb capc calfc calfb knee1
+capa knee0 calfg capg
+knee0 calfa calfg
+capb capc calfc knee1
+knee1 calfc calfb
 capa capb knee1 knee0
 knee0 knee1 calfb calfa
 capc capd calfd calfc
 capd cape calfe calfd
 cape capf calff calfe
 capf capg calfg calff
-calfg calfa calfb shinb shing
+calfg calfa shing
+calfa calfb shinb shing
 calfb calfc shinc shinb
 calfc calfd shind shinc
 calfd calfe shine shind
@@ -313,6 +390,9 @@ for high, low in (("arm2", "arm3"), ("arm3", "arm4"), ("arm4", "arm5"), ("arm5",
         face(f"{high}{a} {low}{a} {low}{b} {high}{b}")
 
 
+refine(.06, .4)
+
+
 def digit(name, side, widths, depths, *path):
     """A finger: blocks along a path that starts inside the palm. side runs across it."""
     side = Vector(side).normalized()
@@ -349,6 +429,9 @@ for i in range(6):
     face(f"earin{i} earin{k} earout{k} earout{i}")
 face(" ".join(f"earin{i}" for i in range(6)))
 face(" ".join(f"earout{i}" for i in range(6)))
+for v, weight in zip(verts, weights):
+    if weight == HEAD:
+        v[:] = HEAD_BASE + (v - HEAD_BASE) * HEAD_SIZE
 
 
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
