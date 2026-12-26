@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="half_block_shape"]
+size = Vector3(2, 1, 2)
+
+[sub_resource type="StandardMaterial3D" id="half_block_mat"]
+albedo_color = Color(0.95, 0.8, 0.4, 1)
+
+[sub_resource type="BoxMesh" id="half_block_mesh"]
+material = SubResource("half_block_mat")
+size = Vector3(2, 1, 2)
+
+[node name="HalfBlockProp" type="Node3D"]
+
+[node name="HalfBlock" type="StaticBody3D" parent="."]
+position = Vector3(0, 0.5, 0)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="HalfBlock"]
+shape = SubResource("half_block_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="HalfBlock"]
+mesh = SubResource("half_block_mesh")

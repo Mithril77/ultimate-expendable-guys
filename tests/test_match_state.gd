@@ -132,6 +132,21 @@ func test_placement_rules() -> void:
 	map.free()
 
 
+func test_walls_only_take_their_gridline() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	for id: int in state.players:
+		state.players[id].prop = &"wall"
+	state.players[4].prop = &"block"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "free gridline")
+	check(not state.place_prop(2, Vector3i(3, 0, 2), 2, map), "same gridline from the other side")
+	check(state.place_prop(2, Vector3i(3, 0, 3), 1, map), "another side of the same cell")
+	check(not state.place_prop(3, Vector3i(6, 0, 3), 1, map), "outside the map")
+	check(state.place_prop(4, Vector3i(3, 0, 3), 0, map), "a block beside walls")
+	map.free()
+
+
 func test_snapshot_round_trip() -> void:
 	var state := _to_fight(3)
 	var copy := MatchState.new()

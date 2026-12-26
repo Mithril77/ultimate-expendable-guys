@@ -2,6 +2,7 @@ class_name Grid
 ## Build-grid maths. Props are stored as (id, cell, rotation), never as free
 ## transforms, so they are tiny to sync and identical on every machine.
 
+## One tile. Half of it is a comfortable jump; a full one has to be mantled.
 const CELL := 2.0
 
 
@@ -29,3 +30,13 @@ static func occupied_cells(size: Vector3i, cell: Vector3i, rot: int) -> Array[Ve
 					offset = Vector3i(offset.z, offset.y, -offset.x)
 				cells.append(cell + offset)
 	return cells
+
+
+## The gridline segment a wall covers, as (x, y, z, axis). Unrotated, a wall stands on
+## its cell's -Z side. Neighbouring cells share a side, so both must give the same answer.
+static func wall_edge(cell: Vector3i, rot: int) -> Vector4i:
+	match posmod(rot, 4):
+		1: return Vector4i(cell.x, cell.y, cell.z, 0)
+		2: return Vector4i(cell.x, cell.y, cell.z + 1, 2)
+		3: return Vector4i(cell.x + 1, cell.y, cell.z, 0)
+	return Vector4i(cell.x, cell.y, cell.z, 2)

@@ -10,6 +10,8 @@
 - Players place props as flying ghosts of their own character
 - Players start unarmed, with one inventory slot for a weapon or item
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
+- The map is made of grid tiles, marked on the floor. Half a tile is a comfortable jump; a full tile is a jump and mantle
+- Walls are thin, one tile in size, and stand along gridlines
 - Weapons and items come from placed props, such as a box with a pistol on top
 
 ## Technical defaults (changeable, but costly later)
