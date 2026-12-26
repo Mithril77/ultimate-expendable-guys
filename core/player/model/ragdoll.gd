@@ -167,6 +167,13 @@ func dismember(luck: int) -> void:
 		Dismember.bleed(skeleton, bone)
 
 
+## Chars the body and everything on it, and leaves it smoking.
+func burn() -> void:
+	var skeleton: Skeleton3D = _simulator.get_parent()
+	Burn.blacken(skeleton)
+	Burn.smoke(skeleton)
+
+
 ## They died: leave the hat and items to the game.
 func let_go() -> void:
 	for node in loose:
