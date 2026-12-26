@@ -41,7 +41,7 @@
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects. The fire fills the range that kills, and the smoke and shock wave end where the damage does
 - The angel statue, 2 m tall, does nothing for now
 - A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
-- The Pig is a common prop: a mud pad, 2 m square, with a pig on it that wanders off when the round starts. It is hurt by whatever hurts players, and can be knocked out and killed the same way. Players carry it in both hands by the same rules as a chest, whether awake, knocked out or dead, and it coming round doesn't make them drop it. Throwing it knocks it out. Finishing with it in hand gives a small bonus, and it is back on its pad the next round
+- The Pig is a common prop: a mud pad, 2 m square, with a pig on it that wanders off when the round starts. It is hurt by whatever hurts players, and can be knocked out and killed the same way. Players carry it in both hands by the same rules as a chest, whether awake, knocked out or dead, and it coming round doesn't make them drop it. Throwing it knocks it out. Finishing with it in hand, alive, gives a small bonus, and it is back on its pad the next round
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic, in one colour, that they don't own yet, more often a common one
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 - Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
@@ -67,6 +67,7 @@
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Movement numbers | Run 7 m/s, sprint 10.5 (forwards only), building up over about half a second. A slide adds 1.5, up to 12. Jumps work up to 0.15 s after leaving an edge, or pressed 0.15 s before landing. Mantles reach ledges 1.5 m ahead and 2.55 m above the feet, and take 0.26 to 0.42 s. A wall slide falls at 3 m/s. A wall jump goes 1.8 m up and 7 m/s away; a ledge in reach is climbed instead. Hats don't count as heavy |
 | Carrying | E picks up a body within reach, unless an item is about as near. Bodies and chests slow the carrier to 80% speed. Being knocked out, dying or finishing drops the body. |
+| Throwing heavy things | Bodies, chests, bombs and pigs leave at 9 m/s, 34 degrees above level. Looking up steepens that, all the way to straight up |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
@@ -77,7 +78,7 @@
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head, a fall of 8 m or more 50%, and a bomb from 100% right next to it to 0% at 7 m. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Tossed like a chest; kills go to whoever held it last |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
-| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 2 points for finishing with it, dead or alive, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
+| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 2 points for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
 | What loot chests hold | 70% common, 30% uncommon (always common from a Common Loot Chest), then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
 | Still carrying a chest when time runs out | It goes back, like one left lying around |

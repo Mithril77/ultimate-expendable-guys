@@ -522,6 +522,11 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points + state.rules.pig_points)
 	state._begin_pick(Registry.props)
 	check_equal([state.items[0].pig.health, state.players[2].brought_pig], [100, false])
+	state._begin_fight()
+	state.hurt_pig(state.items[0].pig, 100)
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.finish(1)
+	check(not state.players[1].brought_pig, "a dead pig is worth nothing")
 
 
 func test_common_chests_only_hold_commons() -> void:
