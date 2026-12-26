@@ -159,22 +159,23 @@ func _server_use() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_free(id):
 		return
-	var item := state.held_item(id)
-	if item == null: # Unarmed: punching and shoving will go here.
-		return
+	var item := state.attack_of(id)
 	_busy_until[id] = NetworkTime.tick + roundi((item.swing_time - LAG_SLACK) / NetworkTime.ticktime)
 	_show_swing.rpc(id)
 	await get_tree().create_timer(item.hit_delay).timeout
-	if Session.is_online() and state.can_act(id) and state.held_item(id) == item:
+	if Session.is_online() and state.can_act(id) and state.attack_of(id) == item:
 		_hit_in_arc(id, item)
 
 
 # --- Server-only game actions ----------------------------------------------
 
-## The one way to hurt a player. Hazards call this. `by` is whoever placed the hazard, or 0.
+## The one way to hurt a player. Hazards call this. `by` is the attacker or whoever placed the hazard, or 0.
 func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> void:
 	if multiplayer.is_server() and state.damage(player_id, amount, push, by):
 		_dirty = true
+		var player := get_player(player_id)
+		if player and not state.players[player_id].alive:
+			state.drop_all(player_id, player.drop_spot(), player.rotation.y)
 
 
 func _is_free(id: int) -> bool:
@@ -189,8 +190,7 @@ func _hit_in_arc(attacker_id: int, item: ItemDef) -> void:
 			continue
 		if attacker.can_reach(target):
 			var push := attacker.global_position.direction_to(target.global_position) * item.push
-			# Only traps score kills, so nobody is credited here.
-			damage(id, item.damage, push)
+			damage(id, item.damage, push, attacker_id)
 
 
 func _respawn_everyone(form: Player.Form) -> void:

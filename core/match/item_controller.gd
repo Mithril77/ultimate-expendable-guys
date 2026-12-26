@@ -12,9 +12,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visual.is_swinging():
 		return
 	if event.is_action_pressed(&"fire"):
-		if game.state.held_item(id):
-			visual.swing()
-			game.request_use()
+		visual.swing()
+		game.request_use()
 	elif event.is_action_pressed(&"slot_1"):
 		game.request_swap(0)
 	elif event.is_action_pressed(&"slot_2"):

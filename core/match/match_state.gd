@@ -3,6 +3,9 @@ extends RefCounted
 ## The rules of a match as plain data: no nodes, no networking, fully testable.
 ## Only the server changes it. Clients receive copies through from_dict().
 
+## What an empty hand attacks with.
+const UNARMED := preload("res://core/player/unarmed.tres")
+
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 
 var rules: MatchRules
@@ -11,7 +14,7 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, trap_kills, prop, placed, push, slots, active}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round.
 var players: Dictionary = {}
@@ -36,7 +39,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, health = 0, alive = false, finished = false, trap_kills = 0, prop = &"", placed = true,
+		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
 		push = Vector3.ZERO, slots = [&"", &""], active = 0,
 	}
 
@@ -190,6 +193,21 @@ func held_item(player_id: int) -> ItemDef:
 	return Registry.items.get(player.slots[player.active])
 
 
+## What a player attacks with: the item in hand, or their fists.
+func attack_of(player_id: int) -> ItemDef:
+	var held := held_item(player_id)
+	return held if held else UNARMED
+
+
+## Leaves everything a player carries at `spot`, for others to pick up.
+func drop_all(player_id: int, spot: Vector3, yaw := 0.0) -> void:
+	var player: Dictionary = players[player_id]
+	for i in 2:
+		if player.slots[i] != &"":
+			_add_item(player.slots[i], spot, yaw + i * PI / 2.0)
+			player.slots[i] = &""
+
+
 ## Brings a slot into the player's hands. What they held goes on their back, or
 ## is dropped at `spot` if it doesn't fit there.
 func swap_to(player_id: int, slot: int, spot: Vector3, yaw := 0.0) -> bool:
@@ -242,7 +260,7 @@ func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 
 
 ## Returns true if the player took damage. `push` is only for looks: it throws the body.
-## `by` is whoever placed the trap, or 0.
+## `by` is the attacker or whoever placed the trap, or 0.
 func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
@@ -253,7 +271,7 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 	player.alive = player.health > 0
 	player.push = push
 	if not player.alive and by != player_id and players.has(by):
-		players[by].trap_kills += 1
+		players[by].kills += 1
 	return true
 
 
@@ -290,7 +308,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.placed = false
 		player.alive = false
 		player.finished = false
-		player.trap_kills = 0
+		player.kills = 0
 		player.slots = [&"", &""]
 		player.active = 0
 	# Everything goes back where it came from.

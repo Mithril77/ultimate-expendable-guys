@@ -8,7 +8,7 @@
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment, place, play, show scores
 - Players place props as flying ghosts of their own character
-- Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed", which will punch and shove later
+- Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches, and shoving comes later
 - Movement follows StreetWizard Hexbrawl: momentum, one button to crouch or slide, hold jump to mantle. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
 - Walls are thin, one tile in size, and stand along gridlines
@@ -18,7 +18,8 @@
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
-- Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player your traps kill. If everyone finishes, finishing scores nothing, except when playing alone
+- What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
+- Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes)
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
@@ -39,10 +40,10 @@
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rounds and timers | 5 rounds, 15 s to pick, 20 s to place, 30 s to fight |
 | Player count | 1 to 8 |
-| Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. Items go back to their crates each round, and vanish with whoever dies carrying them |
+| Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc, one swing every 0.6 s |
-| Weapon kills | Score nothing; only trap kills do |
+| Punch numbers | 15 damage, 1.7 m reach, 70 degree arc, one every 0.4 s. Punch kills score like item kills |
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
