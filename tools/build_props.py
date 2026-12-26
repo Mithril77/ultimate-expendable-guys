@@ -24,16 +24,21 @@ rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
 class Board:
-    """A plank: a four-cornered outline (x, y), counter-clockwise from bottom left, from z `back` to `front`."""
+    """A plank: a four-cornered outline (x, y), counter-clockwise from bottom left, from z `back` to `front`.
 
-    def __init__(self, outline, back, front, tone=0.0):
+    `taper` is how much thinner each side gets per metre of height. Boards with the same `stamp`
+    share one painted texture, on all four sides.
+    """
+
+    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp=""):
         self.outline = np.array(outline, float)
-        self.back, self.front, self.tone = back, front, tone
-        at = lambda z: np.array([[x, y, z] for x, y in outline], float)
+        self.back, self.front, self.tone, self.stamp = back, front, tone, stamp
+        at = lambda z: np.array([[x, y, z - np.sign(z) * taper * y] for x, y in outline], float)
         b, f = at(back), at(front)
         across, up = self.outline[1] - self.outline[0], self.outline[3] - self.outline[0]
         self.upright = np.hypot(*up) > np.hypot(*across)
-        self.grain = np.append(up if self.upright else across, 0.0)
+        o = self.outline  # The grain follows the board's centre line.
+        self.grain = np.append(o[2] + o[3] - o[0] - o[1] if self.upright else o[1] + o[2] - o[0] - o[3], 0.0)
         self.faces = [(f, False), (b[::-1], False)]
         for i in range(4):
             j = (i + 1) % 4
@@ -127,7 +132,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails):
 
 def build(name, boards, nails):
     rng = np.random.default_rng(zlib.crc32(name.encode()))
-    islands = []
+    islands, stamps = [], {}
     for board in boards:
         for corners, sawn in board.faces:
             normal = np.cross(corners[1] - corners[0], corners[3] - corners[0])
@@ -142,14 +147,16 @@ def build(name, boards, nails):
             low = flat.min(0)
             size = np.ceil(np.round((flat.max(0) - low) * DENSITY, 3)).astype(int) + 2 * PAD
             origin = u * low[0] + v * low[1] + normal * (corners[0] @ normal)
-            image = paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails)
-            islands.append((image, corners, normal, (flat - low) * DENSITY + PAD))
+            key = (board.stamp or len(islands), round(normal[1]))
+            if key not in stamps:
+                stamps[key] = len(islands), paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails)
+            islands.append((*stamps[key], corners, normal, (flat - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
     x = y = row = 0
     spots = {}
-    for i in sorted(range(len(islands)), key=lambda i: -islands[i][0].shape[0]):
-        h, w = islands[i][0].shape[:2]
+    for i, image in sorted(stamps.values(), key=lambda stamp: -stamp[1].shape[0]):
+        h, w = image.shape[:2]
         if x + w > SHEET:
             x, y, row = 0, y + row, 0
         spots[i] = (x, y)
@@ -157,8 +164,8 @@ def build(name, boards, nails):
     tall = -(-(y + row) // 4) * 4
     sheet = np.zeros((tall, SHEET, 3), np.uint8)
     lines, uvs, normals, polygons = [], [], [], []
-    for i, (image, corners, normal, flat) in enumerate(islands):
-        x, y = spots[i]
+    for i, (first, image, corners, normal, flat) in enumerate(islands):
+        x, y = spots[first]
         sheet[y:y + image.shape[0], x:x + image.shape[1]] = image
         for corner, (s, t) in zip(corners, flat):
             lines.append("v %.4f %.4f %.4f" % tuple(corner))
@@ -175,7 +182,12 @@ def build(name, boards, nails):
 
 
 def wall():
-    """Wood Wall: rough upright planks held by nailed rails on both sides, and a crooked patch."""
+    """Wood Wall: rough upright planks between two posts, nailed rails on both sides, and a crooked patch.
+
+    The posts overhang the tile to cover the seam or corner where walls meet. Everything upright
+    pokes past 4 m and is thinner there than at its foot, so it slots into a wall stacked on top.
+    Two walls put posts in the same spot, so posts look the same from every side and don't flicker.
+    """
     rng = np.random.default_rng(7)
     boards, nails = [], []
     widths = rng.uniform(.75, 1.25, 8)
@@ -184,9 +196,13 @@ def wall():
     lean = np.append(np.insert(rng.uniform(-.045, .045, 7), 0, 0), 0)
     for i in range(8):
         left, right = seams[i], seams[i + 1]
-        top = rng.uniform(3.88, 3.98, 2)
+        top = rng.uniform(4.02, 4.08, 2)
         boards.append(Board([(left + lean[i], 0), (right + lean[i + 1], 0), (right - lean[i + 1], top[1]),
-            (left - lean[i], top[0])], -rng.uniform(.035, .06), rng.uniform(.035, .06), rng.uniform(-.11, .1)))
+            (left - lean[i], top[0])], -rng.uniform(.055, .065), rng.uniform(.055, .065), rng.uniform(-.11, .1), .005))
+    foot, head = .145, .125
+    for x in (-2, 2):
+        boards.append(Board([(x - foot, 0), (x + foot, 0), (x + head, 4.12), (x - head, 4.12)],
+            -foot, foot, -.05, (foot - head) / 4.12, "post"))
 
     def rail(x0, x1, y0, y1, half, side, tone):
         near, far = .03, rng.uniform(.088, .1)
