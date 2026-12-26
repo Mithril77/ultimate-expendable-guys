@@ -46,6 +46,6 @@
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
-| Character and map art | One low-poly body with a buzz cut, a laced linen shirt, linen pants and leather boots, the same for every player; the map is a closed 40 m room of Testing Blocks |
+| Character and map art | One low-poly body with a buzz cut, a bucket on his head, a laced linen shirt, linen pants and leather boots, the same for every player; the map is a closed 40 m room of Testing Blocks |
 
 When something is decided, move it to Settled in the same pull request that builds it.
