@@ -32,22 +32,33 @@ def bridge(a, b, closed=True):
         faces.append((a[i], a[j], b[j], b[i]))
 
 
-def torso_ring(z, w, front, back, weight, y=0.0):
-    """Front centre, round the right side, to back centre."""
-    points = [(0, front), (w * .62, front * .9), (w, front * .35), (w, -back * .35), (w * .62, -back * .9), (0, -back)]
-    return [add((px, py + y, z), weight) for px, py in points]
+def torso_ring(z, w, front, back, weight, fq=None, sf=None, sb=None, bq=None, qx=.62, dz=(0, 0, 0, 0, 0, 0)):
+    """Front centre, round the right side, to back centre.
+
+    fq, sf, sb and bq are the depths of the points in between: front quarter, side front,
+    side back, back quarter. dz raises or lowers each of the six points.
+    """
+    fq, sf = fq or front * .9, sf or front * .35
+    sb, bq = sb or back * .35, bq or back * .9
+    points = [(0, front), (w * qx, fq), (w, sf), (w, -sb), (w * qx, -bq), (0, -back)]
+    return [add((px, py, z + lift), weight) for (px, py), lift in zip(points, dz)]
 
 
 HIPS, SPINE, CHEST, HEAD = {"hips": 1}, {"spine": 1}, {"chest": 1}, {"head": 1}
 torso = [
-    torso_ring(.875, .170, .100, .130, HIPS),
-    torso_ring(.965, .170, .100, .134, HIPS),
-    torso_ring(1.050, .131, .092, .090, {"hips": .4, "spine": .6}),
-    torso_ring(1.145, .150, .104, .098, SPINE),
-    torso_ring(1.250, .174, .126, .124, {"spine": .4, "chest": .6}),
-    torso_ring(1.350, .194, .142, .134, CHEST),
-    torso_ring(1.448, .176, .086, .112, CHEST),
-    torso_ring(1.492, .108, .062, .098, CHEST),
+    # Low at the crotch and under the buttocks, high at the hip crease.
+    torso_ring(.862, .179, .084, .112, HIPS, fq=.092, bq=.134, dz=(-.012, .012, .040, .022, -.020, -.012)),
+    torso_ring(.915, .175, .098, .118, HIPS, fq=.096, bq=.138, dz=(0, 0, .012, .008, 0, 0)),
+    torso_ring(.965, .162, .100, .104, {"hips": .85, "spine": .15}, fq=.094, bq=.118),
+    torso_ring(1.012, .147, .098, .088, {"hips": .6, "spine": .4}, bq=.094),
+    torso_ring(1.065, .137, .096, .080, {"hips": .3, "spine": .7}, bq=.088),
+    torso_ring(1.150, .148, .104, .088, SPINE, bq=.100),
+    # The chest plate: a shelf along the bottom, and a groove down the middle.
+    torso_ring(1.240, .172, .110, .106, {"spine": .4, "chest": .6}, fq=.106, sf=.054, sb=.060, bq=.122, dz=(.006, -.004, .012, 0, 0, 0)),
+    torso_ring(1.262, .180, .116, .110, CHEST, fq=.148, sf=.060, sb=.064, bq=.126, qx=.60, dz=(.006, -.004, .012, 0, 0, 0)),
+    torso_ring(1.350, .194, .126, .118, CHEST, fq=.154, sf=.084, sb=.084, bq=.138, qx=.60),
+    torso_ring(1.442, .186, .092, .108, CHEST, fq=.100, sf=.050, sb=.056, bq=.118, qx=.56),
+    torso_ring(1.490, .112, .062, .094, CHEST),
     torso_ring(1.518, .068, .062, .076, {"chest": .6, "head": .4}),
     torso_ring(1.552, .063, .066, .066, HEAD),
     torso_ring(1.556, .056, .108, .062, HEAD),
@@ -58,9 +69,9 @@ torso = [
 ]
 for i, (low, high) in enumerate(zip(torso, torso[1:])):
     for k in range(5):
-        if k == 2 and i in (4, 5):
+        if k == 2 and i in (7, 8):
             continue  # The arm grows out of this hole.
-        if i < 1:
+        if i < 2:
             boxer_faces.add(len(faces))
         faces.append((low[k], low[k + 1], high[k + 1], high[k]))
 faces.append(tuple(torso[-1]))
@@ -74,15 +85,18 @@ HEX = [(.62, -.85), (1, 0), (.62, .85), (-.62, .85), (-1, 0), (-.62, -.85)]
 ELBOW, WRIST, FINGERTIP = .285, .53, .735
 
 
-def arm_ring(t, ry, ru, weight):
-    return [add(SHOULDER + ALONG * t + ACROSS * (u * ru) + Vector((0, y * ry, 0)), weight) for y, u in HEX]
+def arm_ring(t, ry, ru, weight, upright=0.0, shape=HEX):
+    """upright: 1 stands the ring up to match the side of the chest, 0 is square to the arm."""
+    across = ACROSS.lerp(Vector((0, 0, 1)), upright).normalized()
+    return [add(SHOULDER + ALONG * t + across * (u * ru) + Vector((0, y * ry, 0)), weight) for y, u in shape]
 
 
+PALM = [(.92, -1), (1, 0), (.92, 1), (-.92, 1), (-1, 0), (-.92, -1)]
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 arm = [
-    [torso[4][2], torso[5][2], torso[6][2], torso[6][3], torso[5][3], torso[4][3]],
-    arm_ring(.020, .083, .086, {"upper_arm": .5, "chest": .5}),
-    arm_ring(.085, .088, .088, {"upper_arm": .9, "chest": .1}),
+    [torso[7][2], torso[8][2], torso[9][2], torso[9][3], torso[8][3], torso[7][3]],
+    arm_ring(.030, .092, .092, {"upper_arm": .45, "chest": .55}, .75),
+    arm_ring(.090, .090, .086, {"upper_arm": .9, "chest": .1}, .25),
     arm_ring(.160, .066, .064, UPPER),
     arm_ring(.235, .054, .050, {"upper_arm": .85, "forearm": .15}),
     arm_ring(.285, .048, .045, {"upper_arm": .5, "forearm": .5}),
@@ -90,33 +104,40 @@ arm = [
     arm_ring(.385, .057, .053, FORE),
     arm_ring(.470, .042, .037, FORE),
     arm_ring(.530, .031, .027, {"forearm": .5, "hand": .5}),
-    arm_ring(.565, .047, .031, HAND),
-    arm_ring(.635, .053, .029, HAND),
+    arm_ring(.565, .044, .023, HAND, shape=PALM),
+    arm_ring(.632, .0505, .0165, HAND, shape=PALM),
 ]
-THUMB_AT = 10
-for i, (a, b) in enumerate(zip(arm, arm[1:])):
-    for k in range(6):
-        if not (i == THUMB_AT and k in (0, 1)):
-            j = (k + 1) % 6
-            faces.append((a[k], a[j], b[j], b[k]))
+for a, b in zip(arm, arm[1:]):
+    bridge(a, b)
 faces.append(tuple(arm[-1]))
-a, b = arm[THUMB_AT], arm[THUMB_AT + 1]
-hole = [a[0], a[1], a[2], b[2], b[1], b[0]]
-middle = sum((verts[i] for i in hole), Vector()) / 6
-thumb = [add(middle + (verts[i] - middle) * .55 + Vector((0, .036, 0)) + ALONG * .045, HAND) for i in hole]
-bridge(hole, thumb)
-faces.append(tuple(thumb))
-# Fingers start inside the palm and curl towards the body.
-for y, length in ((.0385, .98), (.013, 1.07), (-.013, 1.04), (-.0385, .86)):
-    finger = []
-    for t, curl, size in ((-.01, 0, 1), (.055, .006, .95), (.105, .030, .75)):
-        centre = SHOULDER + ALONG * (.630 + t * length) - ACROSS * curl * length + Vector((0, y, 0))
-        finger.append([add(centre + Vector((0, a * .012 * size, 0)) + ACROSS * (b * .014 * size), HAND)
-                       for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
-    for a, b in zip(finger, finger[1:]):
+
+
+def digit(start, forward, spread, bends, lengths, width, depth):
+    """A chain of blocks starting inside the palm. forward points along it, and it bends towards the body."""
+    side = spread.normalized()
+    rings, at, angle = [], start, 0.0
+    for i, bend in enumerate((*bends, bends[-1])):
+        along = Quaternion(side, math.radians(angle + bend / 2)) @ forward
+        out = side.cross(along).normalized()
+        size = 1 - .09 * i
+        rings.append([add(at + side * (a * width * size) + out * (b * depth * size), HAND)
+                      for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+        if i < len(lengths):
+            angle += bend
+            at = at + Quaternion(side, math.radians(angle)) @ forward * lengths[i]
+    for a, b in zip(rings, rings[1:]):
         bridge(a, b)
-    faces.append(tuple(finger[0]))
-    faces.append(tuple(finger[-1]))
+    faces.append(tuple(rings[0]))
+    faces.append(tuple(rings[-1]))
+
+
+FRONT = Vector((0, 1, 0))
+for y, length, curl in ((.0375, .95, 1), (.0125, 1.05, 1.1), (-.0125, 1, 1.25), (-.0375, .82, 1.45)):
+    digit(SHOULDER + ALONG * .626 + FRONT * y, ALONG, FRONT, [10 * curl, 18 * curl, 22 * curl],
+          [.045 * length, .036 * length, .028 * length], .0124, .0165)
+thumb = (ALONG * .80 + FRONT * .58 - ACROSS * .22).normalized()
+digit(SHOULDER + ALONG * .556 + FRONT * .024, thumb, (FRONT - thumb * FRONT.dot(thumb)), [0, 10, 14],
+      [.040, .034, .028], .0160, .0175)
 
 # Leg.
 HEPT = [(-.6, .8), (.25, 1), (.95, .45), (.95, -.45), (.25, -1), (-.6, -.8), (-1, 0)]
