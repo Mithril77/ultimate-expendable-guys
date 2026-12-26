@@ -457,7 +457,18 @@ def yaw(degrees):
     return turn((0, 0, 1), degrees)
 
 
-def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=4.0):
+def snap(x, hold=1.5):
+    """Reshapes a -1..1 swing: it lingers at both ends and whips through the middle."""
+    return math.tanh(hold * x) / math.tanh(hold)
+
+
+def ease(t, start, end):
+    """0 before start, 1 after end, smooth in between."""
+    x = min(1.0, max(0.0, (t - start) / (end - start)))
+    return x * x * (3 - 2 * x)
+
+
+def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=4.0, wrist=0.0):
     """Angles are measured from limbs hanging straight down, not from the rest pose.
     arm_swing: forward. spread: arm out from the body.
     """
@@ -473,95 +484,142 @@ def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=
         "foot_" + side: shin.inverted() @ pitch(foot),
         "upper_arm_" + side: pitch(arm_swing) @ turn(axis, -s * spread) @ arm,
         "forearm_" + side: arm.inverted() @ pitch(elbow) @ fore,
+        "hand_" + side: fore.inverted() @ pitch(wrist) @ fore,
     }
 
 
+# Hips lead; chest, head, arms and hands follow a little later. Swings go through snap(), which
+# keeps the poses strong and the changes between them abrupt.
 def idle(t):
-    """The rest pose, breathing."""
-    breath = math.sin(t * math.tau)
-    pose = {"spine": pitch(breath), "chest": pitch(1.2 * breath), "head": pitch(-1.6 * breath)}
-    for side in "rl":
-        pose["upper_arm_" + side] = pitch(-1.5 * breath)
-        pose["forearm_" + side] = pitch(1.5 * breath)
+    """The rest pose, breathing twice while the weight moves from one leg to the other."""
+    breath, weight, late = math.sin(2 * t * math.tau), snap(math.sin(t * math.tau), 2), snap(math.sin(t * math.tau - .5), 2)
+    tilt = lambda degrees: turn((0, 1, 0), degrees)
+    side_step = .022 * weight
+    leg = math.degrees(math.asin(side_step / .75))
+    bend = 2.5 + 1.5 * breath
+    pose = {
+        "shift": side_step,
+        "spine": tilt(-2.5 * weight) @ pitch(1.5 * breath - 2),
+        "chest": tilt(-1.5 * late) @ yaw(4 * late) @ pitch(2 * breath),
+        "head": tilt(3 * late) @ yaw(-6 * late) @ pitch(1.5 - 2.5 * math.sin(2 * t * math.tau - .6)),
+    }
+    for side, s in (("r", 1), ("l", -1)):
+        pose["thigh_" + side] = tilt(leg) @ pitch(bend)
+        pose["shin_" + side] = pitch(-2 * bend)
+        pose["foot_" + side] = pitch(bend) @ tilt(-leg)
+        pose["upper_arm_" + side] = pitch(-3 * breath - 3 * s * late)
+        pose["forearm_" + side] = pitch(5 + 4 * math.sin(2 * t * math.tau - .7))
+        pose["hand_" + side] = pitch(5 * math.sin(2 * t * math.tau - 1.3))
     return pose, 0.0
 
 
 def run(t):
     phase = t * math.tau
+    lead, late = snap(math.sin(phase)), snap(math.sin(phase - .35))
+    bob = math.cos(2 * phase - .5)
     pose = {
-        "hips": yaw(9 * math.sin(phase)) @ pitch(-8),
-        "spine": yaw(-9 * math.sin(phase)) @ pitch(-6),
-        "chest": yaw(-12 * math.sin(phase)),
-        "head": yaw(12 * math.sin(phase)) @ pitch(12),
+        "hips": yaw(12 * lead) @ turn((0, 1, 0), 4 * math.cos(phase)) @ pitch(-9),
+        "spine": yaw(-12 * lead) @ pitch(-7 + 3 * bob),
+        "chest": yaw(-16 * late) @ turn((0, 1, 0), -4 * math.cos(phase - .35)) @ pitch(-2 + 3 * bob),
+        "head": yaw(16 * late) @ pitch(15 - 5 * math.cos(2 * phase - 1)),
     }
     for side, p in (("r", phase), ("l", phase + math.pi)):
-        swing, recover = math.sin(p), max(0.0, math.cos(p + .35))
-        pose |= limb_pose(side, 20 + 44 * swing, 14 + 88 * recover, 8 * swing - 22 * max(0.0, -swing), -5 - 48 * swing, 82, 14)
-    return pose, .17 * max(0.0, math.sin(2 * phase - math.pi / 2))
+        swing, recover = snap(math.sin(p), 1.2), max(0.0, math.cos(p + .35)) ** .8
+        arm, hand = snap(math.sin(p - .3), 1.7), math.sin(p - .9)
+        pose |= limb_pose(side, 22 + 48 * swing, 12 + 98 * recover, 10 * swing - 26 * max(0.0, -swing),
+                          -4 - 56 * arm, 84 - 18 * arm, 13 + 5 * abs(arm), wrist=-18 * hand)
+    return pose, .19 * max(0.0, math.sin(2 * phase - math.pi / 2))
 
 
 def jump(t):
-    sway = math.sin(t * math.tau)
-    pose = {"spine": pitch(-6), "head": pitch(8)}
-    pose |= limb_pose("r", 58 + 2 * sway, 80, -18, 25, 60, 35 + 3 * sway)
-    pose |= limb_pose("l", -8 - 2 * sway, 28, -30, -25, 50, 35 + 3 * sway)
+    """Kicks off at full stretch, then tucks. Holds the last frame."""
+    tuck, late = ease(t, .1, .6), ease(t, .25, .85)
+    pose = {"hips": yaw(-8 * tuck), "spine": pitch(4 - 14 * tuck), "chest": yaw(12 * late) @ pitch(8 - 10 * late), "head": pitch(10 - 2 * late)}
+    pose |= limb_pose("r", 24 + 48 * tuck, 14 + 84 * tuck, -42 + 28 * late, 62 - 32 * late, 30 + 45 * tuck, 14 + 26 * late, wrist=-25 + 35 * late)
+    pose |= limb_pose("l", -22 + 16 * tuck, 6 + 38 * tuck, -48 + 14 * late, 40 - 75 * late, 25 + 35 * tuck, 20 + 22 * late, wrist=-25 + 15 * late)
     return pose, None
 
 
 def fall(t):
-    sway = math.sin(t * math.tau)
-    pose = {"spine": pitch(-8), "head": pitch(-4)}
-    pose |= limb_pose("r", 32 + 4 * sway, 48, -12, 12 + 6 * sway, 35, 78 + 6 * sway, 9)
-    pose |= limb_pose("l", 14 - 4 * sway, 38, -16, 12 - 6 * sway, 35, 78 - 6 * sway, 9)
+    """Arms out, treading air."""
+    phase = t * math.tau
+    kick, late = snap(math.sin(phase)), snap(math.sin(phase - .8))
+    pose = {"hips": yaw(5 * kick), "spine": yaw(-5 * kick) @ pitch(-10), "chest": yaw(-6 * late) @ pitch(-3), "head": pitch(-6 + 2 * late)}
+    for side, s in (("r", 1), ("l", -1)):
+        pose |= limb_pose(side, 26 + s * (9 + 10 * kick), 46 - s * 9 * late, -14 - 6 * s * late,
+                          14 + s * 14 * late, 34 + s * 8 * kick, 84 + 12 * s * kick, 9, wrist=-14 * s * math.sin(phase - 1.6))
     return pose, None
+
+
+def land(t):
+    """Drops into a squash, springs a little too far back up, settles into the rest pose."""
+    squash = ease(t, -.12, .16) * (1 - ease(t, .2, .62))
+    over = math.sin(math.pi * ease(t, .5, 1))
+    late = ease(t, 0, .26) * (1 - ease(t, .3, .8))
+    pose = {"spine": pitch(-24 * squash + 5 * over), "chest": pitch(-14 * late + 3 * over), "head": pitch(8 * squash + 14 * late - 4 * over)}
+    for side in "rl":
+        pose["thigh_" + side] = pitch(62 * squash)
+        pose["shin_" + side] = pitch(-104 * squash)
+        pose["foot_" + side] = pitch(42 * squash)
+        pose["upper_arm_" + side] = turn((0, 1, 0), (-24 if side == "r" else 24) * late) @ pitch(-30 * squash + 12 * over)
+        pose["forearm_" + side] = pitch(34 * late)
+        pose["hand_" + side] = pitch(-22 * squash + 18 * late)
+    return pose, 0.0
 
 
 def ghost(t):
     """Floating, legs trailing."""
-    sway = math.sin(t * math.tau)
-    pose = {"hips": pitch(-14), "spine": pitch(4 + 2 * sway), "head": pitch(12 - 2 * sway)}
-    pose |= limb_pose("r", -6 + 5 * sway, 30 - 5 * sway, -32, 14 + 4 * sway, 32, 30 + 5 * sway, 4)
-    pose |= limb_pose("l", -12 - 5 * sway, 46 + 5 * sway, -32, 14 + 4 * sway, 32, 30 + 5 * sway, 4)
+    phase = t * math.tau
+    sway, late, later = math.sin(phase), math.sin(phase - .8), math.sin(phase - 1.6)
+    pose = {"drop": .035 * sway, "hips": pitch(-14 + 2 * sway), "spine": pitch(4 + 3 * late), "chest": yaw(4 * later), "head": yaw(-4 * later) @ pitch(12 - 4 * late)}
+    pose |= limb_pose("r", -6 + 8 * late, 30 - 10 * later, -32, 14 + 7 * late, 32 + 8 * later, 32 + 9 * sway, 4, wrist=-14 * later)
+    pose |= limb_pose("l", -12 - 8 * late, 46 + 10 * later, -32, 14 + 7 * later, 32 + 8 * late, 32 + 9 * sway, 4, wrist=-14 * later)
     return pose, None
 
 
 def crouch(t):
-    breath = math.sin(t * math.tau)
-    pose = {"hips": pitch(-15), "spine": pitch(-14 + breath), "chest": pitch(-6), "head": pitch(32 - breath)}
+    breath, late = math.sin(t * math.tau), math.sin(t * math.tau - .7)
+    pose = {"hips": pitch(-15), "spine": pitch(-14 + 2 * breath), "chest": yaw(4 * snap(late, 2)) @ pitch(-6 + breath), "head": yaw(-4 * snap(late, 2)) @ pitch(32 - 3 * late)}
     for side in "rl":
-        pose |= limb_pose(side, 90, 125, 50, 22, 55 + 2 * breath, 20, 14)
+        pose |= limb_pose(side, 90 + breath, 125 + 2 * breath, 50 + breath, 22 + 2 * breath, 55 + 4 * late, 20, 14, wrist=4 * late)
     return pose, 0.0
 
 
 def crouch_walk(t):
     phase = t * math.tau
-    pose = {"hips": yaw(5 * math.sin(phase)) @ pitch(-16), "spine": yaw(-5 * math.sin(phase)) @ pitch(-14), "chest": pitch(-6), "head": pitch(33)}
+    lead, late = snap(math.sin(phase)), snap(math.sin(phase - .4))
+    pose = {
+        "hips": yaw(8 * lead) @ turn((0, 1, 0), 4 * math.cos(phase)) @ pitch(-16),
+        "spine": yaw(-8 * lead) @ pitch(-14 + 2 * math.cos(2 * phase)),
+        "chest": yaw(-7 * late) @ pitch(-6),
+        "head": yaw(7 * late) @ pitch(33 - 2 * math.cos(2 * phase - .6)),
+    }
     for side, p in (("r", phase), ("l", phase + math.pi)):
-        thigh, knee = 76 + 24 * math.sin(p), 104 + 26 * max(0.0, math.cos(p)) - 8 * math.sin(p)
-        pose |= limb_pose(side, thigh, knee, 16 - thigh + knee, 18 - 14 * math.sin(p), 58, 20, 10)
+        swing, arm = snap(math.sin(p), 1.2), snap(math.sin(p - .4))
+        thigh, knee = 76 + 26 * swing, 104 + 32 * max(0.0, math.cos(p)) - 8 * swing
+        pose |= limb_pose(side, thigh, knee, 16 - thigh + knee, 18 - 20 * arm, 58 - 8 * arm, 20, 10, wrist=-10 * math.sin(p - 1))
     return pose, 0.0
 
 
 def slide(t):
     """Low on one hip: right leg out in front, left folded under, left arm out for balance."""
-    sway = math.sin(t * math.tau)
-    pose = {"drop": -.68, "hips": pitch(28), "spine": pitch(-14 + sway), "chest": pitch(-8), "head": pitch(-8)}
-    pose |= limb_pose("r", 57, 6, -25, 35 + 2 * sway, 45, 32)
-    pose |= limb_pose("l", 52, 140, -30, -20 + 3 * sway, 25, 58 + 3 * sway, 28)
+    sway, rattle = math.sin(t * math.tau), math.sin(3 * t * math.tau)
+    pose = {"drop": -.68, "hips": pitch(28 + .8 * rattle), "spine": pitch(-14 + 2 * sway), "chest": yaw(5 * sway) @ pitch(-8 - rattle), "head": yaw(-5 * sway) @ pitch(-8 + 1.5 * rattle)}
+    pose |= limb_pose("r", 57 + rattle, 6 + 2 * rattle, -25 + 3 * rattle, 35 + 5 * sway, 45 + 3 * rattle, 32)
+    pose |= limb_pose("l", 52, 140, -30, -20 + 8 * sway, 25 + 4 * rattle, 58 + 8 * sway, 28, wrist=-10 * sway)
     return pose, None
 
 
 def mantle(t):
-    """Hands up on the ledge, knees tucked, then the arms push down."""
-    reach = min(1.0, 2 - 2 * t)
-    tuck = .5 + t if t < .5 else 1 - .8 * (t - .5)
-    pose = {"spine": pitch(-16), "chest": pitch(-10), "head": pitch(17)}
-    for side, thigh, knee in (("r", 74, 109), ("l", 43, 80)):
-        pose |= limb_pose(side, thigh * tuck, knee * tuck, -25 * tuck, 14 + 135 * reach, 14 + 34 * (1 - abs(reach * 2 - 1)), 8)
+    """Hands up on the ledge, knees tucked one after the other, then the arms push down."""
+    push, right, left = ease(t, .3, .9), ease(t, 0, .45) * (1 - .5 * ease(t, .6, 1)), ease(t, .2, .7) * (1 - .4 * ease(t, .75, 1))
+    pose = {"spine": pitch(-6 - 16 * push), "chest": pitch(4 - 16 * push), "head": pitch(24 - 6 * push)}
+    for side, thigh, knee, tuck in (("r", 82, 112, right), ("l", 56, 92, left)):
+        pose |= limb_pose(side, thigh * tuck, 12 + knee * tuck, -30 + 10 * tuck, 152 - 136 * push, 12 + 52 * math.sin(math.pi * push), 8, wrist=-50 * push)
     return pose, None
 
 
-CLIPS = {"idle": (idle, 144), "run": (run, 32), "jump": (jump, 60), "fall": (fall, 36), "ghost": (ghost, 120),
+CLIPS = {"idle": (idle, 240), "run": (run, 32), "jump": (jump, 24), "fall": (fall, 40), "land": (land, 22), "ghost": (ghost, 120),
          "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 48), "slide": (slide, 60), "mantle": (mantle, 16)}
 
 
@@ -587,10 +645,10 @@ def animate(rig):
                 rest = bone.bone.matrix_local.to_quaternion()
                 bone.rotation_mode = "QUATERNION"
                 bone.rotation_quaternion = rest.inverted() @ pose.get(bone.name, Quaternion()) @ rest
-            hips.location = hips.bone.matrix_local.to_quaternion().inverted() @ Vector((0, 0, pose.get("drop", 0)))
+            hips.location = hips.bone.matrix_local.to_quaternion().inverted() @ Vector((pose.get("shift", 0), 0, pose.get("drop", 0)))
             bpy.context.view_layer.update()
             if lift is not None:  # Keep the lower foot on the floor.
-                offset = Vector((0, 0, lift - lowest_foot(rig)))
+                offset = Vector((pose.get("shift", 0), 0, lift - lowest_foot(rig)))
                 hips.location = hips.bone.matrix_local.to_quaternion().inverted() @ offset
             for bone in rig.pose.bones:
                 bone.keyframe_insert("rotation_quaternion", frame=frame)
