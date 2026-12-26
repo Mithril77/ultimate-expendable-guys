@@ -853,8 +853,84 @@ def testing_block():
     print(f"testing_block: {sum(len(p.split()) - 3 for p in polygons)} triangles, {n}x{n} texture")
 
 
-if not sys.argv[1:] or "testing_block" in sys.argv:
-    testing_block()
-for name in [n for n in sys.argv[1:] if n != "testing_block"] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
+def bat():
+    """The Bat item, an eight-sided club pointing up +Y with its grip at the origin, plus its inventory icon."""
+    rng = np.random.default_rng(5)
+    rings = np.array([(-.115, .026), (-.105, .036), (-.080, .036), (-.068, .022), (.13, .023), (.34, .036),
+        (.54, .056), (.72, .063), (.775, .057), (.795, .038)])  # Height and radius, bottom to top.
+    foot, tall, strip, sides = -.13, 120, 8, 8
+    index = np.full((tall, strip * sides + 16), 6)  # Rows run bottom up until the end.
+    height = (np.arange(tall) + .5) / DENSITY + foot
+    for side in range(sides):
+        column = index[:, side * strip:(side + 1) * strip]
+        column += rng.choice([-1, 0, 0, 1])
+        for _ in range(4):  # Grain.
+            y, x = rng.integers(30, tall), rng.integers(0, strip)
+            column[y:y + rng.integers(10, 34), x:x + rng.integers(1, 3)] += rng.choice([-1, 1])
+    for _ in range(7):  # Dents, where it has hit things.
+        y, x = rng.integers(82, 112), rng.integers(0, strip * sides - 4)
+        index[y:y + rng.integers(2, 5), x:x + rng.integers(2, 5)] -= 2
+    index[height > .75] += 1
+    index[:, strip * sides:] = 6  # The two ends.
+    ash = WOOD[2:4] + ["7d5a3c", "94703f", "b58d55", "cba56a", "dfbf86", "ecd3a2"]  # Paler than the crate it lies on.
+    image = np.array([rgb(c) for c in ash], np.uint8)[np.clip(index - 1, 0, 7)]
+    X, Y = np.meshgrid(np.arange(strip * sides), np.arange(tall))
+    wrap = (height > -.066) & (height < .13)
+    leather = np.array([rgb(c) for c in RUSTY], np.uint8)[np.where((X // 2 + Y) % 8 < 2, 1, np.where((X // 2 + Y) % 8 == 7, 4, 3))]
+    image[wrap, :strip * sides] = leather[wrap]
+    band = (height > .13) & (height < .155)
+    image[band, :strip * sides] = rgb(STEEL[3])
+
+    turn = (np.arange(sides + 1) + .5) * 2 * np.pi / sides
+    around = np.stack([np.sin(turn), np.cos(turn)], 1) / np.cos(np.pi / sides)
+    points, uvs, normals, polygons = [], [], [], []
+
+    def polygon(corners, spots):
+        normal = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+        i = len(points) + 1
+        points.extend("v %.4f %.4f %.4f" % tuple(p) for p in corners)
+        uvs.extend("vt %.6f %.6f" % (x / image.shape[1], y / tall) for x, y in spots)
+        normals.append("vn %.4f %.4f %.4f" % tuple(normal / np.linalg.norm(normal)))
+        polygons.append("f " + " ".join(f"{i + k}/{i + k}/{len(normals)}" for k in range(len(corners))))
+
+    at = lambda ring, k: np.array([around[k, 0] * ring[1], ring[0], around[k, 1] * ring[1]])
+    for low, high in zip(rings, rings[1:]):
+        for k in range(sides):
+            half = lambda ring: ring[1] * np.tan(np.pi / sides) * DENSITY
+            middle, spot = (k + .5) * strip, lambda ring: (ring[0] - foot) * DENSITY
+            polygon([at(low, k), at(low, k + 1), at(high, k + 1), at(high, k)],
+                [(middle - half(low), spot(low)), (middle + half(low), spot(low)), (middle + half(high), spot(high)), (middle - half(high), spot(high))])
+    for ring, order in ((rings[-1], range(sides)), (rings[0], range(sides)[::-1])):
+        polygon([at(ring, k) for k in order], [(strip * sides + 8 + around[k, 0] * ring[1] * DENSITY, 30 + around[k, 1] * ring[1] * DENSITY) for k in order])
+    folder = PROPS.parent / "items/bat"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bat.obj").write_text("\n".join(points + uvs + normals + polygons) + "\n", newline="\n")
+    Image.fromarray(image[::-1]).save(folder / "bat.png")
+
+    # The icon is the same club seen from the side, leaning, and lit from the upper left.
+    n = 64
+    X, Y = np.meshgrid(np.arange(n) + .5 - n / 2, n / 2 - np.arange(n) - .5)
+    along, across = (X + Y) / 2 ** .5 / 82 + .34, (X - Y) / 2 ** .5 / 82
+    radius = np.interp(along, rings[:, 0], rings[:, 1] * 1.25, 0, 0)
+    inside = abs(across) < radius
+    rows = np.clip((along - foot) * DENSITY, 0, tall - 1).astype(int)
+    slope = across / np.maximum(radius, 1e-6)
+    lit = np.where(slope < -.35, 1.25, np.where(slope > .4, .7, 1.0))[..., None]
+    colors = image[rows, np.clip((slope + 1) * 12, 0, 23).astype(int)] * lit
+    icon = np.zeros((n, n, 4), np.uint8)
+    icon[inside] = np.append(np.clip(colors, 0, 255), np.full((n, n, 1), 255), 2)[inside]
+    near = np.zeros_like(inside)
+    for axis, step in np.ndindex(2, 2):
+        near |= np.roll(inside, 2 * step - 1, axis)
+    icon[near & ~inside] = [*rgb(WOOD[0]), 255]
+    Image.fromarray(icon).save(folder / "icon.png")
+    print(f"bat: {sum(len(p.split()) - 3 for p in polygons)} triangles, {image.shape[1]}x{tall} texture")
+
+
+SPECIAL = {"testing_block": testing_block, "bat": bat}
+for name in SPECIAL:
+    if not sys.argv[1:] or name in sys.argv:
+        SPECIAL[name]()
+for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
         "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner"]:
     build(name, *globals()[name]())

@@ -9,15 +9,21 @@ signal changed
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"solo_debug"
+const PICK_UP_REACH := 2.0
+## Forgives requests that arrive a little early, because lag varies.
+const LAG_SLACK := 0.1
 
 var state: MatchState
 var mode_id := &""
 var map: MapRoot
 
 var _dirty := false
+## Server only: peer id -> the tick their current swing ends.
+var _busy_until: Dictionary[int, int] = {}
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
+@onready var item_holder: Node3D = $Items
 @onready var player_holder: Node3D = $Players
 
 
@@ -97,6 +103,18 @@ func request_place(cell: Vector3i, rot: int) -> void:
 	_server_place.rpc_id(1, cell, rot)
 
 
+func request_swap(slot: int) -> void:
+	_server_swap.rpc_id(1, slot)
+
+
+func request_pick_up() -> void:
+	_server_pick_up.rpc_id(1)
+
+
+func request_use() -> void:
+	_server_use.rpc_id(1)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _server_register(player_name: String) -> void:
 	if not multiplayer.is_server():
@@ -119,12 +137,60 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 		_dirty = true
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _server_swap(slot: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _is_free(id) and state.swap_to(id, slot, get_player(id).drop_spot(), get_player(id).rotation.y):
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_pick_up() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _is_free(id):
+		return
+	var item := item_in_reach(get_player(id))
+	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_use() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _is_free(id):
+		return
+	var item := state.held_item(id)
+	if item == null: # Unarmed: punching and shoving will go here.
+		return
+	_busy_until[id] = NetworkTime.tick + roundi((item.swing_time - LAG_SLACK) / NetworkTime.ticktime)
+	_show_swing.rpc(id)
+	await get_tree().create_timer(item.hit_delay).timeout
+	if Session.is_online() and state.can_act(id) and state.held_item(id) == item:
+		_hit_in_arc(id, item)
+
+
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards call this. `by` is whoever placed the hazard, or 0.
 func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> void:
 	if multiplayer.is_server() and state.damage(player_id, amount, push, by):
 		_dirty = true
+
+
+func _is_free(id: int) -> bool:
+	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and NetworkTime.tick >= _busy_until.get(id, 0)
+
+
+func _hit_in_arc(attacker_id: int, item: ItemDef) -> void:
+	var attacker := get_player(attacker_id)
+	for id: int in state.living_ids():
+		var target := get_player(id)
+		if id == attacker_id or target == null or not item.reaches(attacker.global_transform, target.global_position):
+			continue
+		if attacker.can_reach(target):
+			var push := attacker.global_position.direction_to(target.global_position) * item.push
+			# Only traps score kills, so nobody is credited here.
+			damage(id, item.damage, push)
 
 
 func _respawn_everyone(form: Player.Form) -> void:
@@ -146,7 +212,16 @@ func _receive_state(mode: StringName, data: Dictionary) -> void:
 		state.from_dict(data)
 	_sync_players()
 	_sync_props()
+	_sync_items()
 	changed.emit()
+
+
+## Whoever swung has already seen it, because their own machine doesn't wait for the server.
+@rpc("authority", "call_local", "reliable")
+func _show_swing(player_id: int) -> void:
+	var player := get_player(player_id)
+	if player and not player.is_local():
+		player.visual.swing()
 
 
 # --- Scene sync ------------------------------------------------------------
@@ -185,6 +260,34 @@ func _sync_props() -> void:
 		prop_holder.add_child(node)
 
 
+func _sync_items() -> void:
+	var wanted := {}
+	for item: Dictionary in state.items:
+		wanted[str(item.uid)] = item
+	for node in item_holder.get_children():
+		if not wanted.has(str(node.name)):
+			item_holder.remove_child(node)
+			node.queue_free()
+	for key: String in wanted:
+		if not item_holder.has_node(key):
+			var item: Dictionary = wanted[key]
+			var node: Node3D = Registry.items[item.id].lay_out(item.at, item.yaw)
+			node.name = key
+			item_holder.add_child(node)
+
+
+## The nearest item a player could pick up, or an empty dictionary.
+func item_in_reach(player: Player) -> Dictionary:
+	var nearest := {}
+	var distance := PICK_UP_REACH
+	for item: Dictionary in state.items:
+		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
+		if gap < distance:
+			nearest = item
+			distance = gap
+	return nearest
+
+
 func _on_session_started() -> void:
 	_server_register.rpc_id(1, Session.player_name)
 
@@ -193,6 +296,7 @@ func _on_session_ended(_reason: String) -> void:
 	set_mode(DEFAULT_MODE)
 	_sync_players()
 	_sync_props()
+	_sync_items()
 	changed.emit()
 
 

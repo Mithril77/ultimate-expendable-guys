@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Placeholder menu, lobby and HUD. Reads Match; never changes game state itself.
 
 @export var game: Match
+@export var slot_style: StyleBox
+@export var active_slot_style: StyleBox
 
 @onready var _menu: Control = $Menu
 @onready var _name: LineEdit = $Menu/Box/Name
@@ -16,6 +18,8 @@ extends CanvasLayer
 @onready var _top: Label = $Top
 @onready var _scores: Label = $Scores
 @onready var _health: Label = $Health
+@onready var _slots: Container = $Slots
+@onready var _prompt: Label = $Prompt
 @onready var _crosshair: Label = $Crosshair
 
 
@@ -30,6 +34,7 @@ func _ready() -> void:
 		button.pressed.connect(_host.bind(id))
 		$Modes/Box.add_child(button)
 	game.changed.connect(_refresh_offers)
+	game.changed.connect(_refresh_slots)
 	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
 	if Session.options.has("host"):
 		_host(Match.DEFAULT_MODE)
@@ -83,6 +88,18 @@ func _refresh_offers() -> void:
 		_offers.add_child(button)
 
 
+func _refresh_slots() -> void:
+	var me := game.local_player_data()
+	if me.is_empty():
+		return
+	for i in 2:
+		var slot := _slots.get_child(i)
+		var item: ItemDef = Registry.items.get(me.slots[i])
+		slot.get_node(^"Icon").texture = item.icon if item else null
+		slot.get_node(^"Name").text = item.display_name if item else "Unarmed"
+		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
+
+
 var _choosing_mode := false
 var _was_in_body := false
 
@@ -106,9 +123,14 @@ func _process(_delta: float) -> void:
 	_top.visible = online
 	_scores.visible = online and not scoring
 	_health.visible = fighting
+	_slots.visible = fighting
+	_prompt.visible = online and state.can_act(multiplayer.get_unique_id())
 	_crosshair.visible = in_body
 	if not online:
 		return
+	if _prompt.visible:
+		var item := game.item_in_reach(game.get_player(multiplayer.get_unique_id()))
+		_prompt.text = "" if item.is_empty() else "E  Pick up %s" % Registry.items[item.id].display_name
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()

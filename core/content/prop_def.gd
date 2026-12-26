@@ -16,6 +16,9 @@ extends Resource
 @export var is_small := false
 ## Can only be placed on a flat surface: the ground, a floor, the top of a box.
 @export var needs_floor := false
+## An item that lies on top of this at the start of each round, from content/items.
+@export var item := &""
+@export var item_at := Vector3.ZERO
 ## Relative chance of being dealt.
 @export var weight := 1.0
 
@@ -54,6 +57,8 @@ func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 ## Every small cell this covers. Walls and floors only take up one side of theirs.
 func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	if is_small:
+		if item != &"":
+			return [cell, cell + Vector3i.UP] # Nothing may be built on top of an item.
 		return [cell]
 	var covered := Grid.occupied_cells(size, cell, rot)
 	if fills_tile:

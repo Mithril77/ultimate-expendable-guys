@@ -57,7 +57,10 @@ func _set_ghost(prop_id: StringName) -> void:
 		_ghost.queue_free()
 		_ghost = null
 	if prop_id != &"":
-		_ghost = Registry.props[prop_id].scene.instantiate()
+		var def: PropDef = Registry.props[prop_id]
+		_ghost = def.scene.instantiate()
+		if def.item != &"":
+			_ghost.add_child(Registry.items[def.item].lay_out(def.item_at, -PI / 4.0))
 		_ghost.process_mode = Node.PROCESS_MODE_DISABLED
 		for body: CollisionObject3D in _ghost.find_children("*", "CollisionObject3D", true, false):
 			body.collision_layer = 0

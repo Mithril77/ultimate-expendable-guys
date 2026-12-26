@@ -120,6 +120,7 @@ func apply_data(data: Dictionary) -> void:
 		if data.health <= 0:
 			_drop_ragdoll(data.push)
 	alive = data.alive
+	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	name_label.text = data.name
 	_shape.set_deferred(&"disabled", not alive)
 
@@ -137,6 +138,17 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 func stop() -> void:
 	# Never change a tick that may already have been simulated and sent.
 	_stop_tick = NetworkTime.tick + 1
+
+
+## Where something this player lets go of ends up: on the floor below them.
+func drop_spot() -> Vector3:
+	var floor_hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 50.0)
+	return global_position if floor_hit.is_empty() else floor_hit.position
+
+
+## False if there is a wall between this player and another.
+func can_reach(other: Player) -> bool:
+	return _ray(global_position + Vector3.UP * 1.1, other.global_position + Vector3.UP * 1.1).is_empty()
 
 
 func _drop_ragdoll(push: Vector3) -> void:

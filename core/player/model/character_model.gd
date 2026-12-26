@@ -23,6 +23,10 @@ const FLOOR_REACH := 0.35
 var _player: Player
 var _animation: AnimationPlayer
 var _twist := TorsoTwist.new()
+var _arm := ItemPose.new()
+var _held: ItemDef
+var _stowed: ItemDef
+var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
 var _heading := 0.0 ## The body's turn away from the aim.
 var _last_yaw := 0.0
 var _stepping_round := false
@@ -43,6 +47,7 @@ func setup(player: Player) -> void:
 			_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_skeleton = $Model.find_child("Skeleton3D")
 	_skeleton.add_child(_twist)
+	_skeleton.add_child(_arm)
 	for id in DEFAULT_COSMETICS:
 		wear(Registry.cosmetics[id])
 
@@ -62,6 +67,41 @@ func take_off(slot: StringName) -> void:
 		_worn.erase(slot)
 		_holders[slot].queue_free()
 		_holders.erase(slot)
+
+
+## Shows what is in the player's hand and on their back. Either can be null.
+func carry(held: ItemDef, stowed: ItemDef) -> void:
+	if held == _held and stowed == _stowed:
+		return
+	_held = held
+	_stowed = stowed
+	for holder in _carried:
+		holder.queue_free()
+	_carried.clear()
+	_arm.item = held
+	if held:
+		_attach(held, &"hand_r", ItemPose.GRIP)
+	if stowed:
+		_attach(stowed, &"chest", ItemPose.ON_BACK)
+
+
+func _attach(item: ItemDef, bone: StringName, where: Transform3D) -> void:
+	var holder := BoneAttachment3D.new()
+	_skeleton.add_child(holder)
+	holder.bone_name = bone
+	var model: Node3D = item.scene.instantiate()
+	model.transform = where
+	holder.add_child(model)
+	_carried.append(holder)
+
+
+## Plays one swing of the item in hand.
+func swing() -> void:
+	_arm.swing()
+
+
+func is_swinging() -> bool:
+	return _arm.is_swinging()
 
 
 ## Fades the body and everything on it.
@@ -89,6 +129,7 @@ func drop_ragdoll(push: Vector3) -> Ragdoll:
 
 
 func _process(delta: float) -> void:
+	_arm.advance(delta)
 	if not is_visible_in_tree():
 		return
 	var heading := 0.0
@@ -148,6 +189,8 @@ func _process(delta: float) -> void:
 	_twist.angle = -_heading
 	_twist.pitch = _player.look_pitch
 	_twist.facing = basis.inverse()
+	_arm.facing = _twist.facing
+	_arm.free = _player.form == Player.Form.ALIVE and _player.stance != Player.Stance.MANTLE
 
 
 ## Tips the body into starts, stops and changes of direction, pivoting at the feet.

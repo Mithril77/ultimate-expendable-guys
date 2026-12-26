@@ -232,3 +232,60 @@ func test_snapshot_round_trip() -> void:
 	var copy := MatchState.new()
 	copy.from_dict(bytes_to_var(var_to_bytes(state.to_dict())))
 	check_equal(copy.to_dict(), state.to_dict())
+
+
+func _fighter_with(slots: Array) -> MatchState:
+	var state := _to_fight(2)
+	state.items = [{uid = 900, id = &"bat", at = Vector3.ZERO, yaw = 0.0}]
+	state.players[1].slots = slots
+	return state
+
+
+func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
+	var state := _fighter_with([&"", &""])
+	check(state.pick_up(1, 900, Vector3.ZERO), "an item lying there")
+	check_equal(state.players[1].slots, [&"bat", &""])
+	check(not state.pick_up(2, 900, Vector3.ZERO), "already taken")
+	state = _fighter_with([&"bat", &""])
+	state.pick_up(1, 900, Vector3.ZERO)
+	check_equal(state.players[1].slots, [&"bat", &"bat"])
+	check(state.items.is_empty(), "nothing dropped while a slot was free")
+	state = _fighter_with([&"bat", &"bat"])
+	state.pick_up(1, 900, Vector3.ONE)
+	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE])
+
+
+func test_swapping_drops_what_does_not_fit_on_the_back() -> void:
+	var state := _fighter_with([&"bat", &""])
+	check(state.swap_to(1, 1, Vector3.ZERO), "swap")
+	check(state.held_item(1) == null and state.players[1].slots[0] == &"bat", "unarmed, bat on the back")
+	state.swap_to(1, 0, Vector3.ZERO)
+	var bat: ItemDef = Registry.items[&"bat"]
+	bat.fits_on_back = false
+	state.swap_to(1, 1, Vector3.ZERO)
+	check_equal(state.players[1].slots, [&"", &""])
+	check_equal(state.items.size(), 2)
+	bat.fits_on_back = true
+
+
+func test_items_return_each_round() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"bat_crate"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a crate")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(3, 1, 3), 0, map), "a box on top of the bat")
+	map.free()
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state._begin_pick(Registry.props)
+	check_equal(state.items.size(), 1)
+	check_equal(state.players[1].slots, [&"", &""])
+
+
+func test_swing_only_reaches_the_arc_in_front() -> void:
+	var bat: ItemDef = Registry.items[&"bat"]
+	check(bat.reaches(Transform3D.IDENTITY, Vector3(1, 0, -1.5)), "in front, to the side")
+	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, 1.5)), "behind")
+	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, -3)), "too far")
+	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 2, -1)), "too high")

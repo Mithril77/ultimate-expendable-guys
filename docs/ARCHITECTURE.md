@@ -9,11 +9,12 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | File | Job |
 |---|---|
 | `core/session.gd` (autoload `Session`) | Connect, host, leave. The only place that knows the transport |
-| `core/content/registry.gd` (autoload `Registry`) | Finds props, maps, game modes and cosmetics by folder |
+| `core/content/registry.gd` (autoload `Registry`) | Finds props, items, maps, game modes and cosmetics by folder |
 | `core/match/match_state.gd` | The rules, as plain data |
 | `core/match/match.gd` | Runs the rules on the server, sends snapshots, builds the scene from them |
 | `core/match/objectives/` | When a fight ends and who scores |
 | `core/match/build_controller.gd` | Placing props, and the overhead camera |
+| `core/match/item_controller.gd` | Turns clicks and keys into requests to swap, pick up and use items |
 | `core/player/` | Movement, input and camera |
 | `core/ui/` | Placeholder menu and HUD |
 
