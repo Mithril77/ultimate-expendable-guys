@@ -122,7 +122,7 @@ def half_up():
             angle = lambda share: 62 + (low - 62) * share
             locks.append([(90, .026), (62, .027), (angle(.45), .023 + wave), (angle(.75), .017 + wave), (angle(.94), .010 + wave), (low, .003), (low + 3, -.004)])
         else:
-            locks.append([(90, .026), (62, .031), (34, .030 + wave), (8, .024 + wave), (HANG + (1.560 + end) / 2, .030 + wave * 2), (HANG + end, .032 + wave * 2), (HANG + end + .012, .004)])
+            locks.append([(90, .026), (62, .031), (34, .030 + wave), (8, .025 - wave * 2), (HANG + (1.560 + end) / 2, .031 + wave * 3), (HANG + end, .032 - wave * 2.5), (HANG + end + .012, .004)])
     points, polygons = sheet(columns, locks)
     loose, owner, spots = [False] * len(polygons), {}, []
 
@@ -200,21 +200,20 @@ def half_up():
         chance = lambda lock, seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
         turn = np.arctan2(ahead - MIDDLE.y, side)
         dip = 1.618 - .050 * np.clip((math.radians(34) - turn) / math.radians(124), 0, 1) ** 1.5
-        # Above the twist the strands run back to it, below it they fall.
-        back = np.floor(np.arctan2(z - 1.555, side) * .11 * cosmetics.DENSITY / 1.5)
-        fall = 50 + np.floor(turn * .11 * cosmetics.DENSITY / 2)
-        lock = np.where(z > dip, back, fall)
+        # Above the twist the strands run back to it.
+        lock = np.floor(np.arctan2(z - 1.555, side) * .11 * cosmetics.DENSITY / 1.5)
         tone = 1 + (chance(lock, 1) > .55).astype(int) - (chance(lock, 2) > .74) + ((z > 1.640) & (z < 1.668) & (chance(lock, 3) > .3))
         # The twist: slanting strands.
         near = np.linalg.norm(here[:, None] - rope[None], axis=2).min(1)
         twist = ~swings & (near < .024) & (np.abs(z - dip) < .020) & (np.abs(turn) < 9)
         along = np.floor((-turn * .115 + (z - dip) * .9) * cosmetics.DENSITY)
         tone = np.where(twist, np.choose(np.mod(along, 5).astype(int), [0, 2, 3, 2, 1]), tone)
-        # The curls: wavy strands, shining where they turn outwards.
-        strand = np.floor((side + .013 * np.sin(z * 34 + 2)) * cosmetics.DENSITY / 1.7 + (p[:, 0] < 0) * 40)
+        # Below it and in the curls: wavy strands, shining where they turn outwards.
+        around = np.where(swings, side, (turn + np.pi / 2) * .115)  # From the middle of the back, so the waves run on from the hair above.
+        strand = np.floor((around + .013 * np.sin(z * 34 + 2)) * cosmetics.DENSITY / 1.7 + (p[:, 0] < 0) * 40)
         shine = np.sin(z * 34 + 2 + chance(strand, 5) * 1.5) > .55
-        falling = 1 + (chance(strand, 6) > .60).astype(int) - (chance(strand, 7) > .72) + (shine & (chance(strand, 8) > .3)) - (n[:, 1] > .35)
-        tone = np.where(swings, falling, tone)
+        falling = 1 + (chance(strand, 6) > .60).astype(int) - (chance(strand, 7) > .72) + (shine & (chance(strand, 8) > .3)) - (swings & (n[:, 1] > .35))
+        tone = np.where(swings | (~twist & (z <= dip)), falling, tone)
         out = n[:, 0] * np.sign(p[:, 0]) * np.cos(turn) + n[:, 1] * np.sin(turn) + .6 * n[:, 2]
         return cosmetics.dye(cosmetics.HAIR, np.where(~swings & ~twist & (out < -.1), 0, np.clip(tone, 0, 3)))
 
