@@ -9,6 +9,8 @@ const BLEND := 0.15
 const ONCE: Array[String] = ["jump", "land", "mantle"] ## Hold their last frame instead of looping.
 const LAND_TIME := 0.36
 const LAND_AIR_TIME := 0.25 ## Shorter hops don't get a landing.
+const NECK_LIMIT := deg_to_rad(65.0) ## Standing still, the body only turns once the head is this far round.
+const STEP_TURN_RATE := 9.0
 const LEAN := 0.032 ## Radians per m/s of recent speed change.
 const MAX_LEAN := 0.24
 const LEAN_RATE := 7.0
@@ -19,7 +21,9 @@ var _player: Player
 var _animation: AnimationPlayer
 var _body: MeshInstance3D
 var _twist := TorsoTwist.new()
-var _heading := 0.0
+var _heading := 0.0 ## The body's turn away from the aim.
+var _last_yaw := 0.0
+var _stepping_round := false
 var _trailing_velocity := Vector3.ZERO
 var _air_time := 0.0
 var _landing := 0.0
@@ -58,6 +62,10 @@ func _process(delta: float) -> void:
 		return
 	var heading := 0.0
 	var grounded := false
+	var planted := false
+	# Turning the aim leaves the body where it was.
+	_heading = wrapf(_heading - wrapf(_player.rotation.y - _last_yaw, -PI, PI), -PI, PI)
+	_last_yaw = _player.rotation.y
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
 	elif _player.stance == Player.Stance.MANTLE:
@@ -85,7 +93,8 @@ func _process(delta: float) -> void:
 			if _landing > 0.0 and not crouched:
 				_play_once(&"land", 0.05)
 			else:
-				_animation.play(&"crouch" if crouched else &"idle", 0.2)
+				planted = true
+				_animation.play(&"crouch" if crouched else &"turn" if _stepping_round else &"idle", 0.2)
 		else:
 			# One clip covers every direction: the legs turn towards the movement,
 			# running in reverse when backing up, while the head keeps facing the aim.
@@ -98,7 +107,12 @@ func _process(delta: float) -> void:
 	if not grounded:
 		_landing = 0.0
 	_landing -= delta
-	_heading = lerpf(_heading, heading, 1.0 - exp(-TURN_RATE * delta))
+	_stepping_round = planted and (absf(_heading) > NECK_LIMIT or _stepping_round and absf(_heading) > 0.1)
+	if not planted:
+		_heading = lerpf(_heading, heading, 1.0 - exp(-TURN_RATE * delta))
+	elif _stepping_round:
+		_heading = clampf(lerpf(_heading, 0.0, 1.0 - exp(-STEP_TURN_RATE * delta)), -NECK_LIMIT, NECK_LIMIT)
+	_twist.follow = lerpf(_twist.follow, TorsoTwist.FOLLOW_STANDING if planted else TorsoTwist.FOLLOW, 1.0 - exp(-TURN_RATE * delta))
 	basis = _lean(delta) * Basis(Vector3.UP, _heading)
 	_twist.angle = -_heading
 	_twist.pitch = _player.look_pitch

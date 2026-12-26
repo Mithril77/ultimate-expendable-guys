@@ -54,4 +54,4 @@ input_properties = Array[String](["Input:movement", "Input:yaw", "Input:pitch", 
 [node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("interp")
 root = NodePath("..")
-properties = Array[String]([":global_position", ":rotation", ":look_pitch"])
+properties = Array[String]([":global_position", ":quaternion", ":look_pitch"])
