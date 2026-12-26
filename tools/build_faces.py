@@ -72,7 +72,7 @@ qq........
 DARK_FEMME = (202, """
 ......tt..
 ....tssss.
-...sssssl.
+...sssssll
 ...llllll.
 ........l.
 ........l.
@@ -99,7 +99,7 @@ FACES = {
     "makeup": (MAKEUP, "Makeup", 0, "q", []),
     "porcelain": (PORCELAIN, "Porcelain", 1, "q", ["lid = Color(0.902, 0.761, 0.792, 1)", "drawn_brows = true"]),
     "flushed": (FLUSHED, "Flushed", 0, "q", []),
-    "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)"]),
+    "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)", "brow = Color(0.071, 0.055, 0.063, 1)"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
@@ -122,7 +122,7 @@ def painter(face, palette, alpha):
                 result[i] = shade(key)
         if "w" in palette:  # Eyeliner that flicks up past the corner of the eye, round the side of the face, where a map would smear.
             row = top - down
-            for level, back, front in ((200, .066, .080), (201, .051, .080), (202, .043, .060)):
+            for level, back, front in ((200, .064, .080), (201, .058, .066)):
                 result[(row == level) & (n[:, 1] > .1) & (n[:, 1] < .35) & (p[:, 1] > back) & (p[:, 1] < front)] = shade("w")
         return result
 

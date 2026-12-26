@@ -6,6 +6,7 @@ uniform sampler2D face : filter_nearest_mipmap, hint_default_black;
 // The eyes when closed or dead: red is painted over with skin, green is the lashes of closed eyes, blue the Xs.
 uniform sampler2D marks : filter_nearest_mipmap, hint_default_black;
 uniform sampler2D paint : source_color, filter_nearest_mipmap, hint_default_transparent; // Makeup, scars and the like, over the skin and the open eyes.
+uniform vec4 dyed_brow : source_color = vec4(0.0); // Goes over the colour of the eyebrows.
 uniform bool drawn_brows = false; // The paint has eyebrows of its own.
 uniform int eyes = 0; // 0 open, 1 closed, 2 dead.
 uniform vec3 lid : source_color = vec3(0.749, 0.537, 0.424);
@@ -27,7 +28,7 @@ void fragment() {
 		ALBEDO = eyes == 1 ? mix(ALBEDO, lash, mark.g) : ALBEDO * (1.0 - mark.b);
 	}
 	if (!drawn_brows) {
-		ALBEDO = mix(ALBEDO, brow, UV2.x);
+		ALBEDO = mix(ALBEDO, mix(brow, dyed_brow.rgb, dyed_brow.a), UV2.x);
 	}
 	ROUGHNESS = 1.0;
 	if (length(fwidth(NORMAL)) > BENT * length(fwidth(VERTEX))) {
