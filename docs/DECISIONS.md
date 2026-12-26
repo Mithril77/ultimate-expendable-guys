@@ -16,6 +16,7 @@
 - A ramp fills one tile and climbs a full wall height. A box is a 1 m cube. A rubble pile is about as big and only goes on a flat surface: the ground, a floor or the top of a box. Spikes cover 2 m, stand 1 m tall, and follow the same rule. Walking through them is harmless; falling onto them, even from a jump, kills at once A half-wall is half a wall high
 - Weapons and items will come from placed props. Until we build up to them there are none, and the building pieces are all there is: wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
+- Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
@@ -35,6 +36,7 @@
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Scoring | None in the debug mode |
+| What reaching the finish does | Nothing yet |
 | Rounds and timers | 5 rounds, 15 s to pick, 20 s to place, 30 s to fight |
 | Player count | 1 to 8 |
 | Pickup rules | No pickups yet |

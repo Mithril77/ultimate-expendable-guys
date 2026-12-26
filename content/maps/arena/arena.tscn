@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/arena/block_room.gd" id="room"]
+[ext_resource type="PackedScene" path="res://content/props/testing_block/testing_block.tscn" id="testing_block"]
+[ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
+[ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
 [ext_resource type="Texture2D" path="res://content/props/testing_block/testing_block.png" id="texture"]
 
 [sub_resource type="BoxShape3D" id="level"]
@@ -73,31 +76,44 @@ material_override = SubResource("block")
 cast_shadow = 0
 script = ExtResource("room")
 
+[node name="StartBlock" parent="." instance=ExtResource("testing_block")]
+position = Vector3(2, 4, 18)
+
+[node name="FinishBlock" parent="." instance=ExtResource("testing_block")]
+position = Vector3(2, 4, -18)
+
+[node name="Start" parent="." instance=ExtResource("start")]
+position = Vector3(2, 8, 18)
+
+[node name="Finish" parent="." instance=ExtResource("finish")]
+position = Vector3(2, 8, -18)
+
 [node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(2, 8.05, 18)
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-9, 0.05, -9)
+position = Vector3(1.293, 0, 0.536)
 
 [node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(9, 0.05, 9)
+position = Vector3(0.536, 0, 1.293)
 
 [node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(9, 0.05, -9)
+position = Vector3(-0.536, 0, 1.293)
 
 [node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-9, 0.05, 9)
+position = Vector3(-1.293, 0, 0.536)
 
 [node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(1, 0.05, -11)
+position = Vector3(-1.293, 0, -0.536)
 
 [node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-1, 0.05, 11)
+position = Vector3(-0.536, 0, -1.293)
 
 [node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(-11, 0.05, 1)
+position = Vector3(0.536, 0, -1.293)
 
 [node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
-position = Vector3(11, 0.05, -1)
+position = Vector3(1.293, 0, -0.536)
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-55, -40, 0)
