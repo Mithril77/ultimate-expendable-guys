@@ -144,8 +144,8 @@ for row in (
     ("occiput0", .0493, -.0683, 1.6436), ("occiput1", 0, -.0885, 1.6445), ("nape0", .0539, -.0277, 1.6132), ("nape1", .0440, -.0486, 1.6117), ("nape2", 0, -.0631, 1.6076),
 ):
     head_point(*row)
-for name, up in (("neck0", .023), ("neck1", .023), ("neck2", .023), ("neck3", .016), ("neck4", .006)):
-    verts[points[name]].z += up  # Tucked up behind the jawline, so that nothing hangs below it from the side.
+for name, up in (("neck0", .004), ("neck1", .012), ("neck2", .023), ("neck3", .016), ("neck4", .006)):
+    verts[points[name]].z += up  # Tucked up behind the jawline. The middle stays lower, or the chin is a sharp point.
 
 # The bust: a low dome of two rings and a middle, round against the chest. They are
 # wide, nearly meet in the middle, and are fullest on that side and above.
