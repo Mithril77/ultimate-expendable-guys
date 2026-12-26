@@ -30,7 +30,7 @@ var _seen_spawns := 0
 var _material := StandardMaterial3D.new()
 
 @onready var input: PlayerInput = $Input
-@onready var visual: Node3D = $Visual
+@onready var visual: CharacterModel = $Visual
 @onready var camera_rig: Node3D = $CameraRig
 @onready var name_label: Label3D = $NameLabel
 @onready var _shape: CollisionShape3D = $Shape
@@ -53,7 +53,7 @@ func _ready() -> void:
 	camera_rig.setup(self)
 	var hue := fmod(player_id * 0.618034, 1.0)
 	_material.albedo_color = Color.from_hsv(hue, 0.65, 0.95)
-	$Visual/Body.material_override = _material
+	visual.setup(self, _material)
 
 
 func is_local() -> bool:
