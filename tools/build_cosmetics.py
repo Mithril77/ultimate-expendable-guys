@@ -1361,5 +1361,6 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
-    build(name, *globals()[name]())
+if __name__ == "__main__":
+    for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
+        build(name, *globals()[name]())
