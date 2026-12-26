@@ -322,6 +322,98 @@ def eye_marks(irises):
     return marks
 
 
+def garment_pick(colors, tone):
+    codes = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in colors])
+    return codes[np.clip(tone, 0, len(colors) - 1).astype(int)]
+
+
+def underwear(result, p, n, soft, cloth):
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    at = np.stack([side, forward, z], 1)
+    column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
+    pick = garment_pick
+    # Underwear. The cups are whole polygons, so their edges are clean. The band fills everything under and between them,
+    # rises to the cups at the sides and narrows round the back, so it is all one piece. It has a frilled hem and is laced
+    # in the middle. The briefs are small, and hang from one thin string that sits high on each hip.
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    near = np.full(len(p), 9.0)
+    for a, b in rims:
+        t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
+    frill = 1.170 + pixel * (np.mod(np.floor((side + forward) * DENSITY), 3) == 0)
+    wing = np.interp(forward, [-.070, .030], [1.200, 1.250])
+    band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
+    band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    straps = (np.abs(side - .0625) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
+    def briefs(grow):
+        before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
+        behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
+        return np.where(ahead, before, behind) & (side < .095)
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    strings = (way > .44) & (way < 2.72) & (np.abs(z - np.interp(way, (.44, 1.45, 2.72), (.941, .992, .966))) < .0046) & (side < .170)
+    lace = cloth | band | briefs(0)
+    edge = (cloth & (near < .006) & (z > 1.250)) | (briefs(0) & ~briefs(-pixel)) | (band & ~cloth & ((z < 1.180) | (z > wing - pixel)))
+    weave = 2.6 + np.where(band & ~cloth, .3, .7) * soft[:, 2] - 1.0 * edge
+    weave = np.where(lace, weave, 1.6)
+    laced = ahead & (z > 1.185) & (z < 1.240) & (column == np.mod(row, 2))
+    result = np.where((lace | straps | strings)[:, None], pick(LINGERIE, np.where(laced, 4, weave)), result)
+    knot = ahead & (column >= 6) & (column <= 7) & (np.abs(z - .940) < .008) & (soft[:, 1] > 0)  # Where the strings are tied.
+    result[knot] = pick(LINGERIE, np.full(knot.sum(), 4))
+    return result
+
+
+def thrall(result, p, n, soft, cloth):
+    """Strips of undyed cloth: one wound round the chest and gathered in the middle, one between the legs, tied at the hips."""
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    row = np.floor(z * DENSITY + .5)
+    line = lambda level, thick=.6: np.abs(z - level) < pixel * thick
+    # The chest: from under the bust to over it, dipping in the middle.
+    mid = np.clip(1 - side / .085, 0, 1)
+    top = np.where(ahead, 1.300 - .014 * mid, 1.272)
+    low = np.where(ahead, 1.172 + .006 * mid, 1.180)
+    chest = (z > low) & (z < top) & (side < np.where(forward > .005, np.interp(z, (1.235, 1.275), (.126, .106)), .108 + np.maximum(1.250 - z, 0) * .4))
+    chest &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    chest |= cloth & (z < top)
+    weave = 2.4 + .7 * soft[:, 2]
+    for level, bend in ((1.272, -.40), (1.212, .20)):  # Folds run in to where it is gathered.
+        weave -= chest & ahead & line(1.238 + (level - 1.238) * (1 - .62 * mid) + bend * .010 * mid) & (side > .004)
+    for level in (1.212, 1.240):
+        weave -= chest & ~ahead & line(level + .10 * (side - .05))
+    weave += chest & ahead & (np.abs(z - 1.256) < .009) & (side > .035) & (side < .085)
+    weave -= 1.0 * (chest & ((z < low + pixel) | (z > top - pixel)))
+    weave -= 1.0 * (chest & ahead & (side < pixel * 1.5) & (np.abs(z - 1.238) < .016))
+    # The hips: a wide front narrowing between the legs, a narrower back, and a band up to a knot at each side.
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    level = np.interp(way, (.55, 1.45, 2.65), (.940, .985, .966))
+    band = (way > .50) & (way < 2.72) & (np.abs(z - level) < .0125) & (side < .172)
+    before = (z < .936 + .16 * side) & (z > .866 + np.maximum(side - .022, 0) * 1.22) & (side < .090)
+    behind = (z < .976 - .05 * side) & (z > .858 + np.maximum(side - .014, 0) * 1.45) & (side < .095)
+    front = np.where(ahead, before, behind)
+    hips = band | front
+    weave -= band & ~front & (np.abs(z - level + .003) < pixel * .55)
+    folds = np.abs(np.mod(side * DENSITY - (z - .868) * DENSITY * .42 * np.sign(side - .02) + .5, 5) - .5) < .8
+    weave -= front & folds & (z < .930) & (side > .008)
+    weave -= .9 * (front & ((z > np.where(ahead, .936 + .16 * side, .976 - .05 * side) - pixel) | (z < np.where(ahead, .866 + np.maximum(side - .022, 0) * 1.22, .858 + np.maximum(side - .014, 0) * 1.45) + pixel * .9)))
+    result = np.where((chest | hips)[:, None], garment_pick(THRALL, weave), result)
+    # A knot on each hip: two loops and two loose ends.
+    KNOT = """
+##.##
+##.##
+..#..
+.#.#.
+.#.#.
+"""
+    across, down = np.floor(forward * DENSITY + 1).astype(int) + 2, 128 - row.astype(int)
+    rows = KNOT.split()
+    tied = (n[:, 0] * np.sign(p[:, 0]) > .5) & (side > .11) & (side < .172) & np.array([0 <= d < 5 and 0 <= a < 5 and rows[d][a] == "#" for d, a in zip(down, across)])
+    return np.where(tied[:, None], garment_pick(THRALL, np.where(down == 2, 1, np.where(down < 2, 4, 3))), result)
+
+
+GARMENT = underwear
+THRALL = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]
+
+
 def paint(p, n, soft, cloth):
     """Like color() in paint_character.py, but with soft forms in place of muscles, and other underwear."""
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -420,34 +512,8 @@ def paint(p, n, soft, cloth):
     blood = blood[:, None] * .22 + (here & (np.hypot(side - .056, (head - 1.640) * 1.5) < .015))[:, None] * .12  # Cheeks.
     result = skin * (1 - blood) + BLOOD * blood
 
-    # Underwear. The cups are whole polygons, so their edges are clean. The band fills everything under and between them,
-    # rises to the cups at the sides and narrows round the back, so it is all one piece. It has a frilled hem and is laced
-    # in the middle. The briefs are small, and hang from one thin string that sits high on each hip.
-    ahead, pixel = forward > -.01, 1 / DENSITY
-    near = np.full(len(p), 9.0)
-    for a, b in rims:
-        t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-        near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
-    frill = 1.170 + pixel * (np.mod(np.floor((side + forward) * DENSITY), 3) == 0)
-    wing = np.interp(forward, [-.070, .030], [1.200, 1.250])
-    band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
-    band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    straps = (np.abs(side - .0625) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
-    def briefs(grow):
-        before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
-        behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
-        return np.where(ahead, before, behind) & (side < .095)
-    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
-    strings = (way > .44) & (way < 2.72) & (np.abs(z - np.interp(way, (.44, 1.45, 2.72), (.941, .992, .966))) < .0046) & (side < .170)
-    lace = cloth | band | briefs(0)
-    edge = (cloth & (near < .006) & (z > 1.250)) | (briefs(0) & ~briefs(-pixel)) | (band & ~cloth & ((z < 1.180) | (z > wing - pixel)))
-    weave = 2.6 + np.where(band & ~cloth, .3, .7) * soft[:, 2] - 1.0 * edge
-    weave = np.where(lace, weave, 1.6)
-    laced = ahead & (z > 1.185) & (z < 1.240) & (column == np.mod(row, 2))
-    result = np.where((lace | straps | strings)[:, None], pick(LINGERIE, np.where(laced, 4, weave)), result)
-    knot = ahead & (column >= 6) & (column <= 7) & (np.abs(z - .940) < .008) & (soft[:, 1] > 0)  # Where the strings are tied.
-    result[knot] = pick(LINGERIE, np.full(knot.sum(), 4))
-
+    result = GARMENT(result, p, n, soft, cloth)
+    column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
     for down, text in enumerate(FACE.split()):
         for across, key in enumerate(text):
             if key != ".":

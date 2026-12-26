@@ -62,7 +62,9 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Prop rules:** set `rarity` (0 common, 1 uncommon); it decides how often the prop is dealt. Set `health`: how much damage breaks it. Set `sound_material` if it isn't wood: stone or metal. The origin is the bottom centre of the first cell. A cell is 2 m, half a tile. Multi-cell props extend toward +X, +Y and +Z. Walls set `is_wall` and stand on the -Z side of a 4 m tile, with the origin at the tile's bottom centre; floors set `is_floor` and lie centred on that origin; ramps and anything else that needs a tile to itself set `fills_tile`. Floors smaller than a tile also set `is_slab` and lie centred on the bottom of their cells. Props that go by a 1 m grid set `is_small` and `small_size`, with the origin at the bottom centre of their first metre. A body whose physics material has almost no friction is ice, and one with bounce is a bouncy pad. Set `needs_floor` on anything that must stand on a flat surface; `FlatSurfaces` works those out from box collision shapes. The look of all three may overhang by 0.2 m to hide joins. Solid bodies go on layer 3 (`props`). To hurt players, add an `Area3D` with `hazard_area.gd`.
 
-**Female cosmetics** are a set of their own: `content/cosmetics_female/<id>/`, built by `tools/build_cosmetics_female.py` on the body from `tools/build_character_female.py`. The game does not load them yet, on purpose. Her default hair is `shaved`, like the male's.
+**Female cosmetics** are a set of their own: `content/cosmetics_female/<id>/`, built by `tools/build_cosmetics_female.py` on the body from `tools/build_character_female.py`. The game does not load them yet, on purpose. Her default hair is `shaved` and her default undergarments are `thrall`, like the male's.
+
+**Undergarments** (slot `under`) have no scene. Their `skin` and `colors` are textures of the whole body, made by `tools/build_undergarments.py` for both. Run it again after changing a body or its paint.
 
 **Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked.
 

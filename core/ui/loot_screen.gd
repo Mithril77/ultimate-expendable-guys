@@ -74,5 +74,8 @@ func _open_one(chest: StringName) -> void:
 	_found.text = def.display_name if is_new else "%s (new color)" % def.display_name
 	_found.modulate = PropDef.RARITY_COLORS[def.rarity]
 	_dress()
+	if def.slot == &"under": # Or it could not be seen.
+		stage.model.take_off(&"upper")
+		stage.model.take_off(&"lower")
 	stage.model.put_on(def.slot, id)
 	_refresh()
