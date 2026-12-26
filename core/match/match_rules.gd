@@ -14,3 +14,7 @@ extends Resource
 @export var score_seconds := 5.0
 @export var max_health := 100
 @export var win_points := 1
+## For modes with a finish: reaching it, being the first there, and each player your traps kill.
+@export var finish_points := 5
+@export var first_points := 1
+@export var trap_points := 1

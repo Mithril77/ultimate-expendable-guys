@@ -11,13 +11,15 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, prop, placed, push}
+## peer id -> {name, score, health, alive, finished, trap_kills, prop, placed, push}
 ## prop: what they picked this round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner}]
 var props: Array = []
+## Server only. 0 until someone finishes this round.
+var first_finisher := 0
 
 var _next_uid := 1
 var _rng := RandomNumberGenerator.new()
@@ -31,7 +33,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, health = 0, alive = false, finished = false, prop = &"", placed = true,
+		name = player_name, score = 0, health = 0, alive = false, finished = false, trap_kills = 0, prop = &"", placed = true,
 		push = Vector3.ZERO,
 	}
 
@@ -168,11 +170,14 @@ func finish(player_id: int) -> bool:
 	if not player.alive or player.finished:
 		return false
 	player.finished = true
+	if first_finisher == 0:
+		first_finisher = player_id
 	return true
 
 
 ## Returns true if the player took damage. `push` is only for looks: it throws the body.
-func damage(player_id: int, amount: int, push := Vector3.ZERO) -> bool:
+## `by` is whoever placed the trap, or 0.
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
@@ -181,6 +186,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO) -> bool:
 	player.health = maxi(0, player.health - amount)
 	player.alive = player.health > 0
 	player.push = push
+	if not player.alive and by != player_id and players.has(by):
+		players[by].trap_kills += 1
 	return true
 
 
@@ -216,6 +223,8 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.placed = false
 		player.alive = false
 		player.finished = false
+		player.trap_kills = 0
+	first_finisher = 0
 	_set_phase(Phase.PICK, rules.pick_seconds)
 
 
