@@ -18,7 +18,7 @@ cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
 # Dark to light: chestnut, then black, blonde and red.
 cosmetics.HAIR = ["321c15", "48291d", "613a29", "7c4f38"]
 OTHER_HAIR = [["131014", "1e1a20", "2b262e", "3d3741"], ["6b4f30", "8d6e43", "ae8d59", "c9ab76"], ["451611", "651f18", "872f22", "a6452f"]]
-cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("shaved", "bob", "half_up", "braided_bun")}
+cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("shaved", "bob", "half_up", "braided_bun", "viking_braids")}
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -232,6 +232,45 @@ def bob():
     return points, polygons, paint, [False] * len(polygons), None, None, None, None, False
 
 
+def long_locks(add, coil=1, lengths=(1.065, 1.085, 1.130)):
+    """Five locks down the back, in two parts each, so that they swing. Returns where each part is hinged."""
+    hinges = {}
+    for number, (x, end) in enumerate(zip((0, .050, .094), lengths)):
+        top, middle = 1.500, 1.300
+        for lower in (False, True):
+            start, stop = (middle + .012, end) if lower else (top, middle)
+            wide = (.036, .040, .034, .015) if lower else (.026, .036, .040, .037)
+            rings = []
+            for k, w in enumerate(wide):
+                z = start + (stop - start) * k / 3
+                tucked = number == 2 and not lower and k == 0  # Under the rest, or its top sticks out beside the head.
+                w *= .4 if tucked else 1
+                turn = z * 32 + number * 2.3  # Each lock coils its own way.
+                at = Vector((x * (.55 if tucked else .86 + .5 * (top - z)) + (.017 * coil * math.sin(turn) if number else 0), float(np.interp(z, (1.10, 1.33, 1.44, 1.50), (-.134, -.146, -.126, -.106))) + .010 * coil * math.cos(turn) - (.004 if number == 1 else 0), z))
+                if number:
+                    rings.append([at + Vector((math.cos(turn * .5 + a) * w, math.sin(turn * .5 + a) * w * .62, 0)) for a in (0, math.pi / 2, math.pi, math.pi * 1.5)])
+                else:
+                    rings.append([at + Vector((0, w * .6, 0)), at + Vector((w, 0, 0)), at + Vector((0, -w * .6, 0))])
+            add(rings, (number, lower), cap=True)
+            hinges[number, lower] = Vector((x, -.106 if not lower else -.142, start))
+    return hinges
+
+
+def swinging(owner, spots, hinges):
+    """The parts that swing, for build(). owner tells which part a polygon belongs to, and spots where its middle is."""
+    centres = np.array(spots)
+    part_at = lambda at: owner[int(np.argmin(np.linalg.norm(centres - [abs(at.x), at.y, at.z], axis=1)))]
+    dangles = []
+    for number in sorted({number for number, _ in hinges}):
+        name = f"curl_{number}" if number < 3 else "braid"
+        for title, s in (("curl", 0),) if number == 0 else ((name + "_r", 1), (name + "_l", -1)):
+            for lower in (False, True):
+                if at := hinges.get((number, lower)):
+                    dangles.append((title + "_end" * lower, lambda here, own=(number, lower), s=s: part_at(here) == own and here.x * s >= 0,
+                                    Vector((at.x * s, at.y, at.z)), title if lower else None))
+    return dangles
+
+
 def half_up():
     """Swept back off the face into a twist from temple to temple, with long loose curls down the back.
     The curls are five locks of two lengths, each hinged at its top so that it swings: see half_up.tscn."""
@@ -273,35 +312,7 @@ def half_up():
     add([[(.078 + .006 * math.sin(k * 1.9) + dx * w, .040 + .006 * math.cos(k * 1.9) + dy * w, 1.606 - .038 * k) for dx, dy in ((1, 0), (-.4, .9), (-.5, -.8))]
           for k, w in enumerate((.004, .009, .010, .009, .002))])
 
-    hinges = {}
-    for number, (x, end) in enumerate(((0, 1.065), (.050, 1.085), (.094, 1.130))):
-        top, middle = 1.500, 1.300
-        for lower in (False, True):
-            start, stop = (middle + .012, end) if lower else (top, middle)
-            wide = (.036, .040, .034, .015) if lower else (.026, .036, .040, .037)
-            rings = []
-            for k, w in enumerate(wide):
-                z = start + (stop - start) * k / 3
-                tucked = number == 2 and not lower and k == 0  # Under the rest, or its top sticks out beside the head.
-                w *= .4 if tucked else 1
-                turn = z * 32 + number * 2.3  # Each lock coils its own way.
-                at = Vector((x * (.55 if tucked else .86 + .5 * (top - z)) + (.017 * math.sin(turn) if number else 0), float(np.interp(z, (1.10, 1.33, 1.44, 1.50), (-.134, -.146, -.126, -.106))) + .010 * math.cos(turn) - (.004 if number == 1 else 0), z))
-                if number:
-                    rings.append([at + Vector((math.cos(turn * .5 + a) * w, math.sin(turn * .5 + a) * w * .62, 0)) for a in (0, math.pi / 2, math.pi, math.pi * 1.5)])
-                else:
-                    rings.append([at + Vector((0, w * .6, 0)), at + Vector((w, 0, 0)), at + Vector((0, -w * .6, 0))])
-            add(rings, (number, lower), cap=True)
-            hinges[number, lower] = Vector((x, -.106 if not lower else -.142, start))
-
-    centres = np.array(spots)
-    part_at = lambda at: owner[int(np.argmin(np.linalg.norm(centres - [abs(at.x), at.y, at.z], axis=1)))]
-    dangles = []
-    for number in range(3):
-        for title, s in (("curl", 0),) if number == 0 else ((f"curl_{number}_r", 1), (f"curl_{number}_l", -1)):
-            for lower in (False, True):
-                at = hinges[number, lower]
-                dangles.append((title + "_end" * lower, lambda here, own=(number, lower), s=s: part_at(here) == own and here.x * s >= 0,
-                                Vector((at.x * s, at.y, at.z)), title if lower else None))
+    dangles = swinging(owner, spots, long_locks(add))
     rope = np.array([at for at, _ in path])
 
     def paint(p, n, soft, swings):
@@ -460,7 +471,102 @@ def braided_bun():
     return points, polygons, paint, second
 
 
+def viking_braids():
+    """Five braids over the scalp from the hairline to the back, long loose hair behind, and a thin braid over each shoulder.
+    The loose hair and the thin braids swing: see viking_braids.tscn."""
+    columns = [90, 74, 60, 48, 36, 20, 2, -18, -42, -66, -90]
+    ends = [1.640, 1.634, 1.620, 1.600, 1.572, 1.526, 1.492, 1.440, 1.446, 1.430, 1.436]
+    locks = []
+    for i, end in enumerate(ends):
+        wave = .002 if i % 2 else -.002
+        if end > 1.56:
+            low = math.degrees(math.atan2(end - MIDDLE.z, .112))
+            angle = lambda share: 62 + (low - 62) * share
+            locks.append([(90, .0185), (62, .0195), (angle(.5), .0165 + wave * .5), (angle(.85), .009), (low, .003), (low + 3, -.004)])
+        else:
+            locks.append([(90, .0185), (62, .0195), (30, .0185 + wave * .5), (4, .019 - wave * 2), (HANG + (1.550 + end) / 2, .027 + wave * 3), (HANG + end, .030 - wave * 2.5), (HANG + end + .012, .004)][:7])
+    # Every column needs as many rows.
+    locks = [lock if len(lock) == 7 else lock[:4] + [(lock[4][0] + .5, .006)] + lock[4:] for lock in locks]
+    points, polygons = sheet(columns, locks)
+    loose, owner, spots = [False] * len(polygons), {}, []
+
+    def belongs(middles, part):
+        loose.extend([part is not None] * len(middles))
+        if part is not None:
+            owner.update({len(spots) + i: part for i in range(len(middles))})
+            spots.extend(middles)
+
+    add = lambda rings, part=None, cap=False: belongs(tube(points, polygons, rings, cap), part)
+    strands = []
+
+    def braid(path, wide, long, part=None):
+        first = len(polygons)
+        plait(points, polygons, path, wide, long, strands)
+        belongs([sum((points[v] for v in f), Vector()) / 3 for f in polygons[first:]], part)
+
+    def over(off, *ways):
+        """A path over the head, through where these directions from its middle come out."""
+        path = []
+        for a, b in zip(ways, ways[1:]):
+            for share in (0, .5):
+                way = Vector(a).lerp(Vector(b), share).normalized()
+                path.append((MIDDLE + way * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), way)[3] + (off if path else .003)), way))
+        return path  # It starts and ends in the hair.
+
+    braid(over(.0165, (0, .080, .073), (0, .048, .098), (0, -.008, .115), (0, -.058, .096), (0, -.094, .052), (0, -.105, .004)), .0200, .054)
+    braid(over(.0165, (.041, .072, .058), (.046, .044, .076), (.050, -.006, .086), (.048, -.054, .070), (.040, -.088, .034), (.032, -.100, -.008)), .0170, .050)
+    braid(over(.0165, (.072, .050, .030), (.082, .032, .042), (.088, -.008, .040), (.082, -.046, .022), (.068, -.080, -.006), (.058, -.092, -.034)), .0165, .050)
+    # A wisp in front of each ear.
+    add([[(.080 + .005 * math.sin(k * 1.9) + dx * w, .042 + .006 * math.cos(k * 1.9) + dy * w, 1.602 - .036 * k) for dx, dy in ((1, 0), (-.4, .9), (-.5, -.8))]
+          for k, w in enumerate((.004, .008, .009, .008, .002))])
+    hinges = long_locks(add, .6, (1.090, 1.110, 1.150))
+    # Over the shoulder, from behind the ear down to the chest: seen from all sides, so a lumpy rope with the braid painted on.
+    hang = np.array([(.080, -.010, 1.530), (.089, .004, 1.480), (.093, .034, 1.420), (.085, .070, 1.364), (.078, .090, 1.296)])
+    rings = []
+    for k in range(10):
+        at = Vector([float(np.interp(k / 9, np.linspace(0, 1, 5), hang[:, axis])) for axis in range(3)])
+        w = (.007, .014, .011, .014, .011, .0135, .0105, .013, .0085, .0095)[k]
+        rings.append([at + Vector(spot) * w for spot in ((1, 0, 0), (0, 1, .4), (-1, 0, 0), (0, -1, -.4))])
+    add(rings, (3, False), cap=True)
+    hinges[3, False] = Vector(hang[0])
+    starts, stops, ways, wides = (np.array(part) for part in zip(*strands))
+
+    def paint(p, n, soft, swings):
+        here = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+        side, ahead, z = here.T
+        chance = lambda lock, seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        turn = np.arctan2(ahead - MIDDLE.y, side)
+        # Between the braids the hair is combed back, and darker.
+        lock = np.floor(np.arctan2(z - 1.525, side) * .11 * cosmetics.DENSITY / 1.5)
+        tone = 1 - (chance(lock, 2) > .55).astype(int)
+        # Loose hair: wavy strands, shining where they turn outwards.
+        around = np.where(swings, side, (turn + np.pi / 2) * .115)
+        strand = np.floor((around + .011 * np.sin(z * 30 + 2)) * cosmetics.DENSITY / 1.7 + (p[:, 0] < 0) * 40)
+        shine = np.sin(z * 30 + 2 + chance(strand, 5) * 1.5) > .60
+        falling = 1 + (chance(strand, 6) > .60).astype(int) - (chance(strand, 7) > .70) + (shine & (chance(strand, 8) > .3)) - (swings & (n[:, 1] > .35))
+        tone = np.where(swings | (z < 1.560 + .040 * chance(strand, 9)), falling, tone)
+        out = n[:, 0] * np.sign(p[:, 0]) * np.cos(turn) + n[:, 1] * np.sin(turn) + .6 * n[:, 2]
+        tone = np.where(~swings & (out < -.1), 0, tone)
+        # The braids over the shoulders: strands that slant in to the middle from either side by turns.
+        rope = swings & (ahead > -.030)
+        off = side - np.interp(-z, -hang[::-1, 2][::-1], hang[:, 0])
+        slant = np.mod(np.floor(z * cosmetics.DENSITY + np.abs(np.where(np.abs(n[:, 1]) > .5, off, ahead)) * cosmetics.DENSITY + .5 + 2 * (off > 0)), 4).astype(int)
+        tone = np.where(rope, np.choose(slant, [0, 2, 3, 2]) - (z < 1.306), tone)
+        # Braids: each strand shines along its top and darkens to its edges. Around them lies a little shade.
+        ridge = stops - starts
+        t = np.clip(((here[:, None] - starts) * ridge).sum(2) / (ridge * ridge).sum(1), 0, 1)
+        off = here[:, None] - starts - t[..., None] * ridge
+        gap = np.linalg.norm(off, axis=2) / wides
+        own = gap.argmin(1)
+        nearest, deep = gap.min(1), -(off[np.arange(len(p)), own] * ways[own]).sum(1) / wides[own]
+        tone = np.where((nearest < 1.3) & ~swings, 0, tone)
+        tone = np.where((nearest < 1.02) & ~swings, np.where(deep > .46, 0, 3 - (nearest > .24).astype(int) - (nearest > .52) - (nearest > .86)), tone)
+        return cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
+
+    return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun"]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids"]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         cosmetics.build(name, *globals()[name]())
