@@ -23,8 +23,8 @@ move = &"heavy_swing"
 damage = 35
 reach = 2.4
 arc_degrees = 120.0
-hit_delay = 0.5
-duration = 1.1
+hit_delay = 0.68
+duration = 1.5
 knockback = 13.0
 knockout_chance = 0.6
 
