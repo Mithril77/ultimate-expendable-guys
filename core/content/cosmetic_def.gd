@@ -13,8 +13,12 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var bone := &"head"
 @export var scene: PackedScene
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
+@export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
+@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture.
 
-var id := &"" ## The folder name. Set by the Registry.
+var id := &"" ## The folder name, then ".1" and so on for its other colours. Set by the Registry.
+var base := &"" ## The same without the colour.
+var texture: Texture2D ## Null for the model's own.
 
 
 ## Returns the node to free to take it off again.
@@ -27,9 +31,21 @@ func attach(skeleton: Skeleton3D) -> Node3D:
 	skeleton.add_child(holder)
 	holder.bone_name = bone
 	var model: Node3D = scene.instantiate()
+	paint(model)
 	model.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * model.transform
 	holder.add_child(model)
 	return holder
+
+
+## Gives a copy of the model this colour.
+func paint(model: Node3D) -> void:
+	if texture == null:
+		return
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
+		for surface in mesh.mesh.get_surface_count():
+			var material: BaseMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
+			material.albedo_texture = texture
+			mesh.set_surface_override_material(surface, material)
 
 
 func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
@@ -44,6 +60,6 @@ func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
 		var painted: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
 		var material := ShaderMaterial.new() # Keeps bent polygons flat, like the body's.
 		material.shader = SKIN
-		material.set_shader_parameter(&"albedo", painted.albedo_texture)
+		material.set_shader_parameter(&"albedo", texture if texture else painted.albedo_texture)
 		mesh.set_surface_override_material(surface, material)
 	return mesh

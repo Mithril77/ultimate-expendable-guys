@@ -8,11 +8,20 @@ const DEFAULT := {hat = &"bucket", hair = &"buzz_cut", upper = &"linen_shirt", l
 const FILE := "user://outfit.cfg"
 
 
-## Everything that fits in a slot, starting with nothing.
+## Everything that fits in a slot, starting with nothing. Only the first colour of each.
 static func options(slot: StringName) -> Array[StringName]:
 	var found: Array[StringName] = [&""]
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.slot == slot:
+		if def.slot == slot and def.id == def.base:
+			found.append(def.id)
+	return found
+
+
+## A cosmetic in all its colours.
+static func colors(base: StringName) -> Array[StringName]:
+	var found: Array[StringName] = []
+	for def: CosmeticDef in Registry.cosmetics.values():
+		if def.base == base:
 			found.append(def.id)
 	return found
 
@@ -22,7 +31,8 @@ static func cleaned(outfit: Dictionary) -> Dictionary:
 	var result := {}
 	for slot in SLOTS:
 		var id := StringName(str(outfit.get(slot, "")))
-		result[slot] = id if id in options(slot) else &""
+		var def: CosmeticDef = Registry.cosmetics.get(id)
+		result[slot] = id if def and def.slot == slot else &""
 	return result
 
 
