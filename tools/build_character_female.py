@@ -131,13 +131,13 @@ for name, i in points.items():
     if base.weights[i] == base.HEAD and not name.startswith("neck"):
         verts[i] = base.HEAD_BASE + (verts[i] - base.HEAD_BASE) * HEAD - Vector((0, HEAD_BACK, DOWN))
         if name.startswith("ear"):
-            verts[i].x += .005  # Clear of the rounder skull.
+            verts[i].x += .007  # Clear of the rounder skull.
 
 # A rounder skull than his: a full forehead, and more behind the ears.
 for row in (
     ("cap0", 0, .040, 1.7770), ("cap1", .040, -.006, 1.7770), ("cap2", 0, -.052, 1.7750),
-    ("line0", 0, .0800, 1.7440), ("line1", .0460, .0620, 1.7430), ("line2", .0675, -.006, 1.7430), ("line3", .0500, -.0730, 1.7400), ("line4", 0, -.0905, 1.7390),
-    ("brow3", .0740, -.008, 1.6890), ("brow4", .0570, -.0830, 1.6880), ("brow5", 0, -.1020, 1.6880),
+    ("line0", 0, .0800, 1.7440), ("line1", .0460, .0620, 1.7430), ("line2", .0665, -.006, 1.7430), ("line3", .0500, -.0730, 1.7400), ("line4", 0, -.0905, 1.7390),
+    ("brow3", .0785, -.008, 1.6890), ("brow4", .0570, -.0830, 1.6880), ("brow5", 0, -.1020, 1.6880),
     ("occiput0", .0530, -.0700, 1.6440), ("occiput1", 0, -.0880, 1.6430), ("nape0", .0590, -.0200, 1.6140), ("nape1", .0460, -.0500, 1.6100), ("nape2", 0, -.0620, 1.6090),
 ):
     head_point(*row)
@@ -152,16 +152,18 @@ for row in (
 ):
     head_point(*row)
 
-# The bust: a low dome of two rings and a middle, round against the chest and a little fuller below.
+# The bust: a low dome of two rings and a middle, round against the chest. They are
+# wide, nearly meet in the middle, and are fullest on that side and above.
 # Its twelve corners start at the top and go round by the outside.
 CHEST_EDGE = "bust_top arm1p pec2 under2 under1 under0 pec0 sternum".split()
-base.add("bust_top", (.066, .046, 1.345), base.CHEST)
+base.add("bust_top", (.062, .046, 1.345), base.CHEST)
 for ring, (size, out) in enumerate(((1, 0), (.86, .54), (.52, .88))):
     for i, behind in enumerate((.054, .046, .040, .038, .052, .084, .099, .099, .094, .084, .074, .064)):
         across, up = math.sin(i * math.pi / 6), math.cos(i * math.pi / 6)
+        full = out + (ring == 1) * (.16 * max(-across, 0) + .08 * max(up, 0))
         length = size * (1 - .07 * up * (0 < ring))
-        base.add(f"bust{ring}_{i}", (.066 + .008 * out + .044 * size * across, behind + (.117 - behind) * out,
-                                     1.256 - .005 * out + (.062 if up > 0 else .050) * length * up), base.CHEST)
+        base.add(f"bust{ring}_{i}", (.060 + .002 * out + .054 * size * across, behind + (.120 - behind) * full,
+                                     1.256 - .005 * out + (.062 if up > 0 else .053) * length * up), base.CHEST)
 bust_faces = []
 for i in range(4):  # Three corners of the bust for every two points of the chest.
     a, b, c = (CHEST_EDGE[(2 * i + k) % 8] for k in range(3))
@@ -171,7 +173,7 @@ cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 12} bust{ring + 1}_{(i + 1) 
 bust_faces += [cup_faces.pop(i) for i in (11, 10, 9, 8)][1:3]  # Bare above, towards the middle.
 bust_faces += ["bust0_11 bust0_0 bust1_11", "bust0_8 bust0_9 bust1_9"]
 cup_faces += ["bust0_0 bust1_0 bust1_11", "bust0_8 bust1_9 bust1_8"]
-base.add("bust_middle", (.074, .117, 1.250), base.CHEST)
+base.add("bust_middle", (.061, .120, 1.251), base.CHEST)
 cup_faces += [f"bust2_{i} bust2_{(i + 1) % 12} bust_middle" for i in range(12)]
 
 NEW_FACES = {
@@ -364,8 +366,8 @@ def paint(p, n, soft, cloth):
     # Collarbones, the top of the bust and the hollow between.
     lit(front & shape(side, z, (.014, 1.351), (.078, 1.366), (.082, 1.357), (.018, 1.341)))
     shade(front & line(side, z, .009, (.018, 1.335), (.066, 1.349)))
-    lit(front & oval(side, z, .058, 1.300, .026, .020))
-    shade(front & (side < .010) & (z > 1.235) & (z < 1.280))
+    lit(front & oval(side, z, .046, 1.294, .034, .022))
+    shade(front & (side < .012) & (z > 1.235) & (z < 1.308)), shade(front & (side < .004) & (z > 1.235) & (z < 1.292))
     # A soft stomach: light down the middle, round below the navel, and shade that follows the waist in.
     lit(front & oval(side, z, .030, 1.105, .026, .055))
     lit(front & oval(side, z, 0, .985, .058, .030)), lit(front & oval(side, z, 0, .988, .034, .017))
@@ -430,7 +432,7 @@ def paint(p, n, soft, cloth):
     wing = np.interp(forward, [-.070, .030], [1.200, 1.250])
     band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
     band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    straps = (np.abs(side - .068) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
+    straps = (np.abs(side - .0625) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
     def briefs(grow):
         before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
         behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
