@@ -25,6 +25,7 @@ To see the game, run one copy with a window and `-- --host --bot --autostart=2 -
 2. One branch per task, in your own clone or `git worktree`. Never push to `main`.
 3. Keep pull requests small and about one thing.
 4. A human approves any change to `core/`, `project.godot` or `addons/`.
+   Exception: the repo owner's Claude may merge its own pull requests, including these, once the `test` check passes. It never merges anyone else's.
 5. Don't make game-design decisions in code. If `docs/DECISIONS.md` lists it as open, ask.
 
 ## Where things go
