@@ -71,7 +71,7 @@ const MANTLE_EXIT_SPEED := 2.0
 const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still holding a direction.
 
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
-const TOSS_SPEED := 9.0
+const TOSS_SPEED := 13.0
 const TOSS_HEIGHT := 0.9
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
@@ -84,7 +84,7 @@ const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction t
 const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
 const BOUNCE_MIN_FALL := 3.0
 const LIMP_BOUNCE_SPEED := 12.2 ## The same height for bodies, who fall more slowly.
-const LIMP_REBOUND := 0.3 ## Share of their speed that bodies keep off any other floor or wall,
+const LIMP_REBOUND := 0.45 ## Share of their speed that bodies keep off any other floor or wall,
 const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
