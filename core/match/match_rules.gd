@@ -5,7 +5,9 @@ extends Resource
 
 @export var min_players := 2
 @export var max_players := 8
-@export var rounds := 5
+## The match ends after a round in which someone has this many points, or after `rounds`.
+@export var win_score := 25
+@export var rounds := 10
 ## Props on offer beyond one per player.
 @export var spare_offers := 2
 ## Relative chance of each PropDef.Rarity, common first.
@@ -15,7 +17,7 @@ extends Resource
 @export var pick_seconds := 15.0
 @export var place_seconds := 20.0
 @export var fight_seconds := 60.0
-@export var score_seconds := 5.0
+@export var score_seconds := 8.0
 @export var max_health := 100
 @export var win_points := 1
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.

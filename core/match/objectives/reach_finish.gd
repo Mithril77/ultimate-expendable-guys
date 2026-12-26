@@ -12,15 +12,16 @@ func award_points(state: MatchState) -> void:
 	var too_easy := is_too_easy(state)
 	for id: int in state.players:
 		var player: Dictionary = state.players[id]
-		player.score += player.kills * state.rules.kill_points
+		for i: int in player.kills:
+			state.award(id, &"kill", state.rules.kill_points)
 		if player.brought_pig:
-			player.score += state.rules.pig_points
+			state.award(id, &"pig", state.rules.pig_points)
 		if player.finished and not player.alive:
-			player.score += state.rules.post_mortem_points
+			state.award(id, &"post_mortem", state.rules.post_mortem_points)
 		elif player.finished and not too_easy:
-			player.score += state.rules.finish_points
+			state.award(id, &"finish", state.rules.finish_points)
 			if id == state.first_finisher and state.players.size() > 1:
-				player.score += state.rules.first_points
+				state.award(id, &"first", state.rules.first_points)
 
 
 ## Never true for someone playing alone, or they could never score.

@@ -20,7 +20,8 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## peer id -> {name, score, earned, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
@@ -59,7 +60,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAULT) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
+		name = player_name, score = 0, earned = [], health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
 		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
 	}
@@ -71,6 +72,16 @@ func remove_player(id: int) -> void:
 
 func living_ids() -> Array:
 	return players.keys().filter(func(id: int) -> bool: return players[id].alive)
+
+
+func award(id: int, kind: StringName, points: int) -> void:
+	if points > 0:
+		players[id].score += points
+		players[id].earned.append([round_number, kind, points])
+
+
+func has_winner() -> bool:
+	return players.values().any(func(p: Dictionary) -> bool: return p.score >= rules.win_score)
 
 
 func can_start() -> bool:
@@ -86,6 +97,7 @@ func start_match(prop_defs: Dictionary) -> bool:
 	round_number = 0
 	for player: Dictionary in players.values():
 		player.score = 0
+		player.earned = []
 	_begin_pick(prop_defs)
 	return true
 
@@ -116,7 +128,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 				return true
 		Phase.SCORE:
 			if time_left <= 0.0:
-				if round_number >= rules.rounds:
+				if round_number >= rules.rounds or has_winner():
 					_set_phase(Phase.MATCH_OVER, 0.0)
 				else:
 					_begin_pick(prop_defs)
