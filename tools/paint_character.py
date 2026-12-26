@@ -15,9 +15,9 @@ CLOTH = ["1b100c", "2d1c15", "432a1e", "5a3a28", "744c34"]
 BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles and nose.
 # The right half of the face, pixel by pixel, from the centre line out. The top row is FACE_TOP pixels up.
 FACE = """
-....dddd.
-....vppv.
-....viiv.
+...ddddd.
+...wkpkw.
+....iiiw.
 .........
 .........
 .........
@@ -29,7 +29,7 @@ FACE = """
 mmmn.....
 """
 FACE_TOP = 216
-FACE_COLORS = {"b": "704634", "d": "5c382d", "v": "dcd0c8", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white, pupil, iris, mouth.
+FACE_COLORS = {"b": "704634", "d": "33201d", "w": "d0c4bd", "k": "2c5575", "p": "16202e", "i": "467c9c", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white, iris in shade, pupil, iris, mouth.
 SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
