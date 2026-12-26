@@ -8,14 +8,27 @@ Several people and their AI agents work on this at once. These rules keep them o
 - Language: GDScript with static types. Tabs, `snake_case` files, `PascalCase` classes.
 - After a fresh clone, or after adding files: `godot --headless --path . --import`
 
-## Before every pull request
+## Keep it lean
 
-```
-godot --headless --path . res://tests/run_tests.tscn
-python tools/smoke_test.py <path-to-godot>
-```
+Tokens cost money. Do the task the most straightforward way, then stop.
 
-The smoke test plays a real four-player match with bots. If you touched movement, damage or syncing, also run it several times with `--lag 60 --loss 2`, because sync bugs are intermittent.
+- Read only the files the task needs. Search first; don't tour the repo or re-read files.
+- Make the smallest change that works. No extra features, refactors, options or docs nobody asked for.
+- Don't start subagents, web research or long plans unless asked.
+- If an approach fails twice, stop and say what's blocking you.
+- Finish with a sentence or two: what changed, and anything left untested.
+
+## Testing
+
+GitHub runs the unit tests and the smoke test, with and without lag, on every pull request. **Let it.** By default:
+
+- Don't run the smoke test, repeat runs or take screenshots locally unless a person asks or you are debugging a failure.
+- Changed a script or scene? One quick local check is enough: `godot --headless --path . res://tests/run_tests.tscn`
+- Changed only docs or numbers? No local check.
+- Add a test only for a new rule in `MatchState` or a bug that could come back.
+- Never merge while the `test` check is failing, and never claim something was tested when it wasn't.
+
+When a person does ask for thorough testing, run `python tools/smoke_test.py <path-to-godot>`. For movement, damage or syncing, add `--lag 60 --loss 2` and repeat it, because sync bugs are intermittent.
 
 To see the game, run one copy with a window and `-- --host --bot --autostart=2 --shots=<folder>`, and a second with `--headless` and `-- --join=127.0.0.1 --bot`. The first saves a picture of each phase. More options are in `docs/ARCHITECTURE.md`.
 
