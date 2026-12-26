@@ -5,6 +5,8 @@ extends RefCounted
 ## owning every colour of it, so ids here have no colour.
 
 const FILE := "user://collection.cfg"
+## Relative chance of each PropDef.Rarity coming out of a chest, common first.
+const RARITY_CHANCES: Array[float] = [70.0, 30.0]
 
 
 static func owns(base: StringName) -> bool:
@@ -34,7 +36,12 @@ static func open_chest(id: StringName) -> StringName:
 	var options := missing()
 	if chests(id) == 0 or options.is_empty():
 		return &""
-	var found: StringName = options.pick_random()
+	# A tier first, out of those with something left to get, then anything in it.
+	var tiers := {}
+	for option in options:
+		tiers.get_or_add(Registry.cosmetics[option].rarity, []).append(option)
+	var chances := tiers.keys().map(func(rarity: int) -> float: return RARITY_CHANCES[rarity])
+	var found: StringName = tiers.values()[RandomNumberGenerator.new().rand_weighted(chances)].pick_random()
 	var file := _load()
 	file.set_value("chests", id, chests(id) - 1)
 	file.set_value("collection", "unlocked", file.get_value("collection", "unlocked", []) + [found])
