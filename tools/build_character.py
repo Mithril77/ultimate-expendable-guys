@@ -697,6 +697,9 @@ def ghost(t):
     return pose, None
 
 
+CROUCH_DROP = -.445 # How far the hips come down.
+
+
 def crouch(t):
     breath, late = math.sin(t * math.tau), math.sin(t * math.tau - .7)
     pose = {"hips": pitch(-15), "spine": pitch(-14 + 2 * breath), "chest": yaw(4 * snap(late, 2)) @ pitch(-6 + breath), "head": yaw(-4 * snap(late, 2)) @ pitch(32 - 3 * late)}
@@ -747,16 +750,22 @@ def slide(t):
 
 
 def mantle(t):
-    """Hands up on the ledge, knees tucked one after the other, then the arms push down."""
-    push, right, left = ease(t, .3, .9), ease(t, 0, .45) * (1 - .5 * ease(t, .6, 1)), ease(t, .2, .7) * (1 - .4 * ease(t, .75, 1))
-    pose = {"spine": pitch(-6 - 16 * push), "chest": pitch(4 - 16 * push), "head": pitch(24 - 6 * push)}
-    for side, thigh, knee, tuck in (("r", 82, 112, right), ("l", 56, 92, left)):
-        pose |= limb_pose(side, thigh * tuck, 12 + knee * tuck, -30 + 10 * tuck, 152 - 136 * push, 12 + 52 * math.sin(math.pi * push), 8, wrist=-50 * push)
+    """Hands up on the ledge, the right knee up and over first, then the arms push down into a crouch on top."""
+    push, down = ease(t, .02, .6), ease(t, .1, .6)
+    pose = {
+        "drop": CROUCH_DROP * down,
+        "hips": pitch(6 - 21 * push), "spine": pitch(-2 - 12 * push - 14 * math.sin(math.pi * push)),
+        "chest": yaw(10 * math.sin(math.pi * push)) @ pitch(6 - 12 * push), "head": pitch(20 + 12 * push),
+    }
+    for side, tuck in (("r", ease(t, 0, .4)), ("l", ease(t, .2, .8))):
+        start = 14 if side == "r" else -10
+        pose |= limb_pose(side, start + (90 - start) * tuck, 20 + 105 * tuck, -35 + 85 * ease(t, .35, .8),
+                          158 - 136 * push, 14 + 41 * push + 40 * math.sin(math.pi * push), 10 + 10 * push, 4 + 10 * down, wrist=-60 * math.sin(math.pi * push))
     return pose, None
 
 
 CLIPS = {"idle": (idle, 240), "run": (run, 32), "jump": (jump, 24), "fall": (fall, 40), "land": (land, 22), "ghost": (ghost, 120),
-         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 36), "turn": (turn_step, 28), "slide": (slide, 60), "mantle": (mantle, 16)}
+         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 36), "turn": (turn_step, 28), "slide": (slide, 60), "mantle": (mantle, 24)}
 
 
 def lowest_foot(rig):

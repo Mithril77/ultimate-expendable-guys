@@ -12,6 +12,7 @@ var pitch := 0.0
 var jump := false
 ## Crouches, or slides at speed. Goes down, as a ghost.
 var descend := false
+var sprint := false
 
 @onready var player: Player = get_parent()
 
@@ -44,3 +45,4 @@ func _gather() -> void:
 	movement = Vector3(move.x, 0, move.y)
 	jump = active and Input.is_action_pressed(&"jump")
 	descend = active and Input.is_action_pressed(&"descend")
+	sprint = active and Input.is_action_pressed(&"sprint")

@@ -221,7 +221,10 @@ func _process(delta: float) -> void:
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
 	elif _player.stance == Player.Stance.MANTLE:
-		_play_once(&"mantle", 0.05)
+		_play_once(&"mantle", 0.06, _animation.get_animation(&"mantle").length / _player.mantle_seconds())
+		var climb := _player.global_basis.inverse() * (_player.mantle_to - _player.mantle_from)
+		heading = atan2(-climb.x, -climb.z)
+		_air_time = 0.0
 	elif _player.stance == Player.Stance.SLIDE:
 		_animation.play(&"slide", BLEND)
 		var local := _player.global_basis.inverse() * _player.velocity
@@ -284,6 +287,6 @@ func _lean(delta: float) -> Basis:
 
 
 ## play() would start a finished clip again.
-func _play_once(clip: StringName, blend: float) -> void:
+func _play_once(clip: StringName, blend: float, speed := 1.0) -> void:
 	if _animation.assigned_animation != clip:
-		_animation.play(clip, blend)
+		_animation.play(clip, blend, speed)

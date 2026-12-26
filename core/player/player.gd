@@ -8,26 +8,37 @@ enum Form { NONE, GHOST, ALIVE, DEAD }
 ## What a living character's body is doing.
 enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 
-# Movement is ported from StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
+# Movement started out as StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
 # Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
 const SPEED := 7.0
+const SPRINT_SPEED := 10.5
 const GHOST_SPEED := 10.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
 const LIMP_GRAVITY := 12.0 ## For bodies, about what their ragdolls fall at. The living's would yank them down.
-const GROUND_ACCEL := 45.0
-const GROUND_DECEL := 51.0
-const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
-const AIR_ACCEL := 11.0
+const GROUND_ACCEL := 32.0
+const SPRINT_ACCEL := 12.0 ## From SPEED up.
+const GROUND_BRAKE := 45.0 ## Setting off, and turning back.
+const GROUND_TURN := 60.0 ## Sideways, so the faster you go, the wider you turn. Turning costs no speed.
+const GROUND_DECEL := 28.0 ## Letting go of the keys.
+const GROUND_OVERSPEED_DECEL := 10.0 ## How fast extra momentum bleeds off.
+const LIMP_DECEL := 14.5
+const AIR_ACCEL := 16.0
 const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
 const CHEST := -1 ## In `carrying`, for a chest.
+const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
+const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
+const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
+const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
 const CROUCH_SPEED := 3.2
 const SLIDE_MIN_SPEED := 4.5 ## Crouching at this speed or faster slides instead.
 const SLIDE_START_SPEED := 10.8
 const SLIDE_MAX_START_SPEED := 19.0
+const SLIDE_BOOST := 1.5 ## Extra speed from starting a slide,
+const SLIDE_BOOST_LIMIT := 12.0 ## but never beyond this, or chained slides would keep getting faster.
 const SLIDE_MAX_SPEED := 27.0
 const SLIDE_END_SPEED := 3.8
 const SLIDE_FRICTION := 5.1
@@ -36,18 +47,22 @@ const SLIDE_STEER := 2.5
 const SLIDE_COOLDOWN := 0.6
 
 const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet.
-const MANTLE_MAX_HEIGHT := 2.4
-const MANTLE_REACH := 1.25
+const MANTLE_MAX_HEIGHT := 2.55 ## With a jump, just short of a 5 m stack.
+const MANTLE_REACH := 1.5
 const MANTLE_LOOKS: Array[float] = [0.15, 0.7, 1.2, 1.7, 2.2] ## Heights above the feet to look for a wall at.
 const MANTLE_SIDES: Array[float] = [0.0, -0.3, 0.3] ## And how far to the side.
 const MANTLE_FLAT_TOP := 0.95 ## Tops found from above have to be this level, so jumping up a ramp isn't a climb.
 const MANTLE_INSET := 0.4
 const MANTLE_THIN_INSET := 0.1
 const MANTLE_MIN_FLATNESS := 0.53 ## Cosine of the steepest top, 58 degrees.
-const MANTLE_FACING := 0.4 ## How directly you must face the ledge, 1 is dead on.
-const MANTLE_TIME := 0.25
-const MANTLE_RISE := 0.6 ## Share of the time spent going up, before going forward.
-const MANTLE_EXIT_SPEED := 3.8
+const MANTLE_FACING := 0.25 ## How directly you must head for the ledge, 1 is dead on.
+const MANTLE_BACKWARDS := -0.5 ## Heading further back than this from the aim is backing away.
+const MANTLE_MIN_TIME := 0.26 ## For the lowest ledges,
+const MANTLE_MAX_TIME := 0.42 ## and for the highest.
+const MANTLE_RISE := 0.65 ## Share of the time in which the body gets up to the ledge's height.
+const MANTLE_PULL := 0.3 ## When it starts moving in over the ledge.
+const MANTLE_EXIT_SPEED := 2.0
+const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still holding a direction.
 
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
 const TOSS_SPEED := 6.0
@@ -87,13 +102,15 @@ var look_pitch := 0.0
 ## The rest is synced too: the simulation reads it back when ticks are replayed.
 var stance := Stance.STAND
 var jump_held := false
+var jump_tick := LONG_AGO ## When jump was last pressed, unless that press has been used.
+var ground_tick := LONG_AGO ## When the feet were last on the ground, unless they jumped off it.
 var slide_ready_tick := 0
 var mantle_tick := 0
 var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
 var events_taken := 0 ## How many of the server's `_events` have been applied.
 var out_until := 0 ## The tick a knocked out player comes round.
-var carrying := 0 ## Whose body is on this player's shoulder, CHEST, or 0.
+var carrying := 0 ## Whose body is on this player's shoulder, CHEST, BOMB, or 0.
 var carried_by := 0
 
 var _match: Match
@@ -115,6 +132,8 @@ var _last_push := Vector3.ZERO
 @onready var name_label: Label3D = $NameLabel
 ## Slightly slimmer than the body and clear of the floor, for checking free space.
 var _probe := CapsuleShape3D.new()
+## The same for a crouching one.
+var _low_probe := CapsuleShape3D.new()
 ## Just as slim, so that walls beside the body don't count as ground.
 var _feet := SphereShape3D.new()
 
@@ -137,6 +156,8 @@ func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
 	_probe.radius = 0.36
 	_probe.height = 1.6
+	_low_probe.radius = _probe.radius
+	_low_probe.height = 1.1
 	_feet.radius = _probe.radius
 	camera_rig.setup(self)
 	visual.setup(self)
@@ -179,7 +200,7 @@ func ground_below(mask: int) -> Node:
 
 
 func eye_height() -> float:
-	return LOW_EYE_HEIGHT if stance == Stance.CROUCH or stance == Stance.SLIDE else EYE_HEIGHT
+	return EYE_HEIGHT if stance == Stance.STAND else LOW_EYE_HEIGHT
 
 
 func apply_data(data: Dictionary) -> void:
@@ -301,6 +322,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		form = _spawn_form
 		stance = Stance.STAND
+		jump_tick = LONG_AGO
+		ground_tick = LONG_AGO
 		events_taken = _events.size()
 		out_until = 0
 		carrying = 0
@@ -325,6 +348,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	if form == Form.GHOST:
 		_fly(delta)
 		return
+	if input.jump and not jump_held:
+		jump_tick = tick
 	if stance == Stance.MANTLE:
 		_step_mantle(tick)
 	else:
@@ -371,7 +396,7 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	var grounded := is_on_floor() and not knocked and velocity.y < LIMP_BOUNCE_SPEED * SPRINGING_SHARE
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if grounded:
-		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * _grip() * delta)
+		flat = flat.move_toward(Vector3.ZERO, LIMP_DECEL * _grip() * delta)
 	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta, LIMP_BOUNCE_SPEED)
 
 
@@ -381,16 +406,23 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var grounded := is_on_floor() and not knocked and velocity.y < SPRINGING
 	var grip := _grip() if grounded else 1.0
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
-	var share := CARRY_SPEED if carrying != 0 else 1.0
-	var fastest := SPEED * share
+	var fastest := _top_speed()
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
+	if grounded:
+		ground_tick = tick
+	elif knocked or velocity.y > JUMP_SPEED: # Thrown or bounced off the ground.
+		ground_tick = LONG_AGO
+
 	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
-	if grounded and input.jump and not jump_held and _has_headroom():
+	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
+	if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
 		grounded = false
 		rise = JUMP_SPEED
-	elif not grounded and input.jump and _try_mantle(wish, tick):
+		jump_tick = LONG_AGO
+		ground_tick = LONG_AGO
+	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
 		return
 
 	var low := grounded and input.descend
@@ -402,7 +434,8 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		stance = Stance.CROUCH
 		if flat.length() >= SLIDE_MIN_SPEED and tick >= slide_ready_tick:
 			stance = Stance.SLIDE
-			flat = flat.normalized() * clampf(flat.length(), SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
+			var boosted := maxf(flat.length(), minf(flat.length() + SLIDE_BOOST, SLIDE_BOOST_LIMIT))
+			flat = flat.normalized() * clampf(boosted, SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
 
 	if stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
@@ -410,11 +443,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			stance = Stance.CROUCH
 			slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	elif grounded:
-		var top := CROUCH_SPEED * share if stance == Stance.CROUCH else fastest
-		var rate := GROUND_DECEL if wish.is_zero_approx() else GROUND_ACCEL
-		if flat.length() > top + 0.15:
-			rate = GROUND_OVERSPEED_DECEL
-		flat = flat.move_toward(wish * top, rate * grip * delta)
+		flat = _run(flat, wish * (CROUCH_SPEED * _carry_share() if stance == Stance.CROUCH else fastest), grip * delta)
 	else:
 		if not wish.is_zero_approx():
 			flat = flat.move_toward(wish * maxf(fastest, flat.length()), AIR_ACCEL * delta)
@@ -423,6 +452,31 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	_fit_shape()
 	_move(flat, rise)
+
+
+func _carry_share() -> float:
+	return 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
+
+
+## Sprinting only works forwards, straight or diagonally.
+func _top_speed() -> float:
+	return (SPRINT_SPEED if input.sprint and input.movement.z < -0.3 else SPEED) * _carry_share()
+
+
+## Speed builds up and dies down gradually, and steering bends it instead of using it up.
+## `grip` is the control the ground gives during this tick.
+func _run(flat: Vector3, goal: Vector3, grip: float) -> Vector3:
+	var speed := flat.length()
+	if goal.is_zero_approx():
+		return flat.move_toward(Vector3.ZERO, (GROUND_DECEL if speed < SPRINT_SPEED + 0.15 else GROUND_OVERSPEED_DECEL) * grip)
+	if flat.dot(goal) <= 0.0:
+		return flat.move_toward(goal, GROUND_BRAKE * grip)
+	var turn := GROUND_TURN * grip / speed
+	var heading := flat.rotated(Vector3.UP, clampf(flat.signed_angle_to(goal, Vector3.UP), -turn, turn)).normalized()
+	var rate := GROUND_ACCEL if speed < SPEED else SPRINT_ACCEL
+	if speed > goal.length() + 0.15:
+		rate = GROUND_OVERSPEED_DECEL
+	return heading * move_toward(speed, goal.length(), rate * grip)
 
 
 func _move(flat: Vector3, rise: float, bounce := BOUNCE_SPEED) -> void:
@@ -458,11 +512,21 @@ func _slide(flat: Vector3, wish: Vector3, grip: float, delta: float) -> Vector3:
 	return (flat.normalized() + wish * SLIDE_STEER * delta).normalized() * speed
 
 
-## Starts climbing if you hold jump while moving towards a ledge you're facing.
+## Starts climbing if there is a ledge where you're heading, or else where you're facing.
+## Nobody can climb with their arms full.
 func _try_mantle(wish: Vector3, tick: int) -> bool:
-	var forward := Basis(Vector3.UP, input.yaw) * Vector3.FORWARD
-	if wish.is_zero_approx() or wish.normalized().dot(forward) < 0.3:
+	if carrying != 0:
 		return false
+	var facing := Basis(Vector3.UP, input.yaw) * Vector3.FORWARD
+	if wish.is_zero_approx():
+		return _try_climb(facing, tick)
+	var along := wish.normalized().dot(facing)
+	if along > MANTLE_BACKWARDS and _try_climb(wish.normalized(), tick):
+		return true
+	return along > 0.3 and along < 0.99 and _try_climb(facing, tick)
+
+
+func _try_climb(forward: Vector3, tick: int) -> bool:
 	var right := forward.cross(Vector3.UP)
 	for height in MANTLE_LOOKS:
 		for side in MANTLE_SIDES:
@@ -475,7 +539,7 @@ func _try_mantle(wish: Vector3, tick: int) -> bool:
 				if _try_ledge(wall.position + forward * inset, tick):
 					return true
 	# The edge of a floor is too thin for those, so look down on it from above.
-	for ahead: float in [0.55, 0.9, MANTLE_REACH]:
+	for ahead: float in [0.55, 0.9, 1.2, MANTLE_REACH]:
 		if _try_ledge(global_position + forward * ahead, tick, MANTLE_FLAT_TOP):
 			return true
 	return false
@@ -493,32 +557,38 @@ func _try_ledge(above: Vector3, tick: int, min_flatness := MANTLE_MIN_FLATNESS) 
 	# Don't grab a ledge this jump will clear by itself, such as a block.
 	if velocity.y > 0.0 and velocity.y * (velocity.y / GRAVITY - NetworkTime.ticktime) / 2.0 > up.y + 0.1:
 		return false
-	if not _is_clear(feet, up) or not _is_clear(feet + up, target - feet - up):
+	if not _is_clear(feet, up, true) or not _is_clear(feet + up, target - feet - up, true):
 		return false
 	stance = Stance.MANTLE
 	mantle_tick = tick
 	mantle_from = feet
 	mantle_to = target
 	velocity = Vector3.ZERO
+	jump_tick = LONG_AGO
+	ground_tick = LONG_AGO
 	return true
 
 
-## Straight up, then onto the ledge.
+## Up, and in over the ledge before the rise is quite done, ending in a crouch on top.
 func _step_mantle(tick: int) -> void:
-	var progress := minf(float(tick - mantle_tick) / _to_ticks(MANTLE_TIME), 1.0)
-	var corner := Vector3(mantle_from.x, mantle_to.y, mantle_from.z)
-	if progress < MANTLE_RISE:
-		global_position = mantle_from.lerp(corner, smoothstep(0.0, MANTLE_RISE, progress))
-	else:
-		global_position = corner.lerp(mantle_to, smoothstep(MANTLE_RISE, 1.0, progress))
+	var progress := minf(float(tick - mantle_tick) / _to_ticks(mantle_seconds()), 1.0)
+	var pull := clampf(inverse_lerp(MANTLE_PULL, 1.0, progress), 0.0, 1.0)
+	# Half eased, so that it runs on into the exit speed.
+	global_position = mantle_from.lerp(mantle_to, (pull + smoothstep(0.0, 1.0, pull)) / 2.0)
+	global_position.y = lerpf(mantle_from.y, mantle_to.y, smoothstep(0.0, MANTLE_RISE, progress))
 	velocity = Vector3.ZERO
 	if progress >= 1.0:
-		stance = Stance.STAND
-		var forward := corner.direction_to(mantle_to)
+		stance = Stance.CROUCH # Stands up next tick if there is headroom.
+		var forward := Vector3(mantle_from.x, mantle_to.y, mantle_from.z).direction_to(mantle_to)
 		# Stop on top of a thin wall instead of being pushed off the far side.
 		var ahead := mantle_to + forward * 0.4
 		if not _ray(ahead, ahead + Vector3.DOWN * 0.5).is_empty():
-			velocity = forward * MANTLE_EXIT_SPEED
+			velocity = forward * (MANTLE_EXIT_SPEED if input.movement.is_zero_approx() else _top_speed() * MANTLE_EXIT_SHARE)
+
+
+## Higher ledges take longer.
+func mantle_seconds() -> float:
+	return lerpf(MANTLE_MIN_TIME, MANTLE_MAX_TIME, clampf((mantle_to.y - mantle_from.y) / MANTLE_MAX_HEIGHT, 0.0, 1.0))
 
 
 func _to_ticks(seconds: float) -> int:
@@ -529,17 +599,17 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK))
 
 
-func _probe_at(feet: Vector3) -> PhysicsShapeQueryParameters3D:
+func _probe_at(feet: Vector3, low := false) -> PhysicsShapeQueryParameters3D:
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _probe
+	query.shape = _low_probe if low else _probe
 	query.collision_mask = SOLID_MASK
-	query.transform.origin = feet + Vector3.UP * 0.95
+	query.transform.origin = feet + Vector3.UP * (0.7 if low else 0.95)
 	return query
 
 
-## Whether a standing body can move from `feet` by `motion`.
-func _is_clear(feet: Vector3, motion: Vector3) -> bool:
-	var query := _probe_at(feet)
+## Whether a standing or `low` body can move from `feet` by `motion`.
+func _is_clear(feet: Vector3, motion: Vector3, low := false) -> bool:
+	var query := _probe_at(feet, low)
 	query.motion = motion
 	return get_world_3d().direct_space_state.cast_motion(query)[0] >= 1.0
 
@@ -555,9 +625,9 @@ func _fit_collision() -> void:
 	collision_mask = 7 if solid else SOLID_MASK
 
 
-## Crouching and sliding make a smaller target.
+## Crouching, sliding and climbing make a smaller target.
 func _fit_shape() -> void:
-	var height := LOW_HEIGHT if stance == Stance.CROUCH or stance == Stance.SLIDE else HEIGHT
+	var height := HEIGHT if stance == Stance.STAND else LOW_HEIGHT
 	var capsule: CapsuleShape3D = _shape.shape
 	if capsule.height != height:
 		capsule.height = height
