@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/pistol_box/pistol_box.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Pistol box"
+scene = ExtResource("scene")

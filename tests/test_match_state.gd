@@ -46,8 +46,19 @@ func test_picking_is_first_come_first_served() -> void:
 func test_one_inventory_slot() -> void:
 	var state := _to_fight(2)
 	check_equal(state.players[1].item, &"")
-	check(state.give_item(1, &"blaster"), "empty slot")
-	check(not state.give_item(1, &"blaster"), "slot is full")
+	check(state.give_item(1, &"pistol"), "empty slot")
+	check(not state.give_item(1, &"pistol"), "slot is full")
+
+
+func test_pickup_goes_to_one_player_per_round() -> void:
+	var state := _to_fight(3)
+	state.props = [{uid = 7, id = &"pistol_box", cell = Vector3i.ZERO, rot = 0, owner = 1, taken = false}]
+	check(state.take_item(1, 7, &"pistol"), "first to touch it")
+	check(not state.take_item(2, 7, &"pistol"), "already gone")
+	check_equal(state.players[2].item, &"")
+	while state.phase != Phase.FIGHT or state.round_number == 1:
+		state.tick(1000.0, Registry.props)
+	check(not state.is_taken(7), "refills next round")
 
 
 func test_slow_pickers_still_get_a_prop() -> void:

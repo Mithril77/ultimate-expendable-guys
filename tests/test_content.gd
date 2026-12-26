@@ -25,6 +25,15 @@ func test_props_fit_their_footprint() -> void:
 		root.free()
 
 
+func test_pickups_hold_real_items() -> void:
+	for def: PropDef in Registry.props.values():
+		var root := def.scene.instantiate()
+		for node in root.find_children("*", "Area3D", true, false):
+			if node is PickupArea:
+				check(Registry.weapons.has(node.item), "%s: unknown item '%s'" % [def.id, node.item])
+		root.free()
+
+
 func test_maps_have_spawns() -> void:
 	for def: MapDef in Registry.maps.values():
 		var root := def.scene.instantiate()

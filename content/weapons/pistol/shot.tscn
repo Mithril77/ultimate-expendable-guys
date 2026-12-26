@@ -9,7 +9,7 @@ material = SubResource("mat")
 radius = 0.12
 height = 0.24
 
-[node name="BlasterShot" type="Node3D"]
+[node name="PistolShot" type="Node3D"]
 
 [node name="Mesh" type="MeshInstance3D" parent="."]
 mesh = SubResource("mesh")
