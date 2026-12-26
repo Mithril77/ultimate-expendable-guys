@@ -1,14 +1,12 @@
 extends Control
-## The character screen in the menu: clothes on one tab and looks on the other, next to a model
-## wearing them. Each slot has a choice and its colours.
+## The character screen in the menu: clothes on one tab and looks on the other, next to the
+## model on the menu stage wearing them. Each slot has a choice and its colours.
 ## Every change is saved at once and used the next time you host or join.
 
 signal closed
 
 const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", hair = "Hair", eyes = "Eyes"}
 const LOOKS: Array[StringName] = [&"hair", &"eyes"]
-const BODY_VIEW := Vector3(0, 1.25, -5.2)
-const FACE_VIEW := Vector3(0, 1.73, -1.25)
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
@@ -16,28 +14,24 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 var _outfit: Dictionary = Outfit.load_saved()
 
-@onready var _tabs: TabContainer = $Center/Panel/Columns/Choices/Tabs
-@onready var _camera: Camera3D = $Center/Panel/Columns/Preview/View/Camera
-@onready var _preview: Control = $Center/Panel/Columns/Preview
-@onready var _model: CharacterModel = $Center/Panel/Columns/Preview/View/Character
+@export var stage: MenuStage
+
+@onready var _tabs: TabContainer = $Panel/Choices/Tabs
 
 
 func _ready() -> void:
-	_model.setup(null)
-	_model.set_process(false) # It would follow a player.
-	_model.get_node(^"Model/AnimationPlayer").play(&"idle")
-	_preview.gui_input.connect(_turn_model)
-	$Center/Panel/Columns/Choices/Back.pressed.connect(closed.emit)
+	$Panel/Choices/Back.pressed.connect(closed.emit)
 	for slot in Outfit.SLOTS:
 		_add_row(slot, _tabs.get_node(^"Appearance" if slot in LOOKS else ^"Outfit"))
-	_tabs.tab_changed.connect(_show_tab)
+	_tabs.tab_changed.connect(_show.unbind(1))
+	visibility_changed.connect(_show)
 
 
 ## Looks are seen up close, without a hat in the way.
-func _show_tab(_tab: int) -> void:
-	var close := _tabs.get_current_tab_control().name == &"Appearance"
-	_camera.position = FACE_VIEW if close else BODY_VIEW
-	_model.put_on(&"hat", &"" if close else _outfit.hat)
+func _show() -> void:
+	var close := visible and _tabs.get_current_tab_control().name == &"Appearance"
+	stage.look(&"face" if close else &"body" if visible else &"menu")
+	stage.model.put_on(&"hat", &"" if close else _outfit.hat)
 
 
 func _add_row(slot: StringName, rows: Container) -> void:
@@ -45,13 +39,15 @@ func _add_row(slot: StringName, rows: Container) -> void:
 	title.text = SLOT_NAMES[slot]
 	var back := Button.new()
 	back.text = "<"
-	back.custom_minimum_size.x = 44
+	back.theme_type_variation = &"SmallButton"
+	back.custom_minimum_size = Vector2(48, 48)
 	var choice := Label.new()
 	choice.custom_minimum_size.x = 260
 	choice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var next := Button.new()
 	next.text = ">"
-	next.custom_minimum_size.x = 44
+	next.theme_type_variation = &"SmallButton"
+	next.custom_minimum_size = Vector2(48, 48)
 	var swatches := HBoxContainer.new()
 	swatches.custom_minimum_size.y = SWATCH.y
 	swatches.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -87,7 +83,7 @@ func _choose(slot: StringName, id: StringName, choice: Label, swatches: Containe
 		var colors := Outfit.colors(def.base)
 		for i in mini(colors.size(), def.swatches.size()):
 			swatches.add_child(_make_swatch(def.swatches[i], colors[i] == id, _choose.bind(slot, colors[i], choice, swatches)))
-	_model.put_on(slot, id)
+	stage.model.put_on(slot, id)
 	if id != _outfit[slot]:
 		_outfit[slot] = id
 		Outfit.save(_outfit)
@@ -108,6 +104,6 @@ func _make_swatch(color: Color, chosen: bool, on_press: Callable) -> Button:
 	return button
 
 
-func _turn_model(event: InputEvent) -> void:
+func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_model.rotation.y += event.relative.x * TURN_SPEED
+		stage.model.rotation.y += event.relative.x * TURN_SPEED

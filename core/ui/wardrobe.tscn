@@ -1,91 +1,47 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/ui/wardrobe.gd" id="wardrobe"]
-[ext_resource type="Script" path="res://core/player/model/character_model.gd" id="model"]
-[ext_resource type="PackedScene" path="res://core/player/model/character.glb" id="character"]
-
-[sub_resource type="Environment" id="light"]
-background_mode = 1
-background_color = Color(0.13, 0.12, 0.13, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.75, 0.8, 0.95, 1)
-ambient_light_energy = 0.5
-
-[sub_resource type="StyleBoxFlat" id="panel"]
-content_margin_left = 24.0
-content_margin_top = 16.0
-content_margin_right = 48.0
-content_margin_bottom = 16.0
-bg_color = Color(0.13, 0.12, 0.13, 1)
-
-[sub_resource type="StyleBoxEmpty" id="tab"]
-content_margin_top = 28.0
 
 [node name="Wardrobe" type="Control"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+mouse_default_cursor_shape = 6
 script = ExtResource("wardrobe")
 
-[node name="Center" type="CenterContainer" parent="."]
-anchors_preset = 15
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
 anchor_right = 1.0
-anchor_bottom = 1.0
+anchor_bottom = 0.5
+offset_left = -72.0
+offset_right = -72.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_default_cursor_shape = 0
 
-[node name="Panel" type="PanelContainer" parent="Center"]
-theme_override_styles/panel = SubResource("panel")
+[node name="Choices" type="VBoxContainer" parent="Panel"]
+theme_override_constants/separation = 20
 
-[node name="Columns" type="HBoxContainer" parent="Center/Panel"]
-theme_override_constants/separation = 32
+[node name="Title" type="Label" parent="Panel/Choices"]
+theme_type_variation = &"TitleLabel"
+text = "Character"
+horizontal_alignment = 1
 
-[node name="Preview" type="SubViewportContainer" parent="Center/Panel/Columns"]
-custom_minimum_size = Vector2(380, 600)
-mouse_default_cursor_shape = 6
-stretch = true
-
-[node name="View" type="SubViewport" parent="Center/Panel/Columns/Preview"]
-own_world_3d = true
-handle_input_locally = false
-msaa_3d = 2
-
-[node name="Environment" type="WorldEnvironment" parent="Center/Panel/Columns/Preview/View"]
-environment = SubResource("light")
-
-[node name="Sun" type="DirectionalLight3D" parent="Center/Panel/Columns/Preview/View"]
-rotation_degrees = Vector3(-40, 150, 0)
-light_energy = 0.7
-shadow_enabled = true
-
-[node name="Camera" type="Camera3D" parent="Center/Panel/Columns/Preview/View"]
-position = Vector3(0, 1.25, -5.2)
-rotation_degrees = Vector3(-3, 180, 0)
-fov = 25.0
-
-[node name="Character" type="Node3D" parent="Center/Panel/Columns/Preview/View"]
-rotation_degrees = Vector3(0, 25, 0)
-script = ExtResource("model")
-
-[node name="Model" parent="Center/Panel/Columns/Preview/View/Character" instance=ExtResource("character")]
-
-[node name="Choices" type="VBoxContainer" parent="Center/Panel/Columns"]
-alignment = 1
-theme_override_constants/separation = 24
-
-[node name="Tabs" type="TabContainer" parent="Center/Panel/Columns/Choices"]
-custom_minimum_size = Vector2(440, 380)
-theme_override_font_sizes/font_size = 22
-theme_override_styles/panel = SubResource("tab")
+[node name="Tabs" type="TabContainer" parent="Panel/Choices"]
+custom_minimum_size = Vector2(440, 330)
 tab_alignment = 1
 
-[node name="Outfit" type="GridContainer" parent="Center/Panel/Columns/Choices/Tabs"]
+[node name="Outfit" type="GridContainer" parent="Panel/Choices/Tabs"]
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 4
 
-[node name="Appearance" type="GridContainer" parent="Center/Panel/Columns/Choices/Tabs"]
+[node name="Appearance" type="GridContainer" parent="Panel/Choices/Tabs"]
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 4
 
-[node name="Back" type="Button" parent="Center/Panel/Columns/Choices"]
+[node name="Back" type="Button" parent="Panel/Choices"]
 text = "Back"
