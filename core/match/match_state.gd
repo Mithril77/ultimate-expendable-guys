@@ -11,7 +11,7 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, prop, placed, item}
+## peer id -> {name, score, health, alive, prop, placed, item, push}
 ## prop: what they picked this round. item: their one inventory slot, empty = unarmed.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -32,7 +32,7 @@ func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, prop = &"", placed = true,
-		item = &"",
+		item = &"", push = Vector3.ZERO,
 	}
 
 
@@ -157,13 +157,14 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	return true
 
 
-## Returns true if the player took damage.
-func damage(player_id: int, amount: int) -> bool:
+## Returns true if the player took damage. `push` is only for looks: it throws the body.
+func damage(player_id: int, amount: int, push := Vector3.ZERO) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
 	player.health = maxi(0, player.health - amount)
 	player.alive = player.health > 0
+	player.push = push
 	return true
 
 

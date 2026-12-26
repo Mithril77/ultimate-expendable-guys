@@ -2,6 +2,8 @@ extends Node3D
 ## A shot. Flies on every machine for looks; only the server's copy does damage.
 
 const HIT_MASK := 0b111
+## How hard a killing shot throws the body, in metres a second.
+const BODY_PUSH := 5.0
 
 var _match: Match
 var _def: WeaponDef
@@ -34,5 +36,5 @@ func _physics_process(delta: float) -> void:
 		global_position = next
 		return
 	if hit.collider is Player:
-		_match.damage(hit.collider.player_id, _def.damage)
+		_match.damage(hit.collider.player_id, _def.damage, _velocity.normalized() * BODY_PUSH)
 	queue_free()

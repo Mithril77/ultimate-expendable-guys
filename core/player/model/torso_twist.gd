@@ -6,7 +6,10 @@ var angle := 0.0
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	var skeleton := get_skeleton()
+	twist(get_skeleton(), angle)
+
+
+static func twist(skeleton: Skeleton3D, angle: float) -> void:
 	for bone_name: String in ["spine", "chest"]:
 		var bone := skeleton.find_bone(bone_name)
 		var pose := skeleton.get_bone_global_pose(bone)

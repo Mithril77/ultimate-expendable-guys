@@ -23,6 +23,8 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
 - **Shots:** the server announces each one and every machine flies its own copy. Only the server's copy deals damage. Your own shot therefore appears after a round trip; predicting it is a future improvement.
 
+- **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game.
+
 ## Physics layers
 
 1 `world`, 2 `players`, 3 `props`
