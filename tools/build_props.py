@@ -19,6 +19,8 @@ SHEET = 1024
 WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
 IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
+STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
+MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
@@ -29,12 +31,14 @@ class Board:
     `taper` is how much thinner each side gets per metre of height. Boards with the same `stamp`
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
+    `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
+    blocks, or "block" for one stone.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
     """
 
-    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6)):
+    def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None):
         self.outline = np.array(outline, float)
-        self.back, self.front, self.tone, self.stamp, self.spin = back, front, tone, stamp, spin
+        self.back, self.front, self.tone, self.stamp, self.spin, self.stone = back, front, tone, stamp, spin, stone
         at = lambda z: np.array([[x, y, z - np.sign(z) * taper * y] for x, y in outline], float)
         b, f = at(back), at(front)
         across, up = self.outline[1] - self.outline[0], self.outline[3] - self.outline[0]
@@ -110,11 +114,7 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
         worn = depth < rng.choice([1, 2, 2, 3, 4], w + h)[((px + py + 2 * PAD) // 11).astype(int)]
         tone[worn] += .13 if lit else -.26
 
-    # Shadow under and beside whatever sits on top of this face.
-    for other in boards:
-        if other is not board:
-            for drop, dark in ((.035, .16), (.085, .12)):
-                tone[other.contains(world + normal * .012 + [-drop * .5, drop, 0])] -= dark
+    tone -= shadows(world, normal, board, boards)
 
     # Mud splashed up from the ground, with a ragged top.
     if ground:
@@ -142,14 +142,123 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
         for dx, dy in np.ndindex(6, 6):  # A square head, lit from the top left.
             if not (dx in (0, 5) and dy in (0, 5)):
                 dot(dx - 2, dy - 3, IRON[0 if dy < 2 or dx > 3 else 2 if dy > 3 and dx < 3 else 1])
-    if board.spin == 4 and w == h:
+    return spun(image, board.spin)
+
+
+def shadows(world, normal, board, boards):
+    """How much darker each pixel is, under and beside whatever sits on top of this face."""
+    dark = np.zeros(world.shape[:2])
+    for other in boards:
+        if other is not board:
+            for drop, amount in ((.035, .16), (.085, .12)):
+                dark[other.contains(world + normal * .012 + [-drop * .5, drop, 0])] += amount
+    return dark
+
+
+def spun(image, spin):
+    """Makes a texture look the same after a half or quarter turn."""
+    h, w = image.shape[:2]
+    if spin == 4 and w == h:
         for y, x in np.ndindex(h, w):
             image[y, x] = image[min((y, x), (x, h - 1 - y), (h - 1 - y, w - 1 - x), (w - 1 - x, y))]
-    elif board.spin > 1:
+    elif spin > 1:
         image[h - h // 2:] = image[:h // 2][::-1, ::-1]
         if h % 2:
             image[h // 2, w - w // 2:] = image[h // 2, :w // 2][::-1]
     return image
+
+
+class Masonry:
+    """Rows of uneven stones covering x[0] to x[1] and y[0] to y[1]."""
+
+    def __init__(self, rng, x, y, rows, lengths):
+        def split(low, high, sizes):
+            edges = [low]
+            while edges[-1] < high - sizes[0]:
+                edges.append(edges[-1] + rng.uniform(*sizes))
+            return np.array(edges[:-1] + [high]) if high - edges[-1] < sizes[0] else np.array(edges + [high])
+        self.rows = split(*y, rows)
+        self.joints = [split(x[0] - rng.uniform(0, lengths[0]), x[1], lengths) for _ in self.rows[1:]]
+
+    def find(self, a, b):
+        """The stone at each point, and the distances to its left, right, bottom and top."""
+        row = np.clip(np.searchsorted(self.rows, b) - 1, 0, len(self.joints) - 1)
+        stone, left, right = np.zeros(a.shape, int), np.zeros(a.shape), np.zeros(a.shape)
+        for i, joints in enumerate(self.joints):
+            here = row == i
+            j = np.clip(np.searchsorted(joints, a[here]) - 1, 0, len(joints) - 2)
+            stone[here], left[here], right[here] = i * 100 + j, a[here] - joints[j], joints[j + 1] - a[here]
+        return stone, left, right, b - self.rows[row], self.rows[row + 1] - b
+
+
+def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
+    """Paints one face of stonework, in the same few flat tones as the wood."""
+    w, h = size
+    X, Y = np.meshgrid(np.arange(w), np.arange(h))
+    world = origin + ((X[..., None] + .5 - PAD) * u + (Y[..., None] + .5 - PAD) * v) / DENSITY
+    stone, lit, dim, joint = np.zeros((h, w), int), np.full((h, w), 99.), np.full((h, w), 99.), np.zeros((h, w), bool)
+    # Edges wander by a pixel or so, so the stones look hewn.
+    rough = rng.choice([-1, 0, 0, 1], (3, w + h))[:, (X + Y) // 7]
+    masonry, sheer = board.stone, not isinstance(board.stone, Masonry) or abs(normal[2]) < .9
+    if sheer:
+        centre = corners.mean(0)
+        for a, b in zip(corners, np.roll(corners, -1, 0)):
+            out = np.cross(b - a, normal)
+            out /= np.linalg.norm(out)
+            out *= np.sign((a - centre) @ out)
+            depth = (a - world) @ out * DENSITY + rough[0]
+            if out[1] > .5 or out[0] < -.5:
+                lit = np.minimum(lit, depth)
+            else:
+                dim = np.minimum(dim, depth)
+        if masonry == "stack":
+            along = corners @ v
+            masonry = Masonry(rng, (-50, 50), (along.min(), along.max()), (.3, .44), (90, 91))
+    if isinstance(masonry, Masonry) and (not sheer or board.stone == "stack"):
+        a, b = (world @ u, world @ v) if sheer else (world[..., 0], world[..., 1])
+        stone, left, right, low, high = masonry.find(a, b)
+        left, right, low, high = [d * DENSITY + r for d, r in zip((left, right, low, high), rough[[1, 2, 1, 2]])]
+        lit, dim = np.minimum(lit, np.minimum(left, high)), np.minimum(dim, np.minimum(right, low))
+        side, end = np.minimum(left, right), np.minimum(low, high)
+        joint = (np.minimum(side, end) < 2) | (side + end < 7)
+
+    # Each stone is one flat tone. Light and dark marks move a pixel one palette step, whatever overlaps.
+    tones = dict((i, rng.choice([-.125, 0, 0, 0, .125])) for i in np.unique(stone))
+    tone = .56 + board.tone + np.vectorize(tones.get)(stone)
+    ragged = np.kron(rng.uniform(-.55, .55, (h // 3 + 1, w // 3 + 1)), np.ones((3, 3)))[:h, :w]
+
+    def patches(count, wide, tall):
+        """Worn or stained areas, each kept to a single stone."""
+        on = np.zeros((h, w), bool)
+        for _ in range(rng.poisson(count)):
+            x, y = rng.integers(0, w), rng.integers(0, h)
+            on |= (stone == stone[y, x]) & (((X - x) / rng.uniform(*wide)) ** 2 + ((Y - y) / rng.uniform(*tall)) ** 2 < 1 + ragged)
+        return on
+
+    light = (lit < 4) | patches(w * h / 5500, (6, 18), (4, 10))
+    dark = (dim < 5) | patches(w * h / 4000, (6, 20), (4, 12)) | patches(w * h / 2500, (1.5, 3), (1.5, 2.5))
+    tone += .125 * light - .125 * dark
+    for _ in range(rng.poisson(w * h / 14000)):  # Cracks.
+        x, y, way = rng.integers(0, w), rng.integers(0, h), rng.choice([-1, 1])
+        home = stone[y, x]
+        for _ in range(rng.integers(14, 44)):
+            if not (0 <= y < h - 1 and 0 <= x < w - 1) or stone[y, x] != home:
+                break
+            tone[y, x:x + 2] -= .25
+            x, y = x + way * (rng.random() < .45), y + (rng.random() < .8)
+    tone[joint] = .2
+    tone -= shadows(world, normal, board, boards)
+    index = lambda: np.clip(tone * len(STONE), 0, len(STONE) - 1).astype(int)
+    image = np.array([rgb(c) for c in STONE])[index()]
+    if ground:
+        # Damp near the ground, with moss creeping out of the joints.
+        height = np.kron(rng.uniform(.2, .5, w // 7 + 1), np.ones(7))[:w]
+        tone -= np.clip(height - ground(world), 0, .5) * .4
+        image = np.array([rgb(c) for c in STONE])[index()]
+        patch = np.kron(rng.random((h // 12 + 1, w // 12 + 1)), np.ones((12, 12)))[:h, :w]
+        moss = (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
+        image[moss] = np.array([rgb(c) for c in MOSS])[index()][moss]
+    return spun(image, board.spin)
 
 
 def build(name, parts, muddy=True):
@@ -175,7 +284,7 @@ def build(name, parts, muddy=True):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), paint(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_stone if board.stone else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
             islands.append((*stamps[key], corners @ turn.T + offset, turn @ normal, (spots - low) * DENSITY + PAD))
 
     # Pack the faces in rows, tallest first.
@@ -395,5 +504,121 @@ def box():
     return parts,
 
 
-for name in sys.argv[1:] or ["wall", "half_wall", "window", "door", "floor", "ramp", "box"]:
+def arch(hole, spring, gap, steps=7):
+    """Points along an opening's arched top, from left to right, `gap` outside it."""
+    x0, x1, _, y1 = hole
+    turn = np.pi * (1 - np.arange(steps + 1) / steps)
+    return np.stack([(x0 + x1) / 2 + ((x1 - x0) / 2 + gap) * np.cos(turn), spring + (y1 - spring + gap) * np.sin(turn)], 1)
+
+
+def stonework(seed, height=4.0, foot=.175, hole=None, spring=0):
+    """A wall of uneven stones between two pillars, on a footing. `hole` is an opening (x0, x1, y0, y1)
+    whose arch starts at `spring`. Overhangs, tapers and stacks like the wooden walls, but is a little
+    thicker, so stone covers wood where the two meet."""
+    rng = np.random.default_rng(seed)
+    stones = Masonry(rng, (-2.2, 2.2), (.34, height + .4), (.24, .36), (.34, .72))
+    footing = Masonry(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
+    thick = dict(taper=.004, stone=stones)
+    square = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    boards = []
+    # The top row is separate stones, for an uneven edge.
+    full = height == 4
+    row = np.searchsorted(stones.rows, height - .12) - 1 if full else 0
+    top = stones.rows[row] if full else height - .1
+    if full:
+        joints = np.clip(stones.joints[row], -2, 2)
+        for a, b in zip(joints, joints[1:]):
+            if b > a:
+                boards.append(Board(square(a, b, top, rng.uniform(4.02, 4.08)), -.1, .1, **thick))
+    if hole:
+        x0, x1, y0, y1 = hole
+        g = .03
+        for outline in [(-2, x0 - g, 0, top), (x1 + g, 2, 0, top), (x0 - g, x1 + g, y1 + g, top)] + [(x0 - g, x1 + g, 0, y0 - g)] * (y0 > 0):
+            boards.append(Board(square(*outline), -.1, .1, **thick))
+        curve = arch(hole, spring, g)
+        for (a, c), (b, d) in zip(curve, curve[1:]):
+            if min(c, d) < y1 + g - .001:
+                boards.append(Board([(a, c), (b, d), (b, y1 + g + .001), (a, y1 + g + .001)], -.1, .1, **thick))
+        # Dressed stones round the opening: jambs, a ring with a keystone, and a sill.
+        for side, x in ((-1, x0), (1, x1)):
+            edges = np.linspace(y0, spring, round((spring - y0) / .33) + 1)
+            for i, (a, b) in enumerate(zip(edges, edges[1:])):
+                far = x + side * (.2 if i % 2 else .32)
+                boards.append(Board(square(min(x, far), max(x, far), a, b), -.135, .135, rng.choice([0, .125]), stone="block"))
+        inner, outer, key = arch(hole, spring, 0), arch(hole, spring, .22), arch(hole, spring, .3)
+        for i in range(len(inner) - 1):
+            middle = i == len(inner) // 2 - 1
+            far, z = (key, .155) if middle else (outer, .135)
+            boards.append(Board([inner[i], inner[i + 1], far[i + 1], far[i]], -z, z, .125 if middle or i % 2 else 0, stone="block"))
+        if y0 > 0:
+            boards.append(Board(square(x0 - .3, x1 + .3, y0 - .16, y0), -.155, .155, .1, stone="block"))
+    else:
+        boards.append(Board(square(-2, 2, 0, top), -.1, .1, **thick))
+
+    # A few stones stand proud of the rest.
+    for side in (-1, 1):
+        for i in rng.permutation(len(stones.rows) - 2)[:8]:
+            j = rng.integers(1, len(stones.joints[i]) - 2)
+            (a, b), (c, d) = stones.joints[i][j:j + 2] + [.015, -.015], stones.rows[i:i + 2] + [.015, -.015]
+            clear = not hole or b < x0 - .34 or a > x1 + .34 or c > y1 + .32 or d < y0 - .18
+            if -1.8 < a and b < 1.8 and d < top and clear:
+                boards.append(Board(square(a, b, c, d), *((.05, .12) if side > 0 else (-.12, -.05)), stone=stones))
+    for a, b in [(-2, 2)] if not hole or y0 > 0 else [(-2, x0 - .1), (x1 + .1, 2)]:
+        boards.append(Board(square(a, b, 0, .34), -.13, .13, -.06, stone=footing))
+    if not full:
+        coping = Masonry(rng, (-2.2, 2.2), (top, height), (.1, .2), (.5, .8)).joints[0]
+        for a, b in zip(np.clip(coping, -2, 2), np.clip(coping[1:], -2, 2)):
+            if b > a:
+                boards.append(Board(square(a, b, top - .03, height - rng.uniform(0, .012)), -.155, .155, rng.choice([.06, .125]), stone="block"))
+    tall = height + (.12 if full else .08)
+    head = foot - .02 * tall / 4.12
+    for x in (-2, 2):
+        boards.append(Board([(x - foot, 0), (x + foot, 0), (x + head, tall), (x - head, tall)],
+            -foot, foot, 0, .02 / 4.12, "pillar", stone="stack"))
+        boards.append(Board([(x - .195, 0), (x + .195, 0), (x + .19, .36), (x - .19, .36)],
+            -.195, .195, -.06, .005 / .36, "base", stone="block"))
+    return [(boards, [], STANDING, HERE)],
+
+
+def stone_wall():
+    return stonework(21)
+
+
+def stone_half_wall():
+    return stonework(22, 2.0, .18)
+
+
+def stone_window():
+    """An empty arched window. Keep it in step with the scene's collision."""
+    return stonework(23, hole=(-.8, .8, 1.2, 2.7), spring=2.1)
+
+
+def stone_door():
+    """An empty arched doorway. Keep it in step with the scene's collision."""
+    return stonework(24, hole=(-.75, .75, 0, 2.7), spring=2.0)
+
+
+def stone_floor():
+    """Stone Floor: uneven flagstones inside a border like the Wood Floor's, slightly larger to cover it."""
+    rng = np.random.default_rng(25)
+    flags = Masonry(rng, (-1.9, 1.9), (-1.9, 1.9), (.45, .72), (.5, 1.05))
+    square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
+    boards = [Board(square(0, 0, 1.88), -.08, .088, stone=flags)]
+    for i in range(len(flags.joints)):  # One raised flag in most rows.
+        j = rng.integers(0, len(flags.joints[i]) - 1)
+        (a, b), (c, d) = flags.joints[i][j:j + 2] + [.015, -.015], flags.rows[i:i + 2] + [.015, -.015]
+        if a > -1.8 and b < 1.8:
+            boards.append(Board([(a, c), (b, c), (b, d), (a, d)], .05, .102, stone=flags))
+    half, end = 21 / DENSITY, 2 - 21 / DENSITY
+    for s in (-2, 2):
+        for outline in ([(-end, s - half), (end, s - half), (end, s + half), (-end, s + half)],
+                [(s - half, -end), (s + half, -end), (s + half, end), (s - half, end)]):
+            boards.append(Board(outline, -.11, 30 / DENSITY - .11, 0, stamp="border", spin=2, stone="stack"))
+        for t in (-2, 2):
+            boards.append(Board(square(s, t, half), -.115, 34 / DENSITY - .115, .06, stamp="cornerstone", spin=4, stone="block"))
+    return [(boards, [], LAID, HERE)], False
+
+
+for name in sys.argv[1:] or ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
+        "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor"]:
     build(name, *globals()[name]())

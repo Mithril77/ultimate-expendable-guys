@@ -14,7 +14,7 @@
 - Walls are thin, one tile in size, and stand along gridlines
 - Floors are thin, one tile square, and lie level with the top or bottom of a wall
 - A ramp fills one tile and climbs a full wall height. A box is one block. A half-wall is half a wall high
-- Weapons and items will come from placed props. Until we build up to them there are none, and the wooden building pieces are all there is: wall, half-wall, window, door, floor, ramp and box. The window and door are empty openings
+- Weapons and items will come from placed props. Until we build up to them there are none, and the building pieces are all there is: wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box. Windows and doors are empty openings, and stone plays the same as wood
 - The solo debug mode is the only game mode for now
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
