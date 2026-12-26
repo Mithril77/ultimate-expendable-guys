@@ -641,14 +641,16 @@ def nightgown(result, p, n, soft, cloth):
     return np.where(bow[:, None], garment_pick(SATIN, np.where(across == 0, 1, 4)), result)
 
 
-def tied_briefs(p, n):
+def tied_briefs(p, n, small=False):
     """Small briefs on strings that tie at the hips: where the cloth, the strings, the knots and the ends of the knots are."""
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     ahead = forward > -.01
     way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
-    before = (z < .928 + .20 * side) & (z > .866 + np.maximum(side - .020, 0) * 1.65) & (side < .080)
-    behind = (z < .968 - .04 * side) & (z > .854 + np.maximum(side - .014, 0) * 1.45) & (side < .090)
-    string = (way > .50) & (way < 2.70) & (np.abs(z - np.interp(way, (.50, 1.45, 2.65), (.940, .986, .963))) < .0054) & (side < .172)
+    top, before, behind = (.922, (.018, 2.15), (.012, 2.20)) if small else (.928, (.020, 1.65), (.014, 1.45))
+    before = (z < top + .20 * side) & (z > .866 + np.maximum(side - before[0], 0) * before[1]) & (side < .080)
+    behind = (z < top + .040 - .04 * side) & (z > .854 + np.maximum(side - behind[0], 0) * behind[1]) & (side < .090)
+    first, last, low, thick = (.42, 2.78, .932, .0044) if small else (.50, 2.70, .940, .0054)
+    string = (way > first) & (way < last) & (np.abs(z - np.interp(way, (first, 1.45, 2.65), (low, .986, top + .035))) < thick) & (side < .172)
     KNOT = """
 ##.##
 #.#.#
@@ -721,16 +723,23 @@ def bikini(result, p, n, soft, cloth):
     ahead, pixel = forward > -.01, 1 / DENSITY
     row, across = np.floor(z * DENSITY + .5).astype(int), np.floor(side * DENSITY + .5).astype(int)
     outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    inner, outer = np.interp(z, (1.205, 1.335), (.014, .052)), np.interp(z, (1.205, 1.250, 1.335), (.116, .102, .062))
-    cup = ahead & (z > 1.206) & (z < 1.336) & (side > inner) & (side < outer) & cloth
-    hem = cup & ((side < inner + pixel) | (side > outer - pixel) | (z < 1.206 + pixel))
+    inner, outer = np.interp(z, (1.212, 1.316), (.026, .055)), np.interp(z, (1.212, 1.250, 1.316), (.101, .090, .063))
+    cup = ahead & (z > 1.212) & (z < 1.318) & (side > inner) & (side < outer) & cloth
+    hem = cup & ((side < inner + pixel) | (side > outer - pixel) | (z < 1.212 + pixel))
     strings = outside & (row == 155) & (side < .130)
-    strings |= ahead & (z > 1.300) & (z < 1.400) & (np.abs(side - np.interp(z, (1.330, 1.390), (.057, .042))) < .0046)
-    strings |= (np.abs(z - np.interp(forward, (-.075, -.035, .008), (1.420, 1.414, 1.388))) < pixel * .6) & (forward < .012) & (forward > -.11) & (side < .055) & (z > 1.36) & ((forward < -.020) | (side > .031))
+    strings |= ahead & (z > 1.296) & (z < 1.392) & (np.abs(side - np.interp(z, (1.316, 1.386), (.058, .047))) < .0042)
+    # Over the shoulders, close by the neck, and round the back of it.
+    at, near = np.stack([side, forward, z], 1), np.full(len(p), 9.0)
+    path = np.array([(.047, .012, 1.378), (.049, -.012, 1.387), (.051, -.038, 1.397), (.045, -.070, 1.403), (.027, -.086, 1.403), (0, -.091, 1.403)])
+    for a, b in zip(path, path[1:]):
+        t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
+    strings |= near < .0062
+    strings &= ~((z > 1.372) & (n[:, 2] < .4) & (side < .052) & (forward > -.050))  # Never on the front of the neck.
     # Tied behind, in a small bow with two ends.
     bow = ~ahead & (((across == 1) & np.isin(row, (156, 154))) | ((across == 2) & np.isin(row, (157, 156, 153, 152))) | ((across == 3) & np.isin(row, (157, 156))))
-    briefs, string, knot, ends = tied_briefs(p, n)
-    edge = briefs & (z < np.where(ahead, .866 + np.maximum(side - .020, 0) * 1.65, .854 + np.maximum(side - .014, 0) * 1.45) + pixel) & (across > 2)
+    briefs, string, knot, ends = tied_briefs(p, n, True)
+    edge = briefs & (z < np.where(ahead, .866 + np.maximum(side - .018, 0) * 2.15, .854 + np.maximum(side - .012, 0) * 2.20) + pixel) & (across > 2)
     weave = 2.4 + .8 * soft[:, 2] - 1.0 * (hem | edge) + .6 * (strings | string) + 1.2 * (knot | ends | bow)
     return np.where((cup | strings | bow | briefs | string | knot | ends)[:, None], garment_pick(CLOTH, weave), result)
 

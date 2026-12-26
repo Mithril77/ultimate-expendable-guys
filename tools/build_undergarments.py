@@ -59,6 +59,58 @@ def one_piece(p, n, soft, _):
     return np.where(worn[:, None], pick(CLOTH, weave), result)
 
 
+# The cloth, then the gold: black, white, blue.
+DESIGNER = [(ONE_PIECE[1], ["7d5a1c", "c9982f", "f0c95f"]), (ONE_PIECE[0], ["8f6618", "b9841f", "d9a93c"]), (["0c1a45", "142c70", "1f459f", "3767c6", "6a92e2"], ["7d5a1c", "c9982f", "f0c95f"])]
+
+
+def designer(p, n, soft, _):
+    """Smooth briefs with a wide waistband: a chain of gold diamonds, and a gold skull in front."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    row, across = np.floor(z * male.DENSITY + .5).astype(int), np.floor(side * male.DENSITY + .5).astype(int)
+    leg = .806 + np.maximum(side - .034, 0) * np.interp(forward, (-.070, .040), (.46, 1.04))
+    band = (row >= 121) & (row <= 127) & (side < .25)
+    worn = (z > leg) & (row <= 127) & (side < .25) | band
+    weave = 2.3 + .9 * soft[:, 2]
+    # A panel in front between two seams, one seam behind, bound legs, and a few folds pulled from the hips.
+    weave -= ahead & on(side - np.interp(z, (.820, .940), (.030, .062)))
+    weave -= ~ahead & on(side)
+    weave -= z < leg + pixel * 1.1
+    for start, slope, near, far in ((.868, .34, .070, .120), (.900, .24, .076, .140)):
+        weave -= .8 * (ahead & on(z - start - (side - near) * slope) & (side > near) & (side < far))
+    weave += .8 * (ahead & on(z - .893 - (side - .070) * .3) & (side > .074) & (side < .130))
+    weave -= 1.2 * (row == 120)  # The shade under the waistband.
+    weave = np.where(band, 1.4 + .5 * soft[:, 2] + .8 * np.isin(row, (121, 127)), weave)
+    result = np.where(worn[:, None], pick(CLOTH, weave), result)
+    # How far round the waist a pixel is, from the middle of the front.
+    face = np.where(np.abs(n[:, 0]) > .75, .215 - forward, np.where(ahead, side, .465 - side))
+    along = np.floor(face * male.DENSITY + .5).astype(int)
+    CHAIN = """
+..#...
+.#.#..
+#.#.##
+.#.#..
+..#...
+"""
+    # The right half.
+    SKULL = """
+###.
+####
+#..#
+#..#
+.###
+###.
+#.#.
+"""
+    chain, skull = CHAIN.split(), SKULL.split()
+    front = ahead & (n[:, 1] > .3) & (across < 4)
+    gold = np.array([chain[126 - d][(a - 6) % 6] == "#" if 122 <= d <= 126 else False for d, a in zip(row, along)]) & band & ~(ahead & (across < 6) & (n[:, 1] > .3))
+    gold |= np.array([skull[127 - d][c] == "#" if f and 121 <= d <= 127 else False for d, c, f in zip(row, across, front)])
+    return np.where(gold[:, None], pick(GOLD, 1.3 + soft[:, 2] + .5 * (row > 124)), result)
+
+
 def thrall(p, n, soft, _):
     """A strip of cloth wound low round the hips, gathered into a drawstring, with the end brought up between the legs."""
     result = male.color(p, n, soft, np.zeros(len(p), bool))
@@ -129,6 +181,8 @@ for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
 
 for number, CLOTH in enumerate(ONE_PIECE):
     save("cosmetics", "one_piece", number, unwrap(*layout["male"], one_piece)[0])
+for number, (CLOTH, GOLD) in enumerate(DESIGNER):
+    save("cosmetics", "designer", number, unwrap(*layout["male"], designer)[0])
 
 import build_character_female as female  # Only now: it reshapes the body.
 
