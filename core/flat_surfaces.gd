@@ -7,6 +7,8 @@ const TOLERANCE := 0.15
 ## Solids this close, give or take, are joined.
 const TOUCH_GAP := 0.05
 const TOUCH_WIDTH := 0.15
+## They also have to meet along at least this much. The low corner of a ramp turned sideways is 0.46.
+const TOUCH_LENGTH := 0.6
 ## Roughly how far apart `samples` are.
 const SAMPLE_GAP := 0.4
 
@@ -21,21 +23,6 @@ static func solid_boxes(root: Node3D) -> Array[AABB]:
 		if place.basis.y.normalized().y > 0.999:
 			var size: Vector3 = shape.shape.size
 			boxes.append(place * AABB(-size / 2.0, size))
-	return boxes
-
-
-## A box round every solid shape in a scene, whatever its form, relative to its root.
-static func bounds(root: Node3D) -> Array[AABB]:
-	var boxes: Array[AABB] = []
-	for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
-		if not shape.get_parent() is StaticBody3D:
-			continue
-		var box := AABB()
-		if shape.shape is BoxShape3D:
-			box = AABB(-shape.shape.size / 2.0, shape.shape.size)
-		elif shape.shape is ConvexPolygonShape3D:
-			box = _box_round(shape.shape.points)
-		boxes.append(_place_in(root, shape) * box)
 	return boxes
 
 
@@ -116,16 +103,29 @@ static func _hull(points: PackedVector3Array) -> Array[Plane]:
 	return planes
 
 
-## True if any two of these boxes touch along an edge or a side. Meeting at a corner is not enough.
-static func touch(some: Array[AABB], others: Array[AABB]) -> bool:
-	for box in some:
-		var near := box.grow(TOUCH_GAP)
+## True if any two of these solids touch along an edge or a side, once moved into place. Meeting at a corner is not enough.
+static func touch(some: Array[Dictionary], some_at: Transform3D, others: Array[Dictionary], others_at: Transform3D) -> bool:
+	for solid in some:
+		var near: AABB = (some_at * solid.box).grow(TOUCH_GAP)
 		for other in others:
-			if near.intersects(other):
-				var shared := near.intersection(other.grow(TOUCH_GAP)).size
-				if int(shared.x > TOUCH_WIDTH) + int(shared.y > TOUCH_WIDTH) + int(shared.z > TOUCH_WIDTH) >= 2:
-					return true
+			if not near.intersects((others_at * other.box).grow(TOUCH_GAP)):
+				continue
+			var sides: Array[Plane] = []
+			for plane: Plane in solid.planes:
+				sides.append(_pushed_out(some_at * plane))
+			for plane: Plane in other.planes:
+				sides.append(_pushed_out(others_at * plane))
+			var corners := Geometry3D.compute_convex_mesh_points(sides)
+			if corners.is_empty():
+				continue
+			var shared := _box_round(corners).size
+			if shared[shared.max_axis_index()] > TOUCH_LENGTH and int(shared.x > TOUCH_WIDTH) + int(shared.y > TOUCH_WIDTH) + int(shared.z > TOUCH_WIDTH) >= 2:
+				return true
 	return false
+
+
+static func _pushed_out(plane: Plane) -> Plane:
+	return Plane(plane.normal, plane.d + TOUCH_GAP)
 
 
 static func _place_in(root: Node3D, node: Node) -> Transform3D:

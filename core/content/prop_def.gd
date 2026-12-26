@@ -35,7 +35,7 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 var id := &""
 var _boxes: Array[AABB] = []
 var _boxes_found := false
-var _bounds: Array[AABB] = []
+var _solids: Array[Dictionary] = []
 var _samples := PackedVector3Array()
 
 
@@ -53,24 +53,27 @@ func solid_boxes() -> Array[AABB]:
 	return _boxes
 
 
-## A box round each solid part once placed, for working out what holds what up.
-func bounds_at(cell: Vector3i, rot: int) -> Array[AABB]:
-	if _bounds.is_empty() and scene:
+## The exact form of each solid part, for working out what holds what up.
+func solids() -> Array[Dictionary]:
+	if _solids.is_empty() and scene:
 		var root: Node3D = scene.instantiate()
-		_bounds = FlatSurfaces.bounds(root)
+		_solids = FlatSurfaces.solids(root)
 		root.free()
+	return _solids
+
+
+## A box round each solid part once placed.
+func bounds_at(cell: Vector3i, rot: int) -> Array[AABB]:
 	var placed: Array[AABB] = []
-	for box in _bounds:
-		placed.append(transform_at(cell, rot) * box)
+	for solid in solids():
+		placed.append(transform_at(cell, rot) * solid.box)
 	return placed
 
 
 ## Points spread through it once placed, for working out how much of it is inside the map.
 func samples_at(cell: Vector3i, rot: int) -> PackedVector3Array:
-	if _samples.is_empty() and scene:
-		var root: Node3D = scene.instantiate()
-		_samples = FlatSurfaces.samples(FlatSurfaces.solids(root))
-		root.free()
+	if _samples.is_empty():
+		_samples = FlatSurfaces.samples(solids())
 	return transform_at(cell, rot) * _samples
 
 
