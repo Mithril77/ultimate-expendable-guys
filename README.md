@@ -19,7 +19,7 @@ Over the internet, the host must forward UDP port 24565 until Steam networking i
 | Mouse | Aim the prop | Aim |
 | Left click | Place | Nothing yet |
 | R | Rotate | |
-| Space | Fly up | Jump; hold near a ledge to climb it |
+| Space | Fly up | Jump; hold near a ledge to climb it; press beside a wall in the air to jump off it |
 | Shift | | Sprint |
 | Ctrl | Fly down | Crouch; slide if running |
 | V | Swap first / third person | Swap first / third person |
