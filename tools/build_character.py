@@ -54,7 +54,7 @@ THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
 SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
-ring("neck", HEAD, (0, .058, 1.562), (.045, .050, 1.562), (.066, .028, 1.565), (.070, 0, 1.555), (.066, -.035, 1.555), (.040, -.060, 1.555), (0, -.066, 1.555))
+ring("neck", HEAD, (0, .056, 1.562), (.041, .048, 1.562), (.060, .027, 1.565), (.065, 0, 1.558), (.061, -.035, 1.558), (.037, -.058, 1.558), (0, -.064, 1.558))
 ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.068, .030, 1.497), (.077, .006, 1.522), (.074, -.043, 1.528), (.042, -.070, 1.518), (0, -.075, 1.511))
 ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474))
 ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
@@ -120,56 +120,66 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# After the head reference: planes only, no hair or eyes. Points go by what they are.
-for name, *position in (
-    # Skull: top ring from front (0) to back (5), then the widest ring behind the temples.
-    ("top0", 0, .074, 1.793), ("top1", .050, .062, 1.789), ("top2", .070, .002, 1.787), ("top3", .060, -.056, 1.784), ("top4", .034, -.085, 1.778), ("top5", 0, -.092, 1.778), ("crown", 0, -.012, 1.800),
-    ("wide0", .084, -.004, 1.702), ("wide1", .077, -.062, 1.705), ("wide2", .043, -.104, 1.705), ("wide3", 0, -.115, 1.705),
-    ("low0", .083, -.006, 1.650), ("low1", .072, -.060, 1.632), ("low2", .040, -.093, 1.626), ("low3", 0, -.102, 1.626),
-    # Brow shelf, the hollow under it, and the lower rim of the socket.
-    ("brow0", 0, .107, 1.711), ("brow1", .022, .106, 1.708), ("brow2", .063, .089, 1.704),
-    ("hollow1", .022, .080, 1.695), ("hollow2", .060, .068, 1.692), ("rim1", .026, .088, 1.660), ("rim2", .065, .075, 1.660),
-    # Nose.
-    ("bridge0", 0, .107, 1.692), ("bridge1", .012, .099, 1.690), ("tip0", 0, .128, 1.650), ("tip1", .014, .123, 1.646), ("wing", .026, .102, 1.637), ("lip0", 0, .110, 1.633),
-    # The hard edge down the side of the face, then mouth, chin and jaw.
-    ("temple", .079, .051, 1.700), ("cheek", .081, .052, 1.644), ("jaw0", .074, .040, 1.586), ("jaw1", .076, -.016, 1.604),
-    ("mouth0", 0, .114, 1.609), ("mouth1", .032, .102, 1.609), ("chin0", 0, .115, 1.580), ("chin1", .036, .106, 1.580), ("chinlow0", 0, .110, 1.548), ("chinlow1", .038, .100, 1.550),
-):
-    add(name, position, HEAD)
+# Traced from the head reference's wireframe: planes only, no hair or eyes. The bridge of the
+# nose is a wedge that starts at the hairline, flush with the forehead.
+ring("peak", HEAD, (0, .040, 1.800), (.027, .024, 1.800), (.027, -.034, 1.799), (0, -.046, 1.798))
+ring("dome", HEAD, (0, .083, 1.783), (.045, .069, 1.782), (.060, .036, 1.782), (.062, -.012, 1.782), (.054, -.053, 1.779), (.030, -.076, 1.777), (0, -.082, 1.777))
+ring("hairline", HEAD, (0, .1025, 1.754), (.056, .085, 1.754), (.0735, .046, 1.754), (.076, -.012, 1.754), (.067, -.063, 1.750), (.037, -.091, 1.748), (0, -.098, 1.748))
+ring("back", HEAD, (.077, -.012, 1.696), (.067, -.063, 1.690), (.037, -.091, 1.688), (0, -.098, 1.688))
+ring("nape", HEAD, (.074, -.014, 1.638), (.063, -.058, 1.620), (.034, -.081, 1.614), (0, -.087, 1.614))
+ring("brow", HEAD, (0, .1055, 1.700), (.0115, .1015, 1.700), (.057, .087, 1.701), (.0745, .049, 1.703))
+ring("hollow", HEAD, (.016, .083, 1.690), (.055, .069, 1.690))
+ring("lid", HEAD, (.020, .087, 1.660), (.050, .077, 1.659), (.066, .063, 1.671))
+ring("nose", HEAD, (0, .121, 1.641), (.0135, .1165, 1.638), (.018, .101, 1.634), (0, .1065, 1.632))
+ring("cheek", HEAD, (.054, .082, 1.640), (.0765, .048, 1.646))
+ring("mouth", HEAD, (0, .1125, 1.610), (.029, .100, 1.606), (.051, .083, 1.602), (.075, .046, 1.608))
+ring("chin", HEAD, (0, .1065, 1.594), (.025, .1005, 1.592), (0, .1095, 1.553), (.0265, .101, 1.553))
+ring("jaw", HEAD, (.049, .084, 1.561), (.074, .046, 1.580), (.073, -.008, 1.602))
 for line in """
-top0 top1 brow2 brow1 brow0
-top1 temple brow2
-top1 top2 wide0 temple
-top2 top3 wide1 wide0
-top3 top4 wide2 wide1
-top4 top5 wide3 wide2
-top0 top1 top2 top3 top4 top5 crown
-wide0 wide1 low1 low0
-wide1 wide2 low2 low1
-wide2 wide3 low3 low2
-brow0 brow1 bridge1 bridge0
-brow1 brow2 hollow2 hollow1
-brow1 hollow1 rim1 bridge1
-hollow1 hollow2 rim2 rim1
-brow2 temple cheek rim2 hollow2
-bridge0 bridge1 tip1 tip0
-bridge1 rim1 wing tip1
-tip0 tip1 wing lip0
-rim1 rim2 cheek wing
-wing cheek jaw0 chin1 mouth1
-lip0 wing mouth1 mouth0
+peak0 peak1 peak2 peak3
+dome0 dome1 peak1 peak0
+dome1 dome2 peak1
+dome2 dome3 peak2 peak1
+dome3 dome4 peak2
+dome4 dome5 dome6 peak3 peak2
+hairline0 brow1 brow0
+hairline0 hairline1 brow1
+hairline1 brow2 brow1
+hairline1 hairline2 brow3 brow2
+hairline2 hairline3 back0 brow3
+hairline3 hairline4 back1 back0
+hairline4 hairline5 back2 back1
+hairline5 hairline6 back3 back2
+back0 back1 nape1 nape0
+back1 back2 nape2 nape1
+back2 back3 nape3 nape2
+brow1 brow2 hollow1 hollow0
+hollow0 hollow1 lid1 lid0
+brow2 brow3 lid2 hollow1
+hollow1 lid2 lid1
+brow0 brow1 nose1 nose0
+brow1 hollow0 lid0 nose2 nose1
+nose0 nose1 nose2 nose3
+lid0 lid1 cheek0 nose2
+lid1 lid2 cheek0
+lid2 brow3 cheek1 cheek0
+nose3 nose2 mouth1 mouth0
+nose2 cheek0 mouth2 mouth1
+cheek0 cheek1 mouth3 mouth2
 mouth0 mouth1 chin1 chin0
-chin0 chin1 chinlow1 chinlow0
-chin1 jaw0 chinlow1
-temple wide0 low0 cheek
-cheek low0 jaw1 jaw0
-low0 low1 jaw1
-chinlow0 chinlow1 neck1 neck0
-chinlow1 jaw0 neck2 neck1
-jaw0 jaw1 neck3 neck2
-jaw1 low1 neck4 neck3
-low1 low2 neck5 neck4
-low2 low3 neck6 neck5
+chin0 chin1 chin3 chin2
+mouth1 mouth2 jaw0 chin3 chin1
+mouth2 mouth3 jaw1 jaw0
+brow3 back0 nape0 cheek1
+cheek1 nape0 jaw2 jaw1 mouth3
+nape0 nape1 jaw2
+chin2 chin3 neck1 neck0
+chin3 jaw0 neck1
+jaw0 jaw1 neck2 neck1
+jaw1 jaw2 neck3 neck2
+jaw2 nape1 neck4 neck3
+nape1 nape2 neck5 neck4
+nape2 nape3 neck6 neck5
 base0 base1 neck1
 base0 neck1 neck0
 base1 base2 neck2 neck1
@@ -266,6 +276,7 @@ glute1 tope fork4 glute2
 """.strip().splitlines():
     face(line, boxers=True)
 for i in range(6):
+    face(f"dome{i} dome{i + 1} hairline{i + 1} hairline{i}")
     face(f"rib{i} waist{i} waist{i + 1} rib{i + 1}")
     face(f"waist{i} navel{i} navel{i + 1} waist{i + 1}")
 for a, b in zip("abcdefg", "bcdefga"):
@@ -303,10 +314,10 @@ digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
 # Ears: a flat block each, leaning out at the back.
-EAR = ((.012, 1.692), (-.016, 1.700), (-.031, 1.686), (-.028, 1.654), (-.010, 1.634), (.008, 1.642))
+EAR = ((.004, 1.684), (-.020, 1.690), (-.033, 1.677), (-.030, 1.647), (-.012, 1.623), (.003, 1.633))
 for i, (y, z) in enumerate(EAR):
-    add(f"earin{i}", (.074, y, z), HEAD)
-    add(f"earout{i}", (.089 - y * .35, y, z), HEAD)
+    add(f"earin{i}", (.070, y, z), HEAD)
+    add(f"earout{i}", (.085 - y * .25, y, z), HEAD)
 for i in range(6):
     k = (i + 1) % 6
     face(f"earin{i} earin{k} earout{k} earout{i}")
