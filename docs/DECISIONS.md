@@ -16,7 +16,7 @@
 
 | Question | What the code does for now |
 |---|---|
-| Name | "Party Shooter" |
+| Final name | "Ultimate Expendable Guys" is the working title |
 | First or third person | Both; V swaps them |
 | How props are handed out | One random prop each |
 | What you see while placing | Overhead camera; props appear as soon as they are placed |
