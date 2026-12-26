@@ -12,7 +12,7 @@ const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
 const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
-var _outfit: Dictionary = Outfit.load_saved()
+@onready var _outfit: Dictionary = Outfit.load_saved() # Once the Registry is filled.
 
 @export var stage: MenuStage
 
