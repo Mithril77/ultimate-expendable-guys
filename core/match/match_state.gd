@@ -132,7 +132,19 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		for axis in 3:
 			if wanted[axis] < map.build_min[axis] * 2 or wanted[axis] >= map.build_max[axis] * 2:
 				return false
-	return true
+	return not def.needs_floor or on_floor(def, cell, rot, map)
+
+
+## True if a flat surface lies under everything this prop covers.
+func on_floor(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
+	var boxes := FlatSurfaces.solid_boxes(map)
+	for placed: Dictionary in props:
+		var placed_def: PropDef = Registry.props[placed.id]
+		for box in placed_def.solid_boxes():
+			boxes.append(placed_def.transform_at(placed.cell, placed.rot) * box)
+	var covered := def.small_cells(cell, rot)
+	return covered.all(func(used: Vector3i) -> bool:
+		return used + Vector3i.DOWN in covered or FlatSurfaces.carries(boxes, used))
 
 
 ## Places the prop this player picked. Returns false if it isn't allowed.

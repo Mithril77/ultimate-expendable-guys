@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/rubble/rubble.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/rubble/rubble.png" id="texture"]
+
+[sub_resource type="ConvexPolygonShape3D" id="shape"]
+points = PackedVector3Array(0.184, 0.54, 0.078, -0.078, 0.54, 0.184, -0.184, 0.54, -0.078, 0.078, 0.54, -0.184, 0.48, 0, 0, 0.339, 0, 0.339, 0, 0, 0.48, -0.339, 0, 0.339, -0.48, 0, 0, -0.339, 0, -0.339, -0, 0, -0.48, 0.339, 0, -0.339, 0.4, 0.28, 0, 0.283, 0.28, 0.283, 0, 0.28, 0.4, -0.283, 0.28, 0.283, -0.4, 0.28, 0, -0.283, 0.28, -0.283, -0, 0.28, -0.4, 0.283, 0.28, -0.283)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="RubbleProp" type="Node3D"]
+
+[node name="Rubble" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Rubble"]
+shape = SubResource("shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Rubble"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
