@@ -13,8 +13,7 @@ extends CanvasLayer
 @onready var _modes: Control = $Modes
 @onready var _wardrobe: Control = $Wardrobe
 @onready var _loot: Control = $LootScreen
-@onready var _board: Control = $Board
-@onready var _board_text: Label = $Board/Panel/Text
+@onready var _scroll: ScoreScroll = $ScoreScroll
 @onready var _start: Button = $Start
 @onready var _leave: Button = $Leave
 @onready var _top: Label = $Top
@@ -166,11 +165,11 @@ func _process(_delta: float) -> void:
 	_wardrobe.visible = not online and _dressing
 	_loot.visible = not online and _looting
 	_modes.visible = not online and _choosing_mode
-	_board.visible = online and scoring
+	_scroll.follow(state, online)
 	_leave.visible = online and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
 	_start.visible = _leave.visible and multiplayer.is_server()
 	_start.disabled = not state.can_start()
-	_top.visible = online
+	_top.visible = online and not scoring
 	_scores.visible = online and not scoring
 	_health.visible = fighting
 	_slots.visible = fighting
@@ -188,20 +187,6 @@ func _process(_delta: float) -> void:
 	for player: Dictionary in state.players.values():
 		lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
-	if scoring:
-		_board_text.text = _scoreboard(state)
-
-
-func _scoreboard(state: MatchState) -> String:
-	var ranked := state.players.values()
-	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
-	var lines := PackedStringArray(["Final score" if state.phase == MatchState.Phase.MATCH_OVER
-		else "Round %d of %d" % [state.round_number, state.rules.rounds], ""])
-	if state.phase == MatchState.Phase.SCORE and state.objective is ReachFinishObjective and state.objective.is_too_easy(state):
-		lines.append("Too easy! Everyone made it, so no points for finishing.\n")
-	for player: Dictionary in ranked:
-		lines.append("%s   %d" % [player.name, player.score])
-	return "\n".join(lines)
 
 
 func _headline(state: MatchState, me: Dictionary) -> String:
@@ -225,6 +210,4 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
-		MatchState.Phase.SCORE:
-			return "Round %d over" % state.round_number
-	return "Match over"
+	return ""

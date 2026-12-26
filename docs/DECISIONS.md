@@ -31,6 +31,7 @@
 - Bodies keep the momentum they had, plus the knock that felled them, and tumble as far as that carries them
 - Hats are items. A dead player's hat flings off, further the harder the hit, for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
+- Scores show on a scroll that unrolls after each round: a bar per player, made of drawn blocks, one per point, coloured by what earned it, counting up to the score that wins the match
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), beard (or none), hair colour, which the eyebrows match, beard colour, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather. The kettle helm comes in two, steel and rusty
 - Players collect cosmetics. They start with bald, the buzz cut, no beard, and every hair and eye colour, and have to unlock the rest from loot chests, one colour at a time. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, common and uncommon so far
 - Narrow floors, in wood and stone, are 2 by 4 m, and the ice floor is 2 by 2 m. They can also lie halfway up a wall. Ice is slippery
@@ -62,7 +63,8 @@
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
-| Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
+| Winning the match | First to 25 points, checked after each round; most points wins if several get there. After 10 rounds it ends anyway |
+| Rounds and timers | 8 s for scores, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
 | Movement numbers | Run 7 m/s, sprint 10.5 (forwards only), building up over about half a second. A slide adds 1.5, up to 12. Jumps work up to 0.15 s after leaving an edge, or pressed 0.15 s before landing. Mantles reach ledges 1.5 m ahead and 2.55 m above the feet, and take 0.26 to 0.42 s. A wall slide falls at 3 m/s. A wall jump goes 1.8 m up and 7 m/s away; a ledge in reach is climbed instead. Hats don't count as heavy |
