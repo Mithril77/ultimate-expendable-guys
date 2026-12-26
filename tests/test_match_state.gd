@@ -93,7 +93,6 @@ func test_round_runs_until_everyone_finishes_or_dies() -> void:
 	check(state.finish(1), "reaches the finish")
 	check(not state.damage(1, 1000), "safe after finishing")
 	state.damage(2, 1000)
-	check(not state.finish(2), "the dead can't finish")
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.FIGHT)
 	state.finish(3)
@@ -338,3 +337,17 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	check_equal([state.items.size(), state.players[1].hat], [3, &""])
 	state._begin_pick(Registry.props)
 	check_equal([state.items.size(), state.players[1].hat], [0, Outfit.DEFAULT.hat])
+
+
+func test_the_dead_finish_for_fewer_points() -> void:
+	var state := _to_fight(2)
+	state.objective = ReachFinishObjective.new()
+	state.damage(2, state.rules.max_health)
+	check(state.finish(2), "a body at the finish")
+	check(not state.finish(2), "only once")
+	check(state.finish(1), "a living player after it")
+	state.objective.award_points(state)
+	check_equal(state.players[2].score, state.rules.post_mortem_points)
+	check_equal(state.players[1].score, state.rules.finish_points + state.rules.first_points)
+	state.add_player(3, "Late")
+	check(not state.finish(3), "someone who only just joined")

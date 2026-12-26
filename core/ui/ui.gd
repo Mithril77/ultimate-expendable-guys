@@ -176,7 +176,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			return "Round %d: place your %s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [state.round_number, Registry.props[me.prop].display_name, clock]
 		MatchState.Phase.FIGHT:
 			if me.finished:
-				return "You made it!  %d" % clock
+				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
 		MatchState.Phase.SCORE:
 			return "Round %d over" % state.round_number

@@ -179,14 +179,16 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 
 
 ## Marks a player as having reached the finish. They are safe for the rest of the round.
+## The dead can finish too, if someone gets their body there.
 func finish(player_id: int) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id):
 		return false
 	var player: Dictionary = players[player_id]
-	if not player.alive or player.finished:
+	# Without a prop they joined too late to be in this round.
+	if player.finished or not player.alive and player.prop == &"":
 		return false
 	player.finished = true
-	if first_finisher == 0:
+	if first_finisher == 0 and player.alive:
 		first_finisher = player_id
 	return true
 
