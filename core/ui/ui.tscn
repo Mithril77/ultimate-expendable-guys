@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://core/ui/ui.gd" id="ui"]
 [ext_resource type="PackedScene" path="res://core/ui/wardrobe.tscn" id="wardrobe"]
+[ext_resource type="PackedScene" path="res://core/ui/loot_screen.tscn" id="loot"]
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
 [ext_resource type="Script" path="res://core/ui/prop_health.gd" id="prop_health"]
@@ -210,6 +211,18 @@ texture_filter = 1
 theme = ExtResource("theme")
 text = "Start match"
 
+[node name="Leave" type="Button" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = -84.0
+offset_right = 236.0
+offset_bottom = -36.0
+texture_filter = 1
+theme = ExtResource("theme")
+text = "Main menu"
+
 [node name="Menu" type="Control" parent="."]
 texture_filter = 1
 anchors_preset = 15
@@ -243,6 +256,10 @@ max_length = 20
 [node name="Character" type="Button" parent="Menu/Box"]
 custom_minimum_size = Vector2(0, 48)
 text = "Character"
+
+[node name="LootChests" type="Button" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 48)
+text = "Loot Chests"
 
 [node name="Host" type="Button" parent="Menu/Box"]
 custom_minimum_size = Vector2(0, 48)
@@ -317,6 +334,12 @@ custom_minimum_size = Vector2(0, 48)
 text = "Back"
 
 [node name="Wardrobe" parent="." node_paths=PackedStringArray("stage") instance=ExtResource("wardrobe")]
+visible = false
+texture_filter = 1
+theme = ExtResource("theme")
+stage = NodePath("../Stage")
+
+[node name="LootScreen" parent="." node_paths=PackedStringArray("stage") instance=ExtResource("loot")]
 visible = false
 texture_filter = 1
 theme = ExtResource("theme")

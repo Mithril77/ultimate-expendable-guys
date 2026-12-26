@@ -296,6 +296,30 @@ func test_items_return_each_round() -> void:
 	check_equal(state.players[1].slots, [&"", &""])
 
 
+func test_a_chest_carried_to_the_finish_is_kept() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"loot_chest"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a chest")
+	map.free()
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.swap_to(1, 1, Vector3.ZERO)
+	check_equal([state.items.size(), state.players[1].slots], [1, [&"", &""]]) # It doesn't fit on the back.
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state._begin_pick(Registry.props) # Nobody finished with it.
+	check_equal(state.items.size(), 1)
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.swap_to(1, 1, Vector3.ZERO)
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	state.finish(2)
+	check_equal(state.players[2].looted, &"loot_chest")
+	state._begin_pick(Registry.props)
+	check_equal([state.items.size(), state.players[2].looted], [0, &""])
+
+
 func test_swing_only_reaches_the_arc_in_front() -> void:
 	var bat: AttackDef = Registry.items[&"bat"].light
 	check(bat.reaches(Transform3D.IDENTITY, Vector3(1, 0, -1.5)), "in front, to the side")

@@ -136,9 +136,15 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	_carried.clear()
 	_arm.item = held
 	if held:
-		_carried.append(_attach(_skeleton, held, &"hand_r", ItemPose.GRIP))
+		_carried.append(_hold(_skeleton, held))
 	if stowed:
 		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK))
+
+
+func _hold(skeleton: Skeleton3D, item: ItemDef) -> Node3D:
+	if item.is_loot:
+		return _attach(skeleton, item, &"chest", ItemPose.IN_ARMS)
+	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP)
 
 
 func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D) -> Node3D:
@@ -190,7 +196,7 @@ func drop_ragdoll(push: Vector3, carrying := false) -> Ragdoll:
 	if carrying:
 		var body: Skeleton3D = head.get_parent()
 		if _held:
-			ragdoll.loose.append(_attach(body, _held, &"hand_r", ItemPose.GRIP))
+			ragdoll.loose.append(_hold(body, _held))
 		if _stowed:
 			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.ON_BACK))
 	return ragdoll
