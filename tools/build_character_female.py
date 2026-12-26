@@ -435,6 +435,18 @@ def one_piece(result, p, n, soft, cloth):
     weave -= (z < leg + pixel * 1.1) | (z > neck - pixel * 1.1) | (side > out - pixel) & (z > 1.290)
     return np.where((worn | straps)[:, None], garment_pick(SUIT, np.where(worn, weave, 2)), result)
 
+# Lace: small flowers on a net. # is thick thread, + is thin.
+FLOWERS = np.array([[".+#".index(c) for c in line] for line in """
+..##...+..
+.#++#.+.+.
+.#++#+...+
+..##+.....
+.+.+..##.+
++...+#++#.
+.+.+.#++#.
+..+...##.+
+""".split()])
+
 
 def lace(result, p, n, soft, cloth):
     """See-through lace edged with ribbon: a bra hung from a choker, a garter belt, and bands round the thighs.
@@ -492,18 +504,7 @@ def lace(result, p, n, soft, cloth):
     trim |= legs & (np.abs(side - .082) < .0050) & (z > .760) & (z < bottom + pixel)
     trim |= legs & np.isin(row, (93, 94, 97, 98))
 
-    # Small flowers on a net: # is thick thread, + is thin.
-    THREADS = """
-..##...+..
-.#++#.+.+.
-.#++#+...+
-..##+.....
-.+.+..##.+
-+...+#++#.
-.+.+.#++#.
-..+...##.+
-"""
-    thread = np.array([[".+#".index(c) for c in r] for r in THREADS.split()])[row % 8, column % 10]
+    thread = FLOWERS[row % 8, column % 10]
     lined = cup | briefs
     worn = lined | band | belt
     edge = (belt & (z > top - pixel)) | (band & ahead & (z < 1.172 - scallop + pixel))
@@ -578,7 +579,70 @@ def tactical(result, p, n, soft, cloth):
     return under(steel | buckle, STEEL, 1.4 + soft[:, 2] + .8 * (row % 2))
 
 
+def nightgown(result, p, n, soft, cloth):
+    """Satin cups on ruffled straps, a lace band, and a sheer pleated skirt with briefs under it.
+
+    The skirt stops where the legs part. Any longer and it would look like shorts.
+    """
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    ahead, pixel = forward > -.01, 1 / DENSITY
+    way = np.arctan2(side, forward + .01)  # From straight ahead round to straight behind.
+    round_ = np.where(np.abs(soft[:, 0]) > .75, forward, side)
+    column, row = np.floor(round_ * DENSITY + .5).astype(int), np.floor(z * DENSITY + .5).astype(int)
+    outside = (side < .09) | (z < 1.0) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
+    body = outside & (side < np.interp(z, (.80, .95, 1.02, 1.16, 1.25), (.190, .172, .155, .126, .116)))
+    wave = pixel * np.array([0, 1, 1, 0])[column % 4]
+    shade = .8 * soft[:, 2]
+
+    # The briefs, then the skirt over them: pleats that fall from the band, closer together where the cloth lies double.
+    level = np.interp(way, (.55, 1.45, 2.65), (.938, .966, .958))
+    briefs = (np.abs(z - level) < .0080) & (side < .172)
+    briefs |= ahead & (z < .934 + .12 * side) & (z > .866 + np.maximum(side - .020, 0) * 1.35) & (side < .085)
+    briefs |= ~ahead & (z < .962) & (z > .854 + np.maximum(side - .016, 0) * 1.20) & (side < .100)
+    result = np.where(briefs[:, None], garment_pick(SATIN, 2.4 + shade), result)
+    hem = .874 + wave
+    skirt = body & (z > hem) & (z < 1.180)
+    wide = np.interp(z, (.870, .966, 1.024, 1.083, 1.160), (.156, .138, .113, .086, .093))
+    middle, deep = np.interp(z, (.870, 1.0, 1.083, 1.160), (0, .005, .022, .016)), np.interp(z, (.870, 1.0, 1.083, 1.160), (.105, .088, .071, .086))
+    fold = np.mod(np.arctan2(side / wide, (forward - middle) / deep) * 2.55 + .15, 1)
+    cover = np.where(fold < .30, .66, np.where(fold < .68, .46, .32)) + .08 * (z < .92)
+    sheer = garment_pick(SATIN, np.where(fold < .30, 3.4, 2.6) + shade)
+    result = np.where(skirt[:, None], np.round(result * (1 - cover[:, None]) + sheer * cover[:, None]).astype(int), result)
+    result = np.where((skirt & (z < hem + pixel * 1.9))[:, None], garment_pick(SATIN, 3.6 + shade), result)
+
+    # The band: lace between two ribbons, seamed under each cup, with a frill where the skirt starts.
+    band = body & (z > 1.176) & (z < np.where(ahead, np.interp(side, (0, .030, .085, .116), (1.262, 1.224, 1.250, 1.290)), 1.222)) & ~cloth
+    laced = np.array([.55, .74, .94])[FLOWERS[row % 8, column % 10]]
+    result = np.where(band[:, None], np.round(result * (1 - laced[:, None]) + garment_pick(SATIN, 2.8 + shade) * laced[:, None]).astype(int), result)
+    seam = band & ((row == 151) | ahead & (np.abs(side - .046) < pixel * .55) | ~ahead & (z > 1.222 - pixel * 1.2))
+    result = np.where(seam[:, None], garment_pick(SATIN, 3.4 + shade), result)
+    frill = body & np.isin(row, (148, 149, 150)) & ~((row == 148) & (column % 3 == 1))
+    result = np.where(frill[:, None], garment_pick(SATIN, 3.3 + shade - 1.4 * (column % 3 == 1)), result)
+
+    # The cups: plain satin, edged with a ruffle that slants out to the straps.
+    cups_top = np.interp(side, (0, .012, .050, .090, .116), (1.258, 1.262, 1.300, 1.322, 1.322))
+    cup = cloth & (z < cups_top + wave)
+    weave = 2.5 + shade - 1.0 * (z < cups_top - pixel * 2.4) * (z > cups_top - pixel * 3.6)
+    weave = np.where(z > cups_top - pixel * 2.4, 3.6 + shade - .9 * (column % 4 == 0), weave)
+    result = np.where(cup[:, None], garment_pick(SATIN, weave), result)
+    # The straps, with a ruffle standing out along the outside.
+    inner = np.where(ahead, np.interp(z, (1.310, 1.390), (.086, .074)), .074)
+    strap = (z > np.where(ahead, 1.300, 1.215)) & (z < 1.43) & (side > inner - .0055) & ~cup
+    ruffle = strap & (side < inner + .0265 - pixel * (row % 3 == 0)) & (z > np.where(ahead, 1.312, 1.290)) & (n[:, 2] > -.5)
+    along = np.where(np.abs(soft[:, 2]) > .75, np.floor(forward * DENSITY + .5).astype(int), row)
+    result = np.where(ruffle[:, None], garment_pick(SATIN, 3.2 + shade - 1.3 * (along % 3 == 0)), result)
+    result = np.where((strap & (side < inner + .0055))[:, None], garment_pick(SATIN, 2.0 + shade), result)
+
+    # A keyhole between the cups, tied over with a bow.
+    across = np.floor(side * DENSITY + .5).astype(int)
+    keyhole = ahead & ~cloth & (across <= 1) & np.isin(row, (156, 157, 158))
+    result = np.where(keyhole[:, None], garment_pick(["b9805f"], np.zeros(len(p))), result)
+    bow = ahead & ((across == 0) & (row == 160) | (across == 1) & np.isin(row, (160, 161)) | (across == 2) & np.isin(row, (159, 160, 161)))
+    return np.where(bow[:, None], garment_pick(SATIN, np.where(across == 0, 1, 4)), result)
+
+
 GARMENT = underwear
+SATIN = ["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"]
 FABRIC = ["08080c", "101017", "191922", "262633", "3d3d50"]
 LEATHER = ["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"]
 STEEL = ["7b8089", "b4bac3", "e6e9ee"]
