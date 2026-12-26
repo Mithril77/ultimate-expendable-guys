@@ -12,6 +12,8 @@ extends Resource
 @export var is_floor := false
 ## Fills a whole tile and ignores `size`.
 @export var fills_tile := false
+## Is a 1 m cube on a 1 m grid. Its cell counts in those smaller steps, and it ignores `size`.
+@export var is_small := false
 ## Relative chance of being dealt.
 @export var weight := 1.0
 
@@ -23,8 +25,26 @@ func snaps_to_tile() -> bool:
 	return is_wall or is_floor or fills_tile
 
 
-## Every cell this covers. Walls and floors only take up one side of theirs.
-func cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
+## The cell to place this in when aiming at a point.
+func cell_at(point: Vector3) -> Vector3i:
+	return Vector3i((point / Grid.SMALL).floor()) if is_small else Grid.world_to_cell(point)
+
+
+## Where the scene goes when placed in a cell.
+func transform_at(cell: Vector3i, rot: int) -> Transform3D:
+	if is_small:
+		return Transform3D(Grid.rotation_basis(rot), (Vector3(cell) + Vector3(0.5, 0, 0.5)) * Grid.SMALL)
+	return Grid.prop_transform(cell, rot, snaps_to_tile())
+
+
+## Every small cell this covers. Walls and floors only take up one side of theirs.
+func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
+	if is_small:
+		return [cell]
+	var covered := Grid.occupied_cells(size, cell, rot)
 	if fills_tile:
-		return Grid.occupied_cells(Vector3i.ONE * 2, Grid.cell_to_tile(cell) * 2, 0)
-	return Grid.occupied_cells(size, cell, rot)
+		covered = Grid.occupied_cells(Vector3i.ONE * 2, Grid.cell_to_tile(cell) * 2, 0)
+	var result: Array[Vector3i] = []
+	for used in covered:
+		result.append_array(Grid.small_cells(used))
+	return result

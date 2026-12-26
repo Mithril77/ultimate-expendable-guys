@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://content/props/box/box.png" id="texture"]
 
 [sub_resource type="BoxShape3D" id="shape"]
-size = Vector3(2, 2, 2)
+size = Vector3(1, 1, 1)
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")
@@ -18,7 +18,7 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape3D" parent="Box"]
-position = Vector3(0, 1, 0)
+position = Vector3(0, 0.5, 0)
 shape = SubResource("shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Box"]

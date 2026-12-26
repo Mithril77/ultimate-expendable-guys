@@ -148,17 +148,20 @@ func test_floors_only_take_the_bottom_of_their_tile() -> void:
 	map.free()
 
 
-func test_ramps_fill_their_tile() -> void:
-	var state := _match_with(4)
+func test_ramps_fill_their_tile_and_boxes_a_metre() -> void:
+	var state := _match_with(5)
 	_start_placing(state)
 	state.players[1].prop = &"ramp"
 	state.players[2].prop = &"box"
 	state.players[3].prop = &"wall"
 	state.players[4].prop = &"floor"
+	state.players[5].prop = &"box"
 	var map := _map()
 	check(state.place_prop(1, Vector3i(3, 0, 3), 1, map), "free tile")
-	check(not state.place_prop(2, Vector3i(2, 1, 2), 0, map), "a box in the ramp's tile")
-	check(state.place_prop(2, Vector3i(1, 0, 2), 0, map), "a box beside the ramp")
+	check(not state.place_prop(2, Vector3i(5, 1, 5), 0, map), "a box in the ramp's tile")
+	check(state.place_prop(2, Vector3i(3, 0, 5), 0, map), "a box beside the ramp")
+	check(not state.place_prop(5, Vector3i(3, 0, 5), 0, map), "a box in a box")
+	check(state.place_prop(5, Vector3i(3, 1, 5), 0, map), "a box on a box")
 	check(state.place_prop(3, Vector3i(2, 0, 2), 0, map), "a wall beside the ramp")
 	check(state.place_prop(4, Vector3i(2, 0, 2), 0, map), "a floor under the ramp")
 	map.free()

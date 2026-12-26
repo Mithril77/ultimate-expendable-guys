@@ -6,6 +6,8 @@ class_name Grid
 const TILE := 4.0
 ## Half a tile: the size of a block and what props snap to. A comfortable jump.
 const CELL := 2.0
+## Half a cell: what small props snap to. Occupied space is tracked at this size.
+const SMALL := 1.0
 
 
 static func world_to_cell(point: Vector3) -> Vector3i:
@@ -32,6 +34,11 @@ static func occupied_cells(size: Vector3i, cell: Vector3i, rot: int) -> Array[Ve
 					offset = Vector3i(offset.z, offset.y, -offset.x)
 				cells.append(cell + offset)
 	return cells
+
+
+## The eight small cells that make up a cell.
+static func small_cells(cell: Vector3i) -> Array[Vector3i]:
+	return occupied_cells(Vector3i.ONE * 2, cell * 2, 0)
 
 
 ## The tile a cell is in.
