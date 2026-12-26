@@ -127,11 +127,12 @@ def head_point(name, *position):
         base.add(name, position, base.HEAD)
 
 
+ear_top = base.HEAD_BASE.z + (max(verts[i].z for name, i in points.items() if name.startswith("ear")) - base.HEAD_BASE.z) * HEAD - DOWN
 for name, i in points.items():
     if base.weights[i] == base.HEAD and not name.startswith("neck"):
         verts[i] = base.HEAD_BASE + (verts[i] - base.HEAD_BASE) * HEAD - Vector((0, HEAD_BACK, DOWN))
         if name.startswith("ear"):
-            verts[i].x += .007  # Clear of the rounder skull.
+            verts[i].x += .006 - .20 * (ear_top - verts[i].z)  # Close to the skull, and leaning in towards the jaw below.
 
 # A rounder skull than his: a full forehead, and more behind the ears.
 for row in (
@@ -147,7 +148,7 @@ for row in (
     ("brow0", 0, .1008, 1.6920), ("brow1", .0150, .0993, 1.6930), ("brow_arch", .0400, .0948, 1.6985), ("brow2", .0600, .0858, 1.6915),
     ("ridge0", .0150, .0943, 1.6875), ("ridge_arch", .0400, .0898, 1.6930), ("ridge1", .0600, .0811, 1.6875),
     ("bridge0", 0, .0960, 1.6730), ("bridge1", .0105, .0949, 1.6727), ("nose0", 0, .1040, 1.6300), ("nose1", .0055, .1027, 1.6295), ("nose2", .0100, .0925, 1.6235), ("nose3", 0, .0945, 1.6230),
-    ("cheek0", .0675, .0730, 1.6440), ("cheek1", .0490, .0785, 1.6000), ("chin0", 0, .0910, 1.5640), ("chin1", .0130, .0870, 1.5650),
+    ("cheek0", .0675, .0660, 1.6440), ("cheek1", .0490, .0705, 1.6000), ("chin0", 0, .0910, 1.5640), ("chin1", .0130, .0870, 1.5650),
     ("jaw0", .0575, .0020, 1.6000), ("jaw1", .0324, .0443, 1.5796),  # Level with the flat plane from the mouth to the corner of the jaw to the chin.
 ):
     head_point(*row)
