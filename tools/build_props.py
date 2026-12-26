@@ -483,24 +483,25 @@ def ramp():
 
 
 def box():
-    """Wood Box: a 2 m crate. Six framed panels, built without the faces hidden inside."""
+    """Wood Box: a 1 m crate. Six framed panels, built without the faces hidden inside."""
     rng = np.random.default_rng(9)
     parts = []
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for turn in (STANDING, quarter, quarter @ quarter, quarter.T, LAID, LAID.T):
-        seams = lanes(rng, -.9, .9, 5, .2)
-        boards = [Board([(a, -.9), (b, -.9), (b, .9), (a, .9)], .8, rng.uniform(.915, .93), rng.uniform(-.11, .1),
+        seams = lanes(rng, -.44, .44, 4, .2)
+        boards = [Board([(a, -.44), (b, -.44), (b, .44), (a, .44)], .4, rng.uniform(.448, .456), rng.uniform(-.11, .1),
             keep=(0, 3, 5)) for a, b in zip(seams, seams[1:])]
         way = rng.choice([-1, 1])
-        boards.append(Board(level(-.86, .86, -.7 * way, .7 * way, .13), .9, .965, .03, keep=(0, 2, 4)))
+        boards.append(Board(level(-.42, .42, -.34 * way, .34 * way, .075), .44, .478, .03, keep=(0, 2, 4)))
         for s, inner in ((-1, 4), (1, 2)):
-            boards.append(Board(level(-.8, .8, s * .9, s * .9, .1), .9, .99, .08, keep=(0, inner)))
+            boards.append(Board(level(-.38, .38, s * .44, s * .44, .06), .44, .493, .08, keep=(0, inner)))
         for s, inner in ((-1, 3), (1, 5)):
-            boards.append(Board([(s * .9 - .1, -1), (s * .9 + .1, -1), (s * .9 + .1, 1), (s * .9 - .1, 1)], .9, 1, .05, keep=(0, inner)))
+            boards.append(Board([(s * .44 - .06, -.5), (s * .44 + .06, -.5), (s * .44 + .06, .5), (s * .44 - .06, .5)],
+                .44, .5, .05, keep=(0, inner)))
         out = np.array([0, 0, 1])
-        nails = [(np.array([x, y, 1]), out) for x in (-.9, .9) for y in (-.93, -.86, .86, .93)]
-        nails += [(np.array([(a + b) / 2, y, .99]), out) for a, b in zip(seams, seams[1:]) for y in (-.9, .9)]
-        parts.append((boards, nails, turn, np.array([0, 1, 0])))
+        nails = [(np.array([x, y, .5]), out) for x in (-.44, .44) for y in (-.44, .44)]
+        nails += [(np.array([(a + b) / 2, y, .493]), out) for a, b in zip(seams[1:-1], seams[2:]) for y in (-.44, .44)]
+        parts.append((boards, nails, turn, np.array([0, .5, 0])))
     return parts,
 
 

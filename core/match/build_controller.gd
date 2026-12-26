@@ -24,10 +24,10 @@ func _process(_delta: float) -> void:
 	_set_ghost(data.prop if placing else &"")
 	if not placing:
 		return
-	_cell = Grid.world_to_cell(player.camera_rig.reach_point(REACH))
 	var def: PropDef = Registry.props[data.prop]
+	_cell = def.cell_at(player.camera_rig.reach_point(REACH))
 	var rot := _placed_rot()
-	_ghost.transform = Grid.prop_transform(_cell, rot, def.snaps_to_tile())
+	_ghost.transform = def.transform_at(_cell, rot)
 	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
 
 
