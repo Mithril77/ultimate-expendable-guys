@@ -13,7 +13,9 @@ func test_props_fit_their_footprint() -> void:
 	for def: PropDef in Registry.props.values():
 		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
 		var root := def.scene.instantiate()
-		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.11 if def.is_wall else 0.05)
+		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.05)
+		if def.is_wall:
+			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3.ONE * Grid.TILE).grow(0.11)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			var box := mesh.get_aabb()
 			var node: Node = mesh

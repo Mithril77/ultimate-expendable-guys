@@ -9,10 +9,10 @@ enum Form { NONE, GHOST, ALIVE }
 enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 
 # Movement is ported from StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
-# Metres and seconds. Jump height is lower, so a 2 m block has to be mantled.
+# Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
 const SPEED := 7.0
 const GHOST_SPEED := 10.0
-const JUMP_SPEED := 11.2 ## 1.8 m high
+const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
 const GROUND_ACCEL := 45.0
 const GROUND_DECEL := 51.0
@@ -32,7 +32,7 @@ const SLIDE_SLOPE_PULL := 31.0
 const SLIDE_STEER := 2.5
 const SLIDE_COOLDOWN := 0.6
 
-const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet. Low, so a jump at a 2 m block grabs at once.
+const MANTLE_MIN_HEIGHT := 0.3 ## Ledge height above the feet.
 const MANTLE_MAX_HEIGHT := 2.2
 const MANTLE_REACH := 0.95
 const MANTLE_INSET := 0.4
@@ -269,7 +269,7 @@ func _try_ledge(above: Vector3, tick: int) -> bool:
 	# On a slope the round bottom of the body rests a little above the point it stands on.
 	var target: Vector3 = ledge.position + Vector3.UP * (0.02 + 0.4 * (1.0 / ledge.normal.y - 1.0))
 	var up := Vector3.UP * (target.y - feet.y)
-	# Don't grab a ledge this jump will clear by itself, such as a half block.
+	# Don't grab a ledge this jump will clear by itself, such as a block.
 	if velocity.y > 0.0 and velocity.y * (velocity.y / GRAVITY - NetworkTime.ticktime) / 2.0 > up.y + 0.1:
 		return false
 	if not _is_clear(feet, up) or not _is_clear(feet + up, target - feet - up):
@@ -293,7 +293,11 @@ func _step_mantle(tick: int) -> void:
 	velocity = Vector3.ZERO
 	if progress >= 1.0:
 		stance = Stance.STAND
-		velocity = corner.direction_to(mantle_to) * MANTLE_EXIT_SPEED
+		var forward := corner.direction_to(mantle_to)
+		# Stop on top of a thin wall instead of being pushed off the far side.
+		var ahead := mantle_to + forward * 0.4
+		if not _ray(ahead, ahead + Vector3.DOWN * 0.5).is_empty():
+			velocity = forward * MANTLE_EXIT_SPEED
 
 
 func _to_ticks(seconds: float) -> int:
