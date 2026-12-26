@@ -134,6 +134,27 @@ WAR_PAINT = (205, """
 ....eee...
 ..........
 """)
+VALKYRIE_PAINT = (208, """
+..............b....
+..............a....
+..............a....
+.............ba....
+..............b....
+..............a....
+aabbbb.......bbbbaa
+aaaaaaab...baaaaaaa
+a......ab.ba......a
+a......aaaaa......a
+aa.....aaaaa.....aa
+aa.....aaaaa.....aa
+aaa...aaaaaaa...aaa
+aaaaaaab...baaaaaaa
+a.aa.ab.....aa.a.aa
+b.a..a......a..a.ab
+..a..b......a..a.b.
+..b.........a..b...
+............b......
+""", ((202, .045, .080), (201, .028, .080), (200, .018, .080), (199, .022, .080), (198, .038, .080), (197, .054, .080)))
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
@@ -144,6 +165,7 @@ PALETTES = {
                for shadow, cover in (("bf896c", 0), ("4fb8a4", .85), ("cf3a3c", .75), ("9a5cb8", .8))],
     "runny_mascara": [{"l": ("120d10", 1), "s": ("1c161c", .45), "a": ("1c161c", .85), "b": ("1c161c", .58), "c": ("1c161c", .3)}],
     "war_paint": [{"band": (color, .94), "e": ("", 0)} for color in ("ab1f2a", "1f4c98")],
+    "valkyrie_paint": [{"a": (color, .92), "w": (color, .92), "b": (color, .5)} for color in ("17151a", "9c1f26", "dedad2")],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
 # The map, the name, whether it is uncommon, the letter that stands for each colour, and other lines for def.tres.
@@ -155,6 +177,7 @@ FACES = {
     "e_girl": (E_GIRL, "E-Girl", 1, "s", ["drawn_brows = true"]),
     "runny_mascara": (RUNNY_MASCARA, "Runny Mascara", 1, "a", ["drawn_brows = true"]),
     "war_paint": (WAR_PAINT, "War Paint", 1, "band", ["painted_lids = true"]),
+    "valkyrie_paint": (VALKYRIE_PAINT, "Valkyrie Paint", 1, "a", ["painted_lids = true"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
