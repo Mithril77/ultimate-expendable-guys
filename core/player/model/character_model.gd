@@ -85,8 +85,8 @@ func _fit_hair() -> void:
 			continue
 		mesh.set_blend_shape_value(shape, 1.0 if fit == CosmeticDef.HairFit.SQUEEZED else 0.0)
 		mesh.visible = fit != CosmeticDef.HairFit.BUZZED
-		if not mesh.visible:
-			var hair: CosmeticDef = _worn[&"hair"]
+		var hair: CosmeticDef = _worn[&"hair"]
+		if not mesh.visible and not hair.bald_under_helmet:
 			_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "buzz_cut"))].attach(_skeleton)
 			set_ghost(_ghost)
 
