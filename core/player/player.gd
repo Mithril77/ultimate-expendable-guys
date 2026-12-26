@@ -70,6 +70,7 @@ var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
 var _seen_spawns := 0
+var _ragdoll: Ragdoll
 var _material := StandardMaterial3D.new()
 
 @onready var input: PlayerInput = $Input
@@ -115,6 +116,9 @@ func eye_height() -> float:
 func apply_data(data: Dictionary) -> void:
 	if alive and not data.alive:
 		stop()
+		# Health is left over when a round simply ends.
+		if data.health <= 0:
+			_drop_ragdoll(data.push)
 	alive = data.alive
 	name_label.text = data.name
 	_shape.set_deferred(&"disabled", not alive)
@@ -133,6 +137,17 @@ func respawn(where: Transform3D, as_form: Form) -> void:
 func stop() -> void:
 	# Never change a tick that may already have been simulated and sent.
 	_stop_tick = NetworkTime.tick + 1
+
+
+func _drop_ragdoll(push: Vector3) -> void:
+	_clear_ragdoll()
+	_ragdoll = visual.drop_ragdoll(_material, push)
+
+
+func _clear_ragdoll() -> void:
+	if _ragdoll:
+		_ragdoll.queue_free()
+		_ragdoll = null
 
 
 ## False while a respawn is still waiting to be simulated.
@@ -334,11 +349,13 @@ func _after_tick_loop() -> void:
 	var ghost := form == Form.GHOST
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if ghost else BaseMaterial3D.TRANSPARENCY_DISABLED
 	_material.albedo_color.a = 0.4 if ghost else 1.0
-	visual.visible = form != Form.NONE and not (is_local() and camera_rig.first_person)
+	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
+	visual.visible = (ghost or form == Form.ALIVE and alive) and not (is_local() and camera_rig.first_person)
 	name_label.visible = form != Form.NONE and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()
+		_clear_ragdoll()
 		if is_local():
 			# Start each round facing the middle of the map.
 			input.yaw = atan2(global_position.x, global_position.z)

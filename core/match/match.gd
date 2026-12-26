@@ -124,8 +124,8 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards and weapons both call this.
-func damage(player_id: int, amount: int) -> void:
-	if multiplayer.is_server() and state.damage(player_id, amount):
+func damage(player_id: int, amount: int, push := Vector3.ZERO) -> void:
+	if multiplayer.is_server() and state.damage(player_id, amount, push):
 		_dirty = true
 
 

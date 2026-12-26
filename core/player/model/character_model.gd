@@ -25,6 +25,14 @@ func setup(player: Player, material: Material) -> void:
 	body.get_parent().add_child(_twist)
 
 
+## Leaves a limp copy of the body here, in its current pose. The caller frees it.
+func drop_ragdoll(material: Material, push: Vector3) -> Ragdoll:
+	var ragdoll := Ragdoll.new()
+	_player.add_child(ragdoll)
+	ragdoll.start($Model.find_child("Skeleton3D"), _twist.angle, material, _player.velocity, push)
+	return ragdoll
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
