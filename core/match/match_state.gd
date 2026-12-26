@@ -13,8 +13,8 @@ const BODY := &"body" ## In the slot of someone carrying a body. Match knows who
 const MAX_INSIDE := 0.3
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
-## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first.
-enum Death { NORMAL, DISMEMBERED }
+## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first; burned ones turn to smoking charcoal.
+enum Death { NORMAL, DISMEMBERED, BURNED }
 
 var rules: MatchRules
 var objective: Objective

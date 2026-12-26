@@ -228,6 +228,8 @@ func apply_data(data: Dictionary) -> void:
 			_drop_ragdoll()
 			if data.death == MatchState.Death.DISMEMBERED:
 				_ragdoll.dismember(hash([player_id, _match.state.round_number]))
+			elif data.death == MatchState.Death.BURNED:
+				_ragdoll.burn()
 			var fell := global_position.y < _match.map.kill_height + 1.0
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
