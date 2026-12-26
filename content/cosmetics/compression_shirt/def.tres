@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/compression_shirt/compression_shirt.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/compression_shirt/compression_shirt_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/compression_shirt/compression_shirt_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/compression_shirt/compression_shirt_3.png" id="color_3"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Compression Shirt"
+slot = &"upper"
+bone = &""
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+swatches = Array[Color]([Color(0.173, 0.173, 0.196, 1), Color(0.800, 0.792, 0.769, 1), Color(0.212, 0.306, 0.478, 1), Color(0.502, 0.165, 0.161, 1)])
