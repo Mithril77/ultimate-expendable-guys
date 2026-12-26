@@ -13,5 +13,6 @@ slot = &"face"
 rarity = 1
 bone = &""
 skin = ExtResource("skin")
+drawn_brows = true
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
 swatches = Array[Color]([Color(0.749, 0.537, 0.424, 1), Color(0.310, 0.722, 0.643, 1), Color(0.812, 0.227, 0.235, 1), Color(0.604, 0.361, 0.722, 1)])

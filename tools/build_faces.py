@@ -88,28 +88,28 @@ gqq.......
 qq........
 """, ((200, .064, .080), (201, .058, .066)))
 E_GIRL = (202, """
-...ttttt..
-...sssssl.
-..........
-.........l
+...llllll.
+...sssss..
+...lllllll
 ........l.
 ........ll
-ccc....l.c
-fccfcbbbbb
-ccfcbbbbbb
-fccfbddvdb
-.ccbbbdddb
+........l.
+ccc....lll
+cccfcbfbbf
+cccbfbblbb
+..cfbbfllb
+..ccbfbbfb
 ....cbbbc.
 MM........
 qqq.......
-""", ((201, .060, .080), (199, .064, .080), (197, .068, .080)))
+""", ((200, .060, .080), (198, .064, .080)))
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
     "porcelain": [{"all": ("e8dad7", .9), "e": ("", 0), "s": ("d99db0", .95), "t": ("e6c2ca", .95), "c": ("e8b9c4", .95), "b": ("e093a7", .95), "l": ("2a1518", 1), "h": (brow, .85), "q": (lip, 1), "M": (mouth, 1), "g": (gloss, 1)} for lip, mouth, gloss, brow in (("8c0f1f", "3d050d", "cf5468", "a83350"), ("1b181d", "070609", "625c68", "3b2a33"))],
     "flushed": [{"c": ("d6424f", .20), "b": ("d6424f", .36), "d": ("d6424f", .50), "q": ("b5413c", 1), "M": ("742423", 1), "g": ("dc8d82", 1)}],
     "dark_femme": [{"s": ("4a2c30", .80), "t": ("4a2c30", .42), "u": ("a8735e", .96), "l": ("120d10", 1), "w": ("120d10", 1), "q": ("6b0e18", 1), "M": ("2b0408", 1), "g": ("b9535c", 1)}],
-    "e_girl": [{"s": (shadow, cover), "t": (shadow, cover * .55), "l": ("120d10", 1), "w": ("120d10", 1), "c": ("dd5468", .22), "b": ("dd5468", .38), "d": ("dd5468", .48), "f": ("93402f", .62), "v": ("1c1216", 1), "q": ("c4606a", .9), "M": ("7d343f", 1)}
+    "e_girl": [{"s": (shadow, cover), "l": ("120d10", 1), "w": ("120d10", 1), "c": ("dd5468", .22), "b": ("dd5468", .38), "f": ("93402f", .62), "q": ("c4606a", .9), "M": ("7d343f", 1)}
                for shadow, cover in (("bf896c", 0), ("4fb8a4", .85), ("cf3a3c", .75), ("9a5cb8", .8))],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
@@ -119,7 +119,7 @@ FACES = {
     "porcelain": (PORCELAIN, "Porcelain", 1, "q", ["lid = Color(0.902, 0.761, 0.792, 1)", "drawn_brows = true"]),
     "flushed": (FLUSHED, "Flushed", 0, "q", []),
     "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)", "brow = Color(0.071, 0.055, 0.063, 1)"]),
-    "e_girl": (E_GIRL, "E-Girl", 1, "s", []),
+    "e_girl": (E_GIRL, "E-Girl", 1, "s", ["drawn_brows = true"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 
@@ -147,25 +147,6 @@ def painter(face, palette, alpha):
     return paint
 
 
-# Too small for the body's pixels, so a sheet with hearts has pixels half the size. v on a map is a heart's middle.
-HEART = np.array([[c == "#" for c in line] for line in """
-.#.#.
-#####
-#####
-.###.
-..#..
-""".split()])
-
-
-def with_hearts(image, color):
-    middles = np.argwhere((image[:, :, :3] == [int(color[k:k + 2], 16) for k in (0, 2, 4)]).all(2) & (image[:, :, 3] == 255))
-    image = image.repeat(2, 0).repeat(2, 1)
-    for row, column in middles * 2:
-        column += column > middles[:, 1].mean() * 2  # So that both sides match.
-        image[row - 2:row + 3, column - 2:column + 3][HEART] = image[row, column]
-    return image
-
-
 layout = []
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.eye_marks = female.eye_marks
@@ -177,10 +158,7 @@ for name, (face, title, rarity, main, extra) in FACES.items():
     palettes = PALETTES[name]
     for number, palette in enumerate(palettes):
         sheet, cover = (female.unwrap(*layout, painter(face, palette, alpha))[0] for alpha in (False, True))
-        image = np.dstack([sheet, cover[:, :, 0]])[::-1]
-        if "v" in palette:
-            image = with_hearts(image, palette["v"][0])
-        Image.fromarray(image).save(folder / (f"{name}_{number}.png" if number else f"{name}.png"))
+        Image.fromarray(np.dstack([sheet, cover[:, :, 0]])[::-1]).save(folder / (f"{name}_{number}.png" if number else f"{name}.png"))
     files = [("skin", f"{name}.png")] + [(f"color_{i}", f"{name}_{i}.png") for i in range(1, len(palettes))]
     lines = ['[gd_resource type="Resource" script_class="CosmeticDef" format=3]', "", '[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]']
     lines += [f'[ext_resource type="Texture2D" path="res://content/cosmetics_female/{name}/{file}" id="{key}"]' for key, file in files]
