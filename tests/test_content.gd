@@ -14,10 +14,14 @@ func test_props_fit_their_footprint() -> void:
 		check(def.health > 0 and not def.bounds_at(Vector3i.ZERO, 0).is_empty(), "%s: needs health and a solid body" % def.id)
 		var root := def.scene.instantiate()
 		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.05)
+		if def.is_small:
+			room = AABB(Vector3(-0.5, 0, -0.5), def.small_size).grow(0.05)
 		if def.is_wall or def.fills_tile:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3.ONE * Grid.TILE).grow(0.2)
 		if def.is_floor:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3(1, 0, 1) * Grid.TILE).grow(0.2)
+		if def.is_slab:
+			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size.x, 0, def.size.z) * Grid.CELL).grow(0.2)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			var box := mesh.get_aabb()
 			var node: Node = mesh

@@ -22,6 +22,11 @@ const HAT_HEIGHT := 0.28
 const HAT_HIT_SPEED := 5.0
 const HAT_HIT_REACH := 0.5 ## Between the middles of the hat and the body.
 const NECK_DROP := 0.15 ## Below the eyes.
+## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
+const BLAST_DAMAGE := 160
+const BLAST_PUSH := 26.0
+const BLAST_LIFT := 9.0
+const BLAST_REACH := 7.0
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
@@ -83,6 +88,8 @@ func _physics_process(delta: float) -> void:
 		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
 			_finish(player.player_id)
 	_track_loose_items()
+	for blast in state.burn_fuses(delta):
+		_explode(blast)
 	_settle_items()
 	_check_carriers()
 	if _dirty:
@@ -369,6 +376,33 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 
 
+## Hurts and throws everyone near a bomb, unless something solid is in between. Pieces take the same damage.
+func _explode(blast: Dictionary) -> void:
+	_dirty = true
+	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
+	hear(&"explosion", at)
+	_show_blast.rpc(at)
+	for player: Player in player_holder.get_children():
+		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
+		var strength := 1.0 - middle.distance_to(at) / BLAST_REACH
+		if strength <= 0.0 or not player.form in [Player.Form.ALIVE, Player.Form.DEAD]:
+			continue
+		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, middle, Player.SOLID_MASK)
+		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+			continue
+		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
+		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by) or player.form == Player.Form.DEAD:
+			if not state.players[player.player_id].alive:
+				push.y *= Player.LIMP_LIFT
+			player.add_event({velocity = push})
+	for placed: Dictionary in state.props:
+		var gap := INF
+		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):
+			gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
+		if gap < BLAST_REACH:
+			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
+
+
 ## Checks the stretch a thrown hat just flew, from `from`, for players in the way.
 func _hit_with_hat(uid: int, hat: LooseItem, from: Vector3) -> void:
 	var by: int = _thrown[uid][0]
@@ -427,7 +461,7 @@ func _settle_items() -> void:
 				hat.is_settled = false
 				hat.sleeping = false
 			continue
-		if Registry.items[item.id].is_loot:
+		if Registry.items[item.id].in_arms:
 			state.loosen_chest(item)
 			continue
 		var from: Vector3 = item.at + Vector3.UP * 0.1
@@ -462,6 +496,13 @@ func hear(sound: StringName, at: Vector3) -> void:
 @rpc("authority", "call_local", "unreliable")
 func _hear(sound: StringName, at: Vector3) -> void:
 	Sfx.play(sound, at)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_blast(at: Vector3) -> void:
+	var blast := Blast.new()
+	blast.position = at
+	add_child(blast)
 
 
 ## For whoever brought it to the finish: theirs to open in the menu.

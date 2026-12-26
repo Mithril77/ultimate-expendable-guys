@@ -17,6 +17,7 @@ var _was_on_floor := true
 var _air_time := 0.0
 var _fall_speed := 0.0
 var _walked := 0.0
+var _last_rise := 0.0
 var _carrier := 0
 
 
@@ -53,10 +54,13 @@ func _physics_process(delta: float) -> void:
 		_stance = _player.stance
 		return
 	_stance = _player.stance
+	if _player.velocity.y > Player.SPRINGING - 3.0 and _last_rise < Player.JUMP_SPEED:
+		Sfx.play(&"bounce", global_position)
+	_last_rise = _player.velocity.y
 	var ground := _player.ground_below(Player.SOLID_MASK)
 	var on_floor := ground != null
 	if not on_floor:
-		if _was_on_floor and _player.velocity.y > JUMP_RISE:
+		if _was_on_floor and _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED:
 			Sfx.play(&"jump", global_position)
 		_air_time += delta
 		_fall_speed = maxf(-_player.velocity.y, 0.0)

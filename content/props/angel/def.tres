@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/angel/angel.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Angel Statue"
+scene = ExtResource("scene")
+is_small = true
+small_size = Vector3i(1, 2, 1)
+needs_floor = true
+sound_material = &"stone"
+rarity = 1
+health = 3000

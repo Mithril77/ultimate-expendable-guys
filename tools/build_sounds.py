@@ -262,6 +262,29 @@ def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0
 def _(i): return Mix(0.5).put(grunt(140, 0.2, 0.1), 0, 0.8).put(whoosh(0.35, 250, 2200, 0.4), 0.02, 1).done()
 
 
+@sound("explosion", 1.0, 2)
+def _(i): return crumbs(Mix(2.6).put(boom(1.8), 0, 1, 0.4).put(thump(1.0, 32, 150, 4.5), 0, 1.2, 0.3).put(burst(0.3, 1500, 9000, 22), 0, 0.7), "wood", 0.25, 1.8, 16, 200, 700, 0.25).done(1.4, 1.5)
+
+@sound("fuse_loop", 0.3)
+def _(i):
+    x = looped(1.5, lambda f: peak(f, 5200, 0.7) + 0.3 * peak(f, 2200, 0.6))
+    return x * (1 + 0.6 * looped(1.5, lambda f: (f < 60) * (f > 8)))
+
+@sound("bounce", 0.75, 2)
+def _(i):
+    """A spring let go: a wobbling twang that climbs."""
+    t = tt(0.7)
+    twang = np.sin(2 * np.pi * np.cumsum(near(150) * (1 + 1.1 * t) * (1 + 0.22 * np.sin(2 * np.pi * 17 * t) * np.exp(-t * 4))) / SR)
+    return Mix(1.0).put(np.tanh(2.5 * twang) * np.exp(-t * 5.5), 0, 0.7, 0.2).put(thump(0.2, 80, 70, 24), 0, 0.8).put(knock("metal", 300, 0.4), 0, 0.3).put(whoosh(0.35, 350, 2600, 0.3), 0.03, 0.5).done(0.5)
+
+@sound("saw_loop", 0.45)
+def _(i):
+    """A whirring blade: a buzz that repeats exactly, so there is no seam."""
+    t = tt(1.0)
+    buzz = sum(np.sin(2 * np.pi * 86 * n * t + n * n) / n ** 0.7 for n in range(1, 24))
+    return 0.35 * buzz * (1 + 0.3 * np.sin(2 * np.pi * 11 * t)) + 0.8 * looped(1.0, lambda f: peak(f, 3800, 0.7) + 0.6 * peak(f, 900, 0.5))
+
+
 # ---- items
 @sound("pick_up", 0.45)
 def _(i): return Mix(0.4).put(cloth(0.12), 0, 0.4).put(knock("wood", 480, 0.2, 0.5), 0.05, 0.6).put(knock("wood", 640, 0.2, 0.5), 0.12, 0.6).done()

@@ -97,7 +97,7 @@ func advance(delta: float) -> void:
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	var in_arms := item != null and item.is_loot
+	var in_arms := item != null and item.in_arms
 	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HUG if in_arms else HOLD if item else GUARD
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")

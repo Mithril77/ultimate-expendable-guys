@@ -4,20 +4,43 @@ extends Control
 
 signal closed
 
-const CHEST := &"loot_chest"
-
 @export var stage: MenuStage
 
-@onready var _count: Label = $Panel/Box/Count
+## Chest id -> [its label, its button]
+var _rows: Dictionary[StringName, Array] = {}
+
 @onready var _found: Label = $Panel/Box/Found
-@onready var _open: Button = $Panel/Box/Open
 
 
 func _ready() -> void:
-	$Panel/Box/Icon.show_prop(CHEST)
+	for item: ItemDef in Registry.items.values():
+		if item.is_loot:
+			_add_chest(item)
 	$Panel/Box/Back.pressed.connect(closed.emit)
-	_open.pressed.connect(_open_one)
 	visibility_changed.connect(_show)
+
+
+## Every kind of chest has a prop with the same name.
+func _add_chest(item: ItemDef) -> void:
+	var column := VBoxContainer.new()
+	var icon := PropIcon.new()
+	icon.custom_minimum_size = Vector2(230, 180)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var title := Label.new()
+	title.text = item.display_name
+	title.modulate = PropDef.RARITY_COLORS[Registry.props[item.id].rarity]
+	var count := Label.new()
+	for label: Label in [title, count]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var open := Button.new()
+	open.text = "Open one"
+	open.custom_minimum_size.y = 48
+	open.pressed.connect(_open_one.bind(item.id))
+	for part: Control in [icon, title, count, open]:
+		column.add_child(part)
+	$Panel/Box/Chests.add_child(column)
+	icon.show_prop(item.id)
+	_rows[item.id] = [count, open]
 
 
 func _show() -> void:
@@ -34,16 +57,15 @@ func _dress() -> void:
 
 
 func _refresh() -> void:
-	var chests := Collection.chests(CHEST)
-	_count.text = "%d to open" % chests if chests > 0 else "None yet. Carry one to the finish!"
-	_open.disabled = chests == 0
-	if Collection.missing().is_empty():
-		_open.disabled = true
-		_count.text = "You own everything there is!"
+	for id in _rows:
+		var chests := Collection.chests(id)
+		var empty := Collection.left_in(id).is_empty()
+		_rows[id][0].text = "You own all it can hold!" if empty else "%d to open" % chests if chests > 0 else "None yet"
+		_rows[id][1].disabled = chests == 0 or empty
 
 
-func _open_one() -> void:
-	var id := Collection.open_chest(CHEST)
+func _open_one(chest: StringName) -> void:
+	var id := Collection.open_chest(chest)
 	if id == &"":
 		return
 	Sfx.play_flat(&"chest_open")

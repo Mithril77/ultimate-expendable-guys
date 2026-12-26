@@ -141,8 +141,15 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK))
 
 
+## Shows the bomb in their arms burning, with this many seconds to go.
+func burn(seconds: float) -> void:
+	for holder in _carried:
+		if holder.get_child(0) is BombFuse:
+			holder.get_child(0).light(seconds)
+
+
 func _hold(skeleton: Skeleton3D, item: ItemDef) -> Node3D:
-	if item.is_loot:
+	if item.in_arms:
 		return _attach(skeleton, item, &"chest", ItemPose.IN_ARMS)
 	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP)
 

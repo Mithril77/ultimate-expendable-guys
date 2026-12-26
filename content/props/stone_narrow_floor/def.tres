@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/stone_narrow_floor/stone_narrow_floor.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Narrow Stone Floor"
+scene = ExtResource("scene")
+is_floor = true
+is_slab = true
+size = Vector3i(1, 1, 2)
+sound_material = &"stone"
+rarity = 1
+health = 2500

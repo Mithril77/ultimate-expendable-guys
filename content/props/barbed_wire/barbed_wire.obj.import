@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bba2q6b3hkyqe"
+path="res://.godot/imported/barbed_wire.obj-dfe7c5e2d659e5d887d9429d97ac05cd.mesh"
+
+[deps]
+
+files=["res://.godot/imported/barbed_wire.obj-dfe7c5e2d659e5d887d9429d97ac05cd.mesh"]
+
+source_file="res://content/props/barbed_wire/barbed_wire.obj"
+dest_files=["res://.godot/imported/barbed_wire.obj-dfe7c5e2d659e5d887d9429d97ac05cd.mesh", "res://.godot/imported/barbed_wire.obj-dfe7c5e2d659e5d887d9429d97ac05cd.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -11,5 +11,6 @@ display_name = "Loot Chest"
 scene = ExtResource("scene")
 icon = ExtResource("icon")
 fits_on_back = false
+in_arms = true
 is_loot = true
 light = ExtResource("throw")
