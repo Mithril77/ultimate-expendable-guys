@@ -25,7 +25,7 @@ const PARTS := {
 const LEAD_RATE := 10.0 ## How firmly the torso keeps to the player's real speed, per second.
 const CATCH_UP := 3.0 ## Extra speed per metre that it lies from where they really are.
 const TOPPLE := 0.35 ## How much harder throws hit per metre above the hips, and softer below.
-const SPRUNG := 3.0 ## A sudden gain in upward speed like this is a bouncy pad.
+const SPRUNG := 1.0 ## A sudden gain in upward speed like this is a bounce.
 const THUD_SPEED := 2.5 ## Falls that end from this speed can be heard, in m/s.
 const SLACK := 0.6 ## How far the hips may lie from a player at rest before being pulled along.
 const FALL_SLACK := 0.8
@@ -59,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	var carrier := follow.carrier()
 	var change := follow.velocity - _led
 	var thrown := follow.events_taken != _events_seen or minf(change.y, follow.velocity.y) > SPRUNG # Not landings.
+	if follow.events_taken == _events_seen: # The ragdoll may have landed a little sooner or later.
+		change.y = maxf(0.0, follow.velocity.y - (_simulator.get_node(^"hips") as PhysicalBone3D).linear_velocity.y)
 	_led = follow.velocity
 	_events_seen = follow.events_taken
 	if thrown and not carrier and not _was_carried:

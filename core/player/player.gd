@@ -84,6 +84,8 @@ const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction t
 const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
 const BOUNCE_MIN_FALL := 3.0
 const LIMP_BOUNCE_SPEED := 12.2 ## The same height for bodies, who fall more slowly.
+const LIMP_REBOUND := 0.3 ## Share of their speed that bodies keep off any other floor or wall,
+const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
@@ -410,11 +412,24 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	look_pitch = 0.0
 	_fit_shape()
 	_refresh_floor(LIMP_BOUNCE_SPEED)
-	var grounded := is_on_floor() and not knocked and velocity.y < LIMP_BOUNCE_SPEED * SPRINGING_SHARE
+	if is_on_floor() and velocity.y <= -LIMP_REBOUND_MIN: # Landed without quite touching.
+		velocity.y *= -LIMP_REBOUND
+	var grounded := is_on_floor() and not knocked and velocity.y < LIMP_REBOUND_MIN * LIMP_REBOUND * SPRINGING_SHARE
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if grounded:
 		flat = flat.move_toward(Vector3.ZERO, LIMP_DECEL * _grip() * delta)
-	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta, LIMP_BOUNCE_SPEED)
+	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta
+	_move(flat, rise, LIMP_BOUNCE_SPEED)
+	_rebound(Vector3(flat.x, rise, flat.z))
+
+
+## Bounces a body off whatever it just hit, having moved at `before`.
+func _rebound(before: Vector3) -> void:
+	for i in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		var into := -before.dot(normal)
+		if into >= LIMP_REBOUND_MIN:
+			velocity += normal * maxf(0.0, into * LIMP_REBOUND - velocity.dot(normal))
 
 
 func _step_body(delta: float, tick: int, knocked: bool) -> void:

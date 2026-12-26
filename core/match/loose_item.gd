@@ -7,6 +7,7 @@ signal landed ## Server only: it bumped into something, hard enough to hear.
 
 const GLIDE_RATE := 20.0
 const HEARD_SPEED := 1.5
+const HEAVY_BOUNCE := 0.2 ## Share of their speed that chests and bombs keep when they hit something.
 
 ## Server only: it has come to rest, and everyone has been told where.
 var is_settled := false
@@ -42,6 +43,9 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 		shape.shape = mesh.mesh.create_convex_shape()
 		shape.transform = in_model.translated(-middle)
 		loose.add_child(shape)
+		if def.in_arms:
+			loose.physics_material_override = PhysicsMaterial.new()
+			loose.physics_material_override.bounce = HEAVY_BOUNCE
 		loose.contact_monitor = true
 		loose.max_contacts_reported = 1
 		loose.body_entered.connect(func(_body: Node) -> void:
