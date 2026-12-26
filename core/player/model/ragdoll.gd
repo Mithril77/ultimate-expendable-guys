@@ -24,13 +24,16 @@ const PARTS := {
 
 
 ## Copies the pose of `source`, then lets go. `push` hits the upper body hardest, to topple it.
-func start(source: Skeleton3D, twist: TorsoTwist, velocity: Vector3, push: Vector3) -> void:
+func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3, push: Vector3) -> void:
 	top_level = true
 	var model: Node3D = CHARACTER.instantiate()
 	add_child(model)
 	model.get_node("AnimationPlayer").queue_free()
 	var skeleton: Skeleton3D = model.find_child("Skeleton3D")
 	global_transform = source.global_transform * (global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
+
+	for cosmetic: CosmeticDef in worn:
+		cosmetic.attach(skeleton)
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()
