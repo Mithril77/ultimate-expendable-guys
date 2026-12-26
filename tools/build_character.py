@@ -123,14 +123,15 @@ arm("arm0", UPPER, None, (.234, .037, 1.453), (.254, -.018, 1.476), (.243, -.073
 arm("arm1", UPPER, (.195, .073, 1.396), (.269, .038, 1.401), (.299, -.020, 1.411), (.284, -.077, 1.410), (.206, -.105, 1.388))  # p is where chest and shoulder meet.
 arm("arm2", UPPER, (.200, .056, 1.339), (.268, .035, 1.317), (.309, -.020, 1.329), (.291, -.073, 1.341), (.216, -.090, 1.337), (.196, -.012, 1.298))
 arm("arm3", UPPER, (.252, .044, 1.233), (.300, .028, 1.252), (.338, -.020, 1.272), (.324, -.077, 1.270), (.270, -.098, 1.262), (.227, -.034, 1.214))
-# How far each point follows the chest, the collarbone, the half turn and the arm. A search picked
-# these for the least folding, stretching and thinning with the arm at 45, 90, 135 and 165 degrees forward, at
-# 90 to the side, and in the clips. The skin behind the shoulder has to open up a little per row.
+# The shoulder is a ball that rolls: its top edge stays with the collarbone, the next ring makes the
+# half turn, and the rest is solid arm. The front (q) runs half a step ahead, or the top of the arm
+# dips when it points forward. Only the armpit, front (p), back (t) and under (v), blends with the
+# chest. Sharing the ball's own points between more bones makes it lumpy.
+# How far each point follows the chest, the collarbone, the half turn and the arm:
 SHOULDER_WEIGHTS = {
-    "arm0": {"q": (0, .45, .4, .15), "r": (0, .35, .65, 0), "s": (0, .3, .7, 0), "t": (0, .55, .45, 0)},
-    "arm1": {"p": (.1, .4, .5, 0), "q": (0, .35, .65, 0), "r": (0, .3, .3, .4), "s": (0, 0, 1, 0), "t": (.35, .3, .35, 0)},
-    "arm2": {"p": (0, .2, .4, .4), "q": (0, 0, .4, .6), "r": (0, 0, .75, .25), "s": (0, 0, 1, 0), "t": (.4, 0, .6, 0), "v": (.4, 0, .3, .3)},
-    "arm3": {"s": (0, 0, .2, .8), "t": (0, 0, .3, .7), "v": (0, 0, .3, .7)},
+    "arm0": {"q": (0, .5, .5, 0), "r": (0, 1, 0, 0), "s": (0, 1, 0, 0), "t": (0, 1, 0, 0)},
+    "arm1": {"p": (.3, .6, .1, 0), "q": (0, 0, .5, .5), "r": (0, 0, 1, 0), "s": (0, 0, 1, 0), "t": (.1, .65, .25, 0)},
+    "arm2": {"p": (.35, .15, .5, 0), "t": (.35, .1, .45, .1), "v": (.45, .1, .45, 0)},
 }
 for prefix, row in SHOULDER_WEIGHTS.items():
     for letter, values in row.items():
@@ -229,7 +230,9 @@ under0 rib0 rib1 under1
 under1 rib1 rib2 under2
 under2 rib2 rib3 arm2v
 arm2v rib3 rib4 arm2t
-arm2t rib4 rib5 blade2 arm1t
+arm2t rib4 blade2
+rib4 rib5 blade2
+arm2t blade2 arm1t
 arm1t blade2 blade0 arm0t
 blade0 blade2 blade3 blade1
 blade2 rib5 rib6 blade3
