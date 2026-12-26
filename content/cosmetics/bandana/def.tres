@@ -10,7 +10,6 @@
 script = ExtResource("script")
 display_name = "Bandana"
 slot = &"hat"
-rarity = 1
 hair_fit = 1
 bone = &"head"
 scene = ExtResource("scene")

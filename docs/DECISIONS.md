@@ -66,7 +66,7 @@
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | What loot chests hold | 70% common, 30% uncommon, then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
 | Still carrying a chest when time runs out | It goes back, like one left lying around |
-| Which cosmetics are uncommon | Bandana, Kettle Helm, Compression Shirt, Cargo Pants, Monk Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
+| Which cosmetics are uncommon | Kettle Helm, Wolf Cut, Warrior Cut, Van Dyke and Long Beard. The rest are common |
 | Colours of cosmetics | Unlocking a piece unlocks all its colours |
 | Fighting after finishing | Players who have finished can't use items |
 | Other objectives | None yet |
