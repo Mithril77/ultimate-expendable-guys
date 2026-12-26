@@ -240,8 +240,7 @@ func _server_attack(heavy: bool) -> void:
 			_thrown[state.items[-1].uid] = [id, attack]
 			_dirty = true
 	else:
-		var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD
-		var push := player.velocity + ahead * Player.TOSS_SPEED + Vector3.UP * Player.TOSS_LIFT
+		var push := player.toss_velocity()
 		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
 		if held.is_body and _carrying.has(id):
 			_put_down(id, spot, {velocity = push})

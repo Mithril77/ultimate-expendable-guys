@@ -26,7 +26,7 @@ var time_left := 0.0
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
-## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with one.
+## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -317,7 +317,7 @@ func finish(player_id: int) -> bool:
 			if placed.uid == player.chest_from:
 				placed.looted = true
 	if held and held.animal_health > 0:
-		player.brought_pig = true
+		player.brought_pig = player.pig.health > 0
 		player.pig = {}
 		player.slots[player.active] = &""
 	return true

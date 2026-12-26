@@ -87,6 +87,6 @@ func _listen_for_carrying() -> void:
 		return
 	if _carrier == 0:
 		Sfx.play(&"lift", global_position + Vector3.UP)
-	elif _player.form in [Player.Form.ALIVE, Player.Form.DEAD] and _player.velocity.length() > Player.TOSS_SPEED * 0.8:
+	elif _player.form in [Player.Form.ALIVE, Player.Form.DEAD] and _player.velocity.length() > Player.TOSS_SPEED * 0.5:
 		Sfx.play(&"toss", global_position + Vector3.UP)
 	_carrier = _player.carried_by

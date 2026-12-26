@@ -71,8 +71,8 @@ const MANTLE_EXIT_SPEED := 2.0
 const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still holding a direction.
 
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
-const TOSS_SPEED := 6.0
-const TOSS_LIFT := 4.0
+const TOSS_SPEED := 9.0
+const TOSS_ANGLE := deg_to_rad(34.0) ## Above level, unless looking up. Looking all the way up throws straight up.
 const TOSS_HEIGHT := 0.9
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
@@ -293,6 +293,12 @@ func drop_spot() -> Vector3:
 func throw_spot(aim: Vector3) -> Vector3:
 	var eyes := global_position + Vector3.UP * eye_height()
 	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
+
+
+## How fast something heavy leaves this player's arms.
+func toss_velocity() -> Vector3:
+	var angle := lerpf(TOSS_ANGLE, PI / 2.0, clampf(look_pitch / PlayerInput.MAX_PITCH, 0.0, 1.0))
+	return velocity + Basis.from_euler(Vector3(angle, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED
 
 
 ## False if there is a wall between this player's chest and a point.
