@@ -1,9 +1,9 @@
 class_name HalfTurns
 extends SkeletonModifier3D
-## Keeps the helper bones at the elbows and knees turned half as far as the limb below them, which
+## Keeps the helper bones at the shoulders, elbows and knees turned half as far as the limb below them, which
 ## gives the joints a hard corner. The animations already include this; a ragdoll needs it live.
 
-const HELPERS: Dictionary[String, String] = {elbow = "forearm", knee = "shin"}
+const HELPERS: Dictionary[String, String] = {shoulder = "upper_arm", elbow = "forearm", knee = "shin"}
 
 
 func _process_modification_with_delta(_delta: float) -> void:
