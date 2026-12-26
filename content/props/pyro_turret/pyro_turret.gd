@@ -9,7 +9,7 @@ const REACH := 2.0
 
 func _ready() -> void:
 	_recharge_time = 2.0
-	_at_rest = BURN_TIME
+	_at_rest = ACTIVE_TIME
 
 
 func _is_triggered(_game: Match) -> bool:
