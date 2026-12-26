@@ -8,6 +8,8 @@ const STRIDE := 9.0 ## Radians of leg swing per metre.
 const KICKING := 16.0 ## And per second, in someone's arms.
 const SWING := 0.6
 
+@export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
+
 var mood := Mood.AWAKE
 var held := false
 
@@ -25,9 +27,7 @@ static func mood_of(pig: Dictionary) -> Mood:
 
 func show_pig(pig: Dictionary) -> void:
 	mood = mood_of(pig)
-	$Open.visible = mood == Mood.AWAKE
-	$Shut.visible = mood == Mood.OUT
-	$Dead.visible = mood == Mood.DEAD
+	$Body.set_surface_override_material(0, skins[mood])
 	if mood == Mood.OUT and _stars == null:
 		_stars = StarRing.new()
 		_stars.head = $Head
