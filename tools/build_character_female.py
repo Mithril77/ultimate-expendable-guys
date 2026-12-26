@@ -25,8 +25,8 @@ HEAD_BACK = .026
 HEAD = .93  # Its size next to his. Hair and hats need the same scale.
 HAND = .72
 OLD = {name: Vector(getattr(base, name)) for name in ("SHOULDER", "ELBOW", "WRIST")}
-base.HIP, base.KNEE, base.ANKLE = (.085, .004, .860), (.081, .008, .505), (.060, -.018, .110)
-SHOULDER, ELBOW, WRIST = Vector((.127, -.038, 1.322)), Vector((.190, -.037, 1.084)), Vector((.252, -.006, .882))
+base.HIP, base.KNEE, base.ANKLE = (.085, .004, .860), (.044, .008, .505), (.044, -.018, .110)
+SHOULDER, ELBOW, WRIST = Vector((.116, -.040, 1.320)), Vector((.180, -.046, 1.084)), Vector((.216, -.012, .880))
 base.TOE = .168
 base.BROWS_FROM -= DOWN
 
@@ -75,47 +75,51 @@ for name, i in points.items():
         verts[i] = hand(p)
     elif re.match(r"(step|toe|edge|sole)\d", name):  # Small feet that point straight ahead.
         middle = .176 + (p.y + .11) * .071
-        verts[i] = Vector((.060 + (p.x - middle) * .60, -.070 + (p.y + .118) * .672, p.z * .85))
+        verts[i] = Vector((.046 + (p.x - middle) * .60, -.070 + (p.y + .118) * .672, p.z * .85))
     elif re.match(r"neck\d", name):
         verts[i] = Vector((p.x * .76, -.027 + (p.y + .0075) * .80, base.HEAD_BASE.z + (p.z - base.HEAD_BASE.z) * HEAD - DOWN))
 
-place("base", (0, .002, 1.366), (.027, -.004, 1.372), (.042, -.022, 1.382), (.046, -.050, 1.394), (.042, -.080, 1.397), (.025, -.098, 1.394), (0, -.102, 1.391))
+place("base", (0, .002, 1.366), (.027, -.004, 1.372), (.043, -.021, 1.380), (.0485, -.050, 1.396), (.044, -.081, 1.399), (.026, -.098, 1.395), (0, -.102, 1.393))
+# The neck is narrowest in the middle, and flares into the shoulders below.
+for i, position in enumerate(((0, -.003, 1.406), (.019, -.007, 1.410), (.0315, -.021, 1.418), (.0355, -.042, 1.427), (.0315, -.063, 1.432), (.019, -.075, 1.433), (0, -.079, 1.431))):
+    base.add(f"throat{i}", position, {"chest": .3, "head": .7})
 place("clav", (0, .034, 1.344), (.014, .033, 1.351), (.074, .018, 1.364))
-place("trap", (.102, -.041, 1.381), (.094, -.080, 1.377))
+place("trap", (.092, -.046, 1.381), (.086, -.082, 1.378))
 place("blade", (.066, -.106, 1.345), (0, -.103, 1.342), (.076, -.112, 1.290), (0, -.104, 1.290))
 # The shoulder is a ball round its joint, as on him: it rolls when the arm goes up. Rings above, level with and below the joint.
 for name, position in {
-    "arm0q": (.128, -.004, 1.352), "arm0r": (.139, -.038, 1.363), "arm0s": (.133, -.070, 1.357), "arm0t": (.110, -.088, 1.346),
-    "arm1p": (.104, .020, 1.310), "arm1q": (.146, -.001, 1.318), "arm1r": (.167, -.038, 1.320), "arm1s": (.153, -.073, 1.320), "arm1t": (.114, -.094, 1.302),
-    "arm2p": (.104, .008, 1.264), "arm2q": (.158, -.004, 1.262), "arm2r": (.182, -.039, 1.262), "arm2s": (.170, -.071, 1.264), "arm2t": (.114, -.086, 1.260), "arm2v": (.100, -.034, 1.240),
+    "arm0q": (.116, -.008, 1.347), "arm0r": (.125, -.041, 1.359), "arm0s": (.120, -.072, 1.354), "arm0t": (.102, -.089, 1.344),
+    "arm1p": (.099, .020, 1.310), "arm1q": (.133, -.005, 1.314), "arm1r": (.149, -.040, 1.317), "arm1s": (.140, -.073, 1.316), "arm1t": (.108, -.094, 1.302),
+    "arm2p": (.099, .008, 1.264), "arm2q": (.143, -.010, 1.258), "arm2r": (.165, -.042, 1.258), "arm2s": (.154, -.073, 1.260), "arm2t": (.108, -.087, 1.260), "arm2v": (.096, -.036, 1.240),
 }.items():
     verts[points[name]] = Vector(position)
-place("pec", (0, .076, 1.255), (0, 0, 0), (.104, .026, 1.250))
-place("under", (0, .090, 1.205), (.060, .087, 1.188), (.096, .040, 1.208))
+place("pec", (0, .076, 1.255), (0, 0, 0), (.100, .026, 1.250))
+place("under", (0, .090, 1.205), (.060, .087, 1.188), (.093, .040, 1.208))
 verts[points["sternum"]] = Vector((0, .060, 1.302))
-torso("rib", 1.160, .093, .095, -.078)
-torso("waist", 1.088, .087, .091, -.054)
-torso("navel", 1.024, .107, .094, -.068)
+torso("rib", 1.160, .089, .094, -.078)
+torso("waist", 1.088, .082, .090, -.055)
+torso("navel", 1.024, .104, .094, -.074)
 place("band", (0, .098, .962), (.080, .092, .964))
-place("side", (.115, .050, .966), (.133, -.006, .966), (.118, -.062, .966), (.070, -.098, .968), (0, -.086, .968))
+place("side", (.114, .050, .966), (.132, -.006, .966), (.118, -.060, .966), (.068, -.101, .968), (0, -.087, .968))
 place("groin", (0, .094, .922), (.092, .095, .932))
 place("fork", (0, .066, .872), (.014, .066, .872), (.032, .090, .892), (0, -.004, .862), (0, -.058, .868))
-for letter, position in zip("abcdefg", ((.044, .101, .856), (.116, .086, .866), (.156, -.008, .870), (.120, -.081, .854), (.066, -.097, .853), (.009, 0, .848), (.015, .066, .852))):
+for letter, position in zip("abcdefg", ((.044, .101, .856), (.114, .086, .866), (.154, -.008, .866), (.129, -.098, .857), (.060, -.089, .839), (.009, 0, .848), (.015, .066, .852))):
     verts[points["top" + letter]] = Vector(position)
-leg("hem", .785, .014, .155, .102, -.078)
-leg("mid", .680, .019, .143, .092, -.068)
-leg("cap", .556, .036, .120, .066, -.043)
-leg("calf", .452, .039, .126, .046, -.063)
-leg("shin", .392, .031, .131, .042, -.081)
-leg("low", .155, .033, .084, .019, -.047)
-leg("cuff", .096, .030, .088, .030, -.060)
-verts[points["bend"]] = Vector((.034, -.034, .265))
-place("knee", (.063, .063, .506), (.097, .057, .507))
+# A small gap at the top, then the thighs lean in and touch down to the knees.
+leg("hem", .785, .005, .149, .102, -.086)
+leg("mid", .680, .0005, .124, .092, -.070)
+leg("cap", .556, .001, .085, .066, -.043)
+leg("calf", .452, .002, .092, .046, -.063)
+leg("shin", .392, .006, .095, .042, -.081)
+leg("low", .155, .020, .066, .019, -.047)
+leg("cuff", .096, .017, .071, .030, -.060)
+verts[points["bend"]] = Vector((.013, -.034, .265))
+place("knee", (.026, .063, .506), (.060, .057, .507))
 for letter in "cdefg":
     verts[points["knee_" + letter]] = (verts[points["cap" + letter]] + verts[points["calf" + letter]]) / 2 + Vector((-.004 if letter in "cd" else .002, 0, 0))
-arm("arm3", (OLD["SHOULDER"], OLD["ELBOW"]), (SHOULDER, ELBOW), .55, .037)
-arm("arm4", (OLD["SHOULDER"], OLD["ELBOW"]), (SHOULDER, ELBOW), 1, .031)
-arm("arm5", (OLD["ELBOW"], OLD["WRIST"]), (ELBOW, WRIST), .28, .034)
+arm("arm3", (OLD["SHOULDER"], OLD["ELBOW"]), (SHOULDER, ELBOW), .55, .034)
+arm("arm4", (OLD["SHOULDER"], OLD["ELBOW"]), (SHOULDER, ELBOW), 1, .030)
+arm("arm5", (OLD["ELBOW"], OLD["WRIST"]), (ELBOW, WRIST), .28, .032)
 
 
 def head_point(name, *position):
@@ -146,27 +150,31 @@ for row in (
 for name, up in (("neck0", .004), ("neck1", .012), ("neck2", .023), ("neck3", .016), ("neck4", .006)):
     verts[points[name]].z += up  # Tucked up behind the jawline. The middle stays lower, or the chin is a sharp point.
 
-# The hips and the seat: even rows of four-cornered polygons from the side ring down to the top of the legs, round and
-# fullest a little below the middle. Columns go from the front of the hip (0) round to the cleft (5).
+# The hips and the seat: even rows of polygons from the side ring down to the top of the legs. The seat is two globes that
+# meet in the middle. They slope out from the small of the back, are fullest low down (row 2) and scoop under to a fold.
+# The fold is only under the inner part: outside, the hip runs on into the thigh.
+# Columns go from the front of the hip round to the middle of the back.
 SEAT = (
-    ((("f", .127, .050), ("c", .146, -.007), ("d", .125, -.073), ("s", .075, -.1125), ("i", .032, -.108), ("m", 0, -.093)), .940, base.HIPS),
-    ((("f", .132, .050), ("c", .154, -.008), ("d", .131, -.079), ("s", .078, -.122), ("i", .034, -.117), ("m", 0, -.095)), .910, {"hips": .85, "thigh": .15}),
-    ((("f", .133, .050), ("c", .157, -.008), ("d", .129, -.082), ("s", .078, -.1165), ("i", .034, -.109), ("m", 0, -.083)), .883, {"hips": .5, "thigh": .5}),
+    ((("f", .126, .050, .940), ("c", .143, -.007, .940), ("h", .137, -.052, .940), ("d", .108, -.092, .941), ("s", .066, -.1125, .941), ("i", .025, -.104, .940), ("m", 0, -.083, .940)), base.HIPS),
+    ((("f", .131, .050, .907), ("c", .150, -.008, .907), ("h", .145, -.056, .908), ("d", .114, -.100, .910), ("s", .067, -.123, .908), ("i", .024, -.114, .907), ("m", 0, -.080, .908)), {"hips": .85, "thigh": .15}),
+    ((("f", .132, .050, .880), ("c", .153, -.008, .882), ("h", .148, -.058, .884), ("d", .117, -.104, .890), ("s", .067, -.126, .880), ("i", .024, -.115, .879), ("m", 0, -.074, .884)), {"hips": .55, "thigh": .45}),
+    ((("d", .114, -.102, .871), ("s", .064, -.117, .855), ("i", .027, -.102, .861), ("m", 0, -.064, .872)), {"hips": .35, "thigh": .65}),
 )
-for row, (corners, z, weight) in enumerate(SEAT):
-    for letter, x, y in corners:
+for row, (corners, weight) in enumerate(SEAT):
+    for letter, x, y, z in corners:
         name, own = f"seat{row}{letter}", base.HIPS if letter == "m" else weight
         if his := {"seat1d": "glute0", "seat1s": "glute1", "seat1m": "glute2"}.get(name):  # Points without polygons must not be left over.
             points[name] = points[his]
             verts[points[name]], base.weights[points[name]] = Vector((x, y, z)), own
         else:
             base.add(name, (x, y, z), own)
-verts[points["fork4"]] = Vector((0, -.058, .866))
+verts[points["fork4"]] = Vector((0, -.050, .868))
 seat_faces = [
-    "band1 groin1 seat0f side0", "groin1 seat1f seat0f", "groin1 topb seat2f seat1f", "seat2f topb topc seat2c",
-    "side0 seat0f seat0c side1", "side1 seat0c seat0d side2", "side2 seat0d seat0s side3", "side3 seat0s seat0i", "side3 seat0i seat0m side4",
-    *(f"seat{row}{a} seat{row + 1}{a} seat{row + 1}{b} seat{row}{b}" for row in (0, 1) for a, b in zip("fcdsi", "cdsim")),
-    "seat2c topc topd seat2d", "seat2d topd tope seat2s", "seat2s tope seat2i", "tope fork4 seat2m seat2i",
+    "band1 groin1 seat0f side0", "groin1 seat1f seat0f", "groin1 topb seat2f seat1f", "seat2f topb topc seat2c", "seat2c topc topd seat2h",
+    "side0 seat0f seat0c side1", "side1 seat0c seat0h side2", "side2 seat0h seat0d", "side2 seat0d seat0s side3", "side3 seat0s seat0i", "side3 seat0i seat0m side4",
+    *(f"seat{row}{a} seat{row + 1}{a} seat{row + 1}{b} seat{row}{b}" for row in (0, 1) for a, b in zip("fchdsi", "chdsim")),
+    *(f"seat2{a} seat3{a} seat3{b} seat2{b}" for a, b in zip("dsi", "sim")),
+    "seat2h topd seat3d seat2d", "seat3d topd tope seat3s", "seat3s tope seat3i", "seat3i tope fork4 seat3m",
 ]
 seats = ["band1 groin1 topb topc side1 side0", "side1 topc topd glute0 side2", "side2 glute0 glute1 side3", "side3 glute1 glute2 side4", "glute0 topd glute1", "glute1 topd tope", "glute1 tope fork4 glute2"]
 
@@ -175,15 +183,15 @@ seats = ["band1 groin1 topb topc side1 side0", "side1 topc topd glute0 side2", "
 # From above it slopes straight off the chest, and it is round only below.
 # Its twelve corners start at the top and go round by the outside.
 CHEST_EDGE = "bust_top arm1p pec2 under2 under1 under0 pec0 sternum".split()
-base.add("bust_top", (.062, .040, 1.350), base.CHEST)
+base.add("bust_top", (.064, .042, 1.352), base.CHEST)
 for ring, (size, out) in enumerate(((1, 0), (.86, .54), (.52, .88))):
     for i, behind in enumerate((.054, .046, .040, .038, .052, .084, .099, .099, .094, .084, .074, .064)):
         across, up = math.sin(i * math.pi / 6), math.cos(i * math.pi / 6)
         over = max(up, 0)
         full = (out + (ring == 1) * .16 * max(-across, 0)) * (1 - (0, .16, .08)[ring] * over)
         length = size * (1 - (0, .20, .30)[ring] * over)
-        base.add(f"bust{ring}_{i}", (.060 + .002 * out + .054 * size * across, behind + (.117 - behind) * full,
-                                     1.256 - .005 * out + (.078 if up > 0 else .053) * length * up), base.CHEST)
+        base.add(f"bust{ring}_{i}", (.057 + .002 * out + .049 * size * across, behind + (.117 - behind) * full,
+                                     1.256 - .005 * out + (.071 if up > 0 else .053) * length * up), base.CHEST)
 bust_faces = []
 for i in range(4):  # Three corners of the bust for every two points of the chest.
     a, b, c = (CHEST_EDGE[(2 * i + k) % 8] for k in range(3))
@@ -193,10 +201,13 @@ cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 12} bust{ring + 1}_{(i + 1) 
 bust_faces += [cup_faces.pop(i) for i in (11, 10, 9, 8)][1:3]  # Bare above, towards the middle.
 bust_faces += ["bust0_11 bust0_0 bust1_11", "bust0_8 bust0_9 bust1_9"]
 cup_faces += ["bust0_0 bust1_0 bust1_11", "bust0_8 bust1_9 bust1_8"]
-base.add("bust_middle", (.061, .118, 1.247), base.CHEST)
+base.add("bust_middle", (.058, .117, 1.247), base.CHEST)
 cup_faces += [f"bust2_{i} bust2_{(i + 1) % 12} bust_middle" for i in range(12)]
 
 NEW_FACES = {
+    "base0 base1 neck1": "base0 base1 throat1 throat0",
+    "base0 neck1 neck0": "throat0 throat1 neck1 neck0",
+    **{f"base{i} base{i + 1} neck{i + 1} neck{i}": f"base{i} base{i + 1} throat{i + 1} throat{i}, throat{i} throat{i + 1} neck{i + 1} neck{i}" for i in range(1, 6)},
     **{old: seat_faces[i] if i < len(seats) - 1 else ",".join(seat_faces[i:]) for i, old in enumerate(seats)},
     "clav0 sternum pec0 pec1 arm1p clav2 clav1": "clav0 sternum bust_top clav2 clav1, clav2 bust_top arm1p," + ",".join(bust_faces),
     "pec1 pec2 arm2p arm1p": "pec2 arm2p arm1p",
@@ -315,13 +326,18 @@ def settle(z):
     return FORWARD * t * t * (3 - 2 * t), LONGER * np.clip((z - 1.020) / .120, 0, 1)
 
 
+def on_arm(p):
+    side, z = np.abs(p[:, 0]), p[:, 2]
+    return (z > .68) & (z < 1.29) & (side > np.interp(z, (.70, .95, 1.00, 1.12, 1.22, 1.27), (.170, .160, .150, .118, .104, .104)))
+
+
 def upright(p):
     """Where spots on the finished body are on the upright one."""
     side, z = np.abs(p[:, 0]), p[:, 2]
     level = np.linspace(.9, 1.3, 401)
     was = np.interp(z, level + settle(level)[1], level)
     was = np.where(z > 1.3, z - LONGER, np.where(z < .9, z, was))
-    arm = (z > .68) & (z < 1.29) & (side > np.interp(z, (.70, .95, 1.00, 1.12, 1.22, 1.27), (.170, .165, .155, .128, .114, .110)))
+    arm = on_arm(p)
     was = np.where(arm, z - LONGER, was)
     return np.stack([p[:, 0], p[:, 1] - np.where(arm, FORWARD, settle(was)[0]), was], 1)
 
@@ -391,6 +407,7 @@ def underwear(result, p, n, soft, cloth):
     band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
     band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
     straps = (np.abs(side - .0625) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
+    straps &= ~(ahead & (z < 1.350) & (side > .0640) & (n[:, 0] * np.sign(p[:, 0]) > .30))  # The slope beside the cup would smear it.
     def briefs(grow):
         before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
         behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
@@ -853,9 +870,10 @@ def paint(p, n, soft, cloth):
     lit(front & oval(side, z, 0, .985, .058, .030)), lit(front & oval(side, z, 0, .988, .034, .017))
     shade(front & line(side, z, .008, (0, 1.150), (0, 1.045)))
     shade(front & line(side, z, .009, (.106, .990), (.088, .955), (.070, .930)))
+    shade(front & line(side, z, .007, (.031, 1.440), (.009, 1.380)))
     navel = front & (column == 0) & (np.abs(z - 1.022) < .009)
     shade(navel), shade(navel)
-    # The back: the spine, soft shoulder blades, and two dimples.
+    # The back: the spine, soft shoulder blades, two dimples, and the crease of the seat.
     shade(back & line(side, z, .010, (0, 1.330), (0, 1.000)))
     shade(back & line(side, z, .009, (.046, 1.310), (.052, 1.270), (.074, 1.245)))
     lit(back & oval(side, z, .030, 1.090, .017, .060))
@@ -880,7 +898,7 @@ def paint(p, n, soft, cloth):
     lit((f < -.15) & shape(o, t, (-.50, .12), (.50, .12), (.46, .36), (.06, .60), (-.40, .40)))
     lit((f > .2) & (np.abs(o + .05) < .16) & (t > .12) & (t < .86))
     for toe in (.166, .166, .187, .187, .207, .207, .227, .227):
-        shade((np.abs(side - .060 - (toe - .1965) * .60) < .004) & (soft[:, 2] > .2) & (z < .075) & (forward > .112))
+        shade((np.abs(side - .046 - (toe - .1965) * .60) < .004) & (soft[:, 2] > .2) & (z < .075) & (forward > .112))
     # The head: a little shade under the nose, and in the ear.
     here = (head > 1.56) & (n[:, 1] > .35)
     for _ in range(2):
@@ -892,11 +910,15 @@ def paint(p, n, soft, cloth):
     pick = lambda colors, tone: ramp(colors)[np.clip(tone, 0, len(colors) - 1).astype(int)]
     skin = np.stack([np.interp(tone, range(len(SKIN)), channel) for channel in ramp(SKIN).T], 1)
     spot = lambda x, y, height, size: np.linalg.norm(at - [x, y, height], axis=1) < size
-    blood = spot(base.KNEE[0], .075, .53, .022) | spot(.308, .022, .811, .020) | spot(0, .100, 1.638 - DOWN, .012) 
+    blood = spot(base.KNEE[0], .075, .53, .022) | spot(WRIST.x + .034, WRIST.y + .026, WRIST.z - .077, .020) | spot(0, .100, 1.638 - DOWN, .012) 
     blood = blood[:, None] * .22 + (here & (np.hypot(side - .056, (head - 1.640) * 1.5) < .015))[:, None] * .12  # Cheeks.
     result = skin * (1 - blood) + BLOOD * blood
 
-    result = GARMENT(result, p, n, soft, cloth)
+    # Nothing is worn on the arms, but they hang close to the hips.
+    result = np.where((on_arm(p) & (z < 1.12))[:, None], result, GARMENT(result.copy(), p, n, soft, cloth))
+    # The crease of the seat shows through what she wears.
+    deep = back & (z > .866) & (z < .945) & (n[:, 2] < .6)
+    result = result * (1 - .24 * (deep & (side < .5 / DENSITY)) - .10 * (deep & (side >= .5 / DENSITY) & (side < 1.5 / DENSITY) & (z < .930)))[:, None]
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
     for down, text in enumerate(FACE.split()):
         for across, key in enumerate(text):
@@ -918,9 +940,25 @@ def tilt(degrees):
     return base.turn((0, 1, 0), degrees)
 
 
+KNEES_IN, ELBOWS_OUT = 3.2, 9  # Degrees.
+
+
 def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=4.0, wrist=0.0):
-    """His, with the legs closer together."""
-    return his_limbs(side, thigh, knee, foot, arm_swing, elbow, spread, legs_apart * .5 - 1.5, wrist)
+    """His, with the legs closer together, the thighs leaning in to the knees, and the forearms coming back in from the elbows."""
+    apart = legs_apart * .5 - 2.5
+    pose = his_limbs(side, thigh, knee, foot, arm_swing, elbow, spread, apart, wrist)
+    s = 1 if side == "r" else -1
+    out = lambda degrees: tilt(-s * degrees)
+    hang = lambda name, flat=False: (lambda way: (Vector((way.x, 0, way.z)) if flat else way).rotation_difference(Vector((0, 0, -1))))(
+        (base.BONES[f"{name}_{side}"][2] - base.BONES[f"{name}_{side}"][1]).normalized())
+    leg, shin, arm = hang("thigh", True), hang("shin", True), hang("upper_arm")
+    lean = KNEES_IN * max(0, 1 - knee / 90)
+    back = lean * math.dist(base.HIP, base.KNEE) / math.dist(base.KNEE, base.ANKLE)
+    pose["thigh_" + side] = pitch(thigh) @ out(apart - lean) @ leg
+    pose["shin_" + side] = leg.inverted() @ out(lean + back) @ pitch(-knee) @ shin
+    pose["foot_" + side] = shin.inverted() @ out(-back) @ pitch(foot)
+    pose["forearm_" + side] = arm.inverted() @ out(-ELBOWS_OUT) @ pitch(elbow) @ hang("forearm")
+    return pose
 
 
 def hands(pose, inward=0, flick=0):
@@ -937,7 +975,7 @@ def stand(pose, height, feet, *arms):
         x, y = feet[side]
         joint = pose.get("shift", 0) + (pose["hips"] @ (Vector((s * base.HIP[0], base.HIP[1], base.HIP[2])) - Vector((0, 0, .89)))).x
         apart = math.degrees(math.asin((x - joint) * s / .75))
-        base.step(pose, side, height, (y, .110, 0), *arms, legs_apart=(apart + 1.5) * 2, stretch=.999)
+        base.step(pose, side, height, (y, .110, 0), *arms, legs_apart=(apart + 2.5) * 2, stretch=.999)
         pose["foot_" + side] = pose["foot_" + side] @ tilt(s * apart)
     return pose
 
@@ -953,7 +991,7 @@ def idle(t):
         "chest": tilt(1.5 * late + 1) @ yaw(4 + 2 * late) @ pitch(1.5 * breath),
         "head": tilt(-3 - 2 * late) @ yaw(1 - 3 * late) @ pitch(- 1.5 * math.sin(2 * t * math.tau - .6)),
     }
-    stand(pose, .901, {"r": (.066, -.030), "l": (-.074, .002)}, -7 + 2 * breath, 20 + 3 * late, 15)
+    stand(pose, .901, {"r": (.046, -.030), "l": (-.052, .002)}, -7 + 2 * breath, 20 + 3 * late, 15)
     return hands(pose, 0, 14 + 3 * late), 0.0
 
 
