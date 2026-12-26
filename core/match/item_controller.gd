@@ -3,21 +3,47 @@ extends Node
 
 @export var game: Match
 
+## Action -> the attack that goes on for as long as it is held down, or null for throws and shots.
+var _repeating: Dictionary[StringName, AttackDef] = {}
+var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
+
+
+func _process(_delta: float) -> void:
+	for action: StringName in _repeating.keys():
+		var id := multiplayer.get_unique_id()
+		if not Input.is_action_pressed(action) or not game.state.can_act(id):
+			_repeating.erase(action)
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _repeating[action] and game.state.attack_of(id, action == &"alt_fire") == _repeating[action]:
+			_attack(id, action == &"alt_fire")
+
+
+func _attack(id: int, heavy: bool) -> void:
+	var player := game.get_player(id)
+	var attack := game.state.attack_of(id, heavy)
+	var now := Time.get_ticks_msec()
+	if attack == null or player.visual.is_attacking() or player.is_knocked_out() or now < _cooling_until.get(attack.move, 0):
+		return
+	_cooling_until[attack.move] = now + roundi(attack.cooldown * 1000.0)
+	player.visual.attack(heavy)
+	game.request_attack(heavy, player.camera_rig.aside())
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	var id := multiplayer.get_unique_id()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not game.state.can_act(id):
 		return
+	var held := game.state.held_item(id)
+	for action: StringName in [&"fire", &"alt_fire"]:
+		if event.is_action_pressed(action):
+			var repeats := held == null or not held.is_thrown() and held.spent == &""
+			_repeating[action] = game.state.attack_of(id, action == &"alt_fire") if repeats else null
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out():
 		return
-	var held := game.state.held_item(id)
 	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
 		game.request_wear()
 	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
-		var heavy := event.is_action_pressed(&"alt_fire")
-		visual.attack(heavy)
-		game.request_attack(heavy, game.get_player(id).camera_rig.aside())
+		_attack(id, event.is_action_pressed(&"alt_fire"))
 	elif event.is_action_pressed(&"slot_1"):
 		game.request_swap(0)
 	elif event.is_action_pressed(&"slot_2"):

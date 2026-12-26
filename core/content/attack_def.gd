@@ -12,8 +12,10 @@ extends Resource
 @export var arc_degrees := 120.0
 ## Seconds into the move when it hits.
 @export var hit_delay := 0.18
-## Seconds before the next attack or swap.
+## Seconds before a different attack or a swap.
 @export var duration := 0.6
+## Seconds before the same move again, if that is longer than `duration`.
+@export var cooldown := 0.0
 ## How hard it throws whoever it hits, in metres per second. Dead bodies too.
 @export var knockback := 7.0
 ## The chance that a hit knocks someone out, from 0 to 1.
