@@ -428,8 +428,8 @@ func _pigs() -> Array[Dictionary]:
 
 
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
-func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false) -> bool:
-	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out):
+func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, burns := false) -> bool:
+	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, burns):
 		return false
 	_dirty = true
 	if body:
@@ -651,7 +651,18 @@ func hear(sound: StringName, at: Vector3) -> void:
 	_hear.rpc(sound, at)
 
 
+## Has a placed prop call its set_off() on every machine.
+func set_off(uid: int) -> void:
+	_set_off.rpc(uid)
+
+
 # --- Messages from the server ----------------------------------------------
+
+@rpc("authority", "call_local", "reliable")
+func _set_off(uid: int) -> void:
+	if prop_holder.has_node(str(uid)):
+		prop_holder.get_node(str(uid)).set_off()
+
 
 @rpc("authority", "call_local", "unreliable")
 func _hear(sound: StringName, at: Vector3) -> void:

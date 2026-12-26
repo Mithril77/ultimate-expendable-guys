@@ -372,11 +372,13 @@ func burn_fuses(delta: float) -> Array[Dictionary]:
 	return blasts
 
 
-## Hurts a pig, held or not. Returns false if it can't be, or is dead already.
-func hurt_pig(pig: Dictionary, amount: int, knocks_out := false) -> bool:
+## Hurts a pig, held or not. Returns false if it can't be, or is dead already. `burns` chars it if this kills it.
+func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, burns := false) -> bool:
 	if phase != Phase.FIGHT or pig.health <= 0:
 		return false
 	pig.health = maxi(0, pig.health - amount)
+	if burns and pig.health == 0:
+		pig.burned = true
 	if knocks_out and pig.out <= 0.0:
 		pig.out = rules.knockout_seconds
 	return true

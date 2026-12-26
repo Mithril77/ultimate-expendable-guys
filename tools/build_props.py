@@ -28,7 +28,7 @@ CREAM = ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "
 ROTTEN = ["12100e", "1f1c18", "2f2a24", "403a31", "524a3e", "655c4d", "7a705e", "92866f"]
 # Smooth stuff, painted in a few flat tones by paint_plain.
 PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2e8ec", "e6f7f6"], "padding": CLOTH["red"],
-    "rope": CREAM, "steel": STEEL,
+    "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -1013,6 +1013,21 @@ def bouncy_pad():
     return [(base + top, nails, LAID, HERE)] + spring, False
 
 
+def fire_trap():
+    """Fire Trap: an iron plate, 2 m square and 0.1 m tall, with nine nozzles glowing inside."""
+    square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
+    plate = [Board(square(0, 0, .97), 0, .05, -.38, stone="iron")]
+    plate += [Board(square(x, y, .3), .05, .08, tone, stone="iron") for (x, y), tone in zip(
+        [(x, y) for x in (-.62, 0, .62) for y in (-.62, 0, .62)], (-.1, -.2, -.06, -.16, -.24, -.12, -.05, -.18, -.1))]
+    plate += [Board(level(-1, 1, y, y, .06), 0, .1, -.02, stone="iron") for y in (-.94, .94)]
+    plate += [Board([(x - .06, -.88), (x + .06, -.88), (x + .06, .88), (x - .06, .88)], 0, .1, -.02, stone="iron") for x in (-.94, .94)]
+    for x in (-.62, 0, .62):
+        for y in (-.62, 0, .62):
+            plate += [Board(square(x, y, .11), .08, .13, -.28, stone="iron"), Board(square(x, y, .06), .13, .135, .1, stone="ember")]
+    nails = [(np.array([x, y, .1]), np.array([0, 0, 1])) for x in (-.94, .94) for y in (-.94, 0, .94)]
+    return [(plate, nails, LAID, HERE)], False
+
+
 def arrow_parts(tip=HERE):
     """One arrow, 0.8 m long, flying towards -Z with its tip at `tip`."""
     tip = np.array(tip, float)
@@ -1455,7 +1470,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))

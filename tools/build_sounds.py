@@ -294,6 +294,14 @@ def _(i):
     x.put(whoosh(1.2, 120, 1400, 0.2), 0.05, 0.6, 0.4)
     return crumbs(x, "wood", 0.5, 3.2, 26, 150, 600, 0.22).done(2.4, 1.8)
 
+@sound("fire_jets", 0.8, 2)
+def _(i):
+    """A click underfoot, then a second of roaring flame that gutters out."""
+    t = tt(1.4)
+    roar = np.minimum(t / 0.05, 1) * np.where(t < 0.95, 1, np.exp(-(t - 0.95) * 9))
+    x = Mix(1.6).put(knock("metal", near(300), 0.15), 0, 0.6).put(filt(noise(1.4), [70, 700], "band") * roar, 0.03, 1.3)
+    return x.put(filt(noise(1.4), [900, 5000], "band") * roar * (0.7 + 0.3 * np.sin(2 * np.pi * near(17) * t)), 0.03, 0.5).put(whoosh(0.35, 200, 3000, 0.3), 0.02, 0.9).done()
+
 @sound("slash", 0.5, 2)
 def _(i):
     """A blade through the air: thinner and brighter than the bat, with a faint ring."""
