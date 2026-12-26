@@ -33,7 +33,8 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	global_transform = source.global_transform * (global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
 
 	for cosmetic: CosmeticDef in worn:
-		cosmetic.attach(skeleton)
+		if cosmetic.slot != &"hat":
+			cosmetic.attach(skeleton)
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()
@@ -57,6 +58,29 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 	for part: PhysicalBone3D in simulator.get_children():
 		var height := (part.global_position - global_position).dot(Vector3.UP)
 		part.linear_velocity = velocity + push * clampf(height, 0.2, 1.6)
+	for cosmetic: CosmeticDef in worn:
+		if cosmetic.slot == &"hat":
+			_throw_hat(cosmetic, skeleton, velocity + push * 1.6)
+
+
+## Hats come off: this one starts where he wore it, then pops up and tumbles on its own.
+func _throw_hat(cosmetic: CosmeticDef, skeleton: Skeleton3D, velocity: Vector3) -> void:
+	var head := skeleton.find_bone(cosmetic.bone)
+	var hat := RigidBody3D.new()
+	hat.collision_layer = 0
+	hat.collision_mask = SOLID_MASK
+	hat.continuous_cd = true
+	var model: Node3D = cosmetic.scene.instantiate()
+	hat.add_child(model)
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_convex_shape()
+		shape.transform = model.transform * mesh.transform
+		hat.add_child(shape)
+	add_child(hat)
+	hat.global_transform = skeleton.global_transform * skeleton.get_bone_global_pose(head) * skeleton.get_bone_global_rest(head).affine_inverse()
+	hat.linear_velocity = velocity + Vector3.UP * 2.5
+	hat.angular_velocity = Vector3.UP.cross(velocity).limit_length(4.0) + hat.global_basis.x * 3.0
 
 
 func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:
