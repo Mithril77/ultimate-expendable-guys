@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
-from paint_character import DENSITY, unwrap
+from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, unwrap
 
 COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 # Dark to light.
@@ -25,6 +25,8 @@ HAIR = ["2b1c15", "3b281d", "4c3527", "5d4332"]
 LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
+CARGO = ["40371f", "5b4e33", "75654a", "877653", "93825d", "a5946d"]
+COMPRESSION = ["0c0c0e", "131316", "1a1a1e", "222227", "2c2c32", "383840"]
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
@@ -36,6 +38,8 @@ COLORS = {
     "wolf_cut": ("HAIR", OTHER_HAIR),
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
+    "cargo_pants": ("CARGO", [["1f1610", "31241a", "433225", "503d2d", "5a4634", "6a5441"], ["1b2015", "2a3120", "3a432d", "465036", "505a3e", "606b4b"]]),  # Brown, green.
+    "compression_shirt": ("COMPRESSION", [["77787a", "929392", "acaba8", "bfbdb8", "cccac4", "d9d6d0"], ["101a2e", "182641", "213355", "2b4068", "364e7a", "456090"], ["2c0d0e", "421415", "591b1b", "6d2121", "802a29", "953a36"]]),  # White, blue, red.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
 }
@@ -354,8 +358,12 @@ def dye(codes, tone):
     return np.array([rgb(c) for c in codes])[np.clip(tone, 0, len(codes) - 1).astype(int)]
 
 
-def linen_pants():
-    """Loose linen pants, bunched up round the ankles over a pair of leather boots."""
+def trousers(legs, folds, paint, panels=()):
+    """Pants bunched up round the ankles, over a pair of leather boots.
+
+    legs and folds: the rings of the legs, from the top down, as `ring` takes them.
+    panels: raised pieces on the legs, as (name, angles, rows), a row being (z, how far out, weight).
+    """
     points, weights, polygons, leather = {}, {}, [], []
 
     def add(name, at, weight):
@@ -413,23 +421,36 @@ def linen_pants():
             x = max(centre[0] + c * wide * more, .006)
             add(name + letter, (x, centre[1] + s * deep * more, z - sag * math.cos(math.radians(angle - towards))), weight(letter) if callable(weight) else weight)
 
-    ring("hem", .765, (.116, .000), .112, .124, body.THIGH)
-    ring("thigh", .640, (.128, -.002), .098, .112, body.THIGH)
-    ring("over", .556, (.139, .002), .086, .100, body.THIGH)
-    ring("knee", .508, (.144, .006), .083, .096, lambda k: body.KNEECAP if k in "ab" else body.KNEE_CREASE if k in "de" else body.KNEE_CORNER)
-    ring("under", .458, (.147, -.006), .084, .096, body.SHIN)
-    ring("calf", .345, (.155, -.036), .090, .100, body.SHIN)
-    # The bunch: three folds of cloth sagging onto each other, each hanging lowest on another side.
-    folds = [(.262, .086, .098, .006, 90, ()), (.216, .102, .114, .020, 60, (("d", -.06), ("a", .05))), (.200, .087, .097, .018, 60, ()),
-             (.172, .103, .114, .018, 230, (("b", -.05), ("e", .05))), (.158, .088, .098, .014, 230, ()),
-             (.130, .101, .114, .010, 20, (("g", .05), ("d", .04))), (.112, .090, .100, .006, 90, ())]
+    for name, *spec in legs:
+        ring(name, *spec)
     for i, (z, wide, deep, sag, towards, uneven) in enumerate(folds):
         ring(f"fold{i}", z, (.166, -.050 + .002 * i), wide, deep, body.SHIN, sag, towards, uneven)
     ring("cuff", .124, (.168, -.046), .052, .058, body.SHIN)
-    rows = ["hem", "thigh", "over", "knee", "under", "calf"] + [f"fold{i}" for i in range(len(folds))] + ["cuff"]
+    rows = [spec[0] for spec in legs] + [f"fold{i}" for i in range(len(folds))] + ["cuff"]
     for high, low in zip(rows, rows[1:]):
         for a, b in zip("abcdefg", "bcdefga"):
             face(f"{high}{a} {high}{b} {low}{b} {low}{a}")
+
+    cloth = BVHTree.FromPolygons(list(points.values()), [[list(points).index(n) for n in f] for f in polygons])
+    panel_middle = {}
+    for name, angles, lines in panels:
+        for i, (z, by, weight) in enumerate(lines):
+            axis = Vector((*leg_middle(legs, z), z))
+            for j, angle in enumerate(angles):
+                way = Vector((math.cos(math.radians(angle)), math.sin(math.radians(angle)), 0))
+                near = axis + way * cloth.ray_cast(axis, way)[3]
+                add(f"{name}_{i}_{j}", near + way * by, weight)
+                if i in (0, len(lines) - 1) or j in (0, len(angles) - 1):
+                    add(f"{name}_{i}_{j}_in", near - way * .006, weight)
+        grid = [[f"{name}_{i}_{j}" for j in range(len(angles))] for i in range(len(lines))]
+        panel_middle[name] = sum((points[n] for line in grid for n in line), Vector()) / (len(lines) * len(angles))
+        panel_middle[name] = panel_middle[name].lerp(Vector((*leg_middle(legs, panel_middle[name].z), panel_middle[name].z)), .3)
+        for high, low in zip(grid, grid[1:]):
+            for j in range(len(angles) - 1):
+                face(f"{high[j]} {high[j + 1]} {low[j + 1]} {low[j]}")
+        border = grid[0] + [line[-1] for line in grid[1:]] + grid[-1][-2::-1] + [line[0] for line in grid[-2:0:-1]]
+        for one, two in zip(border, border[1:] + border[:1]):
+            face(f"{one} {two} {two}_in {one}_in")
 
     # The boots: a sole, and an upper that rises from the toe to the ankle. Both go round from the
     # inside of the toe, by the outside and the heel, back along the inside.
@@ -481,6 +502,8 @@ shaft4 shaft5 shaft6 shaft7 shaft8 shaft9 shaft10
             inside = Vector((.180, min(max(at.y, -.05), .14), .04 if at.z < .09 else at.z - .01))
             if names[0].startswith("welt"):
                 inside = at - Vector((0, 0, 1))
+        elif names[0].split("_")[0] in panel_middle:
+            inside = panel_middle[names[0].split("_")[0]]
         elif names[0] in top or names[0].startswith("waist"):
             inside = Vector((0, 0, .96))
         else:
@@ -488,6 +511,31 @@ shaft4 shaft5 shaft6 shaft7 shaft8 shaft9 shaft10
         if inside is not None and normal.dot(at - inside) < 0:
             names = names[::-1]
         result.append(tuple(order.index(n) for n in names))
+
+    return [points[n] for n in order], result, paint, leather, [weights[n] for n in order]
+
+
+def leg_middle(legs, z):
+    """Where the middle of a leg is at a height, sideways and forwards."""
+    rings = sorted((spec[1], spec[2]) for spec in legs)
+    return [float(np.interp(z, [r[0] for r in rings], [r[1][k] for r in rings])) for k in (0, 1)]
+
+
+KNEE_WEIGHTS = lambda k: body.KNEECAP if k in "ab" else body.KNEE_CREASE if k in "de" else body.KNEE_CORNER
+
+
+def linen_pants():
+    """Loose linen pants, bunched up round the ankles."""
+    legs = [("hem", .765, (.116, .000), .112, .124, body.THIGH),
+            ("thigh", .640, (.128, -.002), .098, .112, body.THIGH),
+            ("over", .556, (.139, .002), .086, .100, body.THIGH),
+            ("knee", .508, (.144, .006), .083, .096, KNEE_WEIGHTS),
+            ("under", .458, (.147, -.006), .084, .096, body.SHIN),
+            ("calf", .345, (.155, -.036), .090, .100, body.SHIN)]
+    # The bunch: three folds of cloth sagging onto each other, each hanging lowest on another side.
+    folds = [(.262, .086, .098, .006, 90, ()), (.216, .102, .114, .020, 60, (("d", -.06), ("a", .05))), (.200, .087, .097, .018, 60, ()),
+             (.172, .103, .114, .018, 230, (("b", -.05), ("e", .05))), (.158, .088, .098, .014, 230, ()),
+             (.130, .101, .114, .010, 20, (("g", .05), ("d", .04))), (.112, .090, .100, .006, 90, ())]
 
     def paint(p, n, soft, boot):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -530,7 +578,154 @@ shaft4 shaft5 shaft6 shaft7 shaft8 shaft9 shaft10
         hide = np.where((row == 3) & (np.mod(column + deep, 2) == 0) & (np.abs(n[:, 2]) < .7), 3, hide)
         return np.where(boot[:, None], dye(LEATHER, hide), dye(LINEN, tone))
 
-    return [points[n] for n in order], result, paint, leather, [weights[n] for n in order]
+    return trousers(legs, folds, paint)
+
+
+def cargo_pants():
+    """Sturdy cargo pants: a webbing belt, a flapped pocket on each thigh, and padded knees."""
+    legs = [("hem", .765, (.116, .000), .108, .122, body.THIGH),
+            ("thigh", .640, (.128, -.002), .099, .112, body.THIGH),
+            ("over", .556, (.139, .002), .089, .101, body.THIGH),
+            ("knee", .508, (.144, .006), .085, .097, KNEE_WEIGHTS),
+            ("under", .458, (.147, -.006), .084, .095, body.SHIN),
+            ("calf", .345, (.155, -.036), .086, .097, body.SHIN)]
+    folds = [(.240, .080, .092, .004, 90, ()), (.196, .088, .100, .012, 60, (("d", -.05), ("a", .04))), (.180, .082, .092, .010, 60, ()),
+             (.118, .091, .104, .006, 20, ()), (.103, .083, .094, .004, 90, ())]
+    pocket = (52, 5, -34)
+    panels = [("pocket", pocket, [(.752, .013, body.THIGH), (.612, .016, body.THIGH)]),
+              ("flap", (55, 5, -37), [(.768, .016, body.THIGH), (.724, .023, body.THIGH)]),
+              ("pad", (118, 88, 55), [(.572, .009, body.THIGH), (.508, .013, body.KNEECAP), (.440, .009, body.SHIN)])]
+
+    def paint(p, n, soft, boot):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        across = np.where(p[:, 0] < 0, -1, 1) * n[:, 0]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+        front, back, outside = n[:, 1] > .45, n[:, 1] < -.45, across > .6
+        within = lambda v, low, high: (v > low) & (v < high)
+        near = lambda a, b: np.hypot(side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))
+        line = lambda where, *ends, width=.0055: where & (near(*ends) < width)
+        middle = [np.interp(z, sorted(leg[1] for leg in legs), [leg[2][k] for leg in sorted(legs, key=lambda leg: leg[1])]) for k in (0, 1)]
+        angle = np.degrees(np.arctan2(forward - middle[1], side - middle[0]))
+
+        light = (n[:, 2] > .2) & (z < .22)
+        dark = (n[:, 2] < -.25) & (z < .25)
+        # Creases at the crotch, behind the knee and down the shin.
+        for ends in (((.030, .850), (.105, .812)), ((.045, .800), (.095, .752)), ((.100, .410), (.165, .385)), ((.125, .320), (.190, .296))):
+            dark |= line(front, *ends)
+        for ends in (((.030, .815), (.120, .775)), ((.085, .528), (.190, .512)), ((.095, .484), (.180, .464)), ((.120, .320), (.200, .296))):
+            dark |= line(back, *ends)
+        # Seams: the fly, down the outside, slanted hip pockets, the seat, and round the leg either side of the knee.
+        dark |= outside & (deep == 0) & within(z, .24, .950)
+        dark |= (column == 0) & within(z, .84, .950) | front & (column == 4) & within(z, .872, .950) | line(front, (.031, .872), (.004, .852), width=.004)
+        dark |= line(~back, (.105, .950), (.165, .868), width=.004) | line(back, (0, .895), (.150, .930), width=.004)
+        dark |= ((row == 75) | (row == 54)) & (z < .7)
+        tone = np.where(light, 5, np.where(dark, 2, 4))
+
+        # The thigh pocket: a stitched flap in shade underneath, and a pleat down the middle.
+        pocket = within(angle, -38, 56) & within(z, .608, .772)
+        tone = np.where(pocket & (row <= 92), 4, tone)
+        tone = np.where(pocket & (np.abs(angle - 5) < 3.2) & (z < .724), 2, tone)
+        tone = np.where(pocket & within(z, .704, .7235), 2, tone)
+        tone = np.where(pocket & (z > .7235), 5, tone)
+        tone = np.where(pocket & (row == 94), 3, tone)
+        tone = np.where(pocket & (np.abs(n[:, 2]) > .7), 2, tone)
+        # The knee pad: quilted in level ribs, inside a plain edge.
+        pad = within(angle, 53, 120) & within(z, .438, .574) & (n[:, 1] > .2)
+        tone = np.where(pad, 3 - (np.mod(row, 3) == 0), tone)
+        tone = np.where(pad & ((row >= 72) | (row <= 57)), 3, tone)
+
+        # The belt: dark webbing with a steel buckle, held by loops.
+        belt = within(z, .951, .991)
+        tone = np.where(belt, 1 - (np.abs(row - 124.5) > 1.6), tone)
+        tone = np.where(belt & (np.isin(column, (9, 10)) & (front | back) | outside & (np.abs(deep) < 1.5)), 3, tone)
+        tone = np.where((z > .9905) | (n[:, 2] > .9) & (z > .985), 0, tone)
+        cloth = dye(CARGO, tone)
+        buckle = belt & front & (column <= 4)
+        cloth = np.where(buckle[:, None], dye(IRON, 2 + (row == 126) - (column == 2) - (row <= 122)), cloth)
+
+        # Boots: a dark sole, a toe cap and laces.
+        hide = 1 + (n[:, 2] > .45) * 1 + ((soft[:, 2] > .5) & (z > .03)) * 1 - (soft[:, 2] < -.4)
+        hide = np.where((np.floor((forward - .135) * DENSITY + .5) == 0) & (z > .026), 0, hide)
+        laces = within(side, .152, .206) & within(forward, .030, .100) & (n[:, 2] > .3)
+        hide = np.where(laces, np.where(np.mod(deep, 3) == 0, 3, 0), hide)
+        hide = np.where(z < .0245, 0, hide)
+        return np.where(boot[:, None], dye(LEATHER, hide), cloth)
+
+    return trousers(legs, folds, paint, panels)
+
+
+def compression_shirt():
+    """A tight, short-sleeved shirt: the body's own polygons, let out a little, so it moves just like the skin."""
+    called = {i: name for name, i in body.points.items()}
+    parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "navel", "band", "side", "arm0", "arm1", "arm2", "arm3")
+    skin = [f for i, f in enumerate(body.faces) if i not in body.boxer_faces and all(called[v].startswith(parts) for v in f)]
+    corner = lambda f: [body.verts[v] for v in f]
+    facing = lambda q: sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+    flip = 1 if facing(corner(next(f for f in skin if body.points["waist3"] in f))).x > 0 else -1
+    around = {}
+    for f in skin:
+        for v in f:
+            around.setdefault(v, []).append(flip * facing(corner(f)))
+    # Each corner moves so that every polygon round it ends up the same distance from the skin, less at the bottom so that it tucks into pants.
+    order, points, weights = list(around), [], []
+    for v in order:
+        at, normals = body.verts[v], [list(n) for n in around[v]]
+        if at.x == 0:
+            normals += [[-x, y, z] for x, y, z in normals]
+        out = Vector(np.linalg.lstsq(np.array(normals), np.full(len(normals), .009 if at.z > 1.04 else .004), rcond=.3)[0])
+        points.append(Vector((0 if at.x == 0 else at.x + out.x, at.y + out.y, at.z + out.z)))
+        weights.append(body.weights[v])
+    # The sleeves end most of the way from the armpit to the next ring.
+    for letter in "pqrstv":
+        low, high = order.index(body.points["arm3" + letter]), order.index(body.points["arm2" + letter])
+        t = .72
+        points[low] = points[high].lerp(points[low], t)
+        weights[low] = {bone: w for bone in {**weights[low], **weights[high]} if (w := weights[high].get(bone, 0) * (1 - t) + weights[low].get(bone, 0) * t) > .001}
+    # Bent polygons fold outwards, whichever way the skin's fold, or it would poke through.
+    def fold(f):
+        """The triangles that take up the most room."""
+        if len(f) < 3:
+            return 0, []
+        options = []
+        for i in range(1, len(f) - 1):
+            (one, left), (two, right) = fold(f[:i + 1]), fold(f[i:])
+            a, b, c = points[f[0]], points[f[i]], points[f[-1]]
+            options.append((one + two + a.cross(b).dot(c), left + right + [(f[0], f[i], f[-1])]))
+        return max(options)
+
+    polygons = [triangle for f in skin for triangle in fold(tuple(order.index(v) for v in (f if flip > 0 else f[::-1])))[1]]
+    # Every open edge turns in to the skin.
+    sides = {e for f in polygons for e in zip(f, f[1:] + f[:1])}
+    turned = {}
+    for a, b in sorted(sides):
+        if (b, a) in sides or points[a].x == points[b].x == 0:
+            continue
+        for v in (a, b):
+            if v not in turned:
+                turned[v] = len(points)
+                away = sum((Vector(n) for n in around[order[v]]), Vector()).normalized()
+                at = points[v] - away * .014
+                points.append(Vector((0 if points[v].x == 0 else at.x, at.y, at.z)))
+                weights.append(weights[v])
+        polygons.append((b, a, turned[a], turned[b]))
+    elbow, shoulder = Vector((.316, -.030, 1.166)), Vector((.236, -.022, 1.408))
+
+    def paint(p, n, soft, _):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        # The muscles underneath show through: the skin's own light and dark, a step up or down.
+        ramp = np.array([rgb(c) for c in SKIN])
+        ramp = np.concatenate([ramp, ramp * .78 + BLOOD * .22])
+        under = paint_skin(p, n, soft, np.zeros(len(p), bool)).astype(float)
+        tone = np.argmin(np.linalg.norm(under[:, None] - ramp[None], axis=2), axis=1) % len(SKIN)
+        deep = np.floor(forward * DENSITY + .5)
+        tone = np.where((np.hypot(side, z - 1.066) < .02) & (n[:, 1] > .3), 3, tone)  # But no navel.
+        down = ((np.stack([side, forward, z], 1) - shoulder) @ (elbow - shoulder)) / (elbow - shoulder).length_squared
+        tone = np.where((side < .2) & (np.abs(n[:, 0]) > .6) & (deep == -1) & (z < 1.28), 1, tone)  # The side seam.
+        tone = np.where((side > .215) & (down > .47) & (down < .50), 1, tone)
+        tone = np.where((side < .075) & (z > 1.455) & (np.hypot(side / 1.05, (forward + .012) * .95) < .083), 1, tone)  # The collar.
+        return dye(COMPRESSION, tone)
+
+    return points, polygons, paint, None, weights
 
 
 def linen_shirt():
@@ -901,5 +1096,5 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt"]:
     build(name, *globals()[name]())
