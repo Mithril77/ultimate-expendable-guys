@@ -50,17 +50,19 @@ func _physics_process(delta: float) -> void:
 		if _stance != Player.Stance.MANTLE:
 			Sfx.play(&"mantle", global_position + Vector3.UP)
 		_air_time = 0.0
+		_last_rise = 0.0
 		_was_on_floor = true
 		_stance = _player.stance
 		return
 	_stance = _player.stance
 	if _player.velocity.y > Player.SPRINGING - 3.0 and _last_rise < Player.JUMP_SPEED:
 		Sfx.play(&"bounce", global_position)
+	var jumped := _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED and _last_rise < JUMP_RISE
 	_last_rise = _player.velocity.y
 	var ground := _player.ground_below(Player.SOLID_MASK)
 	var on_floor := ground != null
 	if not on_floor:
-		if _was_on_floor and _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED:
+		if jumped:
 			Sfx.play(&"jump", global_position)
 		_air_time += delta
 		_fall_speed = maxf(-_player.velocity.y, 0.0)
