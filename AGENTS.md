@@ -6,26 +6,30 @@ Several people and their AI agents work on this at once. These rules keep them o
 
 - Engine: **Godot 4.8 stable, standard build**. Never open the project in another version: it rewrites files.
 - Language: GDScript with static types. Tabs, `snake_case` files, `PascalCase` classes.
-- After a fresh clone, or after adding files: `godot --headless --path . --import`
+- After a fresh clone, run `tools/setup.sh`. It puts Godot at `/tmp/godot/godot` and imports the assets. After adding files: `/tmp/godot/godot --headless --path . --import`
 
-## Keep it lean
+## Keep it fast and lean
 
-Tokens cost money. Do the task the most straightforward way, then stop.
+People are waiting, and tokens cost money. Do the task the most straightforward way, then stop.
 
-- Read only the files the task needs. Search first; don't tour the repo or re-read files.
+- **Size the work to the request.** For a number, a colour, a rename or a small fix: search for it, change it, ship it. Aim for under 5 tool calls.
+- **Read little, all at once.** Search first, then read the parts you need in one or two commands. Don't tour the repo, re-read files, or read whole big files (`match.gd`, `player.gd`, `match_state.gd`, `tools/build_*.py`) for one function.
+- Read `docs/DECISIONS.md` only if the task changes how the game plays, and `docs/ARCHITECTURE.md` only for networking or a new system.
+- Make the whole change in one go, then check it once. Several small requests in one message are one branch and one pull request.
 - Make the smallest change that works. No extra features, refactors, options or docs nobody asked for.
+- Show the first good version. Don't polish in rounds before a person has seen it.
 - Don't start subagents, web research or long plans unless asked.
-- Pictures: one image with a couple of views per feature is plenty, and no videos, unless a person asks for more. Show it before waiting for the checks.
+- **Pictures:** only when you made or changed a model, texture or screen. Then one image with a couple of views, once, shown before you ship. For rules, numbers, controls, sounds and fixes: none. No videos unless a person asks.
 - If an approach fails twice, stop and say what's blocking you.
 - Finish with a sentence or two: what changed, and anything left untested.
 
 ## Testing
 
-GitHub runs the unit tests and the smoke test, with and without lag, on every pull request. **Let it.** By default:
+People playtest; GitHub checks the rest. Every pull request gets the unit tests, and a network match with lag if it could affect syncing. **Let it.** By default:
 
-- Don't run the smoke test, repeat runs or take screenshots locally unless a person asks or you are debugging a failure.
-- Changed a script or scene? One quick local check is enough: `godot --headless --path . res://tests/run_tests.tscn`
-- Changed only docs or numbers? No local check.
+- Don't write throwaway scenes or scripts to play through a feature, and don't run the smoke test locally, unless a person asks or you are debugging a failure.
+- Changed a script or scene? One quick local check is enough: `/tmp/godot/godot --headless --path . res://tests/run_tests.tscn`
+- Changed only docs or numbers? No local check, and no need for `tools/setup.sh`.
 - Add a test only for a new rule in `MatchState` or a bug that could come back.
 - Never merge while the `test` check is failing, and never claim something was tested when it wasn't.
 
@@ -35,10 +39,9 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 
 ## How we share work
 
-1. One GitHub issue per task. Assign yourself before starting; if it's assigned, it's taken.
+1. Before a big task, open a GitHub issue and assign yourself; if it's assigned, it's taken. The repo owner's Claude skips this.
 2. One branch per task, in your own clone or `git worktree`. Never push to `main`.
-3. Keep pull requests small and about one thing.
-   Merge the latest `main` into your branch just before you push. If a pull request conflicts, GitHub never starts its checks, so while you wait, look at `mergeable` too (`gh api repos/<owner>/<repo>/pulls/<number> --jq .mergeable`). If it is `false`, stop waiting and fix the conflict. The checks take about 2 minutes; if none have started after 1, find out why.
+3. Ship with `tools/ship.sh "Title" "What changed, and what is untested"`, with a 10 minute timeout. It commits, merges in the latest `main`, opens the pull request, waits for the checks and merges. If it reports a conflict or a failure, fix it and run it again. Don't write your own version. Agents that may not merge add `--no-merge`.
 4. A human approves any change to `core/`, `project.godot` or `addons/`.
    Exception: the repo owner's Claude may merge its own pull requests, including these, once the `test` check passes. It never merges anyone else's.
 5. Don't make game-design decisions in code. If `docs/DECISIONS.md` lists it as open, ask.
