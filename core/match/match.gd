@@ -648,11 +648,13 @@ func body_in_reach(player: Player) -> int:
 	return nearest
 
 
-## What a surface the player touches sounds like: wood, stone or metal.
+## What a surface the player touches sounds like: wood, stone or metal, or whatever a part of the map says, like grass.
 func sound_material_of(collider: Node) -> StringName:
 	while collider and collider != self:
 		if collider.has_meta(&"def"):
 			return collider.get_meta(&"def").sound_material
+		if collider.has_meta(&"sound_material"):
+			return collider.get_meta(&"sound_material")
 		collider = collider.get_parent()
 	return Registry.maps[map_id].sound_material
 

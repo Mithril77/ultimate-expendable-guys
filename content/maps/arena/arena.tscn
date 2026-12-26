@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/arena/block_room.gd" id="room"]
+[ext_resource type="Script" path="res://content/maps/arena/spike_floor.gd" id="spike_floor"]
+[ext_resource type="Script" path="res://core/content/hazard_area.gd" id="hazard"]
+[ext_resource type="Texture2D" path="res://content/props/spikes/spikes.png" id="spikes_png"]
 [ext_resource type="PackedScene" path="res://content/props/testing_block/testing_block.tscn" id="testing_block"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
@@ -20,6 +23,20 @@ size = Vector3(40, 40, 4)
 albedo_texture = ExtResource("texture")
 metallic_specular = 0.4
 roughness = 0.55
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="spike_base"]
+size = Vector3(4, 0.1, 4)
+
+[sub_resource type="BoxShape3D" id="spike_points"]
+size = Vector3(3.7, 0.8, 3.7)
+
+[sub_resource type="BoxShape3D" id="spike_room"]
+size = Vector3(3.2, 0.9, 3.2)
+
+[sub_resource type="StandardMaterial3D" id="spikes_mat"]
+albedo_texture = ExtResource("spikes_png")
+metallic_specular = 0.1
 texture_filter = 2
 
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
@@ -75,6 +92,628 @@ shape = SubResource("end")
 material_override = SubResource("block")
 cast_shadow = 0
 script = ExtResource("room")
+
+[node name="Spikes" type="Node3D" parent="."]
+
+[node name="Meshes" type="MultiMeshInstance3D" parent="Spikes"]
+material_override = SubResource("spikes_mat")
+script = ExtResource("spike_floor")
+
+[node name="Base" type="StaticBody3D" parent="Spikes"]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Shape1" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-18, 0.05, -14)
+shape = SubResource("spike_base")
+
+[node name="Shape2" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-18, 0.05, -6)
+shape = SubResource("spike_base")
+
+[node name="Shape3" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-18, 0.05, 2)
+shape = SubResource("spike_base")
+
+[node name="Shape4" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-18, 0.05, 10)
+shape = SubResource("spike_base")
+
+[node name="Shape5" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-18, 0.05, 18)
+shape = SubResource("spike_base")
+
+[node name="Shape6" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-14, 0.05, -18)
+shape = SubResource("spike_base")
+
+[node name="Shape7" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-14, 0.05, -10)
+shape = SubResource("spike_base")
+
+[node name="Shape8" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-14, 0.05, -2)
+shape = SubResource("spike_base")
+
+[node name="Shape9" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-14, 0.05, 6)
+shape = SubResource("spike_base")
+
+[node name="Shape10" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-14, 0.05, 14)
+shape = SubResource("spike_base")
+
+[node name="Shape11" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-10, 0.05, -14)
+shape = SubResource("spike_base")
+
+[node name="Shape12" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-10, 0.05, -6)
+shape = SubResource("spike_base")
+
+[node name="Shape13" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-10, 0.05, 2)
+shape = SubResource("spike_base")
+
+[node name="Shape14" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-10, 0.05, 10)
+shape = SubResource("spike_base")
+
+[node name="Shape15" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-10, 0.05, 18)
+shape = SubResource("spike_base")
+
+[node name="Shape16" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-6, 0.05, -18)
+shape = SubResource("spike_base")
+
+[node name="Shape17" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-6, 0.05, -10)
+shape = SubResource("spike_base")
+
+[node name="Shape18" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-6, 0.05, -2)
+shape = SubResource("spike_base")
+
+[node name="Shape19" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-6, 0.05, 6)
+shape = SubResource("spike_base")
+
+[node name="Shape20" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-6, 0.05, 14)
+shape = SubResource("spike_base")
+
+[node name="Shape21" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-2, 0.05, -14)
+shape = SubResource("spike_base")
+
+[node name="Shape22" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-2, 0.05, -6)
+shape = SubResource("spike_base")
+
+[node name="Shape23" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-2, 0.05, 2)
+shape = SubResource("spike_base")
+
+[node name="Shape24" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-2, 0.05, 10)
+shape = SubResource("spike_base")
+
+[node name="Shape25" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(-2, 0.05, 18)
+shape = SubResource("spike_base")
+
+[node name="Shape26" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(2, 0.05, -18)
+shape = SubResource("spike_base")
+
+[node name="Shape27" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(2, 0.05, -10)
+shape = SubResource("spike_base")
+
+[node name="Shape28" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(2, 0.05, -2)
+shape = SubResource("spike_base")
+
+[node name="Shape29" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(2, 0.05, 6)
+shape = SubResource("spike_base")
+
+[node name="Shape30" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(2, 0.05, 14)
+shape = SubResource("spike_base")
+
+[node name="Shape31" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(6, 0.05, -14)
+shape = SubResource("spike_base")
+
+[node name="Shape32" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(6, 0.05, -6)
+shape = SubResource("spike_base")
+
+[node name="Shape33" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(6, 0.05, 2)
+shape = SubResource("spike_base")
+
+[node name="Shape34" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(6, 0.05, 10)
+shape = SubResource("spike_base")
+
+[node name="Shape35" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(6, 0.05, 18)
+shape = SubResource("spike_base")
+
+[node name="Shape36" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(10, 0.05, -18)
+shape = SubResource("spike_base")
+
+[node name="Shape37" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(10, 0.05, -10)
+shape = SubResource("spike_base")
+
+[node name="Shape38" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(10, 0.05, -2)
+shape = SubResource("spike_base")
+
+[node name="Shape39" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(10, 0.05, 6)
+shape = SubResource("spike_base")
+
+[node name="Shape40" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(10, 0.05, 14)
+shape = SubResource("spike_base")
+
+[node name="Shape41" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(14, 0.05, -14)
+shape = SubResource("spike_base")
+
+[node name="Shape42" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(14, 0.05, -6)
+shape = SubResource("spike_base")
+
+[node name="Shape43" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(14, 0.05, 2)
+shape = SubResource("spike_base")
+
+[node name="Shape44" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(14, 0.05, 10)
+shape = SubResource("spike_base")
+
+[node name="Shape45" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(14, 0.05, 18)
+shape = SubResource("spike_base")
+
+[node name="Shape46" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(18, 0.05, -18)
+shape = SubResource("spike_base")
+
+[node name="Shape47" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(18, 0.05, -10)
+shape = SubResource("spike_base")
+
+[node name="Shape48" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(18, 0.05, -2)
+shape = SubResource("spike_base")
+
+[node name="Shape49" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(18, 0.05, 6)
+shape = SubResource("spike_base")
+
+[node name="Shape50" type="CollisionShape3D" parent="Spikes/Base"]
+position = Vector3(18, 0.05, 14)
+shape = SubResource("spike_base")
+
+[node name="KeepOut" type="StaticBody3D" parent="Spikes"]
+editor_description = "Touches nobody. Keeps props from being placed inside the spikes."
+collision_layer = 0
+collision_mask = 0
+
+[node name="Shape1" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-18, 0.45, -14)
+shape = SubResource("spike_room")
+
+[node name="Shape2" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-18, 0.45, -6)
+shape = SubResource("spike_room")
+
+[node name="Shape3" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-18, 0.45, 2)
+shape = SubResource("spike_room")
+
+[node name="Shape4" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-18, 0.45, 10)
+shape = SubResource("spike_room")
+
+[node name="Shape5" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-18, 0.45, 18)
+shape = SubResource("spike_room")
+
+[node name="Shape6" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-14, 0.45, -18)
+shape = SubResource("spike_room")
+
+[node name="Shape7" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-14, 0.45, -10)
+shape = SubResource("spike_room")
+
+[node name="Shape8" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-14, 0.45, -2)
+shape = SubResource("spike_room")
+
+[node name="Shape9" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-14, 0.45, 6)
+shape = SubResource("spike_room")
+
+[node name="Shape10" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-14, 0.45, 14)
+shape = SubResource("spike_room")
+
+[node name="Shape11" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-10, 0.45, -14)
+shape = SubResource("spike_room")
+
+[node name="Shape12" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-10, 0.45, -6)
+shape = SubResource("spike_room")
+
+[node name="Shape13" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-10, 0.45, 2)
+shape = SubResource("spike_room")
+
+[node name="Shape14" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-10, 0.45, 10)
+shape = SubResource("spike_room")
+
+[node name="Shape15" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-10, 0.45, 18)
+shape = SubResource("spike_room")
+
+[node name="Shape16" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-6, 0.45, -18)
+shape = SubResource("spike_room")
+
+[node name="Shape17" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-6, 0.45, -10)
+shape = SubResource("spike_room")
+
+[node name="Shape18" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-6, 0.45, -2)
+shape = SubResource("spike_room")
+
+[node name="Shape19" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-6, 0.45, 6)
+shape = SubResource("spike_room")
+
+[node name="Shape20" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-6, 0.45, 14)
+shape = SubResource("spike_room")
+
+[node name="Shape21" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-2, 0.45, -14)
+shape = SubResource("spike_room")
+
+[node name="Shape22" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-2, 0.45, -6)
+shape = SubResource("spike_room")
+
+[node name="Shape23" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-2, 0.45, 2)
+shape = SubResource("spike_room")
+
+[node name="Shape24" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-2, 0.45, 10)
+shape = SubResource("spike_room")
+
+[node name="Shape25" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(-2, 0.45, 18)
+shape = SubResource("spike_room")
+
+[node name="Shape26" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(2, 0.45, -18)
+shape = SubResource("spike_room")
+
+[node name="Shape27" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(2, 0.45, -10)
+shape = SubResource("spike_room")
+
+[node name="Shape28" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(2, 0.45, -2)
+shape = SubResource("spike_room")
+
+[node name="Shape29" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(2, 0.45, 6)
+shape = SubResource("spike_room")
+
+[node name="Shape30" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(2, 0.45, 14)
+shape = SubResource("spike_room")
+
+[node name="Shape31" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(6, 0.45, -14)
+shape = SubResource("spike_room")
+
+[node name="Shape32" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(6, 0.45, -6)
+shape = SubResource("spike_room")
+
+[node name="Shape33" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(6, 0.45, 2)
+shape = SubResource("spike_room")
+
+[node name="Shape34" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(6, 0.45, 10)
+shape = SubResource("spike_room")
+
+[node name="Shape35" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(6, 0.45, 18)
+shape = SubResource("spike_room")
+
+[node name="Shape36" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(10, 0.45, -18)
+shape = SubResource("spike_room")
+
+[node name="Shape37" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(10, 0.45, -10)
+shape = SubResource("spike_room")
+
+[node name="Shape38" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(10, 0.45, -2)
+shape = SubResource("spike_room")
+
+[node name="Shape39" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(10, 0.45, 6)
+shape = SubResource("spike_room")
+
+[node name="Shape40" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(10, 0.45, 14)
+shape = SubResource("spike_room")
+
+[node name="Shape41" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(14, 0.45, -14)
+shape = SubResource("spike_room")
+
+[node name="Shape42" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(14, 0.45, -6)
+shape = SubResource("spike_room")
+
+[node name="Shape43" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(14, 0.45, 2)
+shape = SubResource("spike_room")
+
+[node name="Shape44" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(14, 0.45, 10)
+shape = SubResource("spike_room")
+
+[node name="Shape45" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(14, 0.45, 18)
+shape = SubResource("spike_room")
+
+[node name="Shape46" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(18, 0.45, -18)
+shape = SubResource("spike_room")
+
+[node name="Shape47" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(18, 0.45, -10)
+shape = SubResource("spike_room")
+
+[node name="Shape48" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(18, 0.45, -2)
+shape = SubResource("spike_room")
+
+[node name="Shape49" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(18, 0.45, 6)
+shape = SubResource("spike_room")
+
+[node name="Shape50" type="CollisionShape3D" parent="Spikes/KeepOut"]
+position = Vector3(18, 0.45, 14)
+shape = SubResource("spike_room")
+
+[node name="Points" type="Area3D" parent="Spikes"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("hazard")
+damage = 1000
+min_fall_speed = 10.0
+
+[node name="Shape1" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-18, 0.5, -14)
+shape = SubResource("spike_points")
+
+[node name="Shape2" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-18, 0.5, -6)
+shape = SubResource("spike_points")
+
+[node name="Shape3" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-18, 0.5, 2)
+shape = SubResource("spike_points")
+
+[node name="Shape4" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-18, 0.5, 10)
+shape = SubResource("spike_points")
+
+[node name="Shape5" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-18, 0.5, 18)
+shape = SubResource("spike_points")
+
+[node name="Shape6" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-14, 0.5, -18)
+shape = SubResource("spike_points")
+
+[node name="Shape7" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-14, 0.5, -10)
+shape = SubResource("spike_points")
+
+[node name="Shape8" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-14, 0.5, -2)
+shape = SubResource("spike_points")
+
+[node name="Shape9" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-14, 0.5, 6)
+shape = SubResource("spike_points")
+
+[node name="Shape10" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-14, 0.5, 14)
+shape = SubResource("spike_points")
+
+[node name="Shape11" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-10, 0.5, -14)
+shape = SubResource("spike_points")
+
+[node name="Shape12" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-10, 0.5, -6)
+shape = SubResource("spike_points")
+
+[node name="Shape13" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-10, 0.5, 2)
+shape = SubResource("spike_points")
+
+[node name="Shape14" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-10, 0.5, 10)
+shape = SubResource("spike_points")
+
+[node name="Shape15" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-10, 0.5, 18)
+shape = SubResource("spike_points")
+
+[node name="Shape16" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-6, 0.5, -18)
+shape = SubResource("spike_points")
+
+[node name="Shape17" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-6, 0.5, -10)
+shape = SubResource("spike_points")
+
+[node name="Shape18" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-6, 0.5, -2)
+shape = SubResource("spike_points")
+
+[node name="Shape19" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-6, 0.5, 6)
+shape = SubResource("spike_points")
+
+[node name="Shape20" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-6, 0.5, 14)
+shape = SubResource("spike_points")
+
+[node name="Shape21" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-2, 0.5, -14)
+shape = SubResource("spike_points")
+
+[node name="Shape22" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-2, 0.5, -6)
+shape = SubResource("spike_points")
+
+[node name="Shape23" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-2, 0.5, 2)
+shape = SubResource("spike_points")
+
+[node name="Shape24" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-2, 0.5, 10)
+shape = SubResource("spike_points")
+
+[node name="Shape25" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(-2, 0.5, 18)
+shape = SubResource("spike_points")
+
+[node name="Shape26" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(2, 0.5, -18)
+shape = SubResource("spike_points")
+
+[node name="Shape27" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(2, 0.5, -10)
+shape = SubResource("spike_points")
+
+[node name="Shape28" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(2, 0.5, -2)
+shape = SubResource("spike_points")
+
+[node name="Shape29" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(2, 0.5, 6)
+shape = SubResource("spike_points")
+
+[node name="Shape30" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(2, 0.5, 14)
+shape = SubResource("spike_points")
+
+[node name="Shape31" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(6, 0.5, -14)
+shape = SubResource("spike_points")
+
+[node name="Shape32" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(6, 0.5, -6)
+shape = SubResource("spike_points")
+
+[node name="Shape33" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(6, 0.5, 2)
+shape = SubResource("spike_points")
+
+[node name="Shape34" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(6, 0.5, 10)
+shape = SubResource("spike_points")
+
+[node name="Shape35" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(6, 0.5, 18)
+shape = SubResource("spike_points")
+
+[node name="Shape36" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(10, 0.5, -18)
+shape = SubResource("spike_points")
+
+[node name="Shape37" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(10, 0.5, -10)
+shape = SubResource("spike_points")
+
+[node name="Shape38" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(10, 0.5, -2)
+shape = SubResource("spike_points")
+
+[node name="Shape39" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(10, 0.5, 6)
+shape = SubResource("spike_points")
+
+[node name="Shape40" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(10, 0.5, 14)
+shape = SubResource("spike_points")
+
+[node name="Shape41" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(14, 0.5, -14)
+shape = SubResource("spike_points")
+
+[node name="Shape42" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(14, 0.5, -6)
+shape = SubResource("spike_points")
+
+[node name="Shape43" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(14, 0.5, 2)
+shape = SubResource("spike_points")
+
+[node name="Shape44" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(14, 0.5, 10)
+shape = SubResource("spike_points")
+
+[node name="Shape45" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(14, 0.5, 18)
+shape = SubResource("spike_points")
+
+[node name="Shape46" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(18, 0.5, -18)
+shape = SubResource("spike_points")
+
+[node name="Shape47" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(18, 0.5, -10)
+shape = SubResource("spike_points")
+
+[node name="Shape48" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(18, 0.5, -2)
+shape = SubResource("spike_points")
+
+[node name="Shape49" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(18, 0.5, 6)
+shape = SubResource("spike_points")
+
+[node name="Shape50" type="CollisionShape3D" parent="Spikes/Points"]
+position = Vector3(18, 0.5, 14)
+shape = SubResource("spike_points")
 
 [node name="StartBlock" parent="." instance=ExtResource("testing_block")]
 position = Vector3(2, 4, 18)
