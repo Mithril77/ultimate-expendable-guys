@@ -24,7 +24,7 @@
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
-- Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Carrying someone also makes them slow. The knocked out are dropped when they come round
+- Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
@@ -62,7 +62,7 @@
 | Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
-| Carrying | F picks up a body within reach, at half speed. Being knocked out, dying or finishing drops the body. |
+| Carrying | E picks up a body within reach, unless an item is about as near. Bodies and chests slow the carrier to 80% speed. Being knocked out, dying or finishing drops the body. |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |

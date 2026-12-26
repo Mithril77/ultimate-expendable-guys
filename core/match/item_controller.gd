@@ -26,5 +26,3 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_swap(1 - game.state.players[id].active)
 	elif event.is_action_pressed(&"pick_up"):
 		game.request_pick_up()
-	elif event.is_action_pressed(&"carry"):
-		game.request_carry()

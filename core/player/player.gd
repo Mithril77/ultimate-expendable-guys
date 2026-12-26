@@ -20,7 +20,8 @@ const GROUND_DECEL := 51.0
 const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
 const AIR_ACCEL := 11.0
 const AIR_OVERSPEED_DECEL := 1.0
-const CARRY_SPEED := 0.5 ## Share of the normal speed while carrying someone.
+const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
+const CHEST := -1 ## In `carrying`, for a chest.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
 const CROUCH_SPEED := 3.2
@@ -92,7 +93,7 @@ var mantle_from := Vector3.ZERO
 var mantle_to := Vector3.ZERO
 var events_taken := 0 ## How many of the server's `_events` have been applied.
 var out_until := 0 ## The tick a knocked out player comes round.
-var carrying := 0 ## Whose body is on this player's shoulder, or 0.
+var carrying := 0 ## Whose body is on this player's shoulder, CHEST, or 0.
 var carried_by := 0
 
 var _match: Match

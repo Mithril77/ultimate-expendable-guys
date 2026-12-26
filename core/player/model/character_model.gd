@@ -218,7 +218,7 @@ func get_up(ragdoll: Ragdoll) -> void:
 
 
 func _process(delta: float) -> void:
-	_arm.carrying = _player.carrying != 0
+	_arm.carrying = _player.carrying > 0
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_half_turns.active = _get_up.active

@@ -11,6 +11,7 @@ const PLAYER_SCENE := preload("res://core/player/player.tscn")
 const DEFAULT_MODE := &"normal"
 const DEFAULT_MAP := &"arena"
 const PICK_UP_REACH := 2.0
+const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
 const HAT_THROW_SPEED := 13.0
@@ -40,6 +41,8 @@ var _busy_until: Dictionary[int, int] = {}
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
 var _carrying: Dictionary[int, int] = {}
+## Server only: whoever has been told that they have a chest in their arms.
+var _hauling: Dictionary[int, bool] = {}
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
 
@@ -157,10 +160,6 @@ func request_attack(heavy: bool) -> void:
 	_server_attack.rpc_id(1, heavy)
 
 
-func request_carry() -> void:
-	_server_carry.rpc_id(1)
-
-
 func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
@@ -198,6 +197,10 @@ func _server_swap(slot: int) -> void:
 func _server_pick_up() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
+		return
+	var body := body_in_reach(get_player(id))
+	if body != 0:
+		_carry(id, body)
 		return
 	var item := item_in_reach(get_player(id))
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
@@ -237,11 +240,8 @@ func _server_attack(heavy: bool) -> void:
 			_dirty = true
 
 
-@rpc("any_peer", "call_local", "reliable")
-func _server_carry() -> void:
-	var id := multiplayer.get_remote_sender_id()
-	var body := body_in_reach(get_player(id)) if _is_able(id) else 0
-	if body != 0 and body not in _carrying.values():
+func _carry(id: int, body: int) -> void:
+	if body not in _carrying.values():
 		if _carrying.has(id):
 			_put_down(id, get_player(id).put_down_spot())
 		state.carry_body(id, get_player(id).drop_spot(), get_player(id).rotation.y)
@@ -354,6 +354,16 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests.
+	for id: int in state.players:
+		var held := state.held_item(id)
+		var has_chest := held != null and held.is_loot
+		if get_player(id) and has_chest != _hauling.has(id):
+			if has_chest:
+				_hauling[id] = true
+			else:
+				_hauling.erase(id)
+			get_player(id).add_event({carrying = Player.CHEST if has_chest else _carrying.get(id, 0)})
 
 
 ## Hurts, pushes and maybe knocks out one player.
@@ -467,6 +477,7 @@ func _settle_items() -> void:
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
 	_carrying.clear()
+	_hauling.clear()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
 	var index := 0
@@ -625,10 +636,13 @@ func item_in_reach(player: Player) -> Dictionary:
 	return nearest
 
 
-## The nearest knocked out or dead player someone could pick up, or 0.
+## The nearest knocked out or dead player someone could pick up, or 0 if an item is about as near.
 func body_in_reach(player: Player) -> int:
 	var nearest := 0
 	var distance := PICK_UP_REACH
+	var item := item_in_reach(player)
+	if not item.is_empty(): # What the dead drop lies right on top of them.
+		distance = (player.global_position + Vector3.UP).distance_to(item.at) - ITEMS_FIRST
 	for body: Player in player_holder.get_children():
 		var gap := (player.global_position + Vector3.UP).distance_to(body.global_position)
 		if body != player and body.is_limp() and body.carried_by == 0 and gap < distance:
@@ -653,6 +667,7 @@ func _on_session_started() -> void:
 func _on_session_ended(_reason: String) -> void:
 	set_mode(DEFAULT_MODE)
 	_carrying.clear()
+	_hauling.clear()
 	_sync_players()
 	_sync_props()
 	_sync_items()
