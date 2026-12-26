@@ -93,11 +93,6 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
                     tone[y, x:x + 1 + int(3 * (1 - min(y - PAD, h - PAD - y) / length))] -= .27
                 if rng.random() < .12:
                     x = int(np.clip(x + rng.choice([-1, 1]), 1, w - 4))
-        if rng.random() < .2 and h > 160:  # A knot.
-            x, y = rng.integers(PAD + 14, w - PAD - 14), rng.integers(48, h - 48)
-            d = np.hypot(px + PAD - x, (py + PAD - y) * .7)
-            tone[d < 11] -= .125
-            tone[d < 5] -= .125
 
     # Worn edges: light catches the upper ones, dirt gathers on the rest.
     centre = corners.mean(0)
