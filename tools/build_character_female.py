@@ -146,7 +146,7 @@ for row in (
 for row in (
     ("brow0", 0, .0980, 1.6920), ("brow1", .0150, .0965, 1.6930), ("brow_arch", .0400, .0920, 1.6985), ("brow2", .0600, .0835, 1.6915),
     ("ridge0", .0150, .0935, 1.6875), ("ridge_arch", .0400, .0890, 1.6930), ("ridge1", .0600, .0805, 1.6875),
-    ("nose0", 0, .1045, 1.6450), ("nose1", .0055, .1032, 1.6445), ("nose2", .0100, .0925, 1.6385), ("nose3", 0, .0945, 1.6380),
+    ("nose0", 0, .1050, 1.6300), ("nose1", .0055, .1037, 1.6295), ("nose2", .0100, .0925, 1.6235), ("nose3", 0, .0945, 1.6230),
     ("cheek0", .0675, .0730, 1.6440), ("cheek1", .0570, .0750, 1.6020), ("chin0", 0, .0910, 1.5640), ("chin1", .0180, .0865, 1.5660),
     ("jaw0", .0640, .0040, 1.5940), ("jaw1", .0480, .0440, 1.5725),
 ):
@@ -849,7 +849,7 @@ def paint(p, n, soft, cloth):
     pick = lambda colors, tone: ramp(colors)[np.clip(tone, 0, len(colors) - 1).astype(int)]
     skin = np.stack([np.interp(tone, range(len(SKIN)), channel) for channel in ramp(SKIN).T], 1)
     spot = lambda x, y, height, size: np.linalg.norm(at - [x, y, height], axis=1) < size
-    blood = spot(base.KNEE[0], .075, .53, .022) | spot(.308, .022, .811, .020) | spot(0, .100, 1.651 - DOWN, .012) 
+    blood = spot(base.KNEE[0], .075, .53, .022) | spot(.308, .022, .811, .020) | spot(0, .100, 1.638 - DOWN, .012) 
     blood = blood[:, None] * .22 + (here & (np.hypot(side - .056, (head - 1.640) * 1.5) < .015))[:, None] * .12  # Cheeks.
     result = skin * (1 - blood) + BLOOD * blood
 
