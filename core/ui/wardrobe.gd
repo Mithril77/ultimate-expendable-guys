@@ -5,8 +5,8 @@ extends Control
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments", hair = "Hair", beard = "Beard", eyes = "Eyes"}
-const LOOKS: Array[StringName] = [&"hair", &"beard", &"eyes"]
+const SLOT_NAMES: Dictionary[StringName, String] = {hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments", hair = "Hair", beard = "Beard", face = "Face", eyes = "Eyes"}
+const LOOKS: Array[StringName] = [&"hair", &"beard", &"face", &"eyes"]
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)

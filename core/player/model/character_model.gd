@@ -103,6 +103,9 @@ func take_off(slot: StringName) -> void:
 		_holders[slot].queue_free()
 		_holders.erase(slot)
 		_fit_hair()
+		if slot == &"face":
+			for parameter: StringName in [&"paint", &"lid"]:
+				(_head().get_surface_override_material(0) as ShaderMaterial).set_shader_parameter(parameter, null)
 
 
 ## `id` is a cosmetic, or &"" for nothing.
