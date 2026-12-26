@@ -15,14 +15,14 @@ const SPRINT_SPEED := 10.5
 const GHOST_SPEED := 10.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
-const LIMP_GRAVITY := 12.0 ## For bodies, about what their ragdolls fall at. The living's would yank them down.
+const LIMP_GRAVITY := 12.0 ## For bodies and their ragdolls. The living's would yank them down.
 const GROUND_ACCEL := 32.0
 const SPRINT_ACCEL := 12.0 ## From SPEED up.
 const GROUND_BRAKE := 45.0 ## Setting off, and turning back.
 const GROUND_TURN := 60.0 ## Sideways, so the faster you go, the wider you turn. Turning costs no speed.
 const GROUND_DECEL := 28.0 ## Letting go of the keys.
 const GROUND_OVERSPEED_DECEL := 10.0 ## How fast extra momentum bleeds off.
-const LIMP_DECEL := 14.5
+const LIMP_DECEL := 12.0
 const AIR_ACCEL := 16.0
 const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
@@ -132,8 +132,7 @@ var _stop_form := Form.NONE
 var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), at, carrying and carried_by.
 var _seen_spawns := 0
 var _ragdoll: Ragdoll
-var _limp: Ragdoll ## While knocked out. It trails after the real position.
-var _last_push := Vector3.ZERO
+var _limp: Ragdoll ## While knocked out.
 
 @onready var input: PlayerInput = $Input
 @onready var visual: CharacterModel = $Visual
@@ -216,12 +215,11 @@ func apply_data(data: Dictionary) -> void:
 	# Before a ragdoll copies what he is wearing.
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
-	_last_push = data.push
 	if alive and not data.alive:
 		# Health is left over when a round simply ends.
 		stop(Form.DEAD if data.health <= 0 else Form.NONE)
 		if data.health <= 0:
-			_drop_ragdoll(data.push)
+			_drop_ragdoll()
 			var fell := global_position.y < _match.map.kill_height + 1.0
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
@@ -272,7 +270,7 @@ func put_down_spot(lift := 0.0) -> Vector3:
 ## Server only. Throws the player on the next simulated tick, and knocks them out for `out_seconds`.
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
-	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or not _match.state.players[player_id].alive else 1.0)
+	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or is_limp() or not _match.state.players[player_id].alive else 1.0)
 	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
 
 
@@ -300,15 +298,14 @@ func can_reach(other: Player) -> bool:
 	return _ray(global_position + Vector3.UP * 1.1, other.global_position + Vector3.UP * 1.1).is_empty()
 
 
-func _drop_ragdoll(push: Vector3) -> void:
+func _drop_ragdoll() -> void:
 	_clear_ragdoll()
 	if _limp: # Already on the floor.
 		_ragdoll = _limp
 		_limp = null
-		_ragdoll.let_go(push)
+		_ragdoll.let_go()
 	else:
-		_ragdoll = visual.drop_ragdoll(push)
-		_ragdoll.follow = self
+		_ragdoll = visual.drop_ragdoll()
 
 
 func _clear_ragdoll() -> void:
@@ -733,9 +730,7 @@ func _after_tick_loop() -> void:
 	visual.set_ghost(ghost)
 	var out := is_knocked_out()
 	if out and _limp == null:
-		# Hits lift people, falls don't, and those shouldn't repeat the last hit's push.
-		_limp = visual.drop_ragdoll(_last_push if velocity.y > 0.0 else Vector3.ZERO, true)
-		_limp.follow = self
+		_limp = visual.drop_ragdoll(true)
 		Sfx.play(&"knockout", global_position + Vector3.UP)
 	elif not out and _limp:
 		if alive and form == Form.ALIVE:

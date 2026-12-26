@@ -22,9 +22,12 @@ const PARTS := {
 	foot = [0.2, 0.045, 1.5, 25.0],
 }
 
-const PULL := 30.0
+const LEAD_RATE := 10.0 ## How firmly the torso keeps to the player's real speed, per second.
+const CATCH_UP := 3.0 ## Extra speed per metre that it lies from where they really are.
+const TOPPLE := 0.35 ## How much harder throws hit per metre above the hips, and softer below.
+const SPRUNG := 3.0 ## A sudden gain in upward speed like this is a bouncy pad.
 const THUD_SPEED := 2.5 ## Falls that end from this speed can be heard, in m/s.
-const SLACK := 0.3 ## How far the hips may lie from the player before being pulled along.
+const SLACK := 0.6 ## How far the hips may lie from a player at rest before being pulled along.
 const FALL_SLACK := 0.8
 ## Over the left shoulder, seen by the carrier: legs in front, head behind, face down.
 const SHOULDER := Vector3(-0.24, 1.52, 0.02)
@@ -36,7 +39,7 @@ const DROOP: Dictionary[String, Vector3] = {
 	forearm_l = Vector3(0, -1, 0), forearm_r = Vector3(0, -1, 0),
 }
 
-## The player this belongs to. The body is pulled along to stay near where they really are.
+## The player this belongs to. Their real speed carries the body along, so both end up in the same place.
 var follow: Player
 ## Things that come off if the player dies.
 var loose: Array[Node3D] = []
@@ -46,12 +49,20 @@ var _stars: StarRing
 var _simulator: PhysicalBoneSimulator3D
 var _was_carried := false
 var _fall_speed := 0.0
+var _led := Vector3.ZERO ## The player's speed a moment ago,
+var _events_seen := 0 ## and how many events had happened to them.
 
 
 func _physics_process(delta: float) -> void:
 	if follow == null:
 		return
 	var carrier := follow.carrier()
+	var change := follow.velocity - _led
+	var thrown := follow.events_taken != _events_seen or minf(change.y, follow.velocity.y) > SPRUNG # Not landings.
+	_led = follow.velocity
+	_events_seen = follow.events_taken
+	if thrown and not carrier and not _was_carried:
+		_throw(change)
 	for part: PhysicalBone3D in _simulator.get_children():
 		part.collision_mask = 0 if carrier else SOLID_MASK # Don't snag on things while carried.
 		if _was_carried and not carrier:
@@ -69,9 +80,23 @@ func _physics_process(delta: float) -> void:
 	var gap: Vector3 = follow.global_position + Vector3.UP * 0.2 - _simulator.get_node(^"hips").global_position
 	if absf(gap.y) < FALL_SLACK:
 		gap.y = 0.0
-	if gap.length() > SLACK:
-		for part: String in ["hips", "spine", "chest"]:
-			_simulator.get_node(part).linear_velocity += gap * PULL * delta
+	var moving := Vector3(follow.velocity.x, 0, follow.velocity.z).length() > 0.5
+	if not moving and gap.length() <= SLACK:
+		return
+	var torso: Array[PhysicalBone3D] = [hips, _simulator.get_node(^"spine"), _simulator.get_node(^"chest")]
+	var speed := (torso[0].linear_velocity + torso[1].linear_velocity + torso[2].linear_velocity) / 3.0
+	var fix := follow.velocity + gap * CATCH_UP - speed
+	if gap.y == 0.0:
+		fix.y = 0.0 # Falls and bumps along by itself.
+	for part in torso:
+		part.linear_velocity += fix * (1.0 - exp(-LEAD_RATE * delta))
+
+
+## Changes the speed of the whole body, the upper half most, to topple it.
+func _throw(change: Vector3) -> void:
+	var middle: float = _simulator.get_node(^"hips").global_position.y
+	for part: PhysicalBone3D in _simulator.get_children():
+		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
 
 
 ## Holds the hips on the carrier's shoulder and lets the rest dangle.
@@ -94,13 +119,11 @@ func _turn_part(part: PhysicalBone3D, turn: Quaternion, delta: float) -> void:
 
 
 ## They died: leave the hat and items to the game.
-func let_go(push: Vector3) -> void:
+func let_go() -> void:
 	for node in loose:
 		node.queue_free()
 	loose.clear()
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
-	for part: PhysicalBone3D in _simulator.get_children():
-		part.linear_velocity += push * 0.5
 	mark(true)
 
 
@@ -124,8 +147,11 @@ func bone_transforms() -> Dictionary[int, Transform3D]:
 	return found
 
 
-## Copies the pose of `source`, then lets go. `push` hits the upper body hardest, to topple it.
-func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3, push: Vector3) -> void:
+## Copies the pose of `source`, then lets go, moving as fast as `player` was. Later knocks reach it through them.
+func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player) -> void:
+	follow = player
+	_led = player.velocity
+	_events_seen = player.events_taken
 	top_level = true
 	var model: Node3D = CHARACTER.instantiate()
 	add_child(model)
@@ -165,9 +191,7 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, velocity: Vector3
 		skeleton.reset_bone_pose(collarbone)
 		skeleton.set_bone_pose_rotation(arm, skeleton.get_bone_pose_rotation(collarbone).inverse() * turn)
 	simulator.physical_bones_start_simulation()
-	for part: PhysicalBone3D in simulator.get_children():
-		var height := (part.global_position - global_position).dot(Vector3.UP)
-		part.linear_velocity = velocity + push * clampf(height, 0.2, 1.6)
+	_throw(player.velocity)
 
 
 func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:
@@ -179,7 +203,8 @@ func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:
 	part.collision_layer = 0
 	part.collision_mask = SOLID_MASK
 	part.mass = info[2]
-	part.friction = 0.8
+	part.friction = 0.4
+	part.gravity_scale = Player.LIMP_GRAVITY / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	part.angular_damp = 1.0
 	# Bones run along their own +Y.
 	var middle: Vector3 = Vector3.UP * info[0] / 2.0

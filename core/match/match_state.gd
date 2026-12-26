@@ -19,7 +19,7 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat, chest_from, looted, bomb}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, slots, active, outfit, hat, chest_from, looted, bomb}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
@@ -57,7 +57,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
-		push = Vector3.ZERO, slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
+		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {},
 	}
 
@@ -492,9 +492,9 @@ func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 	_next_uid += 1
 
 
-## Returns true if the player took damage. `push` is only for looks: it throws the body.
+## Returns true if the player took damage.
 ## `by` is the attacker or whoever placed the trap, or 0.
-func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
+func damage(player_id: int, amount: int, by := 0) -> bool:
 	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
@@ -502,7 +502,6 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 		return false
 	player.health = maxi(0, player.health - amount)
 	player.alive = player.health > 0
-	player.push = push
 	if not player.alive and by != player_id and players.has(by):
 		players[by].kills += 1
 	return true
