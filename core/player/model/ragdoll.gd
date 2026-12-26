@@ -25,17 +25,36 @@ const PARTS := {
 const PULL := 30.0
 const SLACK := 0.3 ## How far the hips may lie from the player before being pulled along.
 const FALL_SLACK := 0.8
+## Over the left shoulder, seen by the carrier: legs in front, head behind, face down.
+const SHOULDER := Vector3(-0.24, 1.52, 0.02)
+const OVER_SHOULDER := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))
+## Which way the other parts droop. Heads, hands and feet just dangle.
+const DROOP: Dictionary[String, Vector3] = {
+	spine = Vector3(0, -0.35, 0.93), chest = Vector3(0, -0.8, 0.6), thigh_l = Vector3(0, -0.8, -0.6), thigh_r = Vector3(0, -0.8, -0.6),
+	shin_l = Vector3(0, -1, -0.1), shin_r = Vector3(0, -1, -0.1), upper_arm_l = Vector3(-0.15, -1, 0.1), upper_arm_r = Vector3(0.15, -1, 0.1),
+	forearm_l = Vector3(0, -1, 0), forearm_r = Vector3(0, -1, 0),
+}
 
-## The knocked out player this belongs to. The body is pulled along to stay near them.
+## The player this belongs to. The body is pulled along to stay near where they really are.
 var follow: Player
 ## Things that come off if the player dies.
 var loose: Array[Node3D] = []
 
 var _simulator: PhysicalBoneSimulator3D
+var _was_carried := false
 
 
 func _physics_process(delta: float) -> void:
 	if follow == null:
+		return
+	var carrier := follow.carrier()
+	for part: PhysicalBone3D in _simulator.get_children():
+		part.collision_mask = 0 if carrier else SOLID_MASK # Don't snag on things while carried.
+		if _was_carried and not carrier:
+			part.linear_velocity = follow.velocity # Leaves with the toss.
+	_was_carried = carrier != null
+	if carrier:
+		_hang_on(carrier, delta)
 		return
 	var gap: Vector3 = follow.global_position + Vector3.UP * 0.2 - _simulator.get_node(^"hips").global_position
 	if absf(gap.y) < FALL_SLACK:
@@ -45,9 +64,27 @@ func _physics_process(delta: float) -> void:
 			_simulator.get_node(part).linear_velocity += gap * PULL * delta
 
 
-## They died: stop following, and leave the hat and items to the game.
+## Holds the hips on the carrier's shoulder and lets the rest dangle.
+func _hang_on(carrier: Player, delta: float) -> void:
+	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
+	var low := Player.EYE_HEIGHT - carrier.eye_height()
+	var gap := carrier.global_transform * (SHOULDER + Vector3.DOWN * low) - hips.global_position
+	hips.linear_velocity = carrier.velocity + gap * 0.4 / delta
+	_turn_part(hips, (carrier.global_basis * OVER_SHOULDER * hips.global_basis.orthonormalized().inverse()).get_rotation_quaternion(), delta)
+	for part_name in DROOP:
+		var part: PhysicalBone3D = _simulator.get_node(part_name)
+		_turn_part(part, Quaternion(part.global_basis.y.normalized(), (carrier.global_basis * DROOP[part_name]).normalized()), delta)
+
+
+func _turn_part(part: PhysicalBone3D, turn: Quaternion, delta: float) -> void:
+	if turn.w < 0.0:
+		turn = -turn
+	if turn.get_angle() > 0.01:
+		part.angular_velocity = turn.get_axis() * turn.get_angle() * 0.25 / delta
+
+
+## They died: leave the hat and items to the game.
 func let_go(push: Vector3) -> void:
-	follow = null
 	for node in loose:
 		node.queue_free()
 	loose.clear()

@@ -47,6 +47,9 @@ const SHOVE := {
 	0.55: {turn = 0.0, arm = Vector3(0.15, -0.1, -1.0), fore = Vector3(-0.05, 0.15, -1.0), both = 1.0},
 	1.0: GUARD,
 }
+## The left arm, holding the legs of whoever is over the shoulder.
+const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
+const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
 const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
@@ -59,12 +62,15 @@ var item: ItemDef:
 	set(value):
 		item = value
 		_time = INF
+## True with someone over the left shoulder.
+var carrying := false
 ## The player's level facing, seen from the model.
 var facing := Basis.IDENTITY
 ## False while the arms are needed for something else, like climbing.
 var free := true
 
 var _attack: AttackDef
+var _carry_weight := 0.0
 var _time := INF ## Seconds into the attack.
 
 
@@ -83,7 +89,8 @@ func is_attacking() -> bool:
 
 func advance(delta: float) -> void:
 	_time += delta
-	influence = move_toward(influence, 1.0 if free and (item or is_attacking()) else 0.0, BLEND_RATE * delta)
+	_carry_weight = move_toward(_carry_weight, 1.0 if carrying else 0.0, BLEND_RATE * delta)
+	influence = move_toward(influence, 1.0 if free and (item or carrying or is_attacking()) else 0.0, BLEND_RATE * delta)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -97,6 +104,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 	_turn(skeleton, head, looking)
 
 	var shoving := item == null and _attack != null and _attack.move == &"shove"
+	if _carry_weight > 0.0:
+		_pose_arm(skeleton, "_l", CARRY_ARM, CARRY_FORE, _carry_weight, false)
+		if item == null and not is_attacking():
+			return # The right arm is free to swing along.
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
 	_pose_fingers(skeleton, "_r", WRAP if item else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:

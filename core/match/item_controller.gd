@@ -11,6 +11,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out():
 		return
+	if game.get_player(id).carrying != 0:
+		if event.is_action_pressed(&"fire"):
+			if game.state.held_item(id) == null:
+				visual.attack(true) # Shoves them off.
+			game.request_attack(false)
+		return
 	var held := game.state.held_item(id)
 	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
 		game.request_wear()
@@ -26,3 +32,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_swap(1 - game.state.players[id].active)
 	elif event.is_action_pressed(&"pick_up"):
 		game.request_pick_up()
+	elif event.is_action_pressed(&"carry"):
+		game.request_carry()
