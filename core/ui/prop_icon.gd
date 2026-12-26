@@ -44,5 +44,10 @@ func show_prop(id: StringName) -> void:
 		_view.add_child(_model)
 		var box := PropModel.bounds(_model)
 		_camera.size = box.size.length()
+		if Registry.props[id].item != &"":
+			# Close up on the item, with just the top of what it lies on.
+			var item: Node3D = _model.get_child(-1)
+			box = item.transform * PropModel.bounds(item)
+			_camera.size = box.size.length() * 0.95
 		_camera.position = box.get_center() + _camera.basis.z * 10.0
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE

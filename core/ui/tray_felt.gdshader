@@ -1,5 +1,5 @@
 shader_type spatial;
-// Soft felt: a few close tones that drift into each other, at 128 pixels per metre like everything else.
+// Felt in three close, flat tones, at 128 pixels per metre like everything else.
 
 uniform vec3 dark : source_color;
 uniform vec3 middle : source_color;
@@ -22,11 +22,14 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 pixel = floor(at.xz * 128.0 + 0.01);
-	// Broad, gentle shading with a little fuzz to blur where one tone meets the next.
-	float nap = noise(pixel / 90.0) * 0.6 + noise(pixel / 30.0 + 7.0) * 0.25 + hash(pixel) * 0.15;
-	nap = floor(smoothstep(0.2, 0.8, nap) * 6.0) / 5.0;
-	ALBEDO = nap < 0.5 ? mix(dark, middle, nap * 2.0) : mix(middle, light, nap * 2.0 - 1.0);
+	// Marks are at least four pixels wide, like the strokes on the props, or they blur away at this distance.
+	vec2 mark = floor(at.xz * 32.0 + 0.01);
+	float nap = noise(mark / 9.0) * 0.55 + noise(mark / 3.0 + 7.0) * 0.45;
+	ALBEDO = nap < 0.36 ? dark : nap > 0.64 ? light : middle;
+	// A few loose tufts.
+	if (hash(mark + 3.0) > 0.965) {
+		ALBEDO = nap < 0.5 ? middle * 1.12 : dark;
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 }
