@@ -28,6 +28,13 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 
 
+## Godot complains about sounds that are still playing when the game quits.
+func _exit_tree() -> void:
+	for player: Node in get_tree().root.find_children("*", "AudioStreamPlayer", true, false) + get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
+		player.stop()
+	OS.delay_msec(50) # The audio thread lets go of them on its next turn.
+
+
 ## Plays a sound somewhere in the world.
 func play(sound: StringName, at: Vector3, volume_db := 0.0) -> void:
 	if not _may_play(sound):
