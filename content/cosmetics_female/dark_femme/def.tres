@@ -12,4 +12,4 @@ bone = &""
 skin = ExtResource("skin")
 lid = Color(0.478, 0.306, 0.286, 1)
 brow = Color(0.071, 0.055, 0.063, 1)
-swatches = Array[Color]([Color(0.420, 0.055, 0.094, 1)])
+swatches = Array[Color]([Color(0.459, 0.063, 0.106, 1)])
