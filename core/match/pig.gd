@@ -63,8 +63,9 @@ func _add_shapes() -> void:
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.5, 0.7, 0.95)
+	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
+	_lying.position = Vector3(0, 0.07, 0.06)
 	add_child(_standing)
 	add_child(_lying)
 	continuous_cd = true

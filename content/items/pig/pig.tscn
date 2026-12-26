@@ -3,13 +3,20 @@
 [ext_resource type="Script" path="res://core/content/pig_model.gd" id="script"]
 [ext_resource type="ArrayMesh" path="res://content/items/pig/pig_body.obj" id="body"]
 [ext_resource type="Texture2D" path="res://content/items/pig/pig_body.png" id="body_png"]
-[ext_resource type="Texture2D" path="res://content/items/pig/pig_body_shut.png" id="shut_png"]
-[ext_resource type="Texture2D" path="res://content/items/pig/pig_body_dead.png" id="dead_png"]
+[ext_resource type="Texture2D" path="res://content/items/pig/pig_head_shut.png" id="shut_png"]
+[ext_resource type="Texture2D" path="res://content/items/pig/pig_head_dead.png" id="dead_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/pig/pig_head.obj" id="head"]
+[ext_resource type="Texture2D" path="res://content/items/pig/pig_head.png" id="head_png"]
 [ext_resource type="ArrayMesh" path="res://content/items/pig/pig_leg.obj" id="leg"]
 [ext_resource type="Texture2D" path="res://content/items/pig/pig_leg.png" id="leg_png"]
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("body_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="open"]
+albedo_texture = ExtResource("head_png")
 metallic_specular = 0.1
 texture_filter = 2
 
@@ -30,14 +37,22 @@ texture_filter = 2
 
 [node name="Pig" type="Node3D"]
 script = ExtResource("script")
-skins = Array[Material]([SubResource("mat"), SubResource("shut"), SubResource("dead")])
+skins = Array[Material]([SubResource("open"), SubResource("shut"), SubResource("dead")])
 
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = ExtResource("body")
 surface_material_override/0 = SubResource("mat")
 
 [node name="Head" type="Node3D" parent="."]
-position = Vector3(0, 0.55, -0.33)
+position = Vector3(0, 0.5, -0.24)
+
+[node name="Mesh" type="MeshInstance3D" parent="Head"]
+position = Vector3(0, -0.5, 0.24)
+mesh = ExtResource("head")
+surface_material_override/0 = SubResource("open")
+
+[node name="Crown" type="Node3D" parent="Head"]
+position = Vector3(0, 0.05, -0.09)
 
 [node name="Legs" type="Node3D" parent="."]
 

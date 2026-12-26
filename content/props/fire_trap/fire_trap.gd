@@ -9,7 +9,7 @@ const DAMAGE := 50
 
 func hurt(body: Node3D, game: Match) -> void:
 	if body is Pig:
-		game.hurt_pig(body.pig, body, body.position, DAMAGE, false, true)
+		game.hurt_pig(body.pig, body, body.position, DAMAGE, false, MatchState.Death.BURNED)
 	else:
 		game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.BURNED)
 

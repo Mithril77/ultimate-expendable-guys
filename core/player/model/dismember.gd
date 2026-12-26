@@ -144,6 +144,14 @@ static func _spray(skeleton: Skeleton3D, bone: int, where: Transform3D, amount: 
 	var holder := BoneAttachment3D.new()
 	skeleton.add_child(holder)
 	holder.bone_idx = bone
+	var drops := blood(amount)
+	drops.transform = where
+	holder.add_child(drops)
+	drops.emitting = true
+
+
+## A burst of blood along +Y, for whoever adds it to set off.
+static func blood(amount: int) -> CPUParticles3D:
 	var drops := CPUParticles3D.new()
 	drops.emitting = false
 	drops.one_shot = true
@@ -169,6 +177,4 @@ static func _spray(skeleton: Skeleton3D, bone: int, where: Transform3D, amount: 
 	material.roughness = 1.0
 	drop.material = material
 	drops.mesh = drop
-	drops.transform = where
-	holder.add_child(drops)
-	drops.emitting = true
+	return drops
