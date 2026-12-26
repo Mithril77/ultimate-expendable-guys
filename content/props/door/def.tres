@@ -8,3 +8,4 @@ script = ExtResource("script")
 display_name = "Wood Door"
 scene = ExtResource("scene")
 is_wall = true
+health = 250

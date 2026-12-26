@@ -21,6 +21,7 @@ const HAT_HEIGHT := 0.28
 const HAT_HIT_SPEED := 5.0
 const HAT_HIT_REACH := 0.5 ## Between the middles of the hat and the body.
 const NECK_DROP := 0.15 ## Below the eyes.
+const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
 var mode_id := &""
@@ -34,10 +35,13 @@ var _busy_until: Dictionary[int, int] = {}
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
 var _carrying: Dictionary[int, int] = {}
+## Server only: something broke, so items may have lost what they lay on.
+var _items_unsettled := false
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
 @onready var item_holder: Node3D = $Items
+@onready var debris: Debris = $Debris
 @onready var player_holder: Node3D = $Players
 
 
@@ -76,6 +80,7 @@ func _physics_process(delta: float) -> void:
 		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
 			_finish(player.player_id)
 	_track_hats()
+	_settle_items()
 	_check_carriers()
 	if _dirty:
 		_dirty = false
@@ -276,6 +281,38 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 			continue
 		if attacker.can_reach(target):
 			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
+	if state.damage_prop(_prop_in_reach(attacker, attack.reach), attack.damage):
+		_dirty = true
+
+
+## The placed prop a swing hits, or 0: the one being looked at, else whatever is in front of the legs.
+func _prop_in_reach(player: Player, reach: float) -> int:
+	var eyes := player.global_position + Vector3.UP * player.eye_height()
+	var low := player.global_position + Vector3.UP * LOW_HIT_HEIGHT
+	var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD * reach
+	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD * reach
+	var uid := _prop_along(eyes, eyes + aim, false)
+	if uid == 0:
+		uid = _prop_along(low, low + ahead, true)
+	if uid == 0: # Spikes are nearly flat.
+		uid = _prop_along(low, player.global_position + ahead + Vector3.DOWN * 0.1, true)
+	return uid
+
+
+## `past_floors` ignores floors, so that fighting on a bridge doesn't wear it down.
+func _prop_along(from: Vector3, to: Vector3, past_floors: bool) -> int:
+	var query := PhysicsRayQueryParameters3D.create(from, to, Player.SOLID_MASK)
+	while true:
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit.is_empty() or not prop_holder.is_ancestor_of(hit.collider):
+			return 0
+		var prop: Node = hit.collider
+		while prop.get_parent() != prop_holder:
+			prop = prop.get_parent()
+		if not past_floors or not prop.get_meta(&"def").is_floor:
+			return str(prop.name).to_int()
+		query.exclude = query.exclude + [hit.rid]
+	return 0
 
 
 func _toss(id: int) -> void:
@@ -363,6 +400,28 @@ func _track_hats() -> void:
 		_move_hats.rpc(moved)
 
 
+## Drops items whose prop broke, once the physics engine knows it is gone.
+func _settle_items() -> void:
+	if not _items_unsettled:
+		return
+	_items_unsettled = false
+	for item: Dictionary in state.items.duplicate():
+		if item.has("turn"):
+			var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+			if hat:
+				hat.is_settled = false
+				hat.sleeping = false
+			continue
+		var from: Vector3 = item.at + Vector3.UP * 0.1
+		var ground := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 100.0, Player.SOLID_MASK))
+		if ground.is_empty():
+			state.items.erase(item)
+		else:
+			item.at = ground.position
+	_dirty = true
+
+
 func _respawn_everyone(form: Player.Form) -> void:
 	_thrown.clear()
 	_carrying.clear()
@@ -425,10 +484,19 @@ func _sync_players() -> void:
 
 func _sync_props() -> void:
 	var wanted := {}
+	var broken := {}
 	for placed: Dictionary in state.props:
-		wanted[str(placed.uid)] = placed
+		if placed.health > 0:
+			wanted[str(placed.uid)] = placed
+		else:
+			broken[str(placed.uid)] = true
+	if state.phase not in [MatchState.Phase.FIGHT, MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]:
+		debris.clear()
 	for node in prop_holder.get_children():
 		if not wanted.has(str(node.name)):
+			if broken.has(str(node.name)):
+				debris.shatter(node.get_meta(&"def"), node.transform)
+				_items_unsettled = multiplayer.is_server()
 			prop_holder.remove_child(node)
 			node.queue_free()
 	for key: String in wanted:
@@ -439,6 +507,8 @@ func _sync_props() -> void:
 		var node: Node3D = def.scene.instantiate()
 		node.name = key
 		node.set_meta(&"placed_by", placed.owner)
+		node.set_meta(&"def", def)
+		debris.prepare(def)
 		node.transform = def.transform_at(placed.cell, placed.rot)
 		prop_holder.add_child(node)
 
@@ -453,11 +523,15 @@ func _sync_items() -> void:
 			node.queue_free()
 	for key: String in wanted:
 		var item: Dictionary = wanted[key]
+		if item_holder.has_node(key) and item_holder.get_node(key).get_meta(&"at", item.at) != item.at:
+			item_holder.get_node(key).free() # What it lay on broke.
 		if item_holder.has_node(key):
 			_place_hat(item)
 		else:
 			var node: Node3D = LooseHat.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
 			node.name = key
+			if not item.has("turn"):
+				node.set_meta(&"at", item.at)
 			item_holder.add_child(node)
 
 

@@ -11,6 +11,7 @@ func test_there_is_content() -> void:
 func test_props_fit_their_footprint() -> void:
 	for def: PropDef in Registry.props.values():
 		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
+		check(def.health > 0 and not def.bounds_at(Vector3i.ZERO, 0).is_empty(), "%s: needs health and a solid body" % def.id)
 		var root := def.scene.instantiate()
 		var room := AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size) * Grid.CELL).grow(0.05)
 		if def.is_wall or def.fills_tile:

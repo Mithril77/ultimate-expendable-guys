@@ -9,3 +9,4 @@ display_name = "Spikes"
 scene = ExtResource("scene")
 needs_floor = true
 rarity = 1
+health = 500

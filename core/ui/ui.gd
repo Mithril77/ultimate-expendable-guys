@@ -43,6 +43,7 @@ func _ready() -> void:
 		$Modes/Panel/Box/List.add_child(button)
 	game.changed.connect(_refresh_slots)
 	$PropTray.setup(game)
+	$PropHealth.game = game
 	Session.ended.connect(func(reason: String) -> void:
 		_status.text = reason
 		_step_map(0)) # The last host may have had another map.

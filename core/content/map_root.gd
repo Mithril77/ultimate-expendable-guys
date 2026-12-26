@@ -14,6 +14,7 @@ const FINISH_RADIUS := 2.0
 @export var kill_height := -10.0
 
 var _solid: Array[AABB] = []
+var _bounds: Array[AABB] = []
 
 
 ## The map's own solid boxes, for FlatSurfaces and to keep props out of them.
@@ -21,6 +22,13 @@ func solid_boxes() -> Array[AABB]:
 	if _solid.is_empty():
 		_solid = FlatSurfaces.solid_boxes(self)
 	return _solid
+
+
+## A box round each solid part, for working out which props the map holds up.
+func bounds() -> Array[AABB]:
+	if _bounds.is_empty():
+		_bounds = FlatSurfaces.bounds(self)
+	return _bounds
 
 
 ## Relative to the map root, which always sits at the world origin.

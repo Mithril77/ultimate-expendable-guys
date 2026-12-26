@@ -9,3 +9,4 @@ display_name = "Stone Window"
 scene = ExtResource("scene")
 is_wall = true
 rarity = 1
+health = 600

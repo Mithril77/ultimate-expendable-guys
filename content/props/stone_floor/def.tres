@@ -9,3 +9,4 @@ display_name = "Stone Floor"
 scene = ExtResource("scene")
 is_floor = true
 rarity = 1
+health = 700

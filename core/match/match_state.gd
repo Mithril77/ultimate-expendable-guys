@@ -22,7 +22,7 @@ var time_left := 0.0
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
-## [{uid, id, cell, rot, owner}]
+## [{uid, id, cell, rot, owner, health}]. Broken ones, with no health, stay listed: they return next round.
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Hats also have {turn, push}: at is their middle, and Match keeps at and turn up to date
@@ -31,6 +31,10 @@ var items: Array = []
 ## Server only. 0 until someone finishes this round.
 var first_finisher := 0
 
+## Server only: prop uid -> the uids of the props touching it.
+var _joined: Dictionary[int, Array] = {}
+## Server only: uids of the props that stand by themselves, on the map or placed in mid-air.
+var _anchors: Dictionary[int, bool] = {}
 var _next_uid := 1
 var _rng := RandomNumberGenerator.new()
 
@@ -64,6 +68,8 @@ func start_match(prop_defs: Dictionary) -> bool:
 	if not can_start():
 		return false
 	props.clear()
+	_joined.clear()
+	_anchors.clear()
 	round_number = 0
 	for player: Dictionary in players.values():
 		player.score = 0
@@ -177,11 +183,54 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var player: Dictionary = players[player_id]
 	if player.placed or not can_place(Registry.props[player.prop], cell, rot, map):
 		return false
-	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id})
+	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id,
+		health = Registry.props[player.prop].health})
 	_next_uid += 1
+	_join_up(props[-1], map)
 	_lay_out_item(props[-1])
 	player.placed = true
 	return true
+
+
+## Notes what a new prop touches, so nothing has to be measured when one breaks.
+func _join_up(placed: Dictionary, map: MapRoot) -> void:
+	var solid: Array[AABB] = Registry.props[placed.id].bounds_at(placed.cell, placed.rot)
+	_joined[placed.uid] = []
+	for other: Dictionary in props:
+		if other.uid != placed.uid and FlatSurfaces.touch(solid, Registry.props[other.id].bounds_at(other.cell, other.rot)):
+			_joined[placed.uid].append(other.uid)
+			_joined[other.uid].append(placed.uid)
+	if _joined[placed.uid].is_empty() or FlatSurfaces.touch(solid, map.bounds()):
+		_anchors[placed.uid] = true
+
+
+## Returns true if the prop took damage. Breaking one also breaks everything it was holding up.
+func damage_prop(uid: int, amount: int) -> bool:
+	var index := props.find_custom(func(placed: Dictionary) -> bool: return placed.uid == uid)
+	if phase != Phase.FIGHT or index < 0 or amount <= 0 or props[index].health <= 0:
+		return false
+	props[index].health = maxi(0, props[index].health - amount)
+	if props[index].health == 0:
+		_collapse()
+	return true
+
+
+## Breaks every prop no longer joined, through others, to one that stands by itself.
+func _collapse() -> void:
+	var whole := {}
+	for placed: Dictionary in props:
+		if placed.health > 0:
+			whole[placed.uid] = true
+	var held := {}
+	var next: Array = _anchors.keys()
+	while not next.is_empty():
+		var uid: int = next.pop_back()
+		if whole.has(uid) and not held.has(uid):
+			held[uid] = true
+			next.append_array(_joined[uid])
+	for placed: Dictionary in props:
+		if not held.has(placed.uid):
+			placed.health = 0
 
 
 ## Marks a player as having reached the finish. They are safe for the rest of the round.
@@ -373,6 +422,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 	# Everything goes back where it came from.
 	items.clear()
 	for placed: Dictionary in props:
+		placed.health = Registry.props[placed.id].health
 		_lay_out_item(placed)
 	first_finisher = 0
 	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
