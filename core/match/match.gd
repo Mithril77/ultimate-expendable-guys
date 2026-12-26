@@ -21,6 +21,11 @@ const HAT_HEIGHT := 0.28
 ## Slower thrown hats don't hit anyone any more.
 const HAT_HIT_SPEED := 5.0
 const HAT_HIT_REACH := 0.5 ## Between the middles of the hat and the body.
+## How hard a hat flies off the dead: this share of the push that killed them, plus a hop up and to a random side.
+const HAT_FLING := 1.6
+const HAT_FLING_LIMIT := 24.0
+const HAT_FLING_LIFT := 5.0
+const HAT_FLING_SIDE := 1.5
 const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
 const BLAST_DAMAGE := 160
@@ -260,16 +265,18 @@ func _server_wear() -> void:
 
 # --- Server-only game actions ----------------------------------------------
 
-## The one way to hurt a player. Hazards call this. `by` is the attacker or whoever placed the hazard, or 0.
+## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0.
 ## Returns true if it did.
 func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
-	if multiplayer.is_server() and state.damage(player_id, amount, push, by):
+	if multiplayer.is_server() and state.damage(player_id, amount, by):
 		_dirty = true
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
 			state.drop_all(player_id, player.drop_spot(), player.rotation.y)
 			var head := player.global_position + Vector3.UP * (player.eye_height() + HAT_HEIGHT)
-			state.lose_hat(player_id, head, player.velocity + push * 1.6 + Vector3.UP * 2.5, player.rotation.y)
+			var fling := (push * HAT_FLING).limit_length(HAT_FLING_LIMIT) + Vector3.UP * HAT_FLING_LIFT
+			fling += Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * HAT_FLING_SIDE
+			state.lose_hat(player_id, head, player.velocity + fling, player.rotation.y)
 		return true
 	return false
 
@@ -373,7 +380,7 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 
 
-## Hurts and throws everyone near a bomb, unless something solid is in between. Pieces take the same damage.
+## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take the same damage.
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
 	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
@@ -388,9 +395,11 @@ func _explode(blast: Dictionary) -> void:
 			continue
 		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
 		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by) or player.form == Player.Form.DEAD:
-			if not state.players[player.player_id].alive:
+			var alive: bool = state.players[player.player_id].alive
+			var knocked_out := alive and not player.is_knocked_out() and randf() < strength
+			if knocked_out or not alive or player.is_limp():
 				push.y *= Player.LIMP_LIFT
-			player.add_event({velocity = push})
+			player.add_event({velocity = push, out = roundi(state.rules.knockout_seconds / NetworkTime.ticktime) if knocked_out else 0})
 	for placed: Dictionary in state.props:
 		var gap := INF
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):

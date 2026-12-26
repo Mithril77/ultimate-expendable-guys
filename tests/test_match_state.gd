@@ -112,7 +112,7 @@ func test_finish_scoring() -> void:
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	state.finish(2)
 	state.finish(1)
-	state.damage(3, 1000, Vector3.ZERO, 1)
+	state.damage(3, 1000, 1)
 	state.tick(0.1, Registry.props)
 	check_equal(state.players[1].score, state.rules.finish_points + state.rules.kill_points)
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points)
@@ -343,7 +343,7 @@ func test_swing_only_reaches_the_arc_in_front() -> void:
 func test_the_dead_drop_everything_and_killers_score() -> void:
 	var state := _fighter_with([&"bat", &"bat"])
 	state.items.clear()
-	state.damage(1, state.rules.max_health, Vector3.ZERO, 2)
+	state.damage(1, state.rules.max_health, 2)
 	state.drop_all(1, Vector3.ONE)
 	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE, Vector3.ONE])
 	check_equal(state.players[1].slots, [&"", &""])
