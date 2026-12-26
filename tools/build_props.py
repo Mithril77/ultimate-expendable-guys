@@ -60,21 +60,25 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
     world = origin + (px[..., None] * u + py[..., None] * v) / DENSITY
     tone = np.full((h, w), .56 + board.tone)
 
-    # Grain: flat colour with a few long streaks, one palette step lighter or darker.
-    for _ in range(max(1, w // 5)):
-        x, y = rng.integers(0, w), rng.integers(-40, h)
-        tone[max(y, 0):y + rng.integers(48, 240), x:x + rng.choice([1, 2, 2, 3])] += rng.choice([-.12, -.12, .12])
-    # Grit: short flecks, smudges of dirt stretched along the grain, and grubby ends.
-    for _ in range(w * h // 700):
-        x, y = rng.integers(0, w), rng.integers(0, h)
-        tone[y:y + rng.integers(6, 28), x:x + rng.choice([1, 2])] += rng.choice([-.12, -.12, .12])
-    ragged = lambda low, high: np.repeat(rng.integers(low, high, w // 3 + 1), 3)[:w]
+    # Grain and grit, painted like the character: broad, tapered strokes on flat colour. Light and
+    # dark each move a pixel one palette step, whatever overlaps.
+    def strokes(count, width, length):
+        """Marks along the grain, widest in the middle."""
+        on = np.zeros((h, w), bool)
+        for _ in range(rng.poisson(count)):
+            reach, lean = rng.uniform(*length), rng.uniform(-4, 4)
+            t = (py + PAD - rng.uniform(-reach / 2, h)) / reach
+            half = rng.uniform(*width) / 2 * np.sin(np.pi * np.clip(t, 0, 1))
+            on |= abs(px + PAD - rng.uniform(0, w) - lean * t) < half
+        return on
+
+    ragged = lambda low, high: np.repeat(rng.integers(low, high, w // 5 + 1), 5)[:w]
+    light = strokes(w * h / 7000, (3, 8), (70, 260))
+    dark = strokes(w * h / 4500, (3, 8), (70, 260)) | strokes(w * h / 5000, (3, 5), (14, 40))
     if not sawn:
-        for _ in range(rng.integers(0, 2 + w * h // 20000)):
-            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.integers(8, 20), rng.integers(24, 68)
-            reach = tall * np.sqrt(np.clip(1 - ((np.arange(w) - x) / wide) ** 2, 0, 1)) + ragged(-10, 12)
-            tone[(abs(py + PAD - y) < reach) & (abs(px + PAD - x) < wide)] -= .1
-        tone[(py < ragged(4, 28)) | (py > h - 2 * PAD - ragged(4, 28))] -= .1
+        dark |= strokes(w * h / 26000, (9, 16), (110, 260))  # Smudges of dirt.
+        dark |= (py < ragged(4, 26)) | (py > h - 2 * PAD - ragged(4, 26))  # Grubby ends.
+    tone += .125 * light - .125 * dark
     if sawn:
         tone += .08
 
@@ -89,12 +93,11 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
                     tone[y, x:x + 1 + int(3 * (1 - min(y - PAD, h - PAD - y) / length))] -= .27
                 if rng.random() < .12:
                     x = int(np.clip(x + rng.choice([-1, 1]), 1, w - 4))
-        if rng.random() < .3 and h > 160:  # A knot.
+        if rng.random() < .2 and h > 160:  # A knot.
             x, y = rng.integers(PAD + 14, w - PAD - 14), rng.integers(48, h - 48)
             d = np.hypot(px + PAD - x, (py + PAD - y) * .7)
-            tone[d < 12.8] += .07
-            tone[d < 9.6] -= .22
-            tone[(d > 5) & (d < 6.5)] += .13
+            tone[d < 11] -= .125
+            tone[d < 5] -= .125
 
     # Worn edges: light catches the upper ones, dirt gathers on the rest.
     centre = corners.mean(0)
