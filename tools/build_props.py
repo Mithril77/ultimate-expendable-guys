@@ -1024,18 +1024,42 @@ def saw_blade():
             a, b = k * spoke, (k + .5) * spoke
             boards.append(Board([at(a, rim - .03), at(b - .02, .93), at(b, .92), at(b, rim - .03)], -.018, .018, .2, stamp="tooth%s" % k, stone="iron"))
         parts.append((boards, [], turn, HERE))
-    parts.append(([Board([(-.13, -.13), (.13, -.13), (.13, .13), (-.13, .13)], -.05, .05, -.1, stone="iron")], [], side, HERE))
     return parts, False, PROPS / "saw"
 
 
-def saw_cart():
-    """What carries the blade along: two posts and the axle between them."""
-    parts = []
-    for s in (-1, 1):
-        parts += [limb((s * .16, .1, z), (s * .13, 1.12, z * .1), .06, .035, 0, None, (1, 0, 0)) for z in (-.38, .38)]
-        parts.append(limb((s * .24, .15, -.46), (s * .24, .15, .46), .07, .05, -.05, None, (0, 1, 0)))
-    parts.append(limb((-.24, 1.04, 0), (.24, 1.04, 0), .045, .045, 0, "iron"))
-    return parts, False, PROPS / "saw"
+def half_blades(frames=10):
+    """Cuts the blade off at its axle, turned a little further in each of `frames` models: blade/0.obj and so on.
+    It looks the same every twelfth of a turn, so showing them in a loop makes it spin."""
+    source = PROPS / "saw/saw_blade.obj"
+    rows = [line.split() for line in source.read_text().splitlines()]
+    v, vt, vn = [np.array([row[1:] for row in rows if row[0] == kind], float) for kind in ("v", "vt", "vn")]
+    folder = PROPS / "saw/blade"
+    folder.mkdir(exist_ok=True)
+    for frame in range(frames):
+        way = np.pi / 6 * frame / frames
+        turn = np.array([[1, 0, 0], [0, np.cos(way), -np.sin(way)], [0, np.sin(way), np.cos(way)]])
+        points, uvs, normals, polygons = [], [], [], []
+        for row in rows:
+            if row[0] != "f":
+                continue
+            corners = [[int(i) - 1 for i in corner.split("/")] for corner in row[1:]]
+            corners = [(turn @ v[a], vt[b]) for a, b, _ in corners]
+            kept = []
+            for (a, s), (b, t) in zip(corners, corners[1:] + corners[:1]):
+                if a[1] >= 0:
+                    kept.append((a, s))
+                if (a[1] >= 0) != (b[1] >= 0):
+                    share = a[1] / (a[1] - b[1])
+                    kept.append((a + (b - a) * share, s + (t - s) * share))
+            if len(kept) < 3:
+                continue
+            normals.append("vn %.4f %.4f %.4f" % tuple(turn @ vn[int(row[1].split("/")[2]) - 1]))
+            first = len(points) + 1
+            points += ["v %.4f %.4f %.4f" % tuple(a) for a, _ in kept]
+            uvs += ["vt %.6f %.6f" % tuple(s) for _, s in kept]
+            polygons.append("f " + " ".join(f"{first + k}/{first + k}/{len(normals)}" for k in range(len(kept))))
+        (folder / f"{frame}.obj").write_text("\n".join(points + uvs + normals + polygons) + "\n", newline="\n")
+    source.unlink()
 
 
 def angel():
@@ -1259,5 +1283,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "saw_cart", "angel", "bomb", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "angel", "bomb", "start_banner", "finish_banner", "dice_tray"]:
         build(name, *globals()[name]())
+        if name == "saw_blade":
+            half_blades()

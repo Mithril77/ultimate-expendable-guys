@@ -35,7 +35,7 @@
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
 - Barbed wire is a roll 1 m across and 2 m long that does a lot of damage to anyone walking through it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
-- A log saw is a 2 m blade that slides back and forth along an 8 m track. Touching it kills
+- A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it kills
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects
 - The angel statue, 2 m tall, does nothing for now
 - A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
