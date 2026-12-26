@@ -56,12 +56,23 @@ func wear(cosmetic: CosmeticDef) -> void:
 	_worn[cosmetic.slot] = cosmetic
 	_holders[cosmetic.slot] = cosmetic.attach(_skeleton)
 	set_ghost(_ghost)
+	_fit_hair()
 	var skin: ShaderMaterial = _head().get_surface_override_material(0)
 	if cosmetic.slot == &"hair":
 		skin.set_shader_parameter(&"brow", cosmetic.swatch)
 	elif cosmetic.slot == &"eyes":
 		skin.set_shader_parameter(&"iris", cosmetic.swatch)
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
+
+
+## Thick hair has a flatter shape to wear under a hat.
+func _fit_hair() -> void:
+	if not _holders.has(&"hair"):
+		return
+	for mesh: MeshInstance3D in _holders[&"hair"].find_children("*", "MeshInstance3D", true, false):
+		var shape := mesh.find_blend_shape_by_name(&"under_hat")
+		if shape >= 0:
+			mesh.set_blend_shape_value(shape, 1.0 if _worn.has(&"hat") else 0.0)
 
 
 func _head() -> MeshInstance3D:
@@ -75,6 +86,7 @@ func take_off(slot: StringName) -> void:
 		_worn.erase(slot)
 		_holders[slot].queue_free()
 		_holders.erase(slot)
+		_fit_hair()
 
 
 ## `id` is a cosmetic, or &"" for nothing.
