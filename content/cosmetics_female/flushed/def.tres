@@ -9,4 +9,4 @@ display_name = "Flushed"
 slot = &"face"
 bone = &""
 skin = ExtResource("skin")
-swatches = Array[Color]([Color(0.788, 0.247, 0.345, 1)])
+swatches = Array[Color]([Color(0.710, 0.255, 0.235, 1)])
