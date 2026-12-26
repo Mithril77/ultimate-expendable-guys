@@ -24,6 +24,7 @@
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
+- Landing after a fall of 8 m or more can knock someone out too. Sliding down a wall, climbing a ledge or hitting a bouncy pad breaks the fall
 - Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
@@ -71,7 +72,7 @@
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
-| Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
+| Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head, and a fall of 8 m or more 50%. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Tossed like a chest; kills go to whoever held it last |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |

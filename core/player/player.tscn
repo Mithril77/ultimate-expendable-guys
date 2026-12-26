@@ -48,7 +48,7 @@ script = ExtResource("input")
 [node name="RollbackSynchronizer" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("sync")
 root = NodePath("..")
-state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":look_pitch", ":spawn_count", ":form", ":stance", ":jump_held", ":jump_tick", ":ground_tick", ":wall_jumped", ":wall_slide", ":slide_ready_tick", ":mantle_tick", ":mantle_from", ":mantle_to", ":events_taken", ":out_until", ":carrying", ":carried_by"])
+state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":look_pitch", ":spawn_count", ":form", ":stance", ":jump_held", ":jump_tick", ":ground_tick", ":wall_jumped", ":fall_top", ":wall_slide", ":slide_ready_tick", ":mantle_tick", ":mantle_from", ":mantle_to", ":events_taken", ":out_until", ":carrying", ":carried_by"])
 input_properties = Array[String](["Input:movement", "Input:yaw", "Input:pitch", "Input:jump", "Input:descend", "Input:sprint"])
 
 [node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]
