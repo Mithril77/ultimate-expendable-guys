@@ -67,6 +67,7 @@ const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
 const WRAP := {fingers = 50.0, tips = 56.0, thumb = 40.0, thumb_out = 34.0} ## Round the handle of an item.
+const COMBO_TIME := 1.5 ## Seconds from one punch to the next for it to come from the other hand.
 const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 
 ## Null when unarmed.
@@ -86,6 +87,7 @@ var pitch := 0.0
 var free := true
 
 var _attack: AttackDef
+var _is_left := false ## Punching with the left hand.
 var _carry_weight := 0.0
 var _time := INF ## Seconds into the attack.
 
@@ -95,6 +97,8 @@ func _init() -> void:
 
 
 func start(attack: AttackDef) -> void:
+	var is_combo := attack != null and _attack != null and attack.move == &"punch" and _attack.move == &"punch" and _time < COMBO_TIME
+	_is_left = is_combo and not _is_left
 	_attack = attack
 	_time = 0.0
 
@@ -116,12 +120,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var level := facing
 	if aimed:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
+	var is_left := _is_left and item == null
+	var turn: float = -pose.turn if is_left else pose.turn
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
 	var looking := skeleton.get_bone_global_pose(head).basis
 	for bone_name: String in ["spine", "chest"]:
 		var bone := skeleton.find_bone(bone_name)
-		_turn(skeleton, bone, Basis(Vector3.UP, deg_to_rad(pose.turn) / 2.0) * skeleton.get_bone_global_pose(bone).basis)
+		_turn(skeleton, bone, Basis(Vector3.UP, deg_to_rad(turn) / 2.0) * skeleton.get_bone_global_pose(bone).basis)
 	_turn(skeleton, head, looking)
 
 	var shoving := _attack != null and _attack.move == &"shove"
@@ -130,6 +136,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if item == null and not is_attacking():
 			facing = level
 			return # The right arm is free to swing along.
+	if is_left:
+		_pose_arm(skeleton, "_l", pose.arm * Vector3(-1, 1, 1), pose.fore * Vector3(-1, 1, 1), 1.0, false)
+		_pose_fingers(skeleton, "_l", FIST, 1.0)
+		facing = level
+		return
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
 	_pose_fingers(skeleton, "_r", FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
