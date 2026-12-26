@@ -28,7 +28,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 
 - **Match state:** a full reliable snapshot after every change. It is small, and it makes late joining work with no extra code.
 - **Movement:** netfox rollback at 30 ticks a second. Your own character responds at once and the server corrects it. netfox's `enable_diff_states` is **off on purpose**: with it on, about a quarter of test matches left players slightly out of place between machines. Full states cost more bandwidth, so measure the host's upload before raising the player count.
-- **Loose hats:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
+- **Loose hats and pigs:** the server simulates them and sends their positions, unreliably, 30 times a second while they move. The match state has where they came to rest.
 - **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
 - **Sounds:** worked out on each machine from what it sees. Only what the server alone notices, such as a hit landing, is sent, unreliably, with `Match.hear()`.
 - **Debris:** not synced. Each machine breaks its own copy of a destroyed prop, so it must never affect the game.
@@ -36,7 +36,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 
 ## Physics layers
 
-1 `world`, 2 `players`, 3 `props`
+1 `world`, 2 `players`, 3 `props`, 4 `animals`
 
 ## Command-line options
 

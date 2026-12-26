@@ -13,6 +13,8 @@ func award_points(state: MatchState) -> void:
 	for id: int in state.players:
 		var player: Dictionary = state.players[id]
 		player.score += player.kills * state.rules.kill_points
+		if player.brought_pig:
+			player.score += state.rules.pig_points
 		if player.finished and not player.alive:
 			player.score += state.rules.post_mortem_points
 		elif player.finished and not too_easy:

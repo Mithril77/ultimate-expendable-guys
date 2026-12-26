@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/pig_model.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/items/pig/pig_body.obj" id="body"]
+[ext_resource type="Texture2D" path="res://content/items/pig/pig_body.png" id="body_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/pig/pig_leg.obj" id="leg"]
+[ext_resource type="Texture2D" path="res://content/items/pig/pig_leg.png" id="leg_png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("body_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="leg_mat"]
+albedo_texture = ExtResource("leg_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="black"]
+albedo_color = Color(0.07, 0.04, 0.04, 1)
+metallic_specular = 0.1
+
+[sub_resource type="BoxMesh" id="open"]
+material = SubResource("black")
+size = Vector3(0.04, 0.065, 0.05)
+
+[sub_resource type="BoxMesh" id="line"]
+material = SubResource("black")
+size = Vector3(0.075, 0.018, 0.05)
+
+[node name="Pig" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = ExtResource("body")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 0.55, -0.33)
+
+[node name="Legs" type="Node3D" parent="."]
+
+[node name="FrontLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.13, 0.24, -0.17)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="FrontRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.13, 0.24, -0.17)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.13, 0.24, 0.24)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.13, 0.24, 0.24)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="Open" type="Node3D" parent="."]
+
+[node name="Eye0" type="MeshInstance3D" parent="Open"]
+position = Vector3(-0.102, 0.59, -0.478)
+rotation = Vector3(0, 0.45, 0)
+mesh = SubResource("open")
+
+[node name="Eye1" type="MeshInstance3D" parent="Open"]
+position = Vector3(0.102, 0.59, -0.478)
+rotation = Vector3(0, -0.45, 0)
+mesh = SubResource("open")
+
+[node name="Shut" type="Node3D" parent="."]
+visible = false
+
+[node name="Eye0" type="MeshInstance3D" parent="Shut"]
+position = Vector3(-0.102, 0.59, -0.478)
+rotation = Vector3(0, 0.45, 0)
+mesh = SubResource("line")
+
+[node name="Eye1" type="MeshInstance3D" parent="Shut"]
+position = Vector3(0.102, 0.59, -0.478)
+rotation = Vector3(0, -0.45, 0)
+mesh = SubResource("line")
+
+[node name="Dead" type="Node3D" parent="."]
+visible = false
+
+[node name="Eye0" type="MeshInstance3D" parent="Dead"]
+position = Vector3(-0.102, 0.59, -0.478)
+rotation = Vector3(0, 0.45, 0.785)
+mesh = SubResource("line")
+
+[node name="Eye1" type="MeshInstance3D" parent="Dead"]
+position = Vector3(-0.102, 0.59, -0.478)
+rotation = Vector3(0, 0.45, -0.785)
+mesh = SubResource("line")
+
+[node name="Eye2" type="MeshInstance3D" parent="Dead"]
+position = Vector3(0.102, 0.59, -0.478)
+rotation = Vector3(0, -0.45, 0.785)
+mesh = SubResource("line")
+
+[node name="Eye3" type="MeshInstance3D" parent="Dead"]
+position = Vector3(0.102, 0.59, -0.478)
+rotation = Vector3(0, -0.45, -0.785)
+mesh = SubResource("line")
