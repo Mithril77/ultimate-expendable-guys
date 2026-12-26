@@ -63,7 +63,8 @@ const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 var item: ItemDef:
 	set(value):
 		item = value
-		_time = INF
+		if value: # A throw goes on after the item has left the hands.
+			_time = INF
 ## True with someone over the left shoulder.
 var carrying := false
 ## The player's level facing, seen from the model.
@@ -106,7 +107,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, bone, Basis(Vector3.UP, deg_to_rad(pose.turn) / 2.0) * skeleton.get_bone_global_pose(bone).basis)
 	_turn(skeleton, head, looking)
 
-	var shoving := item == null and _attack != null and _attack.move == &"shove"
+	var shoving := _attack != null and _attack.move == &"shove"
 	if _carry_weight > 0.0:
 		_pose_arm(skeleton, "_l", CARRY_ARM, CARRY_FORE, _carry_weight, false)
 		if item == null and not is_attacking():

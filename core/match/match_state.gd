@@ -5,7 +5,9 @@ extends RefCounted
 
 ## What an empty hand attacks with.
 const UNARMED := preload("res://core/player/unarmed.tres")
-const HAT_DROP_HEIGHT := 1.0
+const LOOSE_DROP_HEIGHT := 1.0
+const CHEST_MIDDLE := 0.22 ## Above its bottom.
+const BODY := &"body" ## In the slot of someone carrying a body. Match knows whose.
 ## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
 const MAX_INSIDE := 0.3
 
@@ -30,8 +32,8 @@ var offers: Array = []
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
-## Hats also have {turn, push}: at is their middle, and Match keeps at and turn up to date
-## while they tumble. push is the speed they start with.
+## Hats, and chests that have been moved, also have {turn, push}: at is their middle, and Match keeps
+## at and turn up to date while they tumble. push is the speed they start with.
 var items: Array = []
 ## Server only. 0 until someone finishes this round.
 var first_finisher := 0
@@ -297,13 +299,13 @@ func is_holding_hat(player_id: int) -> bool:
 	return held != null and held.is_hat
 
 
-## Throws the hat in hand. `at` is where it starts.
-func throw_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
-	if not can_act(player_id) or not is_holding_hat(player_id):
+## Throws the hat or chest in hand. `at` is where it starts.
+func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or not held.is_thrown() or held.is_body:
 		return false
 	var player: Dictionary = players[player_id]
-	_add_item(player.slots[player.active], at, yaw, push)
-	player.slots[player.active] = &""
+	_let_go(player, player.active, at, yaw, push)
 	return true
 
 
@@ -322,7 +324,8 @@ func wear_hat(player_id: int) -> bool:
 func lose_hat(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> void:
 	var player: Dictionary = players[player_id]
 	if player.hat != &"":
-		_add_item(player.hat, at, yaw, push)
+		_add_item(player.hat, at, yaw)
+		_loosen(items[-1], push)
 		player.hat = &""
 
 
@@ -356,6 +359,33 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var id: StringName = items[index].id
 	var chest_from: int = items[index].get("from", 0)
 	items.remove_at(index)
+	player.slots[_make_room(player_id, id, spot, yaw)] = id
+	if chest_from != 0:
+		player.chest_from = chest_from
+	return true
+
+
+## Takes a body over the shoulder, by the same rules as anything else that is too big for the back.
+func carry_body(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
+	if not can_act(player_id):
+		return false
+	players[player_id].slots[_make_room(player_id, BODY, spot, yaw)] = BODY
+	return true
+
+
+func is_carrying_body(player_id: int) -> bool:
+	return players[player_id].slots.has(BODY)
+
+
+func put_down_body(player_id: int) -> void:
+	if players.has(player_id) and is_carrying_body(player_id):
+		var slots: Array = players[player_id].slots
+		slots[slots.find(BODY)] = &""
+
+
+## Returns the slot a new item goes in, after dropping whatever is in its way.
+func _make_room(player_id: int, id: StringName, spot: Vector3, yaw: float) -> int:
+	var player: Dictionary = players[player_id]
 	var slot: int = player.active
 	if player.slots[slot] != &"":
 		if player.slots[1 - slot] == &"":
@@ -365,10 +395,7 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	# Something too big for the back has to be carried in hand.
 	if not Registry.items[id].fits_on_back:
 		swap_to(player_id, slot, spot, yaw)
-	player.slots[slot] = id
-	if chest_from != 0:
-		player.chest_from = chest_from
-	return true
+	return slot
 
 
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
@@ -376,13 +403,35 @@ func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	_drop(player, player.active, spot, yaw)
 
 
-## Hats tumble, so they start above the floor.
+## Hats and chests tumble, so they start above the floor.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
+	var def: ItemDef = Registry.items[player.slots[slot]]
+	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT if def.is_thrown() else spot, yaw)
+
+
+## Match puts bodies down itself, once it sees that they are no longer in hand.
+func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
 	var id: StringName = player.slots[slot]
 	player.slots[slot] = &""
-	_add_item(id, spot + Vector3.UP * HAT_DROP_HEIGHT if Registry.items[id].is_hat else spot, yaw)
+	if id == BODY:
+		return
+	_add_item(id, at, yaw)
+	if Registry.items[id].is_thrown():
+		_loosen(items[-1], push)
 	if Registry.items[id].is_loot:
 		items[-1].from = player.chest_from
+
+
+## Knocks a chest off whatever it stood on.
+func loosen_chest(item: Dictionary) -> void:
+	item.at += Vector3.UP * CHEST_MIDDLE
+	item.yaw += PI / 4.0 # They stand at an angle to their prop, see ItemDef.lay_out().
+	_loosen(item, Vector3.ZERO)
+
+
+func _loosen(item: Dictionary, push: Vector3) -> void:
+	item.turn = Quaternion(Vector3.UP, item.yaw)
+	item.push = push
 
 
 func _lay_out_item(placed: Dictionary) -> void:
@@ -394,10 +443,8 @@ func _lay_out_item(placed: Dictionary) -> void:
 		items[-1].from = placed.uid
 
 
-func _add_item(id: StringName, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
+func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
-	if Registry.items[id].is_hat:
-		items[-1].merge({turn = Quaternion(Vector3.UP, yaw), push = push})
 	_next_uid += 1
 
 
