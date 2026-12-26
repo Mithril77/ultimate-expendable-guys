@@ -66,7 +66,7 @@ NECK = {"chest": .6, "head": .4}
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
 ring("neck", HEAD, (0, .048, 1.566), (.032, .042, 1.567), (.047, .022, 1.572), (.0525, -.008, 1.584), (.0505, -.036, 1.590), (.036, -.058, 1.591), (0, -.063, 1.591))
 ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.066, .030, 1.497), (.067, .003, 1.523), (.065, -.043, 1.529), (.042, -.076, 1.518), (0, -.082, 1.511))
-ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474, COLLAR))
+ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474, {"chest": .85, "clavicle": .15}))
 ring("trap", COLLAR, (.178, -.015, 1.495), (.160, -.072, 1.488))
 ring("blade", CHEST, (.105, -.122, 1.460, {"chest": .7, "clavicle": .3}), (0, -.110, 1.454), (.115, -.138, 1.336, {"chest": .8, "clavicle": .2}), (0, -.124, 1.336))
 # The chest plate: its lower edge (pec), and the end of the panel under it (rib).
@@ -472,15 +472,22 @@ def build():
         nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
         mesh.materials.append(material)
     print("triangles:", sum(len(p.vertices) - 2 for p in mesh.polygons))
-    # From the waistband down is a mesh of its own, which clothes can hide.
-    legs = body.copy()
-    legs.name, legs.data = "Legs", mesh.copy()
-    scene.collection.objects.link(legs)
-    lower = {i for i, f in enumerate(faces) if i in boxer_faces or any({"thigh", "shin", "foot"} & set(weights[v]) for v in f)}
-    for part, keep in ((body, False), (legs, True)):
+    # Clothes can hide two parts, so those are meshes of their own: the legs from the waistband down,
+    # and the torso with the arms. The head, hands and upper chest stay, for open collars and cuffs.
+    legs = {i for i, f in enumerate(faces) if i in boxer_faces or any({"thigh", "shin", "foot"} & set(weights[v]) for v in f)}
+    covered = {i for name, i in points.items() if name not in ("arm0t", "arm1p") and
+               name.startswith(("arm0", "arm1", "arm2", "arm3", "arm4", "arm5", "pec2", "blade2", "blade3", "under", "rib", "waist", "navel"))}
+    torso = {i for i, f in enumerate(faces) if i not in legs and covered & set(f)}
+    parts = [(body, set(range(len(faces))) - legs - torso)]
+    for name, own in (("Legs", legs), ("Torso", torso)):
+        part = body.copy()
+        part.name, part.data = name, mesh.copy()
+        scene.collection.objects.link(part)
+        parts.append((part, own))
+    for part, own in parts:
         bm = bmesh.new()
         bm.from_mesh(part.data)
-        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.index % len(faces) in lower) != keep], context="FACES")
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index % len(faces) not in own], context="FACES")
         bm.to_mesh(part.data)
         bm.free()
     return rig, body

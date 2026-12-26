@@ -12,7 +12,7 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var slot := &"hair" ## hair, hat, upper (shirt and gloves) or lower (pants and shoes). Wearing something replaces whatever is in the same slot.
 @export var bone := &"head"
 @export var scene: PackedScene
-@export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Legs.
+@export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 
 var id := &"" ## The folder name. Set by the Registry.
 

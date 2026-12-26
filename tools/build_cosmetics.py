@@ -21,6 +21,7 @@ COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 # Dark to light.
 HAIR = ["2b1c15", "3b281d", "4c3527", "5d4332"]
 LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
+PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -165,6 +166,16 @@ nape1 nape2 occiput1 occiput0
         return np.array([rgb(c) for c in HAIR])[np.clip(tone, 0, len(HAIR) - 1)]
 
     return outer + inner, polygons, paint
+
+
+def threads(column, deep, row):
+    """Where linen shows a short thick thread, barely darker than the cloth."""
+    chance = np.modf(np.abs(np.sin(np.floor((column + deep) / 4) * 12.9898 + row * 78.233) * 43758.5453))[0]
+    return (chance > .84) & (np.mod(row, 3) == 0)
+
+
+def dye(codes, tone):
+    return np.array([rgb(c) for c in codes])[np.clip(tone, 0, len(codes) - 1).astype(int)]
 
 
 def linen_pants():
@@ -320,10 +331,7 @@ shaft4 shaft5 shaft6 shaft7 shaft8 shaft9 shaft10
             dark |= crease(a, b, back)
         dark |= outside & (deep == 0) & within(z, .30, .955)  # The side seam.
         dark |= (column == 0) & within(z, .84, .955)
-        # Short thick threads, barely darker than the cloth.
-        thread = np.modf(np.abs(np.sin(np.floor((column + deep) / 4) * 12.9898 + row * 78.233) * 43758.5453))[0] > .84
-        thread &= np.mod(row, 3) == 0
-        tone = 4 - thread
+        tone = 4 - threads(column, deep, row)
         tone = np.where(light, 5, np.where(dark, 2, tone))
         # The waistband, gathered, with a drawstring.
         band = (z > .958) & (z < .991)
@@ -344,11 +352,220 @@ shaft4 shaft5 shaft6 shaft7 shaft8 shaft9 shaft10
         hide = np.where(laces & (np.mod(deep, 3) == 0), 4, hide)
         hide = np.where(z < .0245, 0, hide)
         hide = np.where((row == 3) & (np.mod(column + deep, 2) == 0) & (np.abs(n[:, 2]) < .7), 3, hide)
-        ramp = lambda codes, t: np.array([rgb(c) for c in codes])[np.clip(t, 0, len(codes) - 1).astype(int)]
-        return np.where(boot[:, None], ramp(LEATHER, hide), ramp(LINEN, tone))
+        return np.where(boot[:, None], dye(LEATHER, hide), dye(LINEN, tone))
 
     return [points[n] for n in order], result, paint, leather, [weights[n] for n in order]
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants"]:
+def linen_shirt():
+    """A loose linen shirt: a low V-neck laced with leather string, full sleeves, a hem worn out."""
+    points, weights, polygons, string = {}, {}, [], []
+
+    def add(name, at, weight):
+        assert name not in points, f"two points called {name}"
+        points[name], weights[name] = Vector(at), weight
+
+    def face(names, is_string=False):
+        polygons.append(names.split())
+        string.append(is_string)
+
+    # Points are given on the skin, then let out from it.
+    called = {i: name for name, i in body.points.items()}
+    skin = [f for f in body.faces if all(called[v].startswith(("arm", "clav", "trap", "blade", "base", "sternum", "pec", "under", "rib")) for v in f)]
+    surface = BVHTree.FromPolygons(body.verts, skin)
+    inside = lambda at: Vector((.06, -.01, at.z)) if at.x < .19 else Vector((.236, -.022, 1.40))
+
+    def off_skin(x, y, z, by):
+        near, normal, *_ = surface.find_nearest((x, y, z))
+        if normal.dot(near - inside(near)) < 0:
+            normal = -normal
+        near = near + normal * by
+        return Vector((0 if x == 0 else near.x, near.y, near.z))
+
+    # The V and the collar, from the bottom of the V round to the back of the neck. Each point has
+    # a partner under the skin, so the edge has thickness and no gap opens when he moves his head.
+    chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
+    neck = [((0, .160, 1.338), chest), ((.034, .13, 1.405), chest), ((.066, .06, 1.478), collar), ((.092, -.008, 1.512), collar),
+            ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
+    for i, (at, weight) in enumerate(neck):
+        add(f"neck{i}", off_skin(*at, .014), weight)
+        add(f"lining{i}", off_skin(*at, -.008 if i < 2 else -.030), weight)
+    for i in range(len(neck) - 1):
+        face(f"neck{i} neck{i + 1} lining{i + 1} lining{i}")
+
+    # Shoulders: the body's own corners, let out, so they move exactly like it.
+    for name in "pec1 pec2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
+        i = body.points[name]
+        at, around = body.verts[i], Vector()
+        for f in body.faces:
+            if i in f:
+                q = [body.verts[v] for v in f]
+                normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+                around += normal if normal.dot(sum(q, Vector()) / len(q) - inside(at)) > 0 else -normal
+        at = at + around.normalized() * {"arm1r": .007, "arm1s": .004, "clav2": .022, "arm1p": .022, "arm0q": .018}.get(name, .015)
+        add(name, (0 if body.verts[i].x == 0 else at.x, at.y, at.z), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[i])  # Or a raised arm makes a flap.
+    for line in """
+neck0 neck1 arm1p pec1
+neck1 neck2 clav2 arm1p
+neck2 neck3 trap0 clav2
+neck3 neck4 trap1 trap0
+neck4 blade0 arm0t trap1
+neck4 neck5 blade1 blade0
+pec1 pec2 arm2p arm1p
+clav2 arm0q arm0r trap0
+clav2 arm1p arm0q
+trap0 arm0r arm0s trap1
+trap1 arm0s arm0t
+arm1p arm1q arm0q
+arm1p arm2q arm1q
+arm1p arm2p arm2q
+arm0q arm1q arm1r arm0r
+arm0r arm1r arm1s arm0s
+arm0s arm1s arm1t arm0t
+arm1q arm2q arm2r arm1r
+arm1r arm2r arm2s arm1s
+arm1s arm2s arm2t arm1t
+arm2t blade2 arm1t
+arm1t blade2 blade0 arm0t
+blade0 blade2 blade3 blade1
+""".strip().splitlines():
+        face(line)
+
+    # Sleeves: the arm's rings, let out further towards the wrist, then gathered into a cuff.
+    def ring(name, source, by, weight=None, towards=None, t=0.0):
+        """The arm's ring `source`, moved the fraction t to the ring `towards`, and let out."""
+        at = {k: body.verts[body.points[source + k]].lerp(body.verts[body.points[(towards or source) + k]], t) for k in "pqrstv"}
+        middle = sum(at.values(), Vector()) / 6
+        for k, p in at.items():
+            add(name + k, p + (p - middle).normalized() * by, weight or body.weights[body.points[source + k]])
+
+    ring("arm2", "arm2", .015)
+    ring("arm3", "arm3", .018)
+    ring("arm4", "arm4", .020)
+    ring("arm5", "arm5", .017)
+    ring("full", "arm5", .028, body.FORE, "arm6", .62)
+    ring("gather", "arm5", .012, body.FORE, "arm6", .84)
+    ring("cuff", "arm6", .011)
+    ring("wrist", "arm6", .001)
+    rows = ["arm2", "arm3", "arm4", "arm5", "full", "gather", "cuff", "wrist"]
+    for high, low in zip(rows, rows[1:]):
+        for a, b in zip("pqrstv", "qrstvp"):
+            face(f"{high}{a} {high}{b} {low}{b} {low}{a}")
+
+    # The body hangs straight from the chest and flares a little over the pants.
+    share = lambda leg: {"hips": 1 - leg, "thigh": leg}
+    hang = [("ribs", 1.215, .196, .166, -.128, [{"chest": .6, "spine": .4}] * 7),
+            ("belly", 1.095, .188, .165, -.126, [{"spine": .9, "hips": .1}] * 7),
+            ("belt", .985, .198, .172, -.152, [{"hips": .72, "spine": .28}] * 7),
+            ("seat", .915, .216, .182, -.168, [share(x) for x in (0, .15, .15, .1, .05, .05, 0)]),
+            ("hem", .850, .232, .192, -.182, [share(x) for x in (0, .35, .35, .25, .15, .15, 0)])]
+    for name, z, wide, front, back, weight in hang:
+        fold = {"hem": (-.004, .014, -.010, .012, -.010, .014, -.006), "seat": (0, .004, -.004, .004, -.002, .004, 0)}.get(name, [0] * 7)
+        for i, (x, y) in enumerate(((0, front), (.52, front * .97), (.86, front * .62), (1, -.004), (.90, back * .66), (.52, back * .98), (0, back))):
+            out = Vector((x * wide, y)).normalized() * fold[i]
+            add(f"{name}{i}", (x * wide + out.x, y + out.y, z), weight[i])
+    for i in range(7):
+        x, y, z = points[f"hem{i}"]
+        add(f"under{i}", (x * .88, y * .88, z + .012), weights[f"hem{i}"])
+    for line in """
+neck0 pec1 ribs1 ribs0
+pec1 pec2 ribs2 ribs1
+pec2 arm2p arm2v ribs3 ribs2
+arm2v arm2t ribs4 ribs3
+arm2t blade2 ribs5 ribs4
+blade2 blade3 ribs6 ribs5
+""".strip().splitlines():
+        face(line)
+    rows = ["ribs", "belly", "belt", "seat", "hem", "under"]
+    for high, low in zip(rows, rows[1:]):
+        for i in range(6):
+            face(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}")
+
+    # The string crosses the V twice, and its ends hang down either side.
+    def on_edge(t):
+        i = min(int(t), 1)
+        return points[f"neck{i}"].lerp(points[f"neck{i + 1}"], t - i) + Vector((.004, .003, 0))
+
+    def strip(name, path):
+        """A flat string facing forwards."""
+        path = [Vector(p) for p in path]
+        for i, p in enumerate(path):
+            along = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            across = Vector((along.z, 0, -along.x)).normalized() * .0045
+            add(f"{name}{i}a", p + across, chest)
+            add(f"{name}{i}b", p - across, chest)
+        for i in range(len(path) - 1):
+            face(f"{name}{i}a {name}{i}b {name}{i + 1}b {name}{i + 1}a", True)
+
+    other_side = lambda p: Vector((-p.x, p.y, p.z))
+    holes = [on_edge(t) for t in (.42, .95, 1.42)]
+    strip("cross", (holes[0], other_side(holes[1])))
+    strip("lace", (holes[1], other_side(holes[2])))
+    end = lambda x, z: off_skin(x, .13, z, .024)
+    strip("tail", (holes[2], end(.062, 1.400), end(.056, 1.345)))
+
+    # Turn every polygon outwards: neighbours run along a shared edge in opposite directions.
+    order = list(points)
+    result = [[order.index(n) for n in f] for f in polygons]
+    edges = {}
+    for i, f in enumerate(result):
+        for a, b in zip(f, f[1:] + f[:1]):
+            edges.setdefault(frozenset((a, b)), []).append(i)
+    sides = lambda f: set(zip(f, f[1:] + f[:1]))
+    done, queue = set(), [polygons.index("belly2 belly3 belt3 belt2".split())]
+    normal = lambda f: sum((points[order[a]].cross(points[order[b]]) for a, b in sides(f)), Vector())
+    if normal(result[queue[0]]).x < 0:
+        result[queue[0]].reverse()
+    while queue:
+        i = queue.pop()
+        done.add(i)
+        for a, b in list(sides(result[i])):
+            for k in edges[frozenset((a, b))]:
+                if k != i and k not in done and k not in queue:
+                    if (a, b) in sides(result[k]):
+                        result[k].reverse()
+                    queue.append(k)
+    for i, f in enumerate(result):
+        assert string[i] or i in done, "loose polygon"
+        if string[i] and normal(f).y < 0:
+            f.reverse()
+
+    edge = [points[f"neck{i}"] for i in range(3)]
+
+    def paint(p, n, soft, cord):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+        front, back = n[:, 1] > .45, n[:, 1] < -.45
+        trunk = (side < .235) & (z < 1.36)
+        near = lambda a, b, u, v: np.hypot(u - a[0] - (t := np.clip(((u - a[0]) * (b[0] - a[0]) + (v - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), v - a[1] - t * (b[1] - a[1]))
+        crease = lambda where, *ends, width=.0055: where & (near(*ends, side, z) < width)
+
+        dark = np.zeros(len(p), bool)
+        # Folds pulled from the armpits, and long ones hanging to the hem.
+        for ends in (((.168, 1.330), (.120, 1.265)), ((.176, 1.285), (.140, 1.215)), ((.070, 1.010), (.085, .880)), ((.130, .985), (.150, .870))):
+            dark |= crease(front & trunk, *ends)
+        for ends in (((.150, 1.340), (.095, 1.270)), ((.170, 1.270), (.120, 1.190)), ((.050, 1.000), (.060, .880)), ((.115, .985), (.135, .870))):
+            dark |= crease(back & trunk, *ends)
+        dark |= trunk & (np.abs(n[:, 0]) > .6) & (deep == 0) & (z < 1.25)  # The side seam.
+        # Sleeves: creases inside the elbow, and gathers above the cuff.
+        elbow, wrist = Vector((.316, -.030, 1.166)), Vector((.425, .049, .933))
+        down = ((np.stack([side, forward, z], 1) - elbow) @ (wrist - elbow)) / (wrist - elbow).length_squared
+        arm = ~trunk & (z < 1.36) & (side > .235)
+        dark |= arm & (np.abs(down + .10) < .022) & (forward > -.03) | arm & (np.abs(down - .10) < .022) & (forward > .0)
+        gather = arm & (down > .66) & (down < .84)
+        dark |= gather & (np.mod(column + deep, 5) == 0)
+        tone = np.where(dark, 2, 4 - threads(column, deep, row))
+        # Bound edges: the cuff, the hem, and a band along the V and collar.
+        tone = np.where(arm & (np.abs(down - .85) < .016), 1, tone)
+        tone = np.where((row == 111) & trunk, 2, tone)
+        band = np.minimum(near(edge[0].xz, edge[1].xz, side, z), near(edge[1].xz, edge[2].xz, side, z))
+        band = np.where((forward > .03) & (z > 1.32), band, 1)
+        tone = np.where(band < .013, 3, tone)
+        tone = np.where((n[:, 2] < -.75) & (z < .87), 1, tone)
+        return np.where(cord[:, None], dye(LEATHER, np.full(len(p), 3)), dye(PALE_LINEN, tone))
+
+    return [points[n] for n in order], [tuple(f) for f in result], paint, string, [weights[n] for n in order]
+
+
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt"]:
     build(name, *globals()[name]())
