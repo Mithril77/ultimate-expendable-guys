@@ -11,13 +11,16 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, trap_kills, prop, placed, push}
+## peer id -> {name, score, health, alive, finished, trap_kills, prop, placed, push, slots, active}
+## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner}]
 var props: Array = []
+## Items lying around to be picked up: [{uid, id, at, yaw}]
+var items: Array = []
 ## Server only. 0 until someone finishes this round.
 var first_finisher := 0
 
@@ -34,7 +37,7 @@ func add_player(id: int, player_name: String) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, trap_kills = 0, prop = &"", placed = true,
-		push = Vector3.ZERO,
+		push = Vector3.ZERO, slots = [&"", &""], active = 0,
 	}
 
 
@@ -158,6 +161,7 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		return false
 	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id})
 	_next_uid += 1
+	_lay_out_item(props[-1])
 	player.placed = true
 	return true
 
@@ -173,6 +177,68 @@ func finish(player_id: int) -> bool:
 	if first_finisher == 0:
 		first_finisher = player_id
 	return true
+
+
+## Whether a player may use, swap and pick up items.
+func can_act(player_id: int) -> bool:
+	return phase == Phase.FIGHT and players.has(player_id) and players[player_id].alive and not players[player_id].finished
+
+
+## What a player has in hand, or null when unarmed.
+func held_item(player_id: int) -> ItemDef:
+	var player: Dictionary = players[player_id]
+	return Registry.items.get(player.slots[player.active])
+
+
+## Brings a slot into the player's hands. What they held goes on their back, or
+## is dropped at `spot` if it doesn't fit there.
+func swap_to(player_id: int, slot: int, spot: Vector3, yaw := 0.0) -> bool:
+	if not can_act(player_id) or slot not in [0, 1] or players[player_id].active == slot:
+		return false
+	var held := held_item(player_id)
+	if held and not held.fits_on_back:
+		_drop_held(player_id, spot, yaw)
+	players[player_id].active = slot
+	return true
+
+
+## Fills the empty hand first, then the other slot. With both full, it replaces what is
+## in hand, which is dropped at `spot`.
+func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
+	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
+	if not can_act(player_id) or index < 0:
+		return false
+	var player: Dictionary = players[player_id]
+	var id: StringName = items[index].id
+	items.remove_at(index)
+	var slot: int = player.active
+	if player.slots[slot] != &"":
+		if player.slots[1 - slot] == &"":
+			slot = 1 - slot
+		else:
+			_drop_held(player_id, spot, yaw)
+	# Something too big for the back has to be carried in hand.
+	if not Registry.items[id].fits_on_back:
+		swap_to(player_id, slot, spot, yaw)
+	player.slots[slot] = id
+	return true
+
+
+func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
+	var player: Dictionary = players[player_id]
+	_add_item(player.slots[player.active], spot, yaw)
+	player.slots[player.active] = &""
+
+
+func _lay_out_item(placed: Dictionary) -> void:
+	var def: PropDef = Registry.props[placed.id]
+	if def.item != &"":
+		_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
+
+
+func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
+	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
+	_next_uid += 1
 
 
 ## Returns true if the player took damage. `push` is only for looks: it throws the body.
@@ -195,7 +261,7 @@ func to_dict() -> Dictionary:
 	return {
 		phase = phase, round_number = round_number, time_left = time_left,
 		players = players.duplicate(true), props = props.duplicate(true),
-		offers = offers.duplicate(true),
+		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
 
 
@@ -206,6 +272,7 @@ func from_dict(data: Dictionary) -> void:
 	players = data.players
 	props = data.props
 	offers = data.offers
+	items = data.items
 
 
 func _is_done_picking(player_id: int) -> bool:
@@ -224,6 +291,12 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.alive = false
 		player.finished = false
 		player.trap_kills = 0
+		player.slots = [&"", &""]
+		player.active = 0
+	# Everything goes back where it came from.
+	items.clear()
+	for placed: Dictionary in props:
+		_lay_out_item(placed)
 	first_finisher = 0
 	_set_phase(Phase.PICK, rules.pick_seconds)
 
