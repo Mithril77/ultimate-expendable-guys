@@ -12,14 +12,10 @@ SHEET = 512
 # Dark to light. Few and flat, so that shading has hard edges.
 SKIN = ["633a31", "865545", "a77158", "bf896c", "cd9b7c"]
 CLOTH = ["1b100c", "2d1c15", "432a1e", "5a3a28", "744c34"]
-BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles, nose and ears.
+BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles and nose.
 # The right half of the face, pixel by pixel, from the centre line out. The top row is FACE_TOP pixels up.
 FACE = """
-.....bbbb
-..bbbbbb.
-..sssssss
-...ssssss
-...ddddd.
+....dddd.
 ....vppv.
 ....viiv.
 .........
@@ -32,8 +28,8 @@ FACE = """
 .........
 mmmn.....
 """
-FACE_TOP = 220
-FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "dcd0c8", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c", "s": "865545"}  # Eyebrow, lashes, white, pupil, iris, mouth, shade under the brow.
+FACE_TOP = 216
+FACE_COLORS = {"b": "704634", "d": "5c382d", "v": "dcd0c8", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white, pupil, iris, mouth.
 SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
@@ -141,7 +137,9 @@ def color(p, n, soft, cloth):
     # The head: shade between brow and nose, and under the lip, nose and chin. FACE goes on top.
     here = (z > 1.56) & (n[:, 1] > .35)
     dark |= here & (shape(side, z, (.012, 1.700), (.024, 1.700), (.018, 1.684), (.014, 1.676)) | (side < .014) & (np.abs(z - 1.584) < .005))
-    dark |= (n[:, 2] < -.6) & (z > 1.45) | (np.linalg.norm(at - [.094, -.003, 1.667], axis=1) < .013)
+    dark |= (n[:, 2] < -.6) & (z > 1.45)
+    # The hollow of the ear, inside its rim.
+    dark |= (side > .085) & (n[:, 0] * np.sign(p[:, 0]) > .5) & shape(forward, z, (.004, 1.684), (-.010, 1.693), (-.021, 1.684), (-.018, 1.668), (-.008, 1.655), (.002, 1.662))
     skin = 1.0 * light - 1.0 * dark - 1.0 * (dark & (n[:, 2] < -.6))
 
     # Boxers: a stitched waistband and hem, seams down the front and sides, soft folds from the hips.
@@ -158,9 +156,11 @@ def color(p, n, soft, cloth):
     tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
     blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
-        (z > 1.56) * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .127, 1.365, .014)], 0)
+        1.6 * front * spot(.10, .127, 1.365, .014)], 0)
     blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
+    # The eyebrow is the underside of the brow ridge, which is in shade anyway, so there is only one dark line.
+    result[(n[:, 2] < -.3) & (n[:, 1] > .35) & (z > 1.69)] = [int(FACE_COLORS["b"][i:i + 2], 16) for i in (0, 2, 4)]
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
     for down, line in enumerate(FACE.split()):
         for across, key in enumerate(line):

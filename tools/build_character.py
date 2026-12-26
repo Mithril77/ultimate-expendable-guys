@@ -129,18 +129,18 @@ arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.
 for name, *position in (
     ("cap0", 0, 0.044, 1.7705),
     ("cap1", 0.042, -0.004, 1.768),
-    ("cap2", 0, -0.048, 1.7695),
+    ("cap2", 0, -0.044, 1.7685),
     ("line0", 0, 0.0875, 1.742),
     ("line1", 0.0495, 0.0645, 1.74),
     ("line2", 0.0695, -0.004, 1.742),
-    ("line3", 0.05, -0.0615, 1.739),
-    ("line4", 0, -0.0745, 1.739),
+    ("line3", 0.0495, -0.0605, 1.737),
+    ("line4", 0, -0.075, 1.737),
     ("brow0", 0, 0.1035, 1.688),
     ("brow1", 0.009, 0.103, 1.6875),
     ("brow2", 0.056, 0.0885, 1.689),
     ("brow3", 0.0755, -0.004, 1.687),
-    ("brow4", 0.056, -0.065, 1.684),
-    ("brow5", 0, -0.078, 1.684),
+    ("brow4", 0.055, -0.069, 1.688),
+    ("brow5", 0, -0.0855, 1.688),
     ("ridge0", 0.0095, 0.0965, 1.679),
     ("ridge1", 0.055, 0.0815, 1.6795),
     ("cheek0", 0.063, 0.0775, 1.65),
@@ -152,9 +152,11 @@ for name, *position in (
     ("chin1", 0.028, 0.0895, 1.565),
     ("jaw0", 0.0655, 0.004, 1.587),
     ("jaw1", 0.052, 0.05, 1.5715),
-    ("nape0", 0.0615, -0.02, 1.621),
-    ("nape1", 0.049, -0.054, 1.618),
-    ("nape2", 0, -0.066, 1.618),
+    ("occiput0", 0.0525, -0.063, 1.647),
+    ("occiput1", 0, -0.078, 1.647),
+    ("nape0", 0.06, -0.018, 1.616),
+    ("nape1", 0.047, -0.048, 1.611),
+    ("nape2", 0, -0.059, 1.611),
 ):
     add(name, HEAD_BASE + (Vector(position) - HEAD_BASE) * HEAD_SIZE, HEAD)
 for line in """
@@ -177,8 +179,10 @@ brow2 brow3 cheek0 ridge1
 cheek0 brow3 jaw0
 cheek0 jaw0 jaw1
 cheek0 jaw1 chin1
-brow3 brow4 nape1 nape0 jaw0
-brow4 brow5 nape2 nape1
+brow3 brow4 occiput0 nape0 jaw0
+occiput0 nape1 nape0
+brow4 brow5 occiput1 occiput0
+occiput0 occiput1 nape2 nape1
 chin0 chin1 neck1 neck0
 chin1 jaw1 neck2 neck1
 jaw1 jaw0 neck3 neck2
@@ -317,15 +321,17 @@ for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762,
 digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
-# Ears: a plain block each, smaller on the outside and leaning out at the back.
-for i, (y, z) in enumerate(((.012, 1.670), (-.020, 1.674), (-.015, 1.633), (.004, 1.630))):
-    for name, at in (("in", (.058, y, z)), ("out", (.081 - y * .4, -.004 + (y + .004) * .8, 1.654 + (z - 1.654) * .8))):
-        add(f"ear{name}{i}", HEAD_BASE + (Vector(at) - HEAD_BASE) * HEAD_SIZE, HEAD)
-for i in range(4):
-    k = (i + 1) % 4
+# Ears: tilted back, with a round top and a narrow lobe. The front edge lies against the head and
+# the back edge stands away from it.
+EAR = ((.012, 1.672), (.002, 1.687), (-.018, 1.688), (-.028, 1.672), (-.018, 1.647), (-.002, 1.631), (.007, 1.636))
+for i, (y, z) in enumerate(EAR):
+    for name, x in (("in", .058), ("out", .0765 - (y - .012) * .24)):
+        add(f"ear{name}{i}", HEAD_BASE + (Vector((x, y, z)) - HEAD_BASE) * HEAD_SIZE, HEAD)
+for i in range(len(EAR)):
+    k = (i + 1) % len(EAR)
     face(f"earin{i} earin{k} earout{k} earout{i}")
-face("earin0 earin1 earin2 earin3")
-face("earout0 earout1 earout2 earout3")
+face(" ".join(f"earin{i}" for i in range(len(EAR))))
+face(" ".join(f"earout{i}" for i in range(len(EAR))))
 
 
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
