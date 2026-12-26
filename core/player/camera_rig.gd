@@ -5,6 +5,9 @@ extends Node3D
 
 const THIRD_PERSON_LENGTH := 4.0
 const SHOULDER := 0.7
+const SIZE := 0.18 ## How far the camera keeps from walls. Less than a body does, so the head is always a clear place to start.
+const SOLID_MASK := 0b101
+const LET_OUT_SPEED := 8.0 ## It pulls in at once, but eases back out.
 const CLICK_DELAY := 0.7 ## So that a last swing doesn't skip past your own body.
 
 var first_person := false
@@ -13,9 +16,9 @@ var watched: Player ## Whoever the camera follows.
 var _player: Player
 var _eye := Player.EYE_HEIGHT
 var _dead_time := 0.0
+var _length := THIRD_PERSON_LENGTH
 
-@onready var _arm: SpringArm3D = $Arm
-@onready var _camera: Camera3D = $Arm/Camera
+@onready var _camera: Camera3D = $Camera
 
 
 func setup(player: Player) -> void:
@@ -23,21 +26,18 @@ func setup(player: Player) -> void:
 	watched = player
 	top_level = true
 	set_process(player.is_local())
-	_arm.add_excluded_object(player.get_rid())
-	_apply_mode()
 
 
 func toggle_mode() -> void:
 	first_person = not first_person
-	_apply_mode()
 
 
 ## The spot under the crosshair, at most `reach` metres past the character, pulled
 ## slightly out of whatever surface is there. Used for placing props.
 func reach_point(reach: float) -> Vector3:
 	var from := _camera.global_position
-	var to := from - _camera.global_basis.z * (_arm.get_hit_length() + reach)
-	var query := PhysicsRayQueryParameters3D.create(from, to, 0b101)
+	var to := from - _camera.global_basis.z * (_camera.position.z + reach)
+	var query := PhysicsRayQueryParameters3D.create(from, to, SOLID_MASK)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return to if hit.is_empty() else hit.position + hit.normal * 0.1
 
@@ -45,8 +45,6 @@ func reach_point(reach: float) -> Vector3:
 func _process(delta: float) -> void:
 	_camera.current = _player.form != Player.Form.NONE
 	var dead := _player.form == Player.Form.DEAD
-	if dead != (_dead_time > 0.0):
-		_apply_mode()
 	_dead_time = _dead_time + delta if dead else 0.0
 	if not dead or not is_instance_valid(watched):
 		watched = _player
@@ -55,6 +53,34 @@ func _process(delta: float) -> void:
 	if dead:
 		global_position.y = maxf(global_position.y, _player.lowest_view())
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
+	if first_person and not dead:
+		_camera.position = Vector3.ZERO
+		return
+	var room := room_for_camera(get_world_3d().direct_space_state, global_transform, _player.form == Player.Form.GHOST)
+	_length = minf(room.z, lerpf(_length, room.z, 1.0 - exp(-LET_OUT_SPEED * delta)))
+	_camera.position = Vector3(room.x, 0, _length)
+
+
+## True when it is pulled in so far that your own body would block the view.
+func is_inside_head() -> bool:
+	return first_person or _camera.position.length() < 0.6
+
+
+## Where the camera fits behind a head, relative to it: first out to the shoulder, then back from there.
+## Ghosts can be inside a wall, and then nothing holds it.
+static func room_for_camera(space: PhysicsDirectSpaceState3D, head: Transform3D, ghost: bool) -> Vector3:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = SIZE
+	query.collision_mask = SOLID_MASK
+	query.transform.origin = head.origin
+	if ghost and not space.intersect_shape(query, 1).is_empty():
+		return Vector3(SHOULDER, 0, THIRD_PERSON_LENGTH)
+	query.motion = head.basis.x * SHOULDER
+	var aside := SHOULDER * space.cast_motion(query)[0]
+	query.transform.origin += head.basis.x * aside
+	query.motion = head.basis.z * THIRD_PERSON_LENGTH
+	return Vector3(aside, 0, THIRD_PERSON_LENGTH * space.cast_motion(query)[0])
 
 
 ## Your own body, then everyone still alive, and round again. Does nothing while you live.
@@ -64,9 +90,3 @@ func watch_next() -> void:
 	var choices: Array[Player] = [_player]
 	choices.append_array(_player.others_alive())
 	watched = choices[(choices.find(watched) + 1) % choices.size()]
-
-
-func _apply_mode() -> void:
-	var close := first_person and _player.form != Player.Form.DEAD
-	_arm.spring_length = 0.0 if close else THIRD_PERSON_LENGTH
-	_arm.position.x = 0.0 if close else SHOULDER
