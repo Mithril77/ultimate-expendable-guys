@@ -1,14 +1,15 @@
 [gd_scene format=3]
 
+[ext_resource type="ArrayMesh" path="res://content/props/wall/wall.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/wall/wall.png" id="texture"]
+
 [sub_resource type="BoxShape3D" id="wall_shape"]
 size = Vector3(4, 4, 0.2)
 
 [sub_resource type="StandardMaterial3D" id="wall_mat"]
-albedo_color = Color(0.75, 0.55, 0.4, 1)
-
-[sub_resource type="BoxMesh" id="wall_mesh"]
-material = SubResource("wall_mat")
-size = Vector3(4, 4, 0.2)
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
 
 [node name="WallProp" type="Node3D"]
 
@@ -21,4 +22,6 @@ collision_mask = 0
 shape = SubResource("wall_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Wall"]
-mesh = SubResource("wall_mesh")
+position = Vector3(0, -2, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("wall_mat")

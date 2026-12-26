@@ -14,6 +14,7 @@
 - Walls are thin, one tile in size, and stand along gridlines
 - Weapons and items will come from placed props. Until we build up to them there are none, and the wall is the only piece
 - The solo debug mode is the only game mode for now
+- Art style: low-poly models with chunky pixel textures at 32 pixels per metre, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)
 
@@ -36,6 +37,6 @@
 | Pickup rules | No pickups yet |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
-| Art style | Plain low-poly body in brown boxers, the same for every player; everything else is grey boxes |
+| Character and map art | Plain low-poly body in brown boxers, the same for every player; the map is grey boxes |
 
 When something is decided, move it to Settled in the same pull request that builds it.
