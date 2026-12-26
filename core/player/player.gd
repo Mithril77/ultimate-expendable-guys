@@ -30,6 +30,9 @@ const CHEST := -1 ## In `carrying`, for a chest.
 const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
 const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
+const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
+const WALL_JUMP_PUSH := 7.0 ## Away from the wall. Speed along it is kept.
+const WALL_REACH := 0.75 ## From the middle of the body.
 const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
@@ -103,6 +106,7 @@ var look_pitch := 0.0
 var stance := Stance.STAND
 var jump_held := false
 var jump_tick := LONG_AGO ## When jump was last pressed, unless that press has been used.
+var wall_jumped := false ## Since the feet last touched the ground.
 var ground_tick := LONG_AGO ## When the feet were last on the ground, unless they jumped off it.
 var slide_ready_tick := 0
 var mantle_tick := 0
@@ -324,6 +328,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		stance = Stance.STAND
 		jump_tick = LONG_AGO
 		ground_tick = LONG_AGO
+		wall_jumped = false
 		events_taken = _events.size()
 		out_until = 0
 		carrying = 0
@@ -415,6 +420,9 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	elif knocked or velocity.y > JUMP_SPEED: # Thrown or bounced off the ground.
 		ground_tick = LONG_AGO
 
+	if is_on_floor() and not knocked: # Bouncy pads count too.
+		wall_jumped = false
+
 	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
 	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
 	if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
@@ -424,6 +432,13 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		ground_tick = LONG_AGO
 	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
 		return
+	elif not grounded and jump_wanted and not wall_jumped and carrying == 0 and not _is_landing():
+		var away := _wall_beside()
+		if away != Vector3.ZERO:
+			flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
+			rise = WALL_JUMP_SPEED
+			wall_jumped = true
+			jump_tick = LONG_AGO
 
 	var low := grounded and input.descend
 	if stance == Stance.SLIDE and not low:
@@ -452,6 +467,25 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	_fit_shape()
 	_move(flat, rise)
+
+
+## Whether a jump pressed now had better wait for the ground.
+func _is_landing() -> bool:
+	return velocity.y < 0.0 and not _ray(global_position + Vector3.UP * 0.1, global_position + Vector3.UP * velocity.y * JUMP_BUFFER).is_empty()
+
+
+## Which way the nearest wall within reach faces, or zero if there is none.
+func _wall_beside() -> Vector3:
+	var nearest := INF
+	var away := Vector3.ZERO
+	for height: float in [0.3, 1.0]:
+		var from := global_position + Vector3.UP * height
+		for i in 8:
+			var hit := _ray(from, from + Vector3.FORWARD.rotated(Vector3.UP, i * PI / 4.0) * WALL_REACH)
+			if not hit.is_empty() and absf(hit.normal.y) < 0.3 and from.distance_to(hit.position) < nearest:
+				nearest = from.distance_to(hit.position)
+				away = Vector3(hit.normal.x, 0, hit.normal.z).normalized()
+	return away
 
 
 func _carry_share() -> float:
