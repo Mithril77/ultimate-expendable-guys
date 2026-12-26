@@ -103,6 +103,24 @@ cccbfbblbb
 MM........
 qqq.......
 """, ((200, .060, .080), (198, .064, .080)))
+RUNNY_MASCARA = (202, """
+.llllll.....llllll.
+.ssssss.....ssssss.
+.llllll.....llllll.
+.l...............l.
+.l...............l.
+.l...............l.
+.sl...l.....l...ls.
+..sllls.....sllls..
+...asa.......assa..
+...a.a.......a..a..
+...a.b.......a..b..
+...a.c.......a..b..
+..b...........b.c..
+..b...........b....
+..c...........b....
+..............c....
+""")
 RED, ROSE = ("b3141f", "6f0c14", "8a5638", "b8463a"), ("c9486a", "7a2238", "c98088", "d4606a")
 PALETTES = {
     "makeup": [{"q": (lip, 1), "M": (mouth, 1), "s": (shadow, .75), "t": (shadow, .4), "l": ("2a1a1a", 1), "b": (blush, .35)} for lip, mouth, shadow, blush in (ROSE, RED)],
@@ -111,6 +129,7 @@ PALETTES = {
     "dark_femme": [{"s": ("4a2c30", .80), "t": ("4a2c30", .42), "u": ("a8735e", .96), "l": ("120d10", 1), "w": ("120d10", 1), "q": ("6b0e18", 1), "M": ("2b0408", 1), "g": ("b9535c", 1)}],
     "e_girl": [{"s": (shadow, cover), "l": ("120d10", 1), "w": ("120d10", 1), "c": ("dd5468", .22), "b": ("dd5468", .38), "f": ("93402f", .62), "q": ("c4606a", .9), "M": ("7d343f", 1)}
                for shadow, cover in (("bf896c", 0), ("4fb8a4", .85), ("cf3a3c", .75), ("9a5cb8", .8))],
+    "runny_mascara": [{"l": ("120d10", 1), "s": ("1c161c", .45), "a": ("1c161c", .85), "b": ("1c161c", .58), "c": ("1c161c", .3)}],
     "freckles": [{"f": ("8a4a30", .55), "g": ("8a4a30", .35)}],
 }
 # The map, the name, whether it is uncommon, the letter that stands for each colour, and other lines for def.tres.
@@ -120,6 +139,7 @@ FACES = {
     "flushed": (FLUSHED, "Flushed", 0, "q", []),
     "dark_femme": (DARK_FEMME, "Dark Femme", 1, "q", ["lid = Color(0.478, 0.306, 0.286, 1)", "brow = Color(0.071, 0.055, 0.063, 1)"]),
     "e_girl": (E_GIRL, "E-Girl", 1, "s", ["drawn_brows = true"]),
+    "runny_mascara": (RUNNY_MASCARA, "Runny Mascara", 1, "a", ["drawn_brows = true"]),
     "freckles": (FRECKLES, "Freckles", 0, "f", []),
 }
 

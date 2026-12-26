@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/runny_mascara/runny_mascara.png" id="skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Runny Mascara"
+slot = &"face"
+rarity = 1
+bone = &""
+skin = ExtResource("skin")
+drawn_brows = true
+swatches = Array[Color]([Color(0.110, 0.086, 0.110, 1)])
