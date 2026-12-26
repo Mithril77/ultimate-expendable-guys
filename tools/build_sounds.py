@@ -377,6 +377,16 @@ def _(i):
         x.put(horn(pitch(n), d), at, 0.7, 0.5).put(horn(pitch(n - 12), d), at, 0.5, 0.4)
     return x.done(1.4)
 
+@sound("chest_open", 0.65)
+def _(i):
+    """A latch, a creaking lid and a glimmer from inside."""
+    t = tt(0.5)
+    creak = np.sin(2 * np.pi * np.cumsum(28 + 45 * t) / SR) > 0.93
+    x = Mix(2.2).put(knock("metal", 420, 0.3), 0, 0.6, 0.2).put(filt(creak * noise(0.5), [500, 2600], "band"), 0.08, 1.6, 0.2).put(knock("wood", 150, 0.4), 0.58, 1, 0.3)
+    for k, n in enumerate((74, 78, 81, 86)):
+        x.put(pluck(pitch(n), 1.2), 0.6 + k * 0.08, 0.6, 0.5)
+    return x.done(1.2)
+
 @sound("join", 0.45)
 def _(i): return Mix(0.9).put(knock("wood", 200, 0.3), 0, 0.8, 0.2).put(knock("wood", 200, 0.3), 0.14, 0.8, 0.2).put(pluck(pitch(74), 0.6), 0.26, 0.6, 0.3).done(0.6)
 

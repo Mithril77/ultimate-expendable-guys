@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/loot_chest/loot_chest.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/loot_chest/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Loot Chest"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+fits_on_back = false
+is_loot = true

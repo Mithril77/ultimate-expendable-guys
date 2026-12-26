@@ -15,16 +15,19 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat, chest_from, looted}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
+## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner, health}]. Broken ones, with no health, stay listed: they return next round.
+## `looted` is true once someone has got the chest that stood on it.
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
+## Chests also have {from}: uid of the prop they came from.
 ## Hats also have {turn, push}: at is their middle, and Match keeps at and turn up to date
 ## while they tumble. push is the speed they start with.
 var items: Array = []
@@ -49,6 +52,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
 		push = Vector3.ZERO, slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
+		chest_from = 0, looted = &"",
 	}
 
 
@@ -245,6 +249,13 @@ func finish(player_id: int) -> bool:
 	player.finished = true
 	if first_finisher == 0 and player.alive:
 		first_finisher = player_id
+	var held := held_item(player_id)
+	if held and held.is_loot:
+		player.looted = held.id
+		player.slots[player.active] = &""
+		for placed: Dictionary in props:
+			if placed.uid == player.chest_from:
+				placed.looted = true
 	return true
 
 
@@ -304,8 +315,7 @@ func drop_all(player_id: int, spot: Vector3, yaw := 0.0) -> void:
 	var player: Dictionary = players[player_id]
 	for i in 2:
 		if player.slots[i] != &"":
-			_drop(player.slots[i], spot, yaw + i * PI / 2.0)
-			player.slots[i] = &""
+			_drop(player, i, spot, yaw + i * PI / 2.0)
 
 
 ## Brings a slot into the player's hands. What they held goes on their back, or
@@ -328,6 +338,7 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 		return false
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
+	var chest_from: int = items[index].get("from", 0)
 	items.remove_at(index)
 	var slot: int = player.active
 	if player.slots[slot] != &"":
@@ -339,24 +350,32 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	if not Registry.items[id].fits_on_back:
 		swap_to(player_id, slot, spot, yaw)
 	player.slots[slot] = id
+	if chest_from != 0:
+		player.chest_from = chest_from
 	return true
 
 
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	var player: Dictionary = players[player_id]
-	_drop(player.slots[player.active], spot, yaw)
-	player.slots[player.active] = &""
+	_drop(player, player.active, spot, yaw)
 
 
 ## Hats tumble, so they start above the floor.
-func _drop(id: StringName, spot: Vector3, yaw: float) -> void:
+func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
+	var id: StringName = player.slots[slot]
+	player.slots[slot] = &""
 	_add_item(id, spot + Vector3.UP * HAT_DROP_HEIGHT if Registry.items[id].is_hat else spot, yaw)
+	if Registry.items[id].is_loot:
+		items[-1].from = player.chest_from
 
 
 func _lay_out_item(placed: Dictionary) -> void:
 	var def: PropDef = Registry.props[placed.id]
-	if def.item != &"":
-		_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
+	if def.item == &"" or placed.get("looted", false):
+		return
+	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
+	if Registry.items[def.item].is_loot:
+		items[-1].from = placed.uid
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
@@ -418,6 +437,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.kills = 0
 		player.slots = [&"", &""]
 		player.active = 0
+		player.looted = &""
 		player.hat = player.outfit.hat
 	# Everything goes back where it came from.
 	items.clear()

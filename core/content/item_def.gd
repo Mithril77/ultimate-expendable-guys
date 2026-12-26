@@ -14,6 +14,9 @@ extends Resource
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
+## A chest, carried in both hands by someone who can't attack or carry a body meanwhile. Whoever
+## brings it to the finish keeps it, to open in the menu. Its scene stands on its origin.
+@export var is_loot := false
 
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
@@ -26,9 +29,12 @@ func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
 
 
-## A model of this lying flat, with its middle on `at`.
+## A model of this lying flat, or standing if it is a chest, with its middle on `at`.
 func lay_out(at: Vector3, yaw: float) -> Node3D:
 	var model: Node3D = scene.instantiate()
+	if is_loot: # Standing up, square with the prop it comes on.
+		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
+		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
 	var lying := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI / 2.0)
 	model.transform = Transform3D(lying, at + Vector3.UP * box.size.x / 2.0 - lying * box.get_center())

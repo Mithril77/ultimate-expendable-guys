@@ -69,6 +69,7 @@ func _announce(state: MatchState) -> void:
 func _compare_player(id: int, was: Dictionary, now: Dictionary) -> void:
 	if now.finished and not was.finished:
 		Sfx.play_flat(&"finish" if id == multiplayer.get_unique_id() else &"finish_other")
+		return # A chest leaves their hands here, but isn't dropped.
 	var player := game.get_player(id)
 	if not now.alive or not was.alive or player == null:
 		return

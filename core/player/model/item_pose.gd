@@ -6,10 +6,12 @@ extends SkeletonModifier3D
 ## Where the item sits on the hand and chest bones.
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.036, 0.08, 0))
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
+const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
 const BLEND_RATE := 14.0
 
 ## Directions seen by the player: x right, y up, z backwards. `turn` is the chest's, in degrees to the left.
 const HOLD := {turn = 0.0, arm = Vector3(0.35, -0.9, 0.25), fore = Vector3(0.1, 0.45, -0.9), item = Vector3(0.25, 0.95, 0.1)}
+const HUG := {turn = 0.0, arm = Vector3(0.4, -0.85, -0.2), fore = Vector3(0.0, 0.0, -1.0), both = 1.0}
 ## Share of the swing -> pose. The hit lands as the item passes straight ahead.
 const SWING := {
 	0.0: HOLD,
@@ -94,7 +96,8 @@ func advance(delta: float) -> void:
 
 
 func _process_modification_with_delta(_delta: float) -> void:
-	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HOLD if item else GUARD
+	var in_arms := item != null and item.is_loot
+	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HUG if in_arms else HOLD if item else GUARD
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
 	var looking := skeleton.get_bone_global_pose(head).basis
@@ -109,12 +112,12 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if item == null and not is_attacking():
 			return # The right arm is free to swing along.
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
-	_pose_fingers(skeleton, "_r", WRAP if item else FLAT if shoving else FIST, 1.0)
+	_pose_fingers(skeleton, "_r", FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
 		_pose_fingers(skeleton, "_l", FLAT, pose.both)
-	if item:
+	if item and not in_arms:
 		# The fist closes round the item, so the item's direction decides the hand's.
 		var up: Vector3 = (facing * pose.item).normalized()
 		var ahead := skeleton.get_bone_global_pose(skeleton.find_bone("forearm_r")).basis.y.slide(up).normalized()

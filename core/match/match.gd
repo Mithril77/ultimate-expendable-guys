@@ -261,6 +261,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 func _finish(id: int) -> void:
 	if state.finish(id):
 		_dirty = true
+		if state.players[id].looted != &"":
+			_receive_chest.rpc_id(id, state.players[id].looted)
 		if _carrying.has(id):
 			_finish(_carrying[id])
 
@@ -449,6 +451,12 @@ func _hear(sound: StringName, at: Vector3) -> void:
 	Sfx.play(sound, at)
 
 
+## For whoever brought it to the finish: theirs to open in the menu.
+@rpc("authority", "call_local", "reliable")
+func _receive_chest(id: StringName) -> void:
+	Collection.add_chest(id)
+
+
 @rpc("authority", "call_local", "reliable")
 func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) -> void:
 	if not multiplayer.is_server():
@@ -574,8 +582,11 @@ func item_in_reach(player: Player) -> Dictionary:
 	return nearest
 
 
-## The nearest knocked out or dead player someone could pick up, or 0.
+## The nearest knocked out or dead player someone could pick up, or 0. A chest takes both hands.
 func body_in_reach(player: Player) -> int:
+	var held := state.held_item(player.player_id)
+	if held and held.is_loot:
+		return 0
 	var nearest := 0
 	var distance := PICK_UP_REACH
 	for body: Player in player_holder.get_children():

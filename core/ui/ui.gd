@@ -12,9 +12,11 @@ extends CanvasLayer
 @onready var _status: Label = $Menu/Box/Status
 @onready var _modes: Control = $Modes
 @onready var _wardrobe: Control = $Wardrobe
+@onready var _loot: Control = $LootScreen
 @onready var _board: Control = $Board
 @onready var _board_text: Label = $Board/Panel/Text
 @onready var _start: Button = $Start
+@onready var _leave: Button = $Leave
 @onready var _top: Label = $Top
 @onready var _scores: Label = $Scores
 @onready var _health: Label = $Health
@@ -28,6 +30,11 @@ func _ready() -> void:
 	_name.text = Session.player_name
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(func() -> void: _dressing = false)
+	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
+	_loot.closed.connect(func() -> void: _looting = false)
+	_menu.visibility_changed.connect(_count_chests)
+	_count_chests()
+	_leave.pressed.connect(Session.leave)
 	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
 	$Menu/Box/JoinRow/Join.pressed.connect(_join)
 	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
@@ -52,6 +59,11 @@ func _ready() -> void:
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
+
+
+func _count_chests() -> void:
+	var chests := Collection.chests(&"loot_chest")
+	$Menu/Box/LootChests.text = "Loot Chests (%d)" % chests if chests > 0 else "Loot Chests"
 
 
 func _step_map(by: int) -> void:
@@ -79,6 +91,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_choosing_mode = false
 		_dressing = false
+		_looting = false
 	elif event is InputEventMouseButton and event.pressed and _in_body() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -97,6 +110,9 @@ func _prompt_for(player: Player) -> String:
 	if player.carrying != 0:
 		return "Left click  Toss"
 	var lines := PackedStringArray()
+	var held := game.state.held_item(player.player_id)
+	if held and held.is_loot:
+		lines.append("Carry it to the finish!")
 	var item := game.item_in_reach(player)
 	if not item.is_empty():
 		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)
@@ -124,6 +140,7 @@ func _refresh_slots() -> void:
 
 var _choosing_mode := false
 var _dressing := false
+var _looting := false
 var _was_in_body := false
 
 
@@ -138,11 +155,13 @@ func _process(_delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
 	_stage.visible = not online
-	_menu.visible = not online and not _choosing_mode and not _dressing
+	_menu.visible = not online and not _choosing_mode and not _dressing and not _looting
 	_wardrobe.visible = not online and _dressing
+	_loot.visible = not online and _looting
 	_modes.visible = not online and _choosing_mode
 	_board.visible = online and scoring
-	_start.visible = online and multiplayer.is_server() and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
+	_leave.visible = online and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
+	_start.visible = _leave.visible and multiplayer.is_server()
 	_start.disabled = not state.can_start()
 	_top.visible = online
 	_scores.visible = online and not scoring
@@ -191,6 +210,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "Round %d: waiting for others  %d" % [state.round_number, clock]
 			return "Round %d: place your %s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [state.round_number, Registry.props[me.prop].display_name, clock]
 		MatchState.Phase.FIGHT:
+			if me.looted != &"":
+				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock

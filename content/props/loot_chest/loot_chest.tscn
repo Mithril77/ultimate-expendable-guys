@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/loot_chest/loot_chest.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/loot_chest/loot_chest.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.92, 0.14, 0.92)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="LootChestStand" type="Node3D"]
+
+[node name="Stand" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Stand"]
+position = Vector3(0, 0.07, 0)
+shape = SubResource("shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Stand"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

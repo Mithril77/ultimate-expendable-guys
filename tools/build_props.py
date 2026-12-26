@@ -794,6 +794,40 @@ def spikes():
     return parts, False
 
 
+def loot_chest():
+    """The stand under the Loot Chest: a low pallet, 1 m square."""
+    rng = np.random.default_rng(61)
+    seams = lanes(rng, -.46, .46, 4, .15)
+    deck = [Board([(a, -.46), (b, -.46), (b, .46), (a, .46)], .09, rng.uniform(.135, .14), rng.uniform(-.14, 0)) for a, b in zip(seams, seams[1:])]
+    nails = [(np.array([(a + b) / 2, y, .14]), np.array([0, 0, 1])) for a, b in zip(seams, seams[1:]) for y in (-.36, .36)]
+    runners = [Board(level(-.44, .44, y, y, .06), 0, .09, -.1) for y in (-.36, .36)]
+    return [(deck + runners, nails, LAID, HERE)],
+
+
+def loot_chest_item():
+    """The Loot Chest itself: planks under a round lid, bound in iron. 0.8 m wide, standing on its origin."""
+    rng = np.random.default_rng(62)
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    parts = []
+    for turn, half, front in ((STANDING, .38, .23), (quarter @ quarter, .38, .23), (quarter, .2, .37), (quarter.T, .2, .37)):
+        boards = [Board(level(-half, half, y, y, .054), front - .03, front, rng.uniform(-.1, .06)) for y in (.054, .162, .27)]
+        if half > .3:
+            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone="iron") for x in (-.25, .25)]
+        if turn is STANDING:
+            boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone="iron"))
+        parts.append((boards, [], turn, HERE))
+    parts.append(([Board(level(-.36, .36, 0, 0, .2), 0, .02, -.15)], [], LAID, HERE))
+    lid = np.array([0, .324, 0])
+    for angle in np.radians([18, 54, 90, 126, 162]):  # Slats round the lid, front to back.
+        c, s = np.cos(angle), np.sin(angle)
+        slat = [Board(level(-.39, .39, 0, 0, .0765), .205, .235, rng.uniform(-.06, .1))]
+        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone="iron") for x in (-.25, .25)]
+        parts.append((slat, [], np.array([[1, 0, 0], [0, c, s], [0, -s, c]]), lid))
+    ends = [[(-.236, 0), (.236, 0), (.191, .139), (-.191, .139)], [(-.191, .139), (.191, .139), (.073, .225), (-.073, .225)]]
+    parts.append(([Board(outline, -.37, .37, -.12, keep=(0, 1)) for outline in ends], [], quarter, lid))
+    return parts, False, PROPS.parent / "items/loot_chest"
+
+
 def testing_block():
     """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
     grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
@@ -952,5 +986,5 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "start_banner", "finish_banner", "dice_tray"]:
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "start_banner", "finish_banner", "dice_tray"]:
         build(name, *globals()[name]())
