@@ -308,6 +308,12 @@ def _(i):
     x = Mix(0.8).put(knock("wood", near(210), 0.2), 0, 0.7).put(whoosh(0.12, 900, 6000), 0.01, 0.9).put(burst(0.12, 2500, 9000, 30), 0.02, 0.8)
     return x.put(knock("metal", near(330), 0.3), 0.07, 0.9).put(modes(0.6, [(near(2100), 0.5, 9), (near(3300), 0.35, 12), (near(4700), 0.2, 15)]), 0.06, 0.3).done()
 
+@sound("bear_trap", 0.85, 2)
+def _(i):
+    """A spring letting go and two iron jaws clapping shut."""
+    x = Mix(0.8).put(modes(0.2, [(near(620), 0.6, 20), (near(1500), 0.4, 26)]), 0, 0.5).put(whoosh(0.08, 500, 4000), 0, 0.6)
+    return x.put(knock("metal", near(240), 0.4), 0.05, 1.2).put(burst(0.08, 1500, 8000, 60), 0.05, 1).put(modes(0.6, [(near(1250), 0.5, 9), (near(2700), 0.35, 12)]), 0.05, 0.35).done()
+
 @sound("slash", 0.5, 2)
 def _(i):
     """A blade through the air: thinner and brighter than the bat, with a faint ring."""

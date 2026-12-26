@@ -20,6 +20,7 @@ const NUDGE_SPEED := 4.0
 ## See MatchState.players.
 var pig: Dictionary
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
+var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
 
 var _model: PigModel
@@ -87,6 +88,7 @@ func show_pig(now: Dictionary) -> void:
 	if mood == _mood:
 		return
 	_mood = mood
+	stuck = 0.0
 	_model.show_pig(now)
 	if freeze:
 		return
@@ -175,6 +177,9 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 	var upright := Basis(Vector3.UP, _yaw)
 	state.transform.basis = state.transform.basis.orthonormalized().slerp(upright, 1.0 - exp(-UPRIGHT_RATE * state.step))
 	state.angular_velocity = Vector3.ZERO
+	if stuck > 0.0:
+		stuck -= state.step
+		return Vector3(0, minf(speed.y, 0.0), 0)
 	if not grounded:
 		return speed
 	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * WALK_SPEED if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)

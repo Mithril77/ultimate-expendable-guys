@@ -123,6 +123,7 @@ var events_taken := 0 ## How many of the server's `_events` have been applied.
 var out_until := 0 ## The tick a knocked out player comes round.
 var carrying := 0 ## Whose body is on this player's shoulder, CHEST, BOMB, or 0.
 var carried_by := 0
+var stuck_until := 0 ## The tick a trap lets go of the player.
 
 var _match: Match
 var _spawn_target := 0
@@ -131,7 +132,7 @@ var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
-var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), at, carrying and carried_by.
+var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), at, carrying and carried_by.
 var _seen_spawns := 0
 var _body: LimpBody ## Server only: there while knocked out or dead, unless carried.
 var _body_events := 0 ## How many of the `_events` it has felt.
@@ -366,6 +367,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		fall_top = global_position.y
 		events_taken = _events.size()
 		out_until = 0
+		stuck_until = 0
 		carrying = 0
 		carried_by = 0
 		return
@@ -387,6 +389,10 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	look_pitch = input.pitch
 	if form == Form.GHOST:
 		_fly(delta)
+		return
+	if tick < stuck_until:
+		_step_stuck(delta)
+		jump_held = input.jump
 		return
 	if input.jump and not jump_held:
 		jump_tick = tick
@@ -414,7 +420,26 @@ func _take_events(tick: int) -> bool:
 			knocked = true
 		if event.get("out", 0) > 0:
 			out_until = event.tick + event.out
+			stuck_until = 0 # Hit hard enough to come free.
+		if event.has("stuck"):
+			stuck_until = event.tick + event.stuck
 	return knocked
+
+
+## Held by the foot in a trap: can look around and fight, but not go anywhere.
+func _step_stuck(delta: float) -> void:
+	if _has_headroom():
+		stance = Stance.STAND
+	jump_tick = LONG_AGO
+	fall_top = global_position.y
+	_fit_shape()
+	_refresh_floor()
+	_move(Vector3.ZERO, 0.0 if is_on_floor() else minf(velocity.y, 0.0) - GRAVITY * delta)
+
+
+## Server only. Holds the player at `at` for `seconds`, or lets go if that is 0.
+func stick(at: Vector3, seconds: float) -> void:
+	add_event({at = at, stuck = _to_ticks(seconds)} if seconds > 0.0 else {stuck = 0})
 
 
 ## Goes wherever the carrier goes.

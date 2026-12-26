@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/props/bear_trap/bear_trap.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/props/bear_trap/bear_trap.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/bear_trap/bear_trap.png" id="texture"]
+[ext_resource type="ArrayMesh" path="res://content/props/bear_trap/bear_trap_jaw.obj" id="jaw"]
+[ext_resource type="Texture2D" path="res://content/props/bear_trap/bear_trap_jaw.png" id="jaw_texture"]
+
+[sub_resource type="BoxShape3D" id="base"]
+size = Vector3(0.9, 0.08, 0.9)
+
+[sub_resource type="BoxShape3D" id="plate"]
+size = Vector3(0.6, 0.3, 0.6)
+
+[sub_resource type="BoxShape3D" id="harm"]
+size = Vector3(0.6, 0.3, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="jaw_mat"]
+albedo_texture = ExtResource("jaw_texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="BearTrapProp" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.04, 0)
+shape = SubResource("base")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Plate" type="Area3D" parent="."]
+position = Vector3(0, 0.2, 0)
+collision_layer = 0
+collision_mask = 10
+
+[node name="Shape" type="CollisionShape3D" parent="Plate"]
+shape = SubResource("plate")
+
+[node name="Harm" type="Area3D" parent="."]
+position = Vector3(0, 0.2, 0)
+collision_layer = 0
+collision_mask = 10
+
+[node name="Shape" type="CollisionShape3D" parent="Harm"]
+shape = SubResource("harm")
+
+[node name="JawA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+mesh = ExtResource("jaw")
+surface_material_override/0 = SubResource("jaw_mat")
+
+[node name="JawB" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.07, 0)
+mesh = ExtResource("jaw")
+surface_material_override/0 = SubResource("jaw_mat")
