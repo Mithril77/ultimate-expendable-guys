@@ -42,12 +42,13 @@ func test_cosmetics_fit_the_body() -> void:
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check(def.scene != null and def.display_name != "", "%s: missing scene or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
+		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
 		for part in def.hides:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
 			check(not item.fits_on_back, "%s: hats don't go on the back" % item.id)
-	for id in CharacterModel.DEFAULT_COSMETICS:
-		check(Registry.cosmetics.has(id), "no cosmetic called %s" % id)
+	check_equal(Outfit.cleaned(Outfit.DEFAULT), Outfit.DEFAULT)
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {hat = &"", hair = &"", upper = &"", lower = &""})
 	body.free()

@@ -16,7 +16,8 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/match/build_controller.gd` | Placing props, and the overhead camera |
 | `core/match/item_controller.gd` | Turns clicks and keys into requests to swap, pick up and use items |
 | `core/player/` | Movement, input and camera |
-| `core/ui/` | Placeholder menu and HUD |
+| `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
+| `core/ui/` | Placeholder menu, outfit screen and HUD |
 
 ## What travels over the network
 

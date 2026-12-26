@@ -5,8 +5,6 @@ extends RefCounted
 
 ## What an empty hand attacks with.
 const UNARMED := preload("res://core/player/unarmed.tres")
-## The hat everyone starts each round with. Placeholder until players can choose.
-const STARTING_HAT := &"bucket"
 const HAT_DROP_HEIGHT := 1.0
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
@@ -17,9 +15,10 @@ var phase := Phase.LOBBY
 var round_number := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, hat}
+## peer id -> {name, score, health, alive, finished, kills, prop, placed, push, slots, active, outfit, hat}
 ## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked this round. hat: the item on their head, &"" for none.
+## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
@@ -41,11 +40,11 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 	objective = match_objective if match_objective else LastStandingObjective.new()
 
 
-func add_player(id: int, player_name: String) -> void:
+func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAULT) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, health = 0, alive = false, finished = false, kills = 0, prop = &"", placed = true,
-		push = Vector3.ZERO, slots = [&"", &""], active = 0, hat = STARTING_HAT,
+		push = Vector3.ZERO, slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
 	}
 
 
@@ -357,7 +356,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.kills = 0
 		player.slots = [&"", &""]
 		player.active = 0
-		player.hat = STARTING_HAT
+		player.hat = player.outfit.hat
 	# Everything goes back where it came from.
 	items.clear()
 	for placed: Dictionary in props:

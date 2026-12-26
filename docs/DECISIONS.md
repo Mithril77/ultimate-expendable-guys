@@ -22,7 +22,7 @@
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
 - Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone
-- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes)
+- Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the outfit screen in the main menu, and everyone sees it
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
 ## Technical defaults (changeable, but costly later)
@@ -47,10 +47,10 @@
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
-| Hats | Everyone gets a bucket back each round. Thrown hats hurt nobody |
+| Hats | Everyone gets the hat they chose back each round. Thrown hats hurt nobody |
 | Fighting after finishing | Players who have finished can't use items |
 | What eliminated players do | Watch from above |
 | Other objectives | None yet |
-| Character and map art | One low-poly body with a buzz cut, a bucket on his head, a laced linen shirt, linen pants and leather boots, the same for every player; the map is a closed 40 m room of Testing Blocks |
+| Character and map art | One low-poly body for every player, wearing the outfit they chose; the map is a closed 40 m room of Testing Blocks |
 
 When something is decided, move it to Settled in the same pull request that builds it.
