@@ -175,9 +175,10 @@ func _sync_props() -> void:
 		if prop_holder.has_node(key):
 			continue
 		var placed: Dictionary = wanted[key]
-		var node: Node3D = Registry.props[placed.id].scene.instantiate()
+		var def: PropDef = Registry.props[placed.id]
+		var node: Node3D = def.scene.instantiate()
 		node.name = key
-		node.transform = Grid.prop_transform(placed.cell, placed.rot, Registry.props[placed.id].is_wall)
+		node.transform = Grid.prop_transform(placed.cell, placed.rot, def.is_wall or def.is_floor)
 		prop_holder.add_child(node)
 
 

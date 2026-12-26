@@ -111,15 +111,22 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		if placed_def.is_wall:
 			taken[Grid.wall_edge(placed.cell, placed.rot)] = true
 			continue
+		if placed_def.is_floor:
+			taken[Grid.floor_side(placed.cell)] = true
+			continue
 		for used in Grid.occupied_cells(placed_def.size, placed.cell, placed.rot):
 			taken[used] = true
 	for used in map.protected_cells():
 		taken[used] = true
+		if def.is_floor and Grid.floor_side(used) == Grid.floor_side(cell) and posmod(used.y, 2) == 0:
+			return false
+	if def.is_floor and taken.has(Grid.floor_side(cell)):
+		return false
 	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
 		return false
 	for wanted in Grid.occupied_cells(def.size, cell, rot):
-		# Walls only take up a gridline, so they may stand beside anything.
-		if not def.is_wall and taken.has(wanted):
+		# Walls and floors only take up one side of a tile, so they may touch anything.
+		if not def.is_wall and not def.is_floor and taken.has(wanted):
 			return false
 		for axis in 3:
 			if wanted[axis] < map.build_min[axis] or wanted[axis] >= map.build_max[axis]:
