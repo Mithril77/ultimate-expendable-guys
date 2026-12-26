@@ -65,6 +65,13 @@ static func open_chest(id: StringName) -> StringName:
 	return found
 
 
+## For debugging: everything, for both bodies.
+static func grant_all() -> void:
+	var file := _load()
+	file.set_value("collection", "owned", Registry.cosmetics.keys())
+	file.save(FILE)
+
+
 static func _load() -> ConfigFile:
 	var file := ConfigFile.new()
 	file.load(FILE)
