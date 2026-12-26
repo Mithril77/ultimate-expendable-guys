@@ -131,7 +131,7 @@ for name, i in points.items():
     if base.weights[i] == base.HEAD and not name.startswith("neck"):
         verts[i] = base.HEAD_BASE + (verts[i] - base.HEAD_BASE) * HEAD - Vector((0, HEAD_BACK, DOWN))
         if name.startswith("ear"):
-            verts[i].x += .010  # Clear of the rounder skull.
+            verts[i].x += .005  # Clear of the rounder skull.
 
 # A rounder skull than his: a full forehead, and more behind the ears.
 for row in (
@@ -152,26 +152,27 @@ for row in (
 ):
     head_point(*row)
 
-# The bust: three rings and a small flat front, turned outwards, sloping straight down from above and full below.
+# The bust: a low dome of two rings and a middle, round against the chest and a little fuller below.
 # Its twelve corners start at the top and go round by the outside.
 CHEST_EDGE = "bust_top arm1p pec2 under2 under1 under0 pec0 sternum".split()
 base.add("bust_top", (.066, .046, 1.345), base.CHEST)
-for ring, (size, out) in enumerate(((1, 0), (.85, .45), (.47, .83), (.17, 1))):
+for ring, (size, out) in enumerate(((1, 0), (.86, .54), (.52, .88))):
     for i, behind in enumerate((.054, .046, .040, .038, .052, .084, .099, .099, .094, .084, .074, .064)):
         across, up = math.sin(i * math.pi / 6), math.cos(i * math.pi / 6)
-        length = size * (1 - .12 * up * (0 < ring))
-        base.add(f"bust{ring}_{i}", (.068 + .027 * out + .043 * size * across, behind + (.128 - behind) * out,
-                                     1.258 - .006 * out + (.068 if up > 0 else .052) * length * up), base.CHEST)
+        length = size * (1 - .07 * up * (0 < ring))
+        base.add(f"bust{ring}_{i}", (.066 + .008 * out + .044 * size * across, behind + (.117 - behind) * out,
+                                     1.256 - .005 * out + (.062 if up > 0 else .050) * length * up), base.CHEST)
 bust_faces = []
 for i in range(4):  # Three corners of the bust for every two points of the chest.
     a, b, c = (CHEST_EDGE[(2 * i + k) % 8] for k in range(3))
     k = 3 * i
     bust_faces += [f"{a} {b} bust0_{k + 1} bust0_{k}", f"{b} bust0_{k + 2} bust0_{k + 1}", f"{b} {c} bust0_{(k + 3) % 12} bust0_{k + 2}"]
-cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 12} bust{ring + 1}_{(i + 1) % 12} bust{ring + 1}_{i}" for ring in range(3) for i in range(12)]
+cup_faces = [f"bust{ring}_{i} bust{ring}_{(i + 1) % 12} bust{ring + 1}_{(i + 1) % 12} bust{ring + 1}_{i}" for ring in range(2) for i in range(12)]
 bust_faces += [cup_faces.pop(i) for i in (11, 10, 9, 8)][1:3]  # Bare above, towards the middle.
 bust_faces += ["bust0_11 bust0_0 bust1_11", "bust0_8 bust0_9 bust1_9"]
 cup_faces += ["bust0_0 bust1_0 bust1_11", "bust0_8 bust1_9 bust1_8"]
-cup_faces.append(" ".join(f"bust3_{i}" for i in range(12)))
+base.add("bust_middle", (.074, .117, 1.250), base.CHEST)
+cup_faces += [f"bust2_{i} bust2_{(i + 1) % 12} bust_middle" for i in range(12)]
 
 NEW_FACES = {
     "brow0 brow1 brow2 line1 line0": "brow0 brow1 brow_arch brow2 line1 line0",
@@ -203,8 +204,9 @@ points[next(name for name, i in points.items() if i == last)] = points["pec1"]
 
 
 
-def smooth(chosen):
-    """Splits these faces in four and rounds them: new points follow the curve that the old ones lie on."""
+def smooth(chosen, banded):
+    """Rounds the body: new points follow the curve that the old ones lie on. Chosen faces are split round their
+    middle, and banded ones only across, which adds a ring to a tube for half the polygons."""
     bm = bmesh.new()
     whole = {}
     for f in base.faces:
@@ -231,38 +233,47 @@ def smooth(chosen):
             verts[-1].x = 0
         return len(verts) - 1
 
+    names = {i: name for name, i in points.items()}
+    torso = lambda corners: "navel" if any(names[i].startswith(("rib", "waist", "navel")) for i in corners) else "smooth"
     edges, uses = {}, {}
     for f in base.faces:
         for a, b in zip(f, f[1:] + f[:1]):
             uses.setdefault(frozenset((a, b)), []).append(f)
-    chosen_faces = {base.faces[n] for n in chosen}
-    for n in chosen:
+    chosen_faces = {base.faces[n] for n in chosen | banded}
+    for n in sorted(chosen | banded):
         f = base.faces[n]
         for a, b in zip(f, f[1:] + f[:1]):
-            if frozenset((a, b)) not in edges:
+            level = abs(verts[a].z - verts[b].z) < .3 * (verts[a] - verts[b]).length
+            if frozenset((a, b)) not in edges and not (level and n in banded):
                 # Where the rounding ends, the edge stays straight, or it would stick out as a ledge.
                 inside = all(g in chosen_faces for g in uses[frozenset((a, b))])
-                edges[frozenset((a, b))] = middle(f"smooth{len(edges)}", (a, b), .8 if inside else 0)
-    names = {i: name for name, i in points.items()}
+                edges[frozenset((a, b))] = middle(f"{torso((a, b))}_edge{len(edges)}", (a, b), .8 if inside else 0)
     for n, f in enumerate(list(base.faces)):
         ring = [i for a, b in zip(f, f[1:] + f[:1]) for i in (a, edges.get(frozenset((a, b)))) if i is not None]
-        if n not in chosen:
-            base.faces[n] = tuple(ring)
-            continue
-        # build() sorts faces into meshes by the names of their points.
-        part = "navel" if any(names[i].startswith(("rib", "waist", "navel")) for i in f) else "smooth"
-        centre = middle(f"{part}_centre{n}", f)
-        parts = [(ring[k - 1], ring[k], ring[k + 1], centre) for k in range(0, len(ring), 2)]
+        if n in chosen:
+            # build() sorts faces into meshes by the names of their points.
+            centre = middle(f"{torso(f)}_centre{n}", f)
+            parts = [(ring[k - 1], ring[k], ring[k + 1], centre) for k in range(0, len(ring), 2)]
+        elif n in banded:
+            own = {edges[frozenset((a, b))] for a, b in zip(f, f[1:] + f[:1]) if abs(verts[a].z - verts[b].z) >= .3 * (verts[a] - verts[b]).length}
+            i, j = (k for k, point in enumerate(ring) if point in own)
+            parts = [tuple(ring[i:j + 1]), tuple(ring[j:] + ring[:i + 1])]
+        else:
+            parts = [tuple(ring)]
         base.faces[n] = parts[0]
         if n in base.boxer_faces:
             base.boxer_faces.update(range(len(base.faces), len(base.faces) + len(parts) - 1))
         base.faces.extend(parts[1:])
 
 
-# The skull and cheeks, and from the ribs down to the middle of the thighs.
-ROUND = [re.compile(pattern) for pattern in (r"cap\d|line|brow|occiput|nape|cheek|jaw|ridge1", r"rib\d|waist|navel|band|side|groin|fork|glute|top[a-g]|hem|mid[a-g]")]
-round_points = [{i for name, i in points.items() if pattern.match(name)} for pattern in ROUND]
-smooth({n for n, f in enumerate(base.faces) if any(set(f) <= own for own in round_points)})
+def within(*patterns):
+    """The faces whose points all have names like one of these."""
+    own = [{i for name, i in points.items() if re.match(pattern, name)} for pattern in patterns]
+    return {n for n, f in enumerate(base.faces) if any(set(f) <= some for some in own)}
+
+
+rounded = within(r"cap\d|line|brow|occiput|nape", r"band|side|groin|glute|top[a-g]")  # The skull and the hips.
+smooth(rounded, within(r"waist|navel|band|side", r"top[a-g]|hem") - rounded)
 
 BONES = {"hips": ((0, 0, .89), (0, 0, 1.01)), "spine": ((0, 0, 1.01), (0, 0, 1.14)), "chest": ((0, 0, 1.14), (0, 0, 1.50 - DOWN)), "head": ((0, 0, 1.50 - DOWN), (0, 0, 1.80 - DOWN))}
 SIDE_BONES = {
@@ -347,7 +358,8 @@ def paint(p, n, soft, cloth):
     oval = lambda u, v, x, y, wide, tall: np.hypot((u - x) / wide, (v - y) / tall) < 1
     trunk = (side < np.where(z > 1.05, .125, .2)) & (z < 1.385) & (z > .84)
     front, back = trunk & (soft[:, 1] > .2), trunk & (soft[:, 1] < -.2)
-    lit(body & (soft[:, 2] > .55)), lit(body & (soft[:, 2] > .8))
+    chest = front & (z > 1.24) & (z < 1.350)
+    lit(body & (soft[:, 2] > .55) & ~chest), lit(body & (soft[:, 2] > .8) & ~chest)
     shade((soft[:, 2] < -.5) & (head < 1.5) & ~cloth)
     # Collarbones, the top of the bust and the hollow between.
     lit(front & shape(side, z, (.014, 1.351), (.078, 1.366), (.082, 1.357), (.018, 1.341)))
@@ -394,7 +406,7 @@ def paint(p, n, soft, cloth):
     # The head: a little shade under the nose, and in the ear.
     here = (head > 1.56) & (n[:, 1] > .35)
     for _ in range(2):
-        shade((side > .083) & (n[:, 0] * np.sign(p[:, 0]) > .5) & shape((forward + .01 + HEAD_BACK) / HEAD - .01, head, (.004, 1.684), (-.010, 1.693), (-.021, 1.684), (-.018, 1.668), (-.008, 1.655), (.002, 1.662)))
+        shade((side > .080) & (n[:, 0] * np.sign(p[:, 0]) > .5) & shape((forward + .01 + HEAD_BACK) / HEAD - .01, head, (.004, 1.684), (-.010, 1.693), (-.021, 1.684), (-.018, 1.668), (-.008, 1.655), (.002, 1.662)))
     shade((n[:, 2] < -.8) & (head > 1.60))
     tone = 3 + np.minimum(light, 1) - np.minimum(dark, 1.5)
 
@@ -418,7 +430,7 @@ def paint(p, n, soft, cloth):
     wing = np.interp(forward, [-.070, .030], [1.200, 1.250])
     band = (side < .106 + np.maximum(1.250 - z, 0) * .4) & (z > np.where(ahead, frill, 1.178)) & (z < wing)
     band &= (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    straps = (np.abs(side - .068) < .0058) & (z > np.where(ahead, 1.320, 1.195)) & (z < 1.42)
+    straps = (np.abs(side - .068) < .0058) & (z > np.where(ahead, 1.300, 1.195)) & (z < 1.42)
     def briefs(grow):
         before = (z < .934 + .14 * side + grow) & (z > .866 + np.maximum(side - .020, 0) * 1.95 - grow)
         behind = (z < .974 - .06 * side + grow) & (z > .858 + np.maximum(side - .014, 0) * 1.45 - grow)
@@ -428,7 +440,6 @@ def paint(p, n, soft, cloth):
     lace = cloth | band | briefs(0)
     edge = (cloth & (near < .006) & (z > 1.250)) | (briefs(0) & ~briefs(-pixel)) | (band & ~cloth & ((z < 1.180) | (z > wing - pixel)))
     weave = 2.6 + np.where(band & ~cloth, .3, .7) * soft[:, 2] - 1.0 * edge
-    weave -= .8 * (cloth & (np.abs(side - .082) < pixel / 2) & (z < 1.30))  # The seam of each cup.
     weave = np.where(lace, weave, 1.6)
     laced = ahead & (z > 1.185) & (z < 1.240) & (column == np.mod(row, 2))
     result = np.where((lace | straps | strings)[:, None], pick(LINGERIE, np.where(laced, 4, weave)), result)
