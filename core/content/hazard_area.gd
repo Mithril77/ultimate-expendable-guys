@@ -8,6 +8,8 @@ extends Area3D
 @export var interval := 0.5
 ## If set, only hurts players who come down on it at least this fast, in metres per second.
 @export var min_fall_speed := 0.0
+## How players die if it kills them.
+@export var death := MatchState.Death.NORMAL
 
 ## What everyone hears when it hurts someone, from content/sounds.
 @export var sound := &"spike"
@@ -46,5 +48,5 @@ func _physics_process(delta: float) -> void:
 			continue
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
-			if game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0):
+			if game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0, death):
 				game.hear(sound, body.global_position)
