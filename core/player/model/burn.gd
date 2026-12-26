@@ -1,5 +1,5 @@
 class_name Burn
-## Turns a ragdoll and all it wears to charcoal and lets it smoke. Purely cosmetic.
+## Turns a ragdoll and all it wears, or a pig, to charcoal and lets it smoke. Purely cosmetic.
 
 const CHAR := preload("res://core/player/model/char.png")
 ## Bones that smoke, spread over the body.
@@ -7,8 +7,8 @@ const SMOKING: Array[StringName] = [&"head", &"chest", &"hips", &"shin_l", &"shi
 const SMOKE := Color(0.3, 0.29, 0.29, 0.35)
 
 
-static func blacken(skeleton: Skeleton3D) -> void:
-	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+static func blacken(model: Node3D) -> void:
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for surface in mesh.mesh.get_surface_count():
 			var old := mesh.get_active_material(surface)
 			var texture: Texture2D
@@ -28,6 +28,15 @@ static func blacken(skeleton: Skeleton3D) -> void:
 
 
 static func smoke(skeleton: Skeleton3D) -> void:
+	for bone in SMOKING:
+		var holder := BoneAttachment3D.new()
+		skeleton.add_child(holder)
+		holder.bone_name = bone
+		holder.add_child(plume())
+
+
+## Light smoke from one spot.
+static func plume() -> CPUParticles3D:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -44,24 +53,20 @@ static func smoke(skeleton: Skeleton3D) -> void:
 	var fade := Gradient.new()
 	fade.set_color(0, SMOKE)
 	fade.set_color(1, Color(SMOKE, 0.0))
-	for bone in SMOKING:
-		var holder := BoneAttachment3D.new()
-		skeleton.add_child(holder)
-		holder.bone_name = bone
-		var puffs := CPUParticles3D.new()
-		puffs.amount = 5
-		puffs.lifetime = 1.8
-		puffs.randomness = 0.5
-		puffs.local_coords = false
-		puffs.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		puffs.emission_sphere_radius = 0.1
-		puffs.spread = 180.0
-		puffs.initial_velocity_max = 0.15
-		puffs.gravity = Vector3.UP * 0.6
-		puffs.scale_amount_min = 0.6
-		puffs.scale_amount_max = 1.2
-		puffs.scale_amount_curve = growth
-		puffs.color_ramp = fade
-		puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		puffs.mesh = puff
-		holder.add_child(puffs)
+	var puffs := CPUParticles3D.new()
+	puffs.amount = 5
+	puffs.lifetime = 1.8
+	puffs.randomness = 0.5
+	puffs.local_coords = false
+	puffs.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	puffs.emission_sphere_radius = 0.1
+	puffs.spread = 180.0
+	puffs.initial_velocity_max = 0.15
+	puffs.gravity = Vector3.UP * 0.6
+	puffs.scale_amount_min = 0.6
+	puffs.scale_amount_max = 1.2
+	puffs.scale_amount_curve = growth
+	puffs.color_ramp = fade
+	puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	puffs.mesh = puff
+	return puffs

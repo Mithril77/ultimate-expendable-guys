@@ -20,7 +20,7 @@ var _was_at := Vector3.INF
 var _next_oink := randf_range(1.0, 7.0)
 
 
-## `pig` is {health, out}, as in MatchState.
+## `pig` is {health, out}, plus `burned` if fire killed it, as in MatchState.
 static func mood_of(pig: Dictionary) -> Mood:
 	return Mood.DEAD if pig.health <= 0 else Mood.OUT if pig.out > 0.0 else Mood.AWAKE
 
@@ -28,6 +28,11 @@ static func mood_of(pig: Dictionary) -> Mood:
 func show_pig(pig: Dictionary) -> void:
 	mood = mood_of(pig)
 	$Body.set_surface_override_material(0, skins[mood])
+	if pig.has("burned"):
+		Burn.blacken(self)
+		var smoke := Burn.plume()
+		smoke.position = $Body.position
+		add_child(smoke)
 	if mood == Mood.OUT and _stars == null:
 		_stars = StarRing.new()
 		_stars.head = $Head
