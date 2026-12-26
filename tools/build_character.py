@@ -120,26 +120,24 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-def head_ring(prefix, z, w, front, back):
-    ring(prefix, HEAD, (0, front, z), (w * .62, front * .9, z), (w, front * .35, z), (w, -back * .35, z), (w * .62, -back * .9, z), (0, -back, z))
-
-
-head_ring("jaw", 1.556, .060, .108, .062)
-head_ring("cheek", 1.606, .080, .114, .090)
-head_ring("brow", 1.700, .088, .108, .110)
-head_ring("dome", 1.765, .076, .088, .098)
-head_ring("crown", 1.800, .042, .046, .058)
-
-for low, high in zip(("jaw", "cheek", "brow", "dome"), ("cheek", "brow", "dome", "crown")):
-    for i in range(5):
-        face(f"{low}{i} {low}{i + 1} {high}{i + 1} {high}{i}")
+# Traced from the head reference: faceless, in tall panels from hairline to jaw, with the
+# hair left off. Columns run like the torso's, front centre (0) to back centre (6).
+ring("chin", HEAD, (0, .101, 1.556), (.040, .088, 1.558), (.067, .063, 1.566), (.078, .017, 1.574), (.076, -.041, 1.580), (.047, -.086, 1.584), (0, -.102, 1.584))
+ring("jaw", HEAD, (0, .109, 1.591), (.043, .095, 1.600), (.073, .069, 1.613), (.085, .019, 1.615), (.083, -.043, 1.615), (.052, -.093, 1.618), (0, -.111, 1.618))
+ring("face", HEAD, (0, .110, 1.686), (.044, .0965, 1.686), (.076, .071, 1.686), (.089, .020, 1.686), (.087, -.043, 1.686), (.055, -.096, 1.686), (0, -.115, 1.686))
+ring("temple", HEAD, (0, .096, 1.738), (.041, .084, 1.738), (.070, .061, 1.738), (.082, .017, 1.738), (.080, -.042, 1.738), (.051, -.091, 1.738), (0, -.108, 1.738))
+ring("skull", HEAD, (0, .060, 1.791), (.029, .053, 1.791), (.049, .037, 1.791), (.057, .008, 1.791), (.056, -.033, 1.791), (.035, -.066, 1.791), (0, -.077, 1.791))
+ring("crown", HEAD, (0, .024, 1.800), (0, -.040, 1.800))
+for i in range(6):
+    k = i + 1
+    face(f"neck{i} neck{k} chin{k} chin{i}")
+    face(f"chin{i} chin{k} jaw{k} jaw{i}")
+    face(f"jaw{i} jaw{k} face{k} temple{k} temple{i} face{i}")  # One panel; "face" only bows it out.
+    face(f"temple{i} temple{k} skull{k} skull{i}")
+face("skull0 skull1 crown0")
+face("skull1 skull2 skull3 skull4 skull5 crown1 crown0")
+face("skull5 skull6 crown1")
 for line in """
-crown0 crown1 crown2 crown3 crown4 crown5
-neck0 neck1 jaw1 jaw0
-neck1 neck2 jaw2 jaw1
-neck2 neck3 neck4 jaw3 jaw2
-neck4 neck5 jaw4 jaw3
-neck5 neck6 jaw5 jaw4
 base0 base1 neck1
 base0 neck1 neck0
 base1 base2 neck2 neck1
