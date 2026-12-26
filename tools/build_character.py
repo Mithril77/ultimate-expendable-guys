@@ -571,6 +571,47 @@ def limb_pose(side, thigh, knee, foot, arm_swing, elbow, spread=8.0, legs_apart=
     }
 
 
+def foot_path(t, stance, toe, swing):
+    """Where a foot is at t in its step: the ankle's y and z, and the foot's pitch.
+
+    For the first part of the step, stance, the toes stay on the ground and travel back from toe[0]
+    to toe[1] at a constant speed while the heel peels off. Then it passes through the swing keys.
+    """
+    def on_ground(x):
+        lift = -toe[2] * ease(x, .3, 1)
+        a = math.radians(lift)
+        return (toe[0] + (toe[1] - toe[0]) * x - .256 * math.cos(a) - .11 * math.sin(a), .11 * math.cos(a) - .256 * math.sin(a), lift)
+
+    t %= 1
+    if t <= stance:
+        return on_ground(t / stance)
+    keys = [(stance * .9, *on_ground(.9)), (stance, *on_ground(1)), *swing, (1, *on_ground(0)), (1 + stance * .1, *on_ground(.1))]
+    i = next(i for i in range(1, len(keys) - 2) if t <= keys[i + 1][0])
+    before, a, b, after = keys[i - 1:i + 3]
+    span = b[0] - a[0]
+    x = (t - a[0]) / span
+    return tuple(
+        (2 * x**3 - 3 * x**2 + 1) * a[k] + (x**3 - 2 * x**2 + x) * span * (b[k] - before[k]) / (b[0] - before[0])
+        + (3 * x**2 - 2 * x**3) * b[k] + (x**3 - x**2) * span * (after[k] - a[k]) / (after[0] - a[0]) for k in (1, 2, 3))
+
+
+def step(pose, side, height, foot, *arms, legs_apart=4.0, wrist=0.0):
+    """Bends a leg so its ankle reaches foot, with the hips at this height. The hips' own turn is undone."""
+    s = 1 if side == "r" else -1
+    pivot, hips = Vector(BONES["hips"][1]), pose["hips"]
+    joint = hips @ (Vector((s * HIP[0], HIP[1], HIP[2])) - pivot) + Vector((0, 0, height))
+    y, z, tilt = foot
+    upper, lower = math.dist(HIP[1:], KNEE[1:]), math.dist(KNEE[1:], ANKLE[1:])
+    slant = math.degrees(math.atan2(KNEE[1] - ANKLE[1], KNEE[2] - ANKLE[2]))
+    y, z = y - joint.y, joint.z - z - .012  # The hips' roll would push the soles into the floor.
+    reach = min(math.hypot(y, z), .995 * (upper + lower))
+    bend = math.acos(max(-1, min(1, (reach**2 - upper**2 - lower**2) / (2 * upper * lower))))
+    thigh = math.degrees(math.atan2(y, z) + math.atan2(lower * math.sin(bend), upper + lower * math.cos(bend)))
+    knee = math.degrees(bend) - slant
+    pose |= limb_pose(side, thigh, knee, tilt - thigh + knee, *arms, legs_apart=legs_apart, wrist=wrist)
+    pose["thigh_" + side] = hips.inverted() @ pose["thigh_" + side]
+
+
 # Hips lead; chest, head, arms and hands follow a little later. Swings go through snap(), which
 # keeps the poses strong and the changes between them abrupt.
 def idle(t):
@@ -597,21 +638,24 @@ def idle(t):
 
 
 def run(t):
-    phase = t * math.tau
-    lead, late = snap(math.sin(phase)), snap(math.sin(phase - .35))
-    bob = math.cos(2 * phase - .5)
+    """The hips ride one smooth curve and the legs reach for the ground from there."""
+    phase = (t + .3) * math.tau  # The right leg is furthest forward just before it lands, at t = 0.
+    lead, late = snap(math.sin(phase), .8), snap(math.sin(phase - .35), .8)
+    bob = math.cos(2 * (t - .13) * math.tau)
+    height = .8 - .035 * bob
     pose = {
-        "hips": yaw(12 * lead) @ turn((0, 1, 0), 4 * math.cos(phase)) @ pitch(-9),
-        "spine": yaw(-12 * lead) @ pitch(-7 + 3 * bob),
-        "chest": yaw(-16 * late) @ turn((0, 1, 0), -4 * math.cos(phase - .35)) @ pitch(-2 + 3 * bob),
-        "head": yaw(16 * late) @ pitch(15 - 5 * math.cos(2 * phase - 1)),
+        "drop": height - BONES["hips"][1][2],
+        "hips": yaw(12 * lead) @ turn((0, 1, 0), 3 * math.cos(phase)) @ pitch(-9),
+        "spine": yaw(-12 * lead) @ pitch(-7 - 2 * bob),
+        "chest": yaw(-15 * late) @ turn((0, 1, 0), -3 * math.cos(phase - .35)) @ pitch(-2 - 2 * bob),
+        "head": yaw(15 * late) @ pitch(15 + 3 * bob),
     }
-    for side, p in (("r", phase), ("l", phase + math.pi)):
-        swing, recover = snap(math.sin(p), 1.2), max(0.0, math.cos(p + .35)) ** .8
-        arm, hand = snap(math.sin(p - .3), 1.7), math.sin(p - .9)
-        pose |= limb_pose(side, 22 + 48 * swing, 12 + 98 * recover, 10 * swing - 26 * max(0.0, -swing),
-                          -4 - 56 * arm, 84 - 18 * arm, 13 + 5 * abs(arm), wrist=-18 * hand)
-    return pose, .19 * max(0.0, math.sin(2 * phase - math.pi / 2))
+    for side, at in (("r", 0), ("l", .5)):
+        p = phase + at * math.tau
+        arm = snap(math.sin(p - .3), 1.1)
+        foot = foot_path(t + at, .26, (.58, -.39, 50), ((.40, -.52, .47, -78), (.56, -.20, .52, -62), (.74, .26, .40, -18), (.89, .44, .22, 6)))
+        step(pose, side, height, foot, -4 - 54 * arm, 84 - 18 * arm, 14 + 4 * arm * arm, wrist=-16 * math.sin(p - .9))
+    return pose, None
 
 
 def jump(t):
@@ -669,18 +713,34 @@ def crouch(t):
 
 
 def crouch_walk(t):
-    phase = t * math.tau
-    lead, late = snap(math.sin(phase)), snap(math.sin(phase - .4))
+    phase = (t + .3) * math.tau
+    lead, late = snap(math.sin(phase), .8), snap(math.sin(phase - .4), .8)
+    bob = math.cos(2 * (t - .2) * math.tau)
+    height = .57 - .012 * bob
     pose = {
-        "hips": yaw(8 * lead) @ turn((0, 1, 0), 4 * math.cos(phase)) @ pitch(-16),
-        "spine": yaw(-8 * lead) @ pitch(-14 + 2 * math.cos(2 * phase)),
+        "drop": height - BONES["hips"][1][2],
+        "hips": yaw(8 * lead) @ turn((0, 1, 0), 3 * math.cos(phase)) @ pitch(-16),
+        "spine": yaw(-8 * lead) @ pitch(-14 - 1.5 * bob),
         "chest": yaw(-7 * late) @ pitch(-6),
-        "head": yaw(7 * late) @ pitch(33 - 2 * math.cos(2 * phase - .6)),
+        "head": yaw(7 * late) @ pitch(33 + 1.5 * bob),
     }
-    for side, p in (("r", phase), ("l", phase + math.pi)):
-        swing, arm = snap(math.sin(p), 1.2), snap(math.sin(p - .4))
-        thigh, knee = 76 + 26 * swing, 104 + 32 * max(0.0, math.cos(p)) - 8 * swing
-        pose |= limb_pose(side, thigh, knee, 16 - thigh + knee, 18 - 20 * arm, 58 - 8 * arm, 20, 10, wrist=-10 * math.sin(p - 1))
+    for side, at in (("r", 0), ("l", .5)):
+        p = phase + at * math.tau
+        arm = snap(math.sin(p - .4), 1.1)
+        foot = foot_path(t + at, .42, (.58, -.22, 42), ((.56, -.30, .33, -48), (.72, .04, .30, -26), (.88, .34, .20, 0)))
+        step(pose, side, height, foot, 18 - 19 * arm, 58 - 8 * arm, 20, legs_apart=10, wrist=-10 * math.sin(p - 1))
+    return pose, None
+
+
+def turn_step(t):
+    """Two small steps on the spot, for when the body turns to catch up with the head."""
+    pose, lift = idle(0)
+    pose = {name: value for name, value in pose.items() if name != "shift"}
+    for side, at in (("r", 0), ("l", .5)):
+        up = max(0.0, math.sin((t - at) * math.tau))
+        pose["thigh_" + side] = pitch(6 + 26 * up)
+        pose["shin_" + side] = pitch(-12 - 44 * up)
+        pose["foot_" + side] = pitch(6 + 8 * up)
     return pose, 0.0
 
 
@@ -703,7 +763,7 @@ def mantle(t):
 
 
 CLIPS = {"idle": (idle, 240), "run": (run, 32), "jump": (jump, 24), "fall": (fall, 40), "land": (land, 22), "ghost": (ghost, 120),
-         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 48), "slide": (slide, 60), "mantle": (mantle, 16)}
+         "crouch": (crouch, 144), "crouch_walk": (crouch_walk, 36), "turn": (turn_step, 28), "slide": (slide, 60), "mantle": (mantle, 16)}
 
 
 def lowest_foot(rig):
