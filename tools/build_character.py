@@ -50,15 +50,16 @@ torso = [
     torso_ring(.862, .179, .084, .112, HIPS, fq=.092, bq=.134, dz=(-.012, .012, .040, .022, -.020, -.012)),
     torso_ring(.915, .175, .098, .118, HIPS, fq=.096, bq=.138, dz=(0, 0, .012, .008, 0, 0)),
     torso_ring(.965, .162, .100, .104, {"hips": .85, "spine": .15}, fq=.094, bq=.118),
-    torso_ring(1.012, .147, .098, .088, {"hips": .6, "spine": .4}, bq=.094),
-    torso_ring(1.065, .137, .096, .080, {"hips": .3, "spine": .7}, bq=.088),
-    torso_ring(1.150, .148, .104, .088, SPINE, bq=.100),
-    # The chest plate: a shelf along the bottom, and a groove down the middle.
-    torso_ring(1.240, .172, .110, .106, {"spine": .4, "chest": .6}, fq=.106, sf=.054, sb=.060, bq=.122, dz=(.006, -.004, .012, 0, 0, 0)),
-    torso_ring(1.262, .180, .116, .110, CHEST, fq=.148, sf=.060, sb=.064, bq=.126, qx=.60, dz=(.006, -.004, .012, 0, 0, 0)),
-    torso_ring(1.350, .194, .126, .118, CHEST, fq=.154, sf=.084, sb=.084, bq=.138, qx=.60),
-    torso_ring(1.442, .186, .092, .108, CHEST, fq=.100, sf=.050, sb=.056, bq=.118, qx=.56),
-    torso_ring(1.490, .112, .062, .094, CHEST),
+    torso_ring(1.012, .147, .102, .088, {"hips": .6, "spine": .4}, bq=.094),
+    torso_ring(1.065, .137, .104, .080, {"hips": .3, "spine": .7}, bq=.088),
+    torso_ring(1.150, .146, .112, .088, SPINE, fq=.108, bq=.100),
+    # Pectorals: one flat raised plate, straight across its lower edge, with an
+    # angled underside running down to the ribs.
+    torso_ring(1.258, .166, .120, .106, {"spine": .4, "chest": .6}, fq=.118, sf=.066, sb=.062, bq=.122, qx=.66, dz=(.016, .004, 0, 0, 0, 0)),
+    torso_ring(1.322, .176, .145, .114, CHEST, fq=.145, sf=.084, sb=.074, bq=.132, qx=.68, dz=(0, 0, -.012, -.012, 0, 0)),
+    torso_ring(1.392, .182, .114, .116, CHEST, fq=.114, sf=.080, sb=.078, bq=.134, qx=.66),
+    torso_ring(1.470, .168, .081, .100, CHEST, fq=.081, sf=.046, sb=.056, bq=.110, qx=.64),
+    torso_ring(1.500, .100, .060, .088, CHEST),
     torso_ring(1.518, .068, .062, .076, {"chest": .6, "head": .4}),
     torso_ring(1.552, .063, .066, .066, HEAD),
     torso_ring(1.556, .056, .108, .062, HEAD),
@@ -78,7 +79,7 @@ faces.append(tuple(torso[-1]))
 
 # Arm, in an A-pose.
 DROOP = math.radians(55)
-SHOULDER = Vector((.200, 0, 1.382))
+SHOULDER = Vector((.190, 0, 1.400))
 ALONG = Vector((math.cos(DROOP), 0, -math.sin(DROOP)))
 ACROSS = Vector((math.sin(DROOP), 0, math.cos(DROOP)))
 HEX = [(.62, -.85), (1, 0), (.62, .85), (-.62, .85), (-1, 0), (-.62, -.85)]
@@ -95,14 +96,14 @@ PALM = [(.92, -1), (1, 0), (.92, 1), (-.92, 1), (-1, 0), (-.92, -1)]
 UPPER, FORE, HAND = {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
 arm = [
     [torso[7][2], torso[8][2], torso[9][2], torso[9][3], torso[8][3], torso[7][3]],
-    arm_ring(.030, .092, .092, {"upper_arm": .45, "chest": .55}, .75),
-    arm_ring(.090, .090, .086, {"upper_arm": .9, "chest": .1}, .25),
-    arm_ring(.160, .066, .064, UPPER),
+    arm_ring(.030, .086, .088, {"upper_arm": .45, "chest": .55}, .85),
+    arm_ring(.088, .088, .089, {"upper_arm": .85, "chest": .15}, .5),
+    arm_ring(.165, .064, .062, UPPER),
     arm_ring(.235, .054, .050, {"upper_arm": .85, "forearm": .15}),
-    arm_ring(.285, .048, .045, {"upper_arm": .5, "forearm": .5}),
-    arm_ring(.325, .055, .051, {"upper_arm": .15, "forearm": .85}),
-    arm_ring(.385, .057, .053, FORE),
-    arm_ring(.470, .042, .037, FORE),
+    arm_ring(.285, .046, .043, {"upper_arm": .5, "forearm": .5}),
+    arm_ring(.322, .054, .051, {"upper_arm": .15, "forearm": .85}),
+    arm_ring(.380, .060, .056, FORE),
+    arm_ring(.470, .043, .038, FORE),
     arm_ring(.530, .031, .027, {"forearm": .5, "hand": .5}),
     arm_ring(.565, .044, .023, HAND, shape=PALM),
     arm_ring(.632, .0505, .0165, HAND, shape=PALM),
@@ -141,11 +142,12 @@ digit(SHOULDER + ALONG * .556 + FRONT * .024, thumb, (FRONT - thumb * FRONT.dot(
 
 # Leg.
 HEPT = [(-.6, .8), (.25, 1), (.95, .45), (.95, -.45), (.25, -1), (-.6, -.8), (-1, 0)]
-LEG_X, KNEE, ANKLE = .098, .470, .100
+LEG_X, KNEE, ANKLE = .098, .485, .105
 
 
-def leg_ring(z, rx, ry, weight, y=0.0, x=0.0):
-    return [add((LEG_X + px * rx + x, py * ry + y, z), weight) for px, py in HEPT]
+def leg_ring(z, rx, ry, weight, y=0.0, x=0.0, cap=0.0):
+    """cap pushes the front out, for the kneecap."""
+    return [add((LEG_X + px * rx + x, py * ry + y + (cap if i < 2 else 0), z), weight) for i, (px, py) in enumerate(HEPT)]
 
 
 def foot_ring(z, w, toe, heel):
@@ -157,17 +159,18 @@ THIGH, SHIN = {"thigh": 1}, {"shin": 1}
 crotch = add((0, -.01, .828), HIPS)
 leg = [
     torso[0] + [crotch],
-    leg_ring(.770, .088, .112, {"thigh": .8, "hips": .2}),
-    leg_ring(.655, .080, .100, THIGH),
-    leg_ring(.535, .062, .075, {"thigh": .85, "shin": .15}),
-    leg_ring(.470, .055, .068, {"thigh": .5, "shin": .5}, .008),
-    leg_ring(.425, .064, .070, {"thigh": .15, "shin": .85}, -.002, .004),
-    leg_ring(.360, .074, .090, SHIN, -.022, .010),
-    leg_ring(.245, .049, .061, SHIN, -.016, .003),
-    leg_ring(.135, .034, .043, {"shin": .7, "foot": .3}, -.012),
-    foot_ring(.095, .044, .085, .068),
-    foot_ring(.052, .057, .200, .084),
-    foot_ring(0, .060, .212, .088),
+    leg_ring(.770, .092, .114, {"thigh": .8, "hips": .2}),
+    leg_ring(.690, .096, .112, THIGH),
+    leg_ring(.585, .077, .089, THIGH),
+    leg_ring(.532, .056, .066, {"thigh": .85, "shin": .15}),
+    leg_ring(.488, .053, .060, {"thigh": .5, "shin": .5}, .002, cap=.016),
+    leg_ring(.445, .055, .062, {"thigh": .15, "shin": .85}, -.004, .003),
+    leg_ring(.380, .073, .082, SHIN, -.022, .009),
+    leg_ring(.240, .050, .060, SHIN, -.015, .003),
+    leg_ring(.150, .036, .045, {"shin": .7, "foot": .3}, -.011),
+    foot_ring(.108, .042, .075, .064),
+    foot_ring(.034, .054, .205, .080),
+    foot_ring(0, .057, .215, .084),
 ]
 for i, (a, b) in enumerate(zip(leg, leg[1:])):
     if i < 1:
