@@ -25,6 +25,7 @@ LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
+STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
@@ -34,6 +35,7 @@ COLORS = {
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
+    "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
 }
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
@@ -786,5 +788,64 @@ def bucket():
     return [Vector(s) for s in spots], polygons, paint, handle
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair"]:
+def kettle_helm():
+    """A steel helmet with a wide brim that slopes down over his eyes. As roomy as the bucket."""
+    sides, tip, rim = 12, math.radians(7), Vector((0, .012, 1.664))
+    # The outline from the middle of the inside, down under the brim, back up over it and the band
+    # that holds it on, to the top: height above the bucket's rim, and radius.
+    outline = [(.170, 0), (.170, .1185), (.046, .1335), (.002, .217), (.008, .223), (.054, .1455), (.068, .1450), (.069, .1400),
+               (.122, .1360), (.168, .1235), (.210, .0800), (.246, 0)]
+    place = lambda x, y, h: rim + Vector((x, y * math.cos(tip) + h * math.sin(tip), h * math.cos(tip) - y * math.sin(tip)))
+    spots, polygons = {}, []
+    turns = [math.pi * i / (sides // 2) for i in range(sides // 2 + 1)]  # From the front round to the back.
+
+    def face(corners, facing):
+        normal = sum((a.cross(b) for a, b in zip(corners, corners[1:] + corners[:1])), Vector())
+        numbers = tuple(spots.setdefault(tuple(round(v, 5) for v in c), len(spots)) for c in corners)
+        polygons.append(numbers[::1 if normal.dot(facing) > 0 else -1])
+
+    on = lambda h, r, a: place(0 if a in (0, math.pi) else r * math.sin(a), r * math.cos(a), h)
+    for (h, r), (h2, r2) in zip(outline, outline[1:]):
+        if r == 0:
+            face([on(h2, r2, a) for a in turns], place(0, 0, -1) - rim)
+            continue
+        for a, b in zip(turns, turns[1:]):
+            middle = (a + b) / 2
+            facing = place((h2 - h) * math.sin(middle), (h2 - h) * math.cos(middle), r - r2) - rim
+            face([on(h, r, a), on(h, r, b)] + ([on(h2, 0, 0)] if r2 == 0 else [on(h2, r2, b), on(h2, r2, a)]), facing)
+
+    def paint(p, n, soft, _second):
+        q = p - np.array(rim)
+        height = q[:, 2] * math.cos(tip) + q[:, 1] * math.sin(tip)
+        across, ahead = np.abs(q[:, 0]), q[:, 1] * math.cos(tip) - q[:, 2] * math.sin(tip)
+        turn, radius = np.arctan2(across, ahead), np.hypot(across, ahead)
+        out = n[:, 0] * q[:, 0] + n[:, 1] * q[:, 1]
+        dome, band, brim = height > .0685, (height > .0535) & (height <= .0685), height <= .0535
+        # The dome shines across the shoulder and darkens down by the band. The brim is worn bright along its edge.
+        tone = np.full(len(p), 3)
+        tone = np.where(dome & (height > .118) & (height < .160), 4, tone)
+        tone = np.where(dome & (height < .084) | brim & (radius < .160), 2, tone)
+        tone = np.where(brim & (radius > .212), 4, tone)
+        # Rust creeps out from the band and in from the brim's edge, the same on both sides.
+        uneven = np.modf(np.abs(np.sin(np.floor(turn / np.pi * 20) * 12.9898) * 43758.5453))[0]
+        rust = dome & (height < .082 + .046 * uneven) | brim & ((radius > .206 - .026 * uneven) | (radius < .154 + .016 * uneven))
+        tone = np.where(rust, tone + 4, tone)
+        # Where the two halves meet, from front to back: a thin raised strip with a dark line along it.
+        seam = across * DENSITY
+        rivet = lambda level: np.abs(height - level) * DENSITY < 1.05
+        tone = np.where(dome & (seam < 2.05), 1, tone)
+        tone = np.where(dome & (seam < 1.05), 4, tone)
+        tone = np.where(dome & (seam > 3) & (seam < 5) & (rivet(.100) | rivet(.150)), 5, tone)
+        # The band, with a rivet in the middle of every side.
+        side = np.pi / (sides // 2)
+        tone = np.where(band, 2 + (height > .061), tone)
+        tone = np.where(band & (np.abs(np.mod(turn / side, 1) - .5) * side * radius * DENSITY < 1.05) & rivet(.061), 5, tone)
+        # The inside, and the shade under the brim.
+        tone = np.where((out < 0) | (n[:, 2] < -.3), 0 + (radius > .150), tone)
+        return dye(STEEL, tone)
+
+    return [Vector(s) for s in spots], polygons, paint
+
+
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm"]:
     build(name, *globals()[name]())
