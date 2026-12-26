@@ -84,7 +84,7 @@ func _physics_process(delta: float) -> void:
 	for player: Player in player_holder.get_children():
 		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
 			_finish(player.player_id)
-	_track_hats()
+	_track_loose_items()
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
 	_settle_items()
@@ -190,14 +190,14 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_swap(slot: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if _is_free(id) and state.swap_to(id, slot, get_player(id).drop_spot(), get_player(id).rotation.y):
+	if _is_able(id) and state.swap_to(id, slot, get_player(id).drop_spot(), get_player(id).rotation.y):
 		_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_pick_up() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not _is_free(id):
+	if not _is_able(id):
 		return
 	var item := item_in_reach(get_player(id))
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
@@ -207,10 +207,7 @@ func _server_pick_up() -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_attack(heavy: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if _carrying.has(id) and _is_able(id) and not heavy:
-		_toss(id)
-		return
-	if not _is_free(id):
+	if not _is_able(id):
 		return
 	var attack := state.attack_of(id, heavy)
 	if attack == null:
@@ -220,22 +217,35 @@ func _server_attack(heavy: bool) -> void:
 	await get_tree().create_timer(attack.hit_delay).timeout
 	if not Session.is_online() or not state.can_act(id) or get_player(id).is_knocked_out() or state.attack_of(id, heavy) != attack:
 		return
-	if not state.can_throw(id):
-		_hit_in_arc(id, attack)
-		return
+	var held := state.held_item(id)
 	var player := get_player(id)
-	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
-	var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
-	if state.throw_held(id, player.throw_spot(aim), push, player.rotation.y):
-		_thrown[state.items[-1].uid] = [id, attack]
-		_dirty = true
+	if held == null or not held.is_thrown():
+		_hit_in_arc(id, attack)
+	elif held.is_hat:
+		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
+		var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
+		if state.throw_item(id, player.throw_spot(aim), push, player.rotation.y):
+			_thrown[state.items[-1].uid] = [id, attack]
+			_dirty = true
+	else:
+		var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD
+		var push := player.velocity + ahead * Player.TOSS_SPEED + Vector3.UP * Player.TOSS_LIFT
+		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
+		if held.is_body and _carrying.has(id):
+			_put_down(id, spot, {velocity = push})
+		elif state.throw_item(id, spot, push, player.rotation.y):
+			_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_carry() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	var body := body_in_reach(get_player(id)) if _is_free(id) else 0
+	var body := body_in_reach(get_player(id)) if _is_able(id) else 0
 	if body != 0 and body not in _carrying.values():
+		if _carrying.has(id):
+			_put_down(id, get_player(id).put_down_spot())
+		state.carry_body(id, get_player(id).drop_spot(), get_player(id).rotation.y)
+		_dirty = true
 		_carrying[id] = body
 		get_player(id).add_event({carrying = body})
 		get_player(body).add_event({carried_by = id})
@@ -244,7 +254,7 @@ func _server_carry() -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_wear() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if _is_free(id) and state.wear_hat(id):
+	if _is_able(id) and state.wear_hat(id):
 		_dirty = true
 
 
@@ -272,10 +282,6 @@ func _finish(id: int) -> void:
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if _carrying.has(id):
 			_finish(_carrying[id])
-
-
-func _is_free(id: int) -> bool:
-	return _is_able(id) and not _carrying.has(id)
 
 
 func _is_able(id: int) -> bool:
@@ -327,19 +333,12 @@ func _prop_along(from: Vector3, to: Vector3, past_floors: bool) -> int:
 	return 0
 
 
-func _toss(id: int) -> void:
-	var player := get_player(id)
-	var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD
-	if state.held_item(id) == null:
-		_show_attack.rpc(id, true)
-	_put_down(id, player.put_down_spot(Player.TOSS_HEIGHT),
-		{velocity = player.velocity + ahead * Player.TOSS_SPEED + Vector3.UP * Player.TOSS_LIFT})
-
-
 ## Takes the body off a carrier's shoulder. Either of them may have left the game.
 func _put_down(id: int, spot: Vector3, event := {}) -> void:
 	var body := get_player(_carrying[id])
 	_carrying.erase(id)
+	state.put_down_body(id)
+	_dirty = true
 	if get_player(id):
 		get_player(id).add_event({carrying = 0})
 	if body:
@@ -353,7 +352,7 @@ func _check_carriers() -> void:
 		var carrier := get_player(id)
 		var body := get_player(_carrying[id])
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
-		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out():
+		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
 
 
@@ -382,8 +381,9 @@ func _explode(blast: Dictionary) -> void:
 		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
 		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
-		push.y = minf(push.y, Player.SPRINGING - 1.0) # Or it would count as a bounce.
 		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by) or player.form == Player.Form.DEAD:
+			if not state.players[player.player_id].alive:
+				push.y *= Player.LIMP_LIFT
 			player.add_event({velocity = push})
 	for placed: Dictionary in state.props:
 		var gap := INF
@@ -394,7 +394,7 @@ func _explode(blast: Dictionary) -> void:
 
 
 ## Checks the stretch a thrown hat just flew, from `from`, for players in the way.
-func _hit_with_hat(uid: int, hat: LooseHat, from: Vector3) -> void:
+func _hit_with_hat(uid: int, hat: LooseItem, from: Vector3) -> void:
 	var by: int = _thrown[uid][0]
 	var attack: AttackDef = _thrown[uid][1]
 	if hat.linear_velocity.length() < HAT_HIT_SPEED:
@@ -417,11 +417,11 @@ func _hit_with_hat(uid: int, hat: LooseHat, from: Vector3) -> void:
 		return
 
 
-## The server moves the hats that are tumbling around and tells everyone where they are.
-func _track_hats() -> void:
+## The server moves the hats and chests that are tumbling around and tells everyone where they are.
+func _track_loose_items() -> void:
 	var moved := {}
 	for item: Dictionary in state.items.duplicate():
-		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 		if hat == null or hat.is_settled:
 			continue
 		if _thrown.has(item.uid):
@@ -436,7 +436,7 @@ func _track_hats() -> void:
 			state.items.erase(item)
 			_dirty = true
 	if not moved.is_empty() and Engine.get_physics_frames() % 2 == 0:
-		_move_hats.rpc(moved)
+		_move_loose_items.rpc(moved)
 
 
 ## Drops items whose prop broke, once the physics engine knows it is gone.
@@ -446,10 +446,13 @@ func _settle_items() -> void:
 	_items_unsettled = false
 	for item: Dictionary in state.items.duplicate():
 		if item.has("turn"):
-			var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+			var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 			if hat:
 				hat.is_settled = false
 				hat.sleeping = false
+			continue
+		if Registry.items[item.id].in_arms:
+			state.loosen_chest(item)
 			continue
 		var from: Vector3 = item.at + Vector3.UP * 0.1
 		var ground := get_world_3d().direct_space_state.intersect_ray(
@@ -520,12 +523,12 @@ func _show_attack(player_id: int, heavy: bool) -> void:
 
 ## uid -> [position, rotation]
 @rpc("authority", "call_remote", "unreliable_ordered")
-func _move_hats(moved: Dictionary) -> void:
+func _move_loose_items(moved: Dictionary) -> void:
 	for item: Dictionary in state.items:
 		if moved.has(item.uid):
 			item.at = moved[item.uid][0]
 			item.turn = moved[item.uid][1]
-			_place_hat(item)
+			_glide_item(item)
 
 
 # --- Scene sync ------------------------------------------------------------
@@ -592,20 +595,20 @@ func _sync_items() -> void:
 		if item_holder.has_node(key) and item_holder.get_node(key).get_meta(&"at", item.at) != item.at:
 			item_holder.get_node(key).free() # What it lay on broke.
 		if item_holder.has_node(key):
-			_place_hat(item)
+			_glide_item(item)
 		else:
-			var node: Node3D = LooseHat.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
+			var node: Node3D = LooseItem.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
 			node.name = key
-			if node is LooseHat and multiplayer.is_server():
-				node.landed.connect(func() -> void: hear("hat_" + Registry.items[item.id].sound_material, node.position))
+			if node is LooseItem and multiplayer.is_server():
+				node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
 			item_holder.add_child(node)
 
 
-## Clients only: the server's hats move by themselves.
-func _place_hat(item: Dictionary) -> void:
-	var hat := item_holder.get_node_or_null(str(item.uid)) as LooseHat
+## Clients only: the server's loose items move by themselves.
+func _glide_item(item: Dictionary) -> void:
+	var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 	if hat and not multiplayer.is_server():
 		hat.glide_to(item.at, item.turn)
 
@@ -622,11 +625,8 @@ func item_in_reach(player: Player) -> Dictionary:
 	return nearest
 
 
-## The nearest knocked out or dead player someone could pick up, or 0. A chest or bomb takes both hands.
+## The nearest knocked out or dead player someone could pick up, or 0.
 func body_in_reach(player: Player) -> int:
-	var held := state.held_item(player.player_id)
-	if held and held.in_arms:
-		return 0
 	var nearest := 0
 	var distance := PICK_UP_REACH
 	for body: Player in player_holder.get_children():

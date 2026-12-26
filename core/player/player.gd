@@ -14,6 +14,7 @@ const SPEED := 7.0
 const GHOST_SPEED := 10.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
+const LIMP_GRAVITY := 12.0 ## For bodies, about what their ragdolls fall at. The living's would yank them down.
 const GROUND_ACCEL := 45.0
 const GROUND_DECEL := 51.0
 const GROUND_OVERSPEED_DECEL := 14.5 ## How fast extra momentum bleeds off.
@@ -55,12 +56,15 @@ const TOSS_HEIGHT := 0.9
 ## Knockback lifts people off the floor, or friction would stop them at once.
 const KNOCK_LIFT := 2.0
 const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
+const LIMP_LIFT := 0.6 ## Share of the lift for the knocked out, who fall more slowly.
 
 const ICE_GRIP := 0.08 ## Share of the normal control on ice.
 const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction than this is ice.
 const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
 const BOUNCE_MIN_FALL := 3.0
-const SPRINGING := 20.0 ## Only a bounce sends anyone up faster than this.
+const LIMP_BOUNCE_SPEED := 12.2 ## The same height for bodies, who fall more slowly.
+const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
+const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
@@ -237,7 +241,8 @@ func put_down_spot(lift := 0.0) -> Vector3:
 ## Server only. Throws the player on the next simulated tick, and knocks them out for `out_seconds`.
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
-	add_event({velocity = flat + Vector3.UP * (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE), out = _to_ticks(out_seconds)})
+	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or not _match.state.players[player_id].alive else 1.0)
+	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn, or leaves their body lying there.
@@ -361,18 +366,18 @@ func _step_limp(delta: float, knocked: bool) -> void:
 	stance = Stance.CROUCH # Takes up less room, and stands up afterwards if there is headroom.
 	look_pitch = 0.0
 	_fit_shape()
-	_refresh_floor()
-	var grounded := is_on_floor() and not knocked and velocity.y <= SPRINGING
+	_refresh_floor(LIMP_BOUNCE_SPEED)
+	var grounded := is_on_floor() and not knocked and velocity.y < LIMP_BOUNCE_SPEED * SPRINGING_SHARE
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	if grounded:
 		flat = flat.move_toward(Vector3.ZERO, GROUND_OVERSPEED_DECEL * _grip() * delta)
-	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta)
+	_move(flat, 0.0 if grounded else velocity.y if knocked else velocity.y - LIMP_GRAVITY * delta, LIMP_BOUNCE_SPEED)
 
 
 func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	_fit_shape()
 	_refresh_floor()
-	var grounded := is_on_floor() and not knocked and velocity.y <= SPRINGING
+	var grounded := is_on_floor() and not knocked and velocity.y < SPRINGING
 	var grip := _grip() if grounded else 1.0
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
 	var share := CARRY_SPEED if carrying != 0 else 1.0
@@ -419,22 +424,22 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	_move(flat, rise)
 
 
-func _move(flat: Vector3, rise: float) -> void:
+func _move(flat: Vector3, rise: float, bounce := BOUNCE_SPEED) -> void:
 	velocity = Vector3(flat.x, rise, flat.z)
 	# move_and_slide() assumes a physics frame; netfox ticks are a different length.
 	velocity *= NetworkTime.physics_factor
 	floor_snap_length = FLOOR_SNAP
 	move_and_slide()
 	velocity /= NetworkTime.physics_factor
-	_try_bounce(rise)
+	_try_bounce(rise, bounce)
 
 
 ## Springs back up after coming down on a bouncy pad.
-func _try_bounce(rise: float) -> void:
+func _try_bounce(rise: float, bounce: float) -> void:
 	if rise < -BOUNCE_MIN_FALL and is_on_floor():
 		var pad := ground_below(SOLID_MASK) as StaticBody3D
 		if pad and pad.physics_material_override and pad.physics_material_override.bounce > 0.0:
-			velocity.y = BOUNCE_SPEED
+			velocity.y = bounce
 
 
 ## How much control the ground gives: 1, or far less on ice.
@@ -569,14 +574,14 @@ func _fly(delta: float) -> void:
 
 
 ## After a rollback is_on_floor() is stale, so refresh it without moving.
-func _refresh_floor() -> void:
+func _refresh_floor(bounce := BOUNCE_SPEED) -> void:
 	var kept := velocity
 	# Barely any snap: a stale "on floor" must not pull a jumping character down.
 	floor_snap_length = 0.05
 	velocity = Vector3.ZERO
 	move_and_slide()
 	velocity = kept
-	_try_bounce(kept.y) # Already close enough to count as landed.
+	_try_bounce(kept.y, bounce) # Already close enough to count as landed.
 
 
 func _after_tick_loop() -> void:

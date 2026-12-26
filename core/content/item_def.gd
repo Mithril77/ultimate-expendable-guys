@@ -10,11 +10,11 @@ extends Resource
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
 ## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
-## nobody has it, it tumbles around as a LooseHat.
+## nobody has it, it tumbles around as a LooseItem.
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
-## Held in both hands, by someone who can't carry a body meanwhile. Its scene stands on its origin.
+## Carried in both hands by someone who can't attack meanwhile. Its scene stands on its origin. Once moved, it is a LooseItem.
 @export var in_arms := false
 ## A chest. Whoever brings it to the finish keeps it, to open in the menu.
 @export var is_loot := false
@@ -22,9 +22,11 @@ extends Resource
 @export var loot_chances: Array[float] = [70.0, 30.0]
 ## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
 @export var fuse_seconds := 0.0
+## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
+@export var is_body := false
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click. None for hats, which are put on instead.
+@export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
 
 ## Folder name, filled in by Registry.
 var id := &""
@@ -34,9 +36,9 @@ func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
 
 
-## Whether it rolls around when let go of, as a LooseHat, and can be thrown with `light`.
-func tumbles() -> bool:
-	return is_hat or fuse_seconds > 0.0
+## Whether left click throws it.
+func is_thrown() -> bool:
+	return is_hat or in_arms or is_body
 
 
 ## A model of this lying flat, or standing if it is held in both arms, with its middle on `at`.

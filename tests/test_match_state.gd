@@ -312,6 +312,10 @@ func test_a_chest_carried_to_the_finish_is_kept() -> void:
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	state.swap_to(1, 1, Vector3.ZERO)
 	check_equal([state.items.size(), state.players[1].slots], [1, [&"", &""]]) # It doesn't fit on the back.
+	check(state.items[0].has("turn"), "a dropped chest tumbles")
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	check(state.throw_item(1, Vector3.ONE, Vector3.UP), "throw it")
+	check_equal([state.items[0].push, state.items[0].from], [Vector3.UP, state.props[0].uid])
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	state._begin_pick(Registry.props) # Nobody finished with it.
 	check_equal(state.items.size(), 1)
@@ -361,12 +365,25 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	check_equal(state.items.size(), 1)
 	check(state.items[0].has("turn"), "swapping away drops the hat, tumbling")
 	state.players[1].slots = [&"bucket", &""]
-	check(state.throw_held(1, Vector3.ONE, Vector3.UP), "throw")
+	check(state.throw_item(1, Vector3.ONE, Vector3.UP), "throw")
 	check_equal([state.items[1].at, state.items[1].push, state.held_item(1)], [Vector3.ONE, Vector3.UP, null])
 	state.lose_hat(1, Vector3.ZERO, Vector3.UP)
 	check_equal([state.items.size(), state.players[1].hat], [3, &""])
 	state._begin_pick(Registry.props)
 	check_equal([state.items.size(), state.players[1].hat], [0, OUTFIT.hat])
+
+
+func test_bodies_are_carried_like_chests() -> void:
+	var state := _fighter_with([&"bat", &""])
+	state.items.clear()
+	check(state.carry_body(1, Vector3.ZERO), "pick up")
+	check_equal(state.players[1].slots, [&"bat", MatchState.BODY]) # The bat goes on the back.
+	check(state.attack_of(1, true) == null, "no attacking meanwhile")
+	state.swap_to(1, 0, Vector3.ZERO)
+	check(not state.is_carrying_body(1) and state.items.is_empty(), "swapping drops the body, which is no item")
+	state.players[1].slots = [&"bat", &"bat"]
+	state.carry_body(1, Vector3.ZERO)
+	check_equal([state.players[1].slots, state.items.size()], [[MatchState.BODY, &"bat"], 1])
 
 
 func test_the_dead_finish_for_fewer_points() -> void:
@@ -461,7 +478,7 @@ func test_bombs_burn_from_the_first_pick_up() -> void:
 	check(state.burn_fuses(60.0).is_empty(), "not lit yet")
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	check(state.burn_fuses(3.0).is_empty(), "still burning")
-	check(state.throw_held(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
 	check_equal([state.players[1].bomb, state.items[0].by], [{}, 1])
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
 	check_equal(state.burn_fuses(2.1), [{by = 2, holder = 2}] as Array[Dictionary])

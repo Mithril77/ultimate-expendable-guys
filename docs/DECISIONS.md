@@ -24,7 +24,7 @@
 - Normal mode is the only game mode for now. Its rounds last up to 5 minutes, and one player is enough to start
 - Every round starts at the green start banner, and players try to reach the red finish banner. Nobody can build on either. A round lasts until everyone has finished, died or run out of time, and nobody can be hurt once they finish
 - Any hit can knock someone out: a punch, a shove, a bat, a heavy bat swing or a thrown hat, each with its own chance. They go limp, with closed eyes and small stars circling above the head, until it wears off, then get up. The dead have black Xs for eyes, painted on the face so that hair and hats cover them
-- Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
+- Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Carrying someone also makes them slow. The knocked out are dropped when they come round
 - The dead watch their own body, and click to switch between it and everyone still alive
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
@@ -38,7 +38,7 @@
 - A log saw is a 2 m blade that slides back and forth along an 8 m track. Touching it kills
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects
 - The angel statue, 2 m tall, does nothing for now
-- A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, and whoever has it can't attack or carry a body. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
+- A loot chest is an uncommon prop, and the Common Loot Chest a common one that only holds commons. The chest on it is carried in both hands: it can't go on the back, so swapping drops it, whoever has it can't attack, and left click throws it. Dropped and thrown chests tumble like hats. Brought to the finish it is theirs, and never comes back that match. Otherwise it is back where it stood the next round
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic they don't own yet, more often a common one
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 - Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
@@ -62,7 +62,7 @@
 | Rounds and timers | 5 rounds, 2 s for the tray to settle, 15 s to pick, 20 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
-| Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. |
+| Carrying | F picks up a body within reach, at half speed. Being knocked out, dying or finishing drops the body. |
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
@@ -71,7 +71,7 @@
 | Piece health | Wood: box 750, bat crate 1000, half-wall 1000, window and door 1250, wall, floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad 1500, rubble 2000, spikes and log saw 2500, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
-| Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Left click throws it; kills go to whoever held it last |
+| Bombs | 5 s fuse. 160 damage right next to it, fading to none at 7 m, so it kills within 2.6 m. Pieces take the same damage. Tossed like a chest; kills go to whoever held it last |
 | Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
 | What loot chests hold | 70% common, 30% uncommon (always common from a Common Loot Chest), then anything of that rarity not owned yet alike. Once one rarity is all owned, always the other |
