@@ -28,6 +28,8 @@ CREAM = ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "
 ROTTEN = ["12100e", "1f1c18", "2f2a24", "403a31", "524a3e", "655c4d", "7a705e", "92866f"]
 # Smooth stuff, painted in a few flat tones by paint_plain.
 PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2e8ec", "e6f7f6"], "padding": CLOTH["red"],
+    "enamel": ["2b2c2b", "4a4b48", "6b6c67", "8b8c85", "a7a79f", "bfbeb4", "d3d1c7", "e6e3d8"],
+    "black": ["0a0a0b", "0e0e10", "131316", "19191c", "202024", "29292d", "343438", "414145"],
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
@@ -1029,40 +1031,50 @@ def fire_trap():
 
 
 def pyro_turret():
-    """Pyro Turret: a keg of pitch on a low wooden stand, with a flared iron nozzle towards -Z.
-    2 m square and 1.2 m tall. The fire comes out 0.72 m up."""
-    up = (0, 1, 0)
-    mid, wide = .72, np.tan(np.pi / 8)
-    ways = [np.array([np.cos(a), np.sin(a), 0]) for a in np.arange(8) * np.pi / 4 + np.pi / 8]
+    """Pyro Turret: a propane tank feeding a perforated flamethrower barrel on a wooden stand, towards -Z.
+    2 m square and 1.5 m tall. The fire comes out 1.1 m up."""
+    up, high = np.array([0, 1, 0]), 1.1
+    wide, angles = np.tan(np.pi / 8), np.arange(8) * np.pi / 4 + np.pi / 8
+    barrel = np.array([0, high, 0]), np.array([0, 0, -1]), [np.array([np.cos(a), np.sin(a), 0]) for a in angles]
+    tank = np.array([0, 0, .52]), up, [np.array([np.cos(a), 0, np.sin(a)]) for a in angles]
     parts = []
 
-    def ring(r0, z0, r1, z1, thick, tones, stone, **more):
-        for i, out in enumerate(ways):
-            a, b = out * r0 + [0, mid, z0], out * r1 + [0, mid, z1]
-            parts.append(limb(a, b, (r0 * wide, r1 * wide), thick, tones[i % len(tones)], stone, out, **more))
-
-    def lid(r, z, tone, stone, **more):
+    def ring(of, r0, d0, r1, d1, thick, tone, stone, **more):
+        """Eight sides round `of`, from `d0` along it to `d1`."""
+        base, along, ways = of
         for out in ways:
-            parts.append(limb([0, mid, z], out * r + [0, mid, z], (.005, r * wide), .015, tone, stone, (0, 0, 1), **more))
+            parts.append(limb(base + along * d0 + out * r0, base + along * d1 + out * r1, (r0 * wide, r1 * wide), thick, tone, stone, out, **more))
 
     for s in (-1, 1):
-        parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
-        for z in (.62, .08):
-            parts.append(limb((s * .56, .12, z), (s * .27, .5, z), .07, .06, .02, None, (0, 0, 1)))
-    for z in (.62, .08, -.52):
+        parts.append(limb((s * .56, .07, .92), (s * .56, .07, -.72), .11, .07, -.08, None, up))
+        for z, top in ((-.52, -.3), (.1, -.14)):
+            parts.append(limb((s * .56, .12, z), (s * .07, .98, top), .06, .05, .02, None, (0, 0, 1)))
+    for z in (.8, .25, -.52):
         parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
-    ring(.36, .8, .36, -.1, .03, (.04, -.06, .08, -.02, .02, -.09, .06, -.04), None)
-    for z in (.7, .35, 0):
-        ring(.395, z + .04, .395, z - .04, .012, (-.08,), "iron", stamp="hoop")
-    lid(.36, .77, -.1, None, stamp="lid")
-    lid(.36, -.07, -.1, None, stamp="lid")
-    ring(.13, -.05, .12, -.66, .02, (-.05,), "iron", stamp="barrel")
-    ring(.12, -.64, .2, -.84, .02, (-.16,), "iron", stamp="flare")
-    lid(.13, -.7, .1, "ember", stamp="glow")
-    parts.append(limb((0, 1.04, .35), (0, 1.2, .35), .08, .08, -.1, "iron"))  # The filler cap.
-    # A little brazier under the mouth keeps it lit.
-    parts.append(limb((0, .2, -.58), (0, .42, -.58), (.07, .12), .1, -.2, "iron"))
-    parts.append(limb((0, .42, -.58), (0, .435, -.58), .09, .07, .1, "ember"))
+    for x, tone in ((-.24, .05), (0, -.07), (.24, .02)):
+        parts.append(limb((x, .24, .92), (x, .24, .13), .115, .025, tone, None, up))
+    # The tank: a foot ring, rounded ends, a red band, and a collar round the valve.
+    ring(tank, .22, .26, .22, .36, .015, -.1, "enamel", stamp="foot")
+    for n, (r0, d0, r1, d1) in enumerate(((.21, .32, .3, .42), (.3, .42, .3, 1.12), (.3, 1.12, .23, 1.25), (.23, 1.25, .05, 1.32))):
+        ring(tank, r0, d0, r1, d1, .015, (-.12, 0, .08, .14)[n], "enamel", stamp="tank%d" % n)
+    ring(tank, .306, .7, .306, .84, .015, .05, "red", stamp="band")
+    ring(tank, .15, 1.28, .15, 1.44, .012, -.02, "enamel", stamp="collar")
+    parts.append(limb((0, 1.3, .52), (0, 1.45, .52), .04, .04, .05, "iron"))
+    parts.append(limb((0, 1.45, .52), (0, 1.5, .52), .075, .075, .1, "red"))
+    hose = [(0, 1.4, .5), (0, 1.47, .34), (0, 1.4, .22), (0, 1.22, .17), (0, 1.12, .12)]
+    for a, b in zip(hose, hose[1:]):
+        parts.append(limb(a, b, .024, .024, .15, "black", (1, 0, 0), stamp="hose"))
+    # The barrel: a jacket full of holes round a glowing pipe.
+    parts.append(limb((0, high, .16), (0, high, -.02), .085, .085, -.12, "iron", up))
+    parts.append(limb((-.14, .97, -.22), (.14, .97, -.22), .08, .025, -.1, "iron", up))
+    ring(barrel, .115, 0, .115, .8, .014, .02, "steel", stamp="jacket")
+    ring(barrel, .135, .77, .135, .83, .014, -.1, "steel", stamp="mouth")
+    for out in barrel[2]:
+        parts.append(limb((0, high, -.72), out * .115 + [0, high, -.72], (.005, .115 * wide), .01, .1, "ember", (0, 0, 1), stamp="glow"))
+    for n, out in enumerate(barrel[2]):
+        for k in range(6):
+            z = -.1 - .11 * k - .055 * (n % 2)
+            parts.append(limb(out * .129 + [0, high, z + .028], out * .129 + [0, high, z - .028], .027, .002, 0, "black", out, keep=(0,), stamp="hole"))
     return parts, False
 
 
