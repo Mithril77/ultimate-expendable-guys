@@ -29,7 +29,7 @@ FACE = """
 mmmn.....
 """
 FACE_TOP = 216
-FACE_COLORS = {"b": "704634", "d": "33201d", "w": "d0c4bd", "k": "2c5575", "p": "16202e", "i": "467c9c", "m": "6e3b3a", "n": "935a4c"}  # Eyebrow, lashes, white, iris in shade, pupil, iris, mouth.
+FACE_COLORS = {"d": "33201d", "w": "d0c4bd", "k": "2c5575", "p": "16202e", "i": "467c9c", "m": "6e3b3a", "n": "935a4c"}  # Lashes, white, iris in shade, pupil, iris, mouth.
 SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
@@ -159,8 +159,6 @@ def color(p, n, soft, cloth):
         1.6 * front * spot(.10, .127, 1.365, .014)], 0)
     blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
-    # The eyebrow is the underside of the brow ridge, which is in shade anyway, so there is only one dark line.
-    result[(n[:, 2] < -.3) & (n[:, 1] > .35) & (z > 1.69)] = [int(FACE_COLORS["b"][i:i + 2], 16) for i in (0, 2, 4)]
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
     for down, line in enumerate(FACE.split()):
         for across, key in enumerate(line):

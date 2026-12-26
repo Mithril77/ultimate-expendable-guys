@@ -6,4 +6,4 @@
 script = ExtResource("script")
 display_name = "Bald"
 slot = &"hair"
-swatches = Array[Color]([Color(0.298, 0.208, 0.153, 1), Color(0.157, 0.125, 0.114, 1), Color(0.435, 0.353, 0.251, 1)])
+swatches = Array[Color]([Color(0.298, 0.208, 0.153, 1), Color(0.157, 0.125, 0.114, 1), Color(0.435, 0.353, 0.251, 1), Color(0.749, 0.537, 0.424, 0)])

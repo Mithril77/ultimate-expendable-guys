@@ -14,7 +14,7 @@ const SKIN := preload("res://core/player/model/skin.gdshader")
 @export var scene: PackedScene ## None if it is only a colour: eyes, or the eyebrows of someone bald.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
-@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows.
+@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour.
 
 var id := &"" ## The folder name, then ".1" and so on for its other colours. Set by the Registry.
 var base := &"" ## The same without the colour.

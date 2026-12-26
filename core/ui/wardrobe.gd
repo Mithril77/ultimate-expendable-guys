@@ -10,6 +10,8 @@ const LOOKS: Array[StringName] = [&"hair", &"eyes"]
 const BODY_VIEW := Vector3(0, 1.25, -5.2)
 const FACE_VIEW := Vector3(0, 1.73, -1.25)
 const SWATCH := Vector2(44, 24)
+const NOTHING := Color(0.2, 0.18, 0.18)
+const CROSS := Color(0.8, 0.16, 0.13)
 const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 var _outfit: Dictionary = Outfit.load_saved()
@@ -95,11 +97,13 @@ func _make_swatch(color: Color, chosen: bool, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = SWATCH
 	var box := StyleBoxFlat.new()
-	box.bg_color = color
+	box.bg_color = color if color.a > 0.0 else NOTHING
 	box.border_color = Color(0.87, 0.82, 0.72) if chosen else Color(0.3, 0.27, 0.25)
 	box.set_border_width_all(3 if chosen else 1)
 	for state: StringName in [&"normal", &"hover", &"pressed"]:
 		button.add_theme_stylebox_override(state, box)
+	if color.a == 0.0: # Crossed out: none at all.
+		button.draw.connect(func() -> void: button.draw_line(Vector2(3, SWATCH.y - 3), Vector2(SWATCH.x - 3, 3), CROSS, 3.0, true))
 	button.pressed.connect(on_press)
 	return button
 
