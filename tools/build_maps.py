@@ -27,13 +27,11 @@ def masonry(seed, half, height):
     return Masonry(np.random.default_rng(seed), (-half - .2, half + .2), (0, height), (.28, .42), (.4, .85))
 
 
-def turret():
-    """An octagonal tower top, 12 m across, with a crenellated wall on every side but +Z."""
+def shaft():
+    """The body of a turret below its overhang: 4 m courses between string courses, some with an arrow slit."""
     parts, half = [], BODY * np.tan(np.pi / 8)
     courses = [masonry(seed, half, 4) for seed in (61, 62, 63)]
     for k in range(8):
-        turn = facing(k * 45)
-        # The tower: 4 m courses between string courses, some with an arrow slit.
         for i in range(6):
             at, look = np.array([0, -5.3 - 4.1 * i, 0]), (k + 2 * i + i // 3) % 3
             boards = [Board(box(-half, half, 0, 4), BODY - .3, BODY, stamp=f"course{look}", keep=(0,), stone=courses[look]),
@@ -42,29 +40,48 @@ def turret():
                 boards += [Board(box(-.07, .07, 1.5, 2.7), BODY - .1, BODY + .012, -.5, stamp="slit", keep=(0,), stone="block")]
                 boards += [Board(box(*x, 1.35, 2.85), BODY - .1, BODY + .06, .06, stamp="jamb", stone="block") for x in ((-.25, -.07), (.07, .25))]
                 boards += [Board(box(-.36, .36, *y), BODY - .1, BODY + .09, .12, stamp="lintel", stone="block") for y in ((1.17, 1.35), (2.85, 3.03))]
-            parts.append((boards, [], turn, at))
-        # The overhang the deck stands on, on corbels.
-        boards = [Board(box(-half, half, -1.4, -.5), BODY - .3, BODY, -.12, stamp="under", keep=(0,), stone="stack"),
-            Board(box(-SIDE, SIDE, -.62, .1), WIDE - .7, WIDE, .03, stamp="lip", keep=(0, 2, 4), stone="stack")]
-        for x in np.linspace(-SIDE + .4, SIDE - .4, 5):
-            boards.append(Board(box(x - .17, x + .17, -1.0, -.62), WIDE - .7, WIDE - .06, .06, stamp="corbel", stone="block"))
-            boards.append(Board(box(x - .15, x + .15, -1.34, -1.0), WIDE - .7, WIDE - .24, -.04, stamp="corbel2", stone="block"))
-        # The wall round the deck, open towards the bridge.
-        if k:
-            low = masonry(64, SIDE, .8)
-            boards.append(Board(box(-SIDE, SIDE, 0, .8), WIDE - .45, WIDE - .02, stamp="parapet", keep=(0, 1), stone=low))
-            boards.append(Board(box(-SIDE, SIDE, .76, .88), WIDE - .5, WIDE + .04, .1, stamp="coping", keep=(0, 1, 2, 4), stone="stack"))
-            for x in (-.85, .85):
-                boards.append(Board(box(x - .45, x + .45, .86, 1.62), WIDE - .43, WIDE - .04, stamp="merlon", stone="stack"))
-                boards.append(Board(box(x - .5, x + .5, 1.6, 1.74), WIDE - .49, WIDE + .02, .12, stamp="cap", stone="block"))
-        parts.append((boards, [], turn, HERE))
-        # Corner posts. The two beside the bridge are taller.
-        tall = 3.3 if k in (0, 7) else 1.95
-        post = [Board(box(-.36, .36, -.75, tall), -.36, .36, stamp=f"post{tall}", stone="stack"),
-            Board(box(-.44, .44, tall - .02, tall + .16), -.44, .44, .12, stamp="postcap", stone="block"),
-            Board([(-.3, tall + .16), (.3, tall + .16), (.03, tall + .52), (-.03, tall + .52)], -.3, .3, .06, taper=.0, keep=(0, 1, 3, 5), stamp="tip", stone="block")]
-        corner = facing(k * 45 + 22.5)
-        parts.append((post, [], corner, corner @ np.array([0, 0, WIDE / np.cos(np.pi / 8) - .32])))
+            parts.append((boards, [], facing(k * 45), at))
+    return parts
+
+
+def overhang():
+    """One side of the overhang a deck stands on, on corbels."""
+    half = BODY * np.tan(np.pi / 8)
+    boards = [Board(box(-half, half, -1.4, -.5), BODY - .3, BODY, -.12, stamp="under", keep=(0,), stone="stack"),
+        Board(box(-SIDE, SIDE, -.62, .1), WIDE - .7, WIDE, .03, stamp="lip", keep=(0, 2, 4), stone="stack")]
+    for x in np.linspace(-SIDE + .4, SIDE - .4, 5):
+        boards.append(Board(box(x - .17, x + .17, -1.0, -.62), WIDE - .7, WIDE - .06, .06, stamp="corbel", stone="block"))
+        boards.append(Board(box(x - .15, x + .15, -1.34, -1.0), WIDE - .7, WIDE - .24, -.04, stamp="corbel2", stone="block"))
+    return boards
+
+
+def battlement():
+    """One side of the wall round a deck."""
+    boards = [Board(box(-SIDE, SIDE, 0, .8), WIDE - .45, WIDE - .02, stamp="parapet", keep=(0, 1), stone=masonry(64, SIDE, .8)),
+        Board(box(-SIDE, SIDE, .76, .88), WIDE - .5, WIDE + .04, .1, stamp="coping", keep=(0, 1, 2, 4), stone="stack")]
+    for x in (-.85, .85):
+        boards.append(Board(box(x - .45, x + .45, .86, 1.62), WIDE - .43, WIDE - .04, stamp="merlon", stone="stack"))
+        boards.append(Board(box(x - .5, x + .5, 1.6, 1.74), WIDE - .49, WIDE + .02, .12, stamp="cap", stone="block"))
+    return boards
+
+
+def corner_post(k, tall=1.95):
+    """The post between sides k and k + 1, as its boards, turn and place."""
+    boards = [Board(box(-.36, .36, -.75, tall), -.36, .36, stamp=f"post{tall}", stone="stack"),
+        Board(box(-.44, .44, tall - .02, tall + .16), -.44, .44, .12, stamp="postcap", stone="block"),
+        Board([(-.3, tall + .16), (.3, tall + .16), (.03, tall + .52), (-.03, tall + .52)], -.3, .3, .06, taper=.0, keep=(0, 1, 3, 5), stamp="tip", stone="block")]
+    corner = facing(k * 45 + 22.5)
+    return boards, corner, corner @ np.array([0, 0, WIDE / np.cos(np.pi / 8) - .32])
+
+
+def turret():
+    """An octagonal tower top, 12 m across, with a crenellated wall on every side but +Z."""
+    parts = shaft()
+    for k in range(8):
+        parts.append((overhang() + (battlement() if k else []), [], facing(k * 45), HERE))
+        # The two posts beside the bridge are taller.
+        boards, corner, at = corner_post(k, 3.3 if k in (0, 7) else 1.95)
+        parts.append((boards, [], corner, at))
     # Flagstones in the corners, where no whole tile fits.
     flags = Masonry(np.random.default_rng(65), (-6.2, 6.2), (-6.2, 6.2), (.45, .72), (.5, 1.05))
     cut = SIDE
@@ -134,6 +151,18 @@ def pillar():
         boards = [Board(box(-out, out, y0, y1), out - .5, out, tone, stamp=f"ledge{out}", keep=(0, 2, 4), stone="stack")
             for out, y0, y1, tone in ((1.8, -.5, -.05, .06), (1.5, -.9, -.5, 0), (1.3, -1.3, -.9, -.06))]
         parts.append((boards, [], facing(k * 90), HERE))
+    return parts
+
+
+def lookout():
+    """A little tower: a stouter column than the pillar's, with a stump of wall at each corner of its single tile."""
+    parts = column(1.6, 1.6, 25, 82)
+    for k in range(4):
+        boards = [Board(box(-out, out, y0, y1), out - .5, out, tone, stamp=f"ledge{out}", keep=(0, 2, 4), stone="stack")
+            for out, y0, y1, tone in ((2.35, -.5, -.05, .06), (2.05, -.9, -.5, 0), (1.8, -1.3, -.9, -.06))]
+        parts.append((boards, [], facing(k * 90), HERE))
+        stump = [Board(box(-.27, .27, -.05, .95), -.27, .27, stamp="stump", stone="stack"), Board(box(-.33, .33, .95, 1.1), -.33, .33, .12, stamp="stumpcap", stone="block")]
+        parts.append((stump, [], STANDING, facing(k * 90) @ np.array([2.05, 0, 2.05])))
     return parts
 
 
@@ -352,12 +381,18 @@ class House:
         for i, u in enumerate(np.arange(a, b - .1, .5)):
             self.put([Board([(u, -.1), (min(u + .5, b), -.1), (min(u + .5, b), .13), (u, .1)], -.17, .17, .1 * (i % 2), stamp=f"ridge{i % 2}", stone="clay")], (at[0], y + rise, at[1]), facing(angle))
 
-    def scene(self, name, lights):
+    def table(self, x, y, z):
+        """A table with a bench along either side."""
+        self.put([Board(box(-1.52, 1.52, .84, .96), -.52, .52, .05)] + [Board(box(a - .08, a + .08, 0, .84), b - .08, b + .08, stamp="tableleg") for a in (-1.3, 1.3) for b in (-.36, .36)]
+            + [Board(box(-1.4, 1.4, .46, .54), b - .17, b + .17, stamp="bench") for b in (-.95, .95)] + [Board(box(a - .05, a + .05, 0, .46), b - .12, b + .12, stamp="benchleg") for a in (-1.1, 1.1) for b in (-.95, .95)], (x, y, z))
+        self.slab(x - 1.52, x + 1.52, y, y + .96, z - .52, z + .52)  # Three grid spaces, if it lines up with them.
+
+    def scene(self, name, lights, folder=FARM):
         """Writes the model's scene, with everything collected here as its collision."""
         text = f"""[gd_scene format=3]
 
-[ext_resource type="ArrayMesh" path="res://content/maps/farm/{name}.obj" id="mesh"]
-[ext_resource type="Texture2D" path="res://content/maps/farm/{name}.png" id="png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/{folder.name}/{name}.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/{folder.name}/{name}.png" id="png"]
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("png")
@@ -372,7 +407,7 @@ texture_filter = 2
             text += f'[node name="Shape{i + 1}" type="CollisionShape3D" parent="."]\nposition = Vector3({at[0]:.3f}, {at[1]:.3f}, {at[2]:.3f})\nshape = SubResource("shape{i + 1}")\n\n'
         for i, (x, y, z, energy, reach) in enumerate(lights):
             text += f'[node name="Light{i + 1}" type="OmniLight3D" parent="."]\nposition = Vector3({x}, {y}, {z})\nlight_color = Color(1, 0.72, 0.42, 1)\nlight_energy = {energy}\nomni_range = {reach}\n\n'
-        (FARM / f"{name}.tscn").write_text(text.rstrip() + "\n", newline="\n")
+        (folder / f"{name}.tscn").write_text(text.rstrip() + "\n", newline="\n")
 
 
 def clay_rows(image, down, seed):
@@ -517,14 +552,110 @@ def farmhouse():
         h.put([Board([(0, 9.5), (way * 1.05, 8.45), (way * 1.05, 8.6), (0, 9.65)][::-way], -2.6, .45, .05, stone="clay")], (-8, 0, 1))
 
     # A table and benches in the hall, and two beds up in the wing.
-    h.put([Board(box(-1.52, 1.52, .84, .96), -.52, .52, .05)] + [Board(box(x - .08, x + .08, 0, .84), z - .08, z + .08, stamp="tableleg") for x in (-1.3, 1.3) for z in (-.36, .36)]
-        + [Board(box(-1.4, 1.4, .46, .54), z - .17, z + .17, stamp="bench") for z in (-.95, .95)] + [Board(box(x - .05, x + .05, 0, .46), z - .12, z + .12, stamp="benchleg") for x in (-1.1, 1.1) for z in (-.95, .95)], (-6.5, .1, -2.5))
-    h.slab(-8.02, -4.98, .1, 1.06, -3.02, -1.98)  # Also three grid spaces.
+    h.table(-6.5, .1, -2.5)
     for x in (-.6, 4.6):
         h.put([Board(box(-.6, .6, .1, .4), -1.1, 1.1, stamp="bedframe"), Board(box(-.62, .62, 0, 1.1), 1.05, 1.17, stamp="headboard"), Board(box(-.62, .62, 0, .65), -1.17, -1.05, stamp="footboard"),
             Board(box(-.56, .56, .4, .56), -1.05, .45, stamp="blanket", stone="padding"), Board(box(-.54, .54, .4, .52), .45, 1.05, stamp="sheet", stone="white"), Board(box(-.4, .4, .52, .64), .6, .98, .1, stamp="pillow", stone="white")], (x, 4.1, 9))
         h.slab(x - .6, x + .6, 4.1, 4.66, 7.9, 10.1)
     h.scene("farmhouse", [(1.5, .9, -4.4, 2.5, 9.0), (-6, 3.0, -1.5, 1.8, 9.0), (2, 3.0, 6, 1.6, 9.0), (-6, 6.5, -2, 1.6, 10.0), (2, 6.5, -2, 1.4, 9.0), (2, 6.2, 7, 1.5, 9.0), (-12.3, 5.6, -1.5, 1.2, 6.0)])
+    return h.parts
+
+
+def keep():
+    """The big tower beside the bridge: a turret with two rooms and a deck stacked on it. Stairs follow the wall round its
+    -X side, the upper flight right above the lower one. Doors on +Z, +X and -Z, and one upstairs over the +X landing.
+    Its middle is the middle of a tile. Also writes keep.tscn, with the matching collision."""
+    h = House()
+    h.parts += shaft()
+    ring, well, bottom, top, gap = 5.48, 3.9, 208, 328, 244  # The walls, the stairs' inner edge, where they start and end, and where the floor above opens.
+    slope = lambda t: 1 / np.cos(np.radians((t + 22.5) % 45 - 22.5))
+    spot = lambda r, t: np.array([np.sin(np.radians(t)), np.cos(np.radians(t))]) * r * slope(t)
+    side = ring * np.tan(np.pi / 8)
+    reach = lambda r, z: min(r, r * 2 ** .5 - abs(z))
+
+    def west(r, z, open_):
+        if not open_:
+            return -reach(r, z)
+        inner = -reach(well, z) if abs(z) < well else np.inf
+        return min(inner, max(-reach(r, z), z * np.tan(np.radians(gap if z < 0 else top))))
+
+    def strips(r, wide, open_):
+        """Cuts an octagon into strips along X, leaving out the stairwell."""
+        rows = np.linspace(-r, r, round(2 * r / wide) + 1)
+        return [[(west(r, b, open_), -b), (reach(r, b), -b), (reach(r, a), -a), (west(r, a, open_), -a)] for a, b in zip(rows, rows[1:])]
+
+    def floor(y, r, open_):
+        for quad in strips(r, .8, open_):
+            h.hull([(x, y + v, -z) for x, z in quad for v in (-.1, .1)])
+        # Only level boxes count as floors that things can be placed on.
+        for x0, x1, z in ((-2, 2.2, 5.45), (-3.9, 5.45, 1.6), (-2.7, 3.8, 2.8), (-1.6, 3.8, 3.8)) if open_ else ((-2.2, 2.2, 5.45), (-5.45, 5.45, 2.2), (-3.8, 3.8, 3.8)):
+            h.slab(x0, x1, y - .1, y + .1, -z, z)
+
+    def paved(y, r, open_):
+        for quad in strips(r, .8, open_):
+            h.put([Board(quad, 0, .09, keep=(0,), stone=flags, swatch=("flags", 12, 12, 6, 6))], (0, y, 0), LAID)
+
+    def planked(y):
+        for i, quad in enumerate(strips(ring, .42, True)):
+            (a, v), (b, _), (c, w), (d, _) = quad
+            cut = -1 + 1.3 * (i % 3)
+            for j, piece in enumerate(([(a, v), (cut, v), (cut, w), (d, w)], [(cut, v), (b, v), (c, w), (cut, w)])):
+                h.put([Board(piece, -.05, .09 - .006 * ((i + j) % 3), .05 * ((i * 2 + j) % 4) - .1, stamp=f"plank{(i * 2 + j) % 5}")], (0, y, 0), LAID)
+        for x in (-1.5, .5, 2.5, 4.4):
+            z = reach(ring, x)
+            h.put([Board(box(-z, z, -.34, -.05), -.13, .13, -.08, stamp=f"joist{x}")], (x, y, 0), facing(-90))
+
+    flags = Masonry(np.random.default_rng(65), (0, 12), (0, 12), (.45, .72), (.5, 1.05))
+    h.slab(-5, 5, -25, 0, -2.2, 2.2)
+    h.slab(-2.2, 2.2, -25, 0, -5, 5)
+    h.hull([(x, y, z) for k in range(8) for x, z in [spot(WIDE, k * 45 + 22.5)] for y in (-25, .1)])
+    floor(0, WIDE, False)
+    paved(0, 5.6, False)
+    floor(4, ring, True)
+    planked(4)
+    floor(8, WIDE, True)
+    planked(7.95)
+    paved(8, 5.56, True)
+
+    big, slit = lambda y: (side, .9, y, y + 1.4, "window"), lambda y: (side, .45, y, y + 1, "window")
+    door = (side, 2.2, 0, 3, "door")
+    below = (door, big(1.2), door, big(1.2), door, slit(1.7), slit(2.7), None)
+    above = (big(1.2), big(1.2), (side, 1.8, 0, 2.7, "door"), big(1.2), big(1.2), slit(1.7), slit(2.7), None)
+    for k in range(8):
+        turn = facing(k * 45)
+        a, b = [turn @ np.array([x, 0, ring]) for x in (-side, side)]
+        for y, hole in ((0, below[k]), (4, above[k])):
+            h.wall((a[0], a[2]), (b[0], b[2]), y, 4, [hole] if hole else [], seed=20 + k + y)
+        h.put([Board(box(-side - .1, side + .1, 3.85, 4.12), ring, ring + .32, .06, stamp="belt", stone="stack")], turn=turn)
+        h.put(overhang(), turn=turn)
+        h.put(overhang(), (0, 8, 0), turn)
+        wall = battlement()
+        h.put(wall[:1] + wall[2::2], (0, 8, 0), turn, True)
+        h.put(wall[1:2] + wall[3::2], (0, 8, 0), turn)
+        boards, corner, at = corner_post(k)
+        h.put(boards[:1], at + [0, 8, 0], corner, True)
+        h.put(boards[1:], at + [0, 8, 0], corner)
+
+    # Two flights, with a smooth ramp under the steps. Rings keep the outer part of it as gentle as it looks.
+    steps = np.linspace(bottom, top, 21)
+    for y in (0, 4):
+        height = lambda t: y + .1 + 4 * (t - bottom) / (top - bottom)
+        for i, (a, b) in enumerate(zip(steps, steps[1:])):
+            quad = [spot(r, t) * [1, -1] for r, t in ((well, a), (5.4, a), (5.4, b), (well, b))]
+            high = height(b)
+            h.put([Board(quad, high - .34, high - .07, stamp="stair", stone="block"), Board(quad, high - .07, high, .06 * (i % 3), stamp=f"tread{i % 3}", stone="block")], turn=LAID)
+        for a, b in zip(steps[::2], steps[2::2]):
+            for near, far in ((well, 4.4), (4.4, 4.9), (4.9, 5.4)):
+                h.hull([(x, height(t) - d, z) for r in (near, far) for t in (a, b) for x, z in [spot(r, t)] for d in (0, .3)])
+        # A rail round the opening above.
+        half = well * np.tan(np.pi / 8)
+        for k, x0, x1 in ((6, -half, half), (7, -half, .9)):
+            h.put([Board(box(x0, x1, v, v + .1), well - .15, well - .05, stamp=f"rail{k}") for v in (.55, 1)]
+                + [Board(box(x - .07, x + .07, 0, 1.1), well - .17, well - .03, stamp="railpost") for x in (x0 + .1, (x0 + x1) / 2, x1 - .07)], (0, y + 4.08, 0), facing(k * 45), True)
+
+    h.table(1.5, .1, .5)
+    h.table(1.5, 4.1, -2.5)
+    h.scene("keep", [(3, 3.1, 2.5, 1.8, 9.0), (-1.5, 3.1, -2.5, 1.6, 9.0), (3, 7.1, 2, 1.8, 9.0), (-1.5, 7.1, -2.5, 1.5, 9.0)], OUT)
     return h.parts
 
 
@@ -600,11 +731,11 @@ def trunk():
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         else:
             parts = flag(name[5:]) if name.startswith("flag_") else globals()[name]()
-            build(name, parts, False, OUT, 1024 if name.startswith("flag_") else 2048)
+            build(name, parts, False, OUT, 1024 if name.startswith("flag_") else 4096 if name == "keep" else 2048)
