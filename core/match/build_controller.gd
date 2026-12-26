@@ -27,8 +27,6 @@ func _process(_delta: float) -> void:
 	var def: PropDef = Registry.props[data.prop]
 	_cell = def.cell_at(player.camera_rig.reach_point(REACH))
 	var rot := _placed_rot()
-	if def.needs_floor:
-		_cell = _drop(def, _cell, rot)
 	_ghost.transform = def.transform_at(_cell, rot)
 	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
 
@@ -40,15 +38,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_rot = (_rot + 1) % 4
 	elif event.is_action_pressed(&"fire"):
 		game.request_place(_cell, _placed_rot())
-
-
-## The first cell straight down that has a floor under it, or the same cell if there is none.
-func _drop(def: PropDef, from: Vector3i, rot: int) -> Vector3i:
-	for y in range(from.y, game.map.build_min.y - 1, -1):
-		var cell := Vector3i(from.x, y, from.z)
-		if game.state.on_floor(def, cell, rot, game.map):
-			return cell
-	return from
 
 
 ## Walls start out facing the player, on the far side of the tile. Ramps start out rising away.
