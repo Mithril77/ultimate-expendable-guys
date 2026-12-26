@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[resource]
+script = ExtResource("attack")
+sound = &"arrow"
+damage = 75
+knockback = 12.0

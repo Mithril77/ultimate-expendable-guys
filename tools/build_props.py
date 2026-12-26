@@ -1013,6 +1013,65 @@ def bouncy_pad():
     return [(base + top, nails, LAID, HERE)] + spring, False
 
 
+def arrow_parts(tip=HERE):
+    """One arrow, 0.8 m long, flying towards -Z with its tip at `tip`."""
+    tip = np.array(tip, float)
+    parts = [limb(tip + [0, 0, .8], tip + [0, 0, .1], .016, .016, .12, None, (0, 1, 0), stamp="shaft")]
+    for way in ((0, 1, 0), (1, 0, 0)):
+        parts.append(limb(tip + [0, 0, .14], tip, (.045, .004), .008, .15, "iron", way, stamp="arrowhead"))
+        parts.append(limb(tip + [0, 0, .78], tip + [0, 0, .58], (.065, .03), .005, .1, "red", way, stamp="feather"))
+    return parts
+
+
+def arrow():
+    """What the Autocrossbow shoots."""
+    return arrow_parts(), False, PROPS / "autocrossbow", 256
+
+
+def autocrossbow():
+    """Autocrossbow: a steel crossbow on a low wooden stand, with a tall hopper of arrows on top and cogs on its side.
+    2 m square, 1.7 m tall, and it shoots towards -Z from 0.7 m up, low enough to hit a pig."""
+    up, ahead = (0, 1, 0), (0, 0, -1)
+    parts = []
+    for s in (-1, 1):
+        parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
+        parts.append(limb((s * .56, .12, .62), (s * .16, .5, .4), .07, .06, .02, None, (0, 0, 1)))
+        parts.append(limb((s * .56, .12, -.52), (s * .16, .5, -.3), .07, .06, .02, None, (0, 0, 1)))
+        parts.append(limb((s * .075, .625, .88), (s * .075, .625, -.78), .035, .035, .08, None, up))  # The groove.
+        parts.append(limb((s * .15, .505, .9), (s * .15, .505, -.76), .06, .016, -.05, "iron", (s, 0, 0)))
+        # The bow bends back towards its tips.
+        parts.append(limb((0, .52, -.74), (s * .5, .54, -.68), (.085, .075), .03, .05, "iron", ahead))
+        parts.append(limb((s * .49, .54, -.683), (s * .93, .56, -.42), (.075, .04), .025, .1, "iron", ahead))
+        parts.append(limb((s * .9, .57, -.42), (0, .64, .2), .012, .012, .1, "rope", up))
+    for z in (.62, -.52):
+        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
+    parts.append(limb((0, .505, .92), (0, .505, -.78), .14, .085, 0, None, up))  # The stock.
+    # The hopper: planks on four sides, bound in iron, full of arrows.
+    for s in (-1, 1):
+        for low, tone in ((.7, -.05), (.94, .06), (1.18, -.02), (1.42, .04)):
+            parts.append(limb((s * .2, low + .12, .52), (s * .2, low + .12, -.42), .118, .025, tone, None, (s, 0, 0)))
+            parts.append(limb((-.18, low + .12, .05 + s * .45), (.18, low + .12, .05 + s * .45), .118, .025, tone - .03, None, (0, 0, s)))
+        for y in (.84, 1.5):
+            parts.append(limb((s * .23, y, .53), (s * .23, y, -.43), .04, .012, -.05, "iron", (s, 0, 0)))
+            parts.append(limb((-.24, y, .05 + s * .485), (.24, y, .05 + s * .485), .04, .012, -.05, "iron", (0, 0, s)))
+    for x, y in ((-.11, 1.58), (0, 1.63), (.11, 1.57), (-.05, 1.54), (.06, 1.53)):
+        parts += arrow_parts((x, y, -.36))
+    # Two meshing cogs on the right, and a crank on the left.
+    side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for y, z, r, teeth in ((.45, .42, .24, 10), (.45, -.08, .2, 8)):
+        at = np.array([.3, y, z])
+        for i in range(teeth):
+            way = 2 * np.pi * i / teeth
+            out = np.array([0, np.sin(way), np.cos(way)])
+            parts.append(limb(at, at + out * r, (.01, r * np.tan(np.pi / teeth)), .03, 0, "iron", (1, 0, 0), stamp="cog%s" % teeth, keep=(0, 1, 4)))
+            parts.append(limb(at + out * (r - .01), at + out * (r + .07), (.045, .025), .03, .15, "iron", (1, 0, 0), stamp="cogtooth"))
+        parts.append(limb(at - [.2, 0, 0], at + [.07, 0, 0], .035, .035, -.1, "iron", up))
+    parts.append(limb((-.12, .45, .42), (-.34, .45, .42), .03, .03, -.1, "iron", up))
+    parts.append(limb((-.33, .42, .42), (-.33, .77, .56), .035, .02, 0, "iron", (-1, 0, 0)))
+    parts.append(limb((-.33, .74, .55), (-.56, .74, .55), .035, .035, .1, None, up))
+    return parts, False
+
+
 def saw():
     """The track of the Log Saw: two beams 8 m long with a slot between them. Its origin is half a metre in from one end."""
     rng = np.random.default_rng(84)
@@ -1367,7 +1426,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "autocrossbow", "arrow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))
