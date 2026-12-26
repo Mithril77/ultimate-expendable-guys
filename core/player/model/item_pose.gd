@@ -4,7 +4,7 @@ extends SkeletonModifier3D
 ## the playing animation. Purely cosmetic.
 
 ## Where the item sits on the hand and chest bones.
-const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.025, 0.085, 0))
+const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.036, 0.08, 0))
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
 const BLEND_RATE := 14.0
 
@@ -51,6 +51,7 @@ const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = 
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
+const WRAP := {fingers = 50.0, tips = 56.0, thumb = 40.0, thumb_out = 34.0} ## Round the handle of an item.
 const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 
 ## Null when unarmed.
@@ -97,8 +98,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 	var shoving := item == null and _attack != null and _attack.move == &"shove"
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
-	if item == null:
-		_pose_fingers(skeleton, "_r", FLAT if shoving else FIST, 1.0)
+	_pose_fingers(skeleton, "_r", WRAP if item else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
