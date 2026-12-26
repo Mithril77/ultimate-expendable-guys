@@ -135,3 +135,6 @@ for number, female.THRALL in enumerate((GREIGE, LINEN, UMBER)):
 female.GARMENT = female.one_piece
 for number, female.SUIT in enumerate(ONE_PIECE):
     save("cosmetics_female", "one_piece", number, unwrap(*layout["female"], female.paint)[0])
+female.GARMENT = female.lace
+for number, female.LACE in enumerate(ONE_PIECE):
+    save("cosmetics_female", "lace", number, unwrap(*layout["female"], female.paint)[0])
