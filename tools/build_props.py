@@ -1155,8 +1155,8 @@ class Loft(Board):
         return np.zeros(p.shape[:-1], bool)
 
 
-def pig_body():
-    """The Pig without its legs, standing over its origin and facing -z. The eyes are in pig.tscn."""
+def pig_body(eyes="open"):
+    """The Pig without its legs, standing over its origin and facing -z. `eyes` are open, shut or dead."""
     rng = np.random.default_rng(91)
     mud = [np.array(rgb(PLAIN["mud"][i])) for i in (3, 5)]
     spots = [(rng.uniform(-.3, .3), rng.uniform(.25, .55), rng.uniform(-.2, .4), rng.uniform(.03, .07)) for _ in range(9)]
@@ -1173,10 +1173,19 @@ def pig_body():
         a = np.floor(at * 64) / 64 + 1 / 128
         image[(abs(abs(a[..., 0]) - .035) < .017) & (abs(a[..., 1] - .47) < .03) & (at[..., 2] < -.565)] = rgb(PLAIN["pig"][1])
 
+    def face(image, at):
+        """Black dots for eyes, lines when shut, and Xs when dead."""
+        for s in (-1, 1):
+            out = np.array([s * .57, .57, -.6])
+            across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
+            p, q = (at - [s * .12, .6, -.45]) @ across, (at - [s * .12, .6, -.45]) @ np.cross(out, across)
+            on = {"open": p ** 2 + q ** 2 < .031 ** 2, "shut": (abs(q) < .009) & (abs(p) < .036), "dead": (abs(abs(p) - abs(q)) < .012) & (abs(p) < .032)}[eyes]
+            image[on & (np.linalg.norm(at - [s * .12, .6, -.45], axis=-1) < .06)] = rgb("120b0b")
+
     # Rings go back to front along +z, so everything is built facing +z and turned round.
     round_ = np.diag([-1., 1., -1.])
     parts = [([Loft([(-.42, 0, .46, .13), (-.33, 0, .43, .235), (-.05, 0, .42, .27), (.2, 0, .43, .25), (.3, 0, .45, .18)], .06, decal=dirty)], [], round_, HERE),
-        ([Loft([(.17, 0, .52, .15), (.26, 0, .53, .185), (.41, 0, .53, .175), (.49, 0, .5, .115)], .12)], [], round_, HERE),
+        ([Loft([(.17, 0, .52, .15), (.26, 0, .53, .185), (.41, 0, .53, .175), (.49, 0, .5, .115)], .12, decal=face)], [], round_, HERE),
         ([Loft([(.47, 0, .47, .085), (.575, 0, .47, .08)], -.1, decal=nostrils)], [], round_, HERE)]
     for s in (-1, 1):
         parts.append(limb((s * .1, .67, -.31), (s * .15, .78, -.36), (.065, .05), .014, -.04, "pig"))
@@ -1359,6 +1368,10 @@ if __name__ == "__main__":
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+        if name == "pig_body":  # The same picture with other eyes.
+            for eyes in ("shut", "dead"):
+                build(name, *pig_body(eyes))
+                (PROPS.parent / "items/pig/pig_body.png").replace(PROPS.parent / f"items/pig/pig_body_{eyes}.png")
         build(name, *globals()[name]())
         if name == "saw_blade":
             half_blades()
