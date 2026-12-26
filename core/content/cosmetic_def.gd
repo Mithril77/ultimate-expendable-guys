@@ -50,6 +50,25 @@ func attach(skeleton: Skeleton3D) -> Node3D:
 	return holder
 
 
+## Squeezes thick hair under a hat that asks for it, and widens a close-fitting hat over thick hair.
+## Either can be null. Hair is thick if it has a shape for being squeezed.
+static func fit_together(hair: Node3D, hat: Node3D, fit: HairFit) -> void:
+	var is_thick := hair != null and _set_shape(hair, &"under_hat", fit == HairFit.SQUEEZED)
+	if hat:
+		_set_shape(hat, &"over_hair", is_thick)
+
+
+## Whether any part of the model has this shape.
+static func _set_shape(model: Node3D, shape_name: StringName, on: bool) -> bool:
+	var found := false
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var shape := mesh.find_blend_shape_by_name(shape_name)
+		if shape >= 0:
+			mesh.set_blend_shape_value(shape, 1.0 if on else 0.0)
+			found = true
+	return found
+
+
 ## Gives a copy of the model this colour.
 func paint(model: Node3D) -> void:
 	if texture == null:

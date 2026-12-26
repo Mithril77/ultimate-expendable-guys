@@ -79,11 +79,10 @@ func _fit_hair() -> void:
 		return
 	var hat: CosmeticDef = _worn.get(&"hat")
 	var fit := hat.hair_fit if hat else CosmeticDef.HairFit.LOOSE
+	CosmeticDef.fit_together(_holders[&"hair"], _holders.get(&"hat"), fit)
 	for mesh: MeshInstance3D in _holders[&"hair"].find_children("*", "MeshInstance3D", true, false):
-		var shape := mesh.find_blend_shape_by_name(&"under_hat")
-		if shape < 0:
+		if mesh.find_blend_shape_by_name(&"under_hat") < 0:
 			continue
-		mesh.set_blend_shape_value(shape, 1.0 if fit == CosmeticDef.HairFit.SQUEEZED else 0.0)
 		mesh.visible = fit != CosmeticDef.HairFit.BUZZED
 		var hair: CosmeticDef = _worn[&"hair"]
 		if not mesh.visible and not hair.bald_under_helmet:

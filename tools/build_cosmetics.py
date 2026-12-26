@@ -27,6 +27,7 @@ PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
 WOOD = ["271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b"]  # As in build_props.py.
 CARGO = ["40371f", "5b4e33", "75654a", "877653", "93825d", "a5946d"]
 COMPRESSION = ["0c0c0e", "131316", "1a1a1e", "222227", "2c2c32", "383840"]
+BANDANA = ["08080a", "101013", "1b1b1f", "27272c", "b9b4a6"]  # The last is the print.
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
@@ -38,6 +39,7 @@ COLORS = {
     "wolf_cut": ("HAIR", OTHER_HAIR),
     "warrior_cut": ("HAIR", OTHER_HAIR),
     "stubble": ("HAIR", OTHER_HAIR),
+    "bandana": ("BANDANA", [["2c0c0d", "461415", "661f1f", "7c2a28", "c4bba9"], ["10182a", "18243d", "24365a", "2f456f", "bcbab0"], ["1b2014", "2a311f", "3e472e", "4d573a", "bfb99f"]]),  # Red, navy, olive.
     "short_beard": ("HAIR", OTHER_HAIR),
     "van_dyke": ("HAIR", OTHER_HAIR),
     "long_beard": ("HAIR", OTHER_HAIR),
@@ -53,9 +55,11 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None):
     """under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
-    hinge: makes the second material an object of its own, "dangle", that can swing from here."""
+    over_hair: the same for a hat that fits closely, while there is thick hair under it.
+    hinge: makes the second material an object of its own, "dangle", that can swing from here.
+    For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent)."""
     corners, mirrored = [tuple(p) for p in points], []
     for i, (x, y, z) in enumerate(corners[:]):
         mirrored.append(i if abs(x) < 1e-5 else len(corners))
@@ -100,20 +104,30 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     model = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(model)
     if hinge:
-        dangle = bpy.data.objects.new("dangle", mesh.copy())
-        bpy.context.scene.collection.objects.link(dangle)
-        for part, is_second in ((model, False), (dangle, True)):
+        dangles = hinge if isinstance(hinge, list) else [("dangle", lambda at: True, hinge, None)]
+        whole, made = mesh.copy(), {None: (model, Vector())}
+
+        def keep(part, wanted):
             shape = bmesh.new()
             shape.from_mesh(part.data)
             shape.faces.ensure_lookup_table()
-            bmesh.ops.delete(shape, geom=[f for f in shape.faces if second[f.index] != is_second], context="FACES")
+            unwanted = [f for f in shape.faces if not wanted(second[f.index], f.calc_center_median())]
+            bmesh.ops.delete(shape, geom=unwanted, context="FACES_ONLY" if over_hair else "FACES")  # A shape needs every point.
             shape.to_mesh(part.data)
-        dangle.data.transform(Matrix.Translation(-hinge))
-        dangle.location, dangle.parent = hinge, model  # Under the model, so the model stays the first mesh.
-    if under_hat:
+
+        keep(model, lambda is_second, at: not is_second)
+        for title, belongs, at, parent in dangles:
+            part = bpy.data.objects.new(title, whole.copy())
+            bpy.context.scene.collection.objects.link(part)
+            keep(part, lambda is_second, middle: is_second and belongs(middle))
+            part.data.transform(Matrix.Translation(-at))
+            part.parent, above = made[parent]  # Under the model, so the model stays the first mesh.
+            part.location = at - above
+            made[title] = part, at
+    if under_hat or over_hair:
         model.shape_key_add(name="Basis")
-        flat = model.shape_key_add(name="under_hat")
-        for i, (x, y, z) in enumerate(under_hat):
+        flat = model.shape_key_add(name="under_hat" if under_hat else "over_hair")
+        for i, (x, y, z) in enumerate(under_hat or over_hair):
             flat.data[i].co = (x, y, z)
             if mirrored[i] != i:
                 flat.data[mirrored[i]].co = (-x, y, z)
@@ -506,6 +520,97 @@ def long_beard():
     return beard([1.594, 1.590, 1.594, 1.624, 1.636, 1.668, 1.668], [(0, 1.632, 1.600), (.018, 1.636, 1.598), (.037, 1.624, 1.594)], (.010, .018, .024, .016), [
         [(0, .150, 1.520), (.022, .144, 1.518), (.045, .126, 1.522), (.062, .098, 1.530), (.073, .066, 1.544), (.079, .036, 1.566), (.083, .018, 1.582)],
         [(0, .138, 1.452), (.016, .136, 1.468), (.030, .120, 1.466), (.045, .096, 1.494), (.056, .068, 1.508), (.068, .038, 1.546), (.076, .020, 1.572)]], True)
+
+
+def bandana():
+    """A folded bandana tied round the head, with a knot at the back and two loose tails."""
+    middle = Vector((0, -.005, 0))
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
+    turns = [90, 70, 50, 30, 10, -10, -30, -50, -70, -90]
+    # Height, how far off the skin, and whether it is one of the edges tucked in against the head.
+    rows = [(1.768, -.004, True), (1.768, .009, False), (1.755, .014, False), (1.725, .014, False), (1.712, .010, False), (1.712, -.004, True)]
+    # Over thick hair it needs the room that squeezed hair takes up, as in haircut().
+    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
+    up = Vector((0, math.sin(tip), math.cos(tip)))
+    points, over, polygons, tail, spots = [], [], [], [], {}
+
+    def add(at, wide=None):
+        points.append(Vector(at))
+        over.append(Vector(wide or at))
+        return len(points) - 1
+
+    def face(f, inside, is_tail=False):
+        q = [points[v] for v in f]
+        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector())
+        polygons.append(tuple(f) if normal.dot(sum(q, Vector()) / len(q) - inside) > 0 else tuple(f[::-1]))
+        tail.append(is_tail)
+
+    for i, (z, by, tucked) in enumerate(rows):
+        for j, turn in enumerate(turns):
+            way = Vector((0 if abs(turn) == 90 else math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
+            start = middle + Vector((0, 0, z))
+            far = skull.ray_cast(start, way)[3]
+            room = .07
+            while ((p := start + way * room - rim) - up * p.dot(up)).length < (.1335 - .0912 * p.dot(up)) * .966 - .006:
+                room += .0005
+            spots[i, j] = add(start + way * (far + by), start + way * (far + by if tucked else max(far + by, room + by * .7)))
+    for i in range(len(rows) - 1):
+        for j in range(len(turns) - 1):
+            face([spots[i, j], spots[i, j + 1], spots[i + 1, j + 1], spots[i + 1, j]], Vector((0, -.005, 1.74)) if i in (0, 4) else middle + Vector((0, 0, 1.74)))
+
+    for j in range(len(turns) - 1):  # The inside, for when nobody wears it.
+        f = [spots[0, j], spots[0, j + 1], spots[5, j + 1], spots[5, j]]
+        at = sum((points[v] for v in f), Vector()) / 4
+        face(f, at + Vector((at.x, at.y + .005, 0)))
+
+    # The knot, a rounded lump.
+    heart = Vector((0, -.124, 1.738))
+    rings = [[add(heart + Vector((x * wide, y, z * wide))) for x, z in ((0, .021), (.018, .016), (.025, 0), (.018, -.016), (0, -.021))] for y, wide in ((.022, .9), (-.004, 1.08), (-.018, .62))]
+    for near, back in zip(rings, rings[1:]):
+        for j in range(4):
+            face([near[j], near[j + 1], back[j + 1], back[j]], heart)
+    face(rings[-1], heart)
+
+    # A tail in two lengths, each hinged at its top. They overlap, so no gap opens when they bend.
+    flat = lambda x, z, y: Vector((x, y, z))
+    knots = Vector((.010, -.134, 1.728)), Vector((.030, -.137, 1.655))
+    for outline in ([(.003, 1.730), (.017, 1.733), (.046, 1.655), (.040, 1.648), (.022, 1.648), (.015, 1.657)],
+                    [(.016, 1.659), (.045, 1.657), (.066, 1.592), (.040, 1.574), (.027, 1.600)]):
+        lower = outline[0][1] < 1.7
+        half = .0022 if lower else .0030
+        front, back = ([add(flat(x, z, -.137 + s * half)) for x, z in outline] for s in (1, -1))
+        core = sum((points[v] for v in front + back), Vector()) / (len(front) * 2)
+        face(front, core, True)
+        face(back, core, True)
+        for j in range(len(front)):
+            k = (j + 1) % len(front)
+            face([front[j], front[k], back[k], back[j]], core, True)
+
+    def paint(p, n, soft, loose):
+        side, ahead, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, ahead, z))
+        along = np.where(np.abs(n[:, 0]) > np.abs(n[:, 1]), deep, column)
+        # Flowers and dots by turns, between two dotted lines.
+        step, level = np.mod(along + 4, 8) - 4, row - 223
+        flower = (np.abs(step) + np.abs(level) == 1)
+        dot = (step == -4) & (np.abs(level) == 1)
+        border = (np.abs(level) == 3) & (np.mod(along, 2) == 0)
+        band = (ahead > -.118) & (z > 1.7) & (np.abs(n[:, 2]) < .7) & ~loose
+        tone = 2 + (n[:, 2] > .3) - (n[:, 2] < -.3)
+        tone = np.where(band & (flower | dot | border), 4, tone)
+        # The tails: the same dots, and a hem.
+        pattern = loose & (np.abs(n[:, 1]) > .7) & (np.mod(column + 2 * row, 5) == 0) & (np.mod(row, 2) == 0) & (z < 1.70)
+        tone = np.where(pattern, 4, tone)
+        tone = np.where(~loose & (ahead < -.118) & (np.mod(column + row, 4) == 0), 1, tone)  # Creases in the knot.
+        return dye(BANDANA, tone)
+
+    mirror = lambda at, s: Vector((at.x * s, at.y, at.z))
+    dangles = []
+    for title, s in (("tail_r", 1), ("tail_l", -1)):
+        dangles += [(title, lambda at, s=s: at.x * s > 0 and at.z > 1.6525, mirror(knots[0], s), None),
+                    (title + "_end", lambda at, s=s: at.x * s > 0 and at.z <= 1.6525, mirror(knots[1], s), title)]
+    return points, polygons, paint, tail, None, None, dangles, over
 
 
 def threads(column, deep, row):
@@ -1256,5 +1361,5 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
-for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble"]:
+for name in sys.argv[1:] or ["buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
     build(name, *globals()[name]())
