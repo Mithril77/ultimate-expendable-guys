@@ -884,6 +884,41 @@ def dice_tray():
     return [(boards, nails, LAID, HERE)], False
 
 
+def iron_points(rng, stray):
+    """Sixteen forged points, 1 m tall, each up to `stray` out of line."""
+    parts = []
+    for x, z in np.ndindex(4, 4):
+        tall = rng.uniform(.78, .9)
+        foot, tip = .085, .004
+        point = Board([(-foot, 0), (foot, 0), (tip, tall), (-tip, tall)], -foot, foot, rng.choice([-.06, 0, .06]),
+            taper=(foot - tip) / tall, keep=(0, 1, 3, 5), stone="iron")
+        spin, lean = rng.uniform(-.5, .5), rng.uniform(-.09, .09)
+        turn = np.array([[np.cos(spin), 0, np.sin(spin)], [0, 1, 0], [-np.sin(spin), 0, np.cos(spin)]]) @ [
+            [np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]]
+        at = np.array([x * .48 - .72, .08, z * .48 - .72]) + rng.uniform(-stray, stray, 3) * [1, 0, 1]
+        parts.append(([point], [], turn, at))
+    return parts
+
+
+def spike_trap():
+    """Spike Trap: planks in an iron frame, 2 m square and 0.1 m tall, with sixteen holes. The points are apart, so they can move."""
+    rng = np.random.default_rng(43)
+    square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
+    seams = lanes(rng, -.9, .9, 5, .15)
+    base = [Board([(a, -.9), (b, -.9), (b, .9), (a, .9)], 0, rng.uniform(.07, .08), rng.uniform(-.2, -.04)) for a, b in zip(seams, seams[1:])]
+    base += [Board(level(-1, 1, y, y, .06), 0, .1, -.04, stone="iron") for y in (-.94, .94)]
+    base += [Board([(x - .06, -.88), (x + .06, -.88), (x + .06, .88), (x - .06, .88)], 0, .1, -.04, stone="iron") for x in (-.94, .94)]
+    for x, y in np.ndindex(4, 4):
+        x, y = x * .48 - .72, y * .48 - .72
+        base += [Board(square(x, y, .13), .07, .09, -.12, stone="iron"), Board(square(x, y, .095), .085, .093, 0, stone="black")]
+    return [(base, [], LAID, HERE)], False
+
+
+def spike_trap_points():
+    """The points of the Spike Trap."""
+    return iron_points(np.random.default_rng(44), 0), False, PROPS / "spike_trap", 512
+
+
 def spikes():
     """Spikes: sixteen forged iron points in a 2 m plank base, 1 m tall."""
     rng = np.random.default_rng(41)
@@ -896,17 +931,7 @@ def spikes():
     for a, b in zip(seams, seams[1:]):
         nails += [(np.array([(a + b) / 2, y, face.front]), np.array([0, 0, 1])) for face in base[:5] if face.outline[0][0] == a for y in (-.9, .9)]
     parts = [(base, nails, LAID, HERE)]
-    for x, z in np.ndindex(4, 4):
-        tall = rng.uniform(.78, .9)
-        foot, tip = .085, .004
-        point = Board([(-foot, 0), (foot, 0), (tip, tall), (-tip, tall)], -foot, foot, rng.choice([-.06, 0, .06]),
-            taper=(foot - tip) / tall, keep=(0, 1, 3, 5), stone="iron")
-        spin, lean = rng.uniform(-.5, .5), rng.uniform(-.09, .09)
-        turn = np.array([[np.cos(spin), 0, np.sin(spin)], [0, 1, 0], [-np.sin(spin), 0, np.cos(spin)]]) @ [
-            [np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]]
-        at = np.array([x * .48 - .72, .08, z * .48 - .72]) + rng.uniform(-.05, .05, 3) * [1, 0, 1]
-        parts.append(([point], [], turn, at))
-    return parts, False
+    return parts + iron_points(rng, .05), False
 
 
 def loot_chest():
@@ -1520,7 +1545,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_body":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_body(eyes))
