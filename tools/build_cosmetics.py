@@ -381,7 +381,7 @@ def stubbled(p, amount, patchy=.9):
 
 def shaved():
     """The default: stubble where the hair would grow, thinning out along the hairline."""
-    points, polygons, _ = buzz_cut(.0025)
+    points, polygons, _ = buzz_cut(.0055)
     hairline = [np.array(p) for p in points[-14:]]  # buzz_cut() puts the foot of its edge last.
 
     def paint(p, n, soft, _):

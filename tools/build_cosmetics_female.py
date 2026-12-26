@@ -113,9 +113,24 @@ def shaved():
             uses[frozenset((a, b))] = uses.get(frozenset((a, b)), 0) + 1
     rim = {v for edge, count in uses.items() if count == 1 and any(body.verts[v].x > 1e-6 for v in edge) for v in edge}
     points = []
-    for v in used:  # The rim lies on the skin, so there is no step.
+    for v in used:  # The rim lies almost on the skin, so there is no step.
         out = Vector((0 if body.verts[v].x < 1e-6 else facing[v].x, facing[v].y, facing[v].z)).normalized()
-        points.append(body.verts[v] + out * (.0006 if v in rim else .0045))
+        points.append(body.verts[v] + out * ((.0025 if body.verts[v].z > 1.52 else 0) if v in rim else .0055))
+    # A bent polygon folds in or out as it likes, and not the same on both sides of the head. These always fold out.
+    folded = []
+    for f in polygons:
+        q = [points[v] for v in f]
+        heart = sum(q, Vector()) / len(q)
+        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+        if len(f) == 4:
+            f = f[1:] + f[:1] if ((q[0] + q[2]) / 2 - heart).dot(normal) < ((q[1] + q[3]) / 2 - heart).dot(normal) else f
+            folded += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
+        elif len(f) > 4:
+            points.append(heart + normal * max((p - heart).dot(normal) for p in q))
+            folded += [(a, b, len(points) - 1) for a, b in zip(f, f[1:] + f[:1])]
+        else:
+            folded.append(f)
+    polygons = folded
 
     def paint(p, n, soft, _):
         turn = np.degrees(np.arctan2(p[:, 1] - MIDDLE.y, np.abs(p[:, 0])))
