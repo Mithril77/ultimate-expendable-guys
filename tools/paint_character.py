@@ -6,22 +6,22 @@ Axes are Blender's: x to the character's right, y forward, z up, in metres.
 """
 import numpy as np
 
-DENSITY = 128  # Pixels per metre. Twice the props' density, so that a face has room for small features.
+DENSITY = 128  # Pixels per metre, the same for everything in the game.
 PAD = 2  # Spare painted pixels round each piece, so neighbours don't bleed in at a distance.
 SHEET = 512
-# Dark to light. Painting uses steps of a third between these, so that shading stays soft.
-SKIN = ["5c382d", "754a3b", "8a5a47", "9b6852", "a9745c", "b57f65", "c0896d", "c99376", "d19c7f", "d9a789", "e0b294"]
-CLOTH = ["1b100c", "2b1a13", "372117", "432a1d", "4f3122", "5b3a28", "68432e"]
-BLOOD = np.array([176, 84, 66])  # Tints the knees, elbows, knuckles, nose and ears.
+# Dark to light. Few and flat, so that shading has hard edges.
+SKIN = ["633a31", "865545", "a77158", "bf896c", "cd9b7c"]
+CLOTH = ["1b100c", "2d1c15", "432a1e", "5a3a28", "744c34"]
+BLOOD = np.array([176, 84, 66])  # Tints the knees, knuckles, nose and ears.
 # The right half of the face, pixel by pixel, from the centre line out. The top row is FACE_TOP pixels up.
 FACE = """
-.....ccc.
-...cbbbbc
+.....bbbb
+..bbbb...
 .........
-.........
-....lllll
+.......dd
+...ddddd.
 ....vppv.
-.....ii..
+....wii..
 .........
 .........
 .........
@@ -29,15 +29,11 @@ FACE = """
 .........
 .........
 .........
-.........
-.........
-mmmn.....
-oo.......
+mmm......
 """
-FACE_TOP = 221
-FACE_COLORS = {"b": "5a3a2b", "c": "8f6250", "l": "56352a", "v": "d6c4b3", "p": "2e1c16", "i": "6e4a30",
-    "m": "8a5245", "n": "a8705c", "o": "c08470"}  # Brow, lid, white, pupil, iris, lips.
-SKIN_TONE, CLOTH_TONE = 7.0, 3.6  # Where on the palette a plain, upright patch lands.
+FACE_TOP = 219
+FACE_COLORS = {"b": "4a2c24", "d": "2a1717", "v": "cfc3bd", "w": "f0e6dc", "p": "1f2c3d", "i": "4f86a6", "m": "6e3b3a"}  # Eyebrow, lashes, white in shade, white, pupil, iris, mouth.
+SKIN_TONE, CLOTH_TONE = 3.5, 2.5  # Where on the palette a plain, upright patch lands.
 
 
 def color(p, n, soft, cloth):
@@ -63,7 +59,7 @@ def color(p, n, soft, cloth):
         away = np.linalg.norm(at - start - t[:, None] * (end - start), axis=1)
         return np.where(away < .12, t, 9)
 
-    skin = 1.5 * soft[:, 2]  # Light from above.
+    skin = np.where(z > 1.56, np.maximum(soft[:, 2], 0), .9 * soft[:, 2])  # Light from above.
 
     # Chest and stomach.
     trunk = front * (side < .2) * (z < 1.5)
@@ -71,47 +67,35 @@ def color(p, n, soft, cloth):
     skin += trunk * within(side, .03, .14) * (.9 * mark(collar, .014) - .9 * mark(collar + .036, .018))
     skin += trunk * .8 * mark(np.hypot((side - .085) / 1.7, z - 1.375), .04)
     skin -= trunk * 1.5 * mark(side, .012) * within(z, 1.345, 1.43)
-    skin -= trunk * 1.4 * mark(side, .010) * within(z, 1.0, 1.27)
-    for low, high in ((1.10, 1.175), (1.175, 1.245)):
-        skin -= trunk * 1.0 * mark(z - low - 2 * side**2, .009) * within(side, 0, .062, .012)
-        skin += trunk * .6 * mark(np.hypot(side - .038, z - (low + high) / 2), .026)
-    skin -= trunk * 1.0 * mark(z - 1.245 - 2 * side**2, .009) * within(side, 0, .062, .012)
-    skin -= trunk * 1.0 * mark(side - .088 + 2.5 * (z - 1.17)**2, .014) * within(z, 1.03, 1.26)
-    skin -= trunk * .9 * mark(z - .985 - (side - .08) * .9, .016) * within(side, .07, .135, .03)
+    skin -= trunk * .8 * mark(side, .008) * within(z, 1.0, 1.27)
+    for low, high in ((1.035, 1.10), (1.115, 1.175), (1.19, 1.25)):
+        skin += trunk * 1.1 * within(side, .014, .062, .006) * within(z - side**2 * 2, low, high, .006)
     skin -= 3.0 * spot(0, .14, 1.06, .012)
 
     # Back.
     trunk = back * (side < .2) * (z < 1.5)
     blade = np.hypot((side - .085) / .055, (z - 1.375) / .075)
     skin -= trunk * 1.6 * mark(side, .012) * within(z, 1.0, 1.46)
-    skin += trunk * .7 * mark(side - .035, .014) * within(z, 1.0, 1.22)
     skin += trunk * .7 * mark(blade, .7) - trunk * .9 * mark(blade - 1, .28) * fade(1.42 - z, 0, .06)
-    skin -= trunk * .8 * mark(side - .06 - (z - 1.08) * .45, .022) * within(z, 1.08, 1.27)
     skin -= 1.6 * spot(.045, -.075, .995, .012)
 
-    # Arms: under the shoulder muscle, over the biceps and triceps, inside the elbow, over the forearm.
+    # Arms: over the shoulder, biceps, triceps and forearm.
     upper, lower = along((.236, -.022, 1.408), (.316, -.030, 1.166)), along((.316, -.030, 1.166), (.425, .049, .933))
-    skin += .8 * mark(upper - .1, .22) - .9 * mark(upper - .45, .09)
-    skin += (front + back) * .7 * mark(upper - .68, .13) - front * 1.0 * mark(upper - .98, .06)
-    skin += .7 * mark(lower - .28, .16) - .6 * mark(lower - .9, .12)
+    skin += .8 * mark(upper - .1, .22)
+    skin += (front + back) * .7 * mark(upper - .68, .13)
+    skin += .7 * mark(lower - .28, .16)
 
-    # Legs: thigh muscles above the kneecap, hollow of the knee, calves, shin and ankle.
+    # Legs: thigh muscles, kneecap, calves, shin and ankle.
     skin += front * (1.0 * spot(.112, .08, .605, .035) + .9 * spot(.172, .05, .62, .035))
-    skin -= front * .8 * mark(side - .142, .010) * within(z, .60, .74, .04) * (z > .56)
     skin += 1.2 * spot(.142, .085, .535, .022) - 1.2 * spot(.142, .07, .485, .022) - .7 * spot(.142, .08, .575, .018)
-    skin -= back * (.8 * mark(side - .115, .010) * within(z, .58, .74, .04) + 1.0 * spot(.147, -.075, .53, .03))
     skin += back * .7 * mark(np.abs(side - .152) - .028, .018) * within(z, .37, .46, .03)
-    skin -= back * (.9 * mark(side - .152, .009) * within(z, .37, .47, .03) + .8 * mark(z - .325, .02) * (side > .05) * (side < .3))
     skin += front * .8 * mark(side - .155 - (.45 - z) * .06, .010) * within(z, .16, .43, .03)
     skin += .9 * spot(.213, -.06, .118, .016)
     for toe in (.166, .187, .207, .227):
         skin -= 1.6 * mark(side - toe, .007) * (soft[:, 2] > .2) * (z < .075) * fade(forward, .15, .175)
 
-    # The face: shaded sockets, a lit brow, nose and cheekbones. FACE goes on top.
+    # The head: shade under the brow, nose and chin. FACE goes on top.
     face = (z > 1.56) * 1.0
-    skin -= face * 1.0 * ((n[:, 2] < -.15) & (n[:, 1] > .35) & (z > 1.64))
-    skin += face * front * (.7 * mark(z - 1.715, .012) + .8 * mark(side, .012) * within(z, 1.65, 1.70, .008))
-    skin += face * front * .6 * spot(.055, .07, 1.645, .02)
     skin -= 1.2 * (n[:, 2] < -.6) * (z > 1.45) + 1.6 * spot(.094, -.003, 1.667, .013)
 
     # Boxers: a stitched waistband and hem, seams down the front and sides, soft folds from the hips.
@@ -124,16 +108,11 @@ def color(p, n, soft, cloth):
         weave -= front * .8 * mark(z - low - side * slope, .007) * within(side, .04, .13, .03)
     weave -= back * 1.0 * mark(side, .012) * (z < .92)
 
-    tone = np.where(cloth, CLOTH_TONE + weave, SKIN_TONE + 1.35 * skin)
-    tone = np.floor(tone * 3) / 3
-
-    def pick(ramp):
-        colors = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])
-        return np.stack([np.interp(tone, np.arange(len(ramp)), colors[:, i]) for i in range(3)], 1).round()
-
-    blood = np.max([spot(.142, .08, .53, .035), .8 * spot(.32, -.07, 1.165, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
+    tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
+    pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
+    blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.65, .018),
         face * (side > .0895) * (z < 1.72), 1.6 * front * spot(.10, .135, 1.365, .014)], 0)
-    blood = (np.floor(np.clip(blood, 0, 1) * 4) / 4 * .3)[:, None]
+    blood = ((blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
     for down, line in enumerate(FACE.split()):

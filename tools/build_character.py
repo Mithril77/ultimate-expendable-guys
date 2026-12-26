@@ -123,8 +123,8 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# Construction planes: a round skull, one slanted plane for each eye socket, a box nose, a front
-# plane from the cheekbone to the chin, the side of the jaw and a chin bevel. No hair, eyes or lips.
+# A round skull with a flat face: one front plane each side, a wedge nose, and the sides of the
+# head behind it. The rest of the face is painted on.
 # Rows of the skull run from front centre (0) round to back centre.
 for name, *position in (
     ("cap0", 0, 0.04, 1.77),
@@ -135,20 +135,19 @@ for name, *position in (
     ("line2", 0.068, -0.012, 1.742),
     ("line3", 0.046, -0.078, 1.739),
     ("line4", 0, -0.094, 1.739),
-    ("brow0", 0, 0.098, 1.686),
-    ("brow1", 0.011, 0.0965, 1.685),
-    ("brow2", 0.053, 0.078, 1.687),
+    ("brow0", 0, 0.0975, 1.686),
+    ("brow1", 0.0065, 0.097, 1.685),
+    ("brow2", 0.0535, 0.084, 1.687),
     ("brow3", 0.0765, -0.008, 1.687),
     ("brow4", 0.052, -0.083, 1.684),
     ("brow5", 0, -0.0995, 1.684),
-    ("cheek0", 0.0165, 0.086, 1.655),
-    ("cheek1", 0.067, 0.057, 1.652),
+    ("cheek0", 0.0615, 0.08, 1.648),
     ("nose0", 0, 0.112, 1.643),
-    ("nose1", 0.0085, 0.1095, 1.6425),
-    ("nose2", 0.015, 0.091, 1.6345),
-    ("nose3", 0, 0.0955, 1.633),
-    ("chin0", 0, 0.092, 1.566),
-    ("chin1", 0.026, 0.084, 1.568),
+    ("nose1", 0.0075, 0.11, 1.6425),
+    ("nose2", 0.0135, 0.0935, 1.6345),
+    ("nose3", 0, 0.0965, 1.633),
+    ("chin0", 0, 0.0945, 1.566),
+    ("chin1", 0.026, 0.0875, 1.568),
     ("jaw0", 0.061, -0.002, 1.59),
     ("nape0", 0.0615, -0.024, 1.621),
     ("nape1", 0.047, -0.064, 1.618),
@@ -165,15 +164,14 @@ brow0 brow1 brow2 line1 line0
 brow2 brow3 line2 line1
 brow3 brow4 line3 line2
 brow4 brow5 line4 line3
-brow1 brow2 cheek1 cheek0
-brow0 brow1 nose1 nose0
-brow1 cheek0 nose2 nose1
-nose0 nose1 nose2 nose3
-cheek0 cheek1 chin1 nose2
+brow1 brow2 cheek0 chin1 nose2
 nose3 nose2 chin1 chin0
-brow2 brow3 cheek1
-cheek1 brow3 jaw0
-cheek1 jaw0 chin1
+brow0 brow1 nose1 nose0
+brow1 nose2 nose1
+nose0 nose1 nose2 nose3
+brow2 brow3 cheek0
+cheek0 brow3 jaw0
+cheek0 jaw0 chin1
 brow3 brow4 nape1 nape0 jaw0
 brow4 brow5 nape2 nape1
 chin0 chin1 neck1 neck0
