@@ -70,8 +70,11 @@ func _physics_process(delta: float) -> void:
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
 			damage(id, state.rules.max_health)
-		if player and player.is_settled() and map.is_at_finish(player.global_position) and state.finish(id):
-			_dirty = true
+		if player and player.is_settled() and map.is_at_finish(player.global_position):
+			_finish(id)
+	for player: Player in player_holder.get_children():
+		if player.form == Player.Form.DEAD and map.is_at_finish(player.global_position):
+			_finish(player.player_id)
 	_track_hats()
 	_check_carriers()
 	if _dirty:
@@ -235,6 +238,14 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0) -> bool:
 			state.lose_hat(player_id, head, player.velocity + push * 1.6 + Vector3.UP * 2.5, player.rotation.y)
 		return true
 	return false
+
+
+## Takes whoever they carry along, or the round could end a moment before the body gets there.
+func _finish(id: int) -> void:
+	if state.finish(id):
+		_dirty = true
+		if _carrying.has(id):
+			_finish(_carrying[id])
 
 
 func _is_free(id: int) -> bool:

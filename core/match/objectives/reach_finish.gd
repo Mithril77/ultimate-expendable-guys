@@ -13,7 +13,9 @@ func award_points(state: MatchState) -> void:
 	for id: int in state.players:
 		var player: Dictionary = state.players[id]
 		player.score += player.kills * state.rules.kill_points
-		if player.finished and not too_easy:
+		if player.finished and not player.alive:
+			player.score += state.rules.post_mortem_points
+		elif player.finished and not too_easy:
 			player.score += state.rules.finish_points
 			if id == state.first_finisher and state.players.size() > 1:
 				player.score += state.rules.first_points
@@ -23,4 +25,4 @@ func award_points(state: MatchState) -> void:
 func is_too_easy(state: MatchState) -> bool:
 	# Anyone who joined during the fight has no prop and never ran.
 	var runners := state.players.values().filter(func(p: Dictionary) -> bool: return p.alive or p.prop != &"")
-	return runners.size() > 1 and runners.all(func(p: Dictionary) -> bool: return p.finished)
+	return runners.size() > 1 and runners.all(func(p: Dictionary) -> bool: return p.finished and p.alive)

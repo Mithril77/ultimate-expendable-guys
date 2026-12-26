@@ -25,7 +25,7 @@
 - Players can carry anyone who is knocked out or dead over their shoulder. It makes them slow, and left click gives the body a little toss. The knocked out are dropped when they come round
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Hats are items. A dead player's hat flies off for anyone to pick up. Held in the hand, left click throws it and right click puts it on, swapping it with the hat being worn. Hats can't go on the back
-- Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone
+- Scoring follows Ultimate Chicken Horse: 5 points for finishing, 1 more for being first, and 1 for each other player killed by you or your traps. If everyone finishes, finishing scores nothing, except when playing alone. A dead body that gets to the finish counts as finishing too, for a smaller post-mortem score. Being carried there knocked out scores in full
 - Everything worn, such as hair, is its own model attached to the base body, so it can be swapped. The slots are hair, hat (any headwear), upper (shirt and gloves) and lower (pants and shoes). Players choose what goes in each, or nothing, on the character screen in the main menu, and everyone sees it. Its other tab is for looks: haircut (or bald), hair colour, which the eyebrows match, and eye colour. Someone bald can also have no eyebrows. Each piece comes in three drab, earthy colours; leather stays leather
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
 
@@ -48,7 +48,8 @@
 | Rounds and timers | 5 rounds, 3 s for the tray to settle, 15 s to pick, 20 s to place, 30 s to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |
-| Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. Someone carried over the finish counts as finished |
+| Carrying | F picks up a body within reach, at half speed. No attacking or swapping meanwhile. Being knocked out, dying or finishing drops the body. |
+| Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. A swing takes 0.6 s; a heavy one hits after 0.5 s and takes 1.1 s |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, 0.4 s. Shove: no damage, 1.8 m, 80 degrees, 0.6 s. Punch kills score like item kills |
