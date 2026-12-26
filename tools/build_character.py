@@ -54,7 +54,7 @@ THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
 SOCKET, NECK = {"chest": .5, "upper_arm": .5}, {"chest": .6, "head": .4}
 
 # Torso rings run from front centre (0), round the side (3), to back centre (6).
-ring("neck", HEAD, (0, .062, 1.550), (.045, .052, 1.552), (.066, .030, 1.555), (.070, 0, 1.555), (.066, -.035, 1.555), (.040, -.060, 1.555), (0, -.066, 1.555))
+ring("neck", HEAD, (0, .058, 1.562), (.045, .050, 1.562), (.066, .028, 1.565), (.070, 0, 1.555), (.066, -.035, 1.555), (.040, -.060, 1.555), (0, -.066, 1.555))
 ring("base", NECK, (0, .061, 1.470), (.041, .052, 1.482), (.068, .030, 1.497), (.077, .006, 1.522), (.074, -.043, 1.528), (.042, -.070, 1.518), (0, -.075, 1.511))
 ring("clav", CHEST, (0, .082, 1.452), (.019, .080, 1.464), (.142, .040, 1.474))
 ring("trap", CHEST, (.178, -.015, 1.495), (.160, -.072, 1.488))
@@ -120,24 +120,56 @@ arm("arm6", {"forearm": .5, "hand": .5}, (.405, .076, .935), (.425, .081, .943),
 arm("palm", HAND, (.452, .124, .823), (.470, .136, .829), (.492, .106, .834), (.490, .034, .828), (.456, .030, .820), (.448, .080, .821))
 
 # Head.
-# Traced from the head reference: faceless, in tall panels from hairline to jaw, with the
-# hair left off. Columns run like the torso's, front centre (0) to back centre (6).
-ring("chin", HEAD, (0, .101, 1.556), (.040, .088, 1.558), (.067, .063, 1.566), (.078, .017, 1.574), (.076, -.041, 1.580), (.047, -.086, 1.584), (0, -.102, 1.584))
-ring("jaw", HEAD, (0, .109, 1.591), (.043, .095, 1.600), (.073, .069, 1.613), (.085, .019, 1.615), (.083, -.043, 1.615), (.052, -.093, 1.618), (0, -.111, 1.618))
-ring("face", HEAD, (0, .110, 1.686), (.044, .0965, 1.686), (.076, .071, 1.686), (.089, .020, 1.686), (.087, -.043, 1.686), (.055, -.096, 1.686), (0, -.115, 1.686))
-ring("temple", HEAD, (0, .096, 1.738), (.041, .084, 1.738), (.070, .061, 1.738), (.082, .017, 1.738), (.080, -.042, 1.738), (.051, -.091, 1.738), (0, -.108, 1.738))
-ring("skull", HEAD, (0, .060, 1.791), (.029, .053, 1.791), (.049, .037, 1.791), (.057, .008, 1.791), (.056, -.033, 1.791), (.035, -.066, 1.791), (0, -.077, 1.791))
-ring("crown", HEAD, (0, .024, 1.800), (0, -.040, 1.800))
-for i in range(6):
-    k = i + 1
-    face(f"neck{i} neck{k} chin{k} chin{i}")
-    face(f"chin{i} chin{k} jaw{k} jaw{i}")
-    face(f"jaw{i} jaw{k} face{k} temple{k} temple{i} face{i}")  # One panel; "face" only bows it out.
-    face(f"temple{i} temple{k} skull{k} skull{i}")
-face("skull0 skull1 crown0")
-face("skull1 skull2 skull3 skull4 skull5 crown1 crown0")
-face("skull5 skull6 crown1")
+# After the head reference: planes only, no hair or eyes. Points go by what they are.
+for name, *position in (
+    # Skull: top ring from front (0) to back (5), then the widest ring behind the temples.
+    ("top0", 0, .074, 1.793), ("top1", .050, .062, 1.789), ("top2", .070, .002, 1.787), ("top3", .060, -.056, 1.784), ("top4", .034, -.085, 1.778), ("top5", 0, -.092, 1.778), ("crown", 0, -.012, 1.800),
+    ("wide0", .084, -.004, 1.702), ("wide1", .077, -.062, 1.705), ("wide2", .043, -.104, 1.705), ("wide3", 0, -.115, 1.705),
+    ("low0", .083, -.006, 1.650), ("low1", .072, -.060, 1.632), ("low2", .040, -.093, 1.626), ("low3", 0, -.102, 1.626),
+    # Brow shelf, the hollow under it, and the lower rim of the socket.
+    ("brow0", 0, .107, 1.711), ("brow1", .022, .106, 1.708), ("brow2", .063, .089, 1.704),
+    ("hollow1", .022, .080, 1.695), ("hollow2", .060, .068, 1.692), ("rim1", .026, .088, 1.660), ("rim2", .065, .075, 1.660),
+    # Nose.
+    ("bridge0", 0, .107, 1.692), ("bridge1", .012, .099, 1.690), ("tip0", 0, .128, 1.650), ("tip1", .014, .123, 1.646), ("wing", .026, .102, 1.637), ("lip0", 0, .110, 1.633),
+    # The hard edge down the side of the face, then mouth, chin and jaw.
+    ("temple", .079, .051, 1.700), ("cheek", .081, .052, 1.644), ("jaw0", .074, .040, 1.586), ("jaw1", .076, -.016, 1.604),
+    ("mouth0", 0, .114, 1.609), ("mouth1", .032, .102, 1.609), ("chin0", 0, .115, 1.580), ("chin1", .036, .106, 1.580), ("chinlow0", 0, .110, 1.548), ("chinlow1", .038, .100, 1.550),
+):
+    add(name, position, HEAD)
 for line in """
+top0 top1 brow2 brow1 brow0
+top1 temple brow2
+top1 top2 wide0 temple
+top2 top3 wide1 wide0
+top3 top4 wide2 wide1
+top4 top5 wide3 wide2
+top0 top1 top2 top3 top4 top5 crown
+wide0 wide1 low1 low0
+wide1 wide2 low2 low1
+wide2 wide3 low3 low2
+brow0 brow1 bridge1 bridge0
+brow1 brow2 hollow2 hollow1
+brow1 hollow1 rim1 bridge1
+hollow1 hollow2 rim2 rim1
+brow2 temple cheek rim2 hollow2
+bridge0 bridge1 tip1 tip0
+bridge1 rim1 wing tip1
+tip0 tip1 wing lip0
+rim1 rim2 cheek wing
+wing cheek jaw0 chin1 mouth1
+lip0 wing mouth1 mouth0
+mouth0 mouth1 chin1 chin0
+chin0 chin1 chinlow1 chinlow0
+chin1 jaw0 chinlow1
+temple wide0 low0 cheek
+cheek low0 jaw1 jaw0
+low0 low1 jaw1
+chinlow0 chinlow1 neck1 neck0
+chinlow1 jaw0 neck2 neck1
+jaw0 jaw1 neck3 neck2
+jaw1 low1 neck4 neck3
+low1 low2 neck5 neck4
+low2 low3 neck6 neck5
 base0 base1 neck1
 base0 neck1 neck0
 base1 base2 neck2 neck1
@@ -270,6 +302,18 @@ for name, y, bend, tip in (("index", .1215, .766, .735), ("middle", .0965, .762,
 digit("thumb", (0, 1, .25), (.0150, .0150, .0120), (.0150, .0150, .0115),
       (.430, .082, .905), (.408, .108, .858), (.404, .112, .792))
 
+# Ears: a flat block each, leaning out at the back.
+EAR = ((.012, 1.692), (-.016, 1.700), (-.031, 1.686), (-.028, 1.654), (-.010, 1.634), (.008, 1.642))
+for i, (y, z) in enumerate(EAR):
+    add(f"earin{i}", (.074, y, z), HEAD)
+    add(f"earout{i}", (.089 - y * .35, y, z), HEAD)
+for i in range(6):
+    k = (i + 1) % 6
+    face(f"earin{i} earin{k} earout{k} earout{i}")
+face(" ".join(f"earin{i}" for i in range(6)))
+face(" ".join(f"earout{i}" for i in range(6)))
+
+
 # --- Skeleton: name -> (parent, head, tail) ----------------------------------------
 BONES = {
     "hips": (None, (0, 0, .89), (0, 0, 1.03)),
@@ -326,6 +370,18 @@ def build():
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # That can turn a whole piece inside out, which only shows in the engine. A piece facing
+    # outwards has a positive volume.
+    left = set(bm.faces)
+    while left:
+        piece, queue = [], [left.pop()]
+        while queue:
+            piece.append(queue.pop())
+            near = {f for e in piece[-1].edges for f in e.link_faces} & left
+            left -= near
+            queue += near
+        if sum(f.normal.dot(f.calc_center_median()) * f.calc_area() for f in piece) < 0:
+            bmesh.ops.reverse_faces(bm, faces=piece)
     open_edges = [e for e in bm.edges if not e.is_manifold]
     assert not open_edges, f"{len(open_edges)} open edges"
     bm.to_mesh(mesh)
