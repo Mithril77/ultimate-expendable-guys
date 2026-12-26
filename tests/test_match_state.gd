@@ -70,6 +70,24 @@ func test_last_player_standing_scores() -> void:
 	check_equal(state.players[1].score, 0)
 
 
+func test_round_runs_until_everyone_finishes_or_dies() -> void:
+	var state := MatchState.new(null, ReachFinishObjective.new())
+	for id in [1, 2, 3]:
+		state.add_player(id, "P%d" % id)
+	_start_placing(state)
+	check(not state.finish(1), "no finishing before the fight")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	check(state.finish(1), "reaches the finish")
+	check(not state.damage(1, 1000), "safe after finishing")
+	state.damage(2, 1000)
+	check(not state.finish(2), "the dead can't finish")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	state.finish(3)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+
+
 func test_timeout_scores_nobody() -> void:
 	var state := _to_fight(2)
 	state.tick(state.rules.fight_seconds + 1.0, Registry.props)

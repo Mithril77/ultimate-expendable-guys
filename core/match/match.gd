@@ -52,6 +52,8 @@ func _physics_process(delta: float) -> void:
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
 			damage(id, state.rules.max_health)
+		if player and player.is_settled() and map.is_at_finish(player.global_position) and state.finish(id):
+			_dirty = true
 	if _dirty:
 		_dirty = false
 		_receive_state.rpc(mode_id, state.to_dict())

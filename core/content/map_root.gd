@@ -3,6 +3,9 @@ extends Node3D
 ## Root script for map scenes. Needs a child "SpawnPoints" holding Marker3Ds, round the start banner.
 ## A child "Finish" marks where players are trying to get to.
 
+## Matches the ring drawn round the banner.
+const FINISH_RADIUS := 2.0
+
 ## Buildable area in grid cells: min is inclusive, max is exclusive.
 ## Keep them even, so they line up with whole tiles.
 @export var build_min := Vector3i(-6, 0, -6)
@@ -17,6 +20,14 @@ func spawn_transforms() -> Array[Transform3D]:
 	for marker: Node3D in $SpawnPoints.get_children():
 		result.append($SpawnPoints.transform * marker.transform)
 	return result
+
+
+## True inside the finish banner's ring.
+func is_at_finish(feet: Vector3) -> bool:
+	if not has_node("Finish"):
+		return false
+	var away: Vector3 = feet - $Finish.position
+	return Vector2(away.x, away.z).length() <= FINISH_RADIUS and away.y > -0.5 and away.y < 2.5
 
 
 ## Cells nobody may build in, so the start and finish can never be filled in.

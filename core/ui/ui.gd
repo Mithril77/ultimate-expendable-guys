@@ -113,7 +113,7 @@ func _process(_delta: float) -> void:
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():
-		lines.append("%s  %d%s" % [player.name, player.score, "" if player.alive or state.phase != MatchState.Phase.FIGHT else "  (out)"])
+		lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
 	if scoring:
 		_board_text.text = _scoreboard(state)
@@ -141,7 +141,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "Round %d: waiting for others  %d" % [state.round_number, clock]
 			return "Round %d: place your %s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [state.round_number, Registry.props[me.prop].display_name, clock]
 		MatchState.Phase.FIGHT:
-			return "Fight!  %d" % clock
+			if me.finished:
+				return "You made it!  %d" % clock
+			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
 		MatchState.Phase.SCORE:
 			return "Round %d over" % state.round_number
 	return "Match over"
