@@ -54,8 +54,8 @@ COLORS = {
     "ragged_tunic": ("RAGS", [["0f120e", "191e17", "242c22", "30392c", "3b4435", "495140"], ["160d0d", "251414", "371e1d", "472726", "56322f", "663f3b"]]),  # Green, red.
     "ragged_trousers": ("PANTS", [["12130f", "1d1f16", "282c21", "333729", "3e4232", "4b4e3d"], ["160f0f", "231817", "322322", "402d2b", "4c3834", "5a4540"]]),  # Green, red.
     "kilt": ("KILT", [["0e0909", "280f10", "4a1817", "766337", "1a2730", "0e0c0c", "1c1817", "2d2624", "40372f", "57493d"], ["090b10", "121929", "1f2c45", "6f7373", "71572b", "4e473e", "776d5f", "9c917f", "bcb19d", "d6ccb8"], ["130e09", "342514", "604722", "8a7953", "571b16", "26120b", "462013", "6b331c", "8d4a28", "ab693d"]]),  # Red with black fur, blue with white, ochre with fox.
-    "gambeson": ("GAMBESON", [["220a0e", "3e1018", "5e1722", "7c202d", "952d3a", "b0484f"], ["062223", "0b3a3c", "115456", "197274", "268e8c", "4baca6"]]),  # Maroon, teal.
-    "gambeson_breeches": ("GAMBESON", [["220a0e", "3e1018", "5e1722", "7c202d", "952d3a", "b0484f"], ["062223", "0b3a3c", "115456", "197274", "268e8c", "4baca6"]]),  # Maroon, teal.
+    "gambeson": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
+    "gambeson_breeches": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
@@ -72,8 +72,12 @@ RAG_WRAPS = ["0d0d0e", "19191b", "272729", "363638", "454547"]
 OLD_LINEN = ["3a3228", "50463a", "685b4a", "7f705a", "91816a", "a19179"]
 KILT = ["0b0e0c", "141f17", "203727", "646f59", "662722"] + ["1f1d1c", "37332f", "534d47", "716a62", "938b80"]  # Tartan: two dark bands crossing, one, the ground, a pale line, a bright one. Then the fur, here grey.
 SHIN_RAGS = ["17110e", "2a201a", "3b2e26", "4b3c32"]
-GAMBESON = ["4a2a0a", "7d4a10", "ad6c18", "d48f22", "ebac35", "f6c95f"]  # Yellow.
-GAUNTLETS = ["1a1310", "2c211b", "403128", "544136", "6b5445"]
+GAMBESON = ["412911", "6e471c", "986727", "bb8634", "cf9f45", "d8b666"]  # Yellow.
+GAMBESON_DARK = ["090909", "101012", "1a1a1b", "242425", "2e2e2f"]
+GAMBESON_CORD = ["2b251e", "3b342b", "4d4337", "5e5343", "6b5f4e", "776b5a"]
+GAMBESON_STEEL = ["151517", "282a2d", "3d4043", "525559", "686b6d", "868786"]
+GAMBESON_STRAP = ["140d09", "22140e", "321e14", "442a1b", "573824"]
+GAUNTLETS = ["120d0b", "1e1612", "2c211b", "392c25", "49392f"]  # Everything on the gambeson set that isn't the colour.
 BRASS = ["4a3518", "7a5b2a", "a08044"]
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
@@ -2830,11 +2834,11 @@ blade0 blade2 blade3 blade1
         stud = clear & (across >= 0) & (across < 2) & (down >= 0) & (down < 2)
         below = clear & (across >= 0) & (across < 3) & (down == -1)
         result = np.where((below & ~stud)[:, None], dye(GAMBESON, np.zeros(len(p))), result)
-        result = np.where(stud[:, None], dye(PLATE, np.where((across == 0) & (down == 1), 5, np.where((across == 1) & (down == 0), 2, 4))), result)
+        result = np.where(stud[:, None], dye(GAMBESON_STEEL, np.where((across == 0) & (down == 1), 5, np.where((across == 1) & (down == 0), 2, 4))), result)
         # Clasps that close it below the opening.
         for high in (1.196, 1.090):
             clasp = front & (z > 1.0) & (side < .022) & (np.abs(z - high) < .0045)
-            result = np.where(clasp[:, None], dye(PLATE, 4 - (side < .005) * 2), result)
+            result = np.where(clasp[:, None], dye(GAMBESON_STEEL, 4 - (side < .005) * 2), result)
 
         # The shirt: dark wool, with woven stripes along its hem.
         tone = 2 + shade - threads(np.abs(column), deep, row)
@@ -2844,11 +2848,11 @@ blade0 blade2 blade3 blade1
         tone = np.where((z < HEM + .004) & (z > HEM - .022) & ((turn > 17) & (turn < 343)), 0, tone)  # In the shade of the gambeson.
         tone = np.where((z > 1.2) & (opened < .016) & (side < .2), 0, tone)
         tone = np.where((z > 1.28) & (side < .005) & (n[:, 1] > .3), 1, tone)
-        wool = dye(RAG_WRAPS, tone)
+        wool = dye(GAMBESON_DARK, tone)
         stripe = (z < .95) & (np.isin(row - np.floor(LOW * DENSITY + .5), (2, 5, 6)))
-        wool = np.where(stripe[:, None], dye(OLD_LINEN, 1 + (np.mod(u, 3) == 0) - (fold > .75)), wool)
+        wool = np.where(stripe[:, None], dye(GAMBESON_CORD, 1 + (np.mod(u, 3) == 0) - (fold > .75)), wool)
         result = np.where((stuff == SHIRT)[:, None], wool, result)
-        result = np.where((stuff == LINING)[:, None], dye(RAG_WRAPS, np.zeros(len(p))), result)
+        result = np.where((stuff == LINING)[:, None], dye(GAMBESON_DARK, np.zeros(len(p))), result)
 
         # Gauntlets: plain hands, and cuffs quilted in diamonds with a rolled edge.
         t = (q - cuffs[0]) @ (cuffs[1] - cuffs[0]) / ((cuffs[1] - cuffs[0]) @ (cuffs[1] - cuffs[0]))
@@ -2863,15 +2867,15 @@ blade0 blade2 blade3 blade1
         # Belt, pouch, buckle and cords.
         tone = np.where((z > .966) & (np.abs(z - .992) > .013), 1, 2)
         tone = np.where((z < .960) & (np.mod(row, 7) == 0), 0, tone) + (chance(np.floor(u / 5), 2) > .8)
-        result = np.where((stuff == STRAP)[:, None], dye(RAG_WRAPS, tone), result)
+        result = np.where((stuff == STRAP)[:, None], dye(GAMBESON_DARK, tone), result)
         flap = .886 + 1.6 * np.abs((p - np.array(base)) @ np.array(aside)) ** 2 * 4
         tone = np.where(z > flap, 3, 2) + np.minimum(shade, 0)
         tone = np.where(np.abs(z - flap) < .005, 1, np.where((np.abs(z - flap - .012) < .004) & (np.mod(u, 2) == 0), 4, tone))
         result = np.where((stuff == POUCH)[:, None], dye(GAUNTLETS, tone), result)
         button = np.linalg.norm((p - np.array(base)) @ np.array([aside, (0, 0, 1)]).T - (0, -.004), axis=1) < .008
-        result = np.where(((stuff == POUCH) & button)[:, None], dye(PLATE, np.full(len(p), 4)), result)
-        result = np.where((stuff == METAL)[:, None], dye(PLATE, 3 + (z > .990) * 2), result)
-        return np.where((stuff == CORD)[:, None], dye(OLD_LINEN, 4 + (n[:, 2] > 0)), result)
+        result = np.where(((stuff == POUCH) & button)[:, None], dye(GAMBESON_STEEL, np.full(len(p), 4)), result)
+        result = np.where((stuff == METAL)[:, None], dye(GAMBESON_STEEL, 3 + (z > .990) * 2), result)
+        return np.where((stuff == CORD)[:, None], dye(GAMBESON_CORD, 4 + (n[:, 2] > 0)), result)
 
     return cloth.result(paint)
 
@@ -2919,7 +2923,7 @@ def gambeson_breeches():
         tone = np.where(creased, 0, tone)
         tone = np.where(slashes(p + (0, 0, .012), front, (((.105, .500), (.185, .480)), ((-.105, .500), (-.185, .480)), ((.150, .640), (.205, .610)), ((-.150, .640), (-.205, .610))), .005), 3, tone)
         tone = np.where(z > .958, 1 + (np.mod(column + deep, 4) == 0), tone)
-        cloth = dye(RAG_WRAPS, tone)
+        cloth = dye(GAMBESON_DARK, tone)
 
         # The wraps: strips of the same cloth as the gambeson, one over the other, tied with pale cord.
         wound = np.mod(np.round((z + .16 * (side - .16) * np.where(n[:, 1] > 0, 1, -1)) * DENSITY), 7)
@@ -2930,8 +2934,8 @@ def gambeson_breeches():
         cord = rounds | slashes(q, front, lines, .0055)
         shadow = slashes(q + (0, 0, .009), front, lines, .005) | (np.abs(z - .363) < .004) | (np.abs(z - .277) < .004)
         wraps = np.where((shadow & ~cord)[:, None], dye(GAMBESON, np.ones(len(p))), wraps)
-        wraps = np.where(cord[:, None], dye(OLD_LINEN, np.full(len(p), 5)), wraps)
-        wraps = np.where((z < .185)[:, None], dye(RAG_WRAPS, np.zeros(len(p))), wraps)  # Down in the boots.
+        wraps = np.where(cord[:, None], dye(GAMBESON_CORD, np.full(len(p), 5)), wraps)
+        wraps = np.where((z < .185)[:, None], dye(GAMBESON_DARK, np.zeros(len(p))), wraps)  # Down in the boots.
         cloth = np.where((z < .409)[:, None], wraps, cloth)
 
         # The boots: black leather, a seam over the toes, a brown strap round the ankle, and a pale lining where the top turns out.
@@ -2939,12 +2943,12 @@ def gambeson_breeches():
         hide = np.where((column == 23) & (forward > .06) & (n[:, 2] > .3), 0, hide)
         hide = np.where((np.floor((forward - .115) * DENSITY + .5) == 0) & (z > .026), 0, hide)
         hide = np.where(z < .0245, 0, hide)
-        shoes = dye(RAG_WRAPS, hide)
+        shoes = dye(GAMBESON_DARK, hide)
         strap = (np.abs(z - .105 - .35 * np.minimum(forward, .03)) < .008) & (forward < .06) | (np.abs(forward - .058) < .008) & (z > .026)
-        shoes = np.where((strap & (z < .14))[:, None], dye(LEATHER, np.full(len(p), 3)), shoes)
+        shoes = np.where((strap & (z < .14))[:, None], dye(GAMBESON_STRAP, np.full(len(p), 3)), shoes)
         away = (side - .171) * across + (forward + .044) * n[:, 1]
         lined = boot & (z > .165) & (away < 0)
-        shoes = np.where(lined[:, None], dye(OLD_LINEN, 3 + (z > .195)), shoes)
+        shoes = np.where(lined[:, None], dye(GAMBESON_CORD, 3 + (z > .195)), shoes)
         return np.where(boot[:, None], shoes, cloth)
 
     return points, polygons, paint, boots, weights
