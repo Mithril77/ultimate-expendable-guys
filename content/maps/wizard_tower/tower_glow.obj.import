@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bj7cxdurqrc5x"
+path="res://.godot/imported/tower_glow.obj-ed84cafb0733bee5a03cdc89e56ce6fb.mesh"
+
+[deps]
+
+files=["res://.godot/imported/tower_glow.obj-ed84cafb0733bee5a03cdc89e56ce6fb.mesh"]
+
+source_file="res://content/maps/wizard_tower/tower_glow.obj"
+dest_files=["res://.godot/imported/tower_glow.obj-ed84cafb0733bee5a03cdc89e56ce6fb.mesh", "res://.godot/imported/tower_glow.obj-ed84cafb0733bee5a03cdc89e56ce6fb.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

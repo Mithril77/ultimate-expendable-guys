@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/maps/wizard_tower/hat.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/wizard_tower/hat.png" id="png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="ConvexPolygonShape3D" id="shape1"]
+points = PackedVector3Array(4.740, 64.250, 9.481, 9.481, 64.250, 4.740, 9.481, 64.250, -4.740, 4.740, 64.250, -9.481, -4.740, 64.250, -9.481, -9.481, 64.250, -4.740, -9.481, 64.250, 4.740, -4.740, 64.250, 9.481, 3.712, 66.100, 7.424, 7.424, 66.100, 3.712, 7.424, 66.100, -3.712, 3.712, 66.100, -7.424, -3.712, 66.100, -7.424, -7.424, 66.100, -3.712, -7.424, 66.100, 3.712, -3.712, 66.100, 7.424)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape2"]
+points = PackedVector3Array(3.712, 66.100, 7.424, 7.424, 66.100, 3.712, 7.424, 66.100, -3.712, 3.712, 66.100, -7.424, -3.712, 66.100, -7.424, -7.424, 66.100, -3.712, -7.424, 66.100, 3.712, -3.712, 66.100, 7.424, 2.482, 72.000, 4.455, 4.674, 72.000, 2.263, 4.674, 72.000, -2.119, 2.482, 72.000, -4.311, -1.900, 72.000, -4.311, -4.092, 72.000, -2.119, -4.092, 72.000, 2.263, -1.900, 72.000, 4.455)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape3"]
+points = PackedVector3Array(2.482, 72.000, 4.455, 4.674, 72.000, 2.263, 4.674, 72.000, -2.119, 2.482, 72.000, -4.311, -1.900, 72.000, -4.311, -4.092, 72.000, -2.119, -4.092, 72.000, 2.263, -1.900, 72.000, 4.455, 3.357, 78.600, 2.633, 4.385, 78.600, 1.605, 4.385, 78.600, -0.453, 3.357, 78.600, -1.481, 1.299, 78.600, -1.481, 0.271, 78.600, -0.453, 0.271, 78.600, 1.605, 1.299, 78.600, 2.633)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape4"]
+points = PackedVector3Array(3.357, 78.600, 2.633, 4.385, 78.600, 1.605, 4.385, 78.600, -0.453, 3.357, 78.600, -1.481, 1.299, 78.600, -1.481, 0.271, 78.600, -0.453, 0.271, 78.600, 1.605, 1.299, 78.600, 2.633, 7.073, 81.800, 1.907, 7.163, 81.800, 1.817, 7.163, 81.800, 1.639, 7.073, 81.800, 1.549, 6.895, 81.800, 1.549, 6.805, 81.800, 1.639, 6.805, 81.800, 1.817, 6.895, 81.800, 1.907)
+
+[node name="Hat" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape1")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape2")
+
+[node name="Shape3" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape3")
+
+[node name="Shape4" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape4")
