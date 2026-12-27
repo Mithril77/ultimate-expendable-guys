@@ -1,4 +1,4 @@
-"""Every sound effect but hurt_male, hurt_female and princess_hey, _help, _hurt and _whine, which are clips the owner supplied, made by code. The instruments follow
+"""Every sound effect but hurt_male, hurt_female and princess_hey, _help, _hurt, _thanks and _whine, which are clips the owner supplied, made by code. The instruments follow
 StreetWizard HexBrawl's make_sounds.py, plus wood, stone and metal ones.
 
     python3 tools/build_sounds.py [name ...]     (needs numpy, scipy and ffmpeg)

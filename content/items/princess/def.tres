@@ -17,3 +17,4 @@ light = ExtResource("throw")
 is_person = true
 cry = &"princess_hurt"
 complaint = &"princess_hey"
+thanks = &"princess_thanks"

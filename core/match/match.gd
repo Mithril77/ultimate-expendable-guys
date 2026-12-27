@@ -427,6 +427,9 @@ func _finish(id: int) -> void:
 		_dirty = true
 		if state.players[id].alive and get_player(id):
 			get_player(id).stop(Player.Form.FINISHED)
+		var brought: ItemDef = Registry.items.get(state.players[id].brought)
+		if brought and brought.thanks != &"" and get_player(id):
+			hear(brought.thanks, get_player(id).global_position + Vector3.UP * 1.5) # The clip waits a moment, for the finish sound.
 		if state.players[id].looted != &"":
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if _carrying.has(id):
