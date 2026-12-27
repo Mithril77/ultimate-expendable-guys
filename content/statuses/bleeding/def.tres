@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/status_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/statuses/bleeding/icon.png" id="icon"]
+[ext_resource type="PackedScene" path="res://content/statuses/bleeding/bleeding.tscn" id="effect"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Bleeding"
+icon = ExtResource("icon")
+color = Color(0.95, 0.35, 0.32, 1)
+seconds = 8.0
+damage = 5
+effect = ExtResource("effect")

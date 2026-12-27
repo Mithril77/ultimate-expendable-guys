@@ -4,6 +4,8 @@ extends Area3D
 ## Collision mask must include layer 2 (players).
 
 @export var damage := 25
+## If set, also gives them this, from content/statuses. It starts over with every hit.
+@export var status := &""
 ## Seconds between hits on the same player.
 @export var interval := 0.5
 ## If set, only hurts players who come down on it at least this fast, in metres per second.
@@ -43,10 +45,21 @@ func _physics_process(delta: float) -> void:
 				_ready_at[key] = _clock + interval
 				if game.hurt_pig(body.pig, body, body.position, damage, false, death):
 					game.hear(sound, body.global_position)
+					_give_status(body, game)
 			continue
 		if min_fall_speed > 0.0 and body is Player and _clock - _fell_at.get(body.player_id, -INF) > FALL_MEMORY:
 			continue
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
-			if game.damage(body.player_id, damage, Vector3.ZERO, owner.get_meta(&"placed_by", 0) if owner else 0, death):
+			if game.damage(body.player_id, damage, Vector3.ZERO, _placed_by(), death):
 				game.hear(sound, body.global_position)
+				_give_status(body, game)
+
+
+func _give_status(body: Node3D, game: Match) -> void:
+	if status != &"":
+		game.give_status(body, status, _placed_by())
+
+
+func _placed_by() -> int:
+	return owner.get_meta(&"placed_by", 0) if owner else 0

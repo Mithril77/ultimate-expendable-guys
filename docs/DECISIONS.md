@@ -46,10 +46,10 @@
 - Players collect cosmetics. They start with bald, shaved (the default: stubble where the hair would grow), the buzz cut, no beard, the Thrall undergarments (cloth wraps, the default; painted on the body, so skintight), and the first four hair and eye colours, and have to unlock the rest from loot chests, one colour at a time. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, and only the Rare Loot Chest gives rare (blue) ones
 - Narrow floors, in wood and stone, are 2 by 4 m, and the ice floor is 2 by 2 m. They can also lie halfway up a wall. Ice is slippery
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
-- Barbed wire is a roll 1 m across and 2 m long that does a lot of damage to anyone walking through it
+- Barbed wire is a roll 1 m across and 2 m long that makes anyone who touches it bleed. It does no damage of its own, and the bleeding starts over for as long as they are in it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
 - A fire trap is a flat iron plate, 2 m square, that goes on floors, walls and ceilings. When a living player or pig comes within 2 m straight out from it, jets of fire shoot out 2 m from all of it and burn everyone in them once. Then it takes a moment to recharge. Pigs killed by fire or by a bomb are charred too
-- Players and pigs can have statuses, buffs or debuffs that last a while. Whoever has one sees its icon and name over their health, and everyone sees it on them. Getting one again starts its time over instead of adding up. Burning is the first: the fire trap and pyro turret set whoever they hit on fire, which keeps hurting them, and whoever placed the trap gets the kill. Dying or finishing ends them all
+- Players and pigs can have statuses, buffs or debuffs that last a while. Whoever has one sees its icon and name over their health, and everyone sees it on them. Getting one again starts its time over instead of adding up. Burning: the fire trap and pyro turret set whoever they hit on fire, which keeps hurting them, and whoever placed the trap gets the kill. Dying or finishing ends them all
 - A spike trap is a flat plate with holes, 2 m square, that goes in the same places and is set off the same way as the fire trap, but its spikes shoot out 1 m and kill everyone in front of them at once. For the second they are out, walking into them kills too
 - A bear trap is 1 m square. It snaps shut on the first living player or pig to step or fall in it, knocked out or not, hurts them, and holds them there for 5 s. They can still look around and fight. Being knocked out doesn't free them, and nobody can pick up a player it holds, but breaking the trap lets go. It stays shut until the next round
 - A Claymore is a mine, 1 m square, that faces one way. The first living player or pig to come close in front of it sets it off, and a single blast tears through everyone and everything ahead of it, but not behind it or through walls. It is spent until the next round
@@ -108,9 +108,10 @@
 | Magic Cannon | Holds things for 1 s and shoots them at 35 m/s, or 20 for players and pigs, which knocks them out for the usual 2.5 s. Leaves them alone for 0.5 s after. 3000 health |
 | Claymore | Sees 2.5 m ahead, 1.4 m wide. The blast is a 70 degree fan, 6 m long: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
+| Bleeding | 5 damage a second for 8 s after leaving the wire, so 40 in all |
 | Burning | 10 damage a second for 3 s, on top of the 50 from the fire trap or pyro turret |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
-| Barbed wire, ice and bounces | Wire: 40 damage every half second. Ice: 8% of normal grip. Bouncy pad: 6 m up |
+| Barbed wire, ice and bounces | Wire: only bleeding. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 1 point for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
 | Autocrossbow | One arrow a second, 25 m/s, from 0.8 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces. Kills count for whoever placed it. Only goes on flat surfaces |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
