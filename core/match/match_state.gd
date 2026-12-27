@@ -42,7 +42,7 @@ var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
 ## Used crossbows also have {fired}: how many shots are gone.
-## Lit bombs also have {fuse, by}, as in players.
+## Lit bombs also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
 ## Pigs also have {pig}, as in players.
 ## Hats, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
@@ -402,6 +402,17 @@ func burn_fuses(delta: float) -> Array[Dictionary]:
 	return blasts
 
 
+## Sets off a thrown bomb that hit something at `at`. Returns {by, at} with the bomb gone from the game,
+## or nothing if it can't go off.
+func detonate(uid: int, at: Vector3) -> Dictionary:
+	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
+	if phase != Phase.FIGHT or index < 0 or not items[index].has("thrown"):
+		return {}
+	var by: int = items[index].by
+	items.remove_at(index)
+	return {by = by, at = at}
+
+
 ## Hurts a pig, held or not. Returns false if it can't be, or is dead already. `death` is how it dies if this kills it.
 func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.NORMAL) -> bool:
 	if phase != Phase.FIGHT or pig.health <= 0:
@@ -433,6 +444,8 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	if not player.pig.is_empty():
 		player.pig.out = rules.knockout_seconds
 	_let_go(player, player.active, at, yaw, push)
+	if items[-1].has("fuse"):
+		items[-1].thrown = true
 	return true
 
 

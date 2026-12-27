@@ -590,6 +590,23 @@ func test_bombs_burn_from_the_first_pick_up() -> void:
 	check(not state.items[0].has("fuse"), "a fresh fuse")
 
 
+func test_only_thrown_bombs_go_off_on_contact() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"bomb"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a bomb")
+	map.free()
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.drop_all(1, Vector3.ZERO)
+	check(state.detonate(state.items[0].uid, Vector3.ZERO).is_empty(), "dropped, not thrown")
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	check(state.throw_item(2, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal(state.detonate(state.items[0].uid, Vector3.ONE), {by = 2, at = Vector3.ONE})
+	check(state.items.is_empty(), "gone off")
+
+
 func test_pigs_are_carried_thrown_and_scored() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

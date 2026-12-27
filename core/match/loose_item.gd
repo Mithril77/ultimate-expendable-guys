@@ -4,6 +4,7 @@ extends RigidBody3D
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
+signal bumped ## Server only: it touched something, however gently.
 
 const GLIDE_RATE := 20.0
 const HEARD_SPEED := 1.5
@@ -49,6 +50,7 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 		loose.contact_monitor = true
 		loose.max_contacts_reported = 1
 		loose.body_entered.connect(func(_body: Node) -> void:
+			loose.bumped.emit()
 			if loose.linear_velocity.length() > HEARD_SPEED:
 				loose.landed.emit())
 		loose.linear_velocity = item.push
