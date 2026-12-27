@@ -200,16 +200,24 @@ func _wave(much: float) -> void:
 	_skeleton.set_bone_pose_position(hips, _skeleton.get_bone_pose_position(hips) + Vector3.UP * up * BOUNCE)
 	for side: String in ["_l", "_r"]:
 		var out := 1.0 if side == "_r" else -1.0
-		_lean_to("upper_arm" + side, Vector3(out * (0.5 + 0.08 * sway), 1, 0), much)
-		_lean_to("forearm" + side, Vector3(out * (0.05 + 0.45 * sway), 1, 0), much)
-		_lean_to("hand" + side, Vector3(out * (0.05 + 0.8 * sway), 1, 0), much)
+		_lean_to("upper_arm" + side, Vector3(out * (0.5 + 0.08 * sway), 1, 0), much, Vector3.FORWARD) # As people do: the elbow's crease stays in front,
+		_lean_to("forearm" + side, Vector3(out * (0.05 + 0.45 * sway), 1, 0), much, Vector3(-out, 0, -1)) # and the thumb turns in,
+		_lean_to("hand" + side, Vector3(out * (0.05 + 0.8 * sway), 1, 0), much, Vector3(-out, 0, 0)) # so the palm faces forward.
+		_lean_to("fingers" + side, Vector3(out * (0.05 + 0.8 * sway), 1, -0.1), much) # Open hands.
 		_lean_to("foot" + side, Vector3.DOWN, up * 0.38) # The toes stay on the ground.
 
 
-## Turns a bone part of the way towards `along`.
-func _lean_to(bone_name: String, along: Vector3, much: float) -> void:
-	var now := _skeleton.get_bone_global_pose(_skeleton.find_bone(bone_name)).basis.y.normalized()
+## Turns a bone part of the way towards `along`. What is at its front in the rest pose, like the thumb, turns to `front`.
+func _lean_to(bone_name: String, along: Vector3, much: float, front := Vector3.ZERO) -> void:
+	var bone := _skeleton.find_bone(bone_name)
+	var now := _skeleton.get_bone_global_pose(bone).basis.y.normalized()
 	_point(bone_name, now.slerp(along.normalized(), much), Basis.IDENTITY)
+	if front == Vector3.ZERO:
+		return
+	var pose := _skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+	var ahead := pose * (_skeleton.get_bone_global_rest(bone).basis.orthonormalized().inverse() * Vector3.FORWARD)
+	var twist := ahead.slide(pose.y).signed_angle_to(front.slide(pose.y), pose.y)
+	_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone) * Quaternion(Vector3.UP, twist * much))
 
 
 func _point(bone_name: String, along: Vector3, frame: Basis) -> void:
