@@ -1426,7 +1426,7 @@ def loose_shirt(neck, sleeves, hang, folds, laced=False):
                 q = [body.verts[v] for v in f]
                 normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
                 around += normal if normal.dot(sum(q, Vector()) / len(q) - inside(at)) > 0 else -normal
-        at = at + around.normalized() * {"arm1r": .007, "arm1s": .004, "clav2": .022, "arm1p": .022 if laced else .030, "arm0q": .018, "pec2": .015 if laced else .030}.get(name, .015)
+        at = at + around.normalized() * ({"arm1r": .007, "arm1s": .004, "clav2": .022, "arm1p": .022, "arm0q": .018} if laced else {"arm1r": .007, "arm1s": .006, "clav2": .016, "arm1p": .024, "arm0q": .013, "pec0": .013, "pec2": .024}).get(name, .015 if laced else .010)
         add(name, (0 if body.verts[i].x == 0 else at.x, at.y, at.z), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[i])  # Or a raised arm makes a flap.
     for line in """
 neck0 neck1 arm1p pec1
@@ -1466,7 +1466,10 @@ blade0 blade2 blade3 blade1
     for name, *spec in sleeves:
         ring(name, *spec)
     if not laced:
-        points["arm2p"] += Vector((-.004, .016, 0))  # Or his chest shows through at the armpit.
+        points["arm2p"] += Vector((-.004, .016, -.012))  # Or his skin shows through at the armpit.
+        points["arm2v"] += Vector((0, 0, -.030))
+        points["arm3v"] += Vector((-.010, 0, -.010))
+        points["arm3p"] += Vector((-.008, .004, -.004))
     rows = [name for name, *_ in sleeves]
     for high, low in zip(rows, rows[1:]):
         for a, b in zip("pqrstv", "qrstvp"):
@@ -1601,7 +1604,7 @@ def linen_shirt():
 
 
 def print_tee(p, n, neck, hem, trunk, shoulder, cuff, top):
-    """Paints a boxy T-shirt with the print of a band, BAND. For both bodies.
+    """Paints a T-shirt with the print of a band, BAND. For both bodies.
 
     neck: spots along the collar. hem: how high it ends. trunk: how far out the sleeves start. shoulder and cuff: the middles of the ends of a sleeve.
     top: the first row of the print.
@@ -1643,21 +1646,21 @@ def print_tee(p, n, neck, hem, trunk, shoulder, cuff, top):
 
 
 def band_tee():
-    """A boxy T-shirt with wide sleeves to the elbow and the print of a band from the lobby's posters."""
+    """A T-shirt that follows him loosely, with the print of a band from the lobby's posters."""
     chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
     neck = [((0, .10, 1.446), chest), ((.044, .09, 1.452), chest), ((.074, .04, 1.484), collar), ((.092, -.008, 1.508), collar),
             ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
-    sleeves = [("arm2", "arm2", .024), ("arm3", "arm3", .036), ("cuff", "arm3", .041, None, "arm4", .50), ("inner", "arm3", .035, None, "arm4", .46), ("lining", "arm3", .022), ("end", "arm2", .010)]
+    sleeves = [("arm2", "arm2", .017), ("arm3", "arm3", .021), ("cuff", "arm3", .025, None, "arm4", .36), ("inner", "arm3", .020, None, "arm4", .32), ("lining", "arm3", .012), ("end", "arm2", .006)]
     share = lambda leg: {"hips": 1 - leg, "thigh": leg}
-    hang = [("ribs", 1.215, .208, .172, -.142, [{"chest": .6, "spine": .4}] * 7),
-            ("belly", 1.095, .210, .174, -.150, [{"spine": .9, "hips": .1}] * 7),
-            ("belt", .985, .213, .178, -.162, [{"hips": .72, "spine": .28}] * 7),
-            ("hem", .895, .220, .184, -.174, [share(x) for x in (0, .15, .2, .15, .08, .05, 0)])]
+    hang = [("ribs", 1.215, .197, .165, -.129, [{"chest": .6, "spine": .4}] * 7),
+            ("belly", 1.095, .181, .158, -.116, [{"spine": .9, "hips": .1}] * 7),
+            ("belt", .985, .187, .162, -.140, [{"hips": .72, "spine": .28}] * 7),
+            ("hem", .905, .204, .172, -.162, [share(x) for x in (0, .15, .2, .15, .08, .05, 0)])]
     points, polygons, string, weights = loose_shirt(neck, sleeves, hang, {"hem": (0, .004, -.004, .004, -.003, .004, 0)})
     middle = lambda name: sum((points[name + k] for k in "pqrstv"), Vector()) / 6
     spots = [points[f"neck{i}"] for i in range(6)]
     shoulder = sum((points["arm1" + k] for k in "pqrst"), Vector()) / 5
-    paint = lambda p, n, soft, _: print_tee(p, n, spots, .895, .205, shoulder, middle("cuff"), 176)
+    paint = lambda p, n, soft, _: print_tee(p, n, spots, .905, .200, shoulder, middle("cuff"), 176)
     return list(points.values()), polygons, paint, string, [weights[n] for n in points]
 
 

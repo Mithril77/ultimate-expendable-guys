@@ -1373,7 +1373,7 @@ blade2 blade3 low7 low6
 
 
 def band_tee():
-    """A boxy T-shirt that ends right at the waistline, with wide sleeves and the print of a band from the lobby's posters.
+    """A T-shirt that narrows to end right at the waistline, with sleeves that stick out and the print of a band from the lobby's posters.
     Like the baby tee, it follows her shoulders and hangs straight from the bust, with her skin under it."""
     THICK = .003
     parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3")
@@ -1390,12 +1390,13 @@ def band_tee():
 
         for i in range(7):  # The collar, a little below the neck.
             move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], .40)
-        # The sleeves stand off her arms, further towards the elbow.
-        for row, by, t in (("arm1", .006, 0), ("arm2", .013, 0), ("arm3", .026, .34)):
+        # The sleeves are stiff and stick out to the sides, away from her thin arms.
+        for row, by, t in (("arm1", .007, 0), ("arm2", .020, 0), ("arm3", .036, .12)):
             here = {k: body.verts[body.points[row + k]].lerp(body.verts[body.points[row[:3] + str(int(row[3]) + 1) + k]], t) for k in "pqrstv" if row + k in points}
             middle = sum(here.values(), Vector()) / len(here)
             for k, at in here.items():
-                points[row + k] = at + (at - middle).normalized() * by
+                way = (at - middle).normalized()
+                points[row + k] = at + way * by * (1 if way.x > -.3 else .35) + Vector((by * .35, 0, by * .15 if way.x > .3 else 0))
         # Below the shoulders it doesn't follow every curve, or it would look painted on. Smooth panels, from the front round to the back:
         # tight straight across the bust, and hanging from it.
         for name in list(points):
@@ -1403,10 +1404,10 @@ def band_tee():
                 del points[name], weights[name]
         rows = {"high": (1.352, {"chest": 1}, ((0, .046), (.036, .054), (.074, .050))),
                 "top": (1.316, {"chest": 1}, ((0, .084), (.036, .092), (.072, .095), (.108, .086))),
-                "bust": (1.262, {"chest": 1}, ((0, .1290), (.036, .1312), (.082, .1320), (.1310, .0960))),
-                "low": (1.215, {"chest": .85, "spine": .15}, ((0, .1300), (.040, .1325), (.086, .1332), (.136, .092), (.146, -.012), (.132, -.090), (.078, -.122), (0, -.114))),
-                "mid": (1.095, {"chest": .1, "spine": .8, "hips": .1}, ((0, .1290), (.042, .1315), (.090, .1322), (.144, .088), (.155, -.010), (.140, -.088), (.082, -.120), (0, -.110))),
-                "hem": (.966, {"hips": .75, "spine": .25}, ((0, .1310), (.044, .1335), (.094, .1340), (.151, .088), (.165, -.008), (.150, -.086), (.090, -.132), (0, -.118)))}
+                "bust": (1.262, {"chest": 1}, ((0, .1250), (.036, .1272), (.080, .1282), (.1280, .0935))),
+                "low": (1.215, {"chest": .85, "spine": .15}, ((0, .1245), (.037, .1270), (.090, .1270), (.125, .086), (.129, -.010), (.119, -.076), (.074, -.110), (0, -.100))),
+                "mid": (1.095, {"chest": .1, "spine": .8, "hips": .1}, ((0, .1160), (.044, .1180), (.099, .1150), (.121, .070), (.122, -.008), (.108, -.064), (.066, -.088), (0, -.080))),
+                "hem": (.966, {"hips": .75, "spine": .25}, ((0, .1225), (.050, .1245), (.110, .1215), (.144, .082), (.158, -.007), (.146, -.080), (.087, -.127), (0, -.112)))}
         for row, (z, weight, spots) in rows.items():
             for i, (x, y) in enumerate(spots):
                 points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
