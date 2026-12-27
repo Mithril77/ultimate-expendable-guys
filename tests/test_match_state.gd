@@ -892,3 +892,16 @@ func test_outfits_change_only_in_the_lobby() -> void:
 	check(state.dress(1, other) and state.players[1].hat == &"pot", "changed at the wardrobe")
 	state = _to_fight(2)
 	check(not state.dress(1, other), "too late")
+
+
+func test_turrets_turn_by_45_degrees_and_stay_in_their_cell() -> void:
+	for id: StringName in [&"autocrossbow", &"pyro_turret"]:
+		var def: PropDef = Registry.props[id]
+		var ways := {}
+		for rot in def.turns():
+			ways[posmod(roundi(rad_to_deg(def.transform_at(Vector3i.ZERO, rot).basis.get_euler().y)), 360)] = true
+			for point in def.samples_at(Vector3i.ZERO, rot):
+				check(AABB(Vector3.ZERO, Vector3.ONE * Grid.CELL).grow(0.01).has_point(point), "%s pokes out at %s" % [id, rot])
+		check_equal(ways.size(), 8)
+		for way: int in ways:
+			check_equal(way % 45, 0)

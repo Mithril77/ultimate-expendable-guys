@@ -40,6 +40,9 @@ const WEAK_SPOT := &"weak_spot"
 ## plus 12 for another 45 degrees. What tilts are the nodes in the group "barrel" of its scene, which is built at 45 degrees up,
 ## round `tilt_pivot`. It has to fit its cells either way.
 @export var aims := false
+## Can be turned in steps of 45 degrees too, but not tilted. Its `rot` is the quarter turns, plus 4 for another 45 degrees. It has to
+## fit its cells either way.
+@export var half_turns := false
 @export var tilt_pivot := Vector3.ZERO
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
@@ -74,7 +77,12 @@ func is_the_point() -> bool:
 
 ## How many different `rot` this has.
 func turns() -> int:
-	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if aims else 4
+	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if aims else 8 if half_turns else 4
+
+
+## Whether it turns by 45 degrees instead of 90. The second half of its `rot` are the ones in between.
+func turns_halfway() -> bool:
+	return aims or half_turns
 
 
 ## Tilts the barrel of its scene, or of a preview of that, to go with `rot`.
@@ -151,7 +159,7 @@ func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 		return Grid.side_transform(cell, rot, Grid.SMALL if is_small else Grid.CELL)
 	if is_small:
 		return Transform3D(Grid.rotation_basis(rot), (Vector3(cell) + Vector3(0.5, 0, 0.5)) * Grid.SMALL)
-	var half := PI / 4.0 if aims and posmod(rot, turns()) >= TILTS.size() * 4 else 0.0
+	var half := PI / 4.0 if turns_halfway() and posmod(rot, turns()) >= turns() / 2 else 0.0
 	return Grid.prop_transform(cell, rot, snaps_to_tile()) * Transform3D(Basis(Vector3.UP, half))
 
 

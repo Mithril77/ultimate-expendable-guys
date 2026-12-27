@@ -1116,8 +1116,31 @@ def pig_cannon_barrel():
     return parts, False, PROPS / "pig_cannon"
 
 
+def octagon(high):
+    """The base of props that turn by 45 degrees: spaced planks in a frame, `high` at its top. Looks the same after every such turn."""
+    parts = []
+    far = .90  # From the middle to each side.
+    half = far * np.tan(np.pi / 8)
+    wide = lambda z: far - max(abs(z) - half, 0)
+    planks, nails, cuts = [], [], (-far, -.64, -half, -.125, .125, half, .64, far)
+    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        a, b = a + .025 * (i > 0), b - .025 * (i < 6)  # Gaps between them.
+        top = high - .025 + .008 * (i % 2)
+        planks.append(Board([(-wide(a), a), (wide(a), a), (wide(b), b), (-wide(b), b)], high - .15, top, (-.05, .07, -.1, .03, .1, -.04, .06)[i]))
+        z = (a + b) / 2
+        nails += [(np.array([x * (wide(z) - .08), z, top]), np.array([0, 0, 1])) for x in (-1, 1)]
+    parts.append((planks, nails, LAID, HERE))
+    for k in range(8):  # The beams round it.
+        way = np.pi * k / 4
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        inner, outer = (far - .03) * np.tan(np.pi / 8), (far + .07) * np.tan(np.pi / 8)
+        beam = Board([(-outer, 0), (outer, 0), (outer, high), (-outer, high)], far - .03, far + .07, (-.1, .02)[k % 2])
+        parts.append(([beam], [(np.array([x, high / 2, far + .07]), np.array([0, 0, 1])) for x in (-.24, .24)], turn, HERE))
+    return parts
+
+
 def pig_cannon():
-    """The Pig Cannon's wooden carriage: a frame of boards on either side, on an octagon of spaced planks, which looks the same after every 45 degrees."""
+    """The Pig Cannon's wooden carriage: a frame of boards on either side, on an octagon."""
     parts = []
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for s in (-1, 1):
@@ -1131,24 +1154,7 @@ def pig_cannon():
         board([(-.60, .36), (.60, .36), (.57, .50), (-.57, .50)], .51, .58, .07, [(-.47, .43), (.47, .43)])
         board([(-.42, .62), (.42, .62), (.39, .74), (-.39, .74)], .51, .58, -.08, [(-.30, .68), (.30, .68)])
         board([(-.27, .85), (.27, .85), (.23, 1.08), (-.23, 1.08)], .42, .59, .03, [(-.17, .96), (.17, .96)])
-    far = .90  # From the middle to each side.
-    half = far * np.tan(np.pi / 8)
-    wide = lambda z: far - max(abs(z) - half, 0)
-    planks, nails, cuts = [], [], (-far, -.64, -half, -.125, .125, half, .64, far)
-    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
-        a, b = a + .025 * (i > 0), b - .025 * (i < 6)  # Gaps between them.
-        top = .245 + .008 * (i % 2)
-        planks.append(Board([(-wide(a), a), (wide(a), a), (wide(b), b), (-wide(b), b)], .12, top, (-.05, .07, -.1, .03, .1, -.04, .06)[i]))
-        z = (a + b) / 2
-        nails += [(np.array([x * (wide(z) - .08), z, top]), np.array([0, 0, 1])) for x in (-1, 1)]
-    parts.append((planks, nails, LAID, HERE))
-    for k in range(8):  # The beams round it.
-        way = np.pi * k / 4
-        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
-        inner, outer = (far - .03) * np.tan(np.pi / 8), (far + .07) * np.tan(np.pi / 8)
-        beam = Board([(-outer, 0), (outer, 0), (outer, .27), (-outer, .27)], far - .03, far + .07, (-.1, .02)[k % 2])
-        parts.append(([beam], [(np.array([x, .135, far + .07]), np.array([0, 0, 1])) for x in (-.24, .24)], turn, HERE))
-    return parts, False
+    return parts + octagon(.27), False
 
 
 def rune_glow(name, folder):
@@ -1533,15 +1539,10 @@ def pyro_turret():
             parts.append(limb(base + along * d0 + out * r0, base + along * d1 + out * r1, (r0 * wide, r1 * wide), thick, tone, stone, out, **more))
 
     for s in (-1, 1):
-        parts.append(limb((s * .56, .07, .92), (s * .56, .07, -.72), .11, .07, -.08, None, up))
         for z, top in ((-.52, -.3), (.1, -.14)):
             parts.append(limb((s * .56, .12, z), (s * .07, .98, top), .06, .05, .02, None, (0, 0, 1)))
-    for z in (.8, .25, -.52):
-        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
-    for x, tone in ((-.24, .05), (0, -.07), (.24, .02)):
-        parts.append(limb((x, .24, .92), (x, .24, .13), .115, .025, tone, None, up))
     # The tank: a foot ring, rounded ends, a red band, and a collar round the valve.
-    ring(tank, .22, .26, .22, .36, .015, -.1, "enamel", stamp="foot")
+    ring(tank, .22, .24, .22, .36, .015, -.1, "enamel", stamp="foot")
     for n, (r0, d0, r1, d1) in enumerate(((.21, .32, .3, .42), (.3, .42, .3, 1.12), (.3, 1.12, .23, 1.25), (.23, 1.25, .05, 1.32))):
         ring(tank, r0, d0, r1, d1, .015, (-.12, 0, .08, .14)[n], "enamel", stamp="tank%d" % n)
     ring(tank, .306, .7, .306, .84, .015, .05, "red", stamp="band")
@@ -1562,7 +1563,7 @@ def pyro_turret():
         for k in range(6):
             z = -.1 - .11 * k - .055 * (n % 2)
             parts.append(limb(out * .129 + [0, high, z + .028], out * .129 + [0, high, z - .028], .027, .002, 0, "black", out, keep=(0,), stamp="hole"))
-    return parts, False
+    return parts + octagon(.27), False
 
 
 def arrow_parts(tip=HERE):
@@ -1728,7 +1729,6 @@ def autocrossbow():
     up, ahead = (0, 1, 0), (0, 0, -1)
     parts = []
     for s in (-1, 1):
-        parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
         parts.append(limb((s * .56, .12, .62), (s * .16, .6, .4), .07, .06, .02, None, (0, 0, 1)))
         parts.append(limb((s * .56, .12, -.52), (s * .16, .6, -.3), .07, .06, .02, None, (0, 0, 1)))
         parts.append(limb((s * .075, .725, .88), (s * .075, .725, -.78), .035, .035, .08, None, up))  # The groove.
@@ -1737,8 +1737,6 @@ def autocrossbow():
         parts.append(limb((0, .62, -.74), (s * .5, .64, -.68), (.085, .075), .03, .05, "iron", ahead))
         parts.append(limb((s * .49, .64, -.683), (s * .93, .66, -.42), (.075, .04), .025, .1, "iron", ahead))
         parts.append(limb((s * .9, .67, -.42), (0, .74, .2), .012, .012, .1, "rope", up))
-    for z in (.62, -.52):
-        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
     parts.append(limb((0, .605, .92), (0, .605, -.78), .14, .085, 0, None, up))  # The stock.
     # Two meshing cogs on the right, and a crank on the left.
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -1753,7 +1751,7 @@ def autocrossbow():
     parts.append(limb((-.12, .55, .42), (-.34, .55, .42), .03, .03, -.1, "iron", up))
     parts.append(limb((-.33, .52, .42), (-.33, .87, .56), .035, .02, 0, "iron", (-1, 0, 0)))
     parts.append(limb((-.33, .84, .55), (-.56, .84, .55), .035, .035, .1, None, up))
-    return parts, False
+    return parts + octagon(.2), False
 
 
 def saw():
