@@ -1079,20 +1079,24 @@ def short_barrel(pivot, stone, wide, bands, paint):
 
 
 def magic_cannon_barrel():
-    """The Magic Cannon: a black cast iron barrel with one glowing rune carved into its back. Keep it in step with the scene's
+    """The Magic Cannon: a black cast iron barrel with a ring of glowing runes carved round it. Keep it in step with the scene's
     collision and muzzle."""
     pivot, cell = np.array([0, 1, 0]), .044
-    glyph = np.array([[c == "1" for c in row] for row in DAGAZ.split()])
-    glyph = np.pad(glyph, 1)
-    edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
+    ring = [DAGAZ] + [RUNES[i] for i in (4, 0, 8, 2, 6, 5, 7)]  # Clockwise from its back, one on each side.
 
     def carved(image, at):
         x, y, z = np.moveaxis((at - pivot) @ LEAN, -1, 0)
-        i, j = np.floor(x / cell + 4.5).astype(int), np.floor((.02 - z) / cell).astype(int)
-        on = (y < -.2) & (i >= 0) & (i < 9) & (j >= 0) & (j < 9)
-        i, j = np.clip(i, 0, 8), np.clip(j, 0, 8)
-        image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
-        image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
+        facing = np.round(np.arctan2(x, -y) / (np.pi / 4)).astype(int) % 8
+        for k, rune in enumerate(ring):
+            glyph = np.pad(np.array([[c == "1" for c in row] for row in rune.split()]), 1)
+            edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
+            tall, broad = glyph.shape
+            across = x * np.cos(np.pi * k / 4) + y * np.sin(np.pi * k / 4)
+            i, j = np.floor(across / cell + broad / 2).astype(int), np.floor((.02 - z) / cell).astype(int)
+            on = (facing == k) & (np.hypot(x, y) > .3) & (i >= 0) & (i < broad) & (j >= 0) & (j < tall)
+            i, j = np.clip(i, 0, broad - 1), np.clip(j, 0, tall - 1)
+            image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
+            image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
         image[(z > .49) & (np.hypot(x, y) < .37)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
 
     return short_barrel(pivot, "cast iron", 1.0, ((-.44, .455), (.08, .435)), carved), False, PROPS / "magic_cannon"
@@ -1113,19 +1117,26 @@ def pig_cannon_barrel():
 
 
 def pig_cannon():
-    """The Pig Cannon's wooden carriage: a cheek on either side, on an octagon of planks, which looks the same after every 45 degrees."""
+    """The Pig Cannon's wooden carriage: a frame of boards on either side, on an octagon of spaced planks, which looks the same after every 45 degrees."""
     parts = []
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for s in (-1, 1):
-        low, high = sorted((s * .42, s * .56))
-        for y0, y1, z0, z1, tone in ((.26, .56, .60, .50, -.08), (.56, .84, .50, .38, .05), (.84, 1.08, .38, .24, -.02)):
-            parts.append(([Board([(-z0, y0), (z0, y0), (z1, y1 + .004), (-z1, y1 + .004)], low, high, tone)],
-                [(np.array([x, (y0 + y1) / 2, high if s > 0 else low]), np.array([0, 0, s])) for x in (-z1 * .7, z1 * .7)], side, HERE))
+        def board(outline, inner, outer, tone, nails):
+            low, high = sorted((s * inner, s * outer))
+            parts.append(([Board(outline, low, high, tone)], [(np.array([z, y, high if s > 0 else low]), np.array([0, 0, s])) for z, y in nails], side, HERE))
+
+        for way, tone in ((-1, -.05), (1, .04)):  # Two legs, leaning together.
+            foot, top = sorted((way * .64, way * .46)), sorted((way * .23, way * .06))
+            board([(foot[0], .24), (foot[1], .24), (top[1], .95), (top[0], .95)], .43, .53, tone, [])
+        board([(-.60, .36), (.60, .36), (.57, .50), (-.57, .50)], .51, .58, .07, [(-.47, .43), (.47, .43)])
+        board([(-.42, .62), (.42, .62), (.39, .74), (-.39, .74)], .51, .58, -.08, [(-.30, .68), (.30, .68)])
+        board([(-.27, .85), (.27, .85), (.23, 1.08), (-.23, 1.08)], .42, .59, .03, [(-.17, .96), (.17, .96)])
     far = .90  # From the middle to each side.
     half = far * np.tan(np.pi / 8)
     wide = lambda z: far - max(abs(z) - half, 0)
     planks, nails, cuts = [], [], (-far, -.64, -half, -.125, .125, half, .64, far)
     for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        a, b = a + .025 * (i > 0), b - .025 * (i < 6)  # Gaps between them.
         top = .245 + .008 * (i % 2)
         planks.append(Board([(-wide(a), a), (wide(a), a), (wide(b), b), (-wide(b), b)], .12, top, (-.05, .07, -.1, .03, .1, -.04, .06)[i]))
         z = (a + b) / 2
