@@ -597,9 +597,8 @@ def foot_path(t, stance, toe, swing):
         + (3 * x**2 - 2 * x**3) * b[k] + (x**3 - x**2) * span * (after[k] - a[k]) / (after[0] - a[0]) for k in (1, 2, 3))
 
 
-def step(pose, side, height, foot, *arms, legs_apart=4.0, wrist=0.0, stretch=.995):
-    """Bends a leg so its ankle reaches foot, with the hips at this height. The hips' own turn is undone.
-    stretch: how straight the leg gets when that is far."""
+def step(pose, side, height, foot, *arms, legs_apart=4.0, wrist=0.0):
+    """Bends a leg so its ankle reaches foot, with the hips at this height. The hips' own turn is undone."""
     s = 1 if side == "r" else -1
     pivot, hips = Vector(BONES["hips"][1]), pose["hips"]
     joint = hips @ (Vector((s * HIP[0], HIP[1], HIP[2])) - pivot) + Vector((0, 0, height))
@@ -607,7 +606,7 @@ def step(pose, side, height, foot, *arms, legs_apart=4.0, wrist=0.0, stretch=.99
     upper, lower = math.dist(HIP[1:], KNEE[1:]), math.dist(KNEE[1:], ANKLE[1:])
     slant = math.degrees(math.atan2(KNEE[1] - ANKLE[1], KNEE[2] - ANKLE[2]))
     y, z = y - joint.y, joint.z - z - .012  # The hips' roll would push the soles into the floor.
-    reach = min(math.hypot(y, z), stretch * (upper + lower))
+    reach = min(math.hypot(y, z), .995 * (upper + lower))
     bend = math.acos(max(-1, min(1, (reach**2 - upper**2 - lower**2) / (2 * upper * lower))))
     thigh = math.degrees(math.atan2(y, z) + math.atan2(lower * math.sin(bend), upper + lower * math.cos(bend)))
     knee = math.degrees(bend) - slant
