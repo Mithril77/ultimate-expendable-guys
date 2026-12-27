@@ -3346,7 +3346,7 @@ def scout_trousers():
         cloth.face([f"buckle{c}", f"buckle{d}", f"buckle{d}_in", f"buckle{c}_in"], BUCKLE, (0, ahead, BELT))
     TURN = 74
     out, aside = Vector((math.sin(math.radians(TURN)), math.cos(math.radians(TURN)), 0)), Vector((math.cos(math.radians(TURN)), -math.sin(math.radians(TURN)), 0))
-    base = spot(TURN, .930, .014)
+    base = spot(TURN, .965, .000)
     for r, (z, wide, deep) in enumerate(((1.022, .038, .010), (1.006, .045, .028), (.955, .050, .038), (.912, .048, .034), (.900, .038, .020))):
         for c, (x, y) in enumerate(((-1, 0), (-.82, 1), (.82, 1), (1, 0))):
             cloth.add(f"bag{r}_{c}", Vector((base.x, base.y, z)) + aside * (x * wide) + out * (y * deep), {"hips": 1})
@@ -3377,9 +3377,6 @@ def scout_trousers():
         creased |= outside & (deep == 0) & within(z, .37, 1.02) | (column == 0) & within(z, .84, 1.02)
         tone = np.where(creased, 0, tone)
         tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
-        pocket = np.maximum(np.abs(side - .088) / .040, np.abs(z - .812) / .038)
-        tone = np.where(back & within(pocket, .86, 1.04), 0, np.where(back & (np.abs(z - .838) < .004) & (pocket < .86), 1, tone))
-        tone = np.where((front | back) & within(z, .93, BELT - .018) & (np.abs(np.mod(column, 9) - 6) < 1) & (column > 3), 1, tone)  # Pleats under the belt.
         tone = np.where(within(z, BELT - .028, BELT - .015), 0, tone)
         cloth = pick(10, tone, 4)
         # Straps that hold the knee pads, and the band over the boots.
