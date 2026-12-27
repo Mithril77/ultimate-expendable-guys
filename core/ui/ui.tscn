@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
 [ext_resource type="Script" path="res://core/ui/hit_marker.gd" id="hit_marker"]
 [ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
+[ext_resource type="Script" path="res://core/ui/health_bar.gd" id="health_bar"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/health_frame.png" id="health_frame"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -109,24 +111,38 @@ offset_top = 16.0
 theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 
-[node name="Health" type="Label" parent="."]
+[node name="Health" type="TextureRect" parent="."]
+texture_filter = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -56.0
+offset_top = -58.0
+offset_right = 274.0
 offset_bottom = -16.0
-theme_override_constants/outline_size = 8
+mouse_filter = 2
+theme = ExtResource("theme")
+texture = ExtResource("health_frame")
+script = ExtResource("health_bar")
+
+[node name="Number" type="Label" parent="Health"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Statuses" type="HBoxContainer" parent="."]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -96.0
-offset_bottom = -60.0
+offset_top = -100.0
+offset_bottom = -64.0
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("status_bar")

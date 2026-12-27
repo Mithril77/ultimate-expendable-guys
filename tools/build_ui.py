@@ -10,6 +10,8 @@ rgb = lambda text: tuple(int(text[i:i + 2], 16) for i in (0, 2, 4))
 WOOD = [rgb(c) for c in ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]]
 STEEL = [rgb(c) for c in ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b"]]
 CREAM = [rgb(c) for c in ["2a241b", "473d2d", "665842", "857459", "a28f70", "bba888", "cfbea0", "dfd1b7"]]
+GREEN = [rgb(c) for c in ["12280f", "1f4518", "2f6a22", "43902d", "5cb23c", "86d158", "c9f29a"]]
+RED = [rgb(c) for c in ["2e0c0c", "541413", "821d1a", "b02a22", "d1402f", "ea6a4c", "ffb592"]]
 
 
 def write(name, image):
@@ -136,6 +138,30 @@ def scroll():
     write("scroll_rod", np.where(wood[..., 3:] > 0, wood, paper))
 
 
+def health_bar():
+    """The frame, 86 x 14, and what fills the 80 x 8 inside it: ten notches of 8 pixels, green or, when low, red."""
+    tones = np.full((14, 86), 4)
+    tones[1, 1:-1], tones[12, 1:-1] = 6, 2
+    tones[:, 0] = tones[:, -1] = tones[0] = tones[-1] = 0
+    tones[2:12, 2:-2] = 0
+    tones[3:11, 3:-3] = 1
+    for x in range(10, 83, 8):  # Empty notches still show.
+        tones[3:11, x] = 0
+    tones[[0, 0, -1, -1], [0, -1, 0, -1]] = -1
+    steel = []
+    for left in (0, 81):  # A steel cap on each end.
+        for y in range(1, 13):
+            for x in range(1, 4):
+                if x + left < 85 and (y < 3 or y > 10 or (x < 3 if left == 0 else x > 1)):
+                    steel.append((x + left, y, STEEL[5 if y == 1 else 1 if y == 12 else 3 if y > 6 else 4]))
+    save("health_frame", tones, WOOD, steel)
+    fill = np.repeat([4, 5, 3, 3, 3, 2, 2, 1], 80).reshape(8, 80)
+    fill[:, 7::8] = np.maximum(fill[:, 7::8] - 2, 0)
+    fill[1, 1::8] = 6  # A glint on each notch.
+    save("health_fill", fill, GREEN)
+    save("health_fill_low", fill, RED)
+
+
 def score_block(name, color, symbol):
     """Points on the scoreboard, as if inked and coloured in by hand. Side by side: a block for
     its two ends, a middle that repeats to make it wider, and the symbol."""
@@ -163,6 +189,7 @@ field()
 panel()
 logo(["Ultimate", "Expendable", "Guys"])
 scroll()
+health_bar()
 score_block("finish", rgb("6fa552"), [".##...", ".####.", ".####.", ".##...", ".#....", ".#...."])
 score_block("first", rgb("e3ad35"), ["..##..", ".###..", "..##..", "..##..", "..##..", ".####."])
 score_block("post_mortem", rgb("9a86b8"), [".####.", "######", "#.##.#", "######", ".####.", ".#..#."])

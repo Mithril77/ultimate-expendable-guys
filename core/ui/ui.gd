@@ -20,7 +20,7 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 @onready var _top: Label = $Top
 @onready var _code: Label = $Code
 @onready var _scores: Label = $Scores
-@onready var _health: Label = $Health
+@onready var _health: TextureRect = $Health
 @onready var _slots: Container = $Slots
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
@@ -282,7 +282,7 @@ func _process(_delta: float) -> void:
 			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
 		else:
 			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
-	_health.text = "Health %d" % me.health
+	_health.follow(me.health, state.rules.max_health)
 	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
