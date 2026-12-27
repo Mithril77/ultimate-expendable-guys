@@ -24,9 +24,9 @@ var round_number := 0
 var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
-## slots: the two items they carry, &"" for none. active: the slot in hand. An empty hand is "unarmed".
+## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
@@ -41,6 +41,7 @@ var offers: Array = []
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
+## Used crossbows also have {fired}: how many shots are gone.
 ## Lit bombs also have {fuse, by}, as in players.
 ## Pigs also have {pig}, as in players.
 ## Hats, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
@@ -66,7 +67,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
 		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
-		slots = [&"", &""], active = 0, outfit = outfit, hat = outfit.hat,
+		slots = [&"", &""], fired = [0, 0], active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
 	}
 
@@ -100,6 +101,10 @@ func winner() -> int:
 
 func has_winner() -> bool:
 	return players.values().any(func(p: Dictionary) -> bool: return p.score >= rules.win_score)
+
+
+func is_last_round() -> bool:
+	return rules.rounds > 0 and round_number >= rules.rounds
 
 
 func can_start() -> bool:
@@ -149,7 +154,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 				return true
 		Phase.SCORE:
 			if time_left <= 0.0:
-				if round_number >= rules.rounds or has_winner():
+				if is_last_round() or has_winner():
 					_set_phase(Phase.MATCH_OVER, 0.0)
 				else:
 					_begin_pick(prop_defs)
@@ -412,12 +417,16 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	return true
 
 
-## Uses up the only shot of what a player has in hand. Returns true if it had one.
+## Uses up a shot of what a player has in hand. Returns true if it had one.
 func shoot(player_id: int) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or held.spent == &"":
 		return false
-	players[player_id].slots[players[player_id].active] = held.spent
+	var player: Dictionary = players[player_id]
+	player.fired[player.active] += 1
+	if player.fired[player.active] >= held.shots:
+		player.fired[player.active] = 0
+		player.slots[player.active] = held.spent
 	return true
 
 
@@ -472,8 +481,11 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var chest_from: int = items[index].get("from", 0)
 	var fuse: float = items[index].get("fuse", Registry.items[id].fuse_seconds)
 	var pig: Dictionary = items[index].get("pig", {})
+	var fired: int = items[index].get("fired", 0)
 	items.remove_at(index)
-	player.slots[_make_room(player_id, id, spot, yaw)] = id
+	var slot := _make_room(player_id, id, spot, yaw)
+	player.slots[slot] = id
+	player.fired[slot] = fired
 	if chest_from != 0:
 		player.chest_from = chest_from
 	player.pig = pig if not pig.is_empty() else player.pig
@@ -529,10 +541,14 @@ func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
 ## Match puts bodies down itself, once it sees that they are no longer in hand.
 func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vector3.ZERO) -> void:
 	var id: StringName = player.slots[slot]
+	var fired: int = player.fired[slot]
 	player.slots[slot] = &""
+	player.fired[slot] = 0
 	if id == BODY:
 		return
 	_add_item(id, at, yaw)
+	if fired > 0:
+		items[-1].fired = fired
 	if Registry.items[id].is_thrown():
 		_loosen(items[-1], push)
 	if Registry.items[id].is_loot:
@@ -622,6 +638,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.finished = false
 		player.kills = 0
 		player.slots = [&"", &""]
+		player.fired = [0, 0]
 		player.active = 0
 		player.looted = &""
 		player.bomb = {}
