@@ -1158,6 +1158,13 @@ func lobby_spot(player: Player) -> StringName:
 	return nearest
 
 
+## Whether the local player can do anything with one of those now.
+func has_use_for(spot: StringName) -> bool:
+	if spot == &"Laptop":
+		return multiplayer.is_server()
+	return spot != &"ReadyButton" or state.called and not local_player_data().get("ready", false)
+
+
 ## The nearest item a player could pick up, or an empty dictionary.
 func item_in_reach(player: Player) -> Dictionary:
 	var nearest := {}

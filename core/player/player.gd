@@ -362,6 +362,11 @@ func bones() -> Dictionary[int, Transform3D]:
 	return limp.bone_transforms() if limp else visual.bones()
 
 
+## What lies there in place of a limp player, or null.
+func limp_model() -> Ragdoll:
+	return _ragdoll if _ragdoll else _limp
+
+
 ## Whether their body shows on this machine.
 func is_seen() -> bool:
 	return visual.visible or _ragdoll != null or _limp != null

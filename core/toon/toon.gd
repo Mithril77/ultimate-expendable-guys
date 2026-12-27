@@ -6,8 +6,12 @@ const INK := preload("res://core/toon/ink.gdshader")
 const EDGE := 0.05 ## How soft the line between light and shade is. Toon light takes it from the roughness.
 const SUN := 0.85 ## Toon light is as bright at a slant as head on, so the sun is dimmed to match.
 
+var ink := ShaderMaterial.new()
+
 
 func _enter_tree() -> void:
+	ink.shader = INK
+	ink.render_priority = Material.RENDER_PRIORITY_MIN
 	if DisplayServer.get_name() != "headless":
 		get_tree().node_added.connect(_on_node_added)
 
@@ -45,9 +49,7 @@ func _ink(world: WorldEnvironment) -> void:
 	sheet.name = "Ink"
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
-	quad.material = ShaderMaterial.new()
-	quad.material.shader = INK
-	quad.material.render_priority = Material.RENDER_PRIORITY_MIN
+	quad.material = ink
 	sheet.mesh = quad
 	sheet.extra_cull_margin = 16000.0
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

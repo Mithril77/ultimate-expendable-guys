@@ -164,12 +164,7 @@ func _close_screens() -> void:
 func _lobby_spot() -> StringName:
 	var player := game.get_player(multiplayer.get_unique_id())
 	var spot := game.lobby_spot(player) if player else &""
-	var useful := true
-	if spot == &"Laptop":
-		useful = multiplayer.is_server()
-	elif spot == &"ReadyButton":
-		useful = game.state.called and not game.local_player_data().ready
-	return spot if useful else &""
+	return spot if game.has_use_for(spot) else &""
 
 
 ## True while the local player steers a character or watches one, so the mouse aims.
