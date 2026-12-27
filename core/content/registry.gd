@@ -7,6 +7,7 @@ var items: Dictionary[StringName, Resource] = {}
 var maps: Dictionary[StringName, Resource] = {}
 var modes: Dictionary[StringName, Resource] = {}
 var cosmetics: Dictionary[StringName, Resource] = {}
+var statuses: Dictionary[StringName, Resource] = {}
 
 
 func _ready() -> void:
@@ -14,6 +15,7 @@ func _ready() -> void:
 	items = _scan("res://content/items/")
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
+	statuses = _scan("res://content/statuses/")
 	cosmetics = _scan("res://content/cosmetics/")
 	var hers := _scan("res://content/cosmetics_female/", "female/")
 	for id in hers:

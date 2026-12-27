@@ -113,6 +113,7 @@ func _physics_process(delta: float) -> void:
 	_tend_pigs(delta)
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
+	_run_statuses(delta)
 	_settle_items()
 	_check_carriers()
 	if _dirty:
@@ -580,6 +581,28 @@ func release_player(id: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	player.leave_inside(at, speed, state.rules.knockout_seconds if shot and player.form == Player.Form.ALIVE else 0.0)
 	if shot:
 		_thrown[-id] = [by, HEAVY_HIT, NetworkTime.tick + 1, at]
+
+
+## Gives a player or a loose pig a buff or debuff from content/statuses. `by` is the attacker or whoever placed the trap, or 0.
+func give_status(target: Node3D, id: StringName, by := 0) -> void:
+	if not multiplayer.is_server():
+		return
+	var holder: Dictionary = target.pig if target is Pig else state.players.get((target as Player).player_id, {})
+	if not holder.is_empty() and state.give_status(holder, id, by):
+		_dirty = true
+
+
+func _run_statuses(delta: float) -> void:
+	for event in state.run_statuses(delta):
+		_dirty = true
+		if event.amount == 0:
+			continue
+		if event.has("player"):
+			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death)
+			continue
+		for found in _pigs():
+			if is_same(found.pig, event.pig):
+				hurt_pig(found.pig, found.body, found.at, event.amount, false, event.death)
 
 
 ## Sets off the thrown bomb that is this item, if it still is one.

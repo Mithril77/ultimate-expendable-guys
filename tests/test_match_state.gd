@@ -646,6 +646,26 @@ func test_only_thrown_bombs_go_off_on_contact() -> void:
 	check(state.items.is_empty(), "gone off")
 
 
+func test_burning_hurts_for_a_while_and_starts_over() -> void:
+	var state := _to_fight(2)
+	var burnt := func(seconds: float) -> int:
+		var total := 0
+		for i in roundi(seconds * 10.0):
+			for event in state.run_statuses(0.1):
+				total += event.amount
+				if event.amount > 0:
+					check_equal([event.player, event.by, event.death], [1, 2, MatchState.Death.BURNED])
+		return total
+	check(state.give_status(state.players[1], &"burning", 2), "on fire")
+	check_equal(burnt.call(2.05), 20)
+	state.give_status(state.players[1], &"burning", 2)
+	check_equal(burnt.call(5.0), 30)
+	check(state.players[1].statuses.is_empty(), "burnt out")
+	state.give_status(state.players[1], &"burning", 2)
+	state.damage(1, 9999, 2)
+	check(state.players[1].statuses.is_empty() and not state.give_status(state.players[1], &"burning", 2), "not when dead")
+
+
 func test_grenades_are_lit_by_the_throw() -> void:
 	var state := _fighter_with([&"grenade", &""])
 	check(state.burn_fuses(60.0).is_empty(), "not lit in hand")
@@ -669,9 +689,9 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.hurt_pig(state.items[0].pig, 40, true), "hurt")
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	check(state.rest_pig(state.players[1].pig, 60.0), "comes round")
-	check_equal([state.players[1].slots[0], state.players[1].pig], [&"pig", {health = 60, out = 0.0}])
+	check_equal([state.players[1].slots[0], state.players[1].pig], [&"pig", {health = 60, out = 0.0, statuses = {}}])
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
-	check_equal([state.players[1].pig, state.items[0].pig], [{}, {health = 60, out = state.rules.knockout_seconds}])
+	check_equal([state.players[1].pig, state.items[0].pig], [{}, {health = 60, out = state.rules.knockout_seconds, statuses = {}}])
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
 	state.finish(2)
 	check_equal([state.players[2].slots, state.items.size()], [[&"", &""], 0])

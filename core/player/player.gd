@@ -145,6 +145,7 @@ var _body_track: Dictionary[int, Array] = {} ## Tick -> where it was and how fas
 var _body_spot := Vector3.ZERO ## The last place it was with room to get up.
 var _ragdoll: Ragdoll
 var _limp: Ragdoll ## While knocked out.
+var _looks := StatusLooks.new()
 
 @onready var input: PlayerInput = $Input
 @onready var visual: CharacterModel = $Visual
@@ -182,6 +183,7 @@ func _ready() -> void:
 	camera_rig.setup(self)
 	visual.setup(self)
 	add_child(PlayerSounds.new())
+	add_child(_looks)
 
 
 func is_local() -> bool:
@@ -243,6 +245,7 @@ func apply_data(data: Dictionary) -> void:
 			var fell := global_position.y < _match.map.kill_height + 1.0
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
+	_looks.follow(data.statuses)
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
@@ -939,6 +942,8 @@ func _after_tick_loop() -> void:
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
 	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not hidden and not (is_local() and camera_rig.is_inside_head())
+	_looks.visible = not hidden
+	_looks.position.y = 0.4 if out else 0.9 if stance == Stance.STAND else 0.65
 	for body: Ragdoll in [_limp, _ragdoll]:
 		if body:
 			body.visible = not hidden

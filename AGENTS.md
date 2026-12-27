@@ -55,6 +55,7 @@ Finished changes gather on the branch `next`, where the owner tries them. `main`
 | Item | `content/items/<id>/def.tres` and scene, with the grip at the origin, pointing up +Y. To hand it out, set `item` on a prop. A hat sets `is_hat` and shares its id with a cosmetic | No |
 | Map | `content/maps/<id>/def.tres` and scene | No |
 | Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
+| Status (buff or debuff) | `content/statuses/<id>/def.tres`, with an icon and an effect scene, then `Match.give_status()` | No |
 | Cosmetic | `content/cosmetics/<id>/def.tres` and scene, built in place on the body in its rest pose (`tools/build_cosmetics.py`) | No |
 | Sound | A function in `tools/build_sounds.py`, which makes them all in code, then `Sfx.play(&"<name>", where)` | No |
 | Balance numbers | `content/modes/<id>/rules.tres` | Yes, so keep the PR tiny |

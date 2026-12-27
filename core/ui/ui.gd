@@ -203,6 +203,7 @@ func _process(_delta: float) -> void:
 	_top.visible = online and not scoring
 	_scores.visible = online and not scoring
 	_health.visible = fighting
+	$Statuses.visible = fighting
 	_slots.visible = fighting
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
 	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
@@ -217,6 +218,7 @@ func _process(_delta: float) -> void:
 		else:
 			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
 	_health.text = "Health %d" % me.health
+	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
 	if state.phase == MatchState.Phase.LOBBY and Session.lobby_code != "":
 		_top.text += "\nCode: " + Session.lobby_code

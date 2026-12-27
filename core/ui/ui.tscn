@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
 [ext_resource type="Script" path="res://core/ui/prop_health.gd" id="prop_health"]
+[ext_resource type="Script" path="res://core/ui/status_bar.gd" id="status_bar"]
 [ext_resource type="Script" path="res://core/ui/score_scroll.gd" id="score_scroll"]
 [ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
@@ -79,6 +80,17 @@ offset_bottom = -16.0
 theme_override_constants/outline_size = 8
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 28
+
+[node name="Statuses" type="HBoxContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -96.0
+offset_bottom = -60.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("status_bar")
 
 [node name="Crosshair" type="Label" parent="."]
 anchors_preset = 8

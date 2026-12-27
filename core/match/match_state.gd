@@ -24,13 +24,14 @@ var round_number := 0
 var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig, statuses}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
-## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
+## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
+## pig: {health, out, statuses} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
 ## death: what kind their last one was.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
@@ -69,7 +70,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		slots = [&"", &""], fired = [0, 0], active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false,
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false, statuses = {},
 	}
 
 
@@ -364,6 +365,7 @@ func finish(player_id: int) -> bool:
 		player.brought_pig = player.pig.health > 0
 		player.pig = {}
 		player.slots[player.active] = &""
+	player.statuses = {}
 	return true
 
 
@@ -429,6 +431,8 @@ func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.
 	if phase != Phase.FIGHT or pig.health <= 0:
 		return false
 	pig.health = maxi(0, pig.health - amount)
+	if pig.health == 0:
+		pig.statuses = {}
 	if pig.health == 0 and death == Death.BURNED:
 		pig.burned = true
 	elif pig.health == 0 and death == Death.DISMEMBERED:
@@ -436,6 +440,49 @@ func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.
 	if knocks_out and pig.out <= 0.0:
 		pig.out = rules.knockout_seconds
 	return true
+
+
+## Gives a player or pig, as they are in here, a status for its full time. `by` is who gets the credit, or 0.
+## Returns false for the dead and finished.
+func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
+	if phase != Phase.FIGHT or holder.health <= 0 or holder.get("finished", false):
+		return false
+	var def: StatusDef = Registry.statuses[id]
+	var wait: float = holder.statuses[id].wait if holder.statuses.has(id) else def.interval
+	holder.statuses[id] = {left = def.seconds, wait = wait, by = by}
+	return true
+
+
+## Counts down every status. Returns what became of them: {player} or {pig}, and the {amount} it hurts them,
+## {by} whom and which {death} that is. The amount is 0 for one that just ended.
+func run_statuses(delta: float) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if phase != Phase.FIGHT:
+		return events
+	for id: int in players:
+		events.append_array(_run_statuses_of(players[id], {player = id}, delta))
+		if not players[id].pig.is_empty():
+			events.append_array(_run_statuses_of(players[id].pig, {pig = players[id].pig}, delta))
+	for item: Dictionary in items:
+		if item.has("pig"):
+			events.append_array(_run_statuses_of(item.pig, {pig = item.pig}, delta))
+	return events
+
+
+func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	for id: StringName in holder.statuses.keys():
+		var def: StatusDef = Registry.statuses[id]
+		var status: Dictionary = holder.statuses[id]
+		status.left -= delta
+		status.wait -= delta
+		if def.damage > 0 and status.wait <= 0.0:
+			status.wait += def.interval
+			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death}))
+		if status.left <= 0.0:
+			holder.statuses.erase(id)
+			events.append(whom.merged({amount = 0, by = 0, death = Death.NORMAL}))
+	return events
 
 
 ## Brings a knocked out pig closer to coming round. Returns true when it does.
@@ -635,7 +682,7 @@ func _lay_out_item(placed: Dictionary) -> void:
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
 	if Registry.items[id].animal_health > 0:
-		items[-1].pig = {health = Registry.items[id].animal_health, out = 0.0}
+		items[-1].pig = {health = Registry.items[id].animal_health, out = 0.0, statuses = {}}
 	_next_uid += 1
 
 
@@ -651,6 +698,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 	player.alive = player.health > 0
 	if not player.alive:
 		player.death = death
+		player.statuses = {}
 	if not player.alive and by != player_id and players.has(by):
 		players[by].kills += 1
 	return true
@@ -694,6 +742,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.bomb = {}
 		player.pig = {}
 		player.brought_pig = false
+		player.statuses = {}
 		player.hat = player.outfit.hat
 	# Everything goes back where it came from.
 	items.clear()

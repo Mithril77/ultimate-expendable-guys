@@ -24,6 +24,7 @@ var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
 
 var _model: PigModel
+var _looks := StatusLooks.new()
 var _mood := -1
 var _standing := CollisionShape3D.new()
 var _lying := CollisionShape3D.new()
@@ -42,6 +43,7 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	loose._model = Registry.items[item.id].scene.instantiate()
 	loose._model.position = Vector3.DOWN * MatchState.PIG_MIDDLE
 	loose.add_child(loose._model)
+	loose.add_child(loose._looks)
 	loose.transform = Transform3D(Basis(item.turn), item.at)
 	loose._goal = loose.transform
 	loose.freeze = not simulated
@@ -85,6 +87,7 @@ func _ready() -> void:
 ## Call whenever `now` has changed.
 func show_pig(now: Dictionary) -> void:
 	pig = now
+	_looks.follow(now.statuses)
 	var mood := PigModel.mood_of(now)
 	if mood == _mood:
 		return
