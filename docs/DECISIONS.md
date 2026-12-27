@@ -9,7 +9,7 @@
 - Each round: pick from a shared random assortment and place, twice over, then play and show scores. The small building props, the wood box and the rubble pile, give three to place each time; everything else gives one
 - Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest) and uncommon (the stone ones, ice, spikes, the bat, shortsword, crossbow, bomb, bouncy pad, fire trap, spike trap, bear trap, pyro turret, autocrossbow, log saw, angel statue and Loot Chest) so far
 - Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
-- Players place props as flying ghosts of their own character. A ghost has one slot at the bottom of the screen, showing its prop
+- Players place props as flying ghosts of their own character. Shift makes them fly twice as fast. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
 - Movement is built for parkour, and started from StreetWizard Hexbrawl: momentum, Shift to sprint (for now), one button to crouch or slide, hold jump to mantle. Jumps near edges and mantles are forgiving. A mantle climbs into a crouch on top of the ledge. Pushing into a wall while falling slides slowly down it. Pressing jump against a wall in the air jumps up and away from it, once until touching the ground again. Nobody can mantle, wall slide or wall jump with something heavy, meaning a chest, bomb or body. No stamina yet, so no dash or double jump
 - The map is made of grid tiles, marked on the floor. A full tile is 4 m, taller than a person, and takes a jump and mantle. A block is a 2 m cube, half a tile, and is a comfortable jump
@@ -19,7 +19,7 @@
 - Placed pieces can be destroyed, but it should be rare. They take a lot of damage, more the rarer and tougher they are. A white health bar shows on damaged pieces when near. Whatever a broken piece was holding up breaks too: anything no longer joined, through other pieces, to the map. Every piece has to touch the map or another piece when it is placed, along an edge or a side (a corner is not enough, so a ramp can't hang on sideways, nor a wall by one end of its foot), and nothing can go inside the map's own walls and floors. Broken pieces fall apart into debris that nobody can touch, which lies there until the round ends, and they are back whole the next round
 - Weapons and items come from placed props. The Bat lies on a wood crate: left click swings it, hurting everyone in an arc in front. Right click is a heavy swing, with a short delay before and after
 - The Shortsword works like the Bat, with more damage and less knockback
-- The Crossbow lies on a wood crate too, and is aimed with both hands. Left click shoots its one arrow, which flies to the crosshair like an autocrossbow's and does the same. After that it is spent, and does nothing until it is back, loaded, the next round
+- The Crossbow lies on a wood crate too, and is aimed with both hands. It has four arrows. Left click shoots one, which flies to the crosshair like an autocrossbow's and does the same. After the fourth it is spent, and does nothing until it is back, loaded, the next round
 - Holding the button down keeps punching, shoving or swinging, as fast as the cooldown allows. Throws and shots take a click each
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
 - The building pieces are wall, half-wall, window, door and floor in wood and stone, plus a wood ramp and box, a rubble pile and spikes. Windows and doors are empty openings. The Testing Block, a 4 m high-tech cube, is for building test maps and is never dealt, and stone plays the same as wood
@@ -75,7 +75,7 @@
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 70% common, 30% uncommon, then any prop of that rarity alike |
-| Winning the match | First to 25 points, checked after each round; most points wins if several get there. After 10 rounds it ends anyway |
+| Winning the match | First to 25 points, checked after each round; most points wins if several get there. There is no limit on rounds for now |
 | Rounds and timers | 8 s for scores, 2 s for the tray to settle, 15 s to pick, 45 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. |

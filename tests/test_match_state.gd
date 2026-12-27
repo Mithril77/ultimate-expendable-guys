@@ -178,6 +178,7 @@ func test_a_draw_has_no_winner() -> void:
 
 func test_match_ends_after_all_rounds_and_can_restart() -> void:
 	var state := _match_with(2)
+	state.rules.rounds = 3
 	state.start_match(Registry.props)
 	for i in state.rules.rounds * 4:
 		state.tick(1000.0, Registry.props)
@@ -318,9 +319,15 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE])
 
 
-func test_a_crossbow_has_one_shot() -> void:
+func test_a_crossbow_has_four_shots() -> void:
 	var state := _fighter_with([&"crossbow", &"bat"])
-	check(state.shoot(1), "loaded")
+	check(state.shoot(1) and state.shoot(1) and state.shoot(1), "loaded")
+	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
+	state.drop_all(1, Vector3.ZERO)
+	var dropped := state.items.find_custom(func(item: Dictionary) -> bool: return item.id == &"crossbow")
+	state.pick_up(1, state.items[dropped].uid, Vector3.ZERO)
+	state.players[1].slots[1] = &"bat"
+	check(state.shoot(1), "one left after dropping it")
 	check_equal(state.players[1].slots, [&"spent_crossbow", &"bat"])
 	check(not state.shoot(1), "nothing left to shoot")
 	check(state.attack_of(1, false) == null, "a spent one does nothing")

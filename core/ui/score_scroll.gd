@@ -118,7 +118,7 @@ func _write_title(state: MatchState) -> void:
 		_subtitle = "The prize is a %s!" % Registry.items[Match.WIN_CHEST].display_name if winner != 0 else "Final score"
 	elif state.objective is ReachFinishObjective and state.objective.is_too_easy(state):
 		_subtitle = "Too easy! Everyone made it, so no points for finishing."
-	elif state.round_number >= state.rules.rounds:
+	elif state.is_last_round():
 		_subtitle = "That was the last round!"
 
 

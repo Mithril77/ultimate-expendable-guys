@@ -145,7 +145,7 @@ func _refresh_slots() -> void:
 		var slot := _slots.get_child(i)
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
-		slot.get_node(^"Name").text = item.display_name if item else ""
+		slot.get_node(^"Name").text = "" if item == null else item.display_name if item.spent == &"" else "%s x%d" % [item.display_name, item.shots - me.fired[i]]
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 
@@ -217,7 +217,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "%s: waiting for others  %d" % [round_name, clock]
 			var def: PropDef = Registry.props[me.prop]
 			var left := " (%d left)" % (def.placements - me.laid) if def.placements > 1 else ""
-			return "%s: place your %s%s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [round_name, def.display_name, left, clock]
+			return "%s: place your %s%s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock]
 		MatchState.Phase.FIGHT:
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
