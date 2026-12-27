@@ -21,7 +21,7 @@ points, verts = base.points, base.verts
 # Measured from a reference: long legs under a short torso, a high narrow waist, and hips as wide as the shoulders.
 # The leg joints stay at the height of his, so every step still lands. She is shorter from the hips up.
 DOWN = 16 / DENSITY  # How far the head comes down, in whole pixels.
-HEAD_BACK = .026
+HEAD_BACK = .026  # After moving her head, update TO_HER_HEAD in cosmetic_def.gd and OFF in build_cosmetics_female.py, or hats sit wrong.
 HEAD = .93  # Its size next to his. Hair and hats need the same scale.
 HAND = .72
 OLD = {name: Vector(getattr(base, name)) for name in ("SHOULDER", "ELBOW", "WRIST")}

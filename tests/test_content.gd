@@ -48,6 +48,10 @@ func test_cosmetics_fit_the_body() -> void:
 		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face"]) and def.display_name != "", "%s: missing scene, skin or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
 		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
+		if def.slot == &"hair" and def.scene and not def.base in [&"shaved", &"buzz_cut", &"female/shaved"]: # Those are too thin to need it.
+			var hair := def.scene.instantiate()
+			check(CosmeticDef.fit_together(hair, null, CosmeticDef.HairFit.SQUEEZED), "%s: hair needs an under_hat shape" % def.id)
+			hair.free()
 		check(def.colors.is_empty() or def.swatches.size() == def.colors.size() + 1, "%s: needs a swatch per colour" % def.id)
 		for part in def.hides:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])

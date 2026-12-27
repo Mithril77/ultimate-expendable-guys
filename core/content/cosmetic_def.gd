@@ -13,7 +13,7 @@ enum HairFit { LOOSE, SQUEEZED, BUZZED }
 
 const SKIN := preload("res://core/player/model/skin.gdshader")
 ## From the male's head to the female's, for hats picked up from him. Scaled about HEAD_BASE like hers in tools/build_character_female.py.
-const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 0.93)), Vector3(0, -0.015, 0.013))
+const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 0.93)), Vector3(0, 0.001, 0.035))
 
 @export var display_name := ""
 @export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes or skin. Wearing something replaces whatever is in the same slot.
@@ -75,11 +75,12 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 
 
 ## Squeezes thick hair under a hat that asks for it, and widens a close-fitting hat over thick hair.
-## Either can be null. Hair is thick if it has a shape for being squeezed.
-static func fit_together(hair: Node3D, hat: Node3D, fit: HairFit) -> void:
+## Either can be null. Hair is thick if it has a shape for being squeezed. Returns whether it is.
+static func fit_together(hair: Node3D, hat: Node3D, fit: HairFit) -> bool:
 	var is_thick := hair != null and _set_shape(hair, &"under_hat", fit == HairFit.SQUEEZED)
 	if hat:
 		_set_shape(hat, &"over_hair", is_thick)
+	return is_thick
 
 
 ## Whether any part of the model has this shape.
