@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="GameMode" format=3]
+
+[ext_resource type="Script" path="res://core/content/game_mode.gd" id="script"]
+[ext_resource type="Resource" path="res://content/modes/debug_testing/rules.tres" id="rules"]
+[ext_resource type="Script" path="res://core/match/objectives/reach_finish.gd" id="objective"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Debug Testing"
+rules = ExtResource("rules")
+objective = ExtResource("objective")

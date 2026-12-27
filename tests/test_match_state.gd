@@ -905,3 +905,12 @@ func test_turrets_turn_by_45_degrees_and_stay_in_their_cell() -> void:
 		check_equal(ways.size(), 8)
 		for way: int in ways:
 			check_equal(way % 45, 0)
+
+
+func test_pick_any_offers_every_prop_to_everyone() -> void:
+	var state := _match_with(2)
+	state.rules = Registry.modes[&"debug_testing"].rules
+	state.start_match(Registry.props)
+	check_equal(state.offers.size(), Registry.props.size())
+	check(state.pick_prop(1, 3) and state.pick_prop(2, 3), "two players should be able to pick the same prop")
+	check_equal(state.players[2].prop, state.offers[3].id)

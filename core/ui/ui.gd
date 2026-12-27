@@ -59,6 +59,7 @@ func _ready() -> void:
 	game.changed.connect(_refresh_slots)
 	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
+	$PropPicker.setup(game)
 	$PropHealth.game = game
 	Session.started.connect(_close_screens)
 	Session.ended.connect(func(reason: String) -> void:

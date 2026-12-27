@@ -247,7 +247,8 @@ func pick_prop(player_id: int, index: int) -> bool:
 		return false
 	if index < 0 or index >= offers.size() or offers[index].taken_by != 0:
 		return false
-	offers[index].taken_by = player_id
+	if not rules.pick_any:
+		offers[index].taken_by = player_id
 	players[player_id].prop = offers[index].id
 	return true
 
@@ -898,8 +899,12 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 func _deal(prop_defs: Dictionary) -> void:
 	placement_round += 1
 	offers.clear()
-	for i in players.size() + rules.spare_offers:
-		offers.append({id = _random_prop(prop_defs), taken_by = 0})
+	if rules.pick_any:
+		for id: StringName in prop_defs:
+			offers.append({id = id, taken_by = 0})
+	else:
+		for i in players.size() + rules.spare_offers:
+			offers.append({id = _random_prop(prop_defs), taken_by = 0})
 	for player: Dictionary in players.values():
 		player.prop = &""
 		player.laid = 0

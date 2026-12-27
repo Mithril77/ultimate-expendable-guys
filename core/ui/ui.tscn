@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
 [ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
 [ext_resource type="Script" path="res://core/ui/hit_marker.gd" id="hit_marker"]
+[ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -47,6 +48,30 @@ active_slot_style = SubResource("slot_active")
 
 [node name="PropTray" parent="." instance=ExtResource("tray")]
 visible = false
+
+[node name="PropPicker" type="PanelContainer" parent="."]
+visible = false
+texture_filter = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = 88.0
+offset_right = 420.0
+offset_bottom = -32.0
+grow_horizontal = 2
+theme = ExtResource("theme")
+script = ExtResource("prop_picker")
+
+[node name="Scroll" type="ScrollContainer" parent="PropPicker"]
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="PropPicker/Scroll"]
+size_flags_horizontal = 6
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 5
 
 [node name="PropHealth" type="Control" parent="."]
 anchors_preset = 15

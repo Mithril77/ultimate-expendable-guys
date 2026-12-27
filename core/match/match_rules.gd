@@ -12,6 +12,8 @@ extends Resource
 @export var placement_rounds := 1
 ## Props on offer beyond one per player.
 @export var spare_offers := 2
+## For testing: everyone picks from a list of every prop, instead of a few dealt at random.
+@export var pick_any := false
 ## Relative chance of each PropDef.Rarity, common first.
 @export var rarity_chances: Array[float] = [60.0, 30.0, 10.0]
 ## How long the props tumble into the tray before anyone may pick.

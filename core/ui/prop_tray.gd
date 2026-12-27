@@ -50,7 +50,7 @@ func setup(for_match: Match) -> void:
 
 
 func _refresh() -> void:
-	var picking := game.state.phase == MatchState.Phase.PICK
+	var picking := game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
 	if picking and not _open:
 		_deal()
 	elif not picking and _open:
