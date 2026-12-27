@@ -1955,10 +1955,10 @@ def kettle_helm():
 
 
 def sallet():
-    """A knight's closed helmet: a skull with a comb, a pointed visor under a slit for his eyes, a tail of plates over
-    his nape, and a guard that wraps under his chin and flares over the throat. All of it turns with the head."""
+    """A knight's helmet: a round skull that sweeps out into a pointed tail over his nape, and a visor with a thin slit
+    for his eyes. It ends above the chin. All of it turns with the head."""
     cloth = Cloth()
-    LINING, STRAP, SKULL, TAIL, TAIL_END, BROW, VISOR, CHIN = range(8)
+    LINING, SKULL, TAIL, VISOR = range(4)
     HEAD, core = {"head": 1}, lambda at: Vector((0, .010, min(max(at.z, 1.60), 1.76)))
     around = lambda at: Vector((0, .010, at.z))
 
@@ -1972,32 +1972,30 @@ def sallet():
 
     turns = (0, 30, 60, 90, 120, 150, 180)
     level = lambda z: [z] * len(turns)
-    rows = [row(turns, .113, .130, (1.708, 1.708, 1.696, 1.650, 1.636, 1.630, 1.628), .003, .136),
+    rows = [row(turns, .113, .130, (1.716, 1.716, 1.704, 1.676, 1.672, 1.668, 1.666), .003, .136),
             row(turns, .112, .124, level(1.758), .004, .139), row(turns, .094, .096, level(1.806), .006, .114), row(turns, .054, .046, level(1.838), .008, .068)]
     rows.append([Vector((0, y, z)) for y, z in ((.050, 1.846), (.034, 1.851), (.016, 1.854), (-.006, 1.855), (-.026, 1.853), (-.044, 1.849), (-.058, 1.844))])
-    cloth.plate("skull", rows, HEAD, SKULL, core, lining=LINING, rims=(0,))
-    behind = (86, 118, 149, 180)
-    cloth.plate("tail", [row(behind, .108, .130, (1.668, 1.660, 1.656, 1.654), back=.133), row(behind, .117, .130, (1.622, 1.612, 1.606, 1.603), back=.166)], HEAD, TAIL, around, lining=LINING)
-    cloth.plate("end", [row(behind, .110, .130, (1.634, 1.626, 1.620, 1.617), back=.150), row(behind, .124, .130, (1.596, 1.586, 1.580, 1.574), back=.202)], HEAD, TAIL_END, around, lining=LINING)
-    # The visor: a band over his brow and the plate below the slit, both on the pivots at his temples.
-    ahead = (0, 25, 50, 73, 97)
-    cloth.plate("brow", [row(ahead, .121, .142, (1.702, 1.701, 1.698, 1.694, 1.692), .008), row(ahead, .119, .140, (1.736, 1.735, 1.732, 1.728, 1.722), .008)], HEAD, BROW, around)
-    cloth.plate("visor", [row(ahead, .122, .146, (1.674, 1.676, 1.682, 1.698, 1.714), .012), row(ahead, .126, .154, (1.640, 1.643, 1.650, 1.662, 1.684), .034),
-                          row(ahead, .117, .140, (1.596, 1.602, 1.614, 1.632, 1.654), .010)], HEAD, VISOR, around, lining=LINING)
-    # The chin guard: one plate that cups his chin, tucks in under the jaw and flares out again over the throat.
-    cloth.plate("chin", [row((0, 25, 50, 76, last), wide, front, heights, point) for last, wide, front, point, heights in (
-        (104, .106, .130, .004, (1.624, 1.626, 1.634, 1.652, 1.672)),
-        (106, .107, .134, .008, (1.586, 1.588, 1.596, 1.612, 1.630)),
-        (108, .103, .116, .004, (1.557, 1.559, 1.568, 1.585, 1.604)),
-        (112, .098, .082, .003, (1.541, 1.544, 1.556, 1.572, 1.590)),
-        (114, .106, .108, .006, (1.514, 1.514, 1.524, 1.546, 1.570)),
-        (104, .118, .128, .010, (1.486, 1.476, 1.480, 1.508, 1.546)))], HEAD, CHIN, around, lining=LINING)
-    # A strap round the back of his neck holds that on.
-    nape = (92, 122, 151, 180)
-    cloth.plate("strap", [row(nape, .103, .130, [z] * 4, back=.112) for z in (1.582, 1.562)], HEAD, STRAP, around, lining=STRAP, thick=.004)
+    cloth.plate("skull", rows, HEAD, SKULL, core, lining=LINING, rims=())
+    behind = turns[3:]
+    tail = [rows[0][3:], row(behind, .112, 0, (1.638, 1.635, 1.631, 1.629), back=.139), row(behind, .114, 0, (1.612, 1.606, 1.599, 1.595), back=.158),
+            row(behind, .121, 0, (1.592, 1.581, 1.567, 1.558), back=.200)]
+    tail[2][3].y -= .008  # It comes to a point.
+    tail[3][3].y -= .030
+    cloth.plate("tail", tail, HEAD, TAIL, around, lining=LINING, rims=(3,))
+    # The visor, above and below the slit. The two are one plate beyond the ends of it.
+    ahead = (0, 20, 40, 60, 82, 103)
+    beside = (1.687, 1.687, 1.688)
+    cloth.plate("above", [row(ahead, .122, .152, (1.695, 1.695, 1.694) + beside, .008), row(ahead, .122, .146, (1.714, 1.714, 1.713, 1.710, 1.706, 1.702), .006),
+                          row(ahead, .119, .117, (1.794, 1.791, 1.776, 1.748, 1.730, 1.720), .005)], HEAD, VISOR, around, lining=LINING)
+    cloth.plate("below", [row(ahead, .122, .152, (1.680, 1.680, 1.681) + beside, .008), row(ahead, .119, .144, (1.642, 1.642, 1.642, 1.643, 1.644, 1.645), .010),
+                          row(ahead, .125, .157, (1.588, 1.589, 1.592, 1.595, 1.597, 1.598), .014)], HEAD, VISOR, around, lining=LINING)
+    named = [(line, frozenset(tuple(round(x, 4) for x in at) for at in line)) for line in cloth.edges[VISOR]]
+    cloth.edges[VISOR] = [line for line, ends in named if sum(ends == other for _, other in named) == 1]
     cloth.mirror()
 
-    rivets = [(.121, .000, 1.704, .009), (.114, -.062, 1.634, .006), (.060, -.112, 1.632, .006), (.100, -.012, 1.606, .006), (.102, -.016, 1.572, .006)]
+    rivets = [((.122, .000, 1.708), .009)]
+    for turn, z, back in ((112, 1.650, .138), (132, 1.650, .138), (156, 1.648, .138), (112, 1.622, .150), (132, 1.620, .150)):
+        rivets.append((row((turn,), .112, 0, (z,), back=back)[0], .006))
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -2005,17 +2003,17 @@ def sallet():
         u, v = (np.floor(np.where(face == k, a, b) * DENSITY + .5) for k, a, b in ((0, forward, side), (2, forward, z)))
         chance = np.modf(np.abs(np.sin(np.floor(u / 4) * 12.9898 + np.floor(v / 4) * 78.233) * 43758.5453))[0]
         q, result = np.stack([side, forward, z], 1), dye(PLATE, np.zeros(len(p)))
-        for own, lines in cloth.edges.items():
-            far = plate_edge(q, lines)
+        for own in (SKULL, TAIL, VISOR):
+            far = plate_edge(q, cloth.edges.get(own, []))
             tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.15, 1, 2))
             tone = np.where((chance > .94) & (np.mod(u + v, 4) == 0), tone - 1, tone)
-            tone = np.where((own in (SKULL, VISOR)) & (side < .005), 4, tone)  # The comb, and the visor's keel.
-            tone = np.where((own in (SKULL, VISOR, CHIN)) & (far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
-            for x, y, height, wide in rivets:
-                gap = np.linalg.norm((q - np.array((x, y, height))) * (.5, 1, 1), axis=1)
+            tone = np.where((own != VISOR) & (side < .005), 4, tone)  # The comb.
+            tone = np.where((far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
+            for at, wide in rivets:
+                gap = np.linalg.norm((q - np.array(at)) * (.5, 1, 1), axis=1)
                 tone = np.where(gap < wide * 1.7, 1, tone)
                 tone = np.where(gap < wide, 5, tone)
-            result = np.where((stuff == own)[:, None], dye(LEATHER, 1 + (far > .006)) if own == STRAP else dye(PLATE, tone), result)
+            result = np.where((stuff == own)[:, None], dye(PLATE, tone), result)
         return result
 
     points, polygons, painted, second, *_ = cloth.result(paint)
