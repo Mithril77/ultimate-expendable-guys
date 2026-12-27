@@ -53,13 +53,15 @@ func test_cosmetics_fit_the_body() -> void:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check_equal(def.female, def.id.begins_with("female/"))
+		check(not def.shared or def.slot == &"hat" and not def.female, "%s: only hats in content/cosmetics can be shared" % def.id)
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
 			check(not item.fits_on_back, "%s: hats don't go on the back" % item.id)
 	check_equal(Outfit.cleaned(Outfit.DEFAULT), Outfit.DEFAULT)
 	check_equal(Outfit.cleaned(Outfit.DEFAULT_FEMALE), Outfit.DEFAULT_FEMALE)
-	check_equal(Outfit.cleaned({female = true, hat = &"bucket", hair = &"shaved"}), Outfit.DEFAULT_FEMALE)
+	check_equal(Outfit.cleaned({female = true, upper = &"linen_shirt", hair = &"shaved"}), Outfit.DEFAULT_FEMALE)
+	check_equal(Outfit.cleaned({female = true, hat = &"bucket.1"}).hat, &"bucket.1") # Shared, in every colour.
 	for slot in Outfit.SLOTS:
 		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &""), Outfit.DEFAULT_FEMALE[slot], Outfit.FALLBACK_FEMALE.get(slot, &"")]:
 			check(id == &"" or Registry.cosmetics[id].starter, "%s: worn from the start, so it must be a starter" % id)
