@@ -56,8 +56,8 @@ COLORS = {
     "kilt": ("KILT", [["0e0909", "280f10", "4a1817", "766337", "1a2730", "0e0c0c", "1c1817", "2d2624", "40372f", "57493d"], ["090b10", "121929", "1f2c45", "6f7373", "71572b", "4e473e", "776d5f", "9c917f", "bcb19d", "d6ccb8"], ["130e09", "342514", "604722", "8a7953", "571b16", "26120b", "462013", "6b331c", "8d4a28", "ab693d"]]),  # Red with black fur, blue with white, ochre with fox.
     "gambeson": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
     "gambeson_breeches": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
-    "scout_vest": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "10151b", "1b222b", "28313b", "36404b", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
-    "scout_trousers": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "10151b", "1b222b", "28313b", "36404b", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
+    "scout_vest": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
+    "scout_trousers": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
@@ -74,7 +74,7 @@ RAG_WRAPS = ["0d0d0e", "19191b", "272729", "363638", "454547"]
 OLD_LINEN = ["3a3228", "50463a", "685b4a", "7f705a", "91816a", "a19179"]
 KILT = ["0b0e0c", "141f17", "203727", "646f59", "662722"] + ["1f1d1c", "37332f", "534d47", "716a62", "938b80"]  # Tartan: two dark bands crossing, one, the ground, a pale line, a bright one. Then the fur, here grey.
 SHIN_RAGS = ["17110e", "2a201a", "3b2e26", "4b3c32"]
-SCOUT = ["3a1b0d", "5c2f17", "7c4420", "965829", "ad6d3a", "24150f", "3a2418", "503324", "654430", "1b191c", "343138", "4f4b53", "6a656d", "89848c", "1b1715", "312b26", "473f38", "5c5349", "73685d", "665031", "8a7047", "a98e5d", "c4ab78"]  # Five for the vest, four for the trousers, five for the plates, five for the leather, and four for the fur.
+SCOUT = ["3a1b0d", "5c2f17", "7c4420", "965829", "ad6d3a", "1b191c", "343138", "4f4b53", "6a656d", "89848c", "1b1715", "312b26", "473f38", "5c5349", "73685d", "665031", "8a7047", "a98e5d", "c4ab78"]  # Five for the vest, five for the plates, five for the leather and the trousers, and four for the fur.
 SCOUT_LINEN = ["4c4a46", "706d67", "8d8a82", "a8a49b", "bcb8ae", "cbc7bd"]
 GAMBESON = ["412911", "6e471c", "986727", "bb8634", "cf9f45", "d8b666"]  # Yellow.
 GAMBESON_DARK = ["090909", "101012", "1a1a1b", "242425", "2e2e2f"]
@@ -2958,8 +2958,26 @@ def gambeson_breeches():
     return points, polygons, paint, boots, weights
 
 
+def waist(turn, z, out):
+    """A spot round his bare waist or hips, by degrees from the front, this far off the skin."""
+    if not hasattr(waist, "skin"):
+        half = [Vector(v) for v in body.verts]
+        faces = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "chest", "thigh"} for v in f)]
+        waist.skin = BVHTree.FromPolygons(half + [Vector((-v.x, v.y, v.z)) for v in half], faces + [tuple(v + len(half) for v in reversed(f)) for f in faces])
+    way, middle = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0)), Vector((0, .005, z))
+    near = max((waist.skin.ray_cast(middle + Matrix.Rotation(math.radians(by), 3, "Z") @ way, -(Matrix.Rotation(math.radians(by), 3, "Z") @ way))[0] - middle).length * math.cos(math.radians(by)) for by in (-5, 0, 5))
+    return middle + way * (near + out)
+
+
+def waist_weight(z):
+    """How the skin of his waist moves at this height."""
+    spine = float(np.interp(z, (.962, 1.017, 1.127), (.15, .55, 1)))
+    return {"hips": 1 - spine, "spine": spine} if spine < 1 else {"spine": 1}
+
+
 def scout_vest():
-    """A leather vest trimmed with fur, over a striped linen shirt with full sleeves. Two straps hold it shut. Both shoulders have
+    """A short leather vest trimmed with fur, over a striped linen shirt that is tucked in, with full sleeves
+    drawn tight by the bracers. Two straps hold it shut. Both shoulders have
     steel plates, each on a single bone, and the forearms leather bracers that leave the fingers bare."""
     cloth = Cloth()
     VEST, SHIRT, FUR, HIDE, STRAP, BUCKLE, LINING, TOP, CAP, LAME = range(10)
@@ -3070,10 +3088,11 @@ blade0 blade2 blade3 blade1
         quad(line, SHIRT if all(name.startswith("arm") for name in line.split()) else VEST)
     ring("full1", "arm3", .008, outer=.014)
     ring("full2", "arm3", .016, "arm4", .60, body.UPPER, .012)
-    ring("full3", "arm4", .018)
-    ring("full4", "arm4", .026, "arm5", .50, body.FORE)
-    ring("full5", "arm5", .008, "arm6", .10, body.FORE)
-    sleeve(["arm2", "full1", "full2", "full3", "full4", "full5"], SHIRT)
+    ring("full3", "arm4", .019)
+    ring("full4", "arm4", .033, "arm5", .42, body.FORE)
+    ring("full5", "arm4", .036, "arm5", .86, body.FORE)
+    ring("full6", "arm5", .004, "arm6", .05, body.FORE)
+    sleeve(["arm2", "full1", "full2", "full3", "full4", "full5", "full6"], SHIRT)
 
     # Bracers, down over the backs of the hands.
     title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
@@ -3092,9 +3111,9 @@ blade0 blade2 blade3 blade1
                 cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .006, lambda at: middles[own]), body.weights[v])
         quad(["glove_" + called[v] for v in f], HIDE, middles[own])
     ring("bracerin", "arm5", .004, "arm6", .06, body.FORE)
-    ring("bracer0", "arm5", .017, "arm6", .02, body.FORE)
-    ring("bracer1", "arm5", .010, "arm6", .40, body.FORE)
-    ring("bracer2", "arm5", .008, "arm6", .84, body.FORE)
+    ring("bracer0", "arm5", .011, "arm6", .03, body.FORE)
+    ring("bracer1", "arm5", .008, "arm6", .22, body.FORE)
+    ring("bracer2", "arm5", .007, "arm6", .84, body.FORE)
     sleeve(["bracer0", "bracerin"], HIDE)
     sleeve(["bracer0", "bracer1", "bracer2"], HIDE)
     for a, b in zip(letters, letters[1:] + letters[:1]):
@@ -3112,8 +3131,8 @@ blade0 blade2 blade3 blade1
         return Vector((s * size * wide, c * size * (front if c > 0 else back), z)) + Vector((s, c, 0)) * out
 
     turns = (0, 32, 60, 92, 124, 151, 180)
-    hem = lambda turn: float(np.interp(abs((turn + 180) % 360 - 180), (0, 24, 60, 180), (.985, .950, .938, .938)))
-    rows = (("ribs", 1.200, None), ("belly", 1.110, {"spine": .9, "hips": .1}), ("blouse", 1.045, {"spine": .5, "hips": .5}), ("skirt", None, HIPS))
+    hem = lambda turn: float(np.interp(abs((turn + 180) % 360 - 180), (0, 24, 60, 180), (1.108, 1.090, 1.083, 1.083)))
+    rows = (("ribs", 1.200, None), ("belly", 1.145, {"spine": .95, "chest": .05}), ("skirt", None, {"spine": .85, "hips": .15}))
     for name, z, weight in rows:
         for i, turn in enumerate(turns):
             at = spot(turn, z or hem(turn))
@@ -3147,8 +3166,8 @@ blade0 blade2 blade3 blade1
     cloth.mirror()
 
     # Fur down the front where it closes and along the hem, and the end of the shirt under it.
-    held = lambda z: {"chest": .6, "spine": .4} if z > 1.19 else {"spine": .9, "hips": .1} if z > 1.08 else {"spine": .5, "hips": .5} if z > 1.02 else HIPS
-    heights = [1.262 - k * .031 for k in range(10)]
+    held = lambda z: {"chest": .6, "spine": .4} if z > 1.19 else {"spine": .85, "hips": .15}
+    heights = [1.262 - k * .0195 for k in range(9)]
     for r, z in enumerate(heights):
         for c, (x, out) in enumerate(((-.020, .002), (-.008, .013), (.008, .013), (.020, .002))):
             jag = (.004 if r % 2 else -.003) * (1 if x > 0 else -1) if abs(x) > .01 else 0
@@ -3161,19 +3180,17 @@ blade0 blade2 blade3 blade1
         turn = c * 360 / count
         z = hem(turn)
         for r, (up, out) in enumerate(((.022, .001), (.012, .012), (-.004, .013), (-.018 + (.009 if c % 2 else 0), .006), (-.006, -.006))):
-            cloth.add(f"edge{r}_{c}", spot(turn, z + up, out), HIPS)
-        for r, (z, out) in enumerate(((.990, -.016), (.945, -.010), (.908, -.002))):
-            cloth.add(f"tail{r}_{c}", spot(turn, z, out + (.003 if c % 2 else -.001) * r / 2), HIPS)
-        cloth.add(f"tail3_{c}", spot(turn, .914, -.012), HIPS)
+            cloth.add(f"edge{r}_{c}", spot(turn, z + up, out), {"spine": .85, "hips": .15})
+        for r, z in enumerate((1.105, 1.060, 1.010, .965, .930)):
+            cloth.add(f"tail{r}_{c}", waist(turn, z, .003 if r < 4 else -.004), waist_weight(z))
     for c in range(count):
         d = (c + 1) % count
         for r in range(4):
-            cloth.face(f"edge{r}_{c} edge{r}_{d} edge{r + 1}_{d} edge{r + 1}_{c}", FUR, (0, 0, 2 if r == 3 else .95))
-        for r in range(3):
-            cloth.face(f"tail{r}_{c} tail{r}_{d} tail{r + 1}_{d} tail{r + 1}_{c}", SHIRT, (0, 0, 2 if r == 2 else .95))
+            cloth.face(f"edge{r}_{c} edge{r}_{d} edge{r + 1}_{d} edge{r + 1}_{c}", FUR, (0, 0, 2 if r == 3 else 1.08))
+            cloth.face(f"tail{r}_{c} tail{r}_{d} tail{r + 1}_{d} tail{r + 1}_{c}", SHIRT, (0, 0, cloth.points[f"tail{r}_{c}"].z - .02))
 
     # Two straps right round, with steel buckles off to his right.
-    BANDS = (1.176, 1.072)
+    BANDS = (1.206, 1.140)
     for b, middle in enumerate(BANDS):
         def around(turn, up, out):
             off = abs((turn + 180) % 360 - 180)
@@ -3216,16 +3233,15 @@ blade0 blade2 blade3 blade1
 
         # The vest: soft leather, with panel seams and a few long creases.
         tone = 2 + shade - threads(np.abs(column), deep, row)
-        creased = slashes(q, trunk & front & (z < 1.36), (((.160, 1.320), (.105, 1.250)), ((.165, 1.150), (.110, 1.105)), ((.150, 1.040), (.090, 1.010))), .0055)
-        creased |= slashes(q, trunk & back & (z < 1.40), (((.150, 1.350), (.085, 1.270)), ((.160, 1.150), (.100, 1.100)), ((.140, 1.030), (.080, 1.005))), .0055)
+        creased = slashes(q, trunk & front & (z < 1.36), (((.160, 1.320), (.105, 1.250)),), .0055)
+        creased |= slashes(q, trunk & back & (z < 1.40), (((.150, 1.350), (.085, 1.270)),), .0055)
         tone = np.where(creased, 1, tone)
-        tone = np.where(slashes(q + (0, 0, .010), trunk & (front | back) & (z < 1.36), (((.160, 1.320), (.105, 1.250)), ((.165, 1.150), (.110, 1.105)))), 3, tone)
+        tone = np.where(slashes(q + (0, 0, .010), trunk & (front | back) & (z < 1.36), (((.160, 1.320), (.105, 1.250)),)), 3, tone)
         seam = np.interp(z, (.95, 1.05, 1.20, 1.34, 1.45), (.105, .088, .105, .125, .110))
         tone = np.where((front | back) & (np.abs(side - seam) < .0042), 1, tone)
         tone = np.where((np.abs(n[:, 0]) > .6) & (deep == -1) & (z < 1.25), 1, tone)
         for middle in BANDS:  # In the shade of the straps.
             tone = np.where((z < middle - .012) & (z > middle - .021), 0, tone)
-        tone = np.where((z < 1.004) & (z > .962) & (z < .985 + .1 * side), tone - 1, tone)
         result = pick(0, tone, 4)
 
         # The shirt: pale linen with thin stripes that run down the body and along the sleeves.
@@ -3239,101 +3255,102 @@ blade0 blade2 blade3 blade1
         s = np.where(arm, np.where(z > elbow[2], round_arm, round_fore), np.where(face == 0, deep, np.abs(column)))
         tone = 4 + shade
         tone = np.where(arm & (np.abs(z - elbow[2] - .3 * forward) < .012) & (chance(np.floor(s / 4), 2) > .35), 3, tone)
-        tone = np.where(arm & (z < elbow[2] - .055) & (np.mod(np.floor(s), 6) < 2), 3, tone)  # Gathered into the bracer.
+        height = (q - ends[0]) @ (ends[0] - ends[1]) / np.linalg.norm(ends[0] - ends[1])
+        tone = np.where(arm & (z < elbow[2]) & (height < .050) & (np.mod(np.floor(s), 4) < 2), 2 + (height > .025), tone)  # Gathered into the bracer.
         tone = np.where(np.floor(np.mod(s, 5)) == 0, tone - 2, tone)
-        tone = np.where((z < .935) & (z > .922), tone - 2, tone)
         tone = np.where(~arm & (z > 1.27) & (row == 189), 2, tone)
         result = np.where((stuff == SHIRT)[:, None], dye(SCOUT_LINEN, tone), result)
 
         # Fur: short tufts.
         tuft = np.floor((v + 5 * chance(u, 3)) / 5)
         tone = 1 + (chance(u, tuft) > .35) + (n[:, 2] > .2) - (n[:, 2] < -.45) - (np.mod(v + np.floor(5 * chance(u, 3)), 5) == 4)
-        result = np.where((stuff == FUR)[:, None], pick(19, tone, 3), result)
+        result = np.where((stuff == FUR)[:, None], pick(15, tone, 3), result)
 
         # Bracers: plain leather, a rolled edge, and two dark straps.
         t = (q - ends[0]) @ (ends[1] - ends[0]) / ((ends[1] - ends[0]) @ (ends[1] - ends[0]))
         tone = 2 + (n[:, 0] * np.sign(p[:, 0]) > .4) - (n[:, 2] < -.5) - (chance(np.floor(u / 5), np.floor(row / 5)) > .88)
-        tone = np.where((t < .10) | (np.abs(t - 1.02) < .05), 3, np.where((t < .17) & (t > .10), 1, tone))
+        tone = np.where((t < .10) | (np.abs(t - 1.02) < .05), 3, np.where((t < .28) & (t > .23), 1, tone))
         tone = np.where((z < .800), 1, tone)
-        result = np.where((stuff == HIDE)[:, None], pick(14, tone, 4), result)
-        bound = (stuff == HIDE) & ((np.abs(t - .38) < .065) | (np.abs(t - .72) < .065))
+        result = np.where((stuff == HIDE)[:, None], pick(10, tone, 4), result)
+        bound = (stuff == HIDE) & ((np.abs(t - .16) < .075) | (np.abs(t - .60) < .065))
         result = np.where(bound[:, None], dye(GAMBESON_DARK, 1 + shade + (np.mod(u, 7) == 0)), result)
         # The straps, their buckles, and the plates: worn bright along the edges with a dark line inside.
         tone = 2 - (np.min([np.abs(np.abs(z - middle) - .012) for middle in BANDS], axis=0) < .004)
         result = np.where((stuff == STRAP)[:, None], dye(GAMBESON_DARK, tone + (chance(np.floor(u / 5), 1) > .8)), result)
         result = np.where((stuff == BUCKLE)[:, None], dye(PLATE, 4 + (n[:, 2] > .3) - (n[:, 2] < -.3) * 2), result)
-        result = np.where((stuff == LINING)[:, None], pick(9, np.zeros(len(p)), 4), result)
+        result = np.where((stuff == LINING)[:, None], pick(5, np.zeros(len(p)), 4), result)
         for own in (TOP, CAP, LAME):
             far = plate_edge(q, edges[own])
             tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.10, 1, 2))
             tone = np.where((chance(np.floor(u / 4), np.floor(v / 4)) > .93), tone - 1, tone)
             tone = np.where((far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
-            result = np.where((stuff == own)[:, None], pick(9, tone, 4), result)
+            result = np.where((stuff == own)[:, None], pick(5, tone, 4), result)
         return result
 
     return cloth.result(paint)
 
 
 def scout_trousers():
-    """Close-fitting trousers with a low belt and a pouch, round steel knee pads that hang on a single bone each, and leather boots
+    """Baggy trousers that fall straight, with a high belt and a pouch, square steel knee pads that hang on a single bone each, and leather boots
     with a dark band round the top."""
-    legs = [("hem", .765, (.116, .000), .100, .113, body.THIGH),
-            ("thigh", .640, (.128, -.002), .087, .101, body.THIGH),
-            ("over", .556, (.139, .002), .077, .091, body.THIGH),
-            ("knee", .508, (.144, .006), .074, .087, KNEE_WEIGHTS),
-            ("under", .462, (.147, -.006), .078, .090, body.SHIN),
-            ("bunch", .400, (.151, -.022), .080, .092, body.SHIN),
-            ("tuck", .366, (.154, -.034), .074, .086, body.SHIN),
-            ("band", .360, (.155, -.036), .083, .095, body.SHIN)]
-    folds = [(.268, .082, .092, 0, 90, ()), (.262, .070, .080, 0, 90, ()), (.205, .063, .073, 0, 90, ()), (.160, .059, .068, 0, 90, ())]
+    legs = [("hem", .765, (.119, .000), .108, .122, body.THIGH),
+            ("thigh", .640, (.133, -.004), .104, .116, body.THIGH),
+            ("over", .556, (.142, -.002), .102, .113, body.THIGH),
+            ("knee", .508, (.146, -.004), .101, .111, KNEE_WEIGHTS),
+            ("under", .462, (.150, -.012), .102, .111, body.SHIN),
+            ("bunch", .400, (.154, -.026), .103, .112, body.SHIN),
+            ("tuck", .366, (.156, -.034), .093, .102, body.SHIN),
+            ("band", .360, (.156, -.036), .099, .108, body.SHIN)]
+    folds = [(.268, .095, .104, 0, 90, ()), (.262, .072, .082, 0, 90, ()), (.205, .063, .073, 0, 90, ()), (.160, .059, .068, 0, 90, ())]
     points, polygons, _, boots, weights = trousers(legs, folds, None)
     cloth = Cloth()
     PANTS, BOOT, STRAP, HIDE, BUCKLE, PAD = range(6)
-    HIPS = {"hips": 1}
     for i, (at, weight) in enumerate(zip(points, weights)):
         cloth.add(f"p{i}", at, weight)
     for f, own in zip(polygons, boots):
         cloth.polygons.append([f"p{i}" for i in f])
         cloth.stuff.append(BOOT if own else PANTS)
-    # Knee pads: a dome on a flat rim, bent a little round the knee.
-    middle, knee = Vector((.144, .084, .512)), Vector((.144, .0, .512))
-    pad = []
-    for wide, tall, out in ((.062, .068, .000), (.056, .062, .013), (.046, .052, .013), (.030, .034, .026), (.004, .005, .031)):
-        pad.append([middle + Vector((math.cos(math.radians(k * 36)) * wide, out - 5.5 * (math.cos(math.radians(k * 36)) * wide)**2, math.sin(math.radians(k * 36)) * tall)) for k in range(10)])
+    # Knee pads: a raised block on a flat rim, bent a little round the knee.
+    middle, knee = Vector((.146, .095, .510)), Vector((.146, .0, .510))
+    outline = ((1, 0), (1, .74), (.74, 1), (0, 1), (-.74, 1), (-1, .74), (-1, 0), (-1, -.74), (-.74, -1), (0, -1), (.74, -1), (1, -.74))
+    pad = [[middle + Vector((x * wide, out - 4.5 * (x * wide)**2, z * tall)) for x, z in outline] for wide, tall, out in ((.060, .078, .000), (.054, .072, .012), (.044, .060, .012), (.034, .048, .021), (.0006, .0010, .024))]
     cloth.plate("pad", pad, {"knee": 1}, PAD, lambda at: knee, closed=True, lip=.014, rims=(0,))
     cloth.mirror()
 
-    # The belt, low on the hips, with a flat buckle and a pouch on his right.
-    names = list(cloth.points)
-    hull = BVHTree.FromPolygons(list(cloth.points.values()), [[names.index(n) for n in f] for f, own in zip(cloth.polygons, cloth.stuff) if own == PANTS])
-
-    def spot(turn, z, out):
-        way, middle = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0)), Vector((0, -.005, z))
-        return middle + way * (hull.ray_cast(middle + way, -way)[0] - middle).dot(way) + way * out
-
-    BELT = .904
+    # The waist goes on up from the hips, close to him, with the belt round the top, a flat buckle, and a pouch on his right.
+    ROUND = 36
+    for r, z in enumerate((.955, .990, 1.030, 1.074, 1.072)):
+        for k in range(ROUND):
+            cloth.add(f"waist{r}_{k}", waist(k * 360 / ROUND, z, .013 if r == 0 else .009 if r < 4 else -.004), waist_weight(z))
+    for r in range(4):
+        for k in range(ROUND):
+            j = (k + 1) % ROUND
+            cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", PANTS, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
+    spot = lambda turn, z, out: waist(turn, z, .009 + out)
+    BELT = 1.044
+    HELD = waist_weight(BELT)
     for k in range(24):
-        for r, (up, out) in enumerate(((.018, .000), (.016, .010), (-.016, .010), (-.018, .000))):
-            cloth.add(f"belt{r}_{k}", spot(k * 15, BELT + up, out), HIPS)
+        for r, (up, out) in enumerate(((.018, .000), (.016, .007), (-.016, .007), (-.018, .000))):
+            cloth.add(f"belt{r}_{k}", spot(k * 15, BELT + up, out), HELD)
     for k in range(24):
         j = (k + 1) % 24
         for r, z in enumerate((-.1, 0, .1)):
             cloth.face(f"belt{r}_{k} belt{r}_{j} belt{r + 1}_{j} belt{r + 1}_{k}", STRAP, (0, 0, BELT + z))
-    ahead = max(spot(turn, BELT, .010).y for turn in (-12, 0, 12))
+    ahead = max(spot(turn, BELT, .007).y for turn in (-12, 0, 12))
     for c, (x, z) in enumerate(((-1, .7), (-.8, 1), (.8, 1), (1, .7), (1, -.7), (.8, -1), (-.8, -1), (-1, -.7))):
-        cloth.add(f"buckle{c}", (x * .032, ahead + .007, BELT + z * .021), HIPS)
-        cloth.add(f"buckle{c}_in", (x * .032, ahead - .006, BELT + z * .021), HIPS)
+        cloth.add(f"buckle{c}", (x * .032, ahead + .007, BELT + z * .021), HELD)
+        cloth.add(f"buckle{c}_in", (x * .032, ahead - .006, BELT + z * .021), HELD)
     cloth.face([f"buckle{c}" for c in range(8)], BUCKLE, (0, 0, BELT))
     for c in range(8):
         d = (c + 1) % 8
         cloth.face([f"buckle{c}", f"buckle{d}", f"buckle{d}_in", f"buckle{c}_in"], BUCKLE, (0, ahead, BELT))
     TURN = 74
     out, aside = Vector((math.sin(math.radians(TURN)), math.cos(math.radians(TURN)), 0)), Vector((math.cos(math.radians(TURN)), -math.sin(math.radians(TURN)), 0))
-    base = spot(TURN, .860, .002)
-    for r, (z, wide, deep) in enumerate(((.897, .040, .014), (.882, .047, .032), (.830, .052, .040), (.785, .050, .036), (.772, .040, .022))):
+    base = spot(TURN, .930, .014)
+    for r, (z, wide, deep) in enumerate(((1.022, .038, .010), (1.006, .045, .028), (.955, .050, .038), (.912, .048, .034), (.900, .038, .020))):
         for c, (x, y) in enumerate(((-1, 0), (-.82, 1), (.82, 1), (1, 0))):
-            cloth.add(f"bag{r}_{c}", Vector((base.x, base.y, z)) + aside * (x * wide) + out * (y * deep), {"hips": .7, "thigh_r": .3})
-    hub = Vector((base.x, base.y, .835))
+            cloth.add(f"bag{r}_{c}", Vector((base.x, base.y, z)) + aside * (x * wide) + out * (y * deep), {"hips": 1})
+    hub = Vector((base.x, base.y, .960))
     for r in range(4):
         for c in range(3):
             cloth.face(f"bag{r}_{c} bag{r}_{c + 1} bag{r + 1}_{c + 1} bag{r + 1}_{c}", HIDE, hub)
@@ -3355,15 +3372,16 @@ def scout_trousers():
 
         # The trousers, with a stitched double front, and creases at the crotch and the knees.
         tone = 2 + shade - threads(column, deep, row)
-        creased = slashes(q, front, (((.030, .850), (.115, .800)), ((.040, .800), (.105, .735)), ((.095, .440), (.170, .425)), ((.120, .400), (.195, .412))), .006)
+        creased = slashes(q, front, (((.030, .850), (.115, .800)), ((.040, .800), (.105, .735)), ((.085, .440), (.170, .420)), ((.120, .392), (.215, .408)), ((.150, .620), (.225, .600))), .006)
         creased |= slashes(q, back, (((.030, .815), (.120, .770)), ((.080, .520), (.190, .502)), ((.090, .478), (.170, .452)), ((.100, .420), (.190, .400))), .006)
-        creased |= outside & (deep == 0) & within(z, .37, .955) | (column == 0) & within(z, .84, .955)
+        creased |= outside & (deep == 0) & within(z, .37, 1.02) | (column == 0) & within(z, .84, 1.02)
         tone = np.where(creased, 0, tone)
         tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
         pocket = np.maximum(np.abs(side - .088) / .040, np.abs(z - .812) / .038)
         tone = np.where(back & within(pocket, .86, 1.04), 0, np.where(back & (np.abs(z - .838) < .004) & (pocket < .86), 1, tone))
-        tone = np.where(within(z, BELT - .026, BELT - .015), 0, tone)
-        cloth = pick(5, tone, 3)
+        tone = np.where((front | back) & within(z, .93, BELT - .018) & (np.abs(np.mod(column, 9) - 6) < 1) & (column > 3), 1, tone)  # Pleats under the belt.
+        tone = np.where(within(z, BELT - .028, BELT - .015), 0, tone)
+        cloth = pick(10, tone, 4)
         # Straps that hold the knee pads, and the band over the boots.
         strapped = within(z, .372, .60) & ((np.abs(z - .545) < .0095) | (np.abs(z - .474) < .0095))
         cloth = np.where(strapped[:, None], dye(GAMBESON_DARK, 1 + (np.abs(row - np.where(z > .51, 70, 61)) < 1)), cloth)
@@ -3377,7 +3395,7 @@ def scout_trousers():
         tone = np.where((np.floor((forward - .120) * DENSITY + .5) == 0) & within(z, .026, .09), 1, tone)
         tone = np.where((np.floor((forward + .062) * DENSITY + .5) == 0) & within(z, .026, .085), 1, tone)
         tone = np.where(within(z, .250, .263), 0, np.where(z < .0245, 0, tone))
-        boots = pick(14, tone, 4)
+        boots = pick(10, tone, 4)
         result = np.where(((stuff == BOOT) | (z < .263))[:, None], boots, cloth)
 
         # Belt, buckle, pouch and pads.
@@ -3385,14 +3403,14 @@ def scout_trousers():
         result = np.where((stuff == STRAP)[:, None], dye(GAMBESON_DARK, tone + (chance(np.floor(u / 5), 1) > .8)), result)
         framed = (side > .024) | (np.abs(z - BELT) > .014)
         result = np.where((stuff == BUCKLE)[:, None], dye(PLATE, np.where(framed, 4, 2)), result)
-        flap = .834 + 5 * ((p - np.array(base)) @ np.array(aside))**2
+        flap = .960 + 5 * ((p - np.array(base)) @ np.array(aside))**2
         tone = np.where(z > flap, 3, 2) + np.minimum(shade, 0)
         tone = np.where(np.abs(z - flap) < .005, 1, np.where((np.abs(z - flap - .012) < .004) & (np.mod(u, 2) == 0), 4, tone))
-        button = np.linalg.norm((p - np.array(base)) @ np.array([aside, (0, 0, 1)]).T - (0, -.016), axis=1) < .008
-        result = np.where((stuff == HIDE)[:, None], np.where(button[:, None], dye(PLATE, np.full(len(p), 4)), pick(14, tone, 4)), result)
-        far = np.hypot((side - .144) / .062, (z - .512) / .068)
-        tone = np.where(far > .86, 4, np.where(far > .72, 1, np.where(n[:, 2] > .30, 4, np.where(n[:, 2] < -.30, 1, 3 - (far > .5)))))
-        return np.where((stuff == PAD)[:, None], pick(9, tone, 4), result)
+        button = np.linalg.norm((p - np.array(base)) @ np.array([aside, (0, 0, 1)]).T - (0, .018), axis=1) < .008
+        result = np.where((stuff == HIDE)[:, None], np.where(button[:, None], dye(PLATE, np.full(len(p), 4)), pick(10, tone, 4)), result)
+        far = np.maximum(np.abs(side - .146) / .060, np.abs(z - .510) / .078)
+        tone = np.where(far > .88, 4, np.where(far > .74, 1, np.where(n[:, 2] > .30, 4, np.where(n[:, 2] < -.30, 1, 3 - (far > .5)))))
+        return np.where((stuff == PAD)[:, None], pick(5, tone, 4), result)
 
     return cloth.result(paint)
 
