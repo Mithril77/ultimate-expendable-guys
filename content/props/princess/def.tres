@@ -12,4 +12,5 @@ needs_floor = true
 item = &"princess"
 item_at = Vector3(0, 0.1, 0)
 health = 100
+sound_material = &"metal"
 rarity = 2

@@ -41,6 +41,7 @@ PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58"
 PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
+RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -53,7 +54,7 @@ class Board:
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
-    blocks, or "block" for one stone. "iron" makes it metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
+    blocks, or "block" for one stone. "iron" makes it metal, "rusty" old metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
     `decal` paints on top of it: a function that gets the picture and where each pixel is in the finished prop.
     `swatch` is (name, width, height, x, y): the front and back are cut from one shared painting of that size in metres,
     starting x and y into it, so big walls and roofs don't each need their own.
@@ -390,7 +391,8 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
         near = (a - world) @ out * DENSITY < 2.5
         tone[near] += .125 if (a - centre) @ out > 0 and (out @ [-1, 1, 0] > 0) else -.125
     up = Y / h
-    tone[up > .8] += .125  # Sharpened tips stay bright.
+    if board.stone == "iron":
+        tone[up > .8] += .125  # Sharpened tips stay bright.
     ragged = np.repeat(rng.uniform(-.06, .06, w // 3 + 1), 3)[:w]
     rust = (up < .1 + ragged) & board.upright
     for _ in range(rng.poisson(w * h / 4500)):
@@ -399,9 +401,19 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
     for _ in range(rng.poisson(w * h / 1500)):
         x, y = rng.integers(0, w), rng.integers(0, h)
         tone[y:y + rng.integers(2, 6), x:x + rng.integers(2, 5)] -= .125
+    old = board.stone == "rusty"
+    if old:  # Eaten away in big ragged patches, with darker pits, and streaks that ran down from them.
+        tone -= .125
+        for _ in range(rng.poisson(w * h / 420) + 1):
+            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.uniform(3, 9), rng.uniform(5, 16)
+            rust |= ((X - x) / wide) ** 2 + ((Y - y) / tall) ** 2 < rng.uniform(.6, 1.1, (h // 3 + 1, w // 3 + 1)).repeat(3, 0).repeat(3, 1)[:h, :w]
+        for _ in range(rng.poisson(w * h / 900)):
+            x, y = rng.integers(0, w), rng.integers(0, h)
+            tone[y:y + rng.integers(2, 7), x:x + rng.integers(1, 4)] -= .125
+        tone[rust] += .06
     index = np.clip(tone * len(STEEL), 0, len(STEEL) - 1).astype(int)
     image = np.array([rgb(c) for c in STEEL])[index]
-    image[rust] = np.array([rgb(c) for c in RUSTY])[index][rust]
+    image[rust] = np.array([rgb(c) for c in (RUST if old else RUSTY)])[index][rust]
     return image
 
 
@@ -498,7 +510,7 @@ def build(name, parts, muddy=True, folder=None, SHEET=SHEET):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_plain if isinstance(board.stone, str) and board.stone in PLAIN else paint_iron if board.stone == "iron" else paint_stone if board.stone and board.stone != "rotten" else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_plain if isinstance(board.stone, str) and board.stone in PLAIN else paint_iron if board.stone in ("iron", "rusty") else paint_stone if board.stone and board.stone != "rotten" else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
                 if board.decal:
                     X, Y = np.meshgrid(np.arange(size[0]) + .5 - PAD, np.arange(size[1]) + .5 - PAD)
                     board.decal(stamps[key][1], (origin + (X[..., None] * u + Y[..., None] * v) / DENSITY) @ turn.T + offset)
@@ -1974,27 +1986,29 @@ def pig():
 
 
 def princess():
-    """The Princess's cage: a planked floor with a red carpet, and a rickety crate of wooden bars round it with a peaked top, held
-    shut by an iron padlock. 2 m square and 2.75 m tall. Keep it in step with the scene's collision."""
-    parts = [([Board(level(x - .3, x + .3, .055, .055, .035), -.92, .92, tone)], [], np.eye(3), HERE) for x, tone in ((-.62, -.05), (0, .06), (.62, -.12))]
-    parts += [([Board(level(-.94, .94, .032, .032, .06), z - .06, z + .06, -.25)], [], np.eye(3), HERE) for z in (-.84, .84)]
+    """The Princess's cage: rusty iron bars round a red carpet, flat on top and held shut by a padlock. 2 m square and 2.4 m tall.
+    Keep it in step with the scene's collision."""
+    metal = "rusty"
+    parts = [([Board(level(x - .3, x + .3, .055, .055, .035), -.92, .92, tone, stone=metal)], [], np.eye(3), HERE) for x, tone in ((-.62, -.05), (0, .06), (.62, -.12))]
+    parts += [([Board(level(-.94, .94, .032, .032, .06), z - .06, z + .06, -.2, stone=metal)], [], np.eye(3), HERE) for z in (-.84, .84)]
     parts.append(([Board(level(-.60, .60, .080, .080, .022), -.78, .78, .05, stone="red")], [], np.eye(3), HERE))
     for x in (-.87, .87):
         for z in (-.87, .87):
-            parts.append(limb((x, .05, z), (x, 2.36, z), .065, .065, -.06, ahead=(0, 0, z), stone=None, stamp="post"))
-            parts.append(limb((x, 2.36, z), (0, 2.72, 0), .05, .04, .02, ahead=(0, 1, 0), stone=None, stamp="rafter"))
+            parts.append(limb((x, .05, z), (x, 2.36, z), .06, .06, -.06, metal, ahead=(0, 0, z), stamp="post"))
     for k in range(4):  # The sides, each with two rails and five bars that nobody measured.
         way = np.pi * k / 2
         turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
         out = turn @ [0, 0, 1]
-        for y, tone in ((.17, -.10), (2.28, .04)):
-            parts.append(limb(turn @ [-.93, y, .90], turn @ [.93, y, .90], .07, .04, tone, ahead=out, stone=None, stamp="rail%s" % (y > 1)))
-        parts.append(limb(turn @ [-.93, 1.17 + .03 * (k % 2), .93], turn @ [.93, 1.20 - .03 * (k % 2), .93], .05, .025, -.02, ahead=out, stone=None, stamp="band"))
+        for y, tone in ((.17, -.10), (2.32, .06)):
+            parts.append(limb(turn @ [-.93, y, .90], turn @ [.93, y, .90], .065, .035, tone, metal, ahead=out, stamp="rail%s" % (y > 1)))
+        parts.append(limb(turn @ [-.93, 1.19, .925], turn @ [.93, 1.19, .925], .05, .02, .04, metal, ahead=out, stamp="band"))
         for n, x in enumerate((-.58, -.29, 0, .29, .58)):
             lean = .03 * ((n * 3 + k) % 3 - 1)
-            parts.append(limb(turn @ [x, .12, .87], turn @ [x + lean, 2.32, .87], .034, .03, .06 * ((n + k) % 3 - 1), ahead=out, stone=None, stamp="bar%d" % (n % 3)))
-    parts.append(limb((0, 2.62, 0), (0, 2.80, 0), .085, .085, -.05, "iron", stamp="cap"))
-    parts.append(limb((.145, 1.02, -.985), (.145, 1.22, -.985), .085, .035, -.05, "iron", ahead=(0, 0, -1), stamp="lock"))
+            parts.append(limb(turn @ [x, .12, .87], turn @ [x + lean, 2.32, .87], .027, .027, .06 * ((n + k) % 3 - 1), metal, ahead=out, stamp="bar%d" % (n % 3)))
+    for n, x in enumerate((-.58, -.29, 0, .29, .58)):  # The top.
+        parts.append(limb((x, 2.33, -.88), (x, 2.33, .88), .027, .027, .06 * (n % 3 - 1), metal, ahead=(0, 1, 0), stamp="bar%d" % (n % 3)))
+    parts.append(limb((-.88, 2.365, 0), (.88, 2.365, 0), .05, .02, .04, metal, ahead=(0, 1, 0), stamp="band_top"))
+    parts.append(limb((.145, 1.02, -.985), (.145, 1.22, -.985), .085, .035, .05, "iron", ahead=(0, 0, -1), stamp="lock"))
     for s in (-1, 1):
         parts.append(limb((.145 + s * .05, 1.21, -.985), (.145 + s * .05, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle"))
     parts.append(limb((.08, 1.33, -.985), (.21, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle_top"))
