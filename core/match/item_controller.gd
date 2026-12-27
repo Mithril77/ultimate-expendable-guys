@@ -46,7 +46,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var repeats := held == null or not held.is_thrown() and held.spent == &""
 			_repeating[action] = game.state.attack_of(id, action == &"alt_fire") if repeats else null
 	var visual := game.get_player(id).visual
-	if visual.is_attacking() or game.get_player(id).is_knocked_out():
+	if visual.is_attacking() or game.get_player(id).is_knocked_out() or game.get_player(id).is_inside():
 		return
 	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
 		game.request_wear()

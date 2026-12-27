@@ -314,6 +314,12 @@ def _(i):
     x = Mix(0.8).put(modes(0.2, [(near(620), 0.6, 20), (near(1500), 0.4, 26)]), 0, 0.5).put(whoosh(0.08, 500, 4000), 0, 0.6)
     return x.put(knock("metal", near(240), 0.4), 0.05, 1.2).put(burst(0.08, 1500, 8000, 60), 0.05, 1).put(modes(0.6, [(near(1250), 0.5, 9), (near(2700), 0.35, 12)]), 0.05, 0.35).done()
 
+@sound("cannon_swallow", 0.7)
+def _(i): return Mix(0.8).put(whoosh(0.45, 180, 3000, 0.8), 0, 1.2).put(thump(0.3, 60, 90, 14), 0.3, 0.9).put(bell(pitch(50), 0.8), 0.28, 0.25, 0.4).done()
+
+@sound("cannon_fire", 0.95, 2)
+def _(i): return Mix(1.6).put(thump(0.7, near(48), 160, 7), 0, 1.3, 0.3).put(burst(0.15, 500, 5000, 30), 0, 1.0, 0.3).put(boom(0.9), 0, 0.6, 0.3).put(bell(pitch(57), 1.2), 0.02, 0.3, 0.5).put(whoosh(0.4, 500, 4000, 0.15), 0.03, 0.7).done(0.8, 1.3)
+
 @sound("balloon_pop", 0.8)
 def _(i): return Mix(0.4).put(burst(0.05, 900, 9000, 90), 0, 1.6).put(thump(0.12, 150, 160, 40), 0, 0.6).done()
 

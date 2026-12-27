@@ -1054,11 +1054,57 @@ def claymore_legs():
     return parts, False, PROPS / "claymore", 256
 
 
-def rune_glow():
-    """Only the runes of the Magic Floor, on black, for its material's emission."""
-    image = np.array(Image.open(PROPS / "magic_floor/magic_floor.png").convert("RGB"))
+def magic_cannon():
+    """The Magic Cannon: a fat iron barrel tilted 45 degrees up and forwards (-Z), with glowing runes round it, between two
+    stone cheeks on a stone slab. Keep it in step with the scene's collision and muzzle."""
+    lean = .5 ** .5
+    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 2.05, 0])  # The barrel's own z runs out of its mouth.
+
+    def runes(image, at):
+        x, y, z = np.moveaxis((at - pivot) @ tilt, -1, 0)
+        far, cell = np.hypot(x, y), .045
+        turn = (np.degrees(np.arctan2(y, x)) + 22.5) % 360
+        side = (turn // 45).astype(int)
+        i = np.floor(-np.radians(turn % 45 - 22.5) * far / cell / 2 + 2.5).astype(int)
+        for start in (-.62, .5):
+            j = np.floor((start + .63 - z) / cell / 2).astype(int)
+            glyphs = np.array([[[c == "1" for c in row] for row in RUNES[(k * 5 + (start > 0)) % 8].split()] for k in range(8)])
+            on = (i >= 0) & (i < 5) & (j >= 0) & (j < 7) & (far > .4)
+            on &= glyphs[side, np.clip(j, 0, 6), np.clip(i, 0, 4)]
+            image[on] = rgb(RUNE_GLOW[1])
+        # The light down its throat, in a swirl.
+        deep = (z > 1.3) & (far < .6)
+        swirl = np.floor((np.degrees(np.arctan2(np.floor(y / .05), np.floor(x / .05))) + np.floor(far / .05) * 22) / 40).astype(int)
+        image[deep] = rgb(PLAIN["black"][1])
+        image[deep & (swirl % 3 == 0)] = rgb(RUNE_GLOW[0])
+        image[deep & (far < .16)] = rgb(RUNE_GLOW[1])
+
+    tube = lambda rings, tone, stone: ([Loft([(z, 0, 0, r) for z, r in rings], tone, stone, runes)], [], tilt, pivot)
+    parts = [tube([(-1.62, .3), (-1.5, .6), (-1.2, .74), (-.7, .74), (.4, .66), (1.42, .64)], 0, "dark iron")]
+    for z, r in ((-.95, .8), (.18, .74), (1.24, .72)):
+        parts.append(([Loft([(z - .07, 0, 0, r - .03), (z - .05, 0, 0, r), (z + .05, 0, 0, r), (z + .07, 0, 0, r - .03)], .05, "steel")], [], tilt, pivot))
+    parts.append(([Loft([(-1.78, 0, 0, .12), (-1.7, 0, 0, .17), (-1.6, 0, 0, .12)], .05, "steel")], [], tilt, pivot))
+    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
+        a, b = [np.array([.72 * np.cos(t), .72 * np.sin(t), 1.52]) / [np.cos(np.pi / 8), np.cos(np.pi / 8), 1] for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
+        out = (a + b) / 2 * [1, 1, 0]
+        boards, nails, turn, at = limb(a, b, .13, .09, .05, "steel", out / np.linalg.norm(out), stamp="lip")
+        parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
+    # The carriage.
+    slab = Masonry(np.random.default_rng(93), (-1.5, 1.5), (-1.5, 1.5), (.6, .9), (.7, 1.1))
+    parts.append(([Board([(-1.4, -1.4), (1.4, -1.4), (1.4, 1.4), (-1.4, 1.4)], 0, .3, stone=slab)], [], LAID, HERE))
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for s in (-1, 1):
+        for low, high, wide, top in ((.3, 1.0, 1.05, .86), (1.0, 1.7, .86, .62), (1.7, 2.3, .62, .4)):
+            parts.append(([Board([(-wide, low), (wide, low), (top, high), (-top, high)], -.16, .16, 0, stone="block")], [], quarter, np.array([s * 1.0, 0, 0])))
+        parts.append(limb((s * .7, 2.05, 0), (s * 1.24, 2.05, 0), .17, .17, 0, "steel", stamp="axle"))
+    return parts, False
+
+
+def rune_glow(name):
+    """Only the runes of a prop, on black, for its material's emission."""
+    image = np.array(Image.open(PROPS / f"{name}/{name}.png").convert("RGB"))
     lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW], 0)
-    Image.fromarray(image * lit[..., None]).save(PROPS / "magic_floor/magic_floor_glow.png")
+    Image.fromarray(image * lit[..., None]).save(PROPS / f"{name}/{name}_glow.png")
 
 
 def stone_narrow_floor():
@@ -1965,14 +2011,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
-        if name == "magic_floor":
-            rune_glow()
+        if name in ("magic_floor", "magic_cannon"):
+            rune_glow(name)
         if name == "saw_blade":
             half_blades()

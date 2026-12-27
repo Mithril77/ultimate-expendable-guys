@@ -44,7 +44,11 @@ func _physics_process(delta: float) -> void:
 	position = to
 	if multiplayer.is_server() and _game.hit_with_arrow(self, from, to):
 		return
-	if not hit.is_empty():
+	if not hit.is_empty() and hit.collider.get_parent().is_in_group(&"swallows"):
+		if multiplayer.is_server():
+			hit.collider.get_parent().take_arrow(by)
+		queue_free()
+	elif not hit.is_empty():
 		_is_stuck = true
 		_left = STUCK_TIME
 		Sfx.play(&"arrow_land", position)

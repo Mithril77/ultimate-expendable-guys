@@ -336,7 +336,7 @@ func _finish(id: int) -> void:
 
 
 func _is_able(id: int) -> bool:
-	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and not get_player(id).is_knocked_out() and NetworkTime.tick >= _busy_until.get(id, 0)
+	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and not get_player(id).is_knocked_out() and not get_player(id).is_inside() and NetworkTime.tick >= _busy_until.get(id, 0)
 
 
 func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
@@ -535,11 +535,58 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close))
 
 
+## Hides a loose item or pig from everyone until release_item(). Returns false if it is hidden already.
+func swallow_item(uid: int) -> bool:
+	var index := state.items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
+	if index < 0 or state.items[index].has("inside"):
+		return false
+	state.items[index].inside = true
+	_thrown.erase(uid)
+	var loose := item_holder.get_node(str(uid)) as LooseItem
+	loose.set_deferred(&"freeze", true)
+	loose.hide()
+	_dirty = true
+	return true
+
+
+## Brings it back at `at`, flying at `speed`. It hits people like something thrown by `by`.
+func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
+	var index := state.items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
+	var loose := item_holder.get_node_or_null(str(uid)) as LooseItem
+	if index < 0 or loose == null: # A bomb can go off in there.
+		return
+	state.items[index].erase("inside")
+	state.items[index].at = at
+	loose.freeze = false
+	loose.position = at
+	loose.linear_velocity = speed
+	loose.sleeping = false
+	loose.is_settled = false
+	loose.show()
+	var def: ItemDef = Registry.items[state.items[index].id]
+	if speed != Vector3.ZERO and not def.is_grenade:
+		_thrown[uid] = [by, def.light if def.is_hat else HEAVY_HIT, NetworkTime.tick, at]
+	_dirty = true
+
+
+## Brings back a player who was swallowed, feet at `at`.
+func release_player(id: int, at: Vector3, speed: Vector3, by := 0) -> void:
+	var player := get_player(id)
+	if player == null:
+		return
+	player.leave_inside(at, speed)
+	if speed != Vector3.ZERO and player.is_limp():
+		_thrown[-id] = [by, HEAVY_HIT, NetworkTime.tick + 1, at]
+
+
 ## Sets off the thrown bomb that is this item, if it still is one.
 func _detonate(uid: int) -> void:
 	var bomb := item_holder.get_node_or_null(str(uid)) as LooseItem
 	if bomb == null:
 		return
+	for cannon in get_tree().get_nodes_in_group(&"swallows"): # It may only have bumped into one of these.
+		if cannon.take_item(bomb):
+			return
 	var blast := state.detonate(uid, bomb.position)
 	if not blast.is_empty():
 		_thrown.erase(uid)
@@ -854,6 +901,7 @@ func _sync_items() -> void:
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
 			item_holder.add_child(node)
+		item_holder.get_node(key).visible = not item.has("inside")
 		if item_holder.get_node(key) is Pig:
 			item_holder.get_node(key).show_pig(item.pig)
 
@@ -871,7 +919,7 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance and not state.is_live_grenade(item):
+		if gap < distance and not state.is_live_grenade(item) and not item.has("inside"):
 			nearest = item
 			distance = gap
 	return nearest
@@ -886,7 +934,7 @@ func body_in_reach(player: Player) -> int:
 		distance = (player.global_position + Vector3.UP).distance_to(item.at) - ITEMS_FIRST
 	for body: Player in player_holder.get_children():
 		var gap := (player.global_position + Vector3.UP).distance_to(body.global_position)
-		if body != player and body.is_limp() and not body.is_stuck() and body.carried_by == 0 and gap < distance:
+		if body != player and body.is_limp() and not body.is_stuck() and not body.is_inside() and body.carried_by == 0 and gap < distance:
 			nearest = body.player_id
 			distance = gap
 	return nearest

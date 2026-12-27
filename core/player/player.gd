@@ -126,6 +126,7 @@ var out_until := 0 ## The tick a knocked out player comes round.
 var carrying := 0 ## Whose body is on this player's shoulder, CHEST, BOMB, or 0.
 var carried_by := 0
 var stuck_until := 0 ## The tick a trap lets go of the player.
+var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -136,7 +137,7 @@ var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
-var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), at, carrying and carried_by.
+var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), at, carrying and carried_by.
 var _seen_spawns := 0
 var _body: LimpBody ## Server only: there while knocked out or dead, unless carried.
 var _body_events := 0 ## How many of the `_events` it has felt.
@@ -273,6 +274,29 @@ func is_spectating() -> bool:
 	return form in [Form.DEAD, Form.FINISHED]
 
 
+func is_inside(tick := NetworkTime.tick) -> bool:
+	return form in [Form.ALIVE, Form.DEAD] and tick < inside_until
+
+
+## Not while on someone's shoulder: those go wherever their carrier goes.
+func can_be_swallowed() -> bool:
+	return is_settled() and form in [Form.ALIVE, Form.DEAD] and carried_by == 0 and not is_inside()
+
+
+## Server only. Hides the player at `at` until leave_inside(), or for `seconds` if that never comes.
+func go_inside(at: Vector3, seconds: float) -> void:
+	add_event({at = at, inside = _to_ticks(seconds), stuck = 0})
+
+
+## Server only. Puts the player's feet at `at`, flying at `speed`.
+func leave_inside(at: Vector3, speed: Vector3) -> void:
+	add_event({at = at, velocity = speed, inside = 0})
+
+
+func fits_at(feet: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_shape(_probe_at(feet, true), 1).is_empty()
+
+
 ## True for a body that someone could pick up.
 func is_limp() -> bool:
 	return form == Form.DEAD or is_knocked_out()
@@ -394,6 +418,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		events_taken = _events.size()
 		out_until = 0
 		stuck_until = 0
+		inside_until = 0
 		carrying = 0
 		carried_by = 0
 		return
@@ -403,9 +428,18 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		return
 	var knocked := form != Form.GHOST and _take_events(tick)
-	_fit_collision()
+	_fit_collision(tick)
 	if carried_by != 0:
 		_step_carried()
+		return
+	if is_inside(tick):
+		velocity = Vector3.ZERO
+		fall_top = global_position.y
+		jump_tick = LONG_AGO
+		if form == Form.ALIVE:
+			rotation.y = input.yaw
+			look_pitch = input.pitch
+		jump_held = input.jump
 		return
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		_step_stuck(delta, tick)
@@ -448,6 +482,8 @@ func _take_events(tick: int) -> bool:
 			out_until = event.tick + event.out
 		if event.has("stuck"):
 			stuck_until = event.tick + event.stuck
+		if event.has("inside"):
+			inside_until = event.tick + event.inside
 	return knocked
 
 
@@ -839,9 +875,9 @@ func _has_headroom() -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(_probe_at(global_position), 1).is_empty()
 
 
-## The dead and the carried don't get in anyone's way.
-func _fit_collision() -> void:
-	var solid := form == Form.ALIVE and carried_by == 0
+## The dead, the carried and the swallowed don't get in anyone's way.
+func _fit_collision(tick := NetworkTime.tick) -> void:
+	var solid := form == Form.ALIVE and carried_by == 0 and not is_inside(tick)
 	collision_layer = 2 if solid else 0
 	collision_mask = 7 if solid else SOLID_MASK
 
@@ -882,13 +918,14 @@ func _after_tick_loop() -> void:
 	_fit_shape()
 	_fit_collision()
 	if _body:
-		if carried_by != 0 or is_stuck() or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
+		if carried_by != 0 or is_stuck() or is_inside() or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
 			_body.queue_free()
 			_body = null
 		elif not _body_track.has(NetworkTime.tick): # Even if this player's input is late.
 			_note_body(NetworkTime.tick)
 	var ghost := form == Form.GHOST
 	visual.set_ghost(ghost)
+	var hidden := is_inside() or carrier() != null and carrier().is_inside()
 	var out := is_knocked_out()
 	if out and _limp == null:
 		_limp = visual.drop_ragdoll(true)
@@ -901,8 +938,11 @@ func _after_tick_loop() -> void:
 		_limp.queue_free()
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
-	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not (is_local() and camera_rig.is_inside_head())
-	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not is_local()
+	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not hidden and not (is_local() and camera_rig.is_inside_head())
+	for body: Ragdoll in [_limp, _ragdoll]:
+		if body:
+			body.visible = not hidden
+	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not hidden and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()
