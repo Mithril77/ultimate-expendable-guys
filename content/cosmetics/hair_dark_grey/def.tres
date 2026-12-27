@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Dark Grey Hair"
+slot = &"hair_color"
+shared = true
+tones = Array[Color]([Color(0.129, 0.129, 0.125, 1), Color(0.208, 0.208, 0.204, 1), Color(0.298, 0.294, 0.290, 1), Color(0.404, 0.396, 0.384, 1)])
+swatches = Array[Color]([Color(0.298, 0.294, 0.290, 1)])
