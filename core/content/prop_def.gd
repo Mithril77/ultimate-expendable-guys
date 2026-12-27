@@ -116,12 +116,14 @@ func outward(rot: int) -> Vector3i:
 	return Grid.outward(rot) if on_any_side else Vector3i.UP
 
 
-## The small cells round the middle of the tile that a balloon and its rope need.
+## The small cells that a balloon needs, and under it two by two for its rope.
 func weak_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	var cells: Array[Vector3i] = []
 	if weak_spot.has_volume():
 		var middle := Vector3i((transform_at(cell, rot).origin / Grid.SMALL).round())
-		cells = Grid.occupied_cells(Vector3i(2, ceili(weak_spot.end.y / Grid.SMALL), 2), middle - Vector3i(1, 0, 1), 0)
+		for y in ceili(weak_spot.end.y / Grid.SMALL):
+			var half := ceili(weak_spot.end.x / Grid.SMALL) if y + 1 > weak_spot.position.y / Grid.SMALL else 1
+			cells.append_array(Grid.occupied_cells(Vector3i(half * 2, 1, half * 2), middle + Vector3i(-half, y, -half), 0))
 	return cells
 
 
