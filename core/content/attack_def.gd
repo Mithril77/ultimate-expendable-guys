@@ -24,6 +24,9 @@ extends Resource
 @export var knockout_chance := 0.0
 ## The same for a thrown hat that hits the head.
 @export var head_knockout_chance := 0.0
+## What a hit may give, from content/statuses, and the chance of that from 0 to 1.
+@export var status := &""
+@export var status_chance := 1.0
 ## How people die if it kills them.
 @export var death := MatchState.Death.NORMAL
 

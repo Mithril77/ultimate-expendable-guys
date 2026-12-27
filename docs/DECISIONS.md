@@ -46,7 +46,7 @@
 - Players collect cosmetics. They start with bald, shaved (the default: stubble where the hair would grow), the buzz cut, no beard, the Thrall undergarments (cloth wraps, the default; painted on the body, so skintight), and the first four hair and eye colours, and have to unlock the rest from loot chests, one colour at a time. The character screen only offers what they own, named in its rarity's colour. Cosmetics have the same rarities as props, and only the Rare Loot Chest gives rare (blue) ones
 - Narrow floors, in wood and stone, are 2 by 4 m, and the ice floor is 2 by 2 m. They can also lie halfway up a wall. Ice is slippery
 - Rotten wood floors and walls break after very little damage, and have gaps to see through
-- Barbed wire is a roll 1 m across and 2 m long that makes anyone who touches it bleed. It does no damage of its own, and the bleeding starts over for as long as they are in it
+- Barbed wire is a roll 1 m across and 2 m long that makes anyone who touches it bleed, and slows players to a crawl, in the air as well. It does no damage of its own, and the bleeding starts over for as long as they are in it
 - A bouncy pad, 2 m square and 1 m tall, throws anyone who falls onto its top back up
 - A fire trap is a flat iron plate, 2 m square, that goes on floors, walls and ceilings. When a living player or pig comes within 2 m straight out from it, jets of fire shoot out 2 m from all of it and burn everyone in them once. Then it takes a moment to recharge. Pigs killed by fire or by a bomb are charred too
 - Players and pigs can have statuses, buffs or debuffs that last a while. Whoever has one sees its icon and name over their health, and everyone sees it on them. Getting one again starts its time over instead of adding up. Burning: the fire trap and pyro turret set whoever they hit on fire, which keeps hurting them, and whoever placed the trap gets the kill. Dying or finishing ends them all
@@ -93,9 +93,9 @@
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. One swing a second, 0.6 s long; a heavy one hits after 0.68 s and takes 1.5 s |
-| Shortsword numbers | 50 damage. Knockback 4 m/s, heavy 7. Reach, arc, timing and knockout chances are the bat's |
+| Shortsword numbers | 50 damage. Knockback 4 m/s, heavy 7. Reach, arc, timing and knockout chances are the bat's. 30% chance of bleeding, heavy 50% |
 | Sledgehammer numbers | Swing: 30 damage, 90 to pieces, hits after 0.6 s, one every 1.8 s. Slam: 75 damage, 225 to pieces, 50 degree arc, hits after 1.2 s and takes 2.4 s. Reach 2.4 m. Knockback 9 m/s, slam 13. Knockout 35%, slam 75% |
-| Greatsword numbers | Swing: 75 damage. Spin: 90 damage, all the way round. Timing is the Sledgehammer's. Reach 2.8 m. Knockback 6 m/s, spin 10. Knockout 25%, spin 60% |
+| Greatsword numbers | Swing: 75 damage. Spin: 90 damage, all the way round. Timing is the Sledgehammer's. Reach 2.8 m. Knockback 6 m/s, spin 10. Knockout 25%, spin 60%. Bleeding 30%, spin 50% |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, one a second. Shove: no damage, 1.8 m, 80 degrees, hits after 0.45 s and takes 1.5 s. Punches in quick succession switch hands, starting with the right. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Piece health | Wood: box 750, bat, shortsword, sledgehammer, greatsword and crossbow crates bear trap and Claymore 1000, half-wall 1000, window and door 1250, wall, floor, Balloon Floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad, autocrossbow and pyro turret 1500, rubble 2000, spikes, fire trap, spike trap and log saw 2500, Rare Loot Chest stand 2000, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. Magic Floor 3500. Old Stone: broken wall 2750, door 4000, wall and floor 4500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
@@ -108,10 +108,10 @@
 | Magic Cannon | Holds things for 1 s and shoots them at 35 m/s, or 20 for players and pigs, which knocks them out for the usual 2.5 s. Leaves them alone for 0.5 s after. 3000 health |
 | Claymore | Sees 2.5 m ahead, 1.4 m wide. The blast is a 70 degree fan, 6 m long: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
-| Bleeding | 5 damage a second for 8 s after leaving the wire, so 40 in all |
+| Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw, if anyone survives that |
 | Burning | 10 damage a second for 3 s, on top of the 50 from the fire trap or pyro turret |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
-| Barbed wire, ice and bounces | Wire: only bleeding. Ice: 8% of normal grip. Bouncy pad: 6 m up |
+| Barbed wire, ice and bounces | Wire: only bleeding, and 2 m/s at most. Ice: 8% of normal grip. Bouncy pad: 6 m up |
 | Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 1 point for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
 | Autocrossbow | One arrow a second, 25 m/s, from 0.8 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces. Kills count for whoever placed it. Only goes on flat surfaces |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |

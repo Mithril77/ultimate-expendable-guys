@@ -440,6 +440,8 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 		hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
+		if attack.status != &"" and randf() < attack.status_chance:
+			give_status(target, attack.status, by)
 
 
 ## Every pig there is, as {pig, body, at, holder}. body: its Pig, or null while a player holds it.
@@ -469,6 +471,8 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> void:
 	if hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
 		hear(attack.sound_name() + "_hit", found.at)
+		if attack.status != &"" and randf() < attack.status_chance:
+			state.give_status(found.pig, attack.status)
 		if found.body:
 			var push := Vector3(direction.x, 0, direction.z) * attack.knockback
 			found.body.knock(push + Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE))

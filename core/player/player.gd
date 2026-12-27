@@ -40,6 +40,10 @@ const WALL_REACH := 0.75 ## From the middle of the body.
 const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
+const TANGLE_MASK := 0b10000 ## Areas that slow players down, like barbed wire.
+const TANGLE_SPEED := 2.0 ## The fastest anyone gets through them,
+const TANGLE_BRAKE := 90.0 ## and how quickly they slow down to that.
+
 const CROUCH_SPEED := 3.2
 const SLIDE_MIN_SPEED := 4.5 ## Crouching at this speed or faster slides instead.
 const SLIDE_START_SPEED := 10.8
@@ -615,6 +619,10 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
+	if _is_tangled():
+		fastest = minf(fastest, TANGLE_SPEED)
+		flat = flat.move_toward(flat.limit_length(TANGLE_SPEED), TANGLE_BRAKE * delta)
+
 	if grounded and _falls_unconscious(tick):
 		_step_limp(delta, tick, false)
 		return
@@ -718,6 +726,14 @@ func _carry_share() -> float:
 
 
 ## Sprinting only works forwards, straight or diagonally.
+func _is_tangled() -> bool:
+	var query := _probe_at(global_position, stance != Stance.STAND)
+	query.collision_mask = TANGLE_MASK
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 func _top_speed() -> float:
 	return (SPRINT_SPEED if input.sprint and input.movement.z < -0.3 else SPEED) * _carry_share()
 
