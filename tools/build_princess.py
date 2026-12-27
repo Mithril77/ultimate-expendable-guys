@@ -30,28 +30,27 @@ for name, i in body.points.items():
         for verts in (female.upright_verts, female.verts):
             verts[i] = verts[i] + move
 
-# As in build_character_female.py. Heavy lids, thin eyebrows raised as high as they go, and a big pout that never quite shuts.
+# As in build_character_female.py. Big empty eyes, eyebrows raised at nothing, small lips and a lot of blush.
 female.FACE_TOP = 205
 female.FACE = """
-.....hhh..
-...hh...h.
+....hhh...
+...h...h..
 ..........
-...sssss..
-...ssssss.
-..llllllll
-...wkpkw.l
+....sss...
+...slllss.
+...lkkkll.
+...wkpkw..
 ...wiiiw..
-....ttt...
-......bbb.
-......bbb.
-.......b..
-..........
+....www...
+.....BBBB.
+....BBbbBB
+....BBbbBB
+.....BBBB.
+..M.......
 MM........
-KKM.......
-QQQM......
-qq........
+QQ........
 """
-female.COLORS = female.COLORS | {"h": "5b3a22", "s": "a4607c", "l": "120d10", "t": "9a6456", "b": "c67c6a", "M": "a8324f", "K": "3a1216", "Q": "d25573", "q": "b8425f"}
+female.COLORS = female.COLORS | {"h": "7a5230", "s": "c98a94", "l": "2a1a18", "b": "d46a68", "B": "cf7c70", "M": "c04a66", "Q": "dd6f88"}
 
 
 def shift(result, p, n, soft, cloth):
