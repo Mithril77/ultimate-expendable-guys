@@ -54,7 +54,7 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	loose.add_child(loose._looks)
 	loose.transform = Transform3D(Basis(item.turn), item.at)
 	loose._goal = loose.transform
-	loose.freeze = not simulated
+	loose.freeze = not simulated or item.has("loaded")
 	loose.collision_layer = LAYER if simulated else 0
 	loose.collision_mask = Player.SOLID_MASK
 	if simulated:
@@ -95,6 +95,27 @@ func _add_shapes() -> void:
 
 func _ready() -> void:
 	set_process(freeze) # Clients only.
+
+
+## Server only. Holds it still in the barrel of a cannon.
+func load_in(barrel: Transform3D) -> void:
+	freeze = true
+	is_settled = true
+	global_transform = barrel
+	_model.tuck_in(true)
+
+
+## Server only. The other way round.
+func come_loose() -> void:
+	set_process(false)
+	freeze = false
+	_model.tuck_in(false)
+	_mood = -1 # What it does next depends on what became of it meanwhile.
+	show_pig(pig)
+
+
+func tuck_in(tucked: bool) -> void:
+	_model.tuck_in(tucked)
 
 
 ## Call whenever `now` has changed.

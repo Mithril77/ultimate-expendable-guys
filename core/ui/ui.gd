@@ -172,7 +172,9 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Left click  Drink")
 	var item := game.item_in_reach(player)
 	var body := game.body_in_reach(player)
-	if body != 0:
+	if body == 0 and not game.loaded_in_reach(player).is_empty():
+		lines.append("E  Fire the pig")
+	elif body != 0:
 		lines.append("E  Carry %s" % game.state.players[body].name)
 	elif not item.is_empty():
 		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)

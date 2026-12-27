@@ -1103,6 +1103,44 @@ def magic_cannon_barrel():
     return parts, False, PROPS / "magic_cannon"
 
 
+def pig_cannon():
+    """The Pig Cannon: a short fat iron barrel tilted 45 degrees up and forwards (-Z), wide enough for a pig, on a wooden carriage.
+    Keep it in step with the scene's collision and muzzle, and with item_at in its def.tres."""
+    lean = .5 ** .5
+    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, .95, 0])  # The barrel's own z runs out of its mouth.
+
+    def dark(image, at):
+        x, y, z = np.moveaxis((at - pivot) @ tilt, -1, 0)
+        image[(z > .49) & (np.hypot(x, y) < .37)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
+
+    tube = lambda rings, tone: ([Loft(rings, tone, "dark iron", dark)], [], tilt, pivot)
+    parts = [tube([(-.60, 0, 0, .16), (-.55, 0, 0, .33), (-.46, 0, 0, .43), (-.05, 0, 0, .43), (.10, 0, 0, .40), (.50, 0, 0, .39)], 0)]
+    for z, r in ((-.36, .455), (.02, .445)):
+        parts.append(tube([(z - .05, 0, 0, r - .03), (z - .03, 0, 0, r), (z + .03, 0, 0, r), (z + .05, 0, 0, r - .03)], .1))
+    parts.append(tube([(-.76, 0, 0, .05), (-.72, 0, 0, .09), (-.67, 0, 0, .09), (-.58, 0, 0, .05)], .05))  # The knob.
+    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
+        a, b = [np.array([.41 * np.cos(t) / np.cos(np.pi / 8), .41 * np.sin(t) / np.cos(np.pi / 8), .55]) for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
+        out = (a + b) / 2 * [1, 1, 0]
+        boards, nails, turn, at = limb(a, b, .085, .05, .12, "dark iron", out / np.linalg.norm(out), stamp="lip")
+        parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
+    # The carriage: a cheek on either side, on planks across two skids.
+    side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for s in (-1, 1):
+        low, high = sorted((s * .50, s * .64))
+        for y0, y1, z0, z1, tone in ((.26, .56, .72, .58, -.08), (.56, .84, .58, .42, .05), (.84, 1.08, .42, .24, -.02)):
+            parts.append(([Board([(-z0, y0), (z0, y0), (z1, y1 + .004), (-z1, y1 + .004)], low, high, tone)],
+                [(np.array([x, (y0 + y1) / 2, high if s > 0 else low]), np.array([0, 0, s])) for x in (-z1 * .7, z1 * .7)], side, HERE))
+        parts.append(([Board([(-.88, 0), (.88, 0), (.80, .15), (-.80, .15)], low - .02, high + .02, -.12)], [], side, HERE))
+        parts.append(limb((s * .40, .95, 0), (s * .70, .95, 0), .075, .075, .05, "iron", stamp="trunnion"))
+    planks, nails = [], []
+    for i in range(5):
+        z = i * .31 - .62
+        planks.append(Board([(-.74, z - .145), (.74, z - .145), (.74, z + .145), (-.74, z + .145)], .15, .265 + .008 * (i % 2), (-.05, .07, -.1, .03, .1)[i]))
+        nails += [(np.array([x, z, .265 + .008 * (i % 2)]), np.array([0, 0, 1])) for x in (-.69, .69)]
+    parts.append((planks, nails, LAID, HERE))
+    return parts, False
+
+
 def rune_glow(name, folder):
     """Only the runes of a prop, on black, for its material's emission."""
     image = np.array(Image.open(PROPS / f"{folder}/{name}.png").convert("RGB"))
@@ -2094,7 +2132,7 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "pig_cannon", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):

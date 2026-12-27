@@ -5,7 +5,12 @@ class_name PropModel
 ## Includes the item lying on it, if any. Nothing in it collides or runs.
 static func create(def: PropDef) -> Node3D:
 	var root: Node3D = def.scene.instantiate()
-	if def.item != &"":
+	if def.in_barrel:
+		var pig: PigModel = Registry.items[def.item].scene.instantiate()
+		pig.tuck_in(true)
+		pig.transform = def.barrel() * Transform3D(Basis.IDENTITY, Vector3.DOWN * MatchState.PIG_MIDDLE)
+		root.add_child(pig)
+	elif def.item != &"":
 		root.add_child(Registry.items[def.item].lay_out(def.item_at, -PI / 4.0))
 	root.process_mode = Node.PROCESS_MODE_DISABLED
 	for body: CollisionObject3D in root.find_children("*", "CollisionObject3D", true, false):

@@ -777,6 +777,23 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.players[1].brought == &"", "a dead pig is worth nothing")
 
 
+func test_a_pig_cannon_starts_loaded_every_round() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"pig_cannon"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 1, map), "a cannon")
+	map.free()
+	var cannon: int = state.props[-1].uid
+	state._begin_fight()
+	var pig := state.pig_loaded_in(cannon)
+	check(not pig.is_empty() and pig.pig.health > 0 and state.is_on_prop(pig), "loaded")
+	pig.erase("loaded")
+	check(state.pig_loaded_in(cannon).is_empty(), "fired")
+	state._begin_pick(Registry.props)
+	check(not state.pig_loaded_in(cannon).is_empty(), "loaded again")
+
+
 func test_the_princess_is_saved_only_once() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

@@ -51,7 +51,7 @@ var props: Array = []
 ## Used crossbows also have {fired}: how many shots are gone.
 ## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
 ## Pigs also have {pig}, as in players.
-## Anything a cannon has swallowed also has {inside}.
+## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
 ## Hats, grenades that have been let go of, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
 var items: Array = []
@@ -432,9 +432,21 @@ func finish(player_id: int) -> bool:
 	return true
 
 
+func load_pig(item: Dictionary, cannon: int, barrel: Transform3D) -> void:
+	item.merge({loaded = cannon, at = barrel.origin, turn = barrel.basis.get_rotation_quaternion()}, true)
+
+
+## The pig in the barrel of this cannon, as in `items`, or nothing.
+func pig_loaded_in(cannon: int) -> Dictionary:
+	for item: Dictionary in items:
+		if item.get("loaded", 0) == cannon:
+			return item
+	return {}
+
+
 ## Whether what this item is stuck to is still whole.
 func is_on_prop(item: Dictionary) -> bool:
-	return props.any(func(placed: Dictionary) -> bool: return placed.uid == item.get("on", 0) and placed.health > 0)
+	return props.any(func(placed: Dictionary) -> bool: return placed.uid == item.get("on", item.get("loaded", 0)) and placed.health > 0)
 
 
 ## What came on this prop never comes back.
@@ -783,6 +795,9 @@ func _lay_out_item(placed: Dictionary) -> void:
 	if def.item == &"" or placed.get("looted", false):
 		return
 	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, (0.0 if def.on_any_side else placed.rot * PI / 2.0) - PI / 4.0)
+	if def.in_barrel:
+		_loosen(items[-1], Vector3.ZERO)
+		load_pig(items[-1], placed.uid, def.transform_at(placed.cell, placed.rot) * def.barrel())
 	if def.on_any_side: # It stays on the wall for as long as this does.
 		items[-1].merge({side = placed.rot, on = placed.uid})
 	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
@@ -893,7 +908,7 @@ func _begin_fight() -> void:
 		player.health = rules.max_health
 		player.alive = true
 	for item: Dictionary in items:
-		if item.has("pig"):
+		if item.has("pig") and not item.has("loaded"):
 			loosen_chest(item)
 	_set_phase(Phase.FIGHT, rules.fight_seconds)
 

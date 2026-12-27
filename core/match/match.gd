@@ -13,6 +13,7 @@ const DEFAULT_MODE := &"normal"
 const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const LOBBY_MAP := &"lobby"
+const CANNON_REACH := 2.4 ## From the middle of a player to the pig in it.
 const LOBBY_REACH := 2.4 ## For the laptop and the button.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
@@ -289,6 +290,10 @@ func _server_pick_up() -> void:
 	var body := body_in_reach(get_player(id))
 	if body != 0:
 		_carry(id, body)
+		return
+	var loaded := loaded_in_reach(get_player(id))
+	if not loaded.is_empty():
+		prop_holder.get_node(str(loaded.loaded)).fire(id)
 		return
 	var item := item_in_reach(get_player(id))
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
@@ -661,7 +666,7 @@ func _explode(blast: Dictionary) -> void:
 ## Hides a loose item or pig from everyone until release_item(). Returns false if it is hidden already.
 func swallow_item(uid: int) -> bool:
 	var index := state.items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
-	if index < 0 or state.items[index].has("inside"):
+	if index < 0 or state.items[index].has("inside") or state.items[index].has("loaded"):
 		return false
 	state.items[index].inside = true
 	_thrown.erase(uid)
@@ -672,6 +677,18 @@ func swallow_item(uid: int) -> bool:
 	return true
 
 
+## Puts a loose pig in the barrel of a cannon.
+func load_pig(loose: Pig, cannon: int, barrel: Transform3D) -> void:
+	var uid := str(loose.name).to_int()
+	for item: Dictionary in state.items:
+		if item.uid == uid and not item.has("inside") and not item.has("loaded"):
+			state.load_pig(item, cannon, barrel)
+			_thrown.erase(uid)
+			loose.load_in(barrel)
+			hear(&"place_metal", barrel.origin)
+			_dirty = true
+
+
 ## Brings it back at `at`, flying at `speed`. It hits people like something thrown by `by`.
 func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	var index := state.items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
@@ -679,8 +696,11 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	if index < 0 or loose == null: # A bomb can go off in there.
 		return
 	state.items[index].erase("inside")
+	state.items[index].erase("loaded")
 	state.items[index].at = at
 	loose.freeze = false
+	if loose is Pig:
+		loose.come_loose()
 	loose.position = at
 	loose.linear_velocity = speed
 	loose.sleeping = false
@@ -843,7 +863,7 @@ func _track_loose_items() -> void:
 	var moved := {}
 	for item: Dictionary in state.items.duplicate():
 		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
-		if hat == null or hat.is_settled:
+		if hat == null or hat.is_settled or item.has("loaded"):
 			continue
 		if _thrown.has(item.uid) and _hit_with_thrown(item.uid, hat) and item.has("thrown"):
 			_detonate(item.uid)
@@ -869,6 +889,10 @@ func _settle_items() -> void:
 		return
 	_items_unsettled = false
 	for item: Dictionary in state.items.duplicate():
+		if item.has("loaded"):
+			if not state.is_on_prop(item): # It broke.
+				release_item(item.uid, item.at, Vector3.ZERO)
+			continue
 		if item.has("turn"):
 			var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 			if hat:
@@ -1093,6 +1117,7 @@ func _sync_items() -> void:
 		item_holder.get_node(key).visible = not item.has("inside")
 		if item_holder.get_node(key) is Pig:
 			item_holder.get_node(key).show_pig(item.pig)
+			item_holder.get_node(key).tuck_in(item.has("loaded"))
 
 
 ## Clients only: the server's loose items move by themselves.
@@ -1117,9 +1142,22 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance and not state.is_live_grenade(item) and not item.has("inside"):
+		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded"):
 			nearest = item
 			distance = gap
+	return nearest
+
+
+## The pig in the nearest cannon this player could fire, unless an item is nearer.
+func loaded_in_reach(player: Player) -> Dictionary:
+	var middle := player.global_position + Vector3.UP
+	var item := item_in_reach(player)
+	var nearest := {}
+	var distance := CANNON_REACH if item.is_empty() else minf(CANNON_REACH, middle.distance_to(item.at))
+	for loaded: Dictionary in state.items:
+		if loaded.has("loaded") and middle.distance_to(loaded.at) < distance:
+			nearest = loaded
+			distance = middle.distance_to(loaded.at)
 	return nearest
 
 

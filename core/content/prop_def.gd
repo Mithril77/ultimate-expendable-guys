@@ -39,6 +39,8 @@ const WEAK_SPOT := &"weak_spot"
 ## An item that lies on top of this at the start of each round, from content/items.
 @export var item := &""
 @export var item_at := Vector3.ZERO
+## A cannon that `item`, a pig, comes loaded in: its middle at `item_at`, facing 45 degrees up. Its scene uses pig_cannon.gd.
+@export var in_barrel := false
 ## How much damage it takes before it breaks. It is whole again the next round.
 @export var health := 1500
 ## What it sounds like when touched: wood, stone or metal.
@@ -54,6 +56,16 @@ var _boxes: Array[AABB] = []
 var _boxes_found := false
 var _solids: Array[Dictionary] = []
 var _samples := PackedVector3Array()
+
+
+## Whether pictures of it are about the whole prop, and not just the item it brings.
+func is_the_point() -> bool:
+	return item == &"" or on_any_side or in_barrel
+
+
+## Where the middle of a pig in its barrel is, in its scene.
+func barrel() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, PI / 4.0), item_at)
 
 
 func snaps_to_tile() -> bool:
