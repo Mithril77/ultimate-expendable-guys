@@ -113,6 +113,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				_thrown.erase(uid)
 	_tend_pigs(delta)
+	for blast in state.burn_fuses(delta):
+		_explode(blast)
 	_settle_items()
 	_check_carriers()
 	if _dirty:
@@ -481,7 +483,7 @@ func _on_pig_fell(distance: float, body: Pig) -> void:
 ## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take the same damage.
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
-	var at: Vector3 = blast.at
+	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
 	_show_blast.rpc(at)
 	for player: Player in player_holder.get_children():
 		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
@@ -514,7 +516,7 @@ func _explode(blast: Dictionary) -> void:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
 
 
-## Sets off the armed bomb that is this item, if it still is one.
+## Sets off the thrown bomb that is this item, if it still is one.
 func _detonate(uid: int) -> void:
 	var bomb := item_holder.get_node_or_null(str(uid)) as LooseItem
 	if bomb == null:
@@ -614,7 +616,7 @@ func _track_loose_items() -> void:
 		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 		if hat == null or hat.is_settled:
 			continue
-		if _thrown.has(item.uid) and _hit_with_thrown(item.uid, hat) and item.has("by"):
+		if _thrown.has(item.uid) and _hit_with_thrown(item.uid, hat) and item.has("thrown"):
 			_detonate(item.uid)
 			continue
 		item.at = hat.position
@@ -826,7 +828,7 @@ func _sync_items() -> void:
 					node.landed.connect(func() -> void: hear(&"body_fall", node.position))
 					node.fell.connect(_on_pig_fell.bind(node), CONNECT_DEFERRED)
 				else:
-					if item.has("by"):
+					if item.has("thrown"):
 						node.bumped.connect(_detonate.bind(item.uid), CONNECT_DEFERRED)
 					node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):

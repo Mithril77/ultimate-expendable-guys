@@ -244,7 +244,7 @@ func apply_data(data: Dictionary) -> void:
 	alive = data.alive
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	if not data.bomb.is_empty():
-		visual.burn()
+		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
 	name_label.text = data.name

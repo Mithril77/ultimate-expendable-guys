@@ -12,5 +12,5 @@ scene = ExtResource("scene")
 icon = ExtResource("icon")
 fits_on_back = false
 in_arms = true
-explodes_on_contact = true
+fuse_seconds = 5.0
 light = ExtResource("throw")

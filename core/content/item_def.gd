@@ -20,9 +20,8 @@ extends Resource
 @export var is_loot := false
 ## Relative chance of each PropDef.Rarity coming out of a chest, common first.
 @export var loot_chances: Array[float] = [70.0, 30.0]
-## A bomb: picking it up arms it for good, and it goes off the next time it hits something after leaving
-## the hands. Its scene uses bomb_fuse.gd.
-@export var explodes_on_contact := false
+## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
+@export var fuse_seconds := 0.0
 ## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
 @export var is_body := false
 

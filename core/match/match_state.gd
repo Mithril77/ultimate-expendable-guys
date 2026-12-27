@@ -29,7 +29,7 @@ var time_left := 0.0
 ## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
-## bomb: {by} while they hold an armed one: who picked it up. Otherwise empty.
+## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## pig: {health, out} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
 ## death: what kind their last one was.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
@@ -42,7 +42,7 @@ var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
 ## Used crossbows also have {fired}: how many shots are gone.
-## Armed bombs also have {by}, as in players.
+## Lit bombs also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
 ## Pigs also have {pig}, as in players.
 ## Hats, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
@@ -359,11 +359,35 @@ func is_holding_hat(player_id: int) -> bool:
 	return held != null and held.is_hat
 
 
-## Sets off an armed bomb that hit something at `at`. Returns {by, at} with the bomb gone from the game,
+## Counts down every lit bomb. Returns the ones that go off now, already gone from the game, as
+## {by} with either {at} or {holder}.
+func burn_fuses(delta: float) -> Array[Dictionary]:
+	var blasts: Array[Dictionary] = []
+	if phase != Phase.FIGHT:
+		return blasts
+	for id: int in players:
+		var player: Dictionary = players[id]
+		if player.bomb.is_empty():
+			continue
+		player.bomb.fuse -= delta
+		if player.bomb.fuse <= 0.0:
+			blasts.append({by = player.bomb.by, holder = id})
+			player.bomb = {}
+			player.slots[player.active] = &"" # Too big to be anywhere else.
+	for item: Dictionary in items.duplicate():
+		if item.has("fuse"):
+			item.fuse -= delta
+			if item.fuse <= 0.0:
+				blasts.append({by = item.by, at = item.at})
+				items.erase(item)
+	return blasts
+
+
+## Sets off a thrown bomb that hit something at `at`. Returns {by, at} with the bomb gone from the game,
 ## or nothing if it can't go off.
 func detonate(uid: int, at: Vector3) -> Dictionary:
 	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
-	if phase != Phase.FIGHT or index < 0 or not items[index].has("by"):
+	if phase != Phase.FIGHT or index < 0 or not items[index].has("thrown"):
 		return {}
 	var by: int = items[index].by
 	items.remove_at(index)
@@ -401,6 +425,8 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	if not player.pig.is_empty():
 		player.pig.out = rules.knockout_seconds
 	_let_go(player, player.active, at, yaw, push)
+	if items[-1].has("fuse"):
+		items[-1].thrown = true
 	return true
 
 
@@ -466,6 +492,7 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
 	var chest_from: int = items[index].get("from", 0)
+	var fuse: float = items[index].get("fuse", Registry.items[id].fuse_seconds)
 	var pig: Dictionary = items[index].get("pig", {})
 	var fired: int = items[index].get("fired", 0)
 	items.remove_at(index)
@@ -475,8 +502,8 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	if chest_from != 0:
 		player.chest_from = chest_from
 	player.pig = pig if not pig.is_empty() else player.pig
-	if Registry.items[id].explodes_on_contact: # Picking it up arms it. Whoever had it last gets the credit.
-		player.bomb = {by = player_id}
+	if fuse > 0.0: # Picking it up lights it. Whoever had it last gets the credit.
+		player.bomb = {fuse = fuse, by = player_id}
 	return true
 
 
@@ -539,7 +566,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 		_loosen(items[-1], push)
 	if Registry.items[id].is_loot:
 		items[-1].from = player.chest_from
-	if not player.bomb.is_empty() and Registry.items[id].explodes_on_contact:
+	if not player.bomb.is_empty() and Registry.items[id].fuse_seconds > 0.0:
 		items[-1].merge(player.bomb)
 		player.bomb = {}
 	if Registry.items[id].animal_health > 0:

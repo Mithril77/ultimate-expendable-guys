@@ -1,6 +1,6 @@
 class_name LooseItem
 extends RigidBody3D
-## A hat, chest, armed bomb or pig nobody has, tumbling around. Only the server simulates it; clients glide to
+## A hat, chest, lit bomb or pig nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -29,8 +29,8 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 	var model: Node3D = (Registry.cosmetics[item.id].scene if def.is_hat else def.scene).instantiate()
 	if def.is_hat:
 		Registry.cosmetics[item.id].paint(model)
-	if model is BombFuse and item.has("by"):
-		model.light()
+	if model is BombFuse and item.has("fuse"):
+		model.light(item.fuse)
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
 	var in_model := model.transform * mesh.transform
 	var middle := in_model * mesh.get_aabb().get_center()

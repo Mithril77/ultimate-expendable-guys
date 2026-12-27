@@ -544,7 +544,7 @@ func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
 	map.free()
 
 
-func test_bombs_go_off_on_contact_once_picked_up() -> void:
+func test_bombs_burn_from_the_first_pick_up() -> void:
 	var state := _match_with(2)
 	_start_placing(state)
 	state.players[1].prop = &"bomb"
@@ -552,17 +552,34 @@ func test_bombs_go_off_on_contact_once_picked_up() -> void:
 	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a bomb")
 	map.free()
 	state._begin_fight()
-	check(state.detonate(state.items[0].uid, Vector3.ZERO).is_empty(), "not armed yet")
+	check(state.burn_fuses(60.0).is_empty(), "not lit yet")
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	check(state.burn_fuses(3.0).is_empty(), "still burning")
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
 	check_equal([state.players[1].bomb, state.items[0].by], [{}, 1])
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
-	check(state.throw_item(2, Vector3.UP, Vector3.FORWARD), "thrown back")
-	check_equal(state.detonate(state.items[0].uid, Vector3.ONE), {by = 2, at = Vector3.ONE})
+	check_equal(state.burn_fuses(2.1), [{by = 2, holder = 2}] as Array[Dictionary])
 	check_equal([state.players[2].slots, state.items.size()], [[&"", &""], 0])
 	state._begin_pick(Registry.props)
-	check_equal(state.items.size(), 1) # Back, and not armed.
-	check(not state.items[0].has("by"), "a fresh bomb")
+	check_equal(state.items.size(), 1) # Back, and not lit.
+	check(not state.items[0].has("fuse"), "a fresh fuse")
+
+
+func test_only_thrown_bombs_go_off_on_contact() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"bomb"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a bomb")
+	map.free()
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.drop_all(1, Vector3.ZERO)
+	check(state.detonate(state.items[0].uid, Vector3.ZERO).is_empty(), "dropped, not thrown")
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	check(state.throw_item(2, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal(state.detonate(state.items[0].uid, Vector3.ONE), {by = 2, at = Vector3.ONE})
+	check(state.items.is_empty(), "gone off")
 
 
 func test_pigs_are_carried_thrown_and_scored() -> void:

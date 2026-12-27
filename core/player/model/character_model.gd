@@ -162,11 +162,11 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK_AIMED if stowed.is_aimed else ItemPose.ON_BACK))
 
 
-## Shows the bomb in their arms burning.
-func burn() -> void:
+## Shows the bomb in their arms burning, with this many seconds to go.
+func burn(seconds: float) -> void:
 	for holder in _carried:
 		if holder.get_child(0) is BombFuse:
-			holder.get_child(0).light()
+			holder.get_child(0).light(seconds)
 
 
 ## Shows whether the pig in their arms is awake, knocked out or dead.
