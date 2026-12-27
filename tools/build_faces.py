@@ -1,7 +1,7 @@
 """Builds the faces: makeup, scars and face paint, as textures that hold only the paint, laid out like the body's own.
 
-Run after changing the female's body: python tools/build_faces.py
-Saves content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours, and def.tres.
+Run after changing a body: python tools/build_faces.py
+Saves <id>.png, then <id>_1.png and so on for other colours, and def.tres, in content/cosmetics/<id> for his and content/cosmetics_female/<id> for hers.
 """
 from pathlib import Path
 
@@ -9,9 +9,10 @@ import numpy as np
 from PIL import Image
 
 import build_character as body
-import build_character_female as female
+import paint_character as male
 
-CONTENT = Path(__file__).resolve().parent.parent / "content" / "cosmetics_female"
+CONTENT = Path(__file__).resolve().parent.parent / "content"
+# Hers.
 # Each map is a face in the texture's own pixels. The number is the row that it starts at: the eyes are rows 200 to 196,
 # the mouth 190 and 189. A map of 10 columns is the right half, from the centre line out. One of 19 is a whole face.
 # After it can come flicks from the corner of the eye: their row, and from where to where they go from back to front, and a letter if not w.
@@ -189,24 +190,147 @@ def painter(face, palette, alpha):
     return paint
 
 
-layout = []
-cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
-body.eye_marks = female.eye_marks
-body.unwrap = lambda corners, polygons, _: layout.extend((corners, polygons, cups)) or female.unwrap(corners, polygons, cups, female.paint)
-body.build()
-for name, (face, title, rarity, main, extra) in FACES.items():
-    folder = CONTENT / name
+def save(content, name, title, rarity, main, extra, palettes, draw):
+    folder = CONTENT / content / name
     folder.mkdir(parents=True, exist_ok=True)
-    palettes = PALETTES[name]
     for number, palette in enumerate(palettes):
-        sheet, cover = (female.unwrap(*layout, painter(face, palette, alpha))[0] for alpha in (False, True))
+        sheet, cover = (draw(palette, alpha) for alpha in (False, True))
         Image.fromarray(np.dstack([sheet, cover[:, :, 0]])[::-1]).save(folder / (f"{name}_{number}.png" if number else f"{name}.png"))
     files = [("skin", f"{name}.png")] + [(f"color_{i}", f"{name}_{i}.png") for i in range(1, len(palettes))]
     lines = ['[gd_resource type="Resource" script_class="CosmeticDef" format=3]', "", '[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]']
-    lines += [f'[ext_resource type="Texture2D" path="res://content/cosmetics_female/{name}/{file}" id="{key}"]' for key, file in files]
+    lines += [f'[ext_resource type="Texture2D" path="res://content/{content}/{name}/{file}" id="{key}"]' for key, file in files]
     lines += ["", "[resource]", 'script = ExtResource("script")', f'display_name = "{title}"', 'slot = &"face"'] + ["rarity = 1"] * rarity + ['bone = &""', 'skin = ExtResource("skin")'] + extra
     if len(palettes) > 1:
         lines.append("colors = Array[Texture2D]([" + ", ".join(f'ExtResource("{key}")' for key, _ in files[1:]) + "])")
     colors = [[int(palette[main][0][k:k + 2], 16) / 255 for k in (0, 2, 4)] for palette in palettes]
     lines.append("swatches = Array[Color]([" + ", ".join("Color({:.3f}, {:.3f}, {:.3f}, 1)".format(*color) for color in colors) + "])")
     (folder / "def.tres").write_text("\n".join(lines) + "\n")
+
+
+# His. Maps are like hers, but every one goes from his left to his right, starting at the column given, and wraps round the
+# sides of the head: a column is a pixel along the skin. His lashes are row 216, the eyes 215 and 214, from column 3 to 7, and the mouth is 205.
+EYE_SCAR = (222, -9, """
+...sh....
+...sh....
+...sh....
+....sh...
+....sh...
+....sh...
+....s....
+.........
+.........
+....sh...
+...sh....
+...sh....
+...sh....
+..sh.....
+..s......
+""")
+NOSE_SCAR = (213, -4, """
+ss.......
+hhssss...
+..hhhhsss
+......hhh
+""")
+HUNTER_EYES = (217, -9, """
+.uuuuuuut.tuuuuuuu.
+.lLLLLLut.tuLLLLLl.
+.v.....ut.tu.....v.
+.......t...t.......
+..tttt.......tttt..
+""")
+HUNTER_SMEAR = (213, -17, """
+........bbaaaab.....bbaaabb........
+....bbaaaaaaaaab...baaaaaaaabb.....
+...baaaaaacaaaab...baaacaaaaaaab...
+..baaaabbaaaaab.....baaaaaabbaab...
+....bb..baaabb.......baaaab...bb...
+.......baaab..........bbaab........
+........bb.............ba..........
+........b...............b..........
+""")
+EAGLE_PAINT = (223, 0, """
+................a..
+.............aaaa..
+..........aaaaaaa..
+.......aaaaaaaaa...
+.....aaaaaaaa......
+a...aaaaaaaa.aaaa..
+aa.aaaaaaaaaaaaaa..
+aaa.....aaaaaaa....
+aaa.....aaaa.......
+aaa.....aaaaaaaa...
+aaaaaaaaaaaaaa.....
+aaaaaaaaaa.........
+.aaaaaaaaaaaa......
+..aaaaaaaa.........
+...aaaa.aaa........
+....aa...aa........
+.....a.............
+""")
+SCAR = {"s": ("7e3a33", .80), "h": ("dba590", .55)}
+MUD = {"a": ("4a3320", .88), "b": ("4a3320", .45), "c": ("33220f", .92)}
+WOAD = [{"a": (color, .93), "b": (light, .93), "c": (dark, .93), "e": (color, .5)} for color, light, dark in (("3a5272", "4a6282", "2b3f5a"), ("7c2526", "8e3632", "5a181a"))]
+HIS_FACES = {
+    "highland_paint": (None, "Highland Paint", 1, "a", [], WOAD),
+    "eagle_paint": (EAGLE_PAINT, "Eagle Paint", 1, "a", ["painted_lids = true"], WOAD),
+    "hunter_eyes": (HUNTER_EYES, "Hunter Eyes", 0, "u", ["lid = Color(0.353, 0.220, 0.165, 1)"], [{"l": ("0d090a", 1), "L": ("0d090a", 1), "u": ("3a2019", .80), "t": ("3a2019", .38), "v": ("0d090a", .45)}]),
+    "hunter_smear": (HUNTER_SMEAR, "Hunter Smear", 0, "a", [], [MUD]),
+    "eye_scar": (EYE_SCAR, "Eye Scar", 0, "s", [], [SCAR]),
+    "nose_scar": (NOSE_SCAR, "Nose Scar", 0, "s", [], [SCAR]),
+}
+
+
+def highland(x, forward, z, row, grain):
+    """One half of the face, and a strip down the far side of the other, both running down onto the neck."""
+    chance = lambda seed: np.modf(np.abs(np.sin(grain * 12.9898 + row * 78.233 + seed) * 43758.5453))[0]
+    column = np.floor(x * male.DENSITY + .5)
+    half = x > np.interp(z, (1.60, 1.63, 1.645, 1.69, 1.71, 1.75), (.000, .000, .012, .010, .006, .010))
+    strip = -x > np.interp(z, (1.50, 1.575, 1.61, 1.65, 1.685, 1.75), (.020, .020, .038, .060, .064, .056))
+    drip = 1.500 + .030 * np.modf(np.abs(np.sin(np.floor(column / 2) * 12.9898) * 43758.5453))[0]
+    worn = (half | strip) & (z > drip) & (z < 1.80) & (forward > np.interp(z, (1.50, 1.60, 1.66), (.010, .016, .024)))
+    side = np.abs(column)
+    worn &= ~((row >= 214) & (row <= 216) & (side >= 3) & (side <= 7) & (forward > .08))  # The eyes.
+    worn &= ~((row == 205) & (side <= 3) & (forward > .08))  # The mouth.
+    return np.where(worn, np.where(chance(1) > .95, "b", np.where(chance(2) > .95, "c", "a")), ".")
+
+
+def his_painter(face, palette, alpha):
+    def paint(p, n, soft, _):
+        x, forward, z = p.T
+        row, column = (np.floor(v * male.DENSITY + .5).astype(int) for v in (z, x))
+        if face is None:
+            keys = highland(x, forward, z, row, np.where(n[:, 1] > .35, column, np.floor(forward * male.DENSITY + .5) + 40))
+        else:
+            top, left, text = face
+            rows = text.split()
+            around = np.where(n[:, 1] > .35, np.abs(column), np.floor((np.abs(x) + np.maximum(.095 - forward, 0)) * male.DENSITY + .5)).astype(int)
+            around = around if left == 0 else around * np.where(x < 0, -1, 1) - left
+            down = top - row
+            on = (down >= 0) & (down < len(rows)) & (around >= 0) & (around < len(rows[0])) & (forward > .018)
+            keys = np.array([rows[d][a] if a < len(rows[d]) else "." for d, a in zip(np.where(on, down, 0), np.where(on, around, 0))])
+            keys = np.where(on, keys, ".")
+        result = np.zeros((len(p), 3))
+        for key, (color, cover) in palette.items():
+            result[keys == key] = cover * 255 if alpha else [int(color[k:k + 2], 16) for k in (0, 2, 4)]
+        return result
+
+    return paint
+
+
+layout = []
+unwrap = male.unwrap
+body.unwrap = lambda *given: layout.extend(given[:3]) or unwrap(*given)
+body.build()
+for name, (face, *about, palettes) in HIS_FACES.items():
+    save("cosmetics", name, *about, palettes, lambda palette, alpha: unwrap(*layout, his_painter(face, palette, alpha))[0])
+
+import build_character_female as female  # Only now: it reshapes the body.
+
+layout = []
+cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
+body.eye_marks = female.eye_marks
+body.unwrap = lambda corners, polygons, _: layout.extend((corners, polygons, cups)) or female.unwrap(corners, polygons, cups, female.paint)
+body.build()
+for name, (face, *about) in FACES.items():
+    save("cosmetics_female", name, *about, PALETTES[name], lambda palette, alpha: female.unwrap(*layout, painter(face, palette, alpha))[0])

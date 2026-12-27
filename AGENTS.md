@@ -78,7 +78,7 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Hair colours** (slot `hair_color`) are for both bodies as well, and set `shared`. Hair, beards and eyebrows all take the one that is chosen, so a hairstyle or beard has no `colors` or `swatches`, and is painted only in `HAIR` from its build script. To add a colour, copy `content/cosmetics/hair_red/def.tres` and change its four `tones`, dark to light, and its swatch.
 
-**Faces** (slot `face`) are painted on as well: makeup, scars, face paint or slight changes to the eyes, never the shape. Their `skin` and `colors` hold only the paint, on a clear background, made by `tools/build_faces.py`. Only the female has any so far.
+**Faces** (slot `face`) are painted on as well: makeup, scars, face paint or slight changes to the eyes, never the shape. Their `skin` and `colors` hold only the paint, on a clear background, made by `tools/build_faces.py`.
 
 **Cosmetic rules:** set `rarity` (0 common, 1 uncommon, 2 rare, which only the Rare Loot Chest gives). `starter` means everyone owns it from the start; anything else has to be unlocked. `archived` takes it out of the loot chests, so only the debug key that unlocks everything gives it.
 
