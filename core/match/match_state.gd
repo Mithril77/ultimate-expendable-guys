@@ -313,6 +313,8 @@ func _touches_map(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 
 func _touches(placed: Dictionary, def: PropDef, cell: Vector3i, rot: int) -> bool:
 	var other: PropDef = Registry.props[placed.id]
+	if def.stands_alone or other.stands_alone:
+		return false
 	return FlatSurfaces.touch(def.solids(), def.transform_at(cell, rot), other.solids(), other.transform_at(placed.cell, placed.rot))
 
 
@@ -335,6 +337,8 @@ func _surfaces(map: MapRoot) -> Array[AABB]:
 	var boxes := map.solid_boxes().duplicate()
 	for placed: Dictionary in props:
 		var placed_def: PropDef = Registry.props[placed.id]
+		if placed_def.stands_alone:
+			continue
 		for box in placed_def.solid_boxes():
 			boxes.append(placed_def.transform_at(placed.cell, placed.rot) * box)
 	return boxes

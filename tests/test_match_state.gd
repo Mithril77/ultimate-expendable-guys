@@ -807,7 +807,10 @@ func test_cannons_tilt() -> void:
 	var magic: PropDef = Registry.props[&"magic_cannon"]
 	var way := -magic.transform_at(Vector3i.ZERO, 12 + 1).basis.z
 	check(way.is_equal_approx(Vector3(-1, 0, 1).normalized()), "three eighths of a turn: %s" % way)
-	check(state.can_place(magic, Vector3i(3, 3, 3), 12, map), "in mid-air")
+	state.props.append({uid = 950, id = &"magic_cannon", cell = Vector3i(3, 3, 3), rot = 12, owner = 1, health = 1})
+	check(state.can_place(magic, Vector3i(5, 3, 3), 12, map), "in mid-air")
+	for cell: Vector3i in [Vector3i(3, 4, 3), Vector3i(4, 3, 3), Vector3i(3, 2, 3)]:
+		check(not state.can_place(Registry.props[&"box"], cell * 2, 0, map) and not state.is_held(Registry.props[&"stone_wall"], cell, 0, map), "nothing holds on to it")
 	map.free()
 
 

@@ -40,7 +40,7 @@ const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
-const STUCK_DEPTH := 0.12 ## How far from there a dart ends up.
+const STUCK_DEPTH := 0.12 ## How far from there an arrow or a dart ends up.
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
@@ -803,10 +803,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 		return false
 	if strike.call() and arrow.by_hand: # Not for the autocrossbows they placed.
 		_confirm_hit(arrow.by)
-	if arrow.dart:
-		_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
-	else:
-		_remove_arrow.rpc(arrow.name)
+	_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
 	return true
 
 
@@ -980,7 +977,7 @@ func _show_arrow(number: int, from: Transform3D, by: int, by_hand: bool, dart: S
 	add_child(arrow)
 
 
-## Leaves a dart in a player or an animal, at a spot seen from them.
+## Leaves an arrow or a dart in a player or an animal, at a spot seen from them.
 @rpc("authority", "call_local", "reliable")
 func _stick_arrow(arrow: String, in_player: bool, holder: String, spot: Vector3) -> void:
 	var struck: Node3D = (player_holder if in_player else item_holder).get_node_or_null(holder)

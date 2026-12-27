@@ -27,6 +27,8 @@ const WEAK_SPOT := &"weak_spot"
 @export var needs_floor := false
 ## Holds itself up, and whatever is joined to it, so it can go in mid-air.
 @export var floats := false
+## With `floats`: nothing else can be built off it.
+@export var stands_alone := false
 ## The box round a balloon over the middle of this floor. Any damage to it breaks the whole prop, and nothing can be built
 ## in the middle of the tile, from the floor to its top. In the scene it is a body in the group WEAK_SPOT.
 @export var weak_spot := AABB()

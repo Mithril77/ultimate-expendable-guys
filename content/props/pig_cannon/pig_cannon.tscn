@@ -10,10 +10,10 @@
 points = PackedVector3Array(0.97, 0, 0.4018, 0.97, 0.27, 0.4018, 0.4018, 0, 0.97, 0.4018, 0.27, 0.97, -0.4018, 0, 0.97, -0.4018, 0.27, 0.97, -0.97, 0, 0.4018, -0.97, 0.27, 0.4018, -0.97, 0, -0.4018, -0.97, 0.27, -0.4018, -0.4018, 0, -0.97, -0.4018, 0.27, -0.97, 0.4018, 0, -0.97, 0.4018, 0.27, -0.97, 0.97, 0, -0.4018, 0.97, 0.27, -0.4018)
 
 [sub_resource type="BoxShape3D" id="cheeks"]
-size = Vector3(1.28, 0.7, 0.9)
+size = Vector3(1.12, 0.7, 0.9)
 
 [sub_resource type="BoxShape3D" id="barrel"]
-size = Vector3(0.8, 0.8, 1.2)
+size = Vector3(0.66, 0.66, 1.2)
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")

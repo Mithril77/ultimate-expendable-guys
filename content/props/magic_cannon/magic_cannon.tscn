@@ -6,7 +6,7 @@
 [ext_resource type="Texture2D" path="res://content/props/magic_cannon/magic_cannon_barrel_glow.png" id="glow"]
 
 [sub_resource type="BoxShape3D" id="barrel"]
-size = Vector3(0.62, 0.62, 1.6)
+size = Vector3(0.8, 0.8, 1.2)
 
 [sub_resource type="StandardMaterial3D" id="barrel_mat"]
 albedo_texture = ExtResource("barrel_texture")
@@ -121,7 +121,7 @@ omni_range = 2.6
 transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 2.344, -1.344)
 
 [node name="Flash" type="CPUParticles3D" parent="." groups=["barrel"]]
-position = Vector3(0, 1.55, -0.72)
+position = Vector3(0, 1.45, -0.45)
 emitting = false
 amount = 50
 lifetime = 0.45
@@ -145,7 +145,7 @@ scale_amount_curve = SubResource("size")
 color_ramp = SubResource("spell")
 
 [node name="Lamp" type="OmniLight3D" parent="." groups=["barrel"]]
-position = Vector3(0, 1.75, -1)
+position = Vector3(0, 1.75, -0.8)
 light_color = Color(0.45, 0.85, 1, 1)
 light_energy = 0.0
 omni_range = 8.0

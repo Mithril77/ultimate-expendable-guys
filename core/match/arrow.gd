@@ -1,6 +1,6 @@
 class_name Arrow
 extends Node3D
-## An arrow in flight, dead straight, or a dart, which falls a little and sticks in players too. Every machine flies its own, but only the server's hurts anything.
+## An arrow in flight, dead straight, or a dart, which falls a little. Both stick in what they hit. Every machine flies its own, but only the server's hurts anything.
 ## Its origin is its tip, and it flies towards -Z.
 
 const MODEL := preload("res://content/props/autocrossbow/arrow.tscn")
@@ -10,6 +10,7 @@ const STUCK_TIME := 1.0 ## How long it stays in whatever it hit, if a prop shot 
 
 const DART_SPEED := 22.0
 const DART_FALL := 9.8
+const ARROW_DEPTH := 0.08 ## How far past the middle of a bone an arrow's gets.
 const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
@@ -57,7 +58,7 @@ func _process(_delta: float) -> void:
 		global_transform = _holder.global_transform * _place
 
 
-## Leaves a dart in a player or an animal, with its tip about at `spot`.
+## Leaves it in a player or an animal, with its tip about at `spot`.
 func stick_in(struck: Node3D, spot: Vector3) -> void:
 	var inside := struck.global_transform
 	if struck is Player:
@@ -70,7 +71,7 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 				nearest = on_bone.distance_to(spot)
 				_bone = bone
 				inside = bones[bone]
-				global_position = on_bone + global_basis.z.normalized() * SKIN
+				global_position = on_bone + global_basis.z.normalized() * (SKIN if dart else -ARROW_DEPTH)
 	else:
 		global_position = spot
 	_stay_in(struck, inside)

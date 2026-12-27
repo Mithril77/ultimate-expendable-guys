@@ -1060,60 +1060,55 @@ def claymore_legs():
 DAGAZ = "1000001 1100011 1010101 1001001 1010101 1100011 1000001"
 
 
+LEAN = np.array([[1, 0, 0], [0, -.5 ** .5, .5 ** .5], [0, -.5 ** .5, -.5 ** .5]])  # Cannons are built 45 degrees up and forwards (-Z). Their own z runs out of the mouth.
+
+
+def short_barrel(pivot, stone, wide, bands, paint):
+    """A short fat barrel for a cannon. wide: how wide, next to the Magic Cannon's. bands: (where along it, radius)."""
+    tube = lambda rings, tone: ([Loft([(z, 0, 0, r * wide) for z, r in rings], tone, stone, paint)], [], LEAN, pivot)
+    parts = [tube([(-.60, .16), (-.55, .33), (-.46, .43), (-.05, .43), (.10, .40), (.50, .39)], 0)]
+    for z, r in bands:
+        parts.append(tube([(z - .05, r - .03), (z - .03, r), (z + .03, r), (z + .05, r - .03)], .1))
+    parts.append(tube([(-.76, .05), (-.72, .09), (-.67, .09), (-.58, .05)], .05))  # The knob.
+    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
+        a, b = [np.array([.41 * wide * np.cos(t) / np.cos(np.pi / 8), .41 * wide * np.sin(t) / np.cos(np.pi / 8), .55]) for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
+        out = (a + b) / 2 * [1, 1, 0]
+        boards, nails, turn, at = limb(a, b, .085, .05 * wide, .12, stone, out / np.linalg.norm(out), stamp="lip")
+        parts.append((boards, nails, LEAN @ turn, LEAN @ at + pivot))
+    return parts
+
+
 def magic_cannon_barrel():
-    """The Magic Cannon itself: a black cast iron barrel tilted 45 degrees up and forwards (-Z), with one glowing rune carved
-    into its back. Keep it in step with the scene's collision and muzzle. Its numbers are blown down by `size`."""
-    lean, size = .5 ** .5, .45
-    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 1, 0])  # The barrel's own z runs out of its mouth.
+    """The Magic Cannon: a black cast iron barrel with one glowing rune carved into its back. Keep it in step with the scene's
+    collision and muzzle."""
+    pivot, cell = np.array([0, 1, 0]), .044
     glyph = np.array([[c == "1" for c in row] for row in DAGAZ.split()])
     glyph = np.pad(glyph, 1)
     edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
 
     def carved(image, at):
-        x, y, z = np.moveaxis((at - pivot) / size @ tilt, -1, 0)
-        far = np.hypot(x, y)
-        i, j = np.floor(x / .09 + 4.5).astype(int), np.floor((-.18 - z) / .09).astype(int)
-        on = (y < -.4) & (i >= 0) & (i < 9) & (j >= 0) & (j < 9)
+        x, y, z = np.moveaxis((at - pivot) @ LEAN, -1, 0)
+        i, j = np.floor(x / cell + 4.5).astype(int), np.floor((.02 - z) / cell).astype(int)
+        on = (y < -.2) & (i >= 0) & (i < 9) & (j >= 0) & (j < 9)
         i, j = np.clip(i, 0, 8), np.clip(j, 0, 8)
         image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
         image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
-        image[(z > 1.54) & (far < .5)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
+        image[(z > .49) & (np.hypot(x, y) < .37)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
 
-    tube = lambda rings, tone: ([Loft([(z * size, 0, 0, r * size) for z, r in rings], tone, "cast iron", carved)], [], tilt, pivot)
-    parts = [tube([(-1.55, .3), (-1.46, .62), (-1.3, .75), (-.02, .69), (.02, .62), (1.12, .5), (1.36, .54), (1.55, .6)], 0)]
-    for z, r in ((-1.18, .8), (.04, .74), (1.1, .57)):
-        parts.append(tube([(z - .07, r - .04), (z - .04, r), (z + .04, r), (z + .07, r - .04)], .08))
-    parts.append(tube([(-1.7, .11), (-1.5, .15)], 0))
-    parts.append(tube([(-1.94, .09), (-1.86, .19), (-1.76, .19), (-1.66, .1)], .05))  # The knob.
-    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
-        a, b = [np.array([.55 * np.cos(t), .55 * np.sin(t), 1.6]) * size / [np.cos(np.pi / 8), np.cos(np.pi / 8), 1] for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
-        out = (a + b) / 2 * [1, 1, 0]
-        boards, nails, turn, at = limb(a, b, .13 * size, .1 * size, .08, "cast iron", out / np.linalg.norm(out), stamp="lip")
-        parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
-    return parts, False, PROPS / "magic_cannon"
+    return short_barrel(pivot, "cast iron", 1.0, ((-.44, .455), (.08, .435)), carved), False, PROPS / "magic_cannon"
 
 
 def pig_cannon_barrel():
-    """The Pig Cannon's short fat iron barrel, tilted 45 degrees up and forwards (-Z), and wide enough for a pig.
-    Keep it in step with the scene's collision and muzzle, and with item_at in its def.tres."""
-    lean = .5 ** .5
-    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, .95, 0])  # The barrel's own z runs out of its mouth.
+    """The Pig Cannon's iron barrel, just wide enough for a pig. Keep it in step with the scene's collision and muzzle, and with
+    item_at in its def.tres."""
+    pivot, wide = np.array([0, .95, 0]), .81
 
     def dark(image, at):
-        x, y, z = np.moveaxis((at - pivot) @ tilt, -1, 0)
-        image[(z > .49) & (np.hypot(x, y) < .37)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
+        x, y, z = np.moveaxis((at - pivot) @ LEAN, -1, 0)
+        image[(z > .49) & (np.hypot(x, y) < .37 * wide)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
 
-    tube = lambda rings, tone: ([Loft(rings, tone, "dark iron", dark)], [], tilt, pivot)
-    parts = [tube([(-.60, 0, 0, .16), (-.55, 0, 0, .33), (-.46, 0, 0, .43), (-.05, 0, 0, .43), (.10, 0, 0, .40), (.50, 0, 0, .39)], 0)]
-    for z, r in ((-.36, .455), (.02, .445)):
-        parts.append(tube([(z - .05, 0, 0, r - .03), (z - .03, 0, 0, r), (z + .03, 0, 0, r), (z + .05, 0, 0, r - .03)], .1))
-    parts.append(tube([(-.76, 0, 0, .05), (-.72, 0, 0, .09), (-.67, 0, 0, .09), (-.58, 0, 0, .05)], .05))  # The knob.
-    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
-        a, b = [np.array([.41 * np.cos(t) / np.cos(np.pi / 8), .41 * np.sin(t) / np.cos(np.pi / 8), .55]) for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
-        out = (a + b) / 2 * [1, 1, 0]
-        boards, nails, turn, at = limb(a, b, .085, .05, .12, "dark iron", out / np.linalg.norm(out), stamp="lip")
-        parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
-    parts.append(limb((-.70, .95, 0), (.70, .95, 0), .075, .075, .05, "iron", stamp="trunnion"))
+    parts = short_barrel(pivot, "dark iron", wide, ((-.36, .455), (.02, .445)), dark)
+    parts.append(limb((-.62, .95, 0), (.62, .95, 0), .075, .075, .05, "iron", stamp="trunnion"))
     return parts, False, PROPS / "pig_cannon"
 
 
@@ -1122,7 +1117,7 @@ def pig_cannon():
     parts = []
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for s in (-1, 1):
-        low, high = sorted((s * .50, s * .64))
+        low, high = sorted((s * .42, s * .56))
         for y0, y1, z0, z1, tone in ((.26, .56, .60, .50, -.08), (.56, .84, .50, .38, .05), (.84, 1.08, .38, .24, -.02)):
             parts.append(([Board([(-z0, y0), (z0, y0), (z1, y1 + .004), (-z1, y1 + .004)], low, high, tone)],
                 [(np.array([x, (y0 + y1) / 2, high if s > 0 else low]), np.array([0, 0, s])) for x in (-z1 * .7, z1 * .7)], side, HERE))
