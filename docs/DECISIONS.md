@@ -106,4 +106,4 @@
 | Other objectives | None yet |
 | Character and map art | A male and a female low-poly body, wearing the outfit they chose; the map is a closed 40 m room of Testing Blocks |
 
-When something is decided, move it to Settled in the same pull request that builds it.
+When something is decided, move it to Settled in the same change that builds it.

@@ -1,4 +1,4 @@
-# Run by hand before a multiplayer playtest: Actions > Multiplayer check > Run workflow.
+# Run by hand before a multiplayer playtest: Actions > Multiplayer check > Run workflow, with next as the branch.
 name: Multiplayer check
 on: workflow_dispatch
 jobs:
