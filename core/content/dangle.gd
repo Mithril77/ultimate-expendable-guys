@@ -14,6 +14,7 @@ const TELEPORT := 1.0 ## Metres in one frame that are no real movement.
 @export var clear_of := &"" ## A bone. The worn limits then count from where this bone hangs, not from the hinge: long hair stays off the chest's back however the head turns.
 
 var worn := false
+var held := false ## Stays as it was made. For hair that a hat presses down.
 
 var _angle := 0.0
 var _side := 0.0
@@ -35,6 +36,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var hinge := (get_parent() as Node3D).global_transform * _rest
+	if held:
+		transform = _rest
+		_tip = Vector3.INF
+		return
 	if _tip.distance_to(hinge.origin) > TELEPORT:
 		_tip = hinge * (Vector3.DOWN * LENGTH)
 		_last_tip = _tip

@@ -98,7 +98,8 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     sway: how far the air moves each point, in metres. The shader reads it from the second UV.
     bones: more bones, that Drape swings, as name -> (parent, head, tail).
     hinge: makes the second material an object of its own, "dangle", that can swing from here.
-    For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent)."""
+    For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent), and True after that for one that takes
+    the shape under a hat as well. The game holds it still there."""
     corners, mirrored = [tuple(p) for p in points], []
     for i, (x, y, z) in enumerate(corners[:]):
         lone = not mirror or abs(x) < 1e-5
@@ -161,6 +162,7 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     mesh.materials.append(material)
     model = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(model)
+    reshaped = [(model, Vector())]
     if hinge:
         dangles = hinge if isinstance(hinge, list) else [("dangle", lambda at: True, hinge, None)]
         whole, made = mesh.copy(), {None: (model, Vector())}
@@ -174,7 +176,7 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             shape.to_mesh(part.data)
 
         keep(model, lambda is_second, at: not is_second)
-        for title, belongs, at, parent in dangles:
+        for title, belongs, at, parent, *shaped in dangles:
             part = bpy.data.objects.new(title, whole.copy())
             bpy.context.scene.collection.objects.link(part)
             keep(part, lambda is_second, middle: is_second and belongs(middle))
@@ -182,13 +184,15 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             part.parent, above = made[parent]  # Under the model, so the model stays the first mesh.
             part.location = at - above
             made[title] = part, at
-    if under_hat or over_hair:
-        model.shape_key_add(name="Basis")
-        flat = model.shape_key_add(name="under_hat" if under_hat else "over_hair")
+            if shaped:
+                reshaped.append((part, at))
+    for part, at in reshaped if under_hat or over_hair else []:
+        part.shape_key_add(name="Basis")
+        flat = part.shape_key_add(name="under_hat" if under_hat else "over_hair")
         for i, (x, y, z) in enumerate(under_hat or over_hair):
-            flat.data[i].co = (x, y, z)
+            flat.data[i].co = Vector((x, y, z)) - at
             if mirrored[i] != i:
-                flat.data[mirrored[i]].co = (-x, y, z)
+                flat.data[mirrored[i]].co = Vector((-x, y, z)) - at
     if weights:
         model.parent = rig
         groups = [body.on_side(w, "_r") for w in weights] + [None] * (len(corners) - len(points))

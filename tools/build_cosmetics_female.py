@@ -368,17 +368,20 @@ def long_locks(add, coil=1, lengths=(1.065, 1.085, 1.130)):
 
 
 def swinging(owner, spots, hinges):
-    """The parts that swing, for build(). owner tells which part a polygon belongs to, and spots where its middle is."""
+    """The parts that swing, for build(). owner tells which part a polygon belongs to, and spots where its middle is.
+    Every lock has an upper and a lower part, (number, False) and (number, True). One can hang from a "root", that changes shape under a hat."""
     centres = np.array(spots)
     part_at = lambda at: owner[int(np.argmin(np.linalg.norm(centres - [abs(at.x), at.y, at.z], axis=1)))]
     dangles = []
     for number in sorted({number for number, _ in hinges}):
         name = f"curl_{number}" if number < 3 else "braid"
         for title, s in (("curl", 0),) if number == 0 else ((name + "_r", 1), (name + "_l", -1)):
-            for lower in (False, True):
+            for lower in ("root", False, True):
                 if at := hinges.get((number, lower)):
-                    dangles.append((title + "_end" * lower, lambda here, own=(number, lower), s=s: part_at(here) == own and here.x * s >= 0,
-                                    Vector((at.x * s, at.y, at.z)), title if lower else None))
+                    ends = {"root": "_root", False: "", True: "_end"}
+                    above = None if lower == "root" else title if lower else title + "_root" if (number, "root") in hinges else None
+                    dangles.append((title + ends[lower], lambda here, own=(number, lower), s=s: part_at(here) == own and here.x * s >= 0,
+                                    Vector((at.x * s, at.y, at.z)) if s else at, above, *([True] if lower == "root" else [])))
     return dangles
 
 
@@ -583,8 +586,9 @@ def braided_bun():
 
 
 def high_ponytail():
-    """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The arch off her head
-    is still: under a hat it becomes a low ponytail, that comes out below the rim. The tail hangs from below any hat, in two parts that swing: see high_ponytail.tscn."""
+    """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The tail
+    swings from the tie in three parts: see high_ponytail.tscn. Under a hat the first of those, the arch, becomes a low ponytail that comes out below
+    the rim, and holds still."""
     columns = [90, 74, 60, 50, 42, 36, 30, 22, 5, -12, -32, -56, -90]
     ends = [1.618, 1.615, 1.603, 1.587, 1.562, 1.546, 1.550, 1.580, 1.581, 1.568, 1.512, 1.486, 1.482]  # Down the temples to a point in front of the ears, and over them.
     locks = []
@@ -620,12 +624,12 @@ def high_ponytail():
             (Vector((0, -.210, 1.606)), .044, .032), (Vector((0, -.204, 1.556)), .046, .031), (Vector((0, -.190, 1.506)), .047, .029), (Vector((0, -.178, 1.468)), .047, .027)]
     middle_line = [at for at, _, _ in path]
     ways = [way, way] + [(b - a).normalized() for a, b in zip(middle_line[1:], middle_line[3:])] + [Vector((0, .1, -1)).normalized()]
-    add([oval(at, along, wide, thick) for (at, wide, thick), along in zip(path, ways)], cap=True)
+    add([oval(at, along, wide, thick) for (at, wide, thick), along in zip(path, ways)], (0, "root"), cap=True)
     # Under a hat: the knot and the top of the arch hide inside her head, and the rest falls from the back of it into the tail.
     low = [(Vector((0, -.095, 1.590)), .010, .006)] * 9 + [(Vector((0, -.124, 1.566)), .034, .012), (Vector((0, -.150, 1.538)), .041, .021), (Vector((0, -.170, 1.506)), .046, .026), path[-1]]
     falls = [Vector((0, -.6, -1)).normalized()] * 10 + [Vector((0, -.8, -1)).normalized(), Vector((0, -.4, -1)).normalized(), ways[-1]]
     high_ponytail.hatted = dict(enumerate([p for (at, wide, thick), along in zip(low, falls) for p in oval(at, along, wide, thick)], first))
-    down, hinges = Vector((0, .06, -1)).normalized(), {}
+    down, hinges = Vector((0, .06, -1)).normalized(), {(0, "root"): root + way * .010}
     for lower, rows in ((False, ((1.484, .044, .025), (1.430, .049, .029), (1.375, .051, .030), (1.315, .049, .027))),
                         (True, ((1.330, .047, .025), (1.265, .046, .026), (1.200, .037, .021), (1.140, .010, .006)))):
         middle = lambda z: Vector((0, float(np.interp(z, (1.14, 1.32, 1.484), (-.166, -.174, -.182))), z))
@@ -3466,5 +3470,5 @@ if __name__ == "__main__":
             rest[2] = [hatted.get(i, p) + PLACE for i, p in enumerate(under_hat(points))]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
-            rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, parent) for part, belongs, at, parent in rest[3]]
+            rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, *more) for part, belongs, at, *more in rest[3]]
         cosmetics.build(name, [Vector(p) + PLACE for p in points], polygons, moved, *rest)

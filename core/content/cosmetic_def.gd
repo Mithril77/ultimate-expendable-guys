@@ -105,6 +105,9 @@ static func _set_shape(model: Node3D, shape_name: StringName, on: bool) -> bool:
 		var shape := mesh.find_blend_shape_by_name(shape_name)
 		if shape >= 0:
 			mesh.set_blend_shape_value(shape, 1.0 if on else 0.0)
+			var swinging := mesh as Node3D as Dangle
+			if swinging:
+				swinging.held = on
 			found = true
 	return found
 
