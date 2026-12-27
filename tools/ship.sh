@@ -1,57 +1,50 @@
 #!/usr/bin/env bash
-# Commits everything, opens a pull request, waits for the checks and merges.
-# Usage: tools/ship.sh [--no-merge] "Title" "What changed, and what is untested"
-# Run it again on the same branch after fixing a conflict or a failed check.
+# Commits everything, brings in the latest work, runs the unit tests and pushes to `next` as one commit.
+# Usage: tools/ship.sh "Title" "What changed, and what is untested"
+# Run it again after fixing a conflict or a failed test. tools/release.sh takes `next` to `main`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-merge=yes
-if [ "${1:-}" = --no-merge ]; then merge=no; shift; fi
-title=${1:?Usage: tools/ship.sh [--no-merge] \"Title\" \"Body\"}
+title=${1:?Usage: tools/ship.sh \"Title\" \"Body\"}
 body=${2:-}
-repo=repos/$(git remote get-url origin | sed -E 's#\.git$##; s#.*[/:]([^/]+/[^/]+)$#\1#')
-owner=$(echo "$repo" | cut -d/ -f2)
 
-branch=$(git branch --show-current)
-if [ "$branch" = main ]; then
-	branch=$(echo "$title" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g' | cut -c1-40)-$(date +%H%M%S)
-	git checkout -q -b "$branch"
-fi
+git checkout -q --detach # So that no local branch ends up with half-shipped commits.
 git add -A
-git diff --cached --quiet || git commit -qm "$title"
+if ! git diff --cached --quiet || [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then git commit -qm "$title"; fi
 
 # Without the full history, a merge can bring back removed code.
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch -q --unshallow origin main; fi
-git fetch -q origin main:refs/remotes/origin/main
-if ! git merge -q --no-edit origin/main; then
-	echo "CONFLICT with main. Fix these, then run this again:"
-	git diff --name-only --diff-filter=U
-	exit 1
-fi
-git push -q -u origin "$branch"
 
-sha=$(git rev-parse HEAD)
-pr=$(gh api "$repo/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')
-[ -n "$pr" ] || pr=$(gh api "$repo/pulls" -f title="$title" -f head="$branch" -f base=main -f body="$body" --jq .number)
-echo "Pull request #$pr"
-[ "$merge" = yes ] || exit 0
+for try in 1 2 3; do
+	git fetch -q origin +main:refs/remotes/origin/main +next:refs/remotes/origin/next
+	for base in origin/next origin/main; do
+		if ! git merge -q --no-edit "$base"; then
+			echo "CONFLICT with $base. Fix these, then run this again:"
+			git diff --name-only --diff-filter=U
+			exit 1
+		fi
+	done
+	parents=(-p origin/next)
+	git merge-base --is-ancestor origin/main origin/next || parents+=(-p origin/main)
+	if git diff --quiet origin/next HEAD && [ ${#parents[@]} = 2 ]; then echo "Nothing to ship"; exit 0; fi
 
-started=$SECONDS
-while true; do
-	sleep 5
-	check=$(gh api "$repo/commits/$sha/check-runs" --jq '.check_runs[] | select(.name == "test") | .status + " " + (.conclusion // "")' || true)
-	case "$check" in
-		"completed success") break ;;
-		completed*) echo "FAILED: the test check says '$check'"; exit 1 ;;
-	esac
-	if [ "$(gh api "$repo/pulls/$pr" --jq .mergeable || true)" = false ]; then
-		echo "CONFLICT: main changed meanwhile. Run this again."
-		exit 1
+	if git diff --name-only origin/next HEAD | grep -qvE '\.md$'; then
+		tools/setup.sh > /dev/null
+		if ! /tmp/godot/godot --headless --path . res://tests/run_tests.tscn > /tmp/godot/tests.log 2>&1; then
+			echo "FAILED: the unit tests. Nothing was pushed."
+			grep -E '^FAIL|ERROR' /tmp/godot/tests.log | head -20 || true
+			exit 1
+		fi
 	fi
-	if [ -z "$check" ] && [ $((SECONDS - started)) -gt 90 ]; then echo "STUCK: no checks started in 90 s"; exit 1; fi
-	if [ $((SECONDS - started)) -gt 400 ]; then echo "STUCK: checks still running after 400 s"; exit 1; fi
+
+	commit=$(git commit-tree "HEAD^{tree}" "${parents[@]}" -m "$title" -m "$body")
+	if git push -q origin "$commit:refs/heads/next"; then
+		git fetch -q origin +next:refs/remotes/origin/next
+		git reset -q --hard "$commit"
+		git checkout -q -B next origin/next 2> /dev/null || true # Another worktree may have it.
+		echo "Pushed to next: $(git log -1 --format='%h %s' "$commit")"
+		exit 0
+	fi
+	echo "Someone else pushed first. Trying again."
 done
-gh api -X PUT "$repo/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" --jq .message
-git checkout -q main
-git merge -q --ff-only origin/main
-git pull -q --ff-only origin main
-echo "Merged #$pr after $((SECONDS - started)) s. On an up-to-date main."
+echo "STUCK: could not push to next after 3 tries"
+exit 1
