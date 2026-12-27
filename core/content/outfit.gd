@@ -2,7 +2,7 @@ class_name Outfit
 extends RefCounted
 ## What a player chose to wear: slot -> cosmetic id, or &"" for nothing, and whether their body is
 ## `female`. Kept as a plain dictionary so it can travel over the network. Each body has an outfit
-## of its own, from its own set of cosmetics.
+## of its own, from its own set of cosmetics and the shared hats.
 
 const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"under", &"hair", &"beard", &"face", &"eyes", &"skin"]
 const DEFAULT := {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
@@ -19,7 +19,7 @@ static func options(slot: StringName, female: bool) -> Array[StringName]:
 	if not FALLBACK.has(slot):
 		found.append(&"")
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.slot == slot and def.female == female and not def.base in found and Collection.owns(def.id):
+		if def.slot == slot and def.suits(female) and not def.base in found and Collection.owns(def.id):
 			found.append(def.base)
 	return found
 
@@ -40,7 +40,7 @@ static func cleaned(outfit: Dictionary) -> Dictionary:
 	for slot in SLOTS:
 		var id := StringName(str(outfit.get(slot, "")))
 		var def: CosmeticDef = Registry.cosmetics.get(id)
-		result[slot] = id if def and def.slot == slot and def.female == female else _fallback(slot, female)
+		result[slot] = id if def and def.slot == slot and def.suits(female) else _fallback(slot, female)
 	return result
 
 
