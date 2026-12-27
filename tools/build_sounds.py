@@ -115,22 +115,30 @@ def grunt(f, d, fall=0.35):
     e = np.minimum(1, t / 0.02) * (1 - t / d) ** 1.3
     return (filt(buzz, [380, 720], "band") + 0.5 * filt(buzz, [850, 1300], "band") + 0.1 * filt(noise(d), [600, 3000], "band")) * e
 
-def voice(d, f, bend, vowels, breath, tilt, rough=0.0):
+def voice(d, f, bend, vowels, breath, tilt, wobble, attack, fade):
     """Someone crying out. `bend`: how high the voice is next to `f`, and `vowels`: the four peaks of
-    the mouth, both spread evenly over the sound. More `tilt` is softer; `rough` is a rasp."""
+    the mouth, both spread evenly over the sound. More `tilt` is softer. `wobble` is how unevenly the
+    throat buzzes, without which it sounds like a machine. The breath outlasts the voice."""
     t = tt(d)
     along = lambda points: np.interp(t / d, np.linspace(0, 1, len(points)), points)
-    f = f * filt(np.pad(along(bend), (2000, 0), "edge"), 25, "low", 1)[2000:] * (1 + 0.012 * filt(noise(d), 40, "low", 1) / 0.03)
-    peaks = [along(peak) for peak in zip(*vowels)]
+    def drift(rate):
+        x = filt(noise(d + 0.2), rate, "low", 1)[-len(t):]
+        return x / x.std()
+    effort = np.minimum(1, t / attack) * np.clip(1 - t / (d * 0.85), 0, 1) ** fade
+    f = f * filt(np.pad(along(bend), (2000, 0), "edge"), 25, "low", 1)[2000:] * (1 + wobble * (0.5 * drift(12) + drift(f / 2)))
+    peaks = [along(peak) * (1 + 0.025 * drift(15)) for peak in zip(*vowels)]
     phase = 2 * np.pi * np.cumsum(f) / SR
     x = np.zeros(len(t))
     for n in range(1, int(5500 / f.min())):
         mouth = 1.0
-        for middle, width in zip(peaks, (90, 110, 170, 250)):
+        for middle, width in zip(peaks, (110, 130, 200, 280)):
             mouth = mouth * middle ** 2 / (middle ** 2 - (n * f) ** 2 + 1j * n * f * width)
-        x += np.where(n * f < 6000, (mouth * np.exp(1j * n * phase)).imag, 0) / n ** tilt
-    x *= 1 + rough * np.sin(phase / 2)
-    air = sum(filt(noise(d), [middle.mean() * 0.85, middle.mean() * 1.15], "band") * a for middle, a in zip(peaks, (1, 0.8, 0.6, 0.4)))
+        # Quieter is duller, and the higher parts of a voice are less steady.
+        ragged = 1 + min(0.6, 0.05 * n) * drift(f.mean() / 2)
+        x += np.where(n * f < 6000, (mouth * np.exp(1j * n * phase)).imag, 0) * ragged / n ** (tilt + 0.8 * (1 - effort))
+    x *= effort * (1 + 5 * wobble * drift(f.mean() / 2))
+    air = sum(filt(noise(d), [middle.mean() * 0.75, middle.mean() * 1.25], "band") * a for middle, a in zip(peaks, (0.7, 0.9, 0.8, 0.6)))
+    air *= np.minimum(1, t / (attack * 0.5)) * (1 - t / d) ** 1.2 * (1 + 0.6 * effort * np.cos(phase)) # It puffs with every buzz.
     return x / abs(x).max() + breath * air / abs(air).max()
 
 def looped(d, shape):
@@ -265,19 +273,17 @@ def _(i): return Mix(0.6).put(cloth(0.35), 0, 0.6).put(grunt(120, 0.3, -0.25), 0
 
 @sound("hurt_male", 0.75, 3)
 def _(i):
-    """A deep "OUGH"."""
-    d = [0.36, 0.42, 0.32][i]
-    x = voice(d, [112, 102, 120][i], [0.95, 1.15, 1.0, 0.8, 0.65], [(640, 1000, 2350, 3300), (600, 930, 2300, 3300), (430, 820, 2250, 3250)], 0.12, 0.9, 0.25)
-    t = tt(d)
-    return Mix(0.6).put(x * np.minimum(1, t / 0.015) * (1 - t / d) ** 0.8, 0, 1, 0.08).put(burst(0.12, 350, 1500, 30), d * 0.75, 0.15).done(0.4)
+    """A deep, short "OUGH"."""
+    x = voice([0.23, 0.26, 0.21][i], [120, 108, 128][i], [[1.0, 1.2, 0.95, 0.7], [1.1, 1.15, 0.85, 0.65], [0.9, 1.2, 1.0, 0.75]][i],
+        [(640, 1020, 2400, 3300), (580, 930, 2350, 3300), (430, 820, 2250, 3250)], 0.25, 1.05, 0.016, 0.012, 0.9)
+    return Mix(0.4).put(x, 0, 1, 0.06).put(thump(0.1, 70, 40, 45), 0, 0.15).done(0.3, 1.3)
 
 @sound("hurt_female", 0.6, 3)
 def _(i):
     """A light "AH"."""
-    d = [0.26, 0.3, 0.23][i]
-    x = voice(d, [400, 370, 430][i], [0.92, 1.1, 1.06, 0.92, 0.8], [(880, 1400, 2850, 4100), (900, 1380, 2850, 4100), (820, 1350, 2800, 4050)], 0.2, 1.3)
-    t = tt(d)
-    return Mix(0.5).put(x * np.minimum(1, t / 0.022) * (1 - t / d) ** 1.1, 0, 1, 0.08).done(0.4, 0.9)
+    x = voice([0.27, 0.3, 0.24][i], [400, 370, 430][i], [[0.92, 1.1, 1.04, 0.85], [1.0, 1.1, 0.98, 0.8], [0.88, 1.06, 1.08, 0.88]][i],
+        [(860, 1420, 2850, 4100), (900, 1380, 2850, 4100), (800, 1350, 2800, 4050)], 0.32, 1.2, 0.012, 0.02, 1.0)
+    return Mix(0.4).put(x, 0, 1, 0.06).done(0.3, 0.95)
 
 @sound("death", 0.8, 2)
 def _(i): return Mix(1.6).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
