@@ -1,0 +1,20 @@
+# Run by hand before a multiplayer playtest: Actions > Multiplayer check > Run workflow.
+name: Multiplayer check
+on: workflow_dispatch
+jobs:
+  multiplayer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GODOT: Godot_v4.8-stable_linux.x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -sSLf -o godot.zip "https://github.com/godotengine/godot/releases/download/4.8-stable/$GODOT.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          echo "GODOT_BIN=$RUNNER_TEMP/$GODOT" >> "$GITHUB_ENV"
+      - run: $GODOT_BIN --headless --path . --import
+      # Three matches, because sync bugs don't show up every time.
+      - name: Network matches, with lag
+        run: for i in 1 2 3; do python3 tools/smoke_test.py "$GODOT_BIN" --lag 60 --loss 2 || exit 1; done

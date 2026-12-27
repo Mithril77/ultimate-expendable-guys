@@ -25,7 +25,7 @@ People are waiting, and tokens cost money. Do the task the most straightforward 
 
 ## Testing
 
-People playtest; GitHub checks the rest. Every pull request gets the unit tests, and a network match with lag if it could affect syncing. **Let it.** By default:
+People playtest; GitHub runs the unit tests on every pull request. **Let it.** Network matches with lag are not part of that: they run before a multiplayer playtest, when a person asks or starts **Multiplayer check** on GitHub's Actions tab. If a change could affect syncing, say so when you finish. By default:
 
 - Don't write throwaway scenes or scripts to play through a feature, and don't run the smoke test locally, unless a person asks or you are debugging a failure.
 - Changed a script or scene? One quick local check is enough: `/tmp/godot/godot --headless --path . res://tests/run_tests.tscn`
