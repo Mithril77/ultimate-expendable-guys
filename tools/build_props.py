@@ -35,9 +35,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
-PLAIN["gold"] = ["2e1a0a", "50300f", "7a4d14", "a6701c", "cc942c", "e5b445", "f5d473", "fff0b0"]
-PLAIN["lacquer"] = ["080d1f", "0d1633", "13214a", "1a2d63", "233c7e", "30509b", "4468b5", "6a8bcc"]
-PLAIN["sapphire"] = ["0c2a6b", "124099", "1b5cc8", "2b7ee8", "4da0f7", "7cc0ff", "b0dcff", "e6f5ff"]
+PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -1157,31 +1155,32 @@ def common_loot_chest_item():
 
 
 def rare_loot_chest_item():
-    """The Rare Loot Chest: the same chest in blue lacquer, bound, edged and footed in gold, with a big sapphire on its lock."""
-    parts, muddy, _ = loot_chest_item("lacquer", "gold")
+    """The Rare Loot Chest: the same chest made of steel plates, bound and edged in riveted dark iron."""
+    parts, muddy, _ = loot_chest_item("steel", "dark iron")
     trim = []
     for s in (-1, 1):
-        for t in (-1, 1):  # Corner posts, capped at both ends, on stubby feet.
+        for t in (-1, 1):  # Corner posts.
             x, z = s * .372, t * .222
-            trim.append(limb((x, .0, z), (x, .324, z), .03, .03, -.05, "gold", stamp="post"))
-            trim.append(limb((x, -.0, z), (x, .06, z), (.05, .038), .043, .08, "gold", stamp="foot"))
-            trim.append(limb((x, .27, z), (x, .325, z), (.036, .042), .04, .1, "gold", stamp="cap"))
-        trim.append(limb((-.4, .324, s * .232), (.4, .324, s * .232), .022, .022, .08, "gold", stamp="rim"))
-        trim.append(limb((s * .385, .324, -.23), (s * .385, .324, .23), .022, .02, .08, "gold", (0, 1, 0), stamp="side rim"))
-        trim.append(limb((-.36, .03, s * .232), (.36, .03, s * .232), .022, .014, 0, "gold", stamp="base"))
+            trim.append(limb((x, .0, z), (x, .324, z), .03, .03, -.05, "dark iron", stamp="post"))
+        trim.append(limb((-.4, .324, s * .232), (.4, .324, s * .232), .022, .022, .08, "dark iron", stamp="rim"))
+        trim.append(limb((s * .385, .324, -.23), (s * .385, .324, .23), .022, .02, .08, "dark iron", (0, 1, 0), stamp="side rim"))
+        trim.append(limb((-.36, .03, s * .232), (.36, .03, s * .232), .022, .014, 0, "dark iron", stamp="base"))
         # Bands round both ends of the lid.
         for i in range(5):
             u, v = [np.radians(18 + 36 * k) for k in (i - .5, i + .5)]
             r = .247
-            trim.append(limb((s * .375, .324 + r * np.sin(u), r * np.cos(u)), (s * .375, .324 + r * np.sin(v), r * np.cos(v)), .026, .012, .05, "gold",
+            trim.append(limb((s * .375, .324 + r * np.sin(u), r * np.cos(u)), (s * .375, .324 + r * np.sin(v), r * np.cos(v)), .026, .012, .05, "dark iron",
                 (0, np.sin((u + v) / 2), np.cos((u + v) / 2)), stamp="hoop"))
-        trim.append(limb((s * .39, .15, -.09), (s * .39, .15, .09), .022, .025, .1, "gold", (1, 0, 0), stamp="handle"))
+        trim.append(limb((s * .39, .15, -.09), (s * .39, .15, .09), .022, .025, .1, "dark iron", (1, 0, 0), stamp="handle"))
         for x in (-.25, .25):  # Studs on the straps.
             for y in (.09, .23):
-                trim.append(limb((x, y - .017, s * .245), (x, y + .017, s * .245), .017, .013, .2, "gold", stamp="stud"))
-    trim.append(limb((0, .215, .262), (0, .395, .262), .083, .012, .12, "gold"))  # The lock, and its stone.
-    trim.append(limb((0, .245, .27), (0, .305, .27), (.012, .05), .022, .1, "sapphire"))
-    trim.append(limb((0, .305, .27), (0, .365, .27), (.05, .012), .022, .25, "sapphire"))
+                trim.append(limb((x, y - .017, s * .245), (x, y + .017, s * .245), .017, .013, .15, "steel", stamp="stud"))
+    trim.append(limb((0, .215, .262), (0, .39, .262), .078, .012, .02, "dark iron"))  # The lock, and its keyhole.
+    trim.append(limb((0, .3, .27), (0, .33, .27), .015, .006, -.5, "black"))
+    trim.append(limb((0, .262, .27), (0, .305, .27), (.013, .007), .006, -.5, "black"))
+    for x in (-.058, .058):
+        for y in (.235, .37):
+            trim.append(limb((x, y - .01, .27), (x, y + .01, .27), .01, .01, .2, "steel", stamp="rivet"))
     return parts + trim, muddy, PROPS.parent / "items/rare_loot_chest"
 
 
