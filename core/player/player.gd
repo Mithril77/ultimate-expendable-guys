@@ -126,6 +126,7 @@ var carried_by := 0
 var stuck_until := 0 ## The tick a trap lets go of the player.
 
 var _match: Match
+var _health := 0 ## As it was in the last snapshot.
 var _spawn_target := 0
 var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
@@ -223,6 +224,9 @@ func apply_data(data: Dictionary) -> void:
 	visual.set_body(data.outfit.female)
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
+	if alive and data.health < _health:
+		Sfx.play(&"hurt_female" if data.outfit.female else &"hurt_male", global_position + Vector3.UP * eye_height())
+	_health = data.health
 	if alive and not data.alive:
 		# Health is left over when a round simply ends.
 		stop(Form.DEAD if data.health <= 0 else Form.NONE)
