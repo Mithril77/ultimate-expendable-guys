@@ -356,6 +356,17 @@ func stop(as_form := Form.NONE) -> void:
 	_stop_tick = NetworkTime.tick + 1
 
 
+## Bone -> where it is in the world, limp or not.
+func bones() -> Dictionary[int, Transform3D]:
+	var limp := _ragdoll if _ragdoll else _limp
+	return limp.bone_transforms() if limp else visual.bones()
+
+
+## Whether their body shows on this machine.
+func is_seen() -> bool:
+	return visual.visible or _ragdoll != null or _limp != null
+
+
 ## Where something this player lets go of ends up: on the floor below them.
 func drop_spot() -> Vector3:
 	var floor_hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 50.0)

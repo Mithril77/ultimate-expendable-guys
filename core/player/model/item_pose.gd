@@ -9,7 +9,7 @@ const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82
 const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(-0.036, 0.08, 0))
 const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
 const ON_BELT := Transform3D(Basis.IDENTITY, Vector3(0.12, -0.1, 0.17)) ## Grenades, also on the chest bone.
-const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives, point down.
+const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives and darts, point down.
 const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
 const PIG_IN_ARMS := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0, -0.32, -0.56)) ## The same, but sideways.
 const BLEND_RATE := 14.0
@@ -149,7 +149,7 @@ func _init() -> void:
 
 
 static func on_back(stowed: ItemDef) -> Transform3D:
-	return ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade else ON_BELT_DOWN if stowed.is_thrown_heavily() else ON_BACK
+	return ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
 
 
 func start(attack: AttackDef) -> void:

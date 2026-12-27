@@ -44,7 +44,7 @@ func show_prop(id: StringName) -> void:
 		_view.add_child(_model)
 		var box := PropModel.bounds(_model)
 		_camera.size = box.size.length()
-		if Registry.props[id].item != &"":
+		if Registry.props[id].item != &"" and not Registry.props[id].on_any_side:
 			# Close up on the item, with just the top of what it lies on.
 			var item: Node3D = _model.get_child(-1)
 			box = item.transform * PropModel.bounds(item)

@@ -61,7 +61,7 @@ func _nearest_side(def: PropDef, aim: Vector3) -> int:
 	if sides.is_empty():
 		sides.assign(range(0, Grid.SIDES.size() * 4, 4))
 	var gap := func(side: int) -> float:
-		return (aim - Grid.side_transform(_cell, side).origin).dot(Vector3(Grid.outward(side)))
+		return (aim - def.transform_at(_cell, side).origin).dot(Vector3(Grid.outward(side)))
 	return sides.reduce(func(best: int, side: int) -> int: return side if gap.call(side) < gap.call(best) else best)
 
 

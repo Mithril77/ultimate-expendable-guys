@@ -45,6 +45,12 @@ extends Resource
 ## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone.
 @export var spent := &""
 @export var shots := 1
+## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
+## While nobody has them, they stick in whatever they lie on.
+@export var is_dart := false
+
+const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
+const DART_DEPTH := 0.03
 
 ## Folder name, filled in by Registry.
 var id := &""
@@ -59,6 +65,11 @@ func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
 
 
+## Whether left click uses up one of its shots.
+func shoots() -> bool:
+	return spent != &"" or is_dart
+
+
 ## Whether right click throws it, as it does a knife.
 func is_thrown_heavily() -> bool:
 	return heavy != null and heavy.throw_speed > 0.0
@@ -69,8 +80,26 @@ func tumbles() -> bool:
 	return is_thrown() or is_thrown_heavily()
 
 
+## One dart, flying towards -Z with its tip at the origin.
+func dart_model() -> Node3D:
+	var model: Node3D = scene.instantiate()
+	var tip := (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb().end.y
+	model.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.BACK * tip)
+	return model
+
+
 ## A model of this lying flat, or standing if it is a potion or held in both arms, with its middle on `at`.
-func lay_out(at: Vector3, yaw: float) -> Node3D:
+## Darts stick in what is there instead, which can be a wall: `side` is a `rot` from Grid.SIDES, and `fired` how many are gone.
+func lay_out(at: Vector3, yaw: float, side := 0, fired := 0) -> Node3D:
+	if is_dart:
+		var bunch := Node3D.new()
+		bunch.transform = Transform3D(Grid.side_transform(Vector3i.ZERO, side).basis * Basis(Vector3.UP, yaw), at)
+		for i in shots - fired:
+			var dart := dart_model()
+			var tilt := Basis(Vector3.UP, i * 2.0) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.16)
+			dart.transform = Transform3D(tilt, DART_SPOTS[i] + Vector3.DOWN * DART_DEPTH) * dart.transform
+			bunch.add_child(dart)
+		return bunch
 	var model: Node3D = scene.instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)

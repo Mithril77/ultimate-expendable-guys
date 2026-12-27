@@ -104,7 +104,7 @@ func _animate(to_scale: Vector2, to_alpha: float, trans: Tween.TransitionType, e
 
 func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var model := PropModel.create(def)
-	if def.item != &"":
+	if def.item != &"" and not def.on_any_side:
 		# Just the item, without the prop it lies on.
 		model.free()
 		model = Node3D.new()

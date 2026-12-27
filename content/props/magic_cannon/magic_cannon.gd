@@ -13,7 +13,7 @@ const BOB := 0.05 ## Metres up and down, only for show.
 const BOB_RATE := 1.8 ## Radians per second.
 
 var _game: Match
-var _inside: Array[Dictionary] = [] ## {left, from} and either player, uid of an item, or arrow_by.
+var _inside: Array[Dictionary] = [] ## {left, from} and either player, uid of an item, or arrow_by and dart.
 var _spared: Dictionary[int, float] = {} ## Player id, or minus an item's uid -> seconds left.
 
 @onready var _muzzle: Marker3D = $Muzzle ## Just clear of the barrel, pointing out of it (-Z).
@@ -81,8 +81,8 @@ func take_item(loose: LooseItem) -> bool:
 
 
 ## Server only. The arrow itself is already gone, see Arrow.
-func take_arrow(by: int) -> void:
-	_swallow({arrow_by = by, from = global_position})
+func take_arrow(by: int, dart: StringName) -> void:
+	_swallow({arrow_by = by, dart = dart, from = global_position})
 
 
 ## Everyone sees and hears it fire.
@@ -118,7 +118,7 @@ func _shoot(held: Dictionary) -> void:
 		_game.release_item(held.uid, spot, speed, get_meta(&"placed_by", 0))
 		_spared[-held.uid] = SPARE_TIME
 	else:
-		_game.shoot_arrow(Transform3D(_muzzle.global_basis, spot), held.arrow_by)
+		_game.shoot_arrow(Transform3D(_muzzle.global_basis, spot), held.arrow_by, false, held.dart)
 	_game.set_off(str(name).to_int())
 
 

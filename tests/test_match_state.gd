@@ -358,6 +358,33 @@ func test_a_crossbow_has_four_shots() -> void:
 	check(state.attack_of(1, false) == null, "a spent one does nothing")
 
 
+func test_three_darts_and_then_nothing() -> void:
+	var state := _fighter_with([&"darts", &"bat"])
+	check(state.shoot(1) and state.shoot(1), "two gone")
+	check_equal(state.players[1].slots, [&"darts", &"bat"])
+	check(state.shoot(1), "the last one")
+	check_equal(state.players[1].slots, [&"", &"bat"])
+	check(not state.shoot(1), "none left")
+
+
+func test_small_props_go_on_walls() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	var board: PropDef = Registry.props[&"dartboard"]
+	state.props.append({uid = 901, id = &"wall", cell = Vector3i(0, 1, 0), rot = 0, owner = 1, health = 1})
+	state._joined = {901: []}
+	var out := Grid.SIDES.find(Vector3i.BACK) * 4
+	var cell := Vector3i(1, 2, 0)
+	check_equal(state.sides_for(board, cell, map), [out] as Array[int])
+	state.players[1].prop = &"dartboard"
+	check(state.place_prop(1, cell, out, map), "on the wall")
+	check(state.items[-1].at.is_equal_approx(Vector3(1.5, 2.5, 0.09)) and state.is_on_prop(state.items[-1]), "darts in the board")
+	check(not state.can_place(board, cell, out, map), "taken")
+	check(state.can_place(board, cell + Vector3i.RIGHT, out, map), "right beside it")
+	map.free()
+
+
 func test_swapping_drops_what_does_not_fit_on_the_back() -> void:
 	var state := _fighter_with([&"bat", &""])
 	check(state.swap_to(1, 1, Vector3.ZERO), "swap")

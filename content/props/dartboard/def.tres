@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/dartboard/dartboard.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Dartboard"
+scene = ExtResource("scene")
+is_small = true
+needs_floor = true
+on_any_side = true
+item = &"darts"
+item_at = Vector3(0, 0.09, 0)
+health = 500

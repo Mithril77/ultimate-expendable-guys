@@ -432,6 +432,11 @@ func finish(player_id: int) -> bool:
 	return true
 
 
+## Whether what this item is stuck to is still whole.
+func is_on_prop(item: Dictionary) -> bool:
+	return props.any(func(placed: Dictionary) -> bool: return placed.uid == item.get("on", 0) and placed.health > 0)
+
+
 ## What came on this prop never comes back.
 func _empty_prop(uid: int) -> void:
 	for placed: Dictionary in props:
@@ -611,7 +616,7 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 ## Uses up a shot of what a player has in hand. Returns true if it had one.
 func shoot(player_id: int) -> bool:
 	var held := held_item(player_id)
-	if not can_act(player_id) or held == null or held.spent == &"":
+	if not can_act(player_id) or held == null or not held.shoots():
 		return false
 	var player: Dictionary = players[player_id]
 	player.fired[player.active] += 1
@@ -777,7 +782,9 @@ func _lay_out_item(placed: Dictionary) -> void:
 	var def: PropDef = Registry.props[placed.id]
 	if def.item == &"" or placed.get("looted", false):
 		return
-	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
+	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, (0.0 if def.on_any_side else placed.rot * PI / 2.0) - PI / 4.0)
+	if def.on_any_side: # It stays on the wall for as long as this does.
+		items[-1].merge({side = placed.rot, on = placed.uid})
 	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
 		items[-1].from = placed.uid
 

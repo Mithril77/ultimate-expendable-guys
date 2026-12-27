@@ -191,7 +191,7 @@ func _refresh_slots() -> void:
 		var slot := _slots.get_child(i)
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
-		slot.get_node(^"Name").text = "" if item == null else item.display_name if item.spent == &"" else "%s x%d" % [item.display_name, item.shots - me.fired[i]]
+		slot.get_node(^"Name").text = "" if item == null else item.display_name if not item.shoots() else "%s x%d" % [item.display_name, item.shots - me.fired[i]]
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 

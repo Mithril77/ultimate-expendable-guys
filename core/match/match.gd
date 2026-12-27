@@ -39,6 +39,7 @@ const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
+const STUCK_DEPTH := 0.12 ## How far from there a dart ends up.
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
@@ -329,7 +330,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		_dirty = true
 	elif state.shoot(id):
 		_dirty = true
-		shoot_arrow(player.shot_from(aside), id, true)
+		shoot_arrow(player.shot_from(aside), id, true, held.id if held.is_dart else &"")
 	elif attack.throw_speed > 0.0:
 		var from := player.shot_from(aside)
 		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, attack.throw_speed), player.rotation.y + PI / 2.0): # Edge first.
@@ -746,10 +747,10 @@ func _detonate(uid: int) -> void:
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
-## `by_hand` arrows can't hit them.
-func shoot_arrow(from: Transform3D, by: int, by_hand := false) -> void:
+## `by_hand` arrows can't hit them. `dart` is the item, if it is one of those instead.
+func shoot_arrow(from: Transform3D, by: int, by_hand := false, dart := &"") -> void:
 	_arrows_shot += 1
-	_show_arrow.rpc(_arrows_shot, from, by, by_hand)
+	_show_arrow.rpc(_arrows_shot, from, by, by_hand, dart)
 
 
 ## Hits the first player or pig on the stretch an arrow just flew. Returns true if there was one.
@@ -757,6 +758,8 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	var direction := from.direction_to(to)
 	var nearest := INF
 	var strike := Callable()
+	var struck: Node3D
+	var spot := Vector3.ZERO
 	for id: int in state.living_ids():
 		var target := get_player(id)
 		if target == null or arrow.by_hand and id == arrow.by:
@@ -766,17 +769,24 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 		var near := Geometry3D.get_closest_points_between_segments(from, to, feet + Vector3.UP * 0.4, feet + Vector3.UP * top)
 		if near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
-			strike = _strike.bind(id, ARROW_HIT, direction, arrow.by, ARROW_HIT.knockout_chance)
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, arrow.attack.knockout_chance)
+			struck = target
+			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
 		var near := _pass_pig(found, from, to)
 		if found.holder == 0 and found.pig.health > 0 and near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
-			strike = _strike_pig.bind(found, ARROW_HIT, direction, ARROW_HIT.knockout_chance)
+			strike = _strike_pig.bind(found, arrow.attack, direction, arrow.attack.knockout_chance)
+			struck = found.body
+			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	if strike.is_null():
 		return false
 	if strike.call() and arrow.by_hand: # Not for the autocrossbows they placed.
 		_confirm_hit(arrow.by)
-	_remove_arrow.rpc(arrow.name)
+	if arrow.dart:
+		_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
+	else:
+		_remove_arrow.rpc(arrow.name)
 	return true
 
 
@@ -868,6 +878,10 @@ func _settle_items() -> void:
 		if Registry.items[item.id].in_arms:
 			state.loosen_chest(item)
 			continue
+		if state.is_on_prop(item): # Maybe on a wall.
+			continue
+		item.erase("on")
+		item.erase("side")
 		var from: Vector3 = item.at + Vector3.UP * 0.1
 		var ground := get_world_3d().direct_space_state.intersect_ray(
 			PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 100.0, Player.SOLID_MASK))
@@ -936,10 +950,20 @@ func _show_blast(at: Vector3, id: StringName) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_arrow(number: int, from: Transform3D, by: int, by_hand: bool) -> void:
-	var arrow := Arrow.create(self, from, by, by_hand)
+func _show_arrow(number: int, from: Transform3D, by: int, by_hand: bool, dart: StringName) -> void:
+	var arrow := Arrow.create(self, from, by, by_hand, dart)
 	arrow.name = "Arrow%d" % number
 	add_child(arrow)
+
+
+## Leaves a dart in a player or an animal, at a spot seen from them.
+@rpc("authority", "call_local", "reliable")
+func _stick_arrow(arrow: String, in_player: bool, holder: String, spot: Vector3) -> void:
+	var struck: Node3D = (player_holder if in_player else item_holder).get_node_or_null(holder)
+	if has_node(arrow) and struck:
+		(get_node(arrow) as Arrow).stick_in(struck, struck.global_transform * spot)
+	else:
+		_remove_arrow(arrow)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1053,7 +1077,7 @@ func _sync_items() -> void:
 		if item_holder.has_node(key):
 			_glide_item(item)
 		else:
-			var node: Node3D = LooseItem.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw)
+			var node: Node3D = LooseItem.create(item, multiplayer.is_server()) if item.has("turn") else Registry.items[item.id].lay_out(item.at, item.yaw, item.get("side", 0), item.get("fired", 0))
 			node.name = key
 			if node is LooseItem and multiplayer.is_server():
 				if node is Pig:

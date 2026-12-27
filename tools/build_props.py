@@ -1557,6 +1557,48 @@ def throwing_knife():
     return parts, False, PROPS.parent / "items/throwing_knife", 256
 
 
+def dart():
+    """One of the Darts, pointing up +Y with its grip at the origin."""
+    parts = [
+        limb((0, .06, 0), (0, .16, 0), (.009, .001), .007, .1, "steel"),
+        limb((0, -.045, 0), (0, .065, 0), .015, .015, .1, None),
+        limb((0, -.15, 0), (0, -.04, 0), .006, .006, -.1, None),
+    ]
+    parts += [limb((0, -.155, 0), (0, -.065, 0), (.042, .012), .004, .1, "red", way, stamp="feather") for way in ((0, 0, 1), (1, 0, 0))]
+    return parts, False, PROPS.parent / "items/darts", 256
+
+
+def dartboard():
+    """The Dartboard: a round of planks, 1 m across, with an iron hoop and a painted target on top."""
+    n = 16
+    corner = lambda i, r: (r * np.cos(np.pi * (2 * i + 1) / n), r * np.sin(np.pi * (2 * i + 1) / n))
+
+    def target(image, at):
+        far = np.hypot(at[..., 0], at[..., 2])
+        slice_ = np.floor(np.degrees(np.arctan2(at[..., 0], -at[..., 2])) / 30 + .5).astype(int) % 2
+        shade = (np.floor(at[..., 0] * 9) % 2 == 0).astype(int)  # The planks show through the paint.
+        tones = lambda name, k: np.array([rgb(PLAIN[name][k]), rgb(PLAIN[name][k - 1])])[shade]
+        dark, light = tones("black", 5), tones("rope", 5)
+        red, green = (np.array([rgb(a), rgb(b)])[shade] for a, b in (("8a2f2a", "7c2925"), ("3f5a35", "384f2f")))
+        paint = np.where((slice_ == 0)[..., None], dark, light)
+        paint = np.where((((far > .335) & (far < .385)) | ((far > .19) & (far < .235)))[..., None], np.where((slice_ == 0)[..., None], red, green), paint)
+        paint = np.where((far < .088)[..., None], green, paint)
+        paint = np.where((far < .044)[..., None], red, paint)
+        on = (at[..., 1] > .085) & (far < .385)
+        image[on] = paint[on]
+
+    parts = []
+    for i in range(0, n, 2):
+        rim = [corner(i + k, .455) for k in range(3)]
+        parts.append(([Board([(0, 0), *rim], 0, .09, (-.06, .03, -.02, .05)[i // 2 % 4], keep=(0,), decal=target)], [], LAID, HERE))
+    for i in range(n):  # The hoop.
+        way = 2 * np.pi * (i + 1) / n
+        half = lambda r: r * np.tan(np.pi / n)
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        parts.append(([Board([(-half(.485), 0), (half(.485), 0), (half(.485), .1), (-half(.485), .1)], .445, .485, (-.05, .05)[i % 2], stone="iron", keep=(0, 1, 4))], [], turn, HERE))
+    return parts, False
+
+
 def sledgehammer():
     """The Sledgehammer item, pointing up +Y with its grip at the origin and the faces of its head towards x."""
     parts = [
@@ -2053,7 +2095,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

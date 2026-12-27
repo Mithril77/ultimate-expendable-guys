@@ -106,10 +106,10 @@ func cell_at(point: Vector3) -> Vector3i:
 
 ## Where the scene goes when placed in a cell.
 func transform_at(cell: Vector3i, rot: int) -> Transform3D:
+	if on_any_side:
+		return Grid.side_transform(cell, rot, Grid.SMALL if is_small else Grid.CELL)
 	if is_small:
 		return Transform3D(Grid.rotation_basis(rot), (Vector3(cell) + Vector3(0.5, 0, 0.5)) * Grid.SMALL)
-	if on_any_side:
-		return Grid.side_transform(cell, rot)
 	return Grid.prop_transform(cell, rot, snaps_to_tile())
 
 
@@ -132,8 +132,8 @@ func weak_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 ## Every small cell this covers. Walls and floors only take up one side of theirs.
 func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	if is_small:
-		# Nothing may be built on top of an item.
-		return Grid.occupied_cells(small_size + (Vector3i.UP if item != &"" else Vector3i.ZERO), cell, rot)
+		# Nothing may be built on top of an item. What is stuck in something on a wall fits in the same cell.
+		return Grid.occupied_cells(small_size + (Vector3i.UP if item != &"" and not on_any_side else Vector3i.ZERO), cell, rot)
 	var covered := Grid.occupied_cells(size, cell, rot)
 	if fills_tile:
 		covered = Grid.occupied_cells(Vector3i.ONE * 2, Grid.cell_to_tile(cell) * 2, 0)

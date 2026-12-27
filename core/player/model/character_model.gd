@@ -217,6 +217,15 @@ func is_attacking() -> bool:
 	return _arm.is_attacking()
 
 
+## Bone -> where it is in the world, for the ones a ragdoll has too.
+func bones() -> Dictionary[int, Transform3D]:
+	var found: Dictionary[int, Transform3D] = {}
+	for bone in _skeleton.get_bone_count():
+		if _skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in Ragdoll.PARTS:
+			found[bone] = _skeleton.global_transform * _skeleton.get_bone_global_pose(bone)
+	return found
+
+
 ## Fades the body and everything on it.
 func set_ghost(ghost: bool) -> void:
 	_ghost = ghost
