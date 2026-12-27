@@ -180,7 +180,11 @@ func _process(_delta: float) -> void:
 	if not online:
 		return
 	if _prompt.visible:
-		_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
+		var held_for: float = $"../ItemController".give_up_time
+		if held_for > 0.0:
+			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
+		else:
+			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
