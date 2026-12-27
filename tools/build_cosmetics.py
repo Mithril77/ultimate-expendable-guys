@@ -1779,18 +1779,33 @@ def ragged_tunic():
     opening = (((0, .160, 1.318), CHEST), ((.046, .135, 1.400), CHEST), ((.104, .070, 1.462), collar), ((.132, -.012, 1.500), collar), ((.098, -.095, 1.478), collar), ((0, -.112, 1.452), CHEST))
     throat = ((0, .100, 1.436), (.046, .088, 1.456), (.080, .046, 1.486), (.088, -.010, 1.514), (.066, -.082, 1.507), (0, -.102, 1.495))
     for i, ((at, weight), top) in enumerate(zip(opening, throat)):
-        cloth.add(f"neck{i}", off_skin(*at, .026), weight)
-        cloth.add(f"seam{i}", off_skin(*at, .008), weight)
-        cloth.add(f"collar{i}", Vector(top) + Vector((top[0], top[1] + .01, 0)).normalized() * .006 + Vector((0, 0, .004)), CHEST)
+        cloth.add(f"neck{i}", off_skin(*at, .014), weight)
+        cloth.add(f"seam{i}", off_skin(*at, .007), weight)
+        cloth.add(f"collar{i}", Vector(top) + Vector((top[0], top[1] + .01, 0)).normalized() * .010 + Vector((0, 0, .004)), CHEST)
         cloth.add(f"throat{i}", Vector(top) - Vector((top[0], top[1] + .01, 0)).normalized() * .020, CHEST)
     for i in range(5):
         quad(f"neck{i} neck{i + 1} seam{i + 1} seam{i}", TUNIC, cloth.points[f"neck{i}"] - Vector((0, 0, 1)))
         quad(f"seam{i} seam{i + 1} collar{i + 1} collar{i}", SHIRT)
         quad(f"collar{i} collar{i + 1} throat{i + 1} throat{i}", SHIRT, (0, 0, 0))
 
+    def tent(names, by, centre):
+        """A polygon with a point in its middle, let out. Where the skin under it folds as an arm moves, it stays covered."""
+        names = names.split()
+        q = [cloth.points[n] for n in names]
+        middle = sum(q, Vector()) / len(q)
+        way = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+        held = {}
+        for n in names:
+            for bone, w in cloth.weights[n].items():
+                bone = bone[:-2] if bone.endswith("_r") else bone
+                held[bone] = held.get(bone, 0) + w / len(names)
+        cloth.add("tent_" + names[0] + names[1], middle + way * (by if way.dot(middle - Vector(centre)) > 0 else -by), held)
+        for a, b in zip(names, names[1:] + names[:1]):
+            quad([a, b, "tent_" + names[0] + names[1]], TUNIC, centre)
+
     # The shoulders move exactly like his skin.
     for name in "pec1 pec2 under2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
-        by = {"arm1r": .016, "arm1s": .012, "clav2": .026, "arm1p": .028, "arm0q": .024, "under2": .032, "pec2": .034}.get(name, .021)
+        by = {"arm1r": .009, "arm1s": .007, "clav2": .015, "arm1p": .018, "arm0q": .014, "under2": .018, "pec2": .020}.get(name, .012)
         cloth.add(name, let_out(name, by), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[body.points[name]])
     core = {}
 
@@ -1810,11 +1825,11 @@ def ragged_tunic():
             held = weight or body.weights[body.points[source + k[0]]]
             cloth.add(name + k, p, held)
             if torn:
-                cloth.add(name + k + "_in", p - way * .006, held)
+                cloth.add(name + k + "_in", p - way * .004, held)
 
-    ring("arm2", "arm2", .022)
-    cloth.points["arm2v"] = body.verts[body.points["arm2v"]] + Vector((.008, 0, -.026))  # Straight below his armpit, so that no skin shows there.
-    cloth.points["arm2p"] += Vector((-.004, .014, -.004))
+    ring("arm2", "arm2", .012)
+    cloth.points["arm2v"] = body.verts[body.points["arm2v"]] + Vector((.006, 0, -.019))  # Straight below his armpit, so that no skin shows there.
+    cloth.points["arm2p"] += Vector((-.003, .009, -.003))
     for line in """
 neck0 neck1 arm1p pec1
 neck1 neck2 clav2 arm1p
@@ -1840,7 +1855,10 @@ arm2t blade2 arm1t
 arm1t blade2 blade0 arm0t
 blade0 blade2 blade3 blade1
 """.strip().splitlines():
-        quad(line, TUNIC)
+        if line == "pec1 pec2 arm2p arm1p":
+            tent(line, .012, (.06, -.01, 1.34))
+        else:
+            quad(line, TUNIC)
 
     def sleeve(rows, stuff, lined):
         """The last of the rows is torn. lined: from which row on its inside can be seen."""
@@ -1858,21 +1876,21 @@ blade0 blade2 blade3 blade1
             p = cloth.points[name + k]
             cloth.add(f"{name}{k}_lined", p - (p - core[name]).normalized() * by, cloth.weights[name + k])
 
-    ring("cape", "arm3", .030, outer=.012)
-    line_ring("cape", .006)
-    ring("capehem", "arm3", .044, "arm4", .40, body.UPPER, torn=(.004, -.004, .012, 0, .014, .004, .022, -.012, .028, -.008, .024, .010), outer=.046)
+    ring("cape", "arm3", .017, outer=.006)
+    line_ring("cape", .004)
+    ring("capehem", "arm3", .024, "arm4", .40, body.UPPER, torn=(.004, -.004, .012, 0, .014, .004, .022, -.012, .028, -.008, .024, .010), outer=.026)
     sleeve(["arm2", "cape", "capehem"], TUNIC, LINING)
-    ring("under1", "arm3", .010)
-    ring("under2", "arm3", .024, "arm4", .60, body.UPPER)
-    ring("under3", "arm4", .013)
-    ring("under4", "arm4", .026, "arm5", .50, body.FORE)
-    line_ring("under4", .010)
-    ring("under5", "arm4", .020, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
+    ring("under1", "arm3", .006)
+    ring("under2", "arm3", .013, "arm4", .60, body.UPPER)
+    ring("under3", "arm4", .008)
+    ring("under4", "arm4", .014, "arm5", .50, body.FORE)
+    line_ring("under4", .006)
+    ring("under5", "arm4", .011, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
     sleeve(["under1", "under2", "under3", "under4", "under5"], SHIRT, SHIRT)
 
     # The trunk, loose above the sash and pulled in under it.
-    LEVELS = ((1.215, .200, .172, .136), (1.110, .200, .176, .136), (1.070, .204, .182, .144), (1.035, .186, .166, .130), (.985, .188, .166, .138),
-              (.915, .216, .182, .170), (.850, .236, .192, .190), (.780, .250, .200, .202), (.700, .260, .206, .210), (.500, .280, .218, .226))
+    LEVELS = ((1.215, .191, .162, .124), (1.110, .170, .155, .104), (1.070, .172, .157, .108), (1.035, .166, .152, .098), (.985, .184, .158, .128),
+              (.915, .202, .166, .158), (.850, .230, .166, .162), (.780, .234, .166, .164), (.700, .238, .168, .166), (.500, .248, .174, .176))
 
     def spot(turn, z, out=0.0):
         """Round his trunk, by degrees from the front, over the pants. Boxier than an ellipse."""
@@ -1886,12 +1904,13 @@ blade0 blade2 blade3 blade1
     rows = (("ribs", 1.215, None), ("belly", 1.110, {"spine": .9, "hips": .1}), ("blouse", 1.068, {"spine": .65, "hips": .35}), ("tucked", 1.030, HIPS))
     for name, z, weight in rows:
         for i, turn in enumerate(turns):
-            at = spot(turn, z, (0, .008, -.004, .006, -.004, .008, 0)[i] if name == "blouse" else 0)
+            at = spot(turn, z, (0, .005, -.002, .004, -.002, .005, 0)[i] if name == "blouse" else 0)
             sag = (.006, -.004, .008, 0, .008, -.004, .004)[i] if name == "blouse" else 0
             own = body.weights[body.points[f"rib{i}"]] if name == "ribs" else weight
             cloth.add(f"{name}{i}", (0 if turn in (0, 180) else at.x, at.y, z - sag), own)
-    for line in ("neck0 pec1 ribs1 ribs0", "pec1 pec2 under2 ribs2 ribs1", "pec2 arm2p arm2v under2", "under2 arm2v ribs3 ribs2", "arm2v arm2t ribs4 ribs3", "arm2t blade2 ribs5 ribs4", "blade2 blade3 ribs6 ribs5"):
+    for line in ("neck0 pec1 ribs1 ribs0", "pec1 pec2 under2 ribs2 ribs1", "under2 arm2v ribs3 ribs2", "arm2v arm2t ribs4 ribs3", "arm2t blade2 ribs5 ribs4", "blade2 blade3 ribs6 ribs5"):
         quad(line, TUNIC, (.06, -.01, 1.25))
+    tent("pec2 arm2p arm2v under2", .014, (.06, -.01, 1.29))
     for (high, *_), (low, *_) in zip(rows, rows[1:]):
         for i in range(6):
             quad(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", TUNIC, (0, 0, cloth.points[low + "0"].z))
@@ -1910,10 +1929,10 @@ blade0 blade2 blade3 blade1
             continue
         for v in f:
             if "glove_" + called[v] not in cloth.points:
-                cloth.add("glove_" + called[v], let_out(called[v], .0045 if "_" in called[v] else .008, lambda at: middles[own]), body.weights[v])
+                cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .005, lambda at: middles[own]), body.weights[v])
         quad(["glove_" + called[v] for v in f], GLOVE, middles[own])
-    ring("wrap0", "arm5", .013, "arm6", .62, body.FORE)
-    ring("wrap1", "arm5", .012, "arm6", .80, body.FORE)
+    ring("wrap0", "arm5", .008, "arm6", .62, body.FORE)
+    ring("wrap1", "arm5", .007, "arm6", .80, body.FORE)
     ring("wrapin", "arm5", -.002, "arm6", .62, body.FORE)
     for a, b in zip(letters, letters[1:] + letters[:1]):
         quad(f"wrap0{a} wrap0{b} wrapin{b} wrapin{a}", GLOVE, core["wrap0"] + Vector((.03, .04, -.12)))
@@ -1938,10 +1957,11 @@ blade0 blade2 blade3 blade1
     holes = [on_edge(t) for t in (.30, .62, .95)]
     lace("cross", [holes[0], over(holes[1])])
     lace("cross_", [holes[1], over(holes[2])])
-    lace("end", [holes[2], off_skin(.064, .13, 1.360, .034), off_skin(.058, .13, 1.290, .032)])
+    lace("end", [holes[2], off_skin(.064, .13, 1.360, .019), off_skin(.058, .13, 1.290, .018)])
     cloth.mirror()
 
-    cloth.clear(TUNIC, 1.04, 1.50, .008, arms=False)
+    cloth.clear(SHIRT, 1.38, 1.50, .003, arms=False)
+    cloth.clear(TUNIC, 1.04, 1.50, .006, arms=False)
     # Below the sash: ten strips of bones, as Drape wants them.
     JOINTS = (.915, .625)  # One stiff length, or it folds up in front of him as he runs. Short enough for Drape to start it at the crease of a raised leg.
 
@@ -1961,7 +1981,7 @@ blade0 blade2 blade3 blade1
     for k in range(10):
         cloth.strip(f"skirt{k}", [spot(k * 36, z) for z in JOINTS])
 
-    def hanging(name, stuff, columns, levels, hem, out, closed=False, fold=.012):
+    def hanging(name, stuff, columns, levels, hem, out, closed=False, fold=.009):
         """A piece with a torn end. hem: how low each column hangs."""
         count = len(columns)
         for i, level in enumerate((*levels, None)):
@@ -1970,7 +1990,7 @@ blade0 blade2 blade3 blade1
                 more = out + (.5 if c % 2 else -.5) * float(np.interp(z, (.70, .93), (fold, 0)))
                 sway = float(np.interp(z, (.55, .85), (.010, 0)))
                 cloth.add(f"{name}{i}_{c}", spot(turn, z, more), held(turn, z), sway)
-                cloth.add(f"{name}{i}_{c}_in", spot(turn, z, more - .006), held(turn, z), sway)
+                cloth.add(f"{name}{i}_{c}_in", spot(turn, z, more - .003), held(turn, z), sway)
         for i in range(len(levels)):
             for c in range(count if closed else count - 1):
                 d = (c + 1) % count
@@ -1989,9 +2009,9 @@ blade0 blade2 blade3 blade1
     torn = {"front": ([-58 + k * 14.5 for k in range(9)], (.710, .625, .665, .595, .640, .615, .680, .635, .740)),
             "back": ([122 + k * 14.5 for k in range(9)], (.680, .590, .625, .530, .575, .505, .590, .545, .660))}
     shirt = [.800, .835, .775, .820, .790, .845, .770, .825, .795, .840, .780, .815, .790, .835, .765, .820, .800, .840, .775, .830]
-    hanging("shirt", SHIRT, [k * 18 for k in range(20)], (1.035, .985, .940, .890), shirt, -.004, True)
+    hanging("shirt", SHIRT, [k * 18 for k in range(20)], (1.035, .985, .940, .890), shirt, -.002, True)
     for name, (columns, hem) in torn.items():
-        hanging(name, TUNIC, columns, (1.010, .950, .895, .830, .755), hem, .010)
+        hanging(name, TUNIC, columns, (1.010, .950, .895, .830, .755), hem, .006)
 
     # The sash: twice round him, once level and once slung low on his left, a knot, and two loose ends.
     def band(name, *lines):
@@ -2006,14 +2026,14 @@ blade0 blade2 blade3 blade1
                 j = (k + 1) % count
                 cloth.face([f"{name}{r}_{k}", f"{name}{r}_{j}", f"{name}{r + 1}_{j}", f"{name}{r + 1}_{k}"], SASH, (0, 0, cloth.points[f"{name}{r}_{k}"].z + (.03 if r == len(lines) - 2 else -.03 if r == 0 else 0)))
 
-    band("sling", (1.018, .034, .004), (1.012, .034, .024), (.990, .036, .028), (.968, .038, .024), (.962, .038, .000))
-    band("sash", (1.062, 0, -.006), (1.056, 0, .016), (1.034, .002, .022), (1.010, .004, .018), (1.004, .004, -.004))
-    knot = spot(17, 1.026, .024)
-    for name, at in {"n": (0, 0, .027), "e": (.030, -.004, .004), "s": (.003, .002, -.030), "w": (-.029, .001, -.004), "out": (0, .022, 0)}.items():
+    band("sling", (1.018, .034, .002), (1.012, .034, .015), (.990, .036, .018), (.968, .038, .014), (.962, .038, .000))
+    band("sash", (1.062, 0, -.006), (1.056, 0, .009), (1.034, .002, .013), (1.010, .004, .011), (1.004, .004, -.004))
+    knot = spot(17, 1.026, .014)
+    for name, at in {"n": (0, 0, .027), "e": (.030, -.004, .004), "s": (.003, .002, -.030), "w": (-.029, .001, -.004), "out": (0, .014, 0)}.items():
         cloth.add("knot_" + name, knot + Vector(at), HIPS)
     for a, b in zip("nesw", "eswn"):
         cloth.face([f"knot_{a}", f"knot_{b}", "knot_out"], SASH, knot - Vector((0, .03, 0)))
-    for name, turn, lean, ends, wide, out in (("trail", 14, -3, (1.010, .950, .880, .800, .720, .640), .024, .030), ("tail", 25, 4, (1.010, .950, .890, .830, .765), .021, .024)):
+    for name, turn, lean, ends, wide, out in (("trail", 14, -3, (1.010, .950, .880, .800, .720, .640), .024, .021), ("tail", 25, 4, (1.010, .950, .890, .830, .765), .021, .017)):
         joints = (.930, .800, ends[-1] + .02) if name == "trail" else (.930, .850, ends[-1] + .02)
         cloth.strip(name, [spot(turn, z, out) for z in joints])
         for i, z in enumerate(ends):
@@ -2021,7 +2041,7 @@ blade0 blade2 blade3 blade1
             across = Vector((math.cos(math.radians(turn)), -math.sin(math.radians(turn)), 0)) * (wide * (.8 + .1 * i))
             for side, way in (("a", 1), ("b", -1)):
                 low = z - (.030 if i == len(ends) - 1 and side == "a" else 0)
-                for suffix, back in (("", 0), ("_in", -.007)):
+                for suffix, back in (("", 0), ("_in", -.004)):
                     cloth.add(f"{name}{i}{side}{suffix}", spot(turn + lean * i / 2, low, out + back) + across * way + Vector((0, .004 * (-1) ** i * way, 0)), held(turn, low, name, joints), .002 * i)
         for i in range(len(ends) - 1):
             middle = sum((cloth.points[f"{name}{r}{s}{x}"] for r in (i, i + 1) for s in "ab" for x in ("", "_in")), Vector()) / 8
@@ -2122,23 +2142,23 @@ blade0 blade2 blade3 blade1
 
 def ragged_trousers():
     """Patched trousers tucked into soft boots of wrapped rags, whose torn tops hang down over the shins."""
-    legs = [("hem", .765, (.116, .000), .110, .122, body.THIGH),
-            ("thigh", .640, (.128, -.002), .096, .110, body.THIGH),
-            ("over", .556, (.139, .002), .084, .098, body.THIGH),
-            ("knee", .508, (.144, .006), .081, .094, KNEE_WEIGHTS),
-            ("under", .462, (.147, -.006), .090, .102, body.SHIN),
-            ("bunch", .422, (.149, -.014), .097, .109, body.SHIN),
-            ("tuck", .398, (.151, -.020), .083, .095, body.SHIN),
-            ("calf", .335, (.156, -.038), .087, .099, body.SHIN)]
-    folds = [(.262, .083, .095, .006, 90, ()), (.226, .090, .102, .012, 60, (("d", -.06), ("a", .05))), (.206, .078, .088, .012, 60, ()),
-             (.176, .088, .100, .014, 230, (("b", -.05), ("e", .05))), (.158, .076, .087, .012, 230, ()),
-             (.132, .084, .097, .008, 20, (("g", .05), ("d", .04))), (.112, .074, .086, .006, 90, ())]
+    legs = [("hem", .765, (.116, .000), .099, .112, body.THIGH),
+            ("thigh", .640, (.128, -.002), .086, .101, body.THIGH),
+            ("over", .556, (.139, .002), .076, .090, body.THIGH),
+            ("knee", .508, (.144, .006), .073, .086, KNEE_WEIGHTS),
+            ("under", .462, (.147, -.006), .081, .094, body.SHIN),
+            ("bunch", .422, (.149, -.014), .087, .100, body.SHIN),
+            ("tuck", .398, (.151, -.020), .075, .087, body.SHIN),
+            ("calf", .335, (.156, -.038), .078, .091, body.SHIN)]
+    folds = [(.262, .075, .086, .006, 90, ()), (.226, .081, .092, .012, 60, (("d", -.06), ("a", .05))), (.206, .070, .079, .012, 60, ()),
+             (.176, .079, .090, .014, 230, (("b", -.05), ("e", .05))), (.158, .068, .078, .012, 230, ()),
+             (.132, .076, .087, .008, 20, (("g", .05), ("d", .04))), (.112, .067, .077, .006, 90, ())]
     drop = (.300, .340, .275, .325, .345, .262, .330, .290, .345, .310, .268, .335, .305, .350)
     points, polygons, _, boots, weights = trousers(legs, folds, None)
 
     # The tops of the boots, folded over.
     count, first = len(drop), len(points)
-    for z, wide, deep, middle in ((.402, .080, .092, (.151, -.020)), (.418, .100, .112, (.151, -.020)), (.408, .106, .118, (.151, -.021)), (.360, .108, .120, (.153, -.028)), (None, .114, .126, (.155, -.036)), (None, .106, .118, (.155, -.036)), (.360, .100, .112, (.153, -.028))):
+    for z, wide, deep, middle in ((.402, .072, .084, (.151, -.020)), (.418, .089, .101, (.151, -.020)), (.408, .092, .104, (.151, -.021)), (.360, .091, .103, (.153, -.030)), (None, .092, .104, (.156, -.038)), (None, .088, .100, (.156, -.038)), (.360, .087, .099, (.153, -.030))):
         for i in range(count):
             turn = math.radians(i * 360 / count)
             ruffle = 1 + (.05 if i % 2 else -.03) * (z is None or z < .40)
