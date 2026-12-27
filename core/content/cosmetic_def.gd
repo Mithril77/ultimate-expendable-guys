@@ -130,6 +130,9 @@ func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
 	mesh.owner = null
 	mesh.get_parent().remove_child(mesh)
+	var drape := Drape.add_to(skeleton, model.find_children("*", "Skeleton3D")[0])
+	if drape:
+		mesh.tree_exited.connect(drape.queue_free)
 	model.free()
 	skeleton.add_child(mesh)
 	mesh.skeleton = ^".."

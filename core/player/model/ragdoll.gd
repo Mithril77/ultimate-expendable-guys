@@ -235,6 +235,9 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:
 			simulator.add_child(_make_part(skeleton, bone))
 	skeleton.add_child(_half_turns)
+	for drape: Drape in skeleton.find_children("*", "Drape", false, false):
+		drape.on_feet = false
+		skeleton.move_child(drape, -1) # After the body has moved.
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))
