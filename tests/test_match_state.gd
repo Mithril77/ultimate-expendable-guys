@@ -651,3 +651,8 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 func test_common_chests_only_hold_commons() -> void:
 	for id in Collection.left_in(&"common_loot_chest"):
 		check_equal(Registry.cosmetics[id].rarity, PropDef.Rarity.COMMON)
+
+
+func test_rare_chests_hold_no_commons() -> void:
+	for id in Collection.left_in(&"rare_loot_chest"):
+		check(Registry.cosmetics[id].rarity != PropDef.Rarity.COMMON, "%s is common" % id)

@@ -24,7 +24,7 @@ func _ready() -> void:
 func _add_chest(item: ItemDef) -> void:
 	var column := VBoxContainer.new()
 	var icon := PropIcon.new()
-	icon.custom_minimum_size = Vector2(230, 180)
+	icon.custom_minimum_size = Vector2(215, 170)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var title := Label.new()
 	title.text = item.display_name

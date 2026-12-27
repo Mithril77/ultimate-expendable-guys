@@ -35,6 +35,9 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
+PLAIN["gold"] = ["2e1a0a", "50300f", "7a4d14", "a6701c", "cc942c", "e5b445", "f5d473", "fff0b0"]
+PLAIN["lacquer"] = ["080d1f", "0d1633", "13214a", "1a2d63", "233c7e", "30509b", "4468b5", "6a8bcc"]
+PLAIN["sapphire"] = ["0c2a6b", "124099", "1b5cc8", "2b7ee8", "4da0f7", "7cc0ff", "b0dcff", "e6f5ff"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -1153,25 +1156,54 @@ def common_loot_chest_item():
     return parts, muddy, PROPS.parent / "items/common_loot_chest"
 
 
-def loot_chest_item(wood=None):
+def rare_loot_chest_item():
+    """The Rare Loot Chest: the same chest in blue lacquer, bound, edged and footed in gold, with a big sapphire on its lock."""
+    parts, muddy, _ = loot_chest_item("lacquer", "gold")
+    trim = []
+    for s in (-1, 1):
+        for t in (-1, 1):  # Corner posts, capped at both ends, on stubby feet.
+            x, z = s * .372, t * .222
+            trim.append(limb((x, .0, z), (x, .324, z), .03, .03, -.05, "gold", stamp="post"))
+            trim.append(limb((x, -.0, z), (x, .06, z), (.05, .038), .043, .08, "gold", stamp="foot"))
+            trim.append(limb((x, .27, z), (x, .325, z), (.036, .042), .04, .1, "gold", stamp="cap"))
+        trim.append(limb((-.4, .324, s * .232), (.4, .324, s * .232), .022, .022, .08, "gold", stamp="rim"))
+        trim.append(limb((s * .385, .324, -.23), (s * .385, .324, .23), .022, .02, .08, "gold", (0, 1, 0), stamp="side rim"))
+        trim.append(limb((-.36, .03, s * .232), (.36, .03, s * .232), .022, .014, 0, "gold", stamp="base"))
+        # Bands round both ends of the lid.
+        for i in range(5):
+            u, v = [np.radians(18 + 36 * k) for k in (i - .5, i + .5)]
+            r = .247
+            trim.append(limb((s * .375, .324 + r * np.sin(u), r * np.cos(u)), (s * .375, .324 + r * np.sin(v), r * np.cos(v)), .026, .012, .05, "gold",
+                (0, np.sin((u + v) / 2), np.cos((u + v) / 2)), stamp="hoop"))
+        trim.append(limb((s * .39, .15, -.09), (s * .39, .15, .09), .022, .025, .1, "gold", (1, 0, 0), stamp="handle"))
+        for x in (-.25, .25):  # Studs on the straps.
+            for y in (.09, .23):
+                trim.append(limb((x, y - .017, s * .245), (x, y + .017, s * .245), .017, .013, .2, "gold", stamp="stud"))
+    trim.append(limb((0, .215, .262), (0, .395, .262), .083, .012, .12, "gold"))  # The lock, and its stone.
+    trim.append(limb((0, .245, .27), (0, .305, .27), (.012, .05), .022, .1, "sapphire"))
+    trim.append(limb((0, .305, .27), (0, .365, .27), (.05, .012), .022, .25, "sapphire"))
+    return parts + trim, muddy, PROPS.parent / "items/rare_loot_chest"
+
+
+def loot_chest_item(wood=None, metal="iron"):
     """The Loot Chest itself: planks under a round lid, bound in iron. 0.8 m wide, standing on its origin."""
     rng = np.random.default_rng(62)
-    straps = (-.25,) if wood else (-.25, .25)
+    straps = (-.25,) if wood == "rotten" else (-.25, .25)
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     parts = []
     for turn, half, front in ((STANDING, .38, .23), (quarter @ quarter, .38, .23), (quarter, .2, .37), (quarter.T, .2, .37)):
         boards = [Board(level(-half, half, y, y, .054), front - .03, front, rng.uniform(-.1, .06), stone=wood) for y in (.054, .162, .27)]
         if half > .3:
-            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone="iron") for x in straps]
-        if turn is STANDING and not wood:
-            boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone="iron"))
+            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone=metal) for x in straps]
+        if turn is STANDING and wood != "rotten":
+            boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone=metal))
         parts.append((boards, [], turn, HERE))
     parts.append(([Board(level(-.36, .36, 0, 0, .2), 0, .02, -.15, stone=wood)], [], LAID, HERE))
     lid = np.array([0, .324, 0])
     for angle in np.radians([18, 54, 90, 126, 162]):  # Slats round the lid, front to back.
         c, s = np.cos(angle), np.sin(angle)
         slat = [Board(level(-.39, .39, 0, 0, .0765), .205, .235, rng.uniform(-.06, .1), stone=wood)]
-        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone="iron") for x in straps]
+        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone=metal) for x in straps]
         parts.append((slat, [], np.array([[1, 0, 0], [0, c, s], [0, -s, c]]), lid))
     ends = [[(-.236, 0), (.236, 0), (.191, .139), (-.191, .139)], [(-.191, .139), (.191, .139), (.073, .225), (-.073, .225)]]
     parts.append(([Board(outline, -.37, .37, -.12, keep=(0, 1), stone=wood) for outline in ends], [], quarter, lid))
@@ -1795,7 +1827,7 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
