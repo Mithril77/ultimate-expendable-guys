@@ -9,6 +9,9 @@
 [ext_resource type="PackedScene" path="res://content/maps/lobby/decor.tscn" id="decor"]
 [ext_resource type="ArrayMesh" path="res://content/maps/lobby/decor_glow.obj" id="decor_glow"]
 [ext_resource type="Texture2D" path="res://content/maps/lobby/decor_glow.png" id="decor_glow_png"]
+[ext_resource type="PackedScene" path="res://content/items/loot_chest/loot_chest.tscn" id="loot_chest"]
+[ext_resource type="PackedScene" path="res://content/items/rare_loot_chest/rare_loot_chest.tscn" id="rare_loot_chest"]
+[ext_resource type="PackedScene" path="res://content/items/common_loot_chest/common_loot_chest.tscn" id="common_loot_chest"]
 [ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="font"]
 [ext_resource type="FontFile" path="res://core/ui/theme/fonts/pirata_one.ttf" id="sign_font"]
 
@@ -124,6 +127,39 @@ position = Vector3(-7.6, 1.5, -2.4)
 light_color = Color(0.45, 1, 0.4, 1)
 light_energy = 0.9
 omni_range = 3.0
+
+[node name="Wardrobe" type="Node3D" parent="."]
+position = Vector3(-3.138, 1.100, -7.576)
+
+[node name="Chests" type="Node3D" parent="."]
+position = Vector3(3.100, 1.100, -7.483)
+
+[node name="Chest" parent="." instance=ExtResource("loot_chest")]
+transform = Transform3D(1.24724, 0.00000, -0.51662, 0.00000, 1.35000, 0.00000, 0.51662, 0.00000, 1.24724, 3.19541, 0.26000, -7.71439)
+
+[node name="RareChest" parent="." instance=ExtResource("rare_loot_chest")]
+transform = Transform3D(0.98902, 0.00000, -0.14781, 0.00000, 1.00000, 0.00000, 0.14781, 0.00000, 0.98902, 2.55990, 0.80000, -8.13999)
+
+[node name="CommonChest" parent="." instance=ExtResource("common_loot_chest")]
+transform = Transform3D(0.70435, 0.00000, -0.56026, 0.00000, 0.90000, 0.00000, 0.56026, 0.00000, 0.70435, 3.91800, 0.72000, -7.57744)
+
+[node name="WardrobeSign" type="Label3D" parent="."]
+transform = Transform3D(0.92388, 0.00000, 0.38268, 0.00000, 1.00000, 0.00000, -0.38268, 0.00000, 0.92388, -3.25855, 2.62500, -7.86683)
+pixel_size = 0.0036
+modulate = Color(0.93, 0.87, 0.74, 1)
+text = "Wardrobe"
+font = ExtResource("sign_font")
+font_size = 96
+outline_size = 0
+
+[node name="ChestSign" type="Label3D" parent="."]
+transform = Transform3D(0.92388, 0.00000, -0.38268, 0.00000, 1.00000, 0.00000, 0.38268, 0.00000, 0.92388, 3.41928, 2.07500, -8.25486)
+pixel_size = 0.0036
+modulate = Color(0.93, 0.87, 0.74, 1)
+text = "Loot Chests"
+font = ExtResource("sign_font")
+font_size = 96
+outline_size = 0
 
 [node name="Laptop" type="Node3D" parent="."]
 position = Vector3(5.445, 1.100, -5.445)

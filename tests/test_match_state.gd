@@ -884,3 +884,11 @@ func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
 	state.tick(state.rules.over_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.LOBBY)
 	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.called, "a clean lobby")
+
+
+func test_outfits_change_only_in_the_lobby() -> void:
+	var state := _match_with(2)
+	var other := OUTFIT.merged({hat = &"pot"}, true)
+	check(state.dress(1, other) and state.players[1].hat == &"pot", "changed at the wardrobe")
+	state = _to_fight(2)
+	check(not state.dress(1, other), "too late")

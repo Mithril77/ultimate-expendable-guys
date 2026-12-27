@@ -145,6 +145,15 @@ func call_match(host: int, wanted := true) -> bool:
 	return true
 
 
+## Only in the lobby, or right after it for someone who was still at the wardrobe when the match began.
+func dress(player_id: int, outfit: Dictionary) -> bool:
+	if not players.has(player_id) or phase != Phase.LOBBY and not (phase == Phase.PICK and round_number == 1):
+		return false
+	players[player_id].outfit = outfit
+	players[player_id].hat = outfit.hat
+	return true
+
+
 func set_ready(player_id: int) -> bool:
 	if phase != Phase.LOBBY or not called or not players.has(player_id) or not players[player_id].alive or players[player_id].ready:
 		return false

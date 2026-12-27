@@ -206,6 +206,11 @@ func request_start(wanted := true, at_once := false) -> void:
 			state.set_ready(id)
 
 
+## Puts on what was chosen at the wardrobe.
+func change_outfit() -> void:
+	_server_dress.rpc_id(1, Outfit.load_saved())
+
+
 func ready_up() -> void:
 	_server_ready.rpc_id(1)
 
@@ -252,6 +257,12 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not state.players.has(id):
 		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
 		_arriving.append(id)
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_dress(outfit: Dictionary) -> void:
+	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.cleaned(outfit)):
 		_dirty = true
 
 
@@ -1126,13 +1137,17 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
-## What a player in the lobby can reach: Laptop, ReadyButton or nothing.
+## What a player in the lobby can reach: Laptop, ReadyButton, Wardrobe, Chests or nothing.
 func lobby_spot(player: Player) -> StringName:
+	var nearest := &""
+	var distance := LOBBY_REACH
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
-		for spot: StringName in [&"Laptop", &"ReadyButton"]:
-			if map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP) < LOBBY_REACH:
-				return spot
-	return &""
+		for spot: StringName in [&"Laptop", &"ReadyButton", &"Wardrobe", &"Chests"]:
+			var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
+			if gap < distance:
+				nearest = spot
+				distance = gap
+	return nearest
 
 
 ## The nearest item a player could pick up, or an empty dictionary.

@@ -18,6 +18,7 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 @onready var _scroll: ScoreScroll = $ScoreScroll
 @onready var _leave: Button = $Leave
 @onready var _top: Label = $Top
+@onready var _code: Label = $Code
 @onready var _scores: Label = $Scores
 @onready var _health: Label = $Health
 @onready var _slots: Container = $Slots
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_name.text_changed.connect(_save_name)
 	$Menu/Box/Steam.visible = Session.has_steam()
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
-	_wardrobe.closed.connect(func() -> void: _dressing = false)
+	_wardrobe.closed.connect(_leave_wardrobe)
 	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
 	_loot.closed.connect(func() -> void: _looting = false)
 	_menu.visibility_changed.connect(_count_chests)
@@ -59,7 +60,10 @@ func _ready() -> void:
 	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
 	$PropHealth.game = game
-	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
+	Session.started.connect(_close_screens)
+	Session.ended.connect(func(reason: String) -> void:
+		_status.text = reason
+		_close_screens())
 	if Session.options.has("host"):
 		_host()
 	elif Session.options.has("join"):
@@ -118,6 +122,10 @@ func _input(event: InputEvent) -> void:
 			_esc_menu.back()
 		elif _using_terminal:
 			_using_terminal = false
+		elif Session.is_online() and _dressing:
+			_leave_wardrobe()
+		elif Session.is_online() and _looting:
+			_looting = false
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			_esc_menu.open()
@@ -132,22 +140,41 @@ func _unhandled_input(event: InputEvent) -> void:
 		match _lobby_spot():
 			&"Laptop":
 				_using_terminal = true
+			&"Wardrobe":
+				_dressing = true
+			&"Chests":
+				_looting = true
 			&"ReadyButton":
 				game.ready_up()
 
 
-## The laptop or the button, if the local player is near it and has a use for it.
+func _leave_wardrobe() -> void:
+	_dressing = false
+	if Session.is_online():
+		game.change_outfit()
+
+
+func _close_screens() -> void:
+	_dressing = false
+	_looting = false
+
+
+## What E would do in the lobby. The laptop or the button, if the local player is near it and has a use for it.
 func _lobby_spot() -> StringName:
 	var player := game.get_player(multiplayer.get_unique_id())
 	var spot := game.lobby_spot(player) if player else &""
-	var useful: bool = multiplayer.is_server() if spot == &"Laptop" else game.state.called and not game.local_player_data().ready
+	var useful := true
+	if spot == &"Laptop":
+		useful = multiplayer.is_server()
+	elif spot == &"ReadyButton":
+		useful = game.state.called and not game.local_player_data().ready
 	return spot if useful else &""
 
 
 ## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not _using_terminal
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_terminal or _dressing or _looting)
 
 
 func _prompt_for(player: Player) -> String:
@@ -157,7 +184,8 @@ func _prompt_for(player: Player) -> String:
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if game.state.phase == MatchState.Phase.LOBBY:
-		return {&"Laptop": "E  Use the laptop", &"ReadyButton": "E  Ready up"}.get(_lobby_spot(), "")
+		return {&"Laptop": "E  Use the laptop", &"ReadyButton": "E  Ready up", &"Wardrobe": "E  Change your look",
+			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests()}.get(_lobby_spot(), "")
 	if player.is_knocked_out():
 		return ""
 	var lines := PackedStringArray()
@@ -209,21 +237,28 @@ func _process(_delta: float) -> void:
 	var online := not me.is_empty()
 	var in_lobby := state.phase == MatchState.Phase.LOBBY
 	_using_terminal = _using_terminal and online and in_lobby
+	if online and not in_lobby: # The match has begun without them.
+		_looting = false
+		if _dressing:
+			_leave_wardrobe()
 	var fighting: bool = me.get("alive", false) and not me.finished and not in_lobby
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
-	_stage.visible = not online
+	_stage.visible = not online or _dressing or _looting
 	_menu.visible = not online and not _dressing and not _looting
-	_wardrobe.visible = not online and _dressing
-	_loot.visible = not online and _looting
+	_wardrobe.visible = _dressing
+	_loot.visible = _looting
 	_terminal.visible = _using_terminal and not _esc_menu.visible
 	_scroll.follow(state, online)
 	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
-	_top.visible = online and not scoring
-	_scores.visible = online and not scoring
+	_top.visible = online and not scoring and not _stage.visible
+	_scores.visible = _top.visible
+	_code.visible = _top.visible and in_lobby and Session.lobby_code != ""
+	_code.text = "Room code: " + Session.lobby_code
+	_top.position.y = 92.0 if _code.visible else 16.0
 	_health.visible = fighting
 	$Statuses.visible = fighting
 	_slots.visible = fighting
@@ -249,8 +284,6 @@ func _process(_delta: float) -> void:
 	_health.text = "Health %d" % me.health
 	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
-	if in_lobby and Session.lobby_code != "":
-		_top.text += "\nCode: " + Session.lobby_code
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():
 		if in_lobby:

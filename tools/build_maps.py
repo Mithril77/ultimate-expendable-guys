@@ -1467,14 +1467,23 @@ def decor():
     c = corner(2)  # Cartons.
     carton(c, -.15, 0, -8.75, .8, .6, .6, 8), carton(c, .75, 0, -8.45, .7, .55, .55, -20), carton(c, .1, .6, -8.7, .62, .45, .48, -12, True), carton(c, -1.0, 0, -8.3, .6, .4, .5, 30), carton(c, .85, .55, -8.4, .45, .3, .35, 5)
     trash(c, .2, 0, -7.95, .8), books(c, -1.0, .4, -8.3, 4, 20), skull(on(c, .85, .85, -8.4), 270)
-    c = corner(3)
-    trash(c, -.1, 0, -8.75, 1.1), trash(c, .65, 0, -8.5, .95, 50), carton(c, -.95, 0, -8.35, .6, .5, .5, 22), carton(c, -.95, .5, -8.35, .45, .3, .4, 5)
-    c = corner(4)
-    cask(c, 0, 0, -8.8), crate(c, -.85, 0, -8.45, .7, 18), crate(c, .85, 0, -8.45, .62, -18), skull(on(c, .85, .62, -8.45), 40), can(on(c, -.8, .7, -8.35), "ice")
-    for x, lean, turn_ in ((-.1, 12, 10), (.08, -9, 60), (0, 4, 120)):  # Swords in the cask.
-        a = np.radians(lean)
-        h.put([Board(box(-.028, .028, .1, .75), -.008, .008, stone="steel", stamp="blade_"), Board(box(-.12, .12, .75, .79), -.02, .02, stone="gold", stamp="guard"), Board(box(-.018, .018, .79, .95), -.018, .018, stone="barn", stamp="hilt"), Board(box(-.03, .03, .95, 1.0), -.03, .03, stone="gold", stamp="pommel")],
-            on(c, x, .62, -8.8), c @ facing(turn_) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+    c = corner(3)  # The loot chests, which are items in lobby.tscn, on crates with spilled coins.
+    crate(c, -.75, 0, -8.5, .7, 14), crate(c, .72, 0, -8.5, .62, -16), trash(c, 1.35, 0, -8.1, .75)
+    set_down([Board(box(-.6, .6, 0, .16), -.36, .36, stamp="chestbase")], c, 0, 0, -8.35)
+    for i in range(34):
+        a, q = rng.uniform(0, 6.3), rng.uniform(.45, .95) * (1 if i % 3 else .8)
+        set_down([Board(box(-.035, .035, 0, .014), -.035, .035, .1 * (i % 3), stone="gold", stamp=f"coin{i % 3}")], c, q * np.cos(a) * 1.1, 0, -7.95 + abs(np.sin(a)) * q * .7, rng.uniform(0, 90), False)
+    set_down([Board(box(-.95, .95, 1.75, 2.2), -.05, .05, .05, stamp="chestsign")] + [Board(box(x - .05, x + .05, 0, 2.3), -.09, -.02, stamp="signpost") for x in (-.8, .8)], c, 0, 0, -9.0, 0, False)
+    c = corner(4)  # The wardrobe, with one door open.
+    set_down([Board(box(-.75, .75, .08, 2.25), -.32, -.27, -.3, stamp="wardrobeback")] + [Board(box(x - .04, x + .04, 0, 2.25), -.32, .3, stamp="wardrobeside") for x in (-.73, 0, .73)]
+        + [Board(box(-.8, .8, a, b), -.35, .36, .06, stamp=f"wardrobe{a}") for a, b in ((.04, .14), (2.25, 2.33))], c, 0, 0, -8.8)
+    set_down([Board(box(-.8, .8, 2.33, 2.72), .2, .27, .05, stamp="wardrobesign"), Board(box(.04, .7, .14, 2.25), .28, .33, .1, stamp="wardrobedoor"), Board(box(.12, .62, .4, 2.1), .32, .345, .1, stone="ice", stamp="mirror"), Board(box(.05, .09, 1.05, 1.25), .33, .37, stone="gold", stamp="doorpull")]
+        + [Board(o, .32, .36, .0, stone="gold", stamp="mirrorframe") for o in framed(.12, .62, .4, 2.1, .04)] + [Board(box(-.7, 0, 1.95, 1.98), -.02, .02, stone="iron", stamp="rail")], c, 0, 0, -8.8, 0, False)
+    for i, (x, stone, long) in enumerate(((-.62, "soda red", .85), (-.5, "shutter", 1.1), (-.38, "bone", .75), (-.26, "royal", 1.2), (-.14, "gold", .8))):
+        set_down([Board([(-.2, 1.88 - long), (.2, 1.88 - long), (.13, 1.88), (-.13, 1.88)], -.035, .035, stone=stone, stamp=f"clothes{stone}"), Board(box(-.012, .012, 1.88, 1.97), -.012, .012, stone="iron", stamp="hook")], c, x, 0, -8.8, 90, False)
+    set_down([Board(box(-.68, 0, .14, 2.25), -.02, .03, .1, stamp="wardrobedoor2"), Board(box(-.62, -.58, 1.05, 1.25), .03, .07, stone="gold", stamp="doorpull")], c, -.75, 0, -8.5, 68, False)
+    h.put([Board(box(x - .06, x + .06, 0, .1), -.14, .12, stone="barn", stamp="boot") for x in (-.09, .09)] , on(c, -.38, .14, -8.7), c)
+    crate(c, 1.3, 0, -8.1, .62, -18), can(on(c, 1.3, .62, -8.1), "ice")
     c = corner(5)
     trash(c, -.2, 0, -8.7, 1), trash(c, .55, 0, -8.55, 1.1, 30), books(c, -.75, 0, -8.35, 6)
     c = corner(6)
@@ -1501,7 +1510,11 @@ def decor():
     f = inward(0)
     carton(f, 1.4, 0, -8.45, .6, .4, .5, 10), pizza(f, 1.4, .4, -8.45, 4), books(f, -1.25, 0, -8.5, 9), books(f, -1.6, 0, -8.42, 5)
     f = inward(1)
-    carton(f, -1.45, 0, -8.42, .65, .5, .5, -8, True), books(f, 1.25, 0, -8.5, 8)
+    carton(f, -1.45, 0, -8.42, .65, .5, .5, -8, True), cask(f, 1.4, 0, -8.42)
+    for x, lean, turn_ in ((-.1, 12, 10), (.08, -9, 60), (0, 4, 120)):  # Swords in the cask.
+        a = np.radians(lean)
+        h.put([Board(box(-.028, .028, .1, .75), -.008, .008, stone="steel", stamp="blade_"), Board(box(-.12, .12, .75, .79), -.02, .02, stone="gold", stamp="guard"), Board(box(-.018, .018, .79, .95), -.018, .018, stone="barn", stamp="hilt"), Board(box(-.03, .03, .95, 1.0), -.03, .03, stone="gold", stamp="pommel")],
+            on(f, x + 1.4, .62, -8.42), f @ facing(turn_) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
     f = inward(3)
     pizza(f, 1.6, 0, -8.4, 6), carton(f, -1.65, 0, -8.42, .6, .45, .5, 12), trash(f, -2.2, 0, -8.25, .8)
     crate(inward(6), -1.85, 0, -8.42, .62, -7), potion(spot(6, -1.75, .72, -8.4), 0, "balloon", 1.3), potion(spot(6, -2.0, .72, -8.45), 2, "gold", 1.2)
