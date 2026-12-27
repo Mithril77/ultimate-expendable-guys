@@ -637,7 +637,7 @@ class Cloth:
     """Collects the points and polygons of something she wears on her body. Give only her right half, and then mirror() it."""
 
     def __init__(self):
-        self.points, self.weights, self.sway, self.polygons, self.stuff = {}, {}, {}, [], []
+        self.points, self.weights, self.sway, self.bones, self.polygons, self.stuff = {}, {}, {}, {}, [], []
 
     def add(self, name, at, weight, sway=0.0):
         assert name not in self.points, f"two points called {name}"
@@ -652,6 +652,12 @@ class Cloth:
             names.reverse()
         self.polygons.append(names)
         self.stuff.append(stuff)
+
+    def strip(self, name, joints):
+        """A strip of bones from the top down, that Drape swings from the hips."""
+        for k, at in enumerate(joints):
+            below = joints[k + 1] if k + 1 < len(joints) else at + (at - joints[k - 1]) * .2
+            self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else "hips", at, below)
 
     def mirror(self):
         other = {n: n if abs(p.x) < 1e-5 else n + "*" for n, p in self.points.items()}
@@ -675,7 +681,7 @@ class Cloth:
 
             return paint(p, n, stuff[[under(at, way) for at, way in zip(p, n)]])
 
-        return points, polygons, painted, [False] * len(polygons), list(self.weights.values()), None, None, None, False, list(self.sway.values())
+        return points, polygons, painted, [False] * len(polygons), list(self.weights.values()), None, None, None, False, list(self.sway.values()), self.bones
 
 
 def laced_bodice():
@@ -816,7 +822,8 @@ blade6 blade7 low7 low6
         cloth.add("knot_" + name, knot + Vector(at), {"spine": .85, "hips": .15})
     for a, b in zip("nesw", "eswn"):
         cloth.face(f"knot_{a} knot_{b} knot_out", SASH, knot - Vector((0, .02, 0)))
-    trail = ((1.066, .014, .128, 0, {"spine": .6, "hips": .4}), (.992, .019, .146, .002, {"hips": 1}), (.900, .021, .170, .005, {"hips": .85, "thigh_l": .15}), (.800, .024, .181, .010, {"hips": .5, "thigh_l": .5}))
+    trail = ((1.066, .014, .128, 0, {"spine": .6, "hips": .4}), (.992, .019, .146, .002, {"hips": 1}), (.900, .021, .170, .005, {"trail_0": .5, "trail_1": .5}), (.800, .024, .181, .010, {"trail_1": 1}))
+    cloth.strip("trail", [Vector((-.040 - .006 * i, trail[i][2] - .004, trail[i][0])) for i in (1, 2, 3)])
     for i, (z, wide, y, sway, weight) in enumerate(trail):
         x = -.040 - .006 * i
         for side, dx in (("a", wide), ("b", -wide)):
@@ -883,7 +890,7 @@ blade6 blade7 low7 low6
 
 
 def ragged_skirt():
-    """Two layers of torn skirt over woollen stockings and a pair of tall boots. Each side goes with the leg on that side."""
+    """Two layers of torn skirt over woollen stockings and a pair of tall boots. The skirt swings on ten strips of bones, below the hips."""
     cloth = Cloth()
     OVER, UNDER, LINING, BOOT, STOCKING = range(5)
     COLUMNS = 20
@@ -902,15 +909,27 @@ def ragged_skirt():
         fold = (.5 if column % 2 else -.5) * np.interp(fall, (0, .10, .60), (0, .014, .040))
         return Vector((0, -.004, z)) + way * (near + out + flare + fold)
 
-    def weight(at):
-        leg, shin = np.interp(at.z, (.78, .86, .92), (1, .55, .05)), np.interp(at.z, (.42, .50, .60), (.85, .40, 0))
-        right = np.clip(.5 + at.x / .09, 0, 1)
-        spine = np.interp(at.z, (.965, 1.0), (.12, .35))
-        held = {"hips": (1 - leg) * (1 - spine), "spine": (1 - leg) * spine if at.z > .93 else 0}
-        for side, share in (("_r", right), ("_l", 1 - right)):
-            held |= {"thigh" + side: leg * (1 - shin) * share, "shin" + side: leg * shin * share}
-        total = sum(held.values())
-        return {bone: float(w / total) for bone, w in held.items() if w > .001}
+    JOINTS = (.930, .740, .540, .340)
+
+    def weight(column, z):
+        spine = float(np.interp(z, (.965, 1.0), (.12, .35)))
+        if z > .950:
+            return {"hips": 1 - spine, "spine": spine}
+        loose = float(np.interp(z, (.900, .950), (1, 0)))
+        held = {"hips": 1 - loose} if loose < 1 else {}
+        parts = [1.0, 0.0, 0.0]
+        for k in (1, 2):  # Bends softly at the joints.
+            past = float(np.interp(z, (JOINTS[k] - .045, JOINTS[k] + .045), (1, 0)))
+            parts[k] = parts[k - 1] * past
+            parts[k - 1] *= 1 - past
+        for strip in {column // 2, (column + 1) // 2 % (COLUMNS // 2)}:
+            for k, part in enumerate(parts):
+                if part * loose > .001:
+                    held[f"skirt{strip}_{k}"] = part * loose * (.5 if column % 2 else 1)
+        return held
+
+    for c in range(0, COLUMNS, 2):
+        cloth.strip(f"skirt{c // 2}", [spot(c, z, .012) for z in JOINTS])
 
     # How low each column of each layer hangs: torn into points.
     hems = {"over": (.60, .50, .58, .44, .55, .61, .52, .45, .57, .62, .50, .42, .55, .60, .49, .57, .43, .54, .61, .53),
@@ -923,9 +942,9 @@ def ragged_skirt():
                 z = hems[layer][c] if level is None else level
                 at = spot(c, z, out if i or layer == "under" else .010)
                 sway = float(np.interp(z, (.30, .75), (.013, 0)))
-                cloth.add(f"{layer}{i}_{c}", at, weight(at), sway)
+                cloth.add(f"{layer}{i}_{c}", at, weight(c, z), sway)
                 centre = Vector((0, -.004, z))
-                cloth.add(f"{layer}{i}_{c}_in", at + (centre - at).normalized() * .006, weight(at), sway)
+                cloth.add(f"{layer}{i}_{c}_in", at + (centre - at).normalized() * .006, weight(c, z), sway)
         for i in range(len(rows) - 1):
             for c in range(COLUMNS):
                 d = (c + 1) % COLUMNS
@@ -939,7 +958,7 @@ def ragged_skirt():
         for c in range(COLUMNS):  # Closes the waist, onto her skin.
             d = (c + 1) % COLUMNS
             cloth.face([f"{layer}0_{c}", f"{layer}0_{d}", f"{layer}0_{d}_in", f"{layer}0_{c}_in"], stuff, (0, -.004, start - .5))
-    skirt = dict(cloth.points), dict(cloth.weights), dict(cloth.sway), cloth.polygons, cloth.stuff
+    skirt = dict(cloth.points), dict(cloth.weights), dict(cloth.sway), cloth.polygons, cloth.stuff, cloth.bones
 
     # The boots: a sole, and an upper from the toe to the ankle, going round from the inside of the toe by the outside.
     cloth = Cloth()
@@ -996,6 +1015,7 @@ def ragged_skirt():
     cloth.sway |= skirt[2]
     cloth.polygons += skirt[3]
     cloth.stuff += skirt[4]
+    cloth.bones = skirt[5]
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]

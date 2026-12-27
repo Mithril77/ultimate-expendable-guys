@@ -58,11 +58,12 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None, bones=None):
     """mirror: whether this is only the right half. If not, second has to be given.
     under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
     over_hair: the same for a hat that fits closely, while there is thick hair under it.
     sway: how far the air moves each point, in metres. The shader reads it from the second UV.
+    bones: more bones, that Drape swings, as name -> (parent, head, tail).
     hinge: makes the second material an object of its own, "dangle", that can swing from here.
     For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent)."""
     corners, mirrored = [tuple(p) for p in points], []
@@ -88,6 +89,13 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
         rig, naked = body.build()
         for part in [o for o in bpy.data.objects if o.type == "MESH"]:
             bpy.data.objects.remove(part)
+        if bones:
+            bpy.context.view_layer.objects.active = rig
+            bpy.ops.object.mode_set(mode="EDIT")
+            for bone, (parent, head, tail) in bones.items():
+                own = rig.data.edit_bones.new(bone)
+                own.head, own.tail, own.parent = head, tail, rig.data.edit_bones[parent]
+            bpy.ops.object.mode_set(mode="OBJECT")
     else:
         bpy.ops.wm.read_factory_settings(use_empty=True)
     mesh = bpy.data.meshes.new(name)
