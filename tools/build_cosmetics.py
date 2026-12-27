@@ -903,11 +903,12 @@ def dye(codes, tone):
     return np.array([rgb(c) for c in codes])[np.clip(tone, 0, len(codes) - 1).astype(int)]
 
 
-def trousers(legs, folds, paint, panels=()):
+def trousers(legs, folds, paint, panels=(), waist=.992):
     """Pants bunched up round the ankles, over a pair of leather boots.
 
     legs and folds: the rings of the legs, from the top down, as `ring` takes them.
     panels: raised pieces on the legs, as (name, angles, rows), a row being (z, how far out, weight).
+    waist: how high they reach. Below .966 there is no skin under them.
     """
     points, weights, polygons, leather = {}, {}, [], []
 
@@ -948,8 +949,8 @@ def trousers(legs, folds, paint, panels=()):
     top = "band0 band1 side0 side1 side2 side3 side4".split()
     for i, name in enumerate(top):
         x, y, _ = points[name]
-        add(f"waist{i}", (x * .985, y * .985 - .001, .992), {"hips": .72, "spine": .28})
-        add(f"rim{i}", (x * .86, y * .84, .990), {"hips": .72, "spine": .28})
+        add(f"waist{i}", (x * .985, y * .985 - .001, waist), {"hips": .72, "spine": .28})
+        add(f"rim{i}", (x * .86, y * .84, waist - .002), {"hips": .72, "spine": .28})
     for i in range(6):
         face(f"{top[i]} {top[i + 1]} waist{i + 1} waist{i}")
         face(f"waist{i} waist{i + 1} rim{i + 1} rim{i}")
@@ -1223,7 +1224,7 @@ def denim(p, n, middle, waist, foot, shoe, sole):
     dark = line(front, (.030, .862), (.100, .832)) | line(front, (.040, .828), (.095, .790)) | line(back, (.035, .800), (.110, .772))
     for high, slant in ((.520, -.018), (.470, .020)):
         dark |= back & (np.abs(z - high - slant * (side - core) / .06) < .0045) & (np.abs(side - core) < .055)
-    tone = tone - dark + ((n[:, 2] > .2) & (z < .26)) - (n[:, 2] < -.22) * (z < .26)
+    tone = tone - dark + ((n[:, 2] > .2) & (z < .30)) - (n[:, 2] < -.22) * (z < .30)
     # Seams with bright stitches: down the outside, the fly, the pockets in front and the yoke and pockets behind.
     dashed = np.mod(row, 3) > 0
     tone = np.where(outside & (deep == 0) & (z < waist[0]), 1, tone)
@@ -1232,11 +1233,17 @@ def denim(p, n, middle, waist, foot, shoe, sole):
     scoop = np.hypot((side - .150) / .062, (z - waist[0]) / .062)
     tone = np.where(~back & (side < .150) & within(z, .8, waist[0]) & (scoop < .93), 2, tone)
     stitch |= ~back & (side < .150) & within(z, .8, waist[0]) & within(scoop, .93, 1.05)
-    stitch |= line(back & (side < .150), (0, .905), (.150, .930), width=.004)
-    seat = back & within(side, .034, .106) & within(z, .806 + np.abs(side - .070) * .25, .893)
-    tone = np.where(seat & (tone < 5), tone + (z > .880), tone)
-    stitch |= seat & ~(within(side, .042, .098) & within(z, .815 + np.abs(side - .070) * .25, .885))
+    tone = np.where(line(back & (side < .150), (0, .892), (.150, .916), width=.004), 1, tone)
+    # The pockets behind are big, with a pointed flap that buttons down, all sewn in the colour of the denim.
+    off = np.abs(side - .087)
+    low, flap = .760 + off * .32, .838 + off * .50
+    pocket = back & (off < .0555) & within(z, low, .888)
+    tone = np.where(pocket, 3 + (np.hypot(off / .038, (z - .806) / .030) + .3 * chance(column, row) < 1), tone)
+    tone = np.where(pocket & (z > flap), 4, tone)
+    tone = np.where(pocket & (np.abs(z - flap + .004) < .0055), 1, tone)
+    tone = np.where(pocket & ((off > .0480) | (z < low + .008) | (z > .881)), 1, tone)
     tone = np.where(stitch, 6, tone)
+    tone = np.where(pocket & (off < .0042) & (np.abs(z - .857) < .0042), 11, tone)
     # The waistband, with a belt through its loops.
     band = within(z, waist[0], waist[1])
     belt = band & within(z, waist[0] + .007, waist[1] - .007)
@@ -1272,16 +1279,17 @@ def baggy_jeans():
             ("over", .556, (.139, .000), .106, .117, body.THIGH),
             ("knee", .508, (.144, .002), .107, .118, KNEE_WEIGHTS),
             ("under", .458, (.147, -.010), .110, .120, body.SHIN),
-            ("calf", .345, (.155, -.032), .114, .126, body.SHIN)]
-    folds = [(.205, .119, .132, .012, 50, ()), (.162, .124, .139, .024, 110, (("d", -.04),)), (.142, .117, .131, .024, 100, ()),
-             (.108, .126, .143, .020, -40, (("a", .03),)), (.090, .121, .137, .022, -60, ()), (.050, .128, .148, .040, -90, ())]
+            ("calf", .345, (.155, -.032), .122, .134, body.SHIN)]
+    folds = [(.280, .131, .144, .014, 50, ()), (.252, .119, .132, .016, 60, ()), (.214, .138, .152, .026, 110, (("d", -.05),)), (.190, .121, .135, .026, 100, ()),
+             (.152, .143, .158, .022, -40, (("a", .04),)), (.129, .125, .141, .024, -60, ()), (.094, .145, .162, .020, -90, (("e", .04),)), (.074, .129, .147, .026, -90, ()),
+             (.040, .142, .161, .036, -90, ())]
 
     def paint(p, n, soft, boot):
         boot = np.array(boot, dtype=bool)
         middle = lambda z: np.interp(z, [leg[1] for leg in legs][::-1], [leg[2][0] for leg in legs][::-1])
-        return denim(p, n, middle, (.951, .992), (-.134, .220, .180, .028, .030), boot, boot & (p[:, 2] < .0300))
+        return denim(p, n, middle, (.936, .976), (-.134, .220, .180, .028, .030), boot, boot & (p[:, 2] < .0300))
 
-    return trousers(legs, folds, paint)
+    return trousers(legs, folds, paint, waist=.976)
 
 
 def compression_shirt():

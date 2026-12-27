@@ -1530,9 +1530,9 @@ def baggy_jeans():
     hips = lambda leg: {"hips": 1 - leg, "thigh": leg} if leg else {"hips": 1}
 
     # The seat, from the front centre round to the back centre.
-    seat = {"edge": (.997, ((0, .097), (.058, .094), (.106, .062), (.126, -.005), (.113, -.054), (.064, -.092), (0, -.079)), [{"hips": .65, "spine": .35}] * 7),
-            "waist": (1.001, ((0, .110), (.064, .106), (.117, .070), (.139, -.005), (.125, -.062), (.072, -.105), (0, -.091)), [{"hips": .65, "spine": .35}] * 7),
-            "band": (.957, ((0, .110), (.070, .106), (.124, .071), (.150, -.006), (.140, -.070), (.080, -.122), (0, -.102)), [{"hips": .85, "spine": .15}] * 7),
+    seat = {"edge": (.970, ((0, .098), (.060, .095), (.112, .063), (.136, -.005), (.124, -.060), (.072, -.104), (0, -.086)), [{"hips": .75, "spine": .25}] * 7),
+            "waist": (.974, ((0, .110), (.068, .106), (.122, .071), (.147, -.005), (.136, -.068), (.078, -.118), (0, -.099)), [{"hips": .75, "spine": .25}] * 7),
+            "band": (.928, ((0, .112), (.075, .110), (.132, .073), (.159, -.006), (.148, -.074), (.084, -.129), (0, -.108)), [hips(leg) for leg in (0, .1, .14, .16, .14, .1, 0)]),
             "hip": (.885, ((0, .114), (.082, .114), (.143, .076), (.171, -.006), (.158, -.079), (.090, -.138), (0, -.116)), [hips(leg) for leg in (0, .25, .35, .4, .35, .25, 0)])}
     for name, (z, spots, weights) in seat.items():
         for i, (x, y) in enumerate(spots):
@@ -1547,17 +1547,18 @@ def baggy_jeans():
     corners = ((-.60, .88), (.06, 1), (.72, .72), (1, 0), (.74, -.72), (.08, -1), (-.60, -.88), (-1, -.36), (-1, .36))
     knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
     rings = {"crotch": (.775, .004, .178, .112, -.126, 0, body.THIGH), "thigh": (.665, .004, .178, .112, -.120, 0, body.THIGH), "over": (.575, .004, .181, .116, -.116, 0, body.THIGH),
-             "knee": (.505, .003, .183, .120, -.114, 0, knee), "under": (.445, .003, .186, .116, -.124, .004, body.SHIN), "shin": (.340, .003, .194, .115, -.138, 0, body.SHIN),
-             "calf": (.235, .002, .197, .115, -.144, .003, body.SHIN),
-             "fold0": (.172, .001, .200, .122, -.149, -.014, body.SHIN), "fold1": (.152, .003, .192, .114, -.141, -.014, body.SHIN),
-             "fold2": (.114, .001, .201, .126, -.150, .012, body.SHIN), "fold3": (.095, .003, .194, .118, -.143, .014, body.SHIN),
-             "hem": (.043, .002, .199, .130, -.152, .036, body.SHIN), "inner": (.075, .018, .130, .070, -.095, .030, body.SHIN)}
+             "knee": (.505, .003, .185, .121, -.115, 0, knee), "under": (.445, .003, .190, .118, -.127, .004, body.SHIN), "shin": (.350, .003, .200, .118, -.143, 0, body.SHIN),
+             "fold0": (.268, .001, .211, .127, -.155, .012, body.SHIN), "fold1": (.240, .004, .197, .113, -.143, .012, body.SHIN),
+             "fold2": (.202, .001, .215, .131, -.160, -.014, body.SHIN), "fold3": (.178, .005, .198, .114, -.146, -.012, body.SHIN),
+             "fold4": (.142, .001, .217, .133, -.162, .012, body.SHIN), "fold5": (.119, .005, .200, .117, -.148, .014, body.SHIN),
+             "fold6": (.088, .001, .218, .136, -.164, .020, body.SHIN), "fold7": (.068, .004, .203, .123, -.151, .024, body.SHIN),
+             "hem": (.040, .002, .213, .137, -.162, .036, body.SHIN), "inner": (.075, .018, .130, .070, -.095, .030, body.SHIN)}
     middles = {}
     for name, (z, near, far, front, back, tilt, weight) in rings.items():
         middle = Vector(((near + far) / 2, (front + back) / 2, z))
         middles[name] = middle
         for k, (u, v) in enumerate(corners):
-            lean = .009 * math.sin(k * 2.4 + z * 40) if name.startswith("fold") else 0
+            lean = .011 * math.sin(k * 2.4 + z * 40) if name.startswith("fold") else 0
             cloth.add(f"{name}{k}", middle + Vector((u * (far - near) / 2, v * (front - back) / 2, tilt * v + lean)), weight[k] if isinstance(weight, list) else weight)
     names = ["hip", *rings]
     for high, low in zip(names, names[1:]):
@@ -1565,14 +1566,14 @@ def baggy_jeans():
             m = (k + 1) % 9
             inside = (middles.get(high, middles["crotch"] + Vector((0, 0, .06))) + middles[low]) / 2
             cloth.face(f"{high}{k} {high}{m} {low}{m} {low}{k}", LINING if low == "inner" else CLOTH, inside + Vector((0, 0, .3)) if low == "inner" else inside)
-    cloth.clear(CLOTH, .84, .999, arms=False)
+    cloth.clear(CLOTH, .84, .972, arms=False)
     shoe(cloth, {"ankle": (.104, ((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), body.FOOT),
                  "collar": (.150, ((.068, .030), (.082, -.020), (.070, -.066), (.046, -.074), (.021, -.066), (.007, -.024), (.027, .032)), body.FOOT),
                  "rim": (.146, ((.056, .010), (.064, -.022), (.056, -.050), (.046, -.054), (.034, -.050), (.022, -.024), (.036, .010)), body.FOOT)}, SHOE, SOLE, thick=.032, lift=.012)
     cloth.mirror()
 
     def paint(p, n, stuff):
-        result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.957, 1.002), (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
+        result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.934, .974), (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
         return np.where((stuff == LINING)[:, None], cosmetics.dye(cosmetics.JEANS, np.full(len(p), 21)), result)
 
     return cloth.result(paint)
