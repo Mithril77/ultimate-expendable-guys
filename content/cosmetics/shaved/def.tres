@@ -12,5 +12,6 @@ slot = &"hair"
 starter = true
 bone = &"head"
 scene = ExtResource("scene")
+on_skin = true
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
 swatches = Array[Color]([Color(0.298, 0.208, 0.153, 1), Color(0.157, 0.125, 0.114, 1), Color(0.435, 0.353, 0.251, 1)])

@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from PIL import Image
 
-from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, unwrap
+from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, see_through, unwrap
 
 COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 # Dark to light.
@@ -32,6 +32,7 @@ IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
 POT = ["2a2d32", "4f545a", "7c8187", "a2a6aa", "c3c6c8", "e6e8e8"] * 2  # The second six are where rust gathers.
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
+ON_SKIN = ("shaved", "stubble", "warrior_cut")  # The skin shows through these, so their textures are see-through there. Their def.tres sets on_skin.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
     "shaved": ("HAIR", OTHER_HAIR),
@@ -82,13 +83,16 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
         polygons = polygons + [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
     second = second or [False] * (len(polygons) // 2)
     second = (second * 2)[:len(polygons)]
-    sheet, uvs = unwrap(corners, polygons, second, paint, 256 if weights else 128)
+    wide = 256 if weights else 128
+    draw = lambda: unwrap(corners, polygons, second, paint, wide)[0]
+    painted = (lambda: see_through(draw)) if name in ON_SKIN else draw
+    uvs, sheet = unwrap(corners, polygons, second, paint, wide)[1], painted()
 
     if name in COLORS:
         palette, others = COLORS[name]
         for number, tones in enumerate(others, 1):
             own, globals()[palette] = globals()[palette], tones
-            Image.fromarray(unwrap(corners, polygons, second, paint, sheet.shape[1])[0][::-1]).save(COSMETICS / name / f"{name}_{number}.png")
+            Image.fromarray(painted()[::-1]).save(COSMETICS / name / f"{name}_{number}.png")
             globals()[palette] = own
 
     if weights:  # Bends with the body, so it comes with the body's skeleton.
@@ -115,8 +119,8 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
         for polygon in mesh.polygons:
             for loop, i in zip(polygon.loop_indices, polygon.vertices):
                 second_layer.data[loop].uv = (0, 1 + sway[i])  # Exporting turns it over, so it ends up below 0, where the body's never is.
-    image = bpy.data.images.new("texture", sheet.shape[1], sheet.shape[0])
-    image.pixels.foreach_set((np.dstack([sheet, np.full(sheet.shape[:2], 255)]) / 255).astype(np.float32).ravel())
+    image = bpy.data.images.new("texture", sheet.shape[1], sheet.shape[0], alpha=name in ON_SKIN)
+    image.pixels.foreach_set((np.dstack([sheet, np.full(sheet.shape[:2], 255)])[..., :4] / 255).astype(np.float32).ravel())
     image.pack()
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -125,6 +129,8 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     texture = nodes.new("ShaderNodeTexImage")
     texture.image, texture.interpolation = image, "Closest"
     material.node_tree.links.new(texture.outputs["Color"], nodes["Principled BSDF"].inputs["Base Color"])
+    if name in ON_SKIN:  # Or exporting would drop it.
+        material.node_tree.links.new(texture.outputs["Alpha"], nodes["Principled BSDF"].inputs["Alpha"])
     nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
     mesh.materials.append(material)
     model = bpy.data.objects.new(name, mesh)
