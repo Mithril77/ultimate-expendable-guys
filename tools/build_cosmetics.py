@@ -54,9 +54,10 @@ COLORS = {
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
 }
 # Six for denim, its stitches, three for the belt, two for the buckle, three for white leather, three for coloured leather, two for the sole's side, its bottom, and the dark inside.
-JEANS = ["10131a", "191e28", "222937", "2c3546", "394456", "4b586b"] + ["a06c34"] + ["20130c", "38210f", "4f3119"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["4a0d10", "751417", "931c1e"] + ["a09c92", "c6c2b7"] + ["6a1316", "0a0f1a"]
-JEANS_LIGHT = ["333d47", "45535f", "586a78", "6a8090", "8197a5", "9badb8"] + ["b98c50"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["0b0b0c", "161618", "232326"] + ["a09c92", "c6c2b7"] + ["111113", "1c2733"]
-COLORS["baggy_jeans"] = ("JEANS", [JEANS_LIGHT])
+JEANS = ["10131a", "191e28", "222937", "2c3546", "394456", "4b586b"] + ["191e28"] + ["20130c", "38210f", "4f3119"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["4a0d10", "751417", "931c1e"] + ["a09c92", "c6c2b7"] + ["6a1316", "0a0f1a"]
+JEANS_LIGHT = ["333d47", "45535f", "586a78", "6a8090", "8197a5", "9badb8"] + ["4c5b68"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["0b0b0c", "161618", "232326"] + ["a09c92", "c6c2b7"] + ["111113", "1c2733"]
+JEANS_GREY = ["2b2b29", "3b3a37", "4c4b47", "5e5d58", "716f69", "878580"] + ["3b3a37"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["343331", "4a4946", "5f5d59"] + ["a09c92", "c6c2b7"] + ["3f3e3b", "171716"]
+COLORS["baggy_jeans"] = ("JEANS", [JEANS_LIGHT, JEANS_GREY])
 MAIL_TONES = ["18181b", "2b2b2f", "434348", "5f5f64", "7b7b7f", "909091"]
 PADDING = ["2e1512", "47201b", "5b2b24", "68352c"]
 PLATE = ["19191b", "303236", "494c50", "62656a", "7c7f82", "a0a19f"]  # Duller than the hats' steel.
@@ -1232,7 +1233,7 @@ def denim(p, n, middle, waist, hips, foot, shoe, sole):
     for high, slant in ((.520, -.018), (.470, .020)):
         dark |= back & (np.abs(z - high - slant * (side - core) / .06) < .0045) & (np.abs(side - core) < .055)
     tone = tone - dark + ((n[:, 2] > .2) & (z < .26)) - (n[:, 2] < -.22) * (z < .26)
-    # Seams with bright stitches: down the outside, the fly, the pockets in front and the yoke and pockets behind.
+    # Seams with stitches: down the outside, the fly, the pockets in front and the yoke and pockets behind.
     dashed = np.mod(row, 3) > 0
     tone = np.where(outside & (deep == 0) & (z < waist[0]), 1, tone)
     tone = np.where((column == 0) & within(z, .82, waist[0]) & (front | back), 1, tone)
