@@ -1554,12 +1554,12 @@ def decor_glow():
 
 # --- Character screen ------------------------------------------------------------------
 DRESSING = PROPS.parents[1] / "core/ui/dressing_room"
+VAULT = PROPS.parents[1] / "core/ui/vault"
 
 
-def dressing_room():
-    """The little wooden room behind the character screen. The character stands at the origin facing -Z, where it is open for the camera."""
+def cabin(east, west, north=2.2, south=-5.2):
+    """An empty room of planks, open towards -Z, as its parts and ways to add to them and to make a board."""
     rng, parts, high = np.random.default_rng(41), [], 2.85
-    east, west, north, south = 1.95, -4.4, 2.2, -5.2
     put = lambda boards, at=HERE, turn=STANDING: parts.append((boards, [], turn, np.array(at, float)))
     wood = lambda outline, back, front, kind, tone=0.0, **more: Board(outline, back, front, tone, stamp=kind, **more)
 
@@ -1581,7 +1581,13 @@ def dressing_room():
     put([wood(box(west, east, south, north), 0, .03, "roofing", -.2, keep=(0,))], (0, high + .03, 0), LAID.T)
     for z in (-3.4, -1.6, .2, 1.7):
         put([wood(box(west, east, high - .18, high + .02), -.08, .08, "beam", 0)], (0, 0, z))
+    return parts, put, wood
 
+
+def dressing_room():
+    """The little wooden room behind the character screen. The character stands at the origin facing -Z, where it is open for the camera."""
+    east, north = 1.95, 2.2
+    parts, put, wood = cabin(east, -4.4)
     back, side = facing(180), facing(-90)
     wall = lambda x, y, z=0: (x, y, north - .02 - z)
     # A tall mirror on its stand.
@@ -1609,13 +1615,91 @@ def dressing_room():
     return parts
 
 
+def vault():
+    """The wooden room behind the loot chests: a store for treasure, with the middle left free for the chest that is opened."""
+    side_, north, rng = 3.4, 2.2, np.random.default_rng(43)
+    parts, put, wood = cabin(side_, -side_)
+    back = facing(180)
+    tube = lambda rings, stone, tone=0.0: Loft([(z, 0, 0, r) for z, r in rings], tone, stone)
+
+    def crate(x, y, z, size, yaw):
+        a = size / 2
+        put([wood(box(-a + .03, a - .03, .02, size - .02), -a + .03, a - .03, f"cratebody{size}", -.14)], (x, y, z), facing(yaw))
+        for turn in range(4):
+            c = size - .2
+            put([wood(box(-a, a, v, v + .1), a - .05, a + .005, f"craterail{size}", .05) for v in (0, size - .1)] + [wood(box(b, b + .09, .1, size - .1), a - .05, a, f"cratepost{size}") for b in (-a, a - .09)]
+                + [wood([(-c / 2, .1), (-c / 2 + .12, .1), (c / 2, size - .1), (c / 2 - .12, size - .1)], a - .05, a - .008, f"cratebrace{size}", .08)], (x, y, z), facing(yaw + 90 * turn))
+
+    def cask(x, y, z):
+        put([tube([(0, .27), (.18, .32), (.4, .34), (.62, .32), (.8, .27)], None, -.04), *(tube([(a, b), (a + .055, b + .005)], "dark iron") for a, b in ((.03, .29), (.24, .337), (.5, .342), (.72, .297)))], (x, y, z), LAID)
+
+    def coins(x, z, count, spread):
+        put([tube([(0, spread * .75), (.05, spread * .5), (.1, spread * .2)], "gold")], (x, 0, z), LAID)
+        for i in range(count):
+            a, r = rng.uniform(0, 6.3), spread * rng.uniform(.3, 1.4)
+            put([Board(box(-.035, .035, 0, .014), -.035, .035, .1 * (i % 3), stone="gold", stamp=f"coin{i % 3}")], (x + r * np.cos(a), max(0, .1 - r * .13 / spread), z + r * np.sin(a)), facing(rng.uniform(0, 90)))
+
+    # Shelves on both sides, with loot on them.
+    for s in (-1, 1):
+        for y in (1.2, 1.78):
+            put([wood(box(-.62, .62, y - .05, y), 0, .3, "shelf", .05)] + [wood([(x - .02, y - .22), (x + .02, y - .22), (x + .02, y - .05), (x - .02, y - .05)], 0, .22, "bracket") for x in (-.5, .5)], (2.62 * s, 0, north - .02), back)
+        things = ["idol", "books", "goblet", "bars", "flask", "goblet"] if s > 0 else ["bars", "flask", "goblet", "books", "idol", "flask"]
+        for i, thing in enumerate(things):
+            x, y, z = 2.62 * s + (-.38, 0, .38)[i % 3], (1.78, 1.2)[i // 3], north - .17
+            if thing == "idol":
+                put([Board(box(-.1, .1, 0, .06), -.08, .08, stone="gold"), Board(box(-.07, .07, .06, .24), -.05, .05, .1, stone="gold"), Board(box(-.09, .09, .24, .38), -.07, .07, stone="gold")] + [Board(box(a - .018, a + .018, .29, .33), .06, .075, stone="black", stamp="idoleye") for a in (-.04, .04)], (x, y, z), back)
+            elif thing == "books":
+                put([Board(box(a, a + .055, 0, t), -.09, .08, stone=stone) for a, t, stone in ((-.13, .27, "royal"), (-.07, .23, "barn"), (-.01, .29, "shutter"), (.05, .24, "blade"))], (x, y, z), back)
+            elif thing == "goblet":
+                put([tube([(0, .055), (.015, .05), (.03, .015), (.1, .015), (.13, .055), (.23, .07)], "gold" if i % 2 else "steel", .05)], (x, y, z), LAID)
+            elif thing == "bars":
+                put([Board([(a - .075, b), (a + .075, b), (a + .055, b + .06), (a - .055, b + .06)], -.1, .1, .05 * (j % 2), stone="gold", stamp=f"ingot{j % 2}") for j, (a, b) in enumerate(((-.08, 0), (.08, 0), (0, .06)))], (x, y, z), back)
+            else:
+                put([tube([(0, .05), (.03, .08), (.09, .088), (.14, .055), (.17, .027), (.23, .025)], "balloon" if i % 2 else "potion", .05), tube([(.22, .019), (.265, .023)], "rope")], (x, y, z), LAID)
+    # Shields and swords between them.
+    for x, stone, y in ((-1.35, "royal", 1.7), (1.35, "green", 1.7), (0, "red", 1.95)):
+        r = .36 if x else .42
+        for lean in (-1, 1):
+            a = np.radians(38 * lean)
+            put([Board(box(-.028, .028, -.62, .3), .0, .015, .1, stone="steel", stamp="blade_"), Board(box(-.12, .12, .3, .34), -.0, .035, stone="gold", stamp="guard"), Board(box(-.018, .018, .34, .5), .0, .03, stone="barn", stamp="hilt")], (x, y, north - .03), back @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+        put([tube([(.03, r), (.06, r)], "dark iron", .1), tube([(.05, r * .88), (.085, r * .8)], "gold" if not x else "steel"), tube([(.08, r * .74), (.1, r * .66)], {"royal": "royal", "green": "blade", "red": "soda red"}[stone]), tube([(.09, r * .26), (.15, r * .12)], "gold")], (x, y, north - .02), back)
+    # Crates, casks, sacks and spilled gold down the sides.
+    crate(2.75, 0, 1.55, .8, 8), crate(2.9, .8, 1.6, .55, -14), crate(-2.85, 0, 1.6, .72, -10), cask(-2.05, 0, 1.75), cask(2.0, 0, 1.75), cask(-2.75, 0, .75), crate(2.85, 0, .55, .58, 24)
+    for x, z, size in ((-2.2, .95, 1), (2.25, .95, .9), (-2.8, .72, .7)):
+        put([Loft([(a * size, 0, 0, b * size) for a, b in ((0, .2), (.1, .26), (.27, .24), (.38, .11), (.42, .07), (.5, .13))], 0, "rope")], (x, .8 if size == .7 else 0, z), facing(20) @ LAID)
+    coins(-1.75, .75, 22, .32), coins(1.7, .6, 26, .36), coins(2.3, .1, 12, .22), coins(-2.4, .1, 14, .24)
+    for x in (-1.95, 1.95):
+        cage, flame = lantern(0, 2.3, 0)
+        put(cage + flame, (x, 0, north - .02), back)
+    put([Board(box(-1.25, 1.25, -.95, 1.0), 0, .012, keep=(0,), stone="blade", stamp="rug"), Board(box(-1.12, 1.12, -.82, .87), 0, .017, .1, keep=(0,), stone="gold"), Board(box(-1.07, 1.07, -.77, .82), 0, .021, -.05, keep=(0,), stone="blade")], turn=LAID)
+    return parts
+
+
+def split_chest(name):
+    """A loot chest in two, for opening: what stands still, and its lid with the hinge at the origin. Its lock faces +Z."""
+    import build_props
+    parts, body, lid = getattr(build_props, f"{name}_item")()[0], [], []
+    for i, (boards, nails, turn, at) in enumerate(parts):
+        middle = np.mean([turn @ v + at for b in boards for face, _ in b.faces for v in face], 0)
+        if 5 <= i < 11 or i > 11 and middle[1] > .34 and middle[2] < .26:
+            lid.append((boards, nails, turn, np.array(at, float) - HINGE))
+        else:
+            body.append((boards, nails, turn, at))
+    return body, lid
+
+
+HINGE = np.array([0, .324, -.235])
+CHESTS = ["common_loot_chest", "loot_chest", "rare_loot_chest"]
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
     TOWER.mkdir(exist_ok=True)
     LOBBY.mkdir(exist_ok=True)
     DRESSING.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, "dressing_room"]:
+    VAULT.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
@@ -1624,6 +1708,11 @@ if __name__ == "__main__":
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
         elif name == "dressing_room":
             build(name, dressing_room(), False, DRESSING, 2048)
+        elif name == "vault":
+            build(name, vault(), False, VAULT, 2048)
+        elif name in CHESTS:
+            for half, parts in zip(("body", "lid"), split_chest(name)):
+                build(f"{name}_{half}", parts, False, VAULT, 512)
         elif name in LOBBY_MODELS:
             build(name, globals()[name](), False, LOBBY, LOBBY_MODELS[name])
         else:
