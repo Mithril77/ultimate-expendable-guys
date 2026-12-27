@@ -35,6 +35,7 @@ cosmetics.TEE = ["6f6854", "8b836c", "a19982", "b0a890", "bcb59e", "c9c3ae"] + [
 cosmetics.CARGOS = ["4a3d27", "655537", "806d49", "927e57", "a08c63", "b09d75"] + ["0d0d0f", "19191c", "26262a", "38383e", "55555c"] + ["1a1a1d", "2c2c30", "3f3f45"]
 cosmetics.COLORS |= {
     "baby_tee": ("TEE", [["0e0e10", "161619", "1f1f23", "28282d", "313137", "3d3d44"] + ["b9b3a4"], ["5c3335", "774547", "905859", "a06868", "ad7877", "bb8a87"] + ["ded2c2"]]),  # Black, dusty rose.
+    "band_tee": ("BAND", [band for band in cosmetics.BANDS if band != cosmetics.BAND]),
     "baggy_jeans": ("JEANS", [cosmetics.JEANS_LIGHT, cosmetics.JEANS_GREY]),
     "baggy_cargos": ("CARGOS", [["131316", "1d1d21", "29292e", "34343a", "3e3e45", "4c4c54"] + ["6b675e", "8f8a7e", "aca698", "c2bcad", "d8d2c4"] + ["8a857a", "bdb7a9", "d5cfc1"],
                                 ["23271a", "333925", "444b32", "50583b", "5b6445", "6b7453"] + ["2b1d15", "3f2c20", "543c2c", "6b4f3b", "87684f"] + ["8f8468", "b9ad8d", "cdc2a3"]]),  # Charcoal with pale sneakers, olive with brown ones.
@@ -72,7 +73,7 @@ cosmetics.COLORS |= {name: ("RANGER", [["48433a", "676052", "867d6c", "9f9684", 
 CRIMSON = ["1f0709", "390e11", "561619", "701f21", "862b2a", "9b3d38"]
 CRIMSON_LINEN = ["57534c", "7d7870", "a09b91", "b9b4a9", "cac5ba"]
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -1368,6 +1369,79 @@ blade2 blade3 low7 low6
         tone = np.where((n[:, 0] * p[:, 0] + n[:, 1] * (forward + .010) < 0) & (z < 1.214) & ~sleeve, 1, tone)  # Its inside.
         return cosmetics.dye(cosmetics.TEE, tone)
 
+    return points, polygons, paint, None, weights
+
+
+def band_tee():
+    """A boxy T-shirt that ends right at the waistline, with wide sleeves and the print of a band from the lobby's posters.
+    Like the baby tee, it follows her shoulders and hangs straight from the bust, with her skin under it."""
+    THICK = .003
+    parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3")
+    called = {i: name for name, i in body.points.items()}
+    chosen = [tuple(f) for f in body.faces if all(called[v].startswith(parts) for v in f)]
+    necks, ends = [], {}
+
+    def reshape(points, weights):
+        def move(name, to, t):
+            """Along the edge to another point."""
+            points[name] = points[name].lerp(points[to], t)
+            both = {**weights[name], **weights[to]}
+            weights[name] = {bone: w for bone in both if (w := weights[name].get(bone, 0) * (1 - t) + weights[to].get(bone, 0) * t) > .001}
+
+        for i in range(7):  # The collar, a little below the neck.
+            move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], .40)
+        # The sleeves stand off her arms, further towards the elbow.
+        for row, by, t in (("arm1", .006, 0), ("arm2", .013, 0), ("arm3", .026, .34)):
+            here = {k: body.verts[body.points[row + k]].lerp(body.verts[body.points[row[:3] + str(int(row[3]) + 1) + k]], t) for k in "pqrstv" if row + k in points}
+            middle = sum(here.values(), Vector()) / len(here)
+            for k, at in here.items():
+                points[row + k] = at + (at - middle).normalized() * by
+        # Below the shoulders it doesn't follow every curve, or it would look painted on. Smooth panels, from the front round to the back:
+        # tight straight across the bust, and hanging from it.
+        for name in list(points):
+            if name.startswith(("sternum", "pec", "under", "rib", "waist", "bust")):
+                del points[name], weights[name]
+        rows = {"high": (1.352, {"chest": 1}, ((0, .046), (.036, .054), (.074, .050))),
+                "top": (1.316, {"chest": 1}, ((0, .084), (.036, .092), (.072, .095), (.108, .086))),
+                "bust": (1.262, {"chest": 1}, ((0, .1290), (.036, .1312), (.082, .1320), (.1310, .0960))),
+                "low": (1.215, {"chest": .85, "spine": .15}, ((0, .1300), (.040, .1325), (.086, .1332), (.136, .092), (.146, -.012), (.132, -.090), (.078, -.122), (0, -.114))),
+                "mid": (1.095, {"chest": .1, "spine": .8, "hips": .1}, ((0, .1290), (.042, .1315), (.090, .1322), (.144, .088), (.155, -.010), (.140, -.088), (.082, -.120), (0, -.110))),
+                "hem": (.966, {"hips": .75, "spine": .25}, ((0, .1310), (.044, .1335), (.094, .1340), (.151, .088), (.165, -.008), (.150, -.086), (.090, -.132), (0, -.118)))}
+        for row, (z, weight, spots) in rows.items():
+            for i, (x, y) in enumerate(spots):
+                points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
+        panel = Cloth()
+        panel.points = points
+        for line in """
+clav0 clav1 high1 high0
+clav1 clav2 high2 high1
+clav2 arm1p high2
+high0 high1 top1 top0
+high1 high2 top2 top1
+high2 top3 top2
+high2 arm1p top3
+top0 top1 bust1 bust0
+top1 top2 bust2 bust1
+top2 top3 bust3 bust2
+top3 arm1p arm2p bust3
+bust0 bust1 low1 low0
+bust1 bust2 low2 low1
+bust2 bust3 low3 low2
+bust3 arm2p low4 low3
+arm2p arm2v low4
+arm2v arm2t low5 low4
+arm2t blade2 low6 low5
+blade2 blade3 low7 low6
+""".strip().splitlines() + [f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}" for a, b in (("low", "mid"), ("mid", "hem")) for i in range(7)]:
+            panel.face(line, 0, (.01, -.010, 1.25))
+        panel.clear(0, .97, 1.385, THICK, arms=False)
+        necks.extend(tuple(points[f"base{i}"]) for i in range(7))
+        ends["shoulder"] = np.mean([body.verts[body.points["arm1" + k]] for k in "pqrst"], 0)
+        ends["sleeve"] = np.mean([points["arm3" + k] for k in "pqrstv"], 0)
+        return [tuple(f) for f in panel.polygons]
+
+    points, polygons, weights = second_skin(chosen, THICK, reshape, 1.260)
+    paint = lambda p, n, soft, _: cosmetics.print_tee(p, n, necks, .966, .126, ends["shoulder"], ends["sleeve"], 167)
     return points, polygons, paint, None, weights
 
 

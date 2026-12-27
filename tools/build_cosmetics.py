@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import build_character as body
+from band_prints import BANDS
 import bmesh
 import bpy
 import numpy as np
@@ -58,6 +59,8 @@ JEANS = ["10131a", "191e28", "222937", "2c3546", "394456", "4b586b"] + ["191e28"
 JEANS_LIGHT = ["333d47", "45535f", "586a78", "6a8090", "8197a5", "9badb8"] + ["4c5b68"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["0b0b0c", "161618", "232326"] + ["a09c92", "c6c2b7"] + ["111113", "1c2733"]
 JEANS_GREY = ["2b2b29", "3b3a37", "4c4b47", "5e5d58", "716f69", "878580"] + ["3b3a37"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["12244a", "1a3468", "254580"] + ["a09c92", "c6c2b7"] + ["182f5e", "171716"]
 COLORS["baggy_jeans"] = ("JEANS", [JEANS_LIGHT, JEANS_GREY])
+BAND = "GOOSEFIST"
+COLORS["band_tee"] = ("BAND", [band for band in BANDS if band != BAND])
 MAIL_TONES = ["18181b", "2b2b2f", "434348", "5f5f64", "7b7b7f", "909091"]
 PADDING = ["2e1512", "47201b", "5b2b24", "68352c"]
 PLATE = ["19191b", "303236", "494c50", "62656a", "7c7f82", "a0a19f"]  # Duller than the hats' steel.
@@ -1375,8 +1378,13 @@ def compression_shirt():
     return points, polygons, paint, None, weights
 
 
-def linen_shirt():
-    """A loose linen shirt: a low V-neck laced with leather string, full sleeves, a hem worn out."""
+def loose_shirt(neck, sleeves, hang, folds, laced=False):
+    """A shirt that hangs from the shoulders.
+
+    neck: from the front round to the back of the neck, as (spot, weight). sleeves: rings, as `ring` takes them, the first two arm2 and one further down.
+    hang: the body, as (name, height, how wide, how far to the front and the back, weights), from "ribs" to "hem". folds: how far the corners of one move out.
+    laced: closes a V-neck with string. Returns the points, the polygons, which of those are string, and the weights.
+    """
     points, weights, polygons, string = {}, {}, [], []
 
     def add(name, at, weight):
@@ -1402,9 +1410,7 @@ def linen_shirt():
 
     # The V and the collar, from the bottom of the V round to the back of the neck. Each point has
     # a partner under the skin, so the edge has thickness and no gap opens when he moves his head.
-    chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
-    neck = [((0, .160, 1.338), chest), ((.034, .13, 1.405), chest), ((.066, .06, 1.478), collar), ((.092, -.008, 1.512), collar),
-            ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
+    chest = {"chest": 1}
     for i, (at, weight) in enumerate(neck):
         add(f"neck{i}", off_skin(*at, .014), weight)
         add(f"lining{i}", off_skin(*at, -.008 if i < 2 else -.030), weight)
@@ -1412,7 +1418,7 @@ def linen_shirt():
         face(f"neck{i} neck{i + 1} lining{i + 1} lining{i}")
 
     # Shoulders: the body's own corners, let out, so they move exactly like it.
-    for name in "pec1 pec2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
+    for name in ([] if laced else ["pec0"]) + "pec1 pec2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
         i = body.points[name]
         at, around = body.verts[i], Vector()
         for f in body.faces:
@@ -1420,7 +1426,7 @@ def linen_shirt():
                 q = [body.verts[v] for v in f]
                 normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
                 around += normal if normal.dot(sum(q, Vector()) / len(q) - inside(at)) > 0 else -normal
-        at = at + around.normalized() * {"arm1r": .007, "arm1s": .004, "clav2": .022, "arm1p": .022, "arm0q": .018}.get(name, .015)
+        at = at + around.normalized() * {"arm1r": .007, "arm1s": .004, "clav2": .022, "arm1p": .022 if laced else .030, "arm0q": .018, "pec2": .015 if laced else .030}.get(name, .015)
         add(name, (0 if body.verts[i].x == 0 else at.x, at.y, at.z), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[i])  # Or a raised arm makes a flap.
     for line in """
 neck0 neck1 arm1p pec1
@@ -1457,36 +1463,25 @@ blade0 blade2 blade3 blade1
         for k, p in at.items():
             add(name + k, p + (p - middle).normalized() * by, weight or body.weights[body.points[source + k]])
 
-    ring("arm2", "arm2", .015)
-    ring("arm3", "arm3", .018)
-    ring("arm4", "arm4", .020)
-    ring("arm5", "arm5", .017)
-    ring("full", "arm5", .028, body.FORE, "arm6", .62)
-    ring("gather", "arm5", .012, body.FORE, "arm6", .84)
-    ring("cuff", "arm6", .011)
-    ring("wrist", "arm6", .001)
-    rows = ["arm2", "arm3", "arm4", "arm5", "full", "gather", "cuff", "wrist"]
+    for name, *spec in sleeves:
+        ring(name, *spec)
+    if not laced:
+        points["arm2p"] += Vector((-.004, .016, 0))  # Or his chest shows through at the armpit.
+    rows = [name for name, *_ in sleeves]
     for high, low in zip(rows, rows[1:]):
         for a, b in zip("pqrstv", "qrstvp"):
             face(f"{high}{a} {high}{b} {low}{b} {low}{a}")
 
-    # The body hangs straight from the chest and flares a little over the pants.
-    share = lambda leg: {"hips": 1 - leg, "thigh": leg}
-    hang = [("ribs", 1.215, .196, .166, -.128, [{"chest": .6, "spine": .4}] * 7),
-            ("belly", 1.095, .188, .165, -.126, [{"spine": .9, "hips": .1}] * 7),
-            ("belt", .985, .198, .172, -.152, [{"hips": .72, "spine": .28}] * 7),
-            ("seat", .915, .216, .182, -.168, [share(x) for x in (0, .15, .15, .1, .05, .05, 0)]),
-            ("hem", .850, .232, .192, -.182, [share(x) for x in (0, .35, .35, .25, .15, .15, 0)])]
+    # The body hangs straight from the chest.
     for name, z, wide, front, back, weight in hang:
-        fold = {"hem": (-.004, .014, -.010, .012, -.010, .014, -.006), "seat": (0, .004, -.004, .004, -.002, .004, 0)}.get(name, [0] * 7)
+        fold = folds.get(name, [0] * 7)
         for i, (x, y) in enumerate(((0, front), (.52, front * .97), (.86, front * .62), (1, -.004), (.90, back * .66), (.52, back * .98), (0, back))):
             out = Vector((x * wide, y)).normalized() * fold[i]
             add(f"{name}{i}", (x * wide + out.x, y + out.y, z), weight[i])
     for i in range(7):
         x, y, z = points[f"hem{i}"]
         add(f"under{i}", (x * .88, y * .88, z + .012), weights[f"hem{i}"])
-    for line in """
-neck0 pec1 ribs1 ribs0
+    for line in ("neck0 pec1 ribs1 ribs0" if laced else "neck0 pec1 pec0\npec0 pec1 ribs1 ribs0").splitlines() + """
 pec1 pec2 ribs2 ribs1
 pec2 arm2p arm2v ribs3 ribs2
 arm2v arm2t ribs4 ribs3
@@ -1494,7 +1489,7 @@ arm2t blade2 ribs5 ribs4
 blade2 blade3 ribs6 ribs5
 """.strip().splitlines():
         face(line)
-    rows = ["ribs", "belly", "belt", "seat", "hem", "under"]
+    rows = [name for name, *_ in hang] + ["under"]
     for high, low in zip(rows, rows[1:]):
         for i in range(6):
             face(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}")
@@ -1516,11 +1511,12 @@ blade2 blade3 ribs6 ribs5
             face(f"{name}{i}a {name}{i}b {name}{i + 1}b {name}{i + 1}a", True)
 
     other_side = lambda p: Vector((-p.x, p.y, p.z))
-    holes = [on_edge(t) for t in (.42, .95, 1.42)]
-    strip("cross", (holes[0], other_side(holes[1])))
-    strip("lace", (holes[1], other_side(holes[2])))
-    end = lambda x, z: off_skin(x, .13, z, .024)
-    strip("tail", (holes[2], end(.062, 1.400), end(.056, 1.345)))
+    if laced:
+        holes = [on_edge(t) for t in (.42, .95, 1.42)]
+        strip("cross", (holes[0], other_side(holes[1])))
+        strip("lace", (holes[1], other_side(holes[2])))
+        end = lambda x, z: off_skin(x, .13, z, .024)
+        strip("tail", (holes[2], end(.062, 1.400), end(.056, 1.345)))
 
     # Turn every polygon outwards: neighbours run along a shared edge in opposite directions.
     order = list(points)
@@ -1548,6 +1544,25 @@ blade2 blade3 ribs6 ribs5
         if string[i] and normal(f).y < 0:
             f.reverse()
 
+    return points, [tuple(f) for f in result], string, weights
+
+
+def linen_shirt():
+    """A loose linen shirt: a low V-neck laced with leather string, full sleeves, a hem worn out."""
+    chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
+    neck = [((0, .160, 1.338), chest), ((.034, .13, 1.405), chest), ((.066, .06, 1.478), collar), ((.092, -.008, 1.512), collar),
+            ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
+    sleeves = [("arm2", "arm2", .015), ("arm3", "arm3", .018), ("arm4", "arm4", .020), ("arm5", "arm5", .017), ("full", "arm5", .028, body.FORE, "arm6", .62),
+               ("gather", "arm5", .012, body.FORE, "arm6", .84), ("cuff", "arm6", .011), ("wrist", "arm6", .001)]
+    # It flares a little over the pants.
+    share = lambda leg: {"hips": 1 - leg, "thigh": leg}
+    hang = [("ribs", 1.215, .196, .166, -.128, [{"chest": .6, "spine": .4}] * 7),
+            ("belly", 1.095, .188, .165, -.126, [{"spine": .9, "hips": .1}] * 7),
+            ("belt", .985, .198, .172, -.152, [{"hips": .72, "spine": .28}] * 7),
+            ("seat", .915, .216, .182, -.168, [share(x) for x in (0, .15, .15, .1, .05, .05, 0)]),
+            ("hem", .850, .232, .192, -.182, [share(x) for x in (0, .35, .35, .25, .15, .15, 0)])]
+    folds = {"hem": (-.004, .014, -.010, .012, -.010, .014, -.006), "seat": (0, .004, -.004, .004, -.002, .004, 0)}
+    points, polygons, string, weights = loose_shirt(neck, sleeves, hang, folds, laced=True)
     edge = [points[f"neck{i}"] for i in range(3)]
 
     def paint(p, n, soft, cord):
@@ -1582,7 +1597,68 @@ blade2 blade3 ribs6 ribs5
         tone = np.where((n[:, 2] < -.75) & (z < .87), 1, tone)
         return np.where(cord[:, None], dye(LEATHER, np.full(len(p), 3)), dye(PALE_LINEN, tone))
 
-    return [points[n] for n in order], [tuple(f) for f in result], paint, string, [weights[n] for n in order]
+    return list(points.values()), polygons, paint, string, [weights[n] for n in points]
+
+
+def print_tee(p, n, neck, hem, trunk, shoulder, cuff, top):
+    """Paints a boxy T-shirt with the print of a band, BAND. For both bodies.
+
+    neck: spots along the collar. hem: how high it ends. trunk: how far out the sleeves start. shoulder and cuff: the middles of the ends of a sleeve.
+    top: the first row of the print.
+    """
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    column, deep, row = (np.floor(v * DENSITY + .5).astype(int) for v in (side, forward, z))
+    across = np.floor(p[:, 0] * DENSITY + .5).astype(int)
+    front, back = n[:, 1] > .3, n[:, 1] < -.3
+    shoulder, cuff, q = np.array(shoulder), np.array(cuff), np.stack([side, forward, z], 1)
+    end = np.linalg.norm(cuff - shoulder)
+    along = (q - shoulder) @ (cuff - shoulder) / end
+    sleeve = (side > trunk) & (along > 0) & (along < end + .015)
+    axis = q - shoulder - along[:, None] * (cuff - shoulder) / end
+    sleeve &= ~((n[:, 0] * np.sign(p[:, 0]) > .5) & (axis[:, 0] < 0))  # That is the side of the shirt, behind the arm.
+    near = lambda a, b: np.hypot(side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))
+    tone = 3 + (n[:, 2] > .55) - (n[:, 2] < -.35)
+    # Long, soft folds from the armpits and up from the hem.
+    pit = shoulder[2] - .065
+    for a, b in (((.98, 0), (.70, -.050)), ((1, -.040), (.78, -.100)), ((.72, hem - pit + .015), (.66, hem - pit + .100)), ((.30, hem - pit + .015), (.26, hem - pit + .070))):
+        tone = np.where((front | back) & ~sleeve & (near((a[0] * trunk, pit + a[1]), (b[0] * trunk, pit + b[1])) < .0045), 2, tone)
+    tone = np.where((np.abs(n[:, 0]) > .6) & (deep == -1) & (z < pit) & ~sleeve, 1, tone)  # The side seam.
+    # The ribbed collar, and a stitched seam round each end.
+    away = np.min([np.linalg.norm(q - (np.array(a) + (np.array(b) - np.array(a)) * t), axis=1) for a, b in zip(neck, neck[1:]) for t in np.linspace(0, 1, 9)], 0)
+    tone = np.where(away < .0155, 2, tone)
+    tone = np.where(~sleeve & (z < hem + .024) & (z > hem + .0165), 1, tone)
+    tone = np.where(sleeve & (np.abs(along - end + .020) < .004), 1, tone)
+    tone = np.where(~sleeve & (n[:, 2] < -.6) & (z < hem + .03), 0, tone)
+    tone = np.where(sleeve & (n[:, 0] * np.sign(p[:, 0]) * axis[:, 0] + n[:, 1] * axis[:, 1] + n[:, 2] * axis[:, 2] < 0), 0, tone)  # Up the sleeves.
+    cloth, ink, spot, picture = BANDS[BAND]
+    shades = [np.clip(np.array(rgb(cloth)) * by, 0, 255) for by in (.42, .60, .80, 1, 1.12)]
+    result = np.array(shades)[np.clip(tone, 0, 4)]
+    picture = picture.split()
+    line, letter = top - row, len(picture[0]) // 2 - across
+    on = front & ~sleeve & (line >= 0) & (line < len(picture)) & (letter >= 0) & (letter < len(picture[0]))
+    marks = np.where(on, np.array([list(l) for l in picture])[np.clip(line, 0, len(picture) - 1), np.clip(letter, 0, len(picture[0]) - 1)], ".")
+    for mark, code in (("#", ink), ("o", spot)):
+        result = np.where((marks == mark)[:, None], np.array(rgb(code)) * np.where(tone < 3, .86, 1)[:, None], result)  # The folds go through the print.
+    return result
+
+
+def band_tee():
+    """A boxy T-shirt with wide sleeves to the elbow and the print of a band from the lobby's posters."""
+    chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
+    neck = [((0, .10, 1.446), chest), ((.044, .09, 1.452), chest), ((.074, .04, 1.484), collar), ((.092, -.008, 1.508), collar),
+            ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
+    sleeves = [("arm2", "arm2", .024), ("arm3", "arm3", .036), ("cuff", "arm3", .041, None, "arm4", .50), ("inner", "arm3", .035, None, "arm4", .46), ("lining", "arm3", .022), ("end", "arm2", .010)]
+    share = lambda leg: {"hips": 1 - leg, "thigh": leg}
+    hang = [("ribs", 1.215, .208, .172, -.142, [{"chest": .6, "spine": .4}] * 7),
+            ("belly", 1.095, .210, .174, -.150, [{"spine": .9, "hips": .1}] * 7),
+            ("belt", .985, .213, .178, -.162, [{"hips": .72, "spine": .28}] * 7),
+            ("hem", .895, .220, .184, -.174, [share(x) for x in (0, .15, .2, .15, .08, .05, 0)])]
+    points, polygons, string, weights = loose_shirt(neck, sleeves, hang, {"hem": (0, .004, -.004, .004, -.003, .004, 0)})
+    middle = lambda name: sum((points[name + k] for k in "pqrstv"), Vector()) / 6
+    spots = [points[f"neck{i}"] for i in range(6)]
+    shoulder = sum((points["arm1" + k] for k in "pqrst"), Vector()) / 5
+    paint = lambda p, n, soft, _: print_tee(p, n, spots, .895, .205, shoulder, middle("cuff"), 176)
+    return list(points.values()), polygons, paint, string, [weights[n] for n in points]
 
 
 def plate_edge(p, segments):
@@ -4744,5 +4820,5 @@ def close_helm():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
