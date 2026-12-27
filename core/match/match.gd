@@ -36,7 +36,11 @@ const NECK_DROP := 0.15 ## Below the eyes.
 const BLAST_DAMAGE := 160
 const BLAST_PUSH := 26.0
 const BLAST_LIFT := 9.0
-const BLAST_REACH := 7.0
+const BLAST_REACH := 10.0
+## To placed props. Both fade with distance, and the second is added close by.
+const BLAST_PROP_DAMAGE := 800
+const BLAST_CLOSE_PROP_DAMAGE := 1000
+const BLAST_CLOSE_REACH := 4.0
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
@@ -480,7 +484,7 @@ func _on_pig_fell(distance: float, body: Pig) -> void:
 		hurt_pig(body.pig, body, body.position, 0, true)
 
 
-## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take the same damage.
+## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take much more damage.
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
 	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
@@ -513,7 +517,8 @@ func _explode(blast: Dictionary) -> void:
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):
 			gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
 		if gap < BLAST_REACH:
-			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
+			var close := maxf(1.0 - gap / BLAST_CLOSE_REACH, 0.0)
+			state.damage_prop(placed.uid, ceili(BLAST_PROP_DAMAGE * (1.0 - gap / BLAST_REACH) + BLAST_CLOSE_PROP_DAMAGE * close))
 
 
 ## Sets off the thrown bomb that is this item, if it still is one.
