@@ -571,7 +571,7 @@ def lace(result, p, n, soft, cloth):
     lined = cup | briefs
     worn = lined | band | belt
     edge = (belt & (z > top - pixel)) | (band & ahead & (z < 1.172 - scallop + pixel))
-    cover = np.where(edge, .95, np.where(lined[:, None], (.54, .66, .80), (.16, .52, .92))[np.arange(len(p)), thread])
+    cover = np.where(edge, .95, np.where(lined[:, None], (.82, .88, .95), (.16, .52, .92))[np.arange(len(p)), thread])
     ribbons, threads = garment_pick(LACE, 3 + .8 * soft[:, 2]), garment_pick(LACE, 2.6 + .8 * soft[:, 2])
     result = np.where(worn[:, None], np.round(result * (1 - cover[:, None]) + threads * cover[:, None]).astype(int), result)
     result = np.where(trim[:, None], ribbons, result)
