@@ -9,6 +9,6 @@ display_name = "Balloon Floor"
 scene = ExtResource("scene")
 is_floor = true
 floats = true
-weak_spot = AABB(-1.3, 2.8, -1.3, 2.6, 2.8, 2.6)
+weak_spot = AABB(-1.3, 5.2, -1.3, 2.6, 2.79, 2.6)
 rarity = 1
 health = 1500
