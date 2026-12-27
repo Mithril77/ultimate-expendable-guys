@@ -56,8 +56,8 @@ COLORS = {
     "kilt": ("KILT", [["0e0909", "280f10", "4a1817", "766337", "1a2730", "0e0c0c", "1c1817", "2d2624", "40372f", "57493d"], ["090b10", "121929", "1f2c45", "6f7373", "71572b", "4e473e", "776d5f", "9c917f", "bcb19d", "d6ccb8"], ["130e09", "342514", "604722", "8a7953", "571b16", "26120b", "462013", "6b331c", "8d4a28", "ab693d"]]),  # Red with black fur, blue with white, ochre with fox.
     "gambeson": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
     "gambeson_breeches": ("GAMBESON", [["1e0c0f", "37141a", "531d25", "6d2731", "83343e", "9b4c51"], ["091e1f", "103335", "174a4c", "216566", "2e7d7b", "4e9793"]]),  # Maroon, teal.
-    "scout_vest": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
-    "scout_trousers": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, brown.
+    "scout_vest": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "1b1715", "312b26", "473f38", "5c5349", "73685d", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, grey-brown.
+    "scout_trousers": ("SCOUT", [["171f29", "27333f", "384757", "4b5c6d", "617283", "2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "1b1715", "312b26", "473f38", "5c5349", "73685d", "55534c", "7a776e", "9d998f", "bcb9ae"]]),  # Grey-blue, silver, grey-brown.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
@@ -74,7 +74,7 @@ RAG_WRAPS = ["0d0d0e", "19191b", "272729", "363638", "454547"]
 OLD_LINEN = ["3a3228", "50463a", "685b4a", "7f705a", "91816a", "a19179"]
 KILT = ["0b0e0c", "141f17", "203727", "646f59", "662722"] + ["1f1d1c", "37332f", "534d47", "716a62", "938b80"]  # Tartan: two dark bands crossing, one, the ground, a pale line, a bright one. Then the fur, here grey.
 SHIN_RAGS = ["17110e", "2a201a", "3b2e26", "4b3c32"]
-SCOUT = ["3a1b0d", "5c2f17", "7c4420", "965829", "ad6d3a", "1b191c", "343138", "4f4b53", "6a656d", "89848c", "1b1715", "312b26", "473f38", "5c5349", "73685d", "665031", "8a7047", "a98e5d", "c4ab78"]  # Five for the vest, five for the plates, five for the leather and the trousers, and four for the fur.
+SCOUT = ["3a1b0d", "5c2f17", "7c4420", "965829", "ad6d3a", "1b191c", "343138", "4f4b53", "6a656d", "89848c", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "665031", "8a7047", "a98e5d", "c4ab78"]  # Five for the vest, five for the plates, five for the leather and the trousers, and four for the fur.
 SCOUT_LINEN = ["4c4a46", "706d67", "8d8a82", "a8a49b", "bcb8ae", "cbc7bd"]
 GAMBESON = ["412911", "6e471c", "986727", "bb8634", "cf9f45", "d8b666"]  # Yellow.
 GAMBESON_DARK = ["090909", "101012", "1a1a1b", "242425", "2e2e2f"]

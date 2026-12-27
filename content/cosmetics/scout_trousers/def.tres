@@ -13,4 +13,4 @@ bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Legs"])
 colors = Array[Texture2D]([ExtResource("color_1")])
-swatches = Array[Color]([Color(0.278, 0.247, 0.220, 1), Color(0.290, 0.165, 0.094, 1)])
+swatches = Array[Color]([Color(0.290, 0.165, 0.094, 1), Color(0.278, 0.247, 0.220, 1)])
