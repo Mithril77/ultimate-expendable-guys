@@ -25,9 +25,9 @@ for name, i in body.points.items():
     if name.startswith("bust") and name != "bust_top":
         x, y, z = female.upright_verts[i]
         ring = 3 if name == "bust_middle" else int(name[4])
-        grow = (.10, .38, .44, .45)[ring]
+        grow = (.05, .19, .22, .22)[ring]
         away = max(y - .062, 0)
-        move = Vector((max((x - .060) * grow, .004 - x), away * (.10, .62, .74, .78)[ring], (z - 1.254) * grow - (.004, .010, .014, .014)[ring]))
+        move = Vector((max((x - .060) * grow, .004 - x), away * (.05, .29, .35, .37)[ring], (z - 1.254) * grow - (.002, .005, .007, .007)[ring]))
         for verts in (female.upright_verts, female.verts):
             verts[i] = verts[i] + move
 
