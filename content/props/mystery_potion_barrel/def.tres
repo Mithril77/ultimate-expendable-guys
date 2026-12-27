@@ -11,4 +11,4 @@ is_small = true
 item = &"mystery_potion"
 item_at = Vector3(0, 0.965, 0)
 rarity = 1
-health = 1000
+health = 200
