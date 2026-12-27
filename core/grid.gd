@@ -8,6 +8,9 @@ const TILE := 4.0
 const CELL := 2.0
 ## Half a cell: what small props snap to. Occupied space is tracked at this size.
 const SMALL := 1.0
+## Which way things on the floor, the ceiling and the four walls point, away from it.
+## For props that go on any of them, `rot` counts through these: 0 to 3 on the floor, 4 to 7 on the ceiling and so on.
+const SIDES: Array[Vector3i] = [Vector3i.UP, Vector3i.DOWN, Vector3i.RIGHT, Vector3i.LEFT, Vector3i.BACK, Vector3i.FORWARD]
 
 
 static func world_to_cell(point: Vector3) -> Vector3i:
@@ -53,6 +56,21 @@ static func prop_transform(cell: Vector3i, rot: int, whole_tile: bool) -> Transf
 		var tile := cell_to_tile(cell)
 		origin = Vector3(tile.x + 0.5, tile.y, tile.z + 0.5) * TILE
 	return Transform3D(rotation_basis(rot), origin)
+
+
+static func outward(rot: int) -> Vector3i:
+	return SIDES[posmod(rot, SIDES.size() * 4) / 4]
+
+
+## Where the scene of a prop goes that can be on any side of its cell.
+static func side_transform(cell: Vector3i, rot: int) -> Transform3D:
+	var out := Vector3(outward(rot))
+	var turned := Basis.IDENTITY
+	if out == Vector3.DOWN:
+		turned = Basis(Vector3.RIGHT, PI)
+	elif out != Vector3.UP:
+		turned = Basis(Vector3.UP.cross(out), PI / 2.0)
+	return Transform3D(turned * rotation_basis(rot), (Vector3(cell) + Vector3.ONE / 2.0) * CELL - out * CELL / 2.0)
 
 
 ## The gridline segment a wall covers, as (x, y, z, axis) in tiles. Unrotated, a wall stands

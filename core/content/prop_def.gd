@@ -23,6 +23,8 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 @export var small_size := Vector3i.ONE
 ## Can only be placed on a flat surface: the ground, a floor, the top of a box.
 @export var needs_floor := false
+## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
+@export var on_any_side := false
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
 ## An item that lies on top of this at the start of each round, from content/items.
@@ -97,7 +99,14 @@ func cell_at(point: Vector3) -> Vector3i:
 func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 	if is_small:
 		return Transform3D(Grid.rotation_basis(rot), (Vector3(cell) + Vector3(0.5, 0, 0.5)) * Grid.SMALL)
+	if on_any_side:
+		return Grid.side_transform(cell, rot)
 	return Grid.prop_transform(cell, rot, snaps_to_tile())
+
+
+## Away from the surface it is on.
+func outward(rot: int) -> Vector3i:
+	return Grid.outward(rot) if on_any_side else Vector3i.UP
 
 
 ## Every small cell this covers. Walls and floors only take up one side of theirs.

@@ -271,6 +271,31 @@ func test_ramps_fill_their_tile_and_boxes_a_metre() -> void:
 	map.free()
 
 
+func test_traps_go_on_walls_and_ceilings() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	var trap: PropDef = Registry.props[&"fire_trap"]
+	var cell := Vector3i(0, 1, 0)
+	check(state.sides_for(trap, cell, map).is_empty(), "nothing to hold it in mid-air")
+	# A wall behind the cell and a floor over it.
+	state.props.append({uid = 901, id = &"wall", cell = cell, rot = 0, owner = 1, health = 1})
+	state.props.append({uid = 902, id = &"floor", cell = Vector3i(0, 2, 0), rot = 0, owner = 1, health = 1})
+	state._joined = {901: [], 902: []}
+	var ceiling := Grid.SIDES.find(Vector3i.DOWN) * 4
+	var wall := Grid.SIDES.find(Vector3i.BACK) * 4
+	check_equal(state.sides_for(trap, cell, map), [ceiling, wall] as Array[int])
+	for rot: int in [ceiling, wall]:
+		check(state.can_place(trap, cell, rot, map), "rot %d" % rot)
+		check(state.is_held(trap, cell, rot, map), "falls with what it is on, rot %d" % rot)
+	check(state.can_place(trap, cell + Vector3i.FORWARD, Grid.SIDES.find(Vector3i.FORWARD) * 4, map), "the other side of the wall")
+	check(not state.can_place(trap, cell, 0, map), "no floor there")
+	check(not state.can_place(Registry.props[&"spikes"], cell, wall, map), "others still need a floor")
+	state.players[1].prop = &"fire_trap"
+	check(state.place_prop(1, cell, wall, map) and state.props[-1].rot == wall, "placed on the wall")
+	map.free()
+
+
 func test_rubble_needs_a_flat_surface() -> void:
 	var state := _match_with(7)
 	_start_placing(state)

@@ -221,7 +221,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var samples := def.samples_at(cell, rot)
 	if not def.is_wall and not def.is_floor:
 		# Things that stand on the map sink a little into floors that are proud of their cell.
-		samples = Transform3D(Basis.IDENTITY, Vector3.UP * FlatSurfaces.TOLERANCE) * samples
+		samples = Transform3D(Basis.IDENTITY, Vector3(def.outward(rot)) * FlatSurfaces.TOLERANCE) * samples
 	if FlatSurfaces.share_inside(samples, map.solids()) > MAX_INSIDE:
 		return false
 	return on_floor(def, cell, rot, map) if def.needs_floor else is_held(def, cell, rot, map)
@@ -241,16 +241,35 @@ func _touches(placed: Dictionary, def: PropDef, cell: Vector3i, rot: int) -> boo
 	return FlatSurfaces.touch(def.solids(), def.transform_at(cell, rot), other.solids(), other.transform_at(placed.cell, placed.rot))
 
 
-## True if a flat surface lies under everything this prop covers.
+## True if a flat surface lies under everything this prop covers, or behind it if it is on a wall.
 func on_floor(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
+	return _is_on(_surfaces(map), def, cell, rot)
+
+
+## The `rot` for every floor, wall or ceiling round a cell that could hold a prop that goes on any of them.
+func sides_for(def: PropDef, cell: Vector3i, map: MapRoot) -> Array[int]:
+	var boxes := _surfaces(map)
+	var found: Array[int] = []
+	for side in Grid.SIDES.size():
+		if _is_on(boxes, def, cell, side * 4):
+			found.append(side * 4)
+	return found
+
+
+func _surfaces(map: MapRoot) -> Array[AABB]:
 	var boxes := map.solid_boxes().duplicate()
 	for placed: Dictionary in props:
 		var placed_def: PropDef = Registry.props[placed.id]
 		for box in placed_def.solid_boxes():
 			boxes.append(placed_def.transform_at(placed.cell, placed.rot) * box)
+	return boxes
+
+
+func _is_on(boxes: Array[AABB], def: PropDef, cell: Vector3i, rot: int) -> bool:
 	var covered := def.small_cells(cell, rot)
+	var out := def.outward(rot)
 	return covered.all(func(used: Vector3i) -> bool:
-		return used + Vector3i.DOWN in covered or FlatSurfaces.carries(boxes, used))
+		return used - out in covered or FlatSurfaces.carries(boxes, used, out))
 
 
 ## Places the prop this player picked. Returns false if it isn't allowed.
@@ -260,7 +279,7 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var player: Dictionary = players[player_id]
 	if player.placed or not can_place(Registry.props[player.prop], cell, rot, map):
 		return false
-	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, 4), owner = player_id,
+	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, Grid.SIDES.size() * 4 if Registry.props[player.prop].on_any_side else 4), owner = player_id,
 		health = Registry.props[player.prop].health})
 	_next_uid += 1
 	_join_up(props[-1], map)

@@ -4,7 +4,15 @@ extends Trap
 const DAMAGE := 1000
 const HIDDEN := 0.14 ## Scale that leaves only the tips showing. Any lower than the base would poke through a floor.
 
+const HIDDEN_ON_WALL := 0.24 ## The base is thicker there.
+
 @onready var _points: MeshInstance3D = $Points
+@onready var _hidden := HIDDEN if is_on_floor() else HIDDEN_ON_WALL
+
+
+func _ready() -> void:
+	super()
+	_points.scale.y = _hidden
 
 
 func hurt(body: Node3D, game: Match) -> void:
@@ -22,4 +30,4 @@ func set_off() -> void:
 	var tween := create_tween()
 	tween.tween_property(_points, ^"scale:y", 1.0, 0.07)
 	tween.tween_interval(ACTIVE_TIME - 0.07)
-	tween.tween_property(_points, ^"scale:y", HIDDEN, 0.5)
+	tween.tween_property(_points, ^"scale:y", _hidden, 0.5)

@@ -138,7 +138,11 @@ static func _place_in(root: Node3D, node: Node) -> Transform3D:
 
 
 ## True if one level surface lies under the whole of a small cell, and nothing solid fills the cell.
-static func carries(boxes: Array[AABB], cell: Vector3i) -> bool:
+## With another `out`, it is about a wall or ceiling at that side of the cell, facing that way.
+static func carries(boxes: Array[AABB], cell: Vector3i, out := Vector3i.UP) -> bool:
+	var axis := out.abs().max_axis_index()
+	var a := (axis + 1) % 3
+	var b := (axis + 2) % 3
 	var corner := Vector3(cell) * Grid.SMALL
 	var near := corner + Vector3.ONE * 0.01
 	var far := corner + Vector3.ONE * (Grid.SMALL - 0.01)
@@ -146,8 +150,8 @@ static func carries(boxes: Array[AABB], cell: Vector3i) -> bool:
 	for box in boxes:
 		if box.has_point(corner + Vector3.ONE * Grid.SMALL / 2.0):
 			return false
-		var step := box.end.y - corner.y
-		if step > -0.01 and step < TOLERANCE and box.position.x < near.x and box.end.x > far.x \
-				and box.position.z < near.z and box.end.z > far.z:
+		var step := box.end[axis] - corner[axis] if out[axis] > 0 else corner[axis] + Grid.SMALL - box.position[axis]
+		if step > -0.01 and step < TOLERANCE and box.position[a] < near[a] and box.end[a] > far[a] \
+				and box.position[b] < near[b] and box.end[b] > far[b]:
 			found = true
 	return found

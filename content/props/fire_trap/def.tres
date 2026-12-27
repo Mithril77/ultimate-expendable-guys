@@ -8,6 +8,7 @@ script = ExtResource("script")
 display_name = "Fire Trap"
 scene = ExtResource("scene")
 needs_floor = true
+on_any_side = true
 rarity = 1
 health = 2500
 sound_material = &"metal"
