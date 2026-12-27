@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/cosmetics/chainmail/chainmail.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/chainmail/chainmail_1.png" id="color_1"]
 
 [resource]
 script = ExtResource("script")
@@ -11,3 +12,5 @@ rarity = 1
 bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.357, 0.169, 0.141, 1), Color(0.184, 0.247, 0.376, 1)])

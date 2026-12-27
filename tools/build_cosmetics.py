@@ -49,6 +49,7 @@ COLORS = {
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "cargo_pants": ("CARGO", [["1f1610", "31241a", "433225", "503d2d", "5a4634", "6a5441"], ["1b2015", "2a3120", "3a432d", "465036", "505a3e", "606b4b"]]),  # Brown, green.
     "compression_shirt": ("COMPRESSION", [["77787a", "929392", "acaba8", "bfbdb8", "cccac4", "d9d6d0"], ["101a2e", "182641", "213355", "2b4068", "364e7a", "456090"], ["2c0d0e", "421415", "591b1b", "6d2121", "802a29", "953a36"]]),  # White, blue, red.
+    "chainmail": ("PADDING", [["161c2b", "232e47", "2f3f60", "394b6e"]]),  # Blue.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
@@ -192,21 +193,53 @@ class Cloth:
         self.polygons.append(names)
         self.stuff.append(stuff)
 
-    def strip(self, name, joints):
-        """A strip of bones from the top down, that Drape swings from the hips."""
+    def strip(self, name, joints, holder="hips"):
+        """A strip of bones from the top down, that Drape swings from the hips, or from another bone. If that one is on the right,
+        end the name with an r, for mirror()."""
         for k, at in enumerate(joints):
             below = joints[k + 1] if k + 1 < len(joints) else at + (at - joints[k - 1]) * .2
-            self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else "hips", at, below)
+            self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else holder, at, below)
+
+    def clear(self, stuff, low, high, margin=.005):
+        """Moves this stuff out until the skin between these heights is this far under it, wherever it covers it."""
+        body.build()
+        skin = []
+        for part in [o for o in bpy.data.objects if o.type == "MESH"]:
+            for polygon in part.data.polygons:
+                q = [part.data.vertices[v].co.copy() for v in polygon.vertices]
+                if min(p.x for p in q) > -1e-5 and max(p.z for p in q) > low and min(p.z for p in q) < high:
+                    middle = sum(q, Vector()) / len(q)
+                    skin += [(at, polygon.normal.copy()) for a, b in zip(q, q[1:] + q[:1]) for at in (a.lerp(middle, .02), a.lerp(b, .5).lerp(middle, .02), a.lerp(middle, .5))] + [(middle, polygon.normal.copy())]
+        own, deep = [f for f, of in zip(self.polygons, self.stuff) if of == stuff], .025
+        order = {n: i for i, n in enumerate(self.points)}
+        for _ in range(40):
+            tree = BVHTree.FromPolygons(list(self.points.values()), [[order[n] for n in f] for f in own])
+            moves = {}
+            for at, way in skin:
+                _, facing, index, far = tree.ray_cast(at - way * deep, way, deep + margin)
+                if index is not None and facing.dot(way) > .2 and far < deep + margin - 1e-4:
+                    for n in own[index]:
+                        if far < moves.get(n, (9,))[0]:
+                            moves[n] = far, way
+            for n, (far, way) in moves.items():
+                x = self.points[n].x
+                self.points[n] += way * (deep + margin - far) * .6
+                self.points[n].x = 0 if x == 0 else max(self.points[n].x, .001)
+            if not moves:
+                return
+        print(f"still {len(moves)} points too close to the skin")
 
     def mirror(self):
         other = {n: n if abs(p.x) < 1e-5 else n + "*" for n, p in self.points.items()}
+        left = lambda bone: bone.replace("r_", "l_") if bone in self.bones else bone[:-2] + "_l" if bone.endswith("_r") else bone
         for n, twin in other.items():
             if twin != n:
                 x, y, z = self.points[n]
                 self.points[twin], self.sway[twin] = Vector((-x, y, z)), self.sway[n]
-                self.weights[twin] = {bone[:-2] + "_l" if bone.endswith("_r") else bone: w for bone, w in self.weights[n].items()}
+                self.weights[twin] = {left(bone): w for bone, w in self.weights[n].items()}
         self.polygons += [[other[n] for n in reversed(f)] for f in self.polygons]
         self.stuff += self.stuff
+        self.bones |= {left(bone): (left(parent), *(Vector((-x, y, z)) for x, y, z in ends)) for bone, (parent, *ends) in self.bones.items() if left(bone) != bone}
 
     def result(self, paint):
         """What build() needs. paint also gets what each spot is made of."""
