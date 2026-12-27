@@ -8,7 +8,7 @@ const SPARE_TIME := 0.5 ## How long something it shot is left alone.
 const REACH := 0.12 ## From its surface.
 const PLAYER_HEIGHTS: Array[float] = [0.4, 0.9, 1.4]
 
-const BOB := 0.035 ## Metres up and down, only for show.
+const BOB := 0.05 ## Metres up and down, only for show.
 const BOB_RATE := 1.8 ## Radians per second.
 
 var _game: Match
@@ -26,8 +26,9 @@ func _ready() -> void:
 	var hover := create_tween().set_loops()
 	hover.tween_method(func(turn: float) -> void:
 		$Body/Iron.position.y = sin(turn + phase) * BOB
-		iron.emission_energy_multiplier = 0.9 + 0.5 * sin(turn + phase)
-		$Hover.light_energy = 0.7 + 0.25 * sin(turn + phase), 0.0, TAU, TAU / BOB_RATE)
+		iron.emission_energy_multiplier = 1.6 + 0.9 * sin(turn + phase)
+		$Pool.modulate.a = 0.75 + 0.25 * sin(turn + phase)
+		$Hover.light_energy = 2.5 + 1.0 * sin(turn + phase), 0.0, TAU, TAU / BOB_RATE)
 
 
 func _physics_process(delta: float) -> void:

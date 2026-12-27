@@ -1059,14 +1059,12 @@ DAGAZ = "1000001 1100011 1010101 1001001 1010101 1100011 1000001"
 
 
 def magic_cannon():
-    """What the Magic Cannon floats over: a square of planks in a frame."""
-    rng = np.random.default_rng(94)
-    seams = lanes(rng, -.62, .62, 5, .2)
-    boards = [Board([(a, -.64), (b, -.64), (b, .64), (a, .64)], .02, rng.uniform(.1, .108), rng.uniform(-.12, .06)) for a, b in zip(seams, seams[1:])]
-    nails = [(np.array([(a + b) / 2, y, .108]), np.array([0, 0, 1])) for a, b in zip(seams, seams[1:]) for y in (-.5, .5)]
+    """What the Magic Cannon floats over: a hollow square of four thick beams, lapped at the corners."""
+    boards, nails = [], []
     for s in (-1, 1):
-        boards.append(Board(level(-.74, .74, s * .68, s * .68, .06), 0, .14, -.05))
-        boards.append(Board([(s * .68 - .06, -.62), (s * .68 + .06, -.62), (s * .68 + .06, .62), (s * .68 - .06, .62)], 0, .135, 0))
+        boards.append(Board(level(-.74, .74, s * .63, s * .63, .11), 0, .17, -.03 * s))
+        boards.append(Board([(s * .63 - .11, -.52), (s * .63 + .11, -.52), (s * .63 + .11, .52), (s * .63 - .11, .52)], 0, .155, .05 * s))
+        nails += [(np.array([x + t, s * .63, .17]), np.array([0, 0, 1])) for x in (-.63, .63) for t in (-.05, .05)]
     return [(boards, nails, LAID, HERE)], False
 
 
