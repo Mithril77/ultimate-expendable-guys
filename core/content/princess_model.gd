@@ -60,6 +60,11 @@ func _ready() -> void:
 	_animation.advance(randf() * 4.0)
 
 
+## Only pigs are loaded into barrels, and she has none of the parts this hides.
+func tuck_in(_tucked: bool) -> void:
+	pass
+
+
 func _exit_tree() -> void:
 	if not _bones.is_empty():
 		_last = {bones = _bones, at = _bones_at, when = Time.get_ticks_msec()}

@@ -100,3 +100,12 @@ func test_textures_stay_uncompressed() -> void:
 			if settings.get_value("remap", "importer", "") == "texture":
 				check(settings.get_value("params", "compress/mode") != 2 and settings.get_value("params", "detect_3d/compress_to") == 0,
 					"%s: set compress/mode=0 and detect_3d/compress_to=0 in its .import" % file)
+
+
+## The match calls this on every loose animal when a fight starts.
+func test_pig_and_princess_can_be_untucked() -> void:
+	for id: StringName in [&"pig", &"princess"]:
+		var model: PigModel = Registry.items[id].scene.instantiate()
+		model.tuck_in(false)
+		check(not model.has_node(^"Legs") or model.get_node(^"Legs").visible, "%s hides its legs" % id)
+		model.free()
