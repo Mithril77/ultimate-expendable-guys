@@ -7,6 +7,7 @@
 script = ExtResource("script")
 display_name = "Articulated Sallet"
 slot = &"hat"
+shared = true
 rarity = 1
 hair_fit = 2
 hides_beard = true
