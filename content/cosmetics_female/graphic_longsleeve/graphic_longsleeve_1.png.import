@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://coi05ad4ii8gt"
-path="res://.godot/imported/slouchy_sweater_texture.png-b0821c1151408b90cfd806af70a57397.ctex"
+uid="uid://d3iaecfmiwy3"
+path="res://.godot/imported/graphic_longsleeve_1.png-9e14a6471d7cbdc58d7f5170037d2e00.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "fec3af8f951be3c51dbe6cc54bad3476"
 }
 
 [deps]
 
-source_file="res://content/cosmetics_female/slouchy_sweater/slouchy_sweater_texture.png"
-dest_files=["res://.godot/imported/slouchy_sweater_texture.png-b0821c1151408b90cfd806af70a57397.ctex"]
+source_file="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve_1.png"
+dest_files=["res://.godot/imported/graphic_longsleeve_1.png-9e14a6471d7cbdc58d7f5170037d2e00.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

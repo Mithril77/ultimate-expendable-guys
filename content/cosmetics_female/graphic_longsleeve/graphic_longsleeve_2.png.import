@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djhf2eg66yasu"
-path="res://.godot/imported/slouchy_sweater_2.png-769e201198e067cacfe01535dbe3388e.ctex"
+uid="uid://b5poo15te5kq3"
+path="res://.godot/imported/graphic_longsleeve_2.png-c9f030c54b12878918c4269103e2926c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/cosmetics_female/slouchy_sweater/slouchy_sweater_2.png"
-dest_files=["res://.godot/imported/slouchy_sweater_2.png-769e201198e067cacfe01535dbe3388e.ctex"]
+source_file="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve_2.png"
+dest_files=["res://.godot/imported/graphic_longsleeve_2.png-c9f030c54b12878918c4269103e2926c.ctex"]
 
 [params]
 

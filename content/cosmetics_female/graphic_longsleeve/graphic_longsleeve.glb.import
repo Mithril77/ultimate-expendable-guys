@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dos8r1kojwugb"
-path="res://.godot/imported/slouchy_sweater.glb-ac564be859952aa2be507b7f199ab605.scn"
+uid="uid://3uwqpflkej7a"
+path="res://.godot/imported/graphic_longsleeve.glb-5741f4e9d448e407cbe8ce7eac14dd97.scn"
 
 [deps]
 
-source_file="res://content/cosmetics_female/slouchy_sweater/slouchy_sweater.glb"
-dest_files=["res://.godot/imported/slouchy_sweater.glb-ac564be859952aa2be507b7f199ab605.scn"]
+source_file="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve.glb"
+dest_files=["res://.godot/imported/graphic_longsleeve.glb-5741f4e9d448e407cbe8ce7eac14dd97.scn"]
 
 [params]
 
