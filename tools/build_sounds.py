@@ -534,7 +534,7 @@ def _(i): return Mix(1.0).put(modes(0.35, [(330, 0.3, 6), (505, 0.2, 8)]) * np.s
 
 
 # ---- places
-@sound("wind_loop", 0.4)
+@sound("wind_loop", 0.14)
 def _(i):
     n = tt(12.0)
     gusts = lambda k, p: 1 + 0.45 * np.sin(2 * np.pi * n * k / 12 + p) + 0.25 * np.sin(2 * np.pi * n * (2 * k + 1) / 12 + 2 * p)
