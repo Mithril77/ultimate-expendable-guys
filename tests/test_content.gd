@@ -73,3 +73,20 @@ func test_cosmetics_fit_the_body() -> void:
 	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
 	for body in bodies:
 		body.free()
+
+
+## The editor can switch textures to VRAM compression by itself, which tints and smears pixel art.
+func test_textures_stay_uncompressed() -> void:
+	var folders: Array[String] = ["res://content", "res://core"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for inner in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(inner))
+		for file in DirAccess.get_files_at(folder):
+			if not file.ends_with(".import"):
+				continue
+			var settings := ConfigFile.new()
+			settings.load(folder.path_join(file))
+			if settings.get_value("remap", "importer", "") == "texture":
+				check(settings.get_value("params", "compress/mode") != 2 and settings.get_value("params", "detect_3d/compress_to") == 0,
+					"%s: set compress/mode=0 and detect_3d/compress_to=0 in its .import" % file)
