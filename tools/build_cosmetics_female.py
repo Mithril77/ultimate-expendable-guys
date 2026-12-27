@@ -2309,14 +2309,8 @@ def ranger_corset():
         cloth.face(f"seam{i} seam{i + 1} ruffle{i + 1} ruffle{i}", BLOUSE, (0, -.010, edge[i].z))
         cloth.face(f"ruffle{i} ruffle{i + 1} skin{i + 1} skin{i}", BLOUSE, edge[i] - Vector((0, 0, .1)))
 
-    # The straps, from the bust over each other to the choker. Mirrored at the middle, so they cross.
+    # The choker.
     neck = {"chest": .3, "head": .7}
-    path = (((.080, .109, 1.292), (.8, .6), chest), ((.044, .080, 1.326), (.55, .85), chest), ((0, .038, 1.358), (0, 1), chest), ((.017, .008, 1.386), (.9, -.45), {"chest": .7, "head": .3}), ((.026, -.012, 1.426), (1, -.2), neck))
-    for i, ((x, y, z), (u, v), weight) in enumerate(path):
-        for end, by in (("a", .0062), ("b", -.0062)):
-            cloth.add(f"strap{i}{end}", (max(0, x + u * by), y + .003, z + v * by), weight)
-    for i in range(4):
-        cloth.face(f"strap{i}a strap{i}b strap{i + 1}b strap{i + 1}a", STRAP, (0, -.060, 1.34))
     for i in range(7):
         at = skin(f"throat{i}")
         away = Vector((at.x, at.y + .046, 0)).normalized()
@@ -2347,6 +2341,33 @@ def ranger_corset():
             inside = middles[i] - Vector((0, 0, .1)) if i == 0 else (middles[i] + middles[i + 1]) / 2
             cloth.face(f"{high}{a} {high}{b} {down}{b} {down}{a}", LINING if down == "inside" else SLEEVE, inside, down == "inside")
     cloth.mirror()
+
+    # The straps, from the bust to the other side of the choker. Each is one flat ribbon, square to her skin all along, pulled straight over the hollows.
+    count = len(female.verts)
+    front = [f for f in body.faces if all(set(body.weights[v]) & {"chest", "head", "clavicle"} for v in f)]
+    whole = BVHTree.FromPolygons([Vector(v) for v in female.verts] + [Vector((-v.x, v.y, v.z)) for v in female.verts], front + [tuple(v + count for v in reversed(f)) for f in front])
+    for way in (1, -1):
+        spots, normals = [], []
+        for x, z in ((.080, 1.288), (.060, 1.308), (.040, 1.327), (.020, 1.345), (0, 1.362), (-.013, 1.382), (-.021, 1.403), (-.026, 1.424)):
+            at, normal, *_ = whole.ray_cast(Vector((x * way, .5, z)), Vector((0, -1, 0)))
+            spots.append(at)
+            normals.append(normal if normal.y > 0 else -normal)
+        taut = [max([at.y] + [np.interp(at.z, (low.z, high.z), (low.y, high.y)) for low in spots[:i] for high in spots[i + 1:]]) for i, at in enumerate(spots)]
+        for at, y in zip(spots, taut):
+            at.y = y
+        for i, at in enumerate(spots):
+            along = (spots[min(i + 1, 7)] - spots[max(i - 1, 0)]).normalized()
+            out = sum(normals[max(i - 1, 0):i + 2], Vector())
+            out = (out - along * out.dot(along)).normalized()
+            across = along.cross(out).normalized() * .0062
+            head = float(np.interp(at.z, (1.362, 1.424), (0, .7)))
+            for end, by in (("a", across), ("b", -across)):
+                cloth.add(f"strap{way}_{i}{end}", at + by + out * (.0050 if way == 1 else .0030), {"chest": 1 - head, "head": head} if head else chest)
+        for i in range(7):
+            quad = [f"strap{way}_{i}a", f"strap{way}_{i}b", f"strap{way}_{i + 1}b", f"strap{way}_{i + 1}a"]
+            inside = (spots[i] + spots[i + 1]) / 2 - (normals[i] + normals[i + 1]).normalized() * .1
+            cloth.face(quad, STRAP, inside)
+            cloth.face(quad, STRAP, inside, True)
     line = np.array([tuple(at) for at in reversed(middles[2:])])
     line = line[np.argsort(line[:, 2])]
     ties = [middles[names.index(name)].z for name in ("tie0", "tie1", "tie2")]
