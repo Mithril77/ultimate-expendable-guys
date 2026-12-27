@@ -226,29 +226,40 @@ EYE_SCAR = (222, -9, """
 ..sh.....
 ..s......
 """)
-NOSE_SCAR = (212, -4, """
-sssssssss
-.hhhh.hh.
+NOSE_SCAR = (213, -5, """
+....ssss...
+.sss.hh.ss.
+s.hh.....hs
 """)
 HUNTER_EYES = (217, 0, """
 .BBBBBuuuL.
-.BBuLLLLL..
-..uL....L..
-..uW.SSS...
+.BBLLLLLL..
+..u........
+...SSSSS...
 ...tttt....
+""")
+SLEEPLESS = (217, 0, """
+...ppppp...
+.pr.....p..
+.rR.....rp.
+.rRR...wrp.
+..rRRRRrp..
+...rrrrrp..
+...bbbbb...
 """)
 # Strokes of a finger, for paint and mud: from and to, as pixels along the skin from the centre line and a row, how far the middle
 # bends up, and half the width. The first list is for his right, the second for his left if it isn't the same.
 EAGLE_PAINT = ([((-1, 215.5), (17, 225), -1.0, 1.7), ((0, 214), (19, 220.5), -.6, 1.6), ((0, 212.5), (17, 216), .2, 1.6), ((1, 211), (14, 211.5), 1.0, 1.5), ((2, 210.5), (10, 206.5), 1.0, 1.4)],)
-HUNTER_SMEAR = ([((2, 212.3), (16, 211), .7, 1.15), ((2.5, 209.6), (15, 207.6), .7, 1.15), ((4, 207), (12, 204.4), .5, 1.0)],
-                [((2, 212.3), (14, 210.2), .5, 1.15), ((3, 209.6), (16, 206.8), .8, 1.15), ((3.5, 206.9), (10, 204.8), .4, 1.0)])
+HUNTER_SMEAR = ([((2.5, 212.8), (15, 208.6), .5, 1.25), ((2, 210), (12, 204.6), .9, .95), ((5.5, 206.4), (11, 202.4), .2, 1.2)],
+                [((3, 212.6), (13, 209.6), .9, .95), ((2.5, 210.4), (16, 204.2), .3, 1.3), ((4.5, 206), (9.5, 202.8), .6, .85)])
 SCAR = {"s": ("7e3a33", .80), "h": ("dba590", .55)}
 MUD = {"a": ("4a3320", .90), "b": ("5a4129", .86), "c": ("33220f", .92), "d": ("4a3320", .62), "e": ("4a3320", .34)}
-WOAD = [{"a": (color, .93), "b": (light, .93), "c": (dark, .93), "d": (color, .70), "e": (color, .38)} for color, light, dark in (("3a5272", "4a6282", "2b3f5a"), ("7c2526", "8e3632", "5a181a"))]
+WOAD = [{"a": (color, .93), "b": (light, .93), "c": (dark, .93), "d": (color, .86), "e": (color, .62)} for color, light, dark in (("3a5272", "3f5878", "354b69"), ("7c2526", "832b2a", "712022"))]
 HIS_FACES = {
     "highland_paint": ("highland", "Highland Paint", 1, "a", [], WOAD),
     "eagle_paint": (EAGLE_PAINT, "Eagle Paint", 1, "a", ["painted_lids = true"], WOAD),
     "hunter_eyes": (HUNTER_EYES, "Hunter Eyes", 0, "u", ["lid = Color(0.353, 0.220, 0.165, 1)"], [{"B": ("5a2d12", 1), "S": ("bf896c", 1), "W": ("d0c4bd", 1), "L": ("0d090a", 1), "u": ("3a2019", .62), "t": ("3a2019", .32)}]),  # B turns into the colour of the hair, and S into that of the skin: see skin.gdshaderinc.
+    "sleepless": (SLEEPLESS, "Sleepless", 0, "r", [], [{"R": ("86302c", .50), "r": ("8a3a34", .32), "p": ("8a3a34", .15), "b": ("5a2a34", .24), "w": ("cf958a", .8)}]),
     "hunter_smear": (HUNTER_SMEAR, "Hunter Smear", 0, "a", [], [MUD]),
     "eye_scar": (EYE_SCAR, "Eye Scar", 0, "s", [], [SCAR]),
     "nose_scar": (NOSE_SCAR, "Nose Scar", 0, "s", [], [SCAR]),
@@ -262,7 +273,7 @@ def chance(*seeds):
 def highland(x, forward, z, row, ahead):
     """One half of the face, and a strip down the far side of the other, both dragged down onto the neck by hand."""
     lane = np.where(ahead, np.floor(x * male.DENSITY + .5), np.floor(forward * male.DENSITY + .5) + 40)
-    uneven = (chance(np.floor(row / 2), 5) - .5) * .014
+    uneven = (chance(np.floor(row / 2), 5) - .5) * .008
     half = x - uneven - np.interp(z, (1.60, 1.63, 1.645, 1.69, 1.71, 1.75), (.000, .000, .012, .010, .006, .010))
     strip = -x + uneven - np.interp(z, (1.50, 1.575, 1.61, 1.65, 1.685, 1.75), (.020, .020, .038, .060, .064, .056))
     inside = np.maximum(half, strip)
@@ -270,15 +281,16 @@ def highland(x, forward, z, row, ahead):
     worn = (inside > 0) & (z > end) & (z < 1.80) & (forward > np.interp(z, (1.50, 1.60, 1.66), (.010, .016, .024)))
     # Streaks down the skin: some thick, some so thin that it shows.
     streak = chance(lane, np.floor((row + 9 * chance(lane, 3)) / 9))
-    keys = np.select([streak > .88, streak > .74, streak > .56], ["e", "d", "b"], "a")
-    keys = np.where((streak < .12), "c", keys)
-    keys = np.where((inside < .009) & (chance(row, lane, 4) > .45) | (z < end + .016), "d", keys)
+    keys = np.select([streak > .96, streak > .88, streak > .72], ["e", "d", "b"], "a")
+    keys = np.where((streak < .10), "c", keys)
+    keys = np.where((inside < .009) & (chance(row, lane, 4) > .75) | (z < end + .016), "d", keys)
     return np.where(worn, keys, ".")
 
 
-def strokes(fingers, around, row, right):
+def strokes(fingers, around, row, right, ragged):
     """Smears that start out thick and run dry in streaks."""
     keys = np.full(len(row), ".")
+    row = row + ragged * .7 * np.sin(around * .55 + right * 2)  # No finger goes quite straight.
     t = np.linspace(0, 1, 80)
     for number, (start, end, bend, wide) in enumerate(fingers):
         line = np.stack([start[k] + (end[k] - start[k]) * t + (bend * 4 * t * (1 - t) if k else 0) for k in (0, 1)], 1)
@@ -287,7 +299,7 @@ def strokes(fingers, around, row, right):
         near = far.argmin(1)
         along, lane = near / 79, np.floor((gap[np.arange(len(row)), near, 1] + 8) * 1.4)
         seed = number * 7 + right * 3
-        dry = 1 - .42 * chance(lane, seed, 1)
+        dry = 1 - ragged * chance(lane, seed, 1)
         on = (far.min(1) < wide * np.interp(along, (0, .15, 1), (.8, 1, .8))) & (along < dry)
         tone = chance(lane, seed, 2)
         key = np.select([along > dry - .13, along > dry - .32, tone > .72, tone < .22], ["e", "d", "b", "c"], "a")
@@ -304,7 +316,8 @@ def his_painter(face, palette, alpha):
         if face == "highland":
             keys = highland(x, forward, z, row, ahead)
         elif isinstance(face[0], list):
-            keys = np.where(forward > .018, np.where(x > -.004, strokes(face[0], around, z * male.DENSITY, 1), strokes(face[-1], around, z * male.DENSITY, 0)), ".")
+            ragged = .16 if face is EAGLE_PAINT else .45
+            keys = np.where(forward > .018, np.where(x > -.004, strokes(face[0], around, z * male.DENSITY, 1, ragged), strokes(face[-1], around, z * male.DENSITY, 0, ragged)), ".")
         else:
             top, left, text = face
             rows = text.split()
