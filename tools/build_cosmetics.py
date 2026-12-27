@@ -2228,10 +2228,11 @@ def ragged_trousers():
 
 
 def kilt():
-    """A pleated tartan kilt with a gathered end at his left hip, two belts, two pelts hanging in front, wrapped shins and shoes with
-    steel toes. His knees are bare, so it hides nothing."""
+    """One long tartan cloth wrapped round him in layers: gathered behind, folded across the front, drawn up and tied at his left hip.
+    A single pelt goes round the waist over it and hangs down in front, under a thick belt. Wrapped shins and shoes with steel toes.
+    His knees are bare, so it hides nothing."""
     cloth = Cloth()
-    TARTAN, LINING, BUNDLE, FUR, STRAP, SHIELD, WRAP, SHOE = range(8)
+    INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, WRAP, SHOE = range(10)
     HIPS = {"hips": 1}
     half = [Vector(v) for v in body.verts]
     lower = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "thigh", "knee", "shin", "foot"} for v in f)]
@@ -2271,7 +2272,7 @@ def kilt():
     cloth.clear(SHOE, .012, .10, .002, arms=False)
     cloth.mirror()
 
-    LEVELS = ((.990, .170, .138, .112), (.950, .174, .142, .124), (.900, .196, .145, .134), (.830, .222, .147, .138), (.740, .234, .150, .140), (.650, .242, .154, .146), (.550, .250, .160, .154))
+    LEVELS = ((.990, .170, .138, .112), (.950, .174, .142, .124), (.900, .194, .145, .134), (.830, .218, .146, .138), (.740, .225, .144, .138), (.650, .226, .144, .140), (.450, .230, .146, .152))
 
     def spot(turn, z, out=0.0):
         """Round his hips, by degrees from the front: close to the skin, and boxier than an ellipse."""
@@ -2299,83 +2300,93 @@ def kilt():
     for k in range(10):
         cloth.strip(f"skirtkilt{k}", [spot(k * 36, z) for z in JOINTS])
 
-    # The kilt: flat in front, pleated the rest of the way round.
-    COLUMNS, heights = 40, (.990, .950, .900, .830, .740, .650, .560)
-    flat = lambda turn: abs((turn + 180) % 360 - 180) < 50
-    for r, z in enumerate(heights):
-        for c in range(COLUMNS):
-            turn = c * 360 / COLUMNS
-            fold = 0 if flat(turn) else (.5 if c % 2 else -.5) * float(np.interp(z, (.56, .92), (.020, .003)))
-            low = z - (.006 if r == len(heights) - 1 and c % 2 else 0)
-            sway = float(np.interp(z, (.56, .80), (.006, 0)))
-            at = spot(turn, z, fold + max(0, fold))
-            cloth.add(f"kilt{r}_{c}", (at.x, at.y, low), held(turn, z), sway)
-            at = spot(turn, z, (fold + max(0, fold) - .003) if r else -.014)
-            cloth.add(f"kilt{r}_{c}_in", (at.x, at.y, low), held(turn, z), sway)
-    for c in range(COLUMNS):
-        d = (c + 1) % COLUMNS
-        for r, z in enumerate(heights[1:]):
-            q = [f"kilt{r}_{c}", f"kilt{r}_{d}", f"kilt{r + 1}_{d}", f"kilt{r + 1}_{c}"]
-            cloth.face(q, TARTAN, (0, 0, z))
-            if r > 1:
-                cloth.face([n + "_in" for n in q], LINING, (0, 0, z), True)
-        last = len(heights) - 1
-        cloth.face([f"kilt{last}_{c}", f"kilt{last}_{d}", f"kilt{last}_{d}_in", f"kilt{last}_{c}_in"], TARTAN, (0, 0, 2))
-        cloth.face([f"kilt0_{c}", f"kilt0_{d}", f"kilt0_{d}_in", f"kilt0_{c}_in"], TARTAN, (0, 0, 0))
+    # The layers of the cloth, each as (turn, how low it hangs there, how far out it folds), from the inside out.
+    def layer(name, stuff, columns, top, out, rows=5, closed=False):
+        count = len(columns)
+        for r in range(rows + 1):
+            for c, (turn, hem, fold) in enumerate(columns):
+                t = r / rows
+                z = top + (hem - top) * t
+                sway = float(np.interp(z, (.50, .80), (.008, 0)))
+                more = out * min(1, .35 + t * 1.6) + fold * min(1, t * 1.6)  # Flat where the belt holds it.
+                cloth.add(f"{name}{r}_{c}", spot(turn, z, more), held(turn, z), sway)
+                cloth.add(f"{name}{r}_{c}_in", spot(turn, z, more - (.003 if r else .012)), held(turn, z), sway)
+        for c in range(count if closed else count - 1):
+            d = (c + 1) % count
+            for r in range(rows):
+                q = [f"{name}{r}_{c}", f"{name}{r}_{d}", f"{name}{r + 1}_{d}", f"{name}{r + 1}_{c}"]
+                z = cloth.points[q[3]].z
+                q = q if columns[c][2] > columns[d][2] else q[1:] + q[:1]
+                for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                    cloth.face(f, stuff, (0, 0, z))
+                    if z < .84:
+                        cloth.face([n + "_in" for n in f], LINING, (0, 0, z), True)
+            cloth.face([f"{name}{rows}_{c}", f"{name}{rows}_{d}", f"{name}{rows}_{d}_in", f"{name}{rows}_{c}_in"], stuff, (0, 0, 2))
+            cloth.face([f"{name}0_{c}", f"{name}0_{d}", f"{name}0_{d}_in", f"{name}0_{c}_in"], stuff, (0, 0, 0))
+        for c, beside in () if closed else ((0, 1), (count - 1, count - 2)):
+            for r in range(rows):
+                cloth.face([f"{name}{r}_{c}", f"{name}{r + 1}_{c}", f"{name}{r + 1}_{c}_in", f"{name}{r}_{c}_in"], stuff, cloth.points[f"{name}{r}_{beside}"])
 
-    # Its loose end, tucked in the belt at his left hip and hanging in folds. Thickest below where shirts end.
-    lines = ((.930, .002), (.895, .004), (.868, .002), (.838, .020), (.812, .020), (.780, .036), (.752, .026), (.722, .032), (.700, .003))
-    across = (-52, -66, -82, -98, -114, -128)
-    for r, (z, out) in enumerate(lines):
-        for c, turn in enumerate(across):
-            bulge = math.sin(math.pi * c / (len(across) - 1))
-            low = z - .030 * bulge * (r > 0) + .012 * (c - 2.5) / 2.5
-            cloth.add(f"end{r}_{c}", spot(turn, low, (.010 if r > 2 else .003) + out * bulge**.6 if 0 < c < len(across) - 1 else .004), held(turn, low))
-    for r in range(len(lines) - 1):
-        for c in range(len(across) - 1):
-            cloth.face(f"end{r}_{c} end{r}_{c + 1} end{r + 1}_{c + 1} end{r + 1}_{c}", BUNDLE, (-.08, 0, lines[r][0] + (.06 if r == len(lines) - 2 else 0)))
+    inner = [(turn, .562 + .008 * math.sin(turn * .11), .004 * math.sin(turn * .16)) for turn in range(-120, 121, 15)]
+    # Behind, the cloth is gathered into knife pleats, and hangs lower than in front.
+    behind = [(turn + (4 if k % 2 else 0), float(np.interp(abs(turn - 180), (0, 60, 105), (.480, .500, .585))) + (.007 if k % 2 else 0), .017 if k % 2 else .001) for k, turn in enumerate(range(76, 285, 8))]
+    # In front, the end goes over from his right thigh, and its lower edge is drawn up to the left hip.
+    front = [(-70, .860, .002), (-61, .822, .010), (-52, .785, .003), (-42, .742, .010), (-31, .700, .003), (-19, .660, .008), (-6, .628, .001), (8, .604, .005), (22, .588, .001), (36, .578, .006), (50, .570, .001), (62, .560, .010)]
+    # The top end is folded down over that at his right hip, and what is left of the cloth falls from the knot at the left one.
+    fold = [(6, .850, .001), (18, .806, .006), (31, .762, .002), (45, .722, .012), (59, .690, .003), (73, .662, .014), (87, .676, .003), (101, .716, .013), (115, .770, .003), (128, .840, .002)]
+    fall = [(-50, .830, .002), (-59, .735, .022), (-67, .760, .003), (-76, .640, .030), (-85, .668, .005), (-95, .555, .030), (-105, .610, .005), (-115, .690, .022), (-127, .810, .002)]
+    layer("inner", INNER, inner, .985, 0)
+    layer("back", BACK, behind, .990, .002, 6)
+    layer("over", OVER, front, .985, .008)
+    layer("fall", TUCK, fall, .925, .010)
+    layer("fold", TUCK, fold, .925, .014, 4)
+    # The knot that holds it up.
+    knot = spot(-58, .858, .022)
+    away, aside = Vector((knot.x, knot.y, 0)).normalized(), Vector((-knot.y, knot.x, 0)).normalized()
+    for name, at in {"n": Vector((0, 0, .026)), "e": aside * .028 + Vector((0, 0, .006)), "s": Vector((0, 0, -.028)), "w": aside * -.028 - Vector((0, 0, .004)), "out": away * .018}.items():
+        cloth.add("knot_" + name, knot + at, held(-60, .868))
+    for a, b in zip("nesw", "eswn"):
+        cloth.face([f"knot_{a}", f"knot_{b}", "knot_out"], TUCK, knot - away * .03)
 
-    # Two pelts over the front, each tapering to a point with ragged sides. They go where the kilt under them goes.
-    ends = []
-    for name, x, lean, shape in (("pelt", .052, -.012, ((.945, .046), (.905, .056), (.865, .050), (.825, .054), (.785, .042), (.745, .043), (.705, .027), (.665, .022), (.610, .002))),
-                                 ("fur", -.052, .004, ((.945, .036), (.905, .046), (.865, .041), (.825, .044), (.785, .032), (.745, .032), (.705, .018), (.645, .002)))):
-        middles = []
-        for r, (z, wide) in enumerate(shape):
-            centre = x + lean * r / (len(shape) - 1)
-            middles.append((centre, z, wide))
-            for c, (side, out) in enumerate(((-1, .004), (-.55, .014), (0, .018), (.55, .014), (1, .004))):
-                turn = math.degrees(math.atan2(centre + side * wide, .150))
-                low = z - (.014 if abs(side) == 1 and r % 2 and r < len(shape) - 1 else 0)
-                cloth.add(f"{name}{r}_{c}", spot(turn, low, out if r < len(shape) - 1 else .006), held(turn, low), float(np.interp(z, (.62, .85), (.008, 0))))
-        ends.append(middles)
-        for r in range(len(shape) - 1):
-            for c in range(4):
-                cloth.face(f"{name}{r}_{c} {name}{r}_{c + 1} {name}{r + 1}_{c + 1} {name}{r + 1}_{c}", FUR, (0, 0, shape[r + 1][0]))
+    # The pelt: all the way round under the belt, with a ragged edge, and longer in front.
+    TUFTS = 44
+    pelt = []
+    for c in range(TUFTS):
+        turn = c * 360 / TUFTS
+        off = abs((turn + 180) % 360 - 180)
+        pelt.append(float(np.interp(off, (0, 9, 18, 28, 40, 60, 180), (.715, .735, .775, .825, .868, .884, .880))) + (.016 if c % 2 else 0) + .006 * math.sin(c * 2.4))
+    for c, hem in enumerate(pelt):
+        turn = c * 360 / TUFTS
+        below = lambda t: .930 + (hem - .930) * t
+        for r, (z, out) in enumerate(((1.000, .003), (.988, .008), (.930, .009), (below(.35), .020), (below(.75), .024), (hem, .020), (hem + .012, .012))):
+            cloth.add(f"pelt{r}_{c}", spot(turn, z, out + (.003 if c % 2 else 0)), held(turn, z), float(np.interp(z, (.72, .86), (.006, 0))))
+    for c in range(TUFTS):
+        d = (c + 1) % TUFTS
+        for r in range(6):
+            cloth.face(f"pelt{r}_{c} pelt{r}_{d} pelt{r + 1}_{d} pelt{r + 1}_{c}", FUR, (0, 0, .5 if r == 0 else 2 if r == 5 else cloth.points[f"pelt{r + 1}_{c}"].z))
 
-    # A belt, a second one slung lower, and a shield for a buckle.
-    def band(name, *rings):
-        for r, (z, slope, out) in enumerate(rings):
-            for k in range(20):
-                high = z + slope * math.sin(math.radians(k * 18 + 20))
-                cloth.add(f"{name}{r}_{k}", spot(k * 18, high, out), HIPS)
-        for r in range(len(rings) - 1):
-            for k in range(20):
-                j = (k + 1) % 20
-                cloth.face(f"{name}{r}_{k} {name}{r}_{j} {name}{r + 1}_{j} {name}{r + 1}_{k}", STRAP, (0, 0, cloth.points[f"{name}{r}_{k}"].z + (-.1 if r == 0 else .1 if r == len(rings) - 2 else 0)))
-
-    band("sling", (.934, .016, .002), (.932, .016, .016), (.904, .016, .017), (.901, .016, .002))
-    band("belt", (.984, 0, -.002), (.982, 0, .008), (.948, 0, .010), (.945, 0, -.002))
-    outline = [(-.036, .996), (0, .990), (.036, .996), (.037, .952), (.024, .922), (0, .902), (-.024, .922), (-.037, .952)]
-    front = spot(0, .950).y
-    cloth.add("boss", (0, front + .030, .956), HIPS)
-    for i, (x, z) in enumerate(outline):
-        cloth.add(f"shield{i}", (x, front + .021 - 4 * x * x, z), HIPS)
-        cloth.add(f"shield{i}_in", (x, front + .002 - 4 * x * x, z), HIPS)
+    # One thick belt over it, with a big open buckle.
+    rings = ((.986, .006), (.984, .013), (.936, .014), (.934, .006))
+    for r, (z, out) in enumerate(rings):
+        for k in range(24):
+            cloth.add(f"belt{r}_{k}", spot(k * 15, z, out), HIPS)
+    for r in range(3):
+        for k in range(24):
+            j = (k + 1) % 24
+            cloth.face(f"belt{r}_{k} belt{r}_{j} belt{r + 1}_{j} belt{r + 1}_{k}", STRAP, (0, 0, (.8, .96, 1.1)[r]))
+    ahead = spot(0, .960, .014).y
+    for ring, wide, tall, out in (("back", .048, .040, -.004), ("rim", .048, .040, .005), ("lip", .030, .024, .006), ("hole", .030, .024, -.002)):
+        for i, (x, z) in enumerate(((-1, .6), (-.7, 1), (.7, 1), (1, .6), (1, -.6), (.7, -1), (-.7, -1), (-1, -.6))):
+            cloth.add(f"{ring}_{i}", (x * wide, ahead + out - 3 * (x * wide)**2, .960 + z * tall), HIPS)
     for i in range(8):
-        j = (i + 1) % 8
-        cloth.face(f"shield{i} shield{j} boss", SHIELD, (0, 0, .95))
-        cloth.face(f"shield{i} shield{j} shield{j}_in shield{i}_in", SHIELD, (0, front, .952))
-    rim = [(Vector((*a, 0)), Vector((*b, 0))) for a, b in zip(outline, outline[1:] + outline[:1])]
+        k = (i + 1) % 8
+        cloth.face(f"back_{i} back_{k} rim_{k} rim_{i}", BUCKLE, (0, ahead, .960))
+        cloth.face(f"rim_{i} rim_{k} lip_{k} lip_{i}", BUCKLE, (0, 0, .960))
+        cloth.face(f"lip_{i} lip_{k} hole_{k} hole_{i}", BUCKLE, (0, ahead, .960), True)
+    for name, x, z, y in (("a", -.034, .0055, .008), ("b", .038, .0045, .008)):
+        cloth.add(f"prong_{name}0", (x, ahead + y, .960 + z), HIPS)
+        cloth.add(f"prong_{name}1", (x, ahead + y, .960 - z), HIPS)
+    cloth.face("prong_a0 prong_b0 prong_b1 prong_a1", BUCKLE, (0, 0, .960))
 
     def paint(p, n, stuff):
         forward, z = p[:, 1], p[:, 2]
@@ -2398,44 +2409,60 @@ def kilt():
                     result = np.where(worn, swatch[tone] * np.where(band(other), .72, 1)[:, None], result)
             return result
 
-        plaid = tartan(turn / 360 * 160 + 6, row + 3)
-        pleat = np.mod(turn / 9, 2)  # 1 on a ridge.
-        front = (turn < 45) | (turn > 315)
-        light = np.where(front, 1, np.where(np.abs(pleat - 1) < .30, 1.14, np.where(np.abs(pleat - 1) > .72, .62, .92)))
-        light = np.where(front & (np.abs(turn - 40) < 1.6), .55, light)  # Where the apron ends.
-        light = light * np.where((z < .940) & (z > .885), .78, 1) * np.where(z < .568, .75, 1)
-        result = plaid * light[:, None]
-        result = np.where((stuff == LINING)[:, None], plaid * .42, result)
-        # The gathered end: the same cloth turned on its side, lit on top of each fold.
-        slant = z * DENSITY + np.sin(np.radians((turn - 232) / 76 * 180)) * 4
-        gathered = tartan(slant + 4, (turn - 232) / 360 * 160 + z * 40)
-        light = np.where(n[:, 2] > .25, 1.15, np.where(n[:, 2] < -.20, .55, .88)) * np.where(np.mod(np.floor(slant), 9) == 0, .7, 1)
-        result = np.where((stuff == BUNDLE)[:, None], gathered * light[:, None], result)
+        way = np.mod(turn + 180, 360) - 180  # From -180 to 180, and 0 in front.
+        a, b = turn / 360 * 160 + 6, row + 3.0
+        fray = lambda hem: np.where(z - hem < .008, 1.30, np.where(z - hem < .017, .60, 1))  # A lit, rolled edge.
+        under = lambda hem, where: np.where(where & (z < hem) & (z > hem - .034), .50, 1)  # In the shade of the layer above.
+        low = lambda columns: np.interp(way, *zip(*sorted((c[0], c[1]) for c in columns)))
+
+        # Under the others: plain, and dark in the shade of what hangs over it.
+        edge = low(front)
+        light = under(edge, way > -72) * under(low(fall), way < -48) * np.where(np.abs(np.mod(way + z * 40, 26) - 13) < 1.4, .72, 1)
+        result = tartan(a, b) * (light * fray(low(inner)))[:, None]
+        # Behind: knife pleats, dark on the side that goes in under the next.
+        step = np.mod(turn - 76, 16)
+        light = np.where(step < 3, .52, np.where((step > 10) & (step < 13.5), 1.12, .90)) * np.where(z > .86, .85, 1)
+        hem = np.interp(turn, [c[0] for c in behind], [c[1] for c in behind])
+        result = np.where((stuff == BACK)[:, None], tartan(a + 5, b + 4) * (light * fray(hem))[:, None], result)
+        # Across the front: the cloth lies a little askew, with creases that fan out from the knot.
+        pull = np.degrees(np.arctan2(.900 - z, (way + 66) * .0034))
+        crease = np.mod(pull + 2, 15)
+        light = np.where((crease < 2.4) & (way < 34) & (z < .88), .66, np.where((crease < 5) & (way < 26) & (z < .88), 1.13, 1))
+        light = np.where((way > 57) & (z < .74), 1.25, light) * np.where((way > 53) & (way < 57), .62, 1) * under(low(fold), way > 6)
+        result = np.where((stuff == OVER)[:, None], tartan(a + 3, b - np.round(way * .11) + 9) * (light * fray(edge))[:, None], result)
+        # What hangs at his hips: turned on the bias, light on the folds and dark between them.
+        ridges = np.zeros(len(p))
+        for columns in (fall, fold):
+            turns, folds = zip(*sorted((c[0], c[2]) for c in columns))
+            here = (way >= turns[0] - 1) & (way <= turns[-1] + 1)
+            ridges = np.where(here, np.interp(way, turns, folds) / max(folds), ridges)
+        hem = np.where(way < 0, low(fall), low(fold))
+        light = np.where(ridges > .75, 1.14, np.where(ridges < .32, .55, .88)) * fray(hem)
+        tied = np.linalg.norm(p - np.array(knot), axis=1) < .036
+        light = np.where(tied, np.where(np.mod(row + column, 4) == 0, .6, 1 + .15 * (n[:, 2] > 0)), light)
+        result = np.where((stuff == TUCK)[:, None], tartan(a + 9, b + np.round(np.abs(way) * .30) + 2) * light[:, None], result)
+        result = np.where((stuff == LINING)[:, None], tartan(a, b) * .42, result)
 
         # Fur: long tufts, each dark at the root and pale at the tip, darker down the sides.
         tuft = np.floor((row + 8 * chance(column, 3)) / 8)
         within = np.mod(row + np.floor(8 * chance(column, 3)), 8)
         tone = 1 + (chance(column, tuft) > .35) + (within < 3) + (chance(np.floor(column / 2), tuft + 7) > .72) - (within == 7)
-        for middles in ends:
-            own = (p[:, 0] > 0) == (middles[0][0] > 0)
-            heights = [m[1] for m in middles][::-1]
-            centre, wide = (np.interp(z, heights, [m[k] for m in middles][::-1]) for k in (0, 2))
-            tone = np.where(own & (np.abs(p[:, 0] - centre) > wide * .80), tone - 1, tone)
-        tone = np.where(z > .885, tone - 1, tone)
+        end = np.interp(turn, [c * 360 / TUFTS for c in range(TUFTS + 1)], pelt + pelt[:1])
+        tone = np.where(z - end < .016, tone - 1, tone)
+        tone = np.where((z < .934) & (z > .915) | (z > .990), tone - 1, tone)  # Pressed in by the belt.
         result = np.where((stuff == FUR)[:, None], swatch[5 + np.clip(tone, 0, 4).astype(int)], result)
 
-        # Belts: dark edges, studs on the upper one.
-        level = np.where(z > .942, np.abs(z - .965), np.abs(z - .918 - .016 * np.sin(np.radians(turn + 20))))
-        tone = np.where(level > .010, 1, 2 + (chance(np.floor(u / 4), 1) > .75))
-        leather = dye(LEATHER, tone - (n[:, 2] < -.5))
-        stud = (z > .942) & (level < .005) & (np.mod(u, 6) == 0) & (side > .045)
-        result = np.where((stuff == STRAP)[:, None], np.where(stud[:, None], dye(BRASS, np.full(len(p), 2)), leather), result)
-        # The shield: enamel in a brass rim, with a ring on it.
-        far = plate_edge(np.stack([p[:, 0], z, z * 0], 1), rim)
-        ring = np.abs(np.hypot(p[:, 0], z - .958) - .013) < .0045
-        enamel = np.where((far < .009) | ring | (n[:, 1] < .4), 1, 0)
-        brass = dye(BRASS, 1 + (n[:, 2] > .02) - (n[:, 1] < .4))
-        result = np.where((stuff == SHIELD)[:, None], np.where(enamel[:, None], brass, dye(["4a1210", "6e1c18"], (z > .955) * 1)), result)
+        # The belt: thick leather with a stitched line along both edges, and holes in front.
+        level = np.abs(z - .960)
+        tone = np.where(level > .0205, 1, 2 + (chance(np.floor(u / 5), 1) > .75))
+        tone = np.where((level > .012) & (level < .0195) & (np.mod(u, 3) != 0), 4, tone)
+        tone = np.where((level < .005) & (n[:, 1] > .5) & (p[:, 0] > .050) & (np.mod(column, 5) == 0), 0, tone)
+        result = np.where((stuff == STRAP)[:, None], dye(LEATHER, tone - (n[:, 2] < -.5)), result)
+        # The buckle: worn brass, bright along the outside.
+        outer = np.maximum(side / .048, np.abs(z - .960) / .040)
+        tone = np.where((n[:, 1] > .5) & ((outer > .84) | (outer < .55)), 2, 1)
+        tone = np.where((n[:, 2] < -.4) | (n[:, 1] < .2) & (n[:, 2] < .4), 0, tone)
+        result = np.where((stuff == BUCKLE)[:, None], dye(BRASS, tone), result)
 
         # Wrapped shins: strips that cross, dark where one goes under the next.
         wound = np.mod(np.round((z + .20 * (side - .16) * np.where(n[:, 1] > 0, 1, -1)) * DENSITY), 8)
