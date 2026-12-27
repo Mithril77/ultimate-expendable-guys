@@ -25,8 +25,9 @@ albedo_texture = ExtResource("balloon_texture")
 metallic_specular = 0.1
 texture_filter = 2
 
-[sub_resource type="SphereShape3D" id="balloon_shape"]
+[sub_resource type="CapsuleShape3D" id="balloon_shape"]
 radius = 1.3
+height = 3.0
 
 [node name="BalloonFloorProp" type="Node3D"]
 
@@ -50,7 +51,7 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape3D" parent="Balloon"]
-position = Vector3(0, 6.7, 0)
+position = Vector3(0, 4.5, 0)
 shape = SubResource("balloon_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Balloon"]

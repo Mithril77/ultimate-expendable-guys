@@ -577,7 +577,7 @@ func test_nothing_goes_where_the_balloon_is() -> void:
 	var map := _map()
 	var box: PropDef = Registry.props[&"box"]
 	check(state.place_prop(1, Vector3i(2, 4, 2), 0, map), "in mid-air")
-	for y in 8:
+	for y in 6:
 		check(not state.can_place(box, Vector3i(5, 8 + y, 6), 0, map), "in the middle at %d" % y)
 	check(state.place_prop(2, Vector3i(4, 8, 4), 0, map), "in the corner")
 	check(not state.can_place(Registry.props[&"floor"], Vector3i(2, 6, 2), 0, map), "a floor through the rope")

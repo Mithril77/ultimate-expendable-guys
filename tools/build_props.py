@@ -979,22 +979,22 @@ def balloon_rope():
     parts += [limb(turn(k), turn(k + 1), .026, .026, .05, "iron", stamp="eye") for k in range(8)]
     for y in (.325, .37):  # The knot.
         parts.append(limb((0, y - .02, 0), (0, y + .025, 0), .05 if y < .35 else .036, .045, -.05, "rope"))
-    parts.append(limb((0, .36, 0), (0, 5.26, 0), .018, .018, 0, "rope"))  # Pulled dead straight.
-    parts.append(limb((0, 5.2, 0), (0, 5.26, 0), .034, .034, -.05, "rope"))
+    parts.append(limb((0, .36, 0), (0, 2.61, 0), .018, .018, 0, "rope"))  # Pulled dead straight.
+    parts.append(limb((0, 2.55, 0), (0, 2.61, 0), .034, .034, -.05, "rope"))
     return parts, False, PROPS / "balloon_floor", 256
 
 
 def balloon():
-    """The balloon over it, big and red, down to its knot. Drawn at a smaller size and then blown up."""
-    big, foot = 1.625, 5.38
+    """The balloon over it, big and red, down to its knot. Drawn at a smaller size and then blown up, more so in height."""
+    big, tall, foot = 1.625, 2.03, 2.73
     def shine(image, at):
-        x, y = np.floor(at[..., 0] / big / .05), np.floor(((at[..., 1] - foot) / big + 1.94) / .05)
+        x, y = np.floor(at[..., 0] / big / .05), np.floor(((at[..., 1] - foot) / tall + 1.94) / .05)
         on = (at[..., 2] > 0) & (((x > -9) & (x < -5) & (y > 58) & (y < 65)) | ((x == -9) & (y > 55) & (y < 61)))
         image[on] = rgb(PLAIN["balloon"][7])
 
     rings = [(1.94, .07), (2.02, .2), (2.2, .46), (2.45, .68), (2.75, .8), (3.05, .78), (3.3, .62), (3.48, .36), (3.55, .12)]
-    parts = [([Loft([(y, 0, 0, r) for y, r in [(foot + (y - 1.94) * big, r * big) for y, r in rings]], .05, "balloon", shine)], [], LAID, HERE)]
-    parts.append(([Loft([(5.22, 0, 0, .15), (5.29, 0, 0, .07), (5.39, 0, 0, .1)], -.1, "balloon")], [], LAID, HERE))
+    parts = [([Loft([(y, 0, 0, r) for y, r in [(foot + (y - 1.94) * tall, r * big) for y, r in rings]], .05, "balloon", shine)], [], LAID, HERE)]
+    parts.append(([Loft([(2.57, 0, 0, .15), (2.64, 0, 0, .07), (2.74, 0, 0, .1)], -.1, "balloon")], [], LAID, HERE))
     return parts, False, PROPS / "balloon_floor"
 
 
