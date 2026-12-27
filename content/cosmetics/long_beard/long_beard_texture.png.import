@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6krwfqgmnqvy"
-path.s3tc="res://.godot/imported/long_beard_texture.png-5323c11d6bbc63ff0d3193b6f89999cd.s3tc.ctex"
+path="res://.godot/imported/long_beard_texture.png-5323c11d6bbc63ff0d3193b6f89999cd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ea4a322a43d3362c977a27beaf725eca"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/long_beard/long_beard_texture.png"
-dest_files=["res://.godot/imported/long_beard_texture.png-5323c11d6bbc63ff0d3193b6f89999cd.s3tc.ctex"]
+dest_files=["res://.godot/imported/long_beard_texture.png-5323c11d6bbc63ff0d3193b6f89999cd.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

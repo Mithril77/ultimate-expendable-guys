@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ju3p1gteqjsv"
-path.s3tc="res://.godot/imported/braided_bun_texture.png-de4b9eba78694b2f284949244fba0eb0.s3tc.ctex"
+path="res://.godot/imported/braided_bun_texture.png-de4b9eba78694b2f284949244fba0eb0.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "e2e0668d4d7f9c7c968aecf71100318c"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/braided_bun/braided_bun_texture.png"
-dest_files=["res://.godot/imported/braided_bun_texture.png-de4b9eba78694b2f284949244fba0eb0.s3tc.ctex"]
+dest_files=["res://.godot/imported/braided_bun_texture.png-de4b9eba78694b2f284949244fba0eb0.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

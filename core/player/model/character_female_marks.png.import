@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwlhe1xo5pcg"
-path.s3tc="res://.godot/imported/character_female_marks.png-a2cd18b25333ff2b9d03494e533c03f2.s3tc.ctex"
+path="res://.godot/imported/character_female_marks.png-a2cd18b25333ff2b9d03494e533c03f2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://core/player/model/character_female_marks.png"
-dest_files=["res://.godot/imported/character_female_marks.png-a2cd18b25333ff2b9d03494e533c03f2.s3tc.ctex"]
+dest_files=["res://.godot/imported/character_female_marks.png-a2cd18b25333ff2b9d03494e533c03f2.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

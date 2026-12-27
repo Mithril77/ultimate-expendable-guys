@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m5auybk45s6m"
-path.s3tc="res://.godot/imported/half_up_texture.png-cdecf49b168b10044cf7d9a373772113.s3tc.ctex"
+path="res://.godot/imported/half_up_texture.png-cdecf49b168b10044cf7d9a373772113.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "0460824dc32b752ed5e131d3ac4f6ce4"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/half_up/half_up_texture.png"
-dest_files=["res://.godot/imported/half_up_texture.png-cdecf49b168b10044cf7d9a373772113.s3tc.ctex"]
+dest_files=["res://.godot/imported/half_up_texture.png-cdecf49b168b10044cf7d9a373772113.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds1b3tlghogly"
-path.s3tc="res://.godot/imported/warrior_cut_texture.png-7e26ef34fedf1a3b2086e766387d1c9c.s3tc.ctex"
+path="res://.godot/imported/warrior_cut_texture.png-7e26ef34fedf1a3b2086e766387d1c9c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f531e7775f13ae818c2c33132e49cc11"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/warrior_cut/warrior_cut_texture.png"
-dest_files=["res://.godot/imported/warrior_cut_texture.png-7e26ef34fedf1a3b2086e766387d1c9c.s3tc.ctex"]
+dest_files=["res://.godot/imported/warrior_cut_texture.png-7e26ef34fedf1a3b2086e766387d1c9c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://p4hulf1vnchu"
-path.s3tc="res://.godot/imported/compression_shirt_texture.png-8d9aaae53c459cd2e638d79276c29f45.s3tc.ctex"
+path="res://.godot/imported/compression_shirt_texture.png-8d9aaae53c459cd2e638d79276c29f45.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "1c92a6240043b77f94d03f569d806f4d"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/compression_shirt/compression_shirt_texture.png"
-dest_files=["res://.godot/imported/compression_shirt_texture.png-8d9aaae53c459cd2e638d79276c29f45.s3tc.ctex"]
+dest_files=["res://.godot/imported/compression_shirt_texture.png-8d9aaae53c459cd2e638d79276c29f45.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
