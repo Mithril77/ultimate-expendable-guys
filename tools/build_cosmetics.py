@@ -592,9 +592,41 @@ def stubbled(p, amount, patchy=.9):
 
 
 def shaved():
-    """The default: stubble where the hair would grow, thinning out along the hairline."""
-    points, polygons, _ = buzz_cut(.0055)
-    hairline = [np.array(p) for p in points[-14:]]  # buzz_cut() puts the foot of its edge last.
+    """The default: stubble where the hair would grow, thinning out along the hairline. The edge lies almost on the skin, so there is no step."""
+    points, polygons, _ = buzz_cut(.0045)
+    edge = 14  # buzz_cut() puts the foot of its edge last, .004 below the skin, and the edge itself before that, in the same order but for one.
+    feet, polygons = points[-edge:], [f for f in polygons if max(f) < len(points) - edge]
+    points = [Vector(p) for p in points[:-edge]]
+    hairline = []
+    for foot in feet:
+        i = min(range(len(points)), key=lambda i: (points[i] - foot).length)
+        up = (points[i] - foot).normalized()
+        points[i] = foot + up * .0055
+        hairline.append(i)
+    # One with many corners gets cut up here, from the corner that makes the best triangles. Exporting would do it another way on each side.
+    def fan(f, start):
+        f = f[start:] + f[:start]
+        return [(f[0], f[k], f[k + 1]) for k in range(1, len(f) - 1)]
+
+    normal = lambda t: (points[t[1]] - points[t[0]]).cross(points[t[2]] - points[t[0]])
+    whole = lambda f: sum((normal(t) for t in fan(f, 0)), Vector())
+    polygons = [t for f in polygons for t in max((fan(f, start) for start in range(len(f))), key=lambda ts: min(normal(t).dot(whole(f)) for t in ts))]
+    # The skin bends between the corners, so let the stubble out wherever that would come through.
+    # A bent polygon of the head folds in or out, not the same on both sides, so mind both.
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    folds = [(f[k], f[(k + 1) % len(f)], f[(k + 2) % len(f)]) for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f) for k in range(len(f))]
+    skull, middle = BVHTree.FromPolygons(body.verts, folds), Vector((1e-4, -.005, 1.70))
+    outermost = lambda way: .3 - (skull.ray_cast(middle + way * .3, -way)[3] or .3)
+    for _ in range(40):
+        for f in polygons:
+            for share in [(a / 6, b / 6, (6 - a - b) / 6) for a in range(7) for b in range(7 - a)]:
+                way = sum((points[v] * by for v, by in zip(f, share)), Vector()) - middle
+                far = outermost(way.normalized())
+                if way.length < far + .0012:
+                    for v, by in zip(f, share):
+                        push = way.normalized() * (far + .0012 - way.length) * by
+                        points[v] += Vector((0, push.y, push.z)) if points[v].x == 0 else push
+    hairline = [np.array(points[i]) for i in hairline]
 
     def paint(p, n, soft, _):
         at = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
