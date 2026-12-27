@@ -4463,91 +4463,114 @@ def sallet():
 
 
 def close_helm():
-    """A knight's close helmet: a round skull with a tall comb, a visor that comes to a sharp prow below a dark slit, a chin
-    plate, and a flared collar with a fringe of mail under it. It covers the whole head, and all of it turns with it."""
+    """A knight's close helmet, all wedge: flat plates that meet in a sharp ridge down the front, from a blade of a crest over a
+    peaked brow to a pointed chin. The slit narrows to a point on either side. Mail hangs round the neck. All of it turns with the head."""
     cloth = Cloth()
-    LINING, SKULL, BROW, PROW, CHIN, COLLAR, COMB, MAIL = range(8)
-    HEAD, around = {"head": 1}, lambda at: Vector((0, .010, at.z))
+    LINING, SKULL, BROW, JAW, SIDE, HINGE, CREST, MAIL = range(8)
+    HEAD, around = {"head": 1}, lambda at: Vector((0, -.020, at.z))
     core = lambda at: Vector((0, .010, min(max(at.z, 1.60), 1.76)))
 
-    def row(turns, wide, front, heights, point=0.0, back=0.0):
-        """Round the head, by degrees from the front. point: how much further out the middle of the front is, in a ridge."""
+    def row(turns, wide, front, back, heights):
+        """Round the head, by degrees from the front."""
         result = []
         for turn, z in zip(turns, heights if hasattr(heights, "__len__") else [heights] * len(turns)):
             s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
-            result.append(Vector((0 if turn in (0, 180) else s * wide, .008 + c * (front if c > 0 else back) + point * max(0, 1 - turn / 42), z)))
+            result.append(Vector((0 if turn in (0, 180) else s * wide, .008 + c * (front if c > 0 else back), z)))
         return result
 
-    turns, ahead = (0, 25, 50, 75, 100, 125, 152, 180), (0, 14, 32, 54, 78, 100)
-    rows = [row(turns, .110, .126, (1.716, 1.716, 1.704, 1.640, 1.600, 1.597, 1.595, 1.594), 0, .112), row(turns, .112, .127, (1.728, 1.728, 1.722, 1.700, 1.680, 1.672, 1.668, 1.666), 0, .128),
-            row(turns, .111, .124, 1.756, 0, .132), row(turns, .099, .106, 1.800, 0, .117), row(turns, .070, .074, 1.834, 0, .084), row(turns, .036, .038, 1.852, 0, .046)]
-    rows.append([Vector((0, y, z)) for y, z in ((.028, 1.857), (.022, 1.858), (.014, 1.859), (.006, 1.859), (-.003, 1.859), (-.011, 1.859), (-.018, 1.858), (-.024, 1.857))])
+    # The skull: a plain dome, drawn in at the nape and turned out again below it.
+    turns = (0, 25, 50, 75, 100, 125, 152, 180)
+    rows = [row(turns, .115, .118, .132, (1.716, 1.716, 1.712, 1.700, 1.612, 1.578, 1.562, 1.552)), row(turns, .110, .118, .117, (1.722, 1.722, 1.718, 1.708, 1.646, 1.622, 1.612, 1.606)),
+            row(turns, .113, .118, .129, (1.730, 1.730, 1.728, 1.722, 1.700, 1.692, 1.688, 1.686)), row(turns, .111, .115, .130, 1.752), row(turns, .096, .098, .112, 1.796),
+            row(turns, .064, .066, .076, 1.827), row(turns, .030, .032, .038, 1.841)]
+    rows.append([Vector((0, y, z)) for y, z in ((.034, 1.843), (.028, 1.844), (.020, 1.8445), (.010, 1.845), (.002, 1.845), (-.006, 1.8445), (-.014, 1.844), (-.020, 1.843))])
     cloth.plate("skull", rows, HEAD, SKULL, core, lining=LINING, rims=(0,))
-    # The visor: above the slit it stands out a little like a brow, below it is a prow.
-    cloth.plate("brow", [row(ahead, .121, .150, (1.698, 1.698, 1.698, 1.696, 1.693, 1.690), .012), row(ahead, .121, .143, (1.728, 1.728, 1.727, 1.724, 1.719, 1.714), .009),
-                         row(ahead, .116, .121, (1.792, 1.788, 1.776, 1.756, 1.738, 1.728), .005)], HEAD, BROW, around, lining=LINING)
-    cloth.plate("prow", [row(ahead, .121, .153, (1.679, 1.679, 1.679, 1.680, 1.682, 1.684), .018), row(ahead, .122, .158, (1.664, 1.664, 1.664, 1.665, 1.667, 1.668), .030),
-                         row(ahead, .121, .155, (1.630, 1.630, 1.631, 1.634, 1.638, 1.642), .034), row(ahead, .114, .143, (1.586, 1.588, 1.594, 1.602, 1.612, 1.620), .018)], HEAD, PROW, around, lining=LINING)
-    under = (0, 20, 42, 66, 92, 122)  # On in under the skull, so that nothing shows between them.
-    cloth.plate("chin", [row(under, .108, .137, (1.606, 1.607, 1.612, 1.624, 1.650, 1.650), .012, .108), row(under, .107, .130, 1.580, .010, .108), row(under, .106, .126, 1.560, .006, .108)], HEAD, CHIN, around, lining=LINING)
-    cloth.plate("collar", [row(turns, .109, .129, (1.576, 1.577, 1.580, 1.586, 1.592, 1.600, 1.604, 1.604), .008, .116), row(turns, .112, .133, 1.564, .006, .118),
-                           row(turns, .124, .146, 1.542, .006, .134)], HEAD, COLLAR, around, lining=LINING)
-    fringe = [row(turns, .106, .122, 1.560, 0, .110), row(turns, .101, .110, 1.530, 0, .107), row(turns, .108, .112, [1.500 if c % 2 else 1.490 for c in range(8)], 0, .114)]
+
+    # The visor. Every row goes from the ridge in front straight back to the temple, with hardly a bend halfway.
+    points = lambda *spots: [Vector(at) for at in spots]
+    cloth.plate("brow", [points((0, .207, 1.690), (.041, .162, 1.691), (.082, .110, 1.693), (.130, .026, 1.698), (.130, -.012, 1.700)),
+                         points((0, .190, 1.708), (.038, .149, 1.708), (.076, .101, 1.709), (.123, .023, 1.711), (.124, -.012, 1.712)),
+                         points((0, .158, 1.812), (.036, .122, 1.786), (.071, .083, 1.763), (.119, .020, 1.740), (.120, -.012, 1.736))], HEAD, BROW, around, lining=LINING)
+    cloth.plate("jaw", [points((0, .188, 1.660), (.038, .147, 1.664), (.076, .101, 1.671), (.123, .023, 1.692), (.123, -.012, 1.694)),
+                        points((0, .193, 1.622), (.038, .148, 1.629), (.075, .100, 1.638), (.119, .020, 1.654), (.119, -.012, 1.658)),
+                        points((0, .172, 1.518), (.032, .129, 1.544), (.063, .086, 1.569), (.105, .014, 1.606), (.108, -.012, 1.614))], HEAD, JAW, around, lining=LINING)
+    for name, z in (("dark0", 1.722), ("dark1", 1.650)):  # Only darkness behind the slit.
+        for c, (x, y) in enumerate(((0, .172), (.040, .131), (.077, .089), (.118, .018), (.118, -.012))):
+            cloth.add(f"{name}_{c}", (x, y, z), HEAD)
+    for c in range(4):
+        cloth.face(f"dark0_{c} dark0_{c + 1} dark1_{c + 1} dark1_{c}", LINING, (0, -.02, 1.69))
+    # What it hangs on: a riveted plate down each side, and a block at the temple.
+    cloth.plate("side", [points((.128, .004, 1.742), (.117, -.036, 1.738)), points((.133, .006, 1.700), (.116, -.042, 1.700)), points((.126, .002, 1.650), (.110, -.046, 1.650)), points((.114, -.002, 1.604), (.108, -.050, 1.586))],
+                HEAD, SIDE, around, lining=LINING)
+    corners = [(math.cos(math.radians(k * 45 + 22.5)), math.sin(math.radians(k * 45 + 22.5))) for k in range(8)]
+    cloth.plate("hinge", [points(*((x, -.030 + a * size, 1.716 + b * size * 1.15) for a, b in corners)) for x, size in ((.118, .030), (.143, .027), (.146, .016), (.146, .0006))], HEAD, HINGE, lambda at: Vector((.110, -.030, 1.716)), closed=True, lip=.004, rims=(1,))
+
+    # The crest: a blade that goes on up from the peak of the brow to a point, and drops off behind.
+    blade = ((.160, 1.804), (.147, 1.842), (.126, 1.876), (.096, 1.906), (.070, 1.886), (.044, 1.862), (.010, 1.846))
+    foot = ((.006, .128, 1.776), (.014, .112, 1.788), (.021, .094, 1.804), (.023, .074, 1.817), (.021, .054, 1.827), (.014, .032, 1.835), (.004, .008, 1.842))
+    for k, ((y, z), base) in enumerate(zip(blade, foot)):
+        top, base = Vector((0, y, z)), Vector(base)
+        cloth.add(f"blade{k}", top, HEAD)
+        middle = base.lerp(top, .45)
+        middle.x = base.x * .42  # Hollow ground.
+        cloth.add(f"hollow{k}", middle, HEAD)
+        cloth.add(f"foot{k}", base, HEAD)
+    for k in range(len(blade) - 1):
+        for low, high in (("foot", "hollow"), ("hollow", "blade")):
+            cloth.face(f"{low}{k} {low}{k + 1} {high}{k + 1} {high}{k}", CREST, (-.06, blade[k][0] - .02, blade[k][1] - .03))
+        cloth.edges.setdefault(CREST, []).append((cloth.points[f"blade{k}"], cloth.points[f"blade{k + 1}"]))
+
+    # Mail, from under the helmet down over the neck.
+    fringe = [row(turns, .100, .110, .108, (1.592, 1.592, 1.596, 1.606, 1.612, 1.590, 1.580, 1.576)), row(turns, .104, .120, .110, 1.552), row(turns, .110, .121, .116, 1.518), row(turns, .124, .130, .128, [1.496 if c % 2 else 1.480 for c in range(8)])]
     for r, line in enumerate(fringe):
         for c, at in enumerate(line):
             cloth.add(f"mail{r}_{c}", at, HEAD)
-    for r in range(2):
+    for r in range(3):
         for c in range(7):
-            q = f"mail{r}_{c} mail{r}_{c + 1} mail{r + 1}_{c + 1} mail{r + 1}_{c}"
-            cloth.face(q, MAIL, (0, .008, 1.53))
-    # Only darkness behind the slit.
-    for r, z in enumerate((1.716, 1.660)):
-        for c, at in enumerate(row(ahead, .114, .136, z, .004)):
-            cloth.add(f"dark{r}_{c}", at, HEAD)
-    for c in range(len(ahead) - 1):
-        cloth.face(f"dark0_{c} dark0_{c + 1} dark1_{c + 1} dark1_{c}", LINING, (0, .010, 1.69))
-    # The comb: a thin fin over the middle of the skull, tallest above his brow.
-    fin = ((.126, 1.768, .003, .5), (.112, 1.794, .016, .55), (.080, 1.826, .028, .8), (.038, 1.848, .034, .95), (-.010, 1.856, .034, 1), (-.056, 1.844, .031, .95), (-.096, 1.808, .026, .75), (-.120, 1.760, .018, .3), (-.121, 1.706, .008, .1))
-    for i, (y, z, tall, up) in enumerate(fin):
-        out = Vector((0, math.copysign(math.sqrt(1 - up * up), y + .010), up))
-        cloth.add(f"comb{i}", Vector((.0085, y, z)) - out * .006, HEAD)
-        cloth.add(f"combmid{i}", Vector((.0065, y, z)) + out * tall * .75, HEAD)
-        cloth.add(f"combtop{i}", Vector((0, y, z)) + out * tall, HEAD)
-    for i in range(len(fin) - 1):
-        for low, high in (("comb", "combmid"), ("combmid", "combtop")):
-            cloth.face(f"{low}{i} {low}{i + 1} {high}{i + 1} {high}{i}", COMB, (-.05, fin[i][0], fin[i][1]))
-        cloth.edges.setdefault(COMB, []).append((cloth.points[f"combtop{i}"], cloth.points[f"combtop{i + 1}"]))
+            cloth.face(f"mail{r}_{c} mail{r}_{c + 1} mail{r + 1}_{c + 1} mail{r + 1}_{c}", MAIL, (0, .008, 1.53))
     cloth.mirror()
 
-    rivets = [((.123, .004, 1.704), .011)]  # The visor turns on this one.
-    for turn, z, wide, back in ((118, 1.640, .111, .122), (142, 1.632, .111, .122), (166, 1.628, .111, .122)):
-        rivets.append((row((turn,), wide, 0, z, 0, back)[0], .006))
-    for turn, z in ((20, 1.553), (58, 1.553), (96, 1.553), (138, 1.553), (170, 1.553)):
-        rivets.append((row((turn,), .118, .140, z, .006, .126)[0], .006))
+    rivets = [((.1315, .002, 1.722), .0065), ((.124, .024, 1.724), .0065), ((.108, .046, 1.726), .0065), ((.128, -.014, 1.676), .0065), ((.123, -.018, 1.650), .0065), ((.119, -.022, 1.624), .0065), ((.146, -.030, 1.716), .008)]
+    holes = ((.027, 1.590), (.044, 1.611), (.061, 1.632), (.049, 1.588), (.066, 1.609), (.083, 1.630))
+    marks = ((.034, 1.752), (.060, 1.735))
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         face = np.argmax(np.abs(n), axis=1)
         u, v = (np.floor(np.where(face == k, a, b) * DENSITY + .5) for k, a, b in ((0, forward, side), (2, forward, z)))
         q, result = np.stack([side, forward, z], 1), dye(KNIGHT_STEEL, np.zeros(len(p))) * .45
-        turned = np.degrees(np.arctan2(side / .121, (forward - .008) / .156))
-        for own in (SKULL, BROW, PROW, CHIN, COLLAR, COMB):
-            plate = steel(p, n, own, cloth.edges, rivets, (u, v), own == SKULL)
-            if own in (BROW, PROW, CHIN):  # Light along the ridge.
-                plate = np.where(((side < .005) & (n[:, 1] > .2))[:, None], dye(KNIGHT_STEEL, np.full(len(p), 4)), plate)
-            if own == PROW:  # Holes to breathe through.
-                holed = (turned > 22) & (turned < 62) & (((v == 212) | (v == 208)) & (np.mod(u, 4) == 0) | (v == 210) & (np.mod(u, 4) == 2))
-                plate = np.where(holed[:, None], dye(KNIGHT_STEEL, np.zeros(len(p))) * .6, plate)
-            if own == BROW:  # In the shade of its own lip.
-                plate = np.where(((z > 1.704) & (z < 1.711) & (forward > .03))[:, None], dye(KNIGHT_STEEL, np.full(len(p), 1)), plate)
-            result = np.where((stuff == own)[:, None], plate, result)
+        for own in (SKULL, BROW, JAW, SIDE, HINGE, CREST):
+            far = plate_edge(q, cloth.edges.get(own, []))
+            tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.15, 1, 2))
+            if own == SKULL:  # A polished patch high up, and a crease on either side of the crest.
+                shine = np.hypot((side - .060) / .030, (z - 1.792) / .026) + .25 * np.abs(forward - .03) / .05
+                tone = np.where(shine < 1, 4, np.where(z < 1.625, 1, tone))
+                tone = np.where(np.abs(side - .034 + .10 * (forward - .05)) < .0042, np.where(forward > -.02, 1, tone), tone)
+            if own in (BROW, JAW):  # Flat plates, brightest next to the ridge, with a broad streak of light across them.
+                streak = np.abs(side + (z - 1.68) * .55 - .062) < .012
+                tone = np.where(side < .020, 3, np.where(streak, 3, 2)) - ((z < 1.60) & (side > .03) & (own == JAW))
+            if own == BROW:
+                tone = np.where((z > 1.703) & (z < 1.712), 1, np.where(z <= 1.703, 4, tone))
+            if own == CREST:
+                tone = np.where(far < .022, 3, 1 + (z > 1.83))
+            tone = np.where((far > .006) & (far < .013) & (own != CREST), 1, np.where(far <= .006, 5 if own in (CREST, JAW, BROW) else 4, tone))
+            if own in (BROW, JAW):
+                tone = np.where(side < .0065, 5, tone)  # The ridge.
+                spots = holes if own == JAW else marks
+                gap = np.min([np.hypot(side - x, z - high) for x, high in spots], axis=0)
+                tone = np.where(gap < .0062, 0, tone)
+            for at, wide in rivets:
+                gap = np.linalg.norm(q - np.array(at), axis=1)
+                tone = np.where(gap < wide * 1.7, 1, tone)
+                tone = np.where(gap < wide, 5, tone)
+            result = np.where((stuff == own)[:, None], dye(KNIGHT_STEEL, tone), result)
         band, lean = np.mod(v, 3), np.where(np.mod(np.floor(v / 3), 2) == 0, 1, -1)  # Rows of rings that lean one way and then the other.
         ring = np.mod(u + lean * band, 3)
-        links = np.where(ring == 0, 4, np.where(ring == 1, 3 - (band == 0), np.where(band == 1, 0, 1))) - (z > 1.525)
+        links = np.where(ring == 0, 4, np.where(ring == 1, 3 - (band == 0), np.where(band == 1, 0, 1))) - (z > 1.535)
         return np.where((stuff == MAIL)[:, None], dye(MAIL_TONES, np.maximum(links, 0)), result)
 
-    points, polygons, painted, second, *_ = cloth.result(paint)
-    return points, polygons, painted, second, None, None, None, None, False
+    points_, polygons, painted, second, *_ = cloth.result(paint)
+    return points_, polygons, painted, second, None, None, None, None, False
 
 
 if __name__ == "__main__":
