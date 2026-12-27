@@ -21,7 +21,7 @@ IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
 OLD_STONE = ["0d0d0f", "17181a", "222326", "2d2e32", "3a3b3f", "48494d", "58595d", "6a6b6f"]
-OLD_MOSS = ["0f160e", "182416", "22341e", "2e4527", "3b5631", "4b693c", "5f7d4b", "76925e"]
+OLD_MOSS = ["10170d", "1a2614", "26361b", "354a23", "47602c", "5b7536", "728a43", "8ca056"]
 STEEL = ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b", "a0a4a8", "c0c3c6"]
 RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "9c8072"]
 CLOTH = {"green": ["0c1a12", "12291b", "193a25", "214c30", "2b5f3c", "397349", "4e8a5b", "6ba274"],
@@ -212,6 +212,49 @@ class Masonry:
         return stone, left, right, b - self.rows[row], self.rows[row + 1] - b
 
 
+def grow_moss(rng, cracks, patches, hang):
+    """Cushions of moss as rows of (x, y, radius, tone), in metres. Each patch starts in a crack, creeps
+    along the ones near it, swells over the stone in between and, on a wall, trails down."""
+    tufts = []
+    for _ in range(rng.poisson(patches) if len(cracks) else 0):
+        root, reach, tone = cracks[rng.integers(len(cracks))], rng.uniform(.16, .5), rng.choice([3, 3, 4])
+        near = cracks[np.hypot(*(cracks - root).T) < reach]
+        for x, y in near[rng.integers(0, len(near), int(110 * reach))]:
+            close = 1 - np.hypot(x - root[0], y - root[1]) / reach
+            tufts.append((x, y, .018 + .05 * close * rng.uniform(.6, 1.2), tone))
+            if hang and rng.random() < .16:
+                size, sway = .02 + .02 * close, rng.uniform(-.2, .2)
+                for step in np.arange(0, rng.uniform(.06, .12 + .2 * close), .018):
+                    tufts.append((x + sway * step, y - step, max(size - step * .07, .01), tone))
+        for x, y in root + rng.normal(0, reach * .2, (int(45 * reach), 2)) * [1.3, .8]:
+            tufts.append((x, y, rng.uniform(.03, .065), tone))
+    return np.array(tufts).reshape(-1, 4)
+
+
+def paint_moss(rng, image, middles, sizes, tones, shade):
+    """Paints tufts as leafy blobs in flat tones, lit from the upper left, with a shadow on the stone below."""
+    h, w = image.shape[:2]
+    moss = np.full((h, w), -1)
+    for i in np.argsort(middles[:, 1]):  # The upper ones overlap those below, like shingles.
+        (x, y), size, spin = middles[i], sizes[i], rng.uniform(0, 6)
+        x0, x1, y0, y1 = [int(np.clip(edge, 0, most)) for edge, most in ((x - size * 1.3, w), (x + size * 1.3 + 1, w), (y - size * 1.3, h), (y + size * 1.3 + 1, h))]
+        if x0 >= x1 or y0 >= y1:
+            continue
+        across, up = np.meshgrid(np.arange(x0, x1) + .5 - x, np.arange(y0, y1) + .5 - y)
+        edge = size * (1 + .14 * np.sin(5 * np.arctan2(up, across) + spin))
+        inside = np.hypot(across, up) < edge
+        level = tones[i] - 1.0 * (np.hypot(across + size * .22, up - size * .3) > edge * .92)
+        level += np.hypot(across + size * .3, up - size * .38) < edge * .48
+        part = moss[y0:y1, x0:x1]
+        part[inside] = level[inside]
+    grown = moss >= 0
+    shadow = np.zeros_like(grown)
+    shadow[:-4, 2:] = grown[4:, :-2]
+    shadow &= ~grown
+    image[shadow] = shade[shadow]
+    image[grown] = np.array([rgb(c) for c in OLD_MOSS])[moss[grown]]
+
+
 class Fieldstone(Masonry):
     """Masonry of angular, uneven stones, roughly in rows."""
 
@@ -219,6 +262,15 @@ class Fieldstone(Masonry):
         super().__init__(rng, x, y, rows, lengths)
         self.middles = np.array([((a + b) / 2 + rng.uniform(-.2, .2) * (b - a), (low + high) / 2 + rng.uniform(-.3, .3) * (high - low))
             for low, high, joints in zip(self.rows, self.rows[1:], self.joints) for a, b in zip(joints, joints[1:])])
+
+    def tufts(self, front, hang):
+        """The moss on one side. Always the same, so that it carries on from board to board."""
+        rng = np.random.default_rng([len(self.middles), int(front), int(self.rows[-2] * 1000)])
+        low, high = self.middles.min(0), self.middles.max(0)
+        spots = rng.uniform(low, high, (9000, 2))
+        _, left, right, below, above = self.find(*spots.T)
+        cracks = spots[(above < .05) | (np.minimum(np.minimum(left, right), below) < .015)]  # Mostly on ledges.
+        return grow_moss(rng, cracks, np.prod(high - low) * .75, hang)
 
     def find(self, a, b):
         # Every point belongs to the nearest middle, counting height for more so that stones lie flat.
@@ -296,7 +348,7 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
     tone[joint] = .2
     tone -= shadows(world, normal, board, boards)
     index = lambda: np.clip(tone * len(STONE), 0, len(STONE) - 1).astype(int)
-    palette, mosses = [np.array([rgb(c) for c in codes]) for codes in ((OLD_STONE, OLD_MOSS) if board.old else (STONE, MOSS))]
+    palette = np.array([rgb(c) for c in (OLD_STONE if board.old else STONE)])
     image = palette[index()]
     if ground:
         # Damp near the ground, with moss creeping out of the joints.
@@ -304,16 +356,18 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
         tone -= np.clip(height - ground(world), 0, .5) * .4
         image = palette[index()]
         patch = np.kron(rng.random((h // 12 + 1, w // 12 + 1)), np.ones((12, 12)))[:h, :w]
-        moss = (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
-        image[moss] = mosses[index()][moss]
+        moss = (not board.old) & (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
+        image[moss] = np.array([rgb(c) for c in MOSS])[index()][moss]
     if board.old:
-        # Moss grows in separate patches, reaching a little further along the joints.
-        clumps = Image.fromarray(rng.random((h // 60 + 3, w // 60 + 3)).astype(np.float32)).resize((w, h), Image.BICUBIC)
-        grown = np.array(clumps) + .2 * ragged + .1 * (normal[1] > .5)
-        moss = (grown > .8) | (np.minimum(lit, dim) < 40 * (grown - .62))
-        tone[moss & joint] += .2
-        tone += .125 * (rng.random((h // 3 + 1, w // 3 + 1)) < .2).repeat(3, 0).repeat(3, 1)[:h, :w]
-        image[moss] = mosses[index()][moss]
+        hang = bool(ground) and v[1] > .7
+        if isinstance(board.stone, Fieldstone) and not sheer:  # The same growth on every board cut from these stones.
+            tufts = board.stone.tufts(normal[2] > 0, hang)
+            middles = np.stack([(tufts[:, :2] - origin[:2]) @ way[:2] for way in (u, v)], 1)
+        else:
+            y, x = np.nonzero(joint | (lit < 3))
+            tufts = grow_moss(rng, np.stack([x - PAD, y - PAD], 1) / DENSITY, w * h / DENSITY ** 2 * (1.6 if normal[1] > .5 else .8), hang)
+            middles = tufts[:, :2]
+        paint_moss(rng, image, middles * DENSITY + PAD, tufts[:, 2] * DENSITY, tufts[:, 3], palette[np.maximum(index() - 2, 0)])
     return spun(image, board.spin)
 
 

@@ -8,5 +8,6 @@ script = ExtResource("script")
 display_name = "Old Stone Door"
 scene = ExtResource("scene")
 is_wall = true
-health = 850
+rarity = 1
+health = 1500
 sound_material = &"stone"
