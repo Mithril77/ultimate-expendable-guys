@@ -23,6 +23,8 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Col
 @export var small_size := Vector3i.ONE
 ## Can only be placed on a flat surface: the ground, a floor, the top of a box.
 @export var needs_floor := false
+## Holds itself up, and whatever is joined to it, so it can go in mid-air.
+@export var floats := false
 ## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
 @export var on_any_side := false
 ## How many of it a player gets to place each time they pick it.

@@ -922,6 +922,51 @@ def stone_floor(wide=2, seed=25, at=HERE, old=False):
     return [(aged(boards) if old else boards, [], LAID, at)], False
 
 
+RUNES = ["10010 10100 11001 10010 11100 10000 10000", "11000 10100 10010 10010 10010 10010 10010", "11100 10010 10010 11100 10100 10010 10010",
+    "00010 00100 01000 10000 01000 00100 00010", "10001 10001 11001 10101 10011 10001 10001", "10001 11011 10101 11011 10001 10001 10001",
+    "10000 11000 10100 11000 10100 11000 10000", "10000 11000 10100 10010 10000 10000 10000", "10001 01010 01010 00100 01010 01010 10001"]
+RUNE_GLOW = ["2f8fb5", "5cc8dd"]
+
+
+def magic_floor():
+    """Magic Floor: the Stone Floor with a ring of runes cut into it, above and below. Their glow is a picture of its own."""
+    cell, n = .03, 134
+    spots = (np.arange(n) + .5 - n / 2) * cell
+    x, y = np.meshgrid(spots, spots)
+    far = np.hypot(x, y)
+    cut = (abs(far - .74) < .032) | (abs(far - 1.62) < .032)
+    for i, rune in enumerate(RUNES):
+        shape = np.array([[c == "1" for c in row] for row in rune.split()])
+        big = 4 if i == 8 else 2  # The last one goes in the middle.
+        shape = shape.repeat(big, 0).repeat(big, 1)
+        way, out = np.pi * (i + .5) / 4, 0 if i == 8 else 1.18
+        left, top = [int(round(n / 2 + out * f / cell - size / 2)) for f, size in ((np.sin(way), shape.shape[1]), (-np.cos(way), shape.shape[0]))]
+        cut[top:top + shape.shape[0], left:left + shape.shape[1]] |= shape
+    rng = np.random.default_rng(27)
+    worn = rng.random((n, n)) < .3
+    edge = (np.roll(cut, 1, 0) | np.roll(cut, 1, 1) | np.roll(cut, -1, 0) | np.roll(cut, -1, 1)) & ~cut
+
+    def runes(image, at):
+        i, j = [np.clip((at[..., axis] / cell + n / 2).astype(int), 0, n - 1) for axis in (2, 0)]
+        flat = abs(at[..., 1]) > .075
+        image[edge[i, j] & flat] = rgb(STONE[1])
+        for tone, code in enumerate(RUNE_GLOW):
+            image[cut[i, j] & (worn[i, j] != tone) & flat] = rgb(code)
+
+    parts, muddy = stone_floor(seed=27)
+    for board in parts[0][0]:
+        if isinstance(board.stone, Masonry):
+            board.decal = runes
+    return parts, muddy
+
+
+def rune_glow():
+    """Only the runes of the Magic Floor, on black, for its material's emission."""
+    image = np.array(Image.open(PROPS / "magic_floor/magic_floor.png").convert("RGB"))
+    lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW], 0)
+    Image.fromarray(image * lit[..., None]).save(PROPS / "magic_floor/magic_floor_glow.png")
+
+
 def stone_narrow_floor():
     """Narrow Stone Floor: half a Stone Floor, laid out like the Narrow Wood Floor."""
     return stone_floor(1, 26, np.array([0, 0, 1]))
@@ -1826,12 +1871,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
+        if name == "magic_floor":
+            rune_glow()
         if name == "saw_blade":
             half_blades()

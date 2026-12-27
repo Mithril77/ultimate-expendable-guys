@@ -549,6 +549,26 @@ func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	map.free()
 
 
+func test_the_magic_floor_floats_and_holds_others_up() -> void:
+	var state := _match_with(3)
+	_start_placing(state)
+	var spots := [[&"magic_floor", Vector3i(2, 4, 2)], [&"wall", Vector3i(2, 4, 2)], [&"floor", Vector3i(4, 4, 2)]]
+	var map := _map()
+	for i: int in [1, 2]:
+		check(not state.can_place(Registry.props[spots[i][0]], spots[i][1], 0, map), "%s in mid-air" % spots[i][0])
+	for i in spots.size():
+		state.players[i + 1].prop = spots[i][0]
+		check(state.place_prop(i + 1, spots[i][1], 0, map), "place %s" % spots[i][0])
+	var uids := state.props.map(func(placed: Dictionary) -> int: return placed.uid)
+	var standing := func() -> Array: return state.props.map(func(placed: Dictionary) -> bool: return placed.health > 0)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	state.damage_prop(uids[1], 9999)
+	check_equal(standing.call(), [true, false, true])
+	state.damage_prop(uids[0], 9999)
+	check_equal(standing.call(), [false, false, false])
+	map.free()
+
+
 func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
 	var state := _match_with(5)
 	_start_placing(state)

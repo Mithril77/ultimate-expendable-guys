@@ -52,7 +52,7 @@ var first_finisher := 0
 
 ## Server only: prop uid -> the uids of the props touching it.
 var _joined: Dictionary[int, Array] = {}
-## Server only: uids of the props that touch the map.
+## Server only: uids of the props that touch the map, or float.
 var _anchors: Dictionary[int, bool] = {}
 var _next_uid := 1
 var _rng := RandomNumberGenerator.new()
@@ -227,9 +227,9 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	return on_floor(def, cell, rot, map) if def.needs_floor else is_held(def, cell, rot, map)
 
 
-## True if this would touch the map or another prop. Nothing can hang in mid-air.
+## True if this would touch the map or another prop. Nothing else can hang in mid-air, unless it floats.
 func is_held(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
-	return _touches_map(def, cell, rot, map) or props.any(_touches.bind(def, cell, rot))
+	return def.floats or _touches_map(def, cell, rot, map) or props.any(_touches.bind(def, cell, rot))
 
 
 func _touches_map(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
@@ -297,7 +297,7 @@ func _join_up(placed: Dictionary, map: MapRoot) -> void:
 		if other.uid != placed.uid and _touches(other, def, placed.cell, placed.rot):
 			_joined[placed.uid].append(other.uid)
 			_joined[other.uid].append(placed.uid)
-	if _touches_map(def, placed.cell, placed.rot, map):
+	if def.floats or _touches_map(def, placed.cell, placed.rot, map):
 		_anchors[placed.uid] = true
 
 
