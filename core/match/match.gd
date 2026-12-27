@@ -1079,7 +1079,9 @@ func _sync_props() -> void:
 		node.set_meta(&"placed_by", placed.owner)
 		node.set_meta(&"def", def)
 		debris.prepare(def)
+		node.set_meta(&"rot", placed.rot)
 		node.transform = def.transform_at(placed.cell, placed.rot)
+		def.tilt(node, placed.rot)
 		prop_holder.add_child(node)
 		# The last one to be placed arrives together with the fight or the next pick.
 		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT] or state.phase == MatchState.Phase.PICK and state.placement_round > 1:

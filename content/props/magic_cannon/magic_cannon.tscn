@@ -94,7 +94,7 @@ shape = SubResource("side_beam")
 position = Vector3(0.63, 0.08, 0)
 shape = SubResource("side_beam")
 
-[node name="Barrel" type="CollisionShape3D" parent="Body"]
+[node name="Barrel" type="CollisionShape3D" parent="Body" groups=["barrel"]]
 transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 1.25, 0)
 shape = SubResource("barrel")
 
@@ -102,7 +102,7 @@ shape = SubResource("barrel")
 mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
 
-[node name="Iron" type="MeshInstance3D" parent="Body"]
+[node name="Iron" type="MeshInstance3D" parent="Body" groups=["barrel"]]
 mesh = ExtResource("barrel_mesh")
 surface_material_override/0 = SubResource("barrel_mat")
 
@@ -171,10 +171,10 @@ light_color = Color(0.36, 0.78, 0.87, 1)
 light_energy = 2.5
 omni_range = 2.6
 
-[node name="Muzzle" type="Marker3D" parent="."]
+[node name="Muzzle" type="Marker3D" parent="." groups=["barrel"]]
 transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 2.594, -1.344)
 
-[node name="Flash" type="CPUParticles3D" parent="."]
+[node name="Flash" type="CPUParticles3D" parent="." groups=["barrel"]]
 position = Vector3(0, 1.8, -0.72)
 emitting = false
 amount = 50
@@ -198,7 +198,7 @@ scale_amount_max = 1.1
 scale_amount_curve = SubResource("size")
 color_ramp = SubResource("spell")
 
-[node name="Lamp" type="OmniLight3D" parent="."]
+[node name="Lamp" type="OmniLight3D" parent="." groups=["barrel"]]
 position = Vector3(0, 2, -1)
 light_color = Color(0.45, 0.85, 1, 1)
 light_energy = 0.0

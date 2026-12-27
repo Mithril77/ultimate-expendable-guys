@@ -21,12 +21,13 @@ var _spared: Dictionary[int, float] = {} ## Player id, or minus an item's uid ->
 
 
 func _ready() -> void:
+	var low: float = $Body/Iron.position.y # Not 0 if it is tilted.
 	var phase := global_position.x + global_position.z # So that two of them don't move as one.
 	var iron: StandardMaterial3D = $Body/Iron.get_active_material(0).duplicate()
 	$Body/Iron.set_surface_override_material(0, iron)
 	var hover := create_tween().set_loops()
 	hover.tween_method(func(turn: float) -> void:
-		$Body/Iron.position.y = sin(turn + phase) * BOB
+		$Body/Iron.position.y = low + sin(turn + phase) * BOB
 		iron.emission_energy_multiplier = 1.6 + 0.9 * sin(turn + phase)
 		$Pool.modulate.a = 0.75 + 0.25 * sin(turn + phase)
 		$Hover.light_energy = 2.5 + 1.0 * sin(turn + phase), 0.0, TAU, TAU / BOB_RATE)

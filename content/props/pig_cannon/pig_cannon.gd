@@ -25,7 +25,7 @@ func _physics_process(delta: float) -> void:
 		if node is Pig and not node.def.is_person and (node != _spared or _spare_left <= 0.0):
 			var at := to_local(node.global_position)
 			if at.distance_to(at.clamp(BOX.position, BOX.end)) < PIG_SIZE:
-				game.load_pig(node, uid, global_transform * (get_meta(&"def") as PropDef).barrel())
+				game.load_pig(node, uid, global_transform * (get_meta(&"def") as PropDef).barrel(get_meta(&"rot")))
 				return
 
 

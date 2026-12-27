@@ -8,6 +8,7 @@ const REACH := 6.0
 @export var game: Match
 
 var _rot := 0
+var _tilt := 0 ## For cannons. See PropDef.TILTS.
 var _cell := Vector3i.ZERO
 var _side := 0 ## For props that go on walls and ceilings too. See Grid.SIDES.
 var _ghost: Node3D
@@ -31,6 +32,7 @@ func _process(_delta: float) -> void:
 	_side = _nearest_side(def, aim) if def.on_any_side else 0
 	var rot := _placed_rot()
 	_ghost.transform = def.transform_at(_cell, rot)
+	def.tilt(_ghost, rot)
 	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
 
 
@@ -39,6 +41,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"rotate_prop"):
 		_rot = (_rot + 1) % 4
+		Sfx.play_flat(&"rotate")
+	elif event.is_action_pressed(&"tilt_prop") and Registry.props[_ghost_id].tilts:
+		_tilt = (_tilt + 1) % PropDef.TILTS.size()
 		Sfx.play_flat(&"rotate")
 	elif event.is_action_pressed(&"fire"):
 		if not game.state.can_place(Registry.props[_ghost_id], _cell, _placed_rot(), game.map):
@@ -50,7 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _placed_rot() -> int:
 	var def: PropDef = Registry.props[_ghost_id]
 	if not def.is_wall and not def.fills_tile and not def.is_long():
-		return _side + _rot
+		return _side + _rot + (_tilt * 4 if def.tilts else 0)
 	var player := game.get_player(multiplayer.get_unique_id())
 	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)) + (2 if def.is_long() else 0), 4)
 

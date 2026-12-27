@@ -13,3 +13,5 @@ item_at = Vector3(0, 1.198, -0.248)
 in_barrel = true
 rarity = 1
 health = 2000
+tilts = true
+tilt_pivot = Vector3(0, 0.95, 0)

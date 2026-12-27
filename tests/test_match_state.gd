@@ -794,6 +794,19 @@ func test_a_pig_cannon_starts_loaded_every_round() -> void:
 	check(not state.pig_loaded_in(cannon).is_empty(), "loaded again")
 
 
+func test_cannons_tilt() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"pig_cannon"
+	state.players[2].prop = &"box"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 9, map) and state.props[-1].rot == 9, "level, turned once")
+	var ahead := Basis(state.items[-1].turn as Quaternion) * Vector3.FORWARD
+	check(ahead.is_equal_approx(Vector3.LEFT), "the pig faces along the barrel: %s" % ahead)
+	check(state.place_prop(2, Vector3i(-3, 0, 3), 9, map) and state.props[-1].rot == 1, "nothing else tilts")
+	map.free()
+
+
 func test_the_princess_is_saved_only_once() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

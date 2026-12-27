@@ -34,6 +34,10 @@ const WEAK_SPOT := &"weak_spot"
 @export var is_danger := false
 ## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
 @export var on_any_side := false
+## A cannon that can also be placed pointing straight up or level: `rot` then counts through TILTS, in fours. What tilts are the
+## nodes in the group "barrel" of its scene, which is built at 45 degrees, round `tilt_pivot`.
+@export var tilts := false
+@export var tilt_pivot := Vector3.ZERO
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
 ## An item that lies on top of this at the start of each round, from content/items.
@@ -50,6 +54,8 @@ const WEAK_SPOT := &"weak_spot"
 ## Chance of being dealt relative to others of the same rarity. 0 is never.
 @export var weight := 1.0
 
+const TILTS: Array[float] = [0.0, PI / 4.0, -PI / 4.0] ## From 45 degrees up.
+
 ## Folder name, filled in by Registry.
 var id := &""
 var _boxes: Array[AABB] = []
@@ -63,9 +69,29 @@ func is_the_point() -> bool:
 	return item == &"" or on_any_side or in_barrel
 
 
+## How many different `rot` this has.
+func turns() -> int:
+	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 4 if tilts else 4
+
+
+## Tilts the barrel of its scene, or of a preview of that, to go with `rot`.
+func tilt(root: Node3D, rot: int) -> void:
+	if not tilts:
+		return
+	for part: Node3D in root.find_children("*", "Node3D", true, false):
+		if part.is_in_group(&"barrel"):
+			if not part.has_meta(&"untilted"):
+				part.set_meta(&"untilted", part.transform)
+			part.transform = _tilted(rot) * part.get_meta(&"untilted")
+
+
+func _tilted(rot: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, TILTS[posmod(rot, turns()) / 4] if tilts else 0.0), tilt_pivot) * Transform3D(Basis.IDENTITY, -tilt_pivot)
+
+
 ## Where the middle of a pig in its barrel is, in its scene.
-func barrel() -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, PI / 4.0), item_at)
+func barrel(rot := 0) -> Transform3D:
+	return _tilted(rot) * Transform3D(Basis(Vector3.RIGHT, PI / 4.0), item_at)
 
 
 func snaps_to_tile() -> bool:

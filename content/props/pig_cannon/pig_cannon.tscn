@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://content/props/pig_cannon/pig_cannon.gd" id="script"]
 [ext_resource type="ArrayMesh" path="res://content/props/pig_cannon/pig_cannon.obj" id="mesh"]
 [ext_resource type="Texture2D" path="res://content/props/pig_cannon/pig_cannon.png" id="texture"]
+[ext_resource type="ArrayMesh" path="res://content/props/pig_cannon/pig_cannon_barrel.obj" id="barrel_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/pig_cannon/pig_cannon_barrel.png" id="barrel_texture"]
 
 [sub_resource type="BoxShape3D" id="base"]
 size = Vector3(1.5, 0.27, 1.7)
@@ -15,6 +17,11 @@ size = Vector3(0.8, 0.8, 1.2)
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="barrel_mat"]
+albedo_texture = ExtResource("barrel_texture")
 metallic_specular = 0.1
 texture_filter = 2
 
@@ -58,7 +65,7 @@ shape = SubResource("base")
 position = Vector3(0, 0.6, 0)
 shape = SubResource("cheeks")
 
-[node name="Barrel" type="CollisionShape3D" parent="Body"]
+[node name="Barrel" type="CollisionShape3D" parent="Body" groups=["barrel"]]
 transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 0.95, 0)
 shape = SubResource("barrel")
 
@@ -66,10 +73,14 @@ shape = SubResource("barrel")
 mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
 
-[node name="Muzzle" type="Marker3D" parent="."]
+[node name="Iron" type="MeshInstance3D" parent="Body" groups=["barrel"]]
+mesh = ExtResource("barrel_mesh")
+surface_material_override/0 = SubResource("barrel_mat")
+
+[node name="Muzzle" type="Marker3D" parent="." groups=["barrel"]]
 transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 1.763, -0.813)
 
-[node name="Flash" type="CPUParticles3D" parent="."]
+[node name="Flash" type="CPUParticles3D" parent="." groups=["barrel"]]
 position = Vector3(0, 1.4, -0.45)
 emitting = false
 amount = 40
@@ -93,7 +104,7 @@ scale_amount_max = 1.0
 scale_amount_curve = SubResource("size")
 color_ramp = SubResource("heat")
 
-[node name="Smoke" type="CPUParticles3D" parent="."]
+[node name="Smoke" type="CPUParticles3D" parent="." groups=["barrel"]]
 position = Vector3(0, 1.5, -0.55)
 emitting = false
 amount = 26
@@ -117,7 +128,7 @@ scale_amount_max = 1.5
 scale_amount_curve = SubResource("size")
 color_ramp = SubResource("smoke")
 
-[node name="Lamp" type="OmniLight3D" parent="."]
+[node name="Lamp" type="OmniLight3D" parent="." groups=["barrel"]]
 position = Vector3(0, 1.8, -0.9)
 light_color = Color(1, 0.706, 0.235, 1)
 light_energy = 0.0

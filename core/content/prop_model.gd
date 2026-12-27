@@ -9,6 +9,7 @@ static func create(def: PropDef) -> Node3D:
 		var pig: PigModel = Registry.items[def.item].scene.instantiate()
 		pig.tuck_in(true)
 		pig.transform = def.barrel() * Transform3D(Basis.IDENTITY, Vector3.DOWN * MatchState.PIG_MIDDLE)
+		pig.add_to_group(&"barrel")
 		root.add_child(pig)
 	elif def.item != &"":
 		root.add_child(Registry.items[def.item].lay_out(def.item_at, -PI / 4.0))

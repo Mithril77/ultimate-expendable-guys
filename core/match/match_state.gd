@@ -354,7 +354,7 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var player: Dictionary = players[player_id]
 	if player.placed or not can_place(Registry.props[player.prop], cell, rot, map):
 		return false
-	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, Grid.SIDES.size() * 4 if Registry.props[player.prop].on_any_side else 4), owner = player_id,
+	props.append({uid = _next_uid, id = player.prop, cell = cell, rot = posmod(rot, Registry.props[player.prop].turns()), owner = player_id,
 		health = Registry.props[player.prop].health})
 	_next_uid += 1
 	_join_up(props[-1], map)
@@ -797,7 +797,7 @@ func _lay_out_item(placed: Dictionary) -> void:
 	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, (0.0 if def.on_any_side else placed.rot * PI / 2.0) - PI / 4.0)
 	if def.in_barrel:
 		_loosen(items[-1], Vector3.ZERO)
-		load_pig(items[-1], placed.uid, def.transform_at(placed.cell, placed.rot) * def.barrel())
+		load_pig(items[-1], placed.uid, def.transform_at(placed.cell, placed.rot) * def.barrel(placed.rot))
 	if def.on_any_side: # It stays on the wall for as long as this does.
 		items[-1].merge({side = placed.rot, on = placed.uid})
 	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
