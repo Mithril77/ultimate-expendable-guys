@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode diffuse_toon, specular_disabled;
 // Grass in the yard, a dirt track from the shed to the front door, and fields all round, in a few flat tones.
 
 varying vec2 at;
@@ -48,6 +49,6 @@ void fragment() {
 		}
 	}
 	ALBEDO = mix(low, high, floor(clamp(tone, 0.0, 0.99) * 5.0) / 4.0);
-	ROUGHNESS = 1.0;
+	ROUGHNESS = 0.05;
 	SPECULAR = 0.0;
 }

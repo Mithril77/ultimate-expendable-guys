@@ -1,5 +1,6 @@
 // The character's surface. Bending a joint turns the corners of a polygon by different amounts, which
 // would smear light across it. Where that happens, use the direction the polygon really faces.
+render_mode diffuse_toon, specular_disabled; // Toon: the roughness is how soft the edge of the shade is.
 uniform sampler2D albedo : source_color, filter_nearest_mipmap;
 uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments, or thin hair: goes over the skin.
 uniform bool on_skin = false; // For thin hair: there is only skin_tone under it, no albedo.
@@ -42,7 +43,8 @@ void fragment() {
 	if (!drawn_brows) {
 		ALBEDO = mix(ALBEDO, mix(mix(skin_tone, brow.rgb, brow.a), dyed_brow.rgb, dyed_brow.a), UV2.x);
 	}
-	ROUGHNESS = 1.0;
+	ROUGHNESS = 0.05;
+	SPECULAR = 0.0;
 	if (length(fwidth(NORMAL)) > BENT * length(fwidth(VERTEX))) {
 		vec3 facing = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 		NORMAL = facing * sign(dot(facing, VIEW));
