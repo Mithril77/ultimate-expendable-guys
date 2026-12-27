@@ -1552,18 +1552,78 @@ def decor_glow():
     return decor.flames
 
 
+# --- Character screen ------------------------------------------------------------------
+DRESSING = PROPS.parents[1] / "core/ui/dressing_room"
+
+
+def dressing_room():
+    """The little wooden room behind the character screen. The character stands at the origin facing -Z, where it is open for the camera."""
+    rng, parts, high = np.random.default_rng(41), [], 2.85
+    east, west, north, south = 1.95, -4.4, 2.2, -5.2
+    put = lambda boards, at=HERE, turn=STANDING: parts.append((boards, [], turn, np.array(at, float)))
+    wood = lambda outline, back, front, kind, tone=0.0, **more: Board(outline, back, front, tone, stamp=kind, **more)
+
+    # Walls of upright planks, with a skirting, a rail and a plate, and a post in each corner.
+    walls = ((facing(180), ((east + west) / 2, 0, north), east - west), (facing(-90), (east, 0, (north + south) / 2), north - south), (facing(90), (west, 0, (north + south) / 2), north - south))
+    for turn, at, long in walls:
+        x, i = -long / 2, 0
+        while x < long / 2 - .01:
+            wide = min(rng.choice([.2, .24, .28]), long / 2 - x)
+            put([wood(box(x + .004, x + wide - .004, 0, high), -.06, rng.choice([0, .008, .014]), f"wallplank{i % 4}{wide:.2f}", (-.12, -.05, -.16, -.08)[i % 4], keep=(0, 3, 5))], at, turn)
+            x, i = x + wide, i + 1
+        put([wood(box(-long / 2, long / 2, a, b), 0, c, f"trim{a}", .02, keep=(0, 2, 4)) for a, b, c in ((0, .16, .045), (.98, 1.07, .05), (high - .16, high, .07))], at, turn)
+    for x in (east, west):
+        put([wood(box(-.09, .09, 0, high), -.09, .09, "cornerpost", -.02)], (x, 0, north))
+    rows = np.linspace(west, east, 23)
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):  # Floorboards run towards the camera.
+        cut = south + 2 + 1.7 * (i * 5 % 3)
+        put([wood(box(a + .003, b - .003, p, q), -.05, -.004 * ((i + j) % 3), f"floor{(i * 2 + j) % 4}", .05 * ((i + 2 * j) % 3) - .06, keep=(0,)) for j, (p, q) in enumerate(((-north, -cut), (-cut, -south)))], turn=LAID)
+    put([wood(box(west, east, south, north), 0, .03, "roofing", -.2, keep=(0,))], (0, high + .03, 0), LAID.T)
+    for z in (-3.4, -1.6, .2, 1.7):
+        put([wood(box(west, east, high - .18, high + .02), -.08, .08, "beam", 0)], (0, 0, z))
+
+    back, side = facing(180), facing(-90)
+    wall = lambda x, y, z=0: (x, y, north - .02 - z)
+    # A tall mirror on its stand.
+    put([wood(o, 0, .05, "mirrorframe", .08) for o in framed(-.3, .3, .3, 1.78, .06)] + [Board(box(-.3, .3, .3, 1.78), 0, .025, .05, stone="steel", keep=(0,))]
+        + [wood(box(x - .04, x + .04, 0, 1.9), -.05, .03, "mirrorpost") for x in (-.42, .42)] + [wood(box(x - .05, x + .05, 0, .06), -.2, .22, "mirrorfoot") for x in (-.42, .42)], wall(-.55, 0, .35), back @ facing(-14))
+    # Pegs with things to wear, over a trunk with more of them.
+    put([wood(box(-.62, .62, 1.86, 1.98), 0, .04, "pegrail", .06)] + [wood(box(x - .015, x + .015, 1.88, 1.91), .03, .14, "peg", .1) for x in (-.48, -.16, .16, .48)], wall(1.28, 0), back)
+    for x, stone, long, wide in ((-.46, "green", .95, .17), (-.13, "padding", .7, .15), (.2, "royal", 1.05, .17)):
+        put([Board([(x - wide, 1.88 - long), (x + wide, 1.88 - long), (x + .05, 1.89), (x - .05, 1.89)], .05, .12, stone=stone), Board([(x - wide * .55, 1.9 - long), (x + wide * .3, 1.9 - long), (x + .03, 1.86), (x - .03, 1.86)], .1, .15, .12, stone=stone)], wall(1.28, 0), back)
+    put([Board(box(.4, .56, 1.5, 1.88), .06, .1, stone="barn"), Board(box(.43, .53, 1.46, 1.52), .05, .12, stone="gold")], wall(1.28, 0), back)
+    put([wood(box(-.45, .45, .03, .4), -.27, .27, "trunk", -.03), wood(box(-.47, .47, .38, .46), -.29, .29, "trunklid", .05)] + [Board(box(x - .035, x + .035, .02, .47), -.3, .3, stone="iron", stamp="band") for x in (-.32, .32)] + [Board(box(-.05, .05, .27, .38), .28, .31, stone="gold")], (1.3, 0, 1.72), facing(172))
+    put([Board(box(-.17, .17, .46 + a, .51 + a), -.13, .13, stone=stone) for a, stone in ((0, "rope"), (.05, "shutter"), (.1, "barn"))], (1.45, 0, 1.75), facing(160))
+    # A shelf on the side wall, with candles, a book and a potted plant, and boots below.
+    at = (east - .02, 0, .5)
+    put([wood(box(-.7, .7, 1.42, 1.47), 0, .24, "shelf", .05)] + [wood([(x - .02, 1.22), (x + .02, 1.22), (x + .02, 1.42), (x - .02, 1.42)], 0, .18, "bracket") for x in (-.55, .55)], at, side)
+    for x, tall in ((-.5, .2), (-.38, .13), (.55, .17)):
+        put([Board(box(x - .028, x + .028, 1.47, 1.47 + tall), .09, .146, .1, stone="bone", stamp=f"candle{tall}"), Board(box(x - .05, x + .05, 1.47, 1.482), .068, .168, stone="bone", stamp="wax"), Board([(x - .014, 1.48 + tall), (x + .014, 1.48 + tall), (x + .003, 1.56 + tall), (x - .003, 1.56 + tall)], .105, .131, .2, stone="glow", stamp="flame")], at, side)
+    put([Board(box(x, x + .05, 1.47, 1.47 + t), .04, .2, stone=stone) for x, t, stone in ((-.16, .27, "royal"), (-.105, .24, "barn"), (-.05, .28, "gold"), (.005, .23, "blade"))] + [Board([(.2, 1.47), (.34, 1.47), (.37, 1.61), (.17, 1.61)], .05, .19, stone="clay")]
+        + [Board([(.265 + a, 1.6), (.285 + a, 1.6), (.29 + b, 1.86 - abs(b) * .6), (.26 + b, 1.8 - abs(b) * .6)], .1 + c, .115 + c, .1, stone="blade") for a, b, c in ((0, 0, 0), (.01, .13, .02), (-.01, -.14, -.01), (.0, .06, -.04), (0, -.06, .05))], at, side)
+    for x in (.3, .46):
+        put([Board(box(x - .055, x + .055, 0, .3), .08, .2, stone="barn", stamp="shaft"), Board(box(x - .06, x + .06, 0, .1), .2, .36, stone="barn", stamp="toe")], at, side)
+    cage, flame = lantern(0, 2.32, 0)
+    put(cage + flame, wall(1.0, 0), back)
+    put([Board(box(-1.0, .95, -.85, .95), 0, .012, keep=(0,), stone="padding"), Board(box(-.86, .81, -.71, .81), 0, .017, .1, keep=(0,), stone="rope"), Board(box(-.8, .75, -.65, .75), 0, .021, -.05, keep=(0,), stone="padding")], turn=LAID)
+    return parts
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
     TOWER.mkdir(exist_ok=True)
     LOBBY.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS]:
+    DRESSING.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, "dressing_room"]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
+        elif name == "dressing_room":
+            build(name, dressing_room(), False, DRESSING, 2048)
         elif name in LOBBY_MODELS:
             build(name, globals()[name](), False, LOBBY, LOBBY_MODELS[name])
         else:

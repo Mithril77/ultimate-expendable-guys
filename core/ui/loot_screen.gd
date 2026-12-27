@@ -44,7 +44,7 @@ func _add_chest(item: ItemDef) -> void:
 
 
 func _show() -> void:
-	stage.look(&"body" if visible else &"menu")
+	stage.look(&"loot" if visible else &"menu")
 	_found.text = ""
 	_dress()
 	_refresh()

@@ -12,6 +12,14 @@
 [ext_resource type="PackedScene" path="res://content/props/stone_wall/stone_wall.tscn" id="stone_wall"]
 [ext_resource type="PackedScene" path="res://content/props/wall/wall.tscn" id="wall"]
 
+[ext_resource type="ArrayMesh" path="res://core/ui/dressing_room/dressing_room.obj" id="room"]
+[ext_resource type="Texture2D" path="res://core/ui/dressing_room/dressing_room.png" id="room_png"]
+
+[sub_resource type="StandardMaterial3D" id="room_mat"]
+albedo_texture = ExtResource("room_png")
+metallic_specular = 0.1
+texture_filter = 2
+
 [sub_resource type="ProceduralSkyMaterial" id="dusk"]
 sky_top_color = Color(0.09, 0.1, 0.17, 1)
 sky_horizon_color = Color(0.55, 0.32, 0.24, 1)
@@ -74,6 +82,17 @@ fov = 35.0
 script = ExtResource("model")
 
 [node name="Model" parent="View/Character" instance=ExtResource("character")]
+
+[node name="Room" type="MeshInstance3D" parent="View"]
+visible = false
+mesh = ExtResource("room")
+surface_material_override/0 = SubResource("room_mat")
+
+[node name="Light" type="OmniLight3D" parent="View/Room"]
+position = Vector3(1.0, 2.2, 1.7)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 0.7
+omni_range = 4.0
 
 [node name="Set" type="Node3D" parent="View"]
 
