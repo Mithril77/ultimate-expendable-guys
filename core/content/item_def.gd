@@ -22,6 +22,9 @@ extends Resource
 @export var loot_chances: Array[float] = [70.0, 30.0, 0.0]
 ## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
 @export var fuse_seconds := 0.0
+## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
+@export var is_grenade := false
+@export var blast: BlastDef ## For bombs and grenades.
 ## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
 @export var is_body := false
 
@@ -47,7 +50,7 @@ func attack(is_heavy: bool) -> AttackDef:
 
 ## Whether left click throws it.
 func is_thrown() -> bool:
-	return is_hat or in_arms or is_body
+	return is_hat or is_grenade or in_arms or is_body
 
 
 ## A model of this lying flat, or standing if it is held in both arms, with its middle on `at`.

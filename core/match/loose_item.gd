@@ -1,6 +1,6 @@
 class_name LooseItem
 extends RigidBody3D
-## A hat, chest, lit bomb or pig nobody has, tumbling around. Only the server simulates it; clients glide to
+## A hat, chest, lit bomb, grenade or pig nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -8,7 +8,7 @@ signal bumped ## Server only: it touched something, however gently.
 
 const GLIDE_RATE := 20.0
 const HEARD_SPEED := 1.5
-const HEAVY_BOUNCE := 0.45 ## Share of their speed that chests and bombs keep when they hit something.
+const HEAVY_BOUNCE := 0.45 ## Share of their speed that chests, bombs and grenades keep when they hit something.
 
 ## Server only: it has come to rest, and everyone has been told where.
 var is_settled := false
@@ -44,7 +44,7 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 		shape.shape = mesh.mesh.create_convex_shape()
 		shape.transform = in_model.translated(-middle)
 		loose.add_child(shape)
-		if def.in_arms:
+		if def.in_arms or def.is_grenade:
 			loose.physics_material_override = PhysicsMaterial.new()
 			loose.physics_material_override.bounce = HEAVY_BOUNCE
 		loose.contact_monitor = true

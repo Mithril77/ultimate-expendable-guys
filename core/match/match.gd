@@ -17,6 +17,8 @@ const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be 
 const LAG_SLACK := 0.1
 const HAT_THROW_SPEED := 13.0
 const HAT_THROW_LIFT := 2.0
+const GRENADE_THROW_SPEED := 16.0
+const GRENADE_THROW_LIFT := 3.0
 ## Where a worn hat's middle is, above the eyes.
 const HAT_HEIGHT := 0.28
 const HEAVY_HIT := preload("res://core/player/heavy_hit.tres") ## Being hit by a chest, bomb, pig or body.
@@ -33,14 +35,6 @@ const HAT_FLING_LIFT := 5.0
 const HAT_FLING_SIDE := 1.5
 const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
-const BLAST_DAMAGE := 160
-const BLAST_PUSH := 26.0
-const BLAST_LIFT := 9.0
-const BLAST_REACH := 10.0
-## To placed props. Both fade with distance, and the second is added close by.
-const BLAST_PROP_DAMAGE := 800
-const BLAST_CLOSE_PROP_DAMAGE := 1000
-const BLAST_CLOSE_REACH := 4.0
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
@@ -265,11 +259,12 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		shoot_arrow(player.shot_from(aside), id, true)
 	elif held == null or not held.is_thrown():
 		_hit_in_arc(id, attack)
-	elif held.is_hat:
+	elif held.is_hat or held.is_grenade:
 		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
-		var push := player.velocity + aim * HAT_THROW_SPEED + Vector3.UP * HAT_THROW_LIFT
+		var push := player.velocity + aim * (GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED) + Vector3.UP * (GRENADE_THROW_LIFT if held.is_grenade else HAT_THROW_LIFT)
 		if state.throw_item(id, player.throw_spot(aim), push, player.rotation.y):
-			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
+			if held.is_hat: # Grenades only hurt when they go off.
+				_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
 			_dirty = true
 	else:
 		var push := player.toss_velocity()
@@ -488,37 +483,38 @@ func _on_pig_fell(distance: float, body: Pig) -> void:
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
 	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
-	_show_blast.rpc(at)
+	var size: BlastDef = Registry.items[blast.id].blast
+	_show_blast.rpc(at, blast.id)
 	for player: Player in player_holder.get_children():
 		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
-		var strength := 1.0 - middle.distance_to(at) / BLAST_REACH
+		var strength := 1.0 - middle.distance_to(at) / size.reach
 		if strength <= 0.0 or not player.form in [Player.Form.ALIVE, Player.Form.DEAD]:
 			continue
 		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, middle, Player.SOLID_MASK)
 		if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
-		var push := (at.direction_to(middle) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength
-		if damage(player.player_id, ceili(BLAST_DAMAGE * strength), push, blast.by, MatchState.Death.BURNED) or player.form == Player.Form.DEAD:
+		var push := (at.direction_to(middle) * size.push + Vector3.UP * size.lift) * strength
+		if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED) or player.form == Player.Form.DEAD:
 			var alive: bool = state.players[player.player_id].alive
 			var knocked_out := alive and not player.is_knocked_out() and randf() < strength
 			if knocked_out or not alive or player.is_limp():
 				push.y *= Player.LIMP_LIFT
 			player.add_event({velocity = push, out = roundi(state.rules.knockout_seconds / NetworkTime.ticktime) if knocked_out else 0})
 	for found in _pigs():
-		var strength: float = 1.0 - found.at.distance_to(at) / BLAST_REACH
+		var strength: float = 1.0 - found.at.distance_to(at) / size.reach
 		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK)
 		if strength <= 0.0 or not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
-		hurt_pig(found.pig, found.body, found.at, ceili(BLAST_DAMAGE * strength), randf() < strength, MatchState.Death.BURNED)
+		hurt_pig(found.pig, found.body, found.at, ceili(size.damage * strength), randf() < strength, MatchState.Death.BURNED)
 		if found.body:
-			found.body.knock((at.direction_to(found.at) * BLAST_PUSH + Vector3.UP * BLAST_LIFT) * strength)
+			found.body.knock((at.direction_to(found.at) * size.push + Vector3.UP * size.lift) * strength)
 	for placed: Dictionary in state.props:
 		var gap := INF
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):
 			gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
-		if gap < BLAST_REACH:
-			var close := maxf(1.0 - gap / BLAST_CLOSE_REACH, 0.0)
-			state.damage_prop(placed.uid, ceili(BLAST_PROP_DAMAGE * (1.0 - gap / BLAST_REACH) + BLAST_CLOSE_PROP_DAMAGE * close))
+		if gap < size.reach:
+			var close := maxf(1.0 - gap / size.close_reach, 0.0)
+			state.damage_prop(placed.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close))
 
 
 ## Sets off the thrown bomb that is this item, if it still is one.
@@ -702,11 +698,12 @@ func _hear(sound: StringName, at: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_blast(at: Vector3) -> void:
+func _show_blast(at: Vector3, id: StringName) -> void:
+	var size: BlastDef = Registry.items[id].blast
 	var blast := Blast.new()
 	blast.position = at
-	blast.reach = BLAST_REACH
-	blast.deadly = BLAST_REACH * (1.0 - float(state.rules.max_health) / BLAST_DAMAGE)
+	blast.reach = size.reach
+	blast.deadly = size.reach * maxf(1.0 - float(state.rules.max_health) / size.damage, 0.25) # Some fire even if it can't kill.
 	add_child(blast)
 
 
@@ -856,7 +853,7 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance:
+		if gap < distance and not state.is_live_grenade(item):
 			nearest = item
 			distance = gap
 	return nearest

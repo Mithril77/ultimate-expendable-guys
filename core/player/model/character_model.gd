@@ -159,7 +159,7 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held))
 	if stowed:
-		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK_AIMED if stowed.is_aimed else ItemPose.ON_BACK))
+		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed)))
 
 
 ## Shows the bomb in their arms burning, with this many seconds to go.
@@ -240,7 +240,7 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 		if _held and not _held.is_body:
 			ragdoll.loose.append(_hold(body, _held))
 		if _stowed:
-			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.ON_BACK_AIMED if _stowed.is_aimed else ItemPose.ON_BACK))
+			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed)))
 	return ragdoll
 
 

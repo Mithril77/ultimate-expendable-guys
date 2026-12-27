@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/grenade/grenade.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/grenade/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+[ext_resource type="Script" path="res://core/content/blast_def.gd" id="blast"]
+
+[sub_resource type="Resource" id="throw"]
+script = ExtResource("attack")
+sound = &"throw"
+damage = 0
+hit_delay = 0.14
+duration = 0.45
+knockback = 0.0
+
+[sub_resource type="Resource" id="frag"]
+script = ExtResource("blast")
+damage = 80
+push = 15.0
+lift = 6.0
+reach = 5.0
+prop_damage = 200
+close_prop_damage = 200
+close_reach = 2.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Frag Grenade"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+sound_material = &"metal"
+fuse_seconds = 2.0
+is_grenade = true
+blast = SubResource("frag")
+light = SubResource("throw")

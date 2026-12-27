@@ -583,7 +583,7 @@ func test_bombs_burn_from_the_first_pick_up() -> void:
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
 	check_equal([state.players[1].bomb, state.items[0].by], [{}, 1])
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
-	check_equal(state.burn_fuses(2.1), [{by = 2, holder = 2}] as Array[Dictionary])
+	check_equal(state.burn_fuses(2.1), [{id = &"bomb", by = 2, holder = 2}] as Array[Dictionary])
 	check_equal([state.players[2].slots, state.items.size()], [[&"", &""], 0])
 	state._begin_pick(Registry.props)
 	check_equal(state.items.size(), 1) # Back, and not lit.
@@ -603,8 +603,19 @@ func test_only_thrown_bombs_go_off_on_contact() -> void:
 	check(state.detonate(state.items[0].uid, Vector3.ZERO).is_empty(), "dropped, not thrown")
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
 	check(state.throw_item(2, Vector3.UP, Vector3.FORWARD), "thrown")
-	check_equal(state.detonate(state.items[0].uid, Vector3.ONE), {by = 2, at = Vector3.ONE})
+	check_equal(state.detonate(state.items[0].uid, Vector3.ONE), {id = &"bomb", by = 2, at = Vector3.ONE})
 	check(state.items.is_empty(), "gone off")
+
+
+func test_grenades_are_lit_by_the_throw() -> void:
+	var state := _fighter_with([&"grenade", &""])
+	check(state.burn_fuses(60.0).is_empty(), "not lit in hand")
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	var uid: int = state.items[-1].uid
+	check(not state.pick_up(1, uid, Vector3.ZERO), "too late to pick it up")
+	check(state.detonate(uid, Vector3.ZERO).is_empty(), "bounces instead of going off")
+	check_equal(state.burn_fuses(60.0), [{id = &"grenade", by = 1, at = Vector3.UP}] as Array[Dictionary])
+	check_equal(state.players[1].slots, [&"", &""])
 
 
 func test_pigs_are_carried_thrown_and_scored() -> void:

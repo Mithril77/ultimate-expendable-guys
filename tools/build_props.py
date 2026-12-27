@@ -35,6 +35,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
+PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -1525,6 +1526,24 @@ def bomb():
     return parts, False, PROPS.parent / "items/bomb"
 
 
+def grenade():
+    """The Frag Grenade item: an iron egg cut into squares, with its middle on the origin, and a short fuse on top."""
+    def grooves(image, at):
+        turn = np.degrees(np.arctan2(at[..., 2], at[..., 0])) % 45
+        across = np.min([abs(at[..., 1] - y) for y in (-.045, -.003, .039)], 0) < .007
+        image[(abs(turn - 22.5) < 5) | across] = rgb(PLAIN["olive"][1])
+
+    rings, bands = [], [(-.085, .046, .062), (-.045, .068, .076), (-.003, .078, .074), (.039, .07, .056)]
+    for y, low, high in bands:
+        rings += [(y, 0, 0, low - .007), (y + .006, 0, 0, low), (y + .034, 0, 0, high), (y + .04, 0, 0, high - .009)]
+    parts = [([Loft(rings, 0, "olive", grooves)], [], LAID, HERE)]
+    parts.append(limb((0, .07, 0), (0, .1, 0), .032, .032, -.1, "iron"))
+    parts.append(limb((0, .1, 0), (0, .115, 0), .02, .02, .05, "iron"))
+    parts.append(limb((0, .11, 0), (.012, .15, 0), .008, .008, .1, "rope"))
+    parts.append(limb((.011, .147, 0), (.036, .175, 0), .008, .008, .1, "rope"))
+    return parts, False, PROPS.parent / "items/grenade", 256
+
+
 class Loft(Board):
     """A closed eight-sided tube along z, for rounder things. `rings` are (z, x, y, radius), back to front."""
     CORNERS = [(.42, -1), (1, -.42), (1, .42), (.42, 1), (-.42, 1), (-1, .42), (-1, -.42), (-.42, -1)]
@@ -1759,7 +1778,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

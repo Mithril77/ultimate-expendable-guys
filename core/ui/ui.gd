@@ -148,7 +148,7 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Carry it to the finish!")
 	if held and held.animal_health > 0 and game.state.players[player.player_id].pig.health > 0:
 		lines.append("Carry it to the finish for bonus points!")
-	if held and (held.in_arms or held.is_body):
+	if held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
 	var item := game.item_in_reach(player)
 	var body := game.body_in_reach(player)
