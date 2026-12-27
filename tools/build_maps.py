@@ -1118,6 +1118,8 @@ LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512
 PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
     "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
     "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
+    "trash": ["08090b", "101215", "191c20", "23272c", "2f343a", "3e444b", "535a62", "6e767f"],
+    "card": ["2e2013", "48331e", "644829", "7f5e37", "987346", "ad8757", "c09b6b", "d3b286"],
     "crisps": ["5a2a06", "8a430a", "b55f10", "d87c1a", "ec962a", "f6ae46", "fbc66e", "fddf9f"]})
 
 
@@ -1189,7 +1191,7 @@ def room():
     h.put([Board(box(-.32, .32, 1.33, 1.97), .15 - far, .3 - far, stone="iron"), Board(box(-.85, .85, 2.2, 2.7), .15 - far, .28 - far, .05)], turn=facing(45))
 
     h.table(-4.2, .1, 4)
-    h.scene("room", [(3.9, 3.4, -5.2, 2.6, 10.0), (-3.9, 3.4, -5.2, 2.6, 10.0), (5.2, 3.4, 4.6, 2.6, 10.0), (-5.2, 3.4, 4.6, 2.6, 10.0)], LOBBY)
+    h.scene("room", [(3.9, 3.4, -5.2, 1.7, 9.0), (-3.9, 3.4, -5.2, 1.7, 9.0), (5.2, 3.4, 4.6, 1.7, 9.0), (-5.2, 3.4, 4.6, 1.7, 9.0)], LOBBY)
     room.flames = flames
     return h.parts
 
@@ -1376,9 +1378,9 @@ def decor():
     desk = lambda x, z: facing(135) @ np.array([x, 0, z]) + [0, 1, 0]
     can(desk(-.62, 7.75), "brew"), can(desk(-.78, 7.9), "soda red"), bag(desk(.72, 7.55), "crisps", 350), candles(desk(.8, 8), 2, .1), skull(desk(-.85, 7.45), 330, 1.1)
     can((5.2, .1, -1.75), "ice", 40, True), can((-2.2, .1, 5.3), "soda red", 110, True), can((7.5, .1, 4.3), "crisps"), bag((5.0, .1, 1.95), "blade", 130), bag((-6.9, .1, 1.8), "crisps", 30)
-    for x, z, n in ((-7.4, -2.7, 5), (7.5, -2.75, 5), (-3.1, 8.1, 6), (3.1, 8.1, 5), (-7.8, 3.0, 4)):
+    for x, z, n in ((-6.9, -3.0, 5), (6.6, -3.1, 4), (-2.3, 7.7, 6), (2.5, 7.8, 5), (-7.0, 3.1, 4)):
         candles((x, .1, z), n, .2)
-    skull((-7.6, .1, -2.35), 100), skull((2.75, .1, 8.0), 195)
+    skull((-6.95, .1, -2.45), 100), skull((2.0, .1, 8.0), 195)
 
     # Candle stands on both sides of the way to the balcony.
     for x in (-1.95, 1.95):
@@ -1397,6 +1399,133 @@ def decor():
             local = (where - at) @ turn
             image[:] = picture[np.clip(((.6875 - local[..., 1]) * 128).astype(int), 0, 175), np.clip(((local[..., 0] + .5) * 128).astype(int), 0, 127)]
         h.put([Board(box(-.5, .5, -.6875, .6875), 0, .015, keep=(0,), stone="bone", stamp=name, decal=show)] + [Board(box(b - .035, b + .035, c - .035, c + .035), 0, .02, keep=(0,), stone="enamel", stamp="tape", tone=.1) for b in (-.47, .47) for c in (-.66, .66)], at, turn)
+
+    # Junk piled up against the walls. A corner is named by the side before it, and has its walls behind it at z = -9.5.
+    corner = lambda j: facing(j * 45 + 202.5)
+
+    def set_down(boards, frame, x, y, z, yaw=0, solid=True):
+        turn = frame @ facing(yaw)
+        at = frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+        h.put(boards, at, turn, solid)
+        return turn, at
+
+    def crate(frame, x, y, z, size=.8, yaw=0):
+        a = size / 2
+        set_down([Board(box(-a + .03, a - .03, .03, size - .03), -a + .03, a - .03, -.14, stamp=f"cratebody{size}")], frame, x, y, z, yaw)
+        for side in range(4):
+            rail = [Board(box(-a, a, v, v + .11), a - .05, a + .005, .04, stamp=f"craterail{size}") for v in (0, size - .11)] + [Board(box(b, b + .1, .1, size - .1), a - .05, a, .0, stamp=f"cratepost{size}") for b in (-a, a - .1)]
+            c = size - .22
+            rail.append(Board([(-c / 2, .11), (-c / 2 + .13, .11), (c / 2, size - .11), (c / 2 - .13, size - .11)], a - .05, a - .008, .08, stamp=f"cratebrace{size}"))
+            h.put(rail, frame @ np.array([x, 0, z]) + [0, .1 + y, 0], frame @ facing(yaw + 90 * side))
+
+    def carton(frame, x, y, z, wide=.6, tall=.45, deep=.45, yaw=0, open_=False):
+        w, d = wide / 2, deep / 2
+        turn, at = set_down([Board(box(-w, w, 0, tall), -d, d, stone="card", stamp=f"carton{wide}{tall}{deep}")], frame, x, y, z, yaw)
+        h.put([Board(box(-.04, .04, tall - .12, tall + .004), -d - .004, d + .004, .15, stone="bone", stamp=f"tape{tall}")] if not open_ else [Board(box(-w + .02, w - .02, tall - .01, tall + .003), -d + .02, d - .02, -.5, stone="card", stamp="inside")], at, turn)
+        if open_:
+            for side, (half, reach) in enumerate(((w, d), (d, w), (w, d), (d, w))):
+                a = np.radians(35 + 12 * (side % 3))
+                h.put([Board(box(-half, half, 0, .2), -.008, .008, .06, stone="card", stamp=f"flap{half}")], at + turn @ facing(90 * side) @ np.array([0, tall, reach]), turn @ facing(90 * side) @ np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]))
+
+    def trash(frame, x, y, z, size=1.0, yaw=0):
+        at, turn = frame @ np.array([x, 0, z]) + [0, .1 + y, 0], frame @ facing(yaw)
+        rings = [(0, 0, 0, .26), (.07, 0, 0, .35), (.24, .02, .01, .37), (.4, .01, .02, .27), (.5, 0, .01, .1), (.54, 0, 0, .05), (.6, .015, 0, .09), (.66, .03, 0, .1)]
+        rounds(at, turn, Loft([(a * size, b * size, c * size, q * size) for a, b, c, q in rings], .06, "trash"), Loft([(.52 * size, 0, 0, .062 * size), (.555 * size, 0, 0, .062 * size)], 0, "soda red"))
+        h.hull([turn @ np.array([a, b, c]) * size + at for a in (-.27, .27) for b in (0, .45) for c in (-.27, .27)])
+
+    def cask(frame, x, y, z):
+        at = frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+        h.put([Loft([(a, 0, 0, b) for a, b in ((0, .3), (.2, .355), (.45, .375), (.7, .355), (.9, .3))], -.04, None), Loft([(.87, 0, 0, .255), (.905, 0, 0, .255)], -.15, None)], at, frame @ LAID)
+        h.put([Loft([(a, 0, 0, b + .012), (a + .06, 0, 0, b + .02 * c + .012)], 0, "dark iron") for a, b, c in ((.03, .31, .7), (.27, .362, .3), (.57, .372, -.3), (.81, .326, -.7))], at, frame @ LAID)
+        h.hull([frame @ np.array([a, b, c]) + at for a in (-.3, .3) for b in (0, .9) for c in (-.3, .3)])
+
+    def speaker(frame, x, y, z, tall=1.1, yaw=0):
+        cones = [(.3, .2), (.74, .15), (.97, .06)] if tall > 1 else [(.32, .23)]
+        turn, at = set_down([Board(box(-.29, .29, 0, tall), -.24, .22, .04, stone="black", stamp=f"speaker{tall}")], frame, x, y, z, yaw)
+        for v, q in cones:
+            h.put([Loft([(.2, 0, v, q), (.238, 0, v, q)], .1, "dark iron"), Loft([(.225, 0, v, q * .84), (.242, 0, v, q * .84)], -.1, "black"), Loft([(.235, 0, v, q * .36), (.255, 0, v, q * .28)], .2, "dark iron")], at, turn)
+
+    def books(frame, x, y, z, count, yaw=0):
+        for i in range(count):
+            stone, a = ("royal", "barn", "shutter", "blade", "gold")[(i * 3 + count) % 5], rng.uniform(-14, 14)
+            set_down([Board(box(-.17, .17, 0, .062), -.12, .12, stone=stone, stamp=f"flatbook{stone}"), Board(box(-.155, .175, .012, .05), -.11, .125, .05, stone="bone", stamp="pages")], frame, x + rng.uniform(-.02, .02), y + .064 * i, z, yaw + a, False)
+
+    def pizza(frame, x, y, z, count):
+        for i in range(count):
+            set_down([Board(box(-.24, .24, 0, .05), -.24, .24, .04 * (i % 2), stone="card", stamp=f"pizza{i % 2}"), Board(box(-.12, .12, .045, .053), -.12, .12, stone="soda red", stamp="pizzamark")], frame, x + rng.uniform(-.03, .03), y + .052 * i, z, rng.uniform(-20, 20), False)
+
+    on = lambda frame, x, y, z: frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+
+    c = corner(0)  # Crates.
+    crate(c, -.1, 0, -8.75, .85, 6), crate(c, .95, 0, -8.35, .75, -20), crate(c, .1, .85, -8.8, .62, -14), crate(c, -1.0, 0, -8.4, .62, 28), trash(c, .35, 0, -7.9, .85)
+    skull(on(c, .1, 1.47, -8.75), 200), can(on(c, 1.05, .75, -8.3), "ice"), can(on(c, .9, .75, -8.2), "soda red"), candles(on(c, -1.0, .62, -8.4), 3, .1)
+    c = corner(7)  # Trash.
+    trash(c, -.35, 0, -8.7, 1.15), trash(c, .5, 0, -8.6, 1.05, 40), trash(c, .05, 0, -7.95, .95, 80), trash(c, .1, .46, -8.55, .9, 20), trash(c, -1.15, 0, -8.2, 1, 10)
+    pizza(c, 1.15, 0, -8.05, 5), can(on(c, 1.2, .26, -8.05), "brew"), bag(on(c, .75, 0, -7.6), "royal", 200), can(on(c, -.6, 0, -7.6), "crisps", 30, True)
+    c = corner(1)  # Casks behind the lamp.
+    cask(c, -.35, 0, -8.7), cask(c, .5, 0, -8.6), cask(c, .08, .9, -8.75), carton(c, 1.2, 0, -8.15, .62, .5, .5, -25, True), books(c, -1.1, 0, -8.2, 7), candles(on(c, .55, .9, -8.5), 3, .1)
+    c = corner(2)  # Cartons.
+    carton(c, -.15, 0, -8.75, .8, .6, .6, 8), carton(c, .75, 0, -8.45, .7, .55, .55, -20), carton(c, .1, .6, -8.7, .62, .45, .48, -12, True), carton(c, -1.0, 0, -8.3, .6, .4, .5, 30), carton(c, .85, .55, -8.4, .45, .3, .35, 5)
+    trash(c, .2, 0, -7.95, .8), books(c, -1.0, .4, -8.3, 4, 20), skull(on(c, .85, .85, -8.4), 270)
+    c = corner(3)
+    trash(c, -.1, 0, -8.75, 1.1), trash(c, .65, 0, -8.5, .95, 50), carton(c, -.95, 0, -8.35, .6, .5, .5, 22), carton(c, -.95, .5, -8.35, .45, .3, .4, 5)
+    c = corner(4)
+    cask(c, 0, 0, -8.8), crate(c, -.85, 0, -8.45, .7, 18), crate(c, .85, 0, -8.45, .62, -18), skull(on(c, .85, .62, -8.45), 40), can(on(c, -.8, .7, -8.35), "ice")
+    for x, lean, turn_ in ((-.1, 12, 10), (.08, -9, 60), (0, 4, 120)):  # Swords in the cask.
+        a = np.radians(lean)
+        h.put([Board(box(-.028, .028, .1, .75), -.008, .008, stone="steel", stamp="blade_"), Board(box(-.12, .12, .75, .79), -.02, .02, stone="gold", stamp="guard"), Board(box(-.018, .018, .79, .95), -.018, .018, stone="barn", stamp="hilt"), Board(box(-.03, .03, .95, 1.0), -.03, .03, stone="gold", stamp="pommel")],
+            on(c, x, .62, -8.8), c @ facing(turn_) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+    c = corner(5)
+    trash(c, -.2, 0, -8.7, 1), trash(c, .55, 0, -8.55, 1.1, 30), books(c, -.75, 0, -8.35, 6)
+    c = corner(6)
+    crate(c, -.35, 0, -8.6, .8, 10), crate(c, .65, 0, -8.5, .7, -16), carton(c, -.3, .8, -8.6, .6, .4, .45, -10, True), books(c, .65, .7, -8.5, 5), trash(c, 1.3, 0, -8.05, .8), cask(c, -1.2, 0, -8.15), potion(on(c, -1.15, .9, -8.1), 0, "brew", 1.3)
+
+    # More along the walls: speakers round the television, a band's corner by the ready button and a fridge.
+    for x in (-1.72, 1.72):
+        speaker(inward(2), x, 0, -8.5, 1.1, -8 if x > 0 else 8)
+    skull(spot(2, -1.72, 1.2, -8.5), -90)
+    f = inward(5)
+    speaker(f, 1.75, 0, -8.5), speaker(f, -1.57, .66, -8.5, .62, 5)
+    turn, at = set_down([Board(box(-.36, .36, 0, .62), -.2, .18, .02, stone="trash", stamp="amp")], f, -1.55, 0, -8.5, 8)
+    h.put([Board(box(-.32, .32, .04, .46), .17, .19, .0, stone="card", stamp="ampcloth"), Board(box(-.32, .32, .49, .58), .17, .19, .0, stone="gold", stamp="amppanel")] + [Board(box(x - .017, x + .017, .518, .552), .18, .21, stone="black", stamp="knob") for x in np.linspace(-.25, .25, 6)] + [Board(box(-.1, .1, .62, .66), -.02, .02, stone="black", stamp="amphandle")], at, turn)
+    lean = np.radians(16)
+    h.put([Board([(-.17, 0), (.15, 0), (.12, .24), (-.12, .24)], -.03, .03, stone="soda red", stamp="guitar"), Board([(-.11, .22), (.11, .22), (.2, .42), (-.15, .39)], -.03, .03, stone="soda red", stamp="guitarhorns"), Board(box(-.07, .07, .08, .3), .025, .036, stone="white", stamp="pickguard"),
+        Board(box(-.026, .026, .2, 1.0), .0, .042, stone="barn", stamp="neck"), Board([(-.035, 1.0), (.035, 1.0), (.06, 1.16), (-.03, 1.16)], .0, .03, stone="black", stamp="headstock"), Board(box(-.05, .05, .1, .13), .036, .046, stone="steel", stamp="bridge")],
+        on(f, -.95, .02, -8.35), f @ facing(-6) @ np.array([[1, 0, 0], [0, np.cos(lean), np.sin(lean)], [0, -np.sin(lean), np.cos(lean)]]))
+    f = inward(7)
+    turn, at = set_down([Board(box(-.34, .34, .03, 1.12), -.32, .28, .12, stone="enamel", stamp="fridge")], f, 1.45, 0, -8.42)
+    h.put([Board(box(-.335, .335, .78, 1.1), .28, .33, .16, stone="enamel", stamp="freezer"), Board(box(-.335, .335, .06, .755), .28, .33, .16, stone="enamel", stamp="fridgedoor")] + [Board(box(.24, .27, a, b), .33, .365, stone="steel", stamp="handle") for a, b in ((.82, .98), (.48, .72))]
+        + [Board(box(a, a + w, b, b + t), .325, .336, stone=k, stamp=f"sticker{k}") for a, b, w, t, k in ((-.24, .9, .1, .1, "soda red"), (-.1, .84, .08, .06, "gold"), (-.22, .55, .13, .16, "bone"), (-.02, .38, .09, .09, "royal"))], at, turn)
+    pizza(f, 1.42, 1.12, -8.42, 3), can(on(f, 1.4, 1.28, -8.4), "soda red"), can(on(f, 1.54, 1.28, -8.45), "ice")
+    crate(f, -1.45, 0, -8.42, .62, 9), books(f, -1.45, .62, -8.42, 5)
+    f = inward(0)
+    carton(f, 1.4, 0, -8.45, .6, .4, .5, 10), pizza(f, 1.4, .4, -8.45, 4), books(f, -1.25, 0, -8.5, 9), books(f, -1.6, 0, -8.42, 5)
+    f = inward(1)
+    carton(f, -1.45, 0, -8.42, .65, .5, .5, -8, True), books(f, 1.25, 0, -8.5, 8)
+    f = inward(3)
+    pizza(f, 1.6, 0, -8.4, 6), carton(f, -1.65, 0, -8.42, .6, .45, .5, 12), trash(f, -2.2, 0, -8.25, .8)
+    crate(inward(6), -1.85, 0, -8.42, .62, -7), potion(spot(6, -1.75, .72, -8.4), 0, "balloon", 1.3), potion(spot(6, -2.0, .72, -8.45), 2, "gold", 1.2)
+
+    # Beanbags, and a lamp by the couch.
+    for x, z, stone in ((5.75, -2.45, "soda red"), (-2.6, 1.1, "gold")):
+        rounds((x, .1, z), facing(25), Loft([(0, 0, 0, .4), (.1, 0, 0, .5), (.28, 0, .03, .48), (.42, 0, .1, .36), (.56, 0, .2, .2), (.62, 0, .23, .08)], 0, stone))
+        h.hull([(x + a, y, z + b) for a in (-.36, .36) for y in (.1, .4) for b in (-.36, .36)])
+    lamp = np.array([7.85, .1, 2.9])
+    rounds(lamp, STANDING, tube([(0, .17), (.03, .15)], "black"), tube([(.02, .018), (1.5, .018)], "black"))
+    flames.append(([tube([(1.42, .24), (1.75, .15)], "glow", -.1)], [], LAID, lamp))
+    h.hull([lamp + [a, y, b] for a in (-.12, .12) for y in (0, 1.6) for b in (-.12, .12)])
+
+    # Strings of little lights right round the room.
+    for k in range(8):
+        half, turn = 8.6 * np.tan(np.pi / 8), inward(k)
+        xs = np.linspace(-half, half, 25)
+        ys = 5.25 - .55 * (1 - (2 * (np.mod((xs + half) / half, 1.0001)) - 1) ** 2)
+        for i, (x, y) in enumerate(zip(xs, ys)):
+            if i:
+                a, b = np.array([xs[i - 1], ys[i - 1]]), np.array([x, y])
+                h.put([Board([a + [0, -.009], b + [0, -.009], b + [0, .009], a + [0, .009]], -.009, .009, stone="black", stamp="wire", keep=(0, 1, 2, 4))], turn @ np.array([0, 0, -8.6]), turn)
+            if i % 2:
+                flames.append(([Board(box(-.028, .028, -.085, -.01), -.028, .028, .15, stone="glow", stamp="bulb")], [], turn, turn @ np.array([x, y, -8.6])))
 
     h.scene("decor", [], LOBBY)
     decor.flames = flames
