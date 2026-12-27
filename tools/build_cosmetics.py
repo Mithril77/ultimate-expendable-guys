@@ -30,6 +30,7 @@ COMPRESSION = ["0c0c0e", "131316", "1a1a1e", "222227", "2c2c32", "383840"]
 BANDANA = ["08080a", "101013", "1b1b1f", "27272c", "b9b4a6"]  # The last is the print.
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
+POT = ["2a2d32", "4f545a", "7c8187", "a2a6aa", "c3c6c8", "e6e8e8"] * 2  # The second six are where rust gathers.
 OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
@@ -50,6 +51,7 @@ COLORS = {
     "compression_shirt": ("COMPRESSION", [["77787a", "929392", "acaba8", "bfbdb8", "cccac4", "d9d6d0"], ["101a2e", "182641", "213355", "2b4068", "364e7a", "456090"], ["2c0d0e", "421415", "591b1b", "6d2121", "802a29", "953a36"]]),  # White, blue, red.
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
+    "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
 }
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 
@@ -1314,6 +1316,85 @@ def bucket():
     return [Vector(s) for s in spots], polygons, paint, handle
 
 
+def pot():
+    """A stainless steel stockpot, upside down on his head, with its rim just below his eyes and a loop handle on both sides."""
+    sides, tip, rim = 16, math.radians(7), Vector((0, .012, 1.664))
+    # The outline from the middle of the inside, down to the rolled rim, up the wall, to the middle of the thick base:
+    # height above the bucket's rim, and radius.
+    outline = [(.180, 0), (.180, .1355), (.010, .1355), (.006, .1400), (.008, .1475), (.018, .1475), (.020, .1415),
+               (.226, .1415), (.228, .1445), (.246, .1445), (.254, .1370), (.254, 0)]
+    place = lambda x, y, h: rim + Vector((x, y * math.cos(tip) + h * math.sin(tip), h * math.cos(tip) - y * math.sin(tip)))
+    spots, polygons = {}, []
+    turns = [math.pi * i / (sides // 2) for i in range(sides // 2 + 1)]  # From the front round to the back.
+
+    def face(corners, facing):
+        normal = sum((a.cross(b) for a, b in zip(corners, corners[1:] + corners[:1])), Vector())
+        numbers = tuple(spots.setdefault(tuple(round(v, 5) for v in c), len(spots)) for c in corners)
+        polygons.append(numbers[::1 if normal.dot(facing) > 0 else -1])
+
+    on = lambda h, r, a: place(0 if a in (0, math.pi) else r * math.sin(a), r * math.cos(a), h)
+    for (h, r), (h2, r2) in zip(outline, outline[1:]):
+        if r == 0 or r2 == 0:  # A flat round end.
+            face([on(h, max(r, r2), a) for a in turns], place(0, 0, 1 if r2 == 0 else -1) - rim)
+            continue
+        for a, b in zip(turns, turns[1:]):
+            middle = (a + b) / 2
+            facing = place((h2 - h) * math.sin(middle), (h2 - h) * math.cos(middle), r - r2) - rim
+            face([on(h, r, a), on(h, r, b), on(h2, r2, b), on(h2, r2, a)], facing)
+
+    # The handle: a bent rod that comes out of the wall, dips towards the rim and goes back in.
+    body_faces, thick = len(polygons), .0062
+    path = [(.131, -.050, .056), (.164, -.046, .050), (.183, -.030, .045), (.183, .030, .045), (.164, .046, .050), (.131, .050, .056)]
+    rings = []
+    for i, at in enumerate(path):
+        along = (Vector(path[min(i + 1, 5)]) - Vector(path[max(i - 1, 0)])).normalized()
+        flat = (Vector((0, 0, 1)) - along * along.z).normalized()
+        out = along.cross(flat)
+        rings.append([Vector(at) + way * thick for way in (out, flat, -out, -flat)])
+    for i in range(5):
+        for j in range(4):
+            corners = [rings[i][j], rings[i][(j + 1) % 4], rings[i + 1][(j + 1) % 4], rings[i + 1][j]]
+            facing = sum(corners, Vector()) / 4 - (Vector(path[i]) + Vector(path[i + 1])) / 2
+            face([place(*c) for c in corners], place(*facing) - rim)
+
+    def paint(p, n, soft, handle):
+        q = p - np.array(rim)
+        height = q[:, 2] * math.cos(tip) + q[:, 1] * math.sin(tip)
+        across, ahead = np.abs(q[:, 0]), q[:, 1] * math.cos(tip) - q[:, 2] * math.sin(tip)
+        radius, up = np.hypot(across, ahead), n[:, 2] * math.cos(tip) + n[:, 1] * math.sin(tip)
+        out = n[:, 0] * q[:, 0] + n[:, 1] * q[:, 1]
+        # The room mirrored in the wall: clean upright bands, with one nearly black and one nearly white. Not the same on both sides.
+        turn = np.degrees(np.arctan2(q[:, 0], ahead)) % 360
+        starts = [0, 14, 22, 40, 48, 66, 92, 112, 124, 150, 172, 184, 206, 232, 246, 268, 292, 312, 322, 342]
+        bands = [3, 2, 0, 2, 3, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 4, 3, 4, 5, 4]
+        tone = np.array(bands)[np.searchsorted(starts, turn, side="right") - 1]
+        wall = (height > .020) & (height < .226)
+        # The rim and the thick base catch the light along their edges, over a dark line where they meet the wall.
+        tone = np.where(wall & ((height < .0285) | (height > .2185)), np.maximum(tone - 2, 0), tone)
+        tone = np.where(~wall, np.clip(tone + 1, 3, 5), tone)
+        # The bottom, on top now: brushed in rings, with a groove near the edge.
+        top = (up > .8) & (height > .24)
+        ring = np.floor(radius * DENSITY + .5)
+        tone = np.where(top, 3 + (np.mod(ring, 6) < 3) - 2 * (ring == 14), tone)
+        # Where the handle is welded on: a plate at each end with a rivet in it.
+        off = np.abs(np.abs(ahead) - .050)
+        plate = wall & (across > .10) & (off < .0165) & (np.abs(height - .056) < .0165)
+        tone = np.where(plate, np.where((off < .0085) & (np.abs(height - .056) < .0085), 5, 3), tone)
+        tone = np.where(plate & (height < .0440), 1, tone)
+        inner = (out < -.01) & (height < .19) & (height > .009) | (up < -.8) & (height > .1)
+        tone = np.where(inner, 0 + (height < .030), tone)
+        tone = np.where(handle, 2 + (soft[:, 2] > -.3) + 2 * (soft[:, 2] > .4), tone)
+        # Rust, only seen on the rusty one: it eats up from the rim, runs down from the base and spreads round the handles.
+        around = np.floor(turn / 360 * 28)
+        chance = lambda seed: np.modf(np.abs(np.sin(around * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        rust = (height < .030 + .055 * chance(1) ** 2) | (height > .205 - .110 * chance(2) ** 2) & ~top
+        rust |= wall & (across > .10) & (np.hypot(off, (height - .062) * .8) < .030) | handle & (np.abs(ahead) > .034)
+        rust |= top & ((radius > .118) | (np.hypot(q[:, 0] - .035, ahead + .025) < .038))
+        return dye(POT, np.where(rust, 6 + np.clip(tone, 0, 5), tone))
+
+    return [Vector(s) for s in spots], polygons, paint, [i >= body_faces for i in range(len(polygons))]
+
+
 def kettle_helm():
     """A steel helmet with a wide brim that slopes down over his eyes. As roomy as the bucket."""
     sides, tip, rim = 12, math.radians(7), Vector((0, .012, 1.664))
@@ -1388,5 +1469,5 @@ def kettle_helm():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
