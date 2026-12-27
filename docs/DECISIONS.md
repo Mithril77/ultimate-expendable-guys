@@ -57,7 +57,7 @@
 - Winning a match gives a Loot Chest, the uncommon kind. A draw gives nobody one
 - "Loot Chests" in the main menu is where players open the ones they got. Each holds a random cosmetic, in one colour, that they don't own yet, more often a common one
 - Art style: low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look. `tools/build_props.py` makes the wooden props
-- Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's: no recordings and no AI audio. There is no music yet
+- Sound effects are made in code by `tools/build_sounds.py`, like StreetWizard Hexbrawl's. Only the cries of the hurt, killed and knocked out are clips the owner supplied: three for the male and three for the female, picked at random. There is no music yet
 
 ## Technical defaults (changeable, but costly later)
 

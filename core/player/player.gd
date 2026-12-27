@@ -98,6 +98,7 @@ const HEIGHT := 1.8
 const LOW_HEIGHT := 1.3
 const SOLID_MASK := 0b101
 const NEVER := 0x7fffffff
+const CRY_GAP := 300 ## Milliseconds. A hit that also knocks out is one cry, not two.
 
 var player_id := 0
 var alive := false
@@ -127,6 +128,7 @@ var stuck_until := 0 ## The tick a trap lets go of the player.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
+var _cried_at := -CRY_GAP
 var _spawn_target := 0
 var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
@@ -225,7 +227,7 @@ func apply_data(data: Dictionary) -> void:
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
 	if alive and data.health < _health:
-		Sfx.play(&"hurt_female" if data.outfit.female else &"hurt_male", global_position + Vector3.UP * eye_height())
+		_cry_out()
 	_health = data.health
 	if alive and not data.alive:
 		# Health is left over when a round simply ends.
@@ -341,6 +343,16 @@ func toss_velocity() -> Vector3:
 ## False if there is a wall between this player's chest and a point.
 func can_reach(point: Vector3) -> bool:
 	return _ray(global_position + Vector3.UP * 1.1, point).is_empty()
+
+
+## When hurt, killed or knocked out.
+func _cry_out() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _cried_at < CRY_GAP:
+		return
+	_cried_at = now
+	var female: bool = _match.state.players[player_id].outfit.female
+	Sfx.play(&"hurt_female" if female else &"hurt_male", global_position + Vector3.UP * eye_height())
 
 
 func _drop_ragdoll() -> void:
@@ -880,6 +892,7 @@ func _after_tick_loop() -> void:
 	if out and _limp == null:
 		_limp = visual.drop_ragdoll(true)
 		Sfx.play(&"knockout", global_position + Vector3.UP)
+		_cry_out()
 	elif not out and _limp:
 		if alive and form in [Form.ALIVE, Form.FINISHED]:
 			visual.get_up(_limp)
