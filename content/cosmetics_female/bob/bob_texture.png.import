@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfmpvflo8yqrt"
-path.s3tc="res://.godot/imported/bob_texture.png-21cfc52ee6169109a35c6e9f9d3dee6c.s3tc.ctex"
+path="res://.godot/imported/bob_texture.png-21cfc52ee6169109a35c6e9f9d3dee6c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "f85094806006130ed90673f084108ef7"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/bob/bob_texture.png"
-dest_files=["res://.godot/imported/bob_texture.png-21cfc52ee6169109a35c6e9f9d3dee6c.s3tc.ctex"]
+dest_files=["res://.godot/imported/bob_texture.png-21cfc52ee6169109a35c6e9f9d3dee6c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

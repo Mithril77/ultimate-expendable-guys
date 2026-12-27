@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4nnkq80moko0"
-path.s3tc="res://.godot/imported/baby_tee_texture.png-2543a1e26decd2fbb1658089a409449a.s3tc.ctex"
+path="res://.godot/imported/baby_tee_texture.png-2543a1e26decd2fbb1658089a409449a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "ffff2c07d199b1ab4ff4482e7d128c92"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/baby_tee/baby_tee_texture.png"
-dest_files=["res://.godot/imported/baby_tee_texture.png-2543a1e26decd2fbb1658089a409449a.s3tc.ctex"]
+dest_files=["res://.godot/imported/baby_tee_texture.png-2543a1e26decd2fbb1658089a409449a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

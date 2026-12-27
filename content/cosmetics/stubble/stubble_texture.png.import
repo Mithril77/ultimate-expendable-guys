@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2w0jw1c5kiu1"
-path.s3tc="res://.godot/imported/stubble_texture.png-7d8ff2934d81c7ebc89902a31b5c5ce5.s3tc.ctex"
+path="res://.godot/imported/stubble_texture.png-7d8ff2934d81c7ebc89902a31b5c5ce5.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "3aefcce26649f0dae0b7e0df01d6571b"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/stubble/stubble_texture.png"
-dest_files=["res://.godot/imported/stubble_texture.png-7d8ff2934d81c7ebc89902a31b5c5ce5.s3tc.ctex"]
+dest_files=["res://.godot/imported/stubble_texture.png-7d8ff2934d81c7ebc89902a31b5c5ce5.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

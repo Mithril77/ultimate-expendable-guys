@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0bmyw1iraav5"
-path.s3tc="res://.godot/imported/shaved_texture.png-860cc9021df7facf90027437b2cf1106.s3tc.ctex"
+path="res://.godot/imported/shaved_texture.png-860cc9021df7facf90027437b2cf1106.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "229fb6c73f7ad7c883ff21476a7f33f6"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/shaved/shaved_texture.png"
-dest_files=["res://.godot/imported/shaved_texture.png-860cc9021df7facf90027437b2cf1106.s3tc.ctex"]
+dest_files=["res://.godot/imported/shaved_texture.png-860cc9021df7facf90027437b2cf1106.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

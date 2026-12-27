@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://calqtmgok0ava"
-path.s3tc="res://.godot/imported/laced_bodice_texture.png-e8f653085e702a0690893d4ea3ef2ac4.s3tc.ctex"
+path="res://.godot/imported/laced_bodice_texture.png-e8f653085e702a0690893d4ea3ef2ac4.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "77f4ca240ad242f7156d209d3a0f3dd1"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/laced_bodice/laced_bodice_texture.png"
-dest_files=["res://.godot/imported/laced_bodice_texture.png-e8f653085e702a0690893d4ea3ef2ac4.s3tc.ctex"]
+dest_files=["res://.godot/imported/laced_bodice_texture.png-e8f653085e702a0690893d4ea3ef2ac4.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

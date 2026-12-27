@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgvqnojxkafg"
-path.s3tc="res://.godot/imported/bandana_texture.png-f6645ffc2bd3031251405909bcba788e.s3tc.ctex"
+path="res://.godot/imported/bandana_texture.png-f6645ffc2bd3031251405909bcba788e.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "65d69538382de12a2d8781f935820834"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/bandana/bandana_texture.png"
-dest_files=["res://.godot/imported/bandana_texture.png-f6645ffc2bd3031251405909bcba788e.s3tc.ctex"]
+dest_files=["res://.godot/imported/bandana_texture.png-f6645ffc2bd3031251405909bcba788e.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

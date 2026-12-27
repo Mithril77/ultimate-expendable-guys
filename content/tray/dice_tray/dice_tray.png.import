@@ -3,20 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rvdhn8fi5otv"
-path.s3tc="res://.godot/imported/dice_tray.png-f05d8a4c16af3840966eec57f1d8132c.s3tc.ctex"
+path="res://.godot/imported/dice_tray.png-f05d8a4c16af3840966eec57f1d8132c.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://content/tray/dice_tray/dice_tray.png"
-dest_files=["res://.godot/imported/dice_tray.png-f05d8a4c16af3840966eec57f1d8132c.s3tc.ctex"]
+dest_files=["res://.godot/imported/dice_tray.png-f05d8a4c16af3840966eec57f1d8132c.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

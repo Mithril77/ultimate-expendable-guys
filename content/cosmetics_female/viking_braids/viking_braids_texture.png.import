@@ -3,10 +3,9 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dumrpjpwguk8o"
-path.s3tc="res://.godot/imported/viking_braids_texture.png-4f6b99432a5f6fc7f16f451d5385468b.s3tc.ctex"
+path="res://.godot/imported/viking_braids_texture.png-4f6b99432a5f6fc7f16f451d5385468b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
 "md5": "cb444e69eb2167665d172e574694a520"
@@ -15,11 +14,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics_female/viking_braids/viking_braids_texture.png"
-dest_files=["res://.godot/imported/viking_braids_texture.png-4f6b99432a5f6fc7f16f451d5385468b.s3tc.ctex"]
+dest_files=["res://.godot/imported/viking_braids_texture.png-4f6b99432a5f6fc7f16f451d5385468b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
