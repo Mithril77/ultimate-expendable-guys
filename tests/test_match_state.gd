@@ -725,13 +725,38 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	ReachFinishObjective.new().award_points(state)
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points + state.rules.pig_points)
 	state._begin_pick(Registry.props)
-	check_equal([state.items[0].pig.health, state.players[2].brought_pig], [100, false])
+	check_equal([state.items[0].pig.health, state.players[2].brought], [100, &""])
 	state._begin_fight()
 	state.hurt_pig(state.items[0].pig, 100, false, MatchState.Death.BURNED)
 	check(state.items[0].pig.burned and not state.items[0].pig.has("cut"), "charred by fire")
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	state.finish(1)
-	check(not state.players[1].brought_pig, "a dead pig is worth nothing")
+	check(state.players[1].brought == &"", "a dead pig is worth nothing")
+
+
+func test_the_princess_is_saved_only_once() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"princess"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a princess")
+	map.free()
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	state.hurt_pig(state.players[1].pig, 1000)
+	state.finish(1)
+	check_equal(state.players[1].brought, &"")
+	state._begin_pick(Registry.props)
+	check_equal(state.items.size(), 1)
+	state._begin_fight()
+	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "passed on")
+	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
+	state.finish(2)
+	ReachFinishObjective.new().award_points(state)
+	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points + state.rules.princess_points)
+	state._begin_pick(Registry.props)
+	check_equal([state.items.size(), state.players[2].brought], [0, &""])
 
 
 func test_common_chests_only_hold_commons() -> void:

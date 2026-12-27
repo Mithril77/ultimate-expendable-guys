@@ -1873,6 +1873,15 @@ def pig():
     return [([Loft(rings, tone, "mud")], [], LAID, HERE) for rings, tone in blobs], False
 
 
+def princess():
+    """The Princess's stage: three planks on a frame, with a red carpet over them, 2 m square."""
+    parts = [([Board(level(x - .3, x + .3, .055, .055, .035), -.92, .92, tone)], [], np.eye(3), HERE) for x, tone in ((-.62, -.05), (0, .06), (.62, -.12))]
+    parts += [([Board(level(-.94, .94, .032, .032, .06), z - .06, z + .06, -.25)], [], np.eye(3), HERE) for z in (-.84, .84)]
+    parts.append(([Board(level(-.60, .60, .080, .080, .022), -.95, .95, .05, stone="red")], [], np.eye(3), HERE))
+    parts += [([Board(level(-.62, .62, .080, .080, .030), z - .035, z + .035, -.05, stone="rope")], [], np.eye(3), HERE) for z in (-.93, .93)]
+    return parts, False
+
+
 def testing_block():
     """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
     grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
@@ -2032,7 +2041,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

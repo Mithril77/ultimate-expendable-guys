@@ -279,6 +279,21 @@ def _(i):
 @sound("pig_squeal", 0.55, 2)
 def _(i): return Mix(1.0).put(squeal([0.55, 0.4][i], [480, 560][i], [1050, 1250][i]), 0, 1, 0.2).done(0.5)
 
+def whine(d, notes, mouth):
+    """A woman's voice through the nose, sliding over these notes. mouth: its two formants at the start and the end."""
+    t = tt(d)
+    f = np.interp(t / d, np.linspace(0, 1, len(notes)), notes) * (1 + 0.018 * np.sin(2 * np.pi * 6.5 * t))
+    buzz = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    turn = (t / d) ** 1.5
+    voice = sum(filt(buzz, [k * 0.8, k * 1.2], "band") * share * gain for ks, share in ((mouth[0], 1 - turn), (mouth[1], turn)) for k, gain in zip(ks, (1.0, 0.7)))
+    return (voice + 0.25 * filt(buzz, [2700, 3600], "band") + 0.05 * filt(noise(d), [2000, 6000], "band")) * np.minimum(1, t / 0.04) * np.minimum(1, (d - t) / 0.12)
+
+@sound("princess_whine", 0.4, 3)
+def _(i):
+    """Ugh. Eww. Hmph!"""
+    d, notes, mouth = ((0.7, (330, 350, 260, 215), ((760, 1250), (480, 1050))), (0.75, (420, 520, 470, 330), ((420, 2300), (420, 950))), (0.38, (300, 390, 240), ((350, 1150), (300, 1000))))[i]
+    return Mix(1.0).put(whine(d, notes, mouth), 0, 1, 0.12).put(burst(0.16, 1500, 5000, 22), d - 0.05, 0.3 * (i == 2)).done(0.3)
+
 @sound("lift", 0.5)
 def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0.05, 1).put(thump(0.15, 60, 30, 30), 0.3, 0.7).done()
 

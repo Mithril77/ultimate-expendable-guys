@@ -277,11 +277,11 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		if held.is_body and _carrying.has(id):
 			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})
-		elif state.throw_item(id, spot, push, player.rotation.y + (PI / 2.0 if held.animal_health > 0 else 0.0)):
+		elif state.throw_item(id, spot, push, player.rotation.y + (PI / 2.0 if held.animal_health > 0 and not held.is_person else 0.0)):
 			_thrown[state.items[-1].uid] = [id, HEAVY_HIT, NetworkTime.tick, spot]
 			_dirty = true
 			if held.animal_health > 0 and state.items[-1].pig.health > 0:
-				hear(&"pig_squeal", spot)
+				hear(held.cry, spot)
 
 
 func _carry(id: int, body: int) -> void:
@@ -461,14 +461,42 @@ func _pigs() -> Array[Dictionary]:
 	return found
 
 
+## The stretch between `from` and `to` as it passes a pig, or someone standing: [nearest spot on it, nearest spot on them].
+func _pass_pig(found: Dictionary, from: Vector3, to: Vector3) -> PackedVector3Array:
+	if found.body and found.body.is_standing_person():
+		return Geometry3D.get_closest_points_between_segments(from, to, found.at, found.at + Vector3.UP * Pig.PERSON_TOP)
+	return [Geometry3D.get_closest_point_to_segment(found.at, from, to), found.at]
+
+
+## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, and players about to blow up or on fire.
+func dangers() -> Array[AABB]:
+	var found: Array[AABB] = []
+	for placed: Dictionary in state.props:
+		var def: PropDef = Registry.props[placed.id]
+		if def.is_danger and placed.health > 0:
+			found.append_array(def.bounds_at(placed.cell, placed.rot))
+	for item: Dictionary in state.items:
+		if item.has("fuse"):
+			found.append(AABB(item.at, Vector3.ZERO))
+	for id: int in state.living_ids():
+		var player: Dictionary = state.players[id]
+		if get_player(id) and (not player.bomb.is_empty() or player.statuses.has(&"explosive") or player.statuses.has(&"burning")):
+			found.append(AABB(get_player(id).global_position, Vector3.ZERO))
+	return found
+
+
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
 func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL) -> bool:
 	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death):
 		return false
 	_dirty = true
+	var cry: StringName = body.def.cry if body else &"pig_squeal"
+	for id: int in state.players: # Or whoever has it.
+		if is_same(state.players[id].pig, pig) and state.held_item(id):
+			cry = state.held_item(id).cry
 	if body:
 		body.show_pig(pig)
-	hear(&"pig_squeal", at)
+	hear(cry, at)
 	return true
 
 
@@ -655,9 +683,9 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			nearest = from.distance_to(near[0])
 			strike = _strike.bind(id, ARROW_HIT, direction, arrow.by, ARROW_HIT.knockout_chance)
 	for found in _pigs():
-		var near := Geometry3D.get_closest_point_to_segment(found.at, from, to)
-		if found.holder == 0 and found.pig.health > 0 and near.distance_to(found.at) < ARROW_REACH and from.distance_to(near) < nearest:
-			nearest = from.distance_to(near)
+		var near := _pass_pig(found, from, to)
+		if found.holder == 0 and found.pig.health > 0 and near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
+			nearest = from.distance_to(near[0])
 			strike = _strike_pig.bind(found, ARROW_HIT, direction, ARROW_HIT.knockout_chance)
 	if strike.is_null():
 		return false
@@ -699,8 +727,8 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 		_bounce_hat(uid, hat)
 		return true
 	for found in _pigs():
-		var near := Geometry3D.get_closest_point_to_segment(found.at, from, hat.position)
-		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near.distance_to(found.at) < reach:
+		var near := _pass_pig(found, from, hat.position)
+		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near[0].distance_to(near[1]) < reach:
 			_strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance)
 			_bounce_hat(uid, hat)
 			return true
@@ -730,7 +758,7 @@ func _track_loose_items() -> void:
 			_dirty = true # Reliable, in case the last update got lost.
 		if item.at.y < map.kill_height:
 			if item.has("pig") and item.pig.health > 0:
-				hear(&"pig_squeal", item.at + Vector3.UP * 6.0)
+				hear(Registry.items[item.id].cry, item.at + Vector3.UP * 6.0)
 			state.items.erase(item)
 			_dirty = true
 	if not moved.is_empty() and Engine.get_physics_frames() % 2 == 0:

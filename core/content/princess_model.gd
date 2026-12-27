@@ -1,0 +1,195 @@
+class_name PrincessModel
+extends PigModel
+## The Princess: the female skeleton with a body, gown and hat of her own. She stands and runs like a player, kicks and
+## pounds over someone's shoulder, and goes limp like a ragdoll. Only for show: each machine works out its own.
+
+const WORN: Array[CosmeticDef] = [
+	preload("res://content/cosmetics/hair_gold/def.tres"), preload("res://content/cosmetics_female/half_up/def.tres"),
+	preload("res://content/items/princess/gown/gown.tres"), preload("res://content/items/princess/hat/hat.tres"),
+]
+const HERS := preload("res://content/items/princess/princess.glb")
+const RUN_SPEED := 5.2 ## What her running animation is made for, in m/s.
+const HAIR_BACK := -35.0 ## Degrees.
+const KICK_RATE := 13.0 ## Radians per second.
+const HANDED_OVER := 0.5 ## Seconds in which the next one can take over the pose of the last, as she is picked up or thrown.
+
+var carrier: Player ## Whoever has her over the shoulder.
+
+var _doll: Ragdoll ## Only while she is limp.
+var _get_up := GetUp.new()
+var _half_turns := HalfTurns.new()
+var _pig := {}
+var _speed_now := Vector3.ZERO
+var _limp_at := Vector3.INF
+var _bones: Dictionary[int, Transform3D] = {} ## Where they were a moment ago, while carried or limp,
+var _bones_at := Vector3.ZERO ## and the hips.
+
+static var _last := {} ## {bones, at, when} of the last one that left.
+
+@onready var _skeleton: Skeleton3D = find_children("*", "Skeleton3D")[0]
+@onready var _animation: AnimationPlayer = find_children("*", "AnimationPlayer")[0]
+
+
+func _ready() -> void:
+	for part: MeshInstance3D in _skeleton.find_children("*", "MeshInstance3D", false, false):
+		for surface in part.mesh.get_surface_count(): # An own copy, for her eyes.
+			part.set_surface_override_material(surface, part.mesh.surface_get_material(surface).duplicate())
+	for cosmetic in WORN:
+		cosmetic.female = true
+		cosmetic.attach(_skeleton, true)
+	for part: Dangle in _skeleton.find_children("*", "Dangle", true, false):
+		if part.clear_of: # Hair that swings further back than this stays on end while she is face down.
+			part.worn_limits.x = HAIR_BACK
+	_skeleton.add_child(_get_up)
+	_skeleton.add_child(_half_turns)
+	_get_up.active = false
+	_half_turns.active = false
+	for drape: Drape in _skeleton.find_children("*", "Drape", false, false):
+		_skeleton.move_child(drape, -1) # After the body has moved.
+	for clip: String in ["idle", "run", "fall"]:
+		_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_animation.play(&"idle")
+	_animation.advance(randf() * 4.0)
+
+
+func _exit_tree() -> void:
+	if not _bones.is_empty():
+		_last = {bones = _bones, at = _bones_at, when = Time.get_ticks_msec()}
+
+
+func show_pig(pig: Dictionary) -> void:
+	_pig = pig
+	var before := mood
+	mood = mood_of(pig)
+	if _doll and mood == Mood.DEAD and before != Mood.DEAD:
+		_die(true)
+
+
+func _process(delta: float) -> void:
+	var moved := (global_position - _was_at) / maxf(delta, 0.001) if _was_at.is_finite() else Vector3.ZERO
+	_was_at = global_position
+	_speed_now = _speed_now.lerp(moved, 1.0 - exp(-10.0 * delta))
+	_get_up.advance(delta)
+	_half_turns.active = _get_up.active or carrier != null
+	if mood == Mood.AWAKE:
+		_next_oink -= delta
+		if _next_oink <= 0.0:
+			_next_oink = randf_range(1.5, 4.0) if carrier else randf_range(5.0, 12.0)
+			Sfx.play(&"princess_whine", global_position)
+	if _doll:
+		return
+	if carrier:
+		_animation.pause()
+		_phase += delta * KICK_RATE
+		_kick()
+		return
+	var running := Vector2(_speed_now.x, _speed_now.z).length()
+	if absf(_speed_now.y) > 2.5:
+		_animation.play(&"fall", 0.15)
+	elif running > 0.4:
+		_animation.play(&"run", 0.15, running / RUN_SPEED)
+	else:
+		_animation.play(&"idle", 0.25)
+
+
+func _physics_process(delta: float) -> void:
+	if _doll or carrier:
+		_bones = _bones_now()
+		_bones_at = _bones[_skeleton.find_bone("hips")].origin
+	if mood == Mood.AWAKE:
+		if _doll:
+			if carrier == null:
+				_get_up.start(_doll.bone_transforms())
+			_doll.queue_free()
+			_doll = null
+			_skeleton.show()
+		return
+	if _doll == null:
+		_go_limp()
+	if carrier:
+		_doll.hang_on(_shoulder(), carrier.velocity, delta)
+		return
+	var at := global_position
+	var speed := (at - _limp_at) / delta if _limp_at.is_finite() else Vector3.ZERO
+	_limp_at = at
+	if speed.length() < 60.0: # Faster means that she was put there.
+		_doll.lead(at + Vector3.UP * 0.2, speed, delta)
+
+
+## The carrier's place, lowered as they crouch.
+func _shoulder() -> Transform3D:
+	return carrier.global_transform.translated(Vector3.DOWN * (Player.EYE_HEIGHT - carrier.eye_height()))
+
+
+func _go_limp() -> void:
+	if not _last.is_empty() and Time.get_ticks_msec() - int(_last.when) < HANDED_OVER * 1000.0 and (carrier.global_position if carrier else global_position).distance_to(_last.at) < 4.0:
+		_pose_like(_last.bones)
+	_doll = Ragdoll.new()
+	add_child(_doll)
+	_doll.start(_skeleton, null, WORN, null, true, HERS)
+	_doll.wear_face(_skeleton)
+	_doll.mark(false)
+	_skeleton.hide()
+	_limp_at = Vector3.INF
+	if mood == Mood.DEAD:
+		_die(false)
+
+
+func _die(just_now: bool) -> void:
+	_doll.mark(true)
+	if _pig.has("cut"):
+		_doll.dismember(_pig.cut)
+		if not just_now: # They flew off before she was picked up or thrown.
+			_doll.lose_limbs()
+	if _pig.has("burned"):
+		_doll.burn()
+
+
+## Legs in front, knees bending in turn, while the fists beat on the carrier's back.
+func _kick() -> void:
+	var there := _shoulder()
+	var kick := sin(_phase)
+	var beat := sin(_phase * 0.7)
+	var to_model := _skeleton.global_transform.affine_inverse() * there
+	_skeleton.reset_bone_poses()
+	_skeleton.set_bone_global_pose(_skeleton.find_bone("hips"), to_model * Transform3D(Ragdoll.OVER_SHOULDER, Ragdoll.SHOULDER))
+	_point("spine", Vector3(0.05 * kick, -0.25, 1), to_model.basis)
+	_point("chest", Vector3(0.08 * beat, -0.45, 0.9), to_model.basis)
+	_point("head", Vector3(0.14 * beat, -0.3, 1), to_model.basis)
+	for side: String in ["_l", "_r"]:
+		var way := 1.0 if side == "_r" else -1.0 # Face down, her right is on the carrier's left.
+		var up := 0.5 + 0.5 * kick * way
+		_point("thigh" + side, Vector3(0, -0.75 + 0.4 * up, -0.85), to_model.basis)
+		_point("shin" + side, Vector3(0, lerpf(-1.0, 0.75, up), -0.6), to_model.basis)
+		var hit := 0.5 + 0.5 * beat * way
+		_point("upper_arm" + side, Vector3(-0.35 * way, -0.75, 0.3 + 0.5 * hit), to_model.basis)
+		_point("forearm" + side, Vector3(0.1 * way, lerpf(-0.9, 0.2, hit), lerpf(-0.6, 0.6, hit)), to_model.basis)
+
+
+func _point(bone_name: String, along: Vector3, frame: Basis) -> void:
+	var bone := _skeleton.find_bone(bone_name)
+	var pose := _skeleton.get_bone_global_pose(bone)
+	var turn := Quaternion(pose.basis.y.normalized(), (frame * along).normalized())
+	_skeleton.set_bone_global_pose(bone, Transform3D(Basis(turn) * pose.basis, pose.origin))
+
+
+## Bone -> where it is in the world.
+func _bones_now() -> Dictionary[int, Transform3D]:
+	if _doll:
+		return _doll.bone_transforms()
+	var found: Dictionary[int, Transform3D] = {}
+	for bone in _skeleton.get_bone_count():
+		if _skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in Ragdoll.PARTS:
+			found[bone] = _skeleton.global_transform * _skeleton.get_bone_global_pose(bone)
+	return found
+
+
+func _pose_like(bones: Dictionary[int, Transform3D]) -> void:
+	_animation.pause()
+	var to_model := _skeleton.global_transform.affine_inverse()
+	bones.sort() # Parents come first.
+	for bone in bones:
+		var pose := to_model * bones[bone]
+		if _skeleton.get_bone_name(bone) != "hips":
+			pose.origin = _skeleton.get_bone_global_pose(bone).origin
+		_skeleton.set_bone_global_pose(bone, pose.orthonormalized())

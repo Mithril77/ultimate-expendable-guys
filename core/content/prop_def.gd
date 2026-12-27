@@ -30,6 +30,8 @@ const WEAK_SPOT := &"weak_spot"
 ## The box round a balloon over the middle of this floor. Any damage to it breaks the whole prop, and nothing can be built
 ## in the middle of the tile, from the floor to its top. In the scene it is a body in the group WEAK_SPOT.
 @export var weak_spot := AABB()
+## The Princess keeps away from it.
+@export var is_danger := false
 ## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
 @export var on_any_side := false
 ## How many of it a player gets to place each time they pick it.

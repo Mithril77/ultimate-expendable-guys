@@ -82,17 +82,24 @@ func _physics_process(delta: float) -> void:
 			Sfx.play(&"body_fall", hips.global_position)
 		_fall_speed = 0.0
 	if carrier:
-		_hang_on(carrier, delta)
-		return
-	var gap: Vector3 = follow.global_position + Vector3.UP * 0.2 - _simulator.get_node(^"hips").global_position
+		var low := Player.EYE_HEIGHT - carrier.eye_height()
+		hang_on(carrier.global_transform.translated(Vector3.DOWN * low), carrier.velocity, delta)
+	else:
+		lead(follow.global_position + Vector3.UP * 0.2, follow.velocity, delta)
+
+
+## Pulls the torso along with whatever it belongs to, whose middle is `at`.
+func lead(at: Vector3, velocity: Vector3, delta: float) -> void:
+	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
+	var gap := at - hips.global_position
 	if absf(gap.y) < FALL_SLACK:
 		gap.y = 0.0
-	var moving := Vector3(follow.velocity.x, 0, follow.velocity.z).length() > 0.5
+	var moving := Vector3(velocity.x, 0, velocity.z).length() > 0.5
 	if not moving and gap.length() <= SLACK:
 		return
 	var torso: Array[PhysicalBone3D] = [hips, _simulator.get_node(^"spine"), _simulator.get_node(^"chest")]
 	var speed := (torso[0].linear_velocity + torso[1].linear_velocity + torso[2].linear_velocity) / 3.0
-	var fix := follow.velocity + gap * CATCH_UP - speed
+	var fix := velocity + gap * CATCH_UP - speed
 	if gap.y == 0.0:
 		fix.y = 0.0 # Falls and bumps along by itself.
 	for part in torso:
@@ -106,18 +113,19 @@ func _throw(change: Vector3) -> void:
 		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
 
 
-## Holds the hips on the carrier's shoulder and lets the rest dangle.
-func _hang_on(carrier: Player, delta: float) -> void:
+## Holds the hips on the shoulder of someone standing at `place` and lets the rest dangle.
+func hang_on(place: Transform3D, velocity: Vector3, delta: float) -> void:
 	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
-	var low := Player.EYE_HEIGHT - carrier.eye_height()
-	var gap := carrier.global_transform * (SHOULDER + Vector3.DOWN * low) - hips.global_position
-	hips.linear_velocity = carrier.velocity + gap * 0.4 / delta
-	_turn_part(hips, (carrier.global_basis * OVER_SHOULDER * hips.global_basis.orthonormalized().inverse()).get_rotation_quaternion(), delta)
+	for part in _attached():
+		part.collision_mask = 0 # Don't snag on things.
+	var gap := place * SHOULDER - hips.global_position
+	hips.linear_velocity = velocity + gap * 0.4 / delta
+	_turn_part(hips, (place.basis * OVER_SHOULDER * hips.global_basis.orthonormalized().inverse()).get_rotation_quaternion(), delta)
 	for part_name in DROOP:
 		var part: PhysicalBone3D = _simulator.get_node(part_name)
 		if part in _lost:
 			continue
-		_turn_part(part, Quaternion(part.global_basis.y.normalized(), (carrier.global_basis * DROOP[part_name]).normalized()), delta)
+		_turn_part(part, Quaternion(part.global_basis.y.normalized(), (place.basis * DROOP[part_name]).normalized()), delta)
 
 
 func _turn_part(part: PhysicalBone3D, turn: Quaternion, delta: float) -> void:
@@ -168,6 +176,15 @@ func dismember(luck: int) -> void:
 		Dismember.bleed(skeleton, bone)
 
 
+## Takes away what dismember() cut off.
+func lose_limbs() -> void:
+	for part in _lost:
+		part.collision_mask = 0
+		part.gravity_scale = 0.0
+		part.linear_velocity = Vector3.ZERO
+		part.global_position += Vector3.DOWN * 1000.0
+
+
 ## Chars the body and everything on it, and leaves it smoking.
 func burn() -> void:
 	var skeleton: Skeleton3D = _simulator.get_parent()
@@ -185,6 +202,12 @@ func let_go() -> void:
 		node.show()
 	_covered.clear()
 	mark(true)
+
+
+## Gives it the same face as `source`.
+func wear_face(source: Skeleton3D) -> void:
+	var own: MeshInstance3D = _simulator.get_parent().get_node(^"Body")
+	own.set_surface_override_material(0, (source.get_node(^"Body") as MeshInstance3D).get_surface_override_material(0).duplicate())
 
 
 ## Closed eyes and circling stars for the knocked out, black Xs for eyes for the dead.
@@ -208,12 +231,14 @@ func bone_transforms() -> Dictionary[int, Transform3D]:
 
 
 ## Copies the pose of `source`, then lets go, moving as fast as `player` was. Later knocks reach it through them.
-func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, female := false) -> void:
+## Without a player it only moves with lead() and hang_on(). `body` is its model, if it isn't a player's.
+func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, female := false, body: PackedScene = null) -> void:
 	follow = player
-	_led = player.velocity
-	_events_seen = player.events_taken
+	if player:
+		_led = player.velocity
+		_events_seen = player.events_taken
 	top_level = true
-	var model: Node3D = (CharacterModel.FEMALE if female else CHARACTER).instantiate()
+	var model: Node3D = (body if body else CharacterModel.FEMALE if female else CHARACTER).instantiate()
 	add_child(model)
 	model.get_node("AnimationPlayer").queue_free()
 	var skeleton: Skeleton3D = model.find_child("Skeleton3D")
@@ -255,7 +280,8 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))
-	twist.apply(skeleton)
+	if twist:
+		twist.apply(skeleton)
 	# Collarbones have no body of their own, so they go back to rest while the arms keep pointing the same way.
 	for side: String in ["_l", "_r"]:
 		var arm := skeleton.find_bone("upper_arm" + side)
@@ -264,7 +290,8 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		skeleton.reset_bone_pose(collarbone)
 		skeleton.set_bone_pose_rotation(arm, skeleton.get_bone_pose_rotation(collarbone).inverse() * turn)
 	simulator.physical_bones_start_simulation()
-	_throw(player.velocity)
+	if player:
+		_throw(player.velocity)
 
 
 func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:

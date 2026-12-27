@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://content/items/princess/hat/hat.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="Hat" instance=ExtResource("model")]
+
+[node name="dangle" parent="hat" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-120, 60)
+worn_limits = Vector2(-140, 14)
+side_limits = Vector2(-50, 50)
+drag = 4.0
+wind = 1.6

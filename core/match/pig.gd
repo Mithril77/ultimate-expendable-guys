@@ -1,7 +1,7 @@
 class_name Pig
 extends LooseItem
 ## A pig nobody holds. Awake, it wanders around by itself; knocked out or dead, it tumbles like any
-## other loose item. Only the server simulates it.
+## other loose item. Only the server simulates it. The Princess is one too, but she stands up, and only moves to get away from danger.
 
 signal fell(distance: float) ## Server only: it landed.
 
@@ -16,9 +16,16 @@ const STILL_SPEED := 1.0
 const BOUNCE := 0.6 ## Share of its speed that it keeps when it hits something, unless it is awake.
 const NUDGE_REACH := 0.75
 const NUDGE_SPEED := 4.0
+const FLEE_SPEED := 3.2 ## For the Princess,
+const SAFE := 6.0 ## who wants to be this far from danger.
+const LOOK_ROUND := 0.25 ## Seconds between looking where to go.
+const WAYS := 16 ## How many ways she considers.
+const WORTH_IT := 0.15 ## How much safer a step has to be.
+const PERSON_TOP := 1.15 ## Above the middle, for things that fly past her.
 
 ## See MatchState.players.
 var pig: Dictionary
+var def: ItemDef
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
 var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
@@ -40,7 +47,8 @@ var _fall_top := -INF
 
 static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	var loose := Pig.new()
-	loose._model = Registry.items[item.id].scene.instantiate()
+	loose.def = Registry.items[item.id]
+	loose._model = loose.def.scene.instantiate()
 	loose._model.position = Vector3.DOWN * MatchState.PIG_MIDDLE
 	loose.add_child(loose._model)
 	loose.add_child(loose._looks)
@@ -64,6 +72,11 @@ func _add_shapes() -> void:
 	capsule.height = 1.0
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
+	if def.is_person: # Upright, with its bottom as low as a pig's.
+		capsule.radius = 0.3
+		capsule.height = 1.6
+		_standing.rotation.x = 0.0
+		_standing.position.y = 0.8 - MatchState.PIG_MIDDLE
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
@@ -112,6 +125,11 @@ func show_pig(now: Dictionary) -> void:
 		_goal_yaw = _yaw
 		_is_walking = false
 		_next_whim = randf_range(0.5, 1.5)
+
+
+## The Princess, on her feet.
+func is_standing_person() -> bool:
+	return def.is_person and _mood == PigModel.Mood.AWAKE
 
 
 func is_still() -> bool:
@@ -167,19 +185,51 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	state.linear_velocity = speed
 
 
+## Turns to wherever the most danger is left behind, or stays if this is as good as it gets.
+func _flee(state: PhysicsDirectBodyState3D) -> void:
+	_next_whim = LOOK_ROUND
+	_is_walking = false
+	var game: Match = get_tree().get_first_node_in_group(&"match")
+	if game == null:
+		return
+	var dangers := game.dangers()
+	var least := _threat(state.transform.origin, dangers) - WORTH_IT
+	if least <= 0.0:
+		return
+	for i in WAYS:
+		var yaw := TAU * i / WAYS
+		var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw)
+		var threat := _threat(state.transform.origin + ahead, dangers)
+		if threat < least and _is_clear(state, ahead):
+			least = threat
+			_goal_yaw = yaw
+			_is_walking = true
+
+
+## 0 if nothing is too close.
+func _threat(at: Vector3, dangers: Array[AABB]) -> float:
+	var sum := 0.0
+	for box in dangers:
+		sum += pow(maxf(SAFE - at.distance_to(at.clamp(box.position, box.end)), 0.0), 2.0)
+	return sum
+
+
 ## Stands, turns and walks as it pleases. Returns its new speed.
 func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, grip: float) -> Vector3:
 	_next_whim -= state.step
-	if _next_whim <= 0.0:
+	if _next_whim <= 0.0 and def.is_person:
+		_flee(state)
+	elif _next_whim <= 0.0:
 		_is_walking = randf() < 0.65
 		_next_whim = randf_range(1.5, 4.0) if _is_walking else randf_range(1.0, 3.0)
 		_goal_yaw = _yaw + randf_range(-2.0, 2.0)
 	if grounded:
-		_yaw = rotate_toward(_yaw, _goal_yaw, TURN_RATE * state.step)
+		_yaw = rotate_toward(_yaw, _goal_yaw, TURN_RATE * (2.5 if def.is_person else 1.0) * state.step)
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _yaw)
 	var going := _is_walking and grounded and absf(angle_difference(_yaw, _goal_yaw)) < 0.5
 	if going and not _is_clear(state, ahead):
-		_goal_yaw = _yaw + randf_range(1.5, PI) * (1.0 if randf() < 0.5 else -1.0)
+		if not def.is_person:
+			_goal_yaw = _yaw + randf_range(1.5, PI) * (1.0 if randf() < 0.5 else -1.0)
 		going = false
 	_surface.friction = 0.0 if going or not grounded or nudge != Vector3.ZERO else 1.0
 	var upright := Basis(Vector3.UP, _yaw)
@@ -187,7 +237,7 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 	state.angular_velocity = Vector3.ZERO
 	if not grounded:
 		return speed
-	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * WALK_SPEED if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
+	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * (FLEE_SPEED if def.is_person else WALK_SPEED) if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
 	return Vector3(flat.x, speed.y, flat.z)
 
 

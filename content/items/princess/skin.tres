@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://core/player/model/skin.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://content/items/princess/princess_texture.png" id="2"]
+[ext_resource type="Texture2D" path="res://content/items/princess/princess_face.png" id="3"]
+[ext_resource type="Texture2D" path="res://content/items/princess/princess_marks.png" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/albedo = ExtResource("2")
+shader_parameter/face = ExtResource("3")
+shader_parameter/marks = ExtResource("4")
+shader_parameter/iris = Color(0.36, 0.55, 0.68, 1)
+shader_parameter/iris_shade = Color(0.23, 0.38, 0.5, 1)
+shader_parameter/drawn_brows = true
+shader_parameter/lid = Color(0.643, 0.376, 0.486, 1)
+shader_parameter/lash = Color(0.071, 0.051, 0.063, 1)

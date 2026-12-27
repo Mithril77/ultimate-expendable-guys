@@ -24,14 +24,14 @@ var round_number := 0
 var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought_pig, statuses}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
-## chest_from: uid of the prop the chest in hand came from. looted: the chest they got this round, or &"".
+## chest_from: uid of the prop the chest or princess in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
-## pig: {health, out, statuses} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought_pig: they finished with a living one.
+## pig: {health, out, statuses} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
 ## death: what kind their last one was.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
@@ -70,7 +70,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		slots = [&"", &""], fired = [0, 0], active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought_pig = false, statuses = {},
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {},
 	}
 
 
@@ -358,15 +358,22 @@ func finish(player_id: int) -> bool:
 	if held and held.is_loot:
 		player.looted = held.id
 		player.slots[player.active] = &""
-		for placed: Dictionary in props:
-			if placed.uid == player.chest_from:
-				placed.looted = true
+		_empty_prop(player.chest_from)
 	if held and held.animal_health > 0:
-		player.brought_pig = player.pig.health > 0
+		player.brought = held.id if player.pig.health > 0 else &""
+		if held.is_person and player.pig.health > 0:
+			_empty_prop(player.chest_from)
 		player.pig = {}
 		player.slots[player.active] = &""
 	player.statuses = {}
 	return true
+
+
+## What came on this prop never comes back.
+func _empty_prop(uid: int) -> void:
+	for placed: Dictionary in props:
+		if placed.uid == uid:
+			placed.looted = true
 
 
 ## Whether a player may use, swap and pick up items.
@@ -672,7 +679,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 		items[-1].fired = fired
 	if Registry.items[id].is_thrown():
 		_loosen(items[-1], push)
-	if Registry.items[id].is_loot:
+	if Registry.items[id].is_loot or Registry.items[id].is_person:
 		items[-1].from = player.chest_from
 	if not player.bomb.is_empty() and Registry.items[id].fuse_seconds > 0.0 and not Registry.items[id].is_grenade:
 		items[-1].merge(player.bomb)
@@ -699,7 +706,7 @@ func _lay_out_item(placed: Dictionary) -> void:
 	if def.item == &"" or placed.get("looted", false):
 		return
 	_add_item(def.item, def.transform_at(placed.cell, placed.rot) * def.item_at, placed.rot * PI / 2.0 - PI / 4.0)
-	if Registry.items[def.item].is_loot:
+	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
 		items[-1].from = placed.uid
 
 
@@ -765,7 +772,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.looted = &""
 		player.bomb = {}
 		player.pig = {}
-		player.brought_pig = false
+		player.brought = &""
 		player.statuses = {}
 		player.hat = player.outfit.hat
 	# Everything goes back where it came from.

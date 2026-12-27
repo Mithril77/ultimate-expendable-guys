@@ -11,3 +11,4 @@ needs_floor = true
 rarity = 2
 health = 3000
 sound_material = &"metal"
+is_danger = true

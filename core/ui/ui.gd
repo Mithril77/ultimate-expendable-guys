@@ -147,7 +147,7 @@ func _prompt_for(player: Player) -> String:
 	if held and held.is_loot:
 		lines.append("Carry it to the finish!")
 	if held and held.animal_health > 0 and game.state.players[player.player_id].pig.health > 0:
-		lines.append("Carry it to the finish for bonus points!")
+		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
 	if held and not held.drinks.is_empty():
@@ -251,8 +251,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 		MatchState.Phase.FIGHT:
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
-			if me.brought_pig:
-				return "You made it, pig and all!  %d" % clock
+			if me.brought != &"":
+				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pig and all!  %d") % clock
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock

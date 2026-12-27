@@ -160,7 +160,7 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
-	_arm.item = null if held and held.is_body else held
+	_arm.item = null if held and (held.is_body or held.is_person) else held
 	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held))
 	if stowed:
@@ -180,6 +180,8 @@ func hold_pig(pig: Dictionary) -> void:
 		var model := holder.get_child(0) as PigModel
 		if model:
 			model.held = true
+			if model is PrincessModel:
+				model.carrier = _player
 			model.show_pig(pig)
 
 
@@ -251,11 +253,11 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 
 ## Stands up from where a ragdoll lies.
 func get_up(ragdoll: Ragdoll) -> void:
-	_get_up.start(ragdoll)
+	_get_up.start(ragdoll.bone_transforms())
 
 
 func _process(delta: float) -> void:
-	_arm.carrying = _player.carrying > 0
+	_arm.carrying = _player.carrying > 0 or _held != null and _held.is_person
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_half_turns.active = _get_up.active

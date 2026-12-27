@@ -12,3 +12,4 @@ on_any_side = true
 rarity = 1
 health = 2500
 sound_material = &"metal"
+is_danger = true
