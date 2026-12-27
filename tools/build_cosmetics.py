@@ -1200,10 +1200,10 @@ def cargo_pants():
     return trousers(legs, folds, paint, panels)
 
 
-def denim(p, n, middle, waist, foot, shoe, sole):
+def denim(p, n, middle, waist, pockets, foot, shoe, sole):
     """Paints jeans with a belt, and high-top sneakers. For both bodies.
 
-    middle: where the middle of the leg is at each height. waist: the bottom and top of the waistband.
+    middle: where the middle of the leg is at each height. waist: the bottom and top of the waistband. pockets: how far the ones behind are from the centre line.
     foot: the heel, the toe, where the laces run, how wide, and the height of the sole.
     """
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -1224,7 +1224,7 @@ def denim(p, n, middle, waist, foot, shoe, sole):
     dark = line(front, (.030, .862), (.100, .832)) | line(front, (.040, .828), (.095, .790)) | line(back, (.035, .800), (.110, .772))
     for high, slant in ((.520, -.018), (.470, .020)):
         dark |= back & (np.abs(z - high - slant * (side - core) / .06) < .0045) & (np.abs(side - core) < .055)
-    tone = tone - dark + ((n[:, 2] > .2) & (z < .30)) - (n[:, 2] < -.22) * (z < .30)
+    tone = tone - dark + ((n[:, 2] > .2) & (z < .26)) - (n[:, 2] < -.22) * (z < .26)
     # Seams with bright stitches: down the outside, the fly, the pockets in front and the yoke and pockets behind.
     dashed = np.mod(row, 3) > 0
     tone = np.where(outside & (deep == 0) & (z < waist[0]), 1, tone)
@@ -1235,13 +1235,13 @@ def denim(p, n, middle, waist, foot, shoe, sole):
     stitch |= ~back & (side < .150) & within(z, .8, waist[0]) & within(scoop, .93, 1.05)
     tone = np.where(line(back & (side < .150), (0, .892), (.150, .916), width=.004), 1, tone)
     # The pockets behind are big, with a pointed flap that buttons down, all sewn in the colour of the denim.
-    off = np.abs(side - .087)
+    off = np.abs(side - pockets)
     low, flap = .760 + off * .32, .838 + off * .50
     pocket = back & (off < .0555) & within(z, low, .888)
     tone = np.where(pocket, 3 + (np.hypot(off / .038, (z - .806) / .030) + .3 * chance(column, row) < 1), tone)
     tone = np.where(pocket & (z > flap), 4, tone)
-    tone = np.where(pocket & (np.abs(z - flap + .004) < .0055), 1, tone)
-    tone = np.where(pocket & ((off > .0480) | (z < low + .008) | (z > .881)), 1, tone)
+    tone = np.where(pocket & (np.abs(z - flap + .004) < .0055), 2, tone)
+    tone = np.where(pocket & ((off > .0480) | (z < low + .008) | (z > .881)), 2, tone)
     tone = np.where(stitch, 6, tone)
     tone = np.where(pocket & (off < .0042) & (np.abs(z - .857) < .0042), 11, tone)
     # The waistband, with a belt through its loops.
@@ -1279,15 +1279,14 @@ def baggy_jeans():
             ("over", .556, (.139, .000), .106, .117, body.THIGH),
             ("knee", .508, (.144, .002), .107, .118, KNEE_WEIGHTS),
             ("under", .458, (.147, -.010), .110, .120, body.SHIN),
-            ("calf", .345, (.155, -.032), .122, .134, body.SHIN)]
-    folds = [(.280, .131, .144, .014, 50, ()), (.252, .119, .132, .016, 60, ()), (.214, .138, .152, .026, 110, (("d", -.05),)), (.190, .121, .135, .026, 100, ()),
-             (.152, .143, .158, .022, -40, (("a", .04),)), (.129, .125, .141, .024, -60, ()), (.094, .145, .162, .020, -90, (("e", .04),)), (.074, .129, .147, .026, -90, ()),
-             (.040, .142, .161, .036, -90, ())]
+            ("calf", .345, (.155, -.032), .114, .126, body.SHIN)]
+    folds = [(.205, .119, .132, .012, 50, ()), (.162, .124, .139, .024, 110, (("d", -.04),)), (.142, .117, .131, .024, 100, ()),
+             (.108, .126, .143, .020, -40, (("a", .03),)), (.090, .121, .137, .022, -60, ()), (.050, .128, .148, .040, -90, ())]
 
     def paint(p, n, soft, boot):
         boot = np.array(boot, dtype=bool)
         middle = lambda z: np.interp(z, [leg[1] for leg in legs][::-1], [leg[2][0] for leg in legs][::-1])
-        return denim(p, n, middle, (.936, .976), (-.134, .220, .180, .028, .030), boot, boot & (p[:, 2] < .0300))
+        return denim(p, n, middle, (.936, .976), .103, (-.134, .220, .180, .028, .030), boot, boot & (p[:, 2] < .0300))
 
     return trousers(legs, folds, paint, waist=.976)
 
