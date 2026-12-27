@@ -2233,7 +2233,7 @@ def kilt():
     leather shoes.
     His knees are bare, so it hides nothing."""
     cloth = Cloth()
-    INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, SHOE = range(9)
+    INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, SHOE, CROSSED = range(10)
     HIPS = {"hips": 1}
     half = [Vector(v) for v in body.verts]
     lower = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "thigh", "knee", "shin", "foot"} for v in f)]
@@ -2253,7 +2253,7 @@ def kilt():
 
     count = 14
     cuff = [.392 + (.020 if i % 2 else 0) + .006 * math.sin(i * 2.4) for i in range(count)]
-    rows = [(None, .004), (None, .013), (.428, .017), (.448, .015), (.460, .007), (.452, -.004)], [(.430, .004), (.370, .008), (.320, .009), (.270, .009), (.220, .009), (.170, .009), (.132, .009), (.106, .009)]
+    rows = [(None, .004), (None, .013), (.428, .017), (.448, .015), (.460, .007), (.452, -.004)], [(.430, .008), (.400, .009), (.370, .008), (.345, .008), (.320, .008), (.270, .006), (.220, .005), (.170, .005), (.132, .005), (.106, .006)]
     for title, own in zip(("cuff", "shin"), rows):
         for r, (z, out) in enumerate(own):
             for i in range(count):
@@ -2263,18 +2263,20 @@ def kilt():
                 j = (i + 1) % count
                 z = cloth.points[f"{title}{r}_{i}"].z
                 cloth.face(f"{title}{r}_{i} {title}{r}_{j} {title}{r + 1}_{j} {title}{r + 1}_{i}", FUR, (*map(float, shin(z)), z if 0 < r < 4 or title == "shin" else 2 if r == 0 else 0))
-    # One long strap wound down over it.
-    TOP, PITCH, WIDE, TURNS = .375, .060, .013, 4.3
+    # Two straps wound down over it in opposite directions from behind, so that they cross in Xs.
+    # They fall steeply across the front, and hardly at all behind.
+    TOP, PITCH, WIDE, TURNS = .388, .100, .0115, 2.75
+    fallen = lambda share: np.interp(share, (0, .25, .75, 1), (0, .006, .094, PITCH))  # By how much of a turn it is from behind.
     steps = int(TURNS * count)
-    for k in range(steps + 1):
-        turn = k * 360 / count
-        z = TOP - PITCH * turn / 360
-        for name, up, out in (("a", WIDE, .007), ("b", WIDE - .002, .0145), ("c", .002 - WIDE, .0145), ("d", -WIDE, .007)):
-            on_shin(f"wound{name}{k}", turn, z + up, out)
-    for k in range(steps):
-        for high, low, z in (("a", "b", -.1), ("b", "c", 0), ("c", "d", .1)):
-            at = cloth.points[f"wound{high}{k}"].z
-            cloth.face(f"wound{high}{k} wound{high}{k + 1} wound{low}{k + 1} wound{low}{k}", STRAP, (*map(float, shin(at)), at + z))
+    for title, way, stuff, more in (("wound", 1, STRAP, 0), ("crossed", -1, CROSSED, .004)):
+        for k in range(steps + 1):
+            z = TOP - PITCH * (k // count) - float(fallen(k % count / count))
+            for name, up, out in (("a", WIDE, .006), ("b", WIDE - .002, .017 + more), ("c", .002 - WIDE, .017 + more), ("d", -WIDE, .006)):
+                on_shin(f"{title}{name}{k}", 270 + way * k * 360 / count, z + up, out)
+        for k in range(steps):
+            for high, low, z in (("a", "b", -.1), ("b", "c", 0), ("c", "d", .1)):
+                at = cloth.points[f"{title}{high}{k}"].z
+                cloth.face(f"{title}{high}{k} {title}{high}{k + 1} {title}{low}{k + 1} {title}{low}{k}", stuff, (*map(float, shin(at)), at + z))
 
     # The same shoes as under his trousers.
     points, polygons, _, shoes, weights = trousers([("hem", .765, (.116, 0), .1, .11, body.THIGH), ("calf", .345, (.155, -.036), .08, .09, body.SHIN)], [], None)
@@ -2479,7 +2481,8 @@ def kilt():
         # On his shins: dark beside the strap, which presses it in, and at the edge of the fold.
         middle = shin(z)
         around = np.mod(np.degrees(np.arctan2(forward - middle[1], side - middle[0])), 360) / 360
-        beside = np.abs(np.mod(TOP - PITCH * around - z + PITCH / 2, PITCH) - PITCH / 2)
+        straps = [np.abs(np.mod(TOP - fallen(np.mod(way * (around - .75), 1)) - z + PITCH / 2, PITCH) - PITCH / 2) for way in (1, -1)]
+        beside = np.minimum(*straps)
         folded = np.interp(around * count, range(count + 1), cuff + cuff[:1])
         bound = (z < .5) & ((z < folded) & (beside < WIDE + .007) | (z > folded) & (z < folded + .012))
         tone = np.where(bound | (z > .5) & (z - end < .016), tone - 1, tone)
@@ -2493,8 +2496,9 @@ def kilt():
         tone = np.where((level > .010) & (level < .0175) & (np.mod(u, 3) != 0), 4, tone)
         tone = np.where((level < .005) & (n[:, 1] > .5) & (np.where(upper, -1, 1) * p[:, 0] > .085) & (np.mod(column, 5) == 0), 0, tone)
         result = np.where((stuff == STRAP)[:, None], dye(LEATHER, tone - (n[:, 2] < -.5)), result)
-        tone = np.where(beside > WIDE - .004, 1, 2 + (chance(np.floor(around * 16), 4) > .7))
-        result = np.where(((stuff == STRAP) & (z < .5))[:, None], dye(LEATHER, tone), result)
+        for own, far in zip((STRAP, CROSSED), straps):
+            tone = np.where(far > WIDE - .004, 1, 2 + (chance(np.floor(around * 16), own) > .7))
+            result = np.where(((stuff == own) & (z < .5))[:, None], dye(LEATHER, tone), result)
         # The buckles: worn brass, bright along the outside.
         outer = np.min([np.maximum(np.abs(p[:, 0] - x) / .046, np.abs(z - middle) / .037) for middle, _, x in BELTS], axis=0)
         tone = np.where((n[:, 1] > .5) & ((outer > .84) | (outer < .55)), 2, 1)
