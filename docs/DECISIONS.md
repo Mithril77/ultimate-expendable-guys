@@ -56,7 +56,7 @@
 - A Magic Cannon is a cast iron barrel that floats over a hollow wooden square, 2 m wide and tall. It goes on flat surfaces, and points up at 45 degrees along one of the four directions. Any player, pig, chest, bomb, hat, grenade or arrow that touches any part of it is sucked in, awake or not, and shot out of its barrel a second later. Players and pigs come out knocked out. Nobody can see, hurt or reach a player in there. Whatever is inside falls out if it breaks
 - A pyro turret is a small machine like the autocrossbow, but every few seconds it shoots a blast of fire 2 m straight ahead, from 1.1 m up, in a cone that nearly reaches the ground at its far end. It burns like the fire trap, wears down the placed piece in front of it a little, and doesn't go through walls
 - An autocrossbow is a small machine, 2 m square and about 1 m tall, that shoots an arrow straight ahead about once a second while the round is on. Arrows fly level until they hit something. They hurt players and pigs a lot, knock them back hard, and wear down placed pieces a little
-- A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it kills
+- A log saw is a round blade sunk halfway into an 8 m track, so only its top half, about 1 m, sticks out. It slides back and forth. Touching it does 80 damage and causes bleeding, and again every half second
 - A bomb is a small barrel held in both hands. Picking it up lights the fuse for good. When it runs out, or a thrown bomb hits something first, the bomb kills whoever is close, with damage that fades with distance, and throws everyone near it a long way. Something solid in between protects. The fire fills the range that kills, and the smoke and shock wave end where the damage does
 - A Frag Grenade lies on a wood crate. Left click throws it, which lights its fuse and uses it up for the round. It bounces until it goes off, with a small blast that hurts and throws everyone near it, the thrower included. Nobody can pick it up once thrown
 - The angel statue, 2 m tall, does nothing for now
@@ -93,9 +93,9 @@
 | Post-mortem finish | 2 points, never the bonus for being first. A round where someone died is never too easy |
 | Item controls | 1, 2 or the mouse wheel to swap |
 | Bat numbers | 35 damage of 100, 2.4 m reach, 120 degree arc. One swing a second, 0.6 s long; a heavy one hits after 0.68 s and takes 1.5 s |
-| Shortsword numbers | 50 damage. Knockback 4 m/s, heavy 7. Reach, arc, timing and knockout chances are the bat's. 30% chance of bleeding, heavy 50% |
+| Shortsword numbers | 50 damage. Knockback 4 m/s, heavy 7. Reach, arc, timing and knockout chances are the bat's. 10% chance of bleeding |
 | Sledgehammer numbers | Swing: 30 damage, 90 to pieces, hits after 0.6 s, one every 1.8 s. Slam: 75 damage, 225 to pieces, 50 degree arc, hits after 1.2 s and takes 2.4 s. Reach 2.4 m. Knockback 9 m/s, slam 13. Knockout 35%, slam 75% |
-| Greatsword numbers | Swing: 75 damage. Spin: 90 damage, all the way round. Timing is the Sledgehammer's. Reach 2.8 m. Knockback 6 m/s, spin 10. Knockout 25%, spin 60%. Bleeding 30%, spin 50% |
+| Greatsword numbers | Swing: 75 damage. Spin: 90 damage, all the way round. Timing is the Sledgehammer's. Reach 2.8 m. Knockback 6 m/s, spin 10. Knockout 25%, spin 60%. Bleeding 10% |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, one a second. Shove: no damage, 1.8 m, 80 degrees, hits after 0.45 s and takes 1.5 s. Punches in quick succession switch hands, starting with the right. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
 | Piece health | Wood: box 750, bat, shortsword, sledgehammer, greatsword and crossbow crates bear trap and Claymore 1000, half-wall 1000, window and door 1250, wall, floor, Balloon Floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad, autocrossbow and pyro turret 1500, rubble 2000, spikes, fire trap, spike trap and log saw 2500, Rare Loot Chest stand 2000, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. Magic Floor 3500. Old Stone: broken wall 2750, door 4000, wall and floor 4500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
@@ -108,7 +108,7 @@
 | Magic Cannon | Holds things for 1 s and shoots them at 35 m/s, or 20 for players and pigs, which knocks them out for the usual 2.5 s. Leaves them alone for 0.5 s after. 3000 health |
 | Claymore | Sees 2.5 m ahead, 1.4 m wide. The blast is a 70 degree fan, 6 m long: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
-| Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw, if anyone survives that |
+| Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw |
 | Burning | 10 damage a second for 3 s, on top of the 50 from the fire trap or pyro turret |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
 | Barbed wire, ice and bounces | Wire: only bleeding, and 2 m/s at most. Ice: 8% of normal grip. Bouncy pad: 6 m up |

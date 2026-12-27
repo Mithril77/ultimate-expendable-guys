@@ -18,7 +18,7 @@ cooldown = 1.8
 knockback = 6.0
 knockout_chance = 0.25
 status = &"bleeding"
-status_chance = 0.3
+status_chance = 0.1
 death = 1
 
 [sub_resource type="Resource" id="heavy"]
@@ -33,7 +33,7 @@ duration = 2.4
 knockback = 10.0
 knockout_chance = 0.6
 status = &"bleeding"
-status_chance = 0.5
+status_chance = 0.1
 death = 1
 
 [resource]

@@ -47,7 +47,7 @@ script = ExtResource("saw")
 collision_layer = 0
 collision_mask = 2
 script = ExtResource("hazard")
-damage = 1000
+damage = 80
 status = &"bleeding"
 death = 1
 
