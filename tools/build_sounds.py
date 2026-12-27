@@ -115,6 +115,24 @@ def grunt(f, d, fall=0.35):
     e = np.minimum(1, t / 0.02) * (1 - t / d) ** 1.3
     return (filt(buzz, [380, 720], "band") + 0.5 * filt(buzz, [850, 1300], "band") + 0.1 * filt(noise(d), [600, 3000], "band")) * e
 
+def voice(d, f, bend, vowels, breath, tilt, rough=0.0):
+    """Someone crying out. `bend`: how high the voice is next to `f`, and `vowels`: the four peaks of
+    the mouth, both spread evenly over the sound. More `tilt` is softer; `rough` is a rasp."""
+    t = tt(d)
+    along = lambda points: np.interp(t / d, np.linspace(0, 1, len(points)), points)
+    f = f * filt(np.pad(along(bend), (2000, 0), "edge"), 25, "low", 1)[2000:] * (1 + 0.012 * filt(noise(d), 40, "low", 1) / 0.03)
+    peaks = [along(peak) for peak in zip(*vowels)]
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    x = np.zeros(len(t))
+    for n in range(1, int(5500 / f.min())):
+        mouth = 1.0
+        for middle, width in zip(peaks, (90, 110, 170, 250)):
+            mouth = mouth * middle ** 2 / (middle ** 2 - (n * f) ** 2 + 1j * n * f * width)
+        x += np.where(n * f < 6000, (mouth * np.exp(1j * n * phase)).imag, 0) / n ** tilt
+    x *= 1 + rough * np.sin(phase / 2)
+    air = sum(filt(noise(d), [middle.mean() * 0.85, middle.mean() * 1.15], "band") * a for middle, a in zip(peaks, (1, 0.8, 0.6, 0.4)))
+    return x / abs(x).max() + breath * air / abs(air).max()
+
 def looped(d, shape):
     """Noise that repeats without a seam. `shape` gives the loudness of each pitch."""
     n = int(SR * d)
@@ -218,16 +236,16 @@ def _(i): return Mix(0.4).put(whoosh(0.2, 450, 3000), 0, 0.7).put(cloth(0.3), 0.
 def _(i): return Mix(0.4).put(burst(0.12, 700, 5000, 40), 0, 1).put(cloth(0.2), 0.02, 0.6).put(grunt(near(145), 0.14), 0.03, 0.4).done()
 
 @sound("punch_hit", 0.6, 3)
-def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).put(grunt(near(140, 0.12), 0.16), 0.03, 0.5).done()
+def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).done()
 
 @sound("shove_hit", 0.55, 2)
 def _(i): return Mix(0.5).put(thump(0.3, 60, 50, 18)).put(cloth(0.2), 0, 0.5).put(grunt(near(125, 0.1), 0.24), 0.03, 0.7).done()
 
 @sound("swing_hit", 0.75, 3)
-def _(i): return Mix(0.6).put(thump(0.28, 65, 100, 18), 0, 0.7).put(knock("wood", near(310, 0.1), 0.3), 0, 1.2, 0.15).put(burst(0.12, 900, 5000, 45), 0, 0.6).put(grunt(near(135, 0.12), 0.2), 0.04, 0.45).done(0.5)
+def _(i): return Mix(0.6).put(thump(0.28, 65, 100, 18), 0, 0.7).put(knock("wood", near(310, 0.1), 0.3), 0, 1.2, 0.15).put(burst(0.12, 900, 5000, 45), 0, 0.6).done(0.5)
 
 @sound("heavy_swing_hit", 0.95, 2)
-def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood", near(240), 0.4), 0, 0.8, 0.3).put(boom(0.6), 0, 0.45, 0.2).put(grunt(near(120), 0.34), 0.05, 0.5).done(0.9, 1.3)
+def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood", near(240), 0.4), 0, 0.8, 0.3).put(boom(0.6), 0, 0.45, 0.2).done(0.9, 1.3)
 
 @sound("throw_hit", 0.6, 2)
 def _(i): return Mix(0.6).put(knock("wood", near(420), 0.3), 0, 0.8, 0.15).put(thump(0.15, 80, 70, 30), 0, 0.7).put(grunt(near(145), 0.16), 0.03, 0.4).done(0.5)
@@ -245,8 +263,24 @@ def _(i):
 @sound("get_up", 0.4)
 def _(i): return Mix(0.6).put(cloth(0.35), 0, 0.6).put(grunt(120, 0.3, -0.25), 0.08, 1).done()
 
+@sound("hurt_male", 0.75, 3)
+def _(i):
+    """A deep "OUGH"."""
+    d = [0.36, 0.42, 0.32][i]
+    x = voice(d, [112, 102, 120][i], [0.95, 1.15, 1.0, 0.8, 0.65], [(640, 1000, 2350, 3300), (600, 930, 2300, 3300), (430, 820, 2250, 3250)], 0.12, 0.9, 0.25)
+    t = tt(d)
+    return Mix(0.6).put(x * np.minimum(1, t / 0.015) * (1 - t / d) ** 0.8, 0, 1, 0.08).put(burst(0.12, 350, 1500, 30), d * 0.75, 0.15).done(0.4)
+
+@sound("hurt_female", 0.6, 3)
+def _(i):
+    """A light "AH"."""
+    d = [0.26, 0.3, 0.23][i]
+    x = voice(d, [400, 370, 430][i], [0.92, 1.1, 1.06, 0.92, 0.8], [(880, 1400, 2850, 4100), (900, 1380, 2850, 4100), (820, 1350, 2800, 4050)], 0.2, 1.3)
+    t = tt(d)
+    return Mix(0.5).put(x * np.minimum(1, t / 0.022) * (1 - t / d) ** 1.1, 0, 1, 0.08).done(0.4, 0.9)
+
 @sound("death", 0.8, 2)
-def _(i): return Mix(1.6).put(grunt([150, 132][i], 0.5, 0.5), 0, 1.0, 0.3).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
+def _(i): return Mix(1.6).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
 
 @sound("fall_death", 0.75)
 def _(i):
@@ -320,7 +354,7 @@ def _(i):
     return Mix(0.45).put(whoosh(near(0.27), 900, 7500), 0, 1).put(modes(0.35, [(2900, 0.5, 14), (4350, 0.3, 18)]), 0.1, 0.1).done()
 
 @sound("slash_hit", 0.75, 3)
-def _(i): return Mix(0.5).put(burst(0.16, 1600, 8000, 30), 0, 1.3).put(thump(0.18, near(75), 90, 26), 0, 0.7).put(modes(0.3, [(near(2300), 0.5, 16), (near(3700), 0.3, 22)]), 0, 0.2).put(grunt(near(138, 0.12), 0.2), 0.04, 0.5).done()
+def _(i): return Mix(0.5).put(burst(0.16, 1600, 8000, 30), 0, 1.3).put(thump(0.18, near(75), 90, 26), 0, 0.7).put(modes(0.3, [(near(2300), 0.5, 16), (near(3700), 0.3, 22)]), 0, 0.2).done()
 
 @sound("arrow", 0.5, 2)
 def _(i):
@@ -328,7 +362,7 @@ def _(i):
     return Mix(0.5).put(pluck(near(105), 0.3), 0, 0.9).put(knock("wood", near(260), 0.2), 0, 0.9).put(knock("metal", near(420), 0.15), 0.03, 0.25).put(whoosh(0.22, 700, 5000, 0.25), 0.01, 0.7).done()
 
 @sound("arrow_hit", 0.7, 2)
-def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).put(grunt(near(140, 0.1), 0.2), 0.03, 0.5).done()
+def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).done()
 
 @sound("arrow_land", 0.5, 2)
 def _(i):
