@@ -37,6 +37,7 @@ const WAVE_EVERY := Vector2(5.0, 12.0) ## after standing still for this long.
 const WAVE_RATE := 15.0 ## Radians per second.
 const BOUNCE := 0.07 ## Metres, up on her toes.
 const QUIET := 1.5 ## Seconds without whining after she said something else.
+const KNOCKED := 3.0 ## A sudden gain in speed like this is a throw or a blow, in m/s.
 const HANDED_OVER := 0.5 ## Seconds in which the next one can take over the pose of the last, as she is picked up or thrown.
 
 var carrier: Player ## Whoever has her over the shoulder.
@@ -50,7 +51,7 @@ var _worn: Array[Node3D] = [] ## What is on her, in the order of _outfit().
 var _next_wave := randf_range(2.0, WAVE_EVERY.y)
 var _waved := -1.0 ## Seconds since she began, or below 0.
 var _speed_now := Vector3.ZERO
-var _limp_at := Vector3.INF
+var _led := Vector3.ZERO ## How fast she went a moment ago, while limp.
 var _bones: Dictionary[int, Transform3D] = {} ## Where they were a moment ago, while carried or limp,
 var _bones_at := Vector3.ZERO ## and the hips.
 
@@ -195,11 +196,16 @@ func _physics_process(delta: float) -> void:
 	if carrier:
 		_doll.hang_on(_shoulder(), carrier.velocity, delta)
 		return
-	var at := global_position
-	var speed := (at - _limp_at) / delta if _limp_at.is_finite() else Vector3.ZERO
-	_limp_at = at
-	if speed.length() < 60.0: # Faster means that she was put there.
-		_doll.lead(at + Vector3.UP * 0.2, speed, delta)
+	var body := get_parent() as Pig
+	if body == null:
+		return
+	var speed := body.speed()
+	var change := speed - _led
+	_led = speed
+	if minf(change.y, speed.y) > Ragdoll.SPRUNG or change.dot(speed.normalized()) > KNOCKED: # All of her goes at once. Landings she does by herself.
+		change.y = maxf(0.0, speed.y - _doll.speed().y)
+		_doll.knock(change)
+	_doll.lead(body.global_position, speed, delta) # From its middle, because it tumbles.
 
 
 ## The carrier's place, lowered as they crouch.
@@ -216,7 +222,10 @@ func _go_limp() -> void:
 	_doll.wear_face(_skeleton)
 	_doll.mark(false)
 	_skeleton.hide()
-	_limp_at = Vector3.INF
+	var body := get_parent() as Pig
+	if body:
+		_led = body.speed()
+		_doll.knock(_led)
 	if mood == Mood.DEAD:
 		_die(false)
 

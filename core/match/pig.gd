@@ -21,6 +21,9 @@ const SAFE := 6.0 ## who wants to be this far from danger.
 const LOOK_ROUND := 0.25 ## Seconds between looking where to go.
 const WAYS := 16 ## How many ways she considers.
 const WORTH_IT := 0.15 ## How much safer a step has to be.
+const PERSON_BOUNCE := 0.4 ## Like BOUNCE. She lands like a player's body, see LimpBody.
+const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
+const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
 const PERSON_TOP := 1.15 ## Above the middle, for things that fly past her.
 
 ## See MatchState.players.
@@ -33,6 +36,8 @@ var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
 var _model: PigModel
 var _looks := StatusLooks.new()
 var _mood := -1
+var _glide_speed := Vector3.ZERO ## Clients only: how fast it goes, from the last two updates,
+var _glided := 0 ## and when the last one came, in ms.
 var _standing := CollisionShape3D.new()
 var _lying := CollisionShape3D.new()
 var _surface := PhysicsMaterial.new()
@@ -60,6 +65,8 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	if simulated:
 		loose._add_shapes()
 		loose.linear_velocity = item.push
+	loose._glide_speed = item.push
+	loose._glided = Time.get_ticks_msec()
 	loose.show_pig(item.pig)
 	if simulated and loose._mood != PigModel.Mood.AWAKE:
 		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(7.0)
@@ -81,10 +88,17 @@ func _add_shapes() -> void:
 	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
 	_lying.position = Vector3(0, 0.07, 0.06)
+	if def.is_person:
+		var body := CapsuleShape3D.new() # Across, or it would stick in the ground when she drops.
+		body.radius = LimpBody.RADIUS
+		body.height = 1.2
+		_lying.shape = body
+		_lying.position = Vector3.ZERO
+		_lying.rotation.x = PI / 2.0
 	add_child(_standing)
 	add_child(_lying)
 	continuous_cd = true
-	angular_damp = 1.0
+	angular_damp = PERSON_DAMP if def.is_person else 1.0
 	physics_material_override = _surface
 	contact_monitor = true
 	max_contacts_reported = 8
@@ -139,8 +153,8 @@ func show_pig(now: Dictionary) -> void:
 	gravity_scale = (Player.GRAVITY if awake else Player.LIMP_GRAVITY) / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	_standing.set_deferred(&"disabled", not awake)
 	_lying.set_deferred(&"disabled", awake)
-	_surface.friction = 0.6
-	_surface.bounce = 0.0 if awake else BOUNCE
+	_surface.friction = 0.8 if def.is_person else 0.6
+	_surface.bounce = 0.0 if awake else PERSON_BOUNCE if def.is_person else BOUNCE
 	if awake:
 		_yaw = atan2(basis.z.x, basis.z.z)
 		_goal_yaw = _yaw
@@ -151,6 +165,22 @@ func show_pig(now: Dictionary) -> void:
 ## The Princess, on her feet.
 func is_standing_person() -> bool:
 	return def.is_person and _mood == PigModel.Mood.AWAKE
+
+
+## How fast it goes, on any machine.
+func speed() -> Vector3:
+	if not freeze:
+		return linear_velocity
+	return _glide_speed if Time.get_ticks_msec() - _glided < 150 else Vector3.ZERO
+
+
+func glide_to(at: Vector3, turn: Quaternion) -> void:
+	if not at.is_equal_approx(_goal.origin):
+		var now := Time.get_ticks_msec()
+		var updates := maxf(roundf((now - _glided) / 1000.0 / SENT_EVERY), 1.0) # Some get lost, and none come at quite the right time.
+		_glide_speed = (at - _goal.origin) / (updates * SENT_EVERY)
+		_glided = now
+	super(at, turn)
 
 
 func is_still() -> bool:
@@ -200,6 +230,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_last_rise = speed.y
 	if _mood == PigModel.Mood.AWAKE:
 		speed = _wander(state, speed, ground != null, Player.ICE_GRIP if surface and surface.friction < Player.ICE_FRICTION else 1.0)
+	elif def.is_person and ground and speed.length() < LimpBody.REST_SPEED: # Comes to rest instead of rolling on.
+		var slower := exp(-LimpBody.REST_DAMP * state.step)
+		speed *= Vector3(slower, 1.0, slower)
+		state.angular_velocity *= slower
 	if stuck > 0.0:
 		stuck -= state.step
 		speed = Vector3(0, minf(speed.y, 0.0), 0)

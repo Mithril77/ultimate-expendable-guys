@@ -69,7 +69,7 @@ func _physics_process(delta: float) -> void:
 	_led = follow.velocity
 	_events_seen = follow.events_taken
 	if thrown and not carrier and not _was_carried:
-		_throw(change)
+		knock(change)
 	for part in _attached():
 		part.collision_mask = 0 if carrier else SOLID_MASK # Don't snag on things while carried.
 		if _was_carried and not carrier:
@@ -106,8 +106,13 @@ func lead(at: Vector3, velocity: Vector3, delta: float) -> void:
 		part.linear_velocity += fix * (1.0 - exp(-LEAD_RATE * delta))
 
 
+## How fast its middle goes.
+func speed() -> Vector3:
+	return (_simulator.get_node(^"hips") as PhysicalBone3D).linear_velocity
+
+
 ## Changes the speed of the whole body, the upper half most, to topple it.
-func _throw(change: Vector3) -> void:
+func knock(change: Vector3) -> void:
 	var middle: float = _simulator.get_node(^"hips").global_position.y
 	for part in _attached():
 		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
@@ -291,7 +296,7 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		skeleton.set_bone_pose_rotation(arm, skeleton.get_bone_pose_rotation(collarbone).inverse() * turn)
 	simulator.physical_bones_start_simulation()
 	if player:
-		_throw(player.velocity)
+		knock(player.velocity)
 
 
 func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:
