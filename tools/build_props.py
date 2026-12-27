@@ -929,15 +929,16 @@ RUNE_GLOW = ["2f8fb5", "5cc8dd"]
 
 
 def magic_floor():
-    """Magic Floor: the Stone Floor with a ring of runes cut into it, above and below. Their glow is a picture of its own."""
-    cell, n = .03, 134
+    """Magic Floor: a thick slab in a border of big blocks, level with other floors on top, with a ring of runes cut into it,
+    above and below. Their glow is a picture of its own."""
+    cell, n = .045, 90
     spots = (np.arange(n) + .5 - n / 2) * cell
     x, y = np.meshgrid(spots, spots)
     far = np.hypot(x, y)
-    cut = (abs(far - .74) < .032) | (abs(far - 1.62) < .032)
+    cut = (abs(far - .72) < .045) | (abs(far - 1.62) < .045)
     for i, rune in enumerate(RUNES):
         shape = np.array([[c == "1" for c in row] for row in rune.split()])
-        big = 4 if i == 8 else 2  # The last one goes in the middle.
+        big = 3 if i == 8 else 2  # The last one goes in the middle.
         shape = shape.repeat(big, 0).repeat(big, 1)
         way, out = np.pi * (i + .5) / 4, 0 if i == 8 else 1.18
         left, top = [int(round(n / 2 + out * f / cell - size / 2)) for f, size in ((np.sin(way), shape.shape[1]), (-np.cos(way), shape.shape[0]))]
@@ -953,11 +954,19 @@ def magic_floor():
         for tone, code in enumerate(RUNE_GLOW):
             image[cut[i, j] & (worn[i, j] != tone) & flat] = rgb(code)
 
-    parts, muddy = stone_floor(seed=27)
-    for board in parts[0][0]:
-        if isinstance(board.stone, Masonry):
-            board.decal = runes
-    return parts, muddy
+    flags = Masonry(np.random.default_rng(28), (-1.9, 1.9), (-1.9, 1.9), (.85, 1.1), (.9, 1.4))
+    square = lambda x, y, wide, tall: [(x - wide, y - tall), (x + wide, y - tall), (x + wide, y + tall), (x - wide, y + tall)]
+    boards = [Board(square(0, 0, 1.88, 1.88), -.36, .088, stone=flags, decal=runes)]
+    # The blocks look the same from either end, for the next floor's in the same spot.
+    half, long = 21 / DENSITY, 3.66 / 6
+    for side in (-2, 2):
+        for i in (-1, 0, 1):
+            low, high = (-.4, .13) if i else (-.43, .145)
+            boards.append(Board(square(i * 2 * long, side, long, half), low, high, 0, stamp=f"block {abs(i)}", spin=2, stone="block"))
+            boards.append(Board(square(side, i * 2 * long, half, long), low, high, 0, stamp=f"block {abs(i)}", spin=2, stone="block"))
+        for t in (-2, 2):
+            boards.append(Board(square(side, t, half + .02, half + .02), -.46, .16, .06, stamp="big corner", spin=4, stone="block"))
+    return [(boards, [], LAID, HERE)], False
 
 
 def rune_glow():

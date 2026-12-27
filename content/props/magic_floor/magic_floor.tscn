@@ -7,6 +7,9 @@
 [sub_resource type="BoxShape3D" id="floor_shape"]
 size = Vector3(4, 0.2, 4)
 
+[sub_resource type="BoxShape3D" id="bulk_shape"]
+size = Vector3(4, 0.5, 4)
+
 [sub_resource type="StandardMaterial3D" id="floor_mat"]
 albedo_texture = ExtResource("texture")
 metallic_specular = 0.1
@@ -21,8 +24,12 @@ emission_texture = ExtResource("glow")
 collision_layer = 4
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Floor"]
+[node name="Shape" type="CollisionShape3D" parent="Floor" groups=["rules_only"]]
 shape = SubResource("floor_shape")
+
+[node name="Bulk" type="CollisionShape3D" parent="Floor" groups=["bulk"]]
+position = Vector3(0, -0.15, 0)
+shape = SubResource("bulk_shape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Floor"]
 mesh = ExtResource("mesh")

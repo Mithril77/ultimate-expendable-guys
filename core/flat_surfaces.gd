@@ -2,6 +2,10 @@ class_name FlatSurfaces
 ## Finds level ground from the solid boxes in map and prop scenes, so anything built from boxes
 ## counts without being listed. Ramps are tilted and wall tops are too thin, so they don't.
 
+## Groups for the collision shapes of something thicker than the tile rules allow for. What it joins
+## goes by its RULES_ONLY shapes, and where things can stand by its BULK ones. Players bump into both.
+const RULES_ONLY := &"rules_only"
+const BULK := &"bulk"
 ## How far a surface may sit above the bottom of the cell it carries. Floors are 0.1 m proud.
 const TOLERANCE := 0.15
 ## Solids this close, give or take, are joined.
@@ -17,7 +21,7 @@ const SAMPLE_GAP := 0.4
 static func solid_boxes(root: Node3D) -> Array[AABB]:
 	var boxes: Array[AABB] = []
 	for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
-		if not shape.shape is BoxShape3D or not shape.get_parent() is StaticBody3D:
+		if not shape.shape is BoxShape3D or not shape.get_parent() is StaticBody3D or shape.is_in_group(RULES_ONLY):
 			continue
 		var place := _place_in(root, shape)
 		if place.basis.y.normalized().y > 0.999:
@@ -30,7 +34,7 @@ static func solid_boxes(root: Node3D) -> Array[AABB]:
 static func solids(root: Node3D) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
-		if not shape.get_parent() is StaticBody3D:
+		if not shape.get_parent() is StaticBody3D or shape.is_in_group(BULK):
 			continue
 		var points := PackedVector3Array()
 		if shape.shape is BoxShape3D:
