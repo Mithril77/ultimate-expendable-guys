@@ -72,6 +72,8 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Skin colours** (slot `skin`) are for both bodies, like hats: a cosmetic each in `content/cosmetics/`, with `shared`, `skin` for his bare body and `her_skin` for hers. To add one, add its palette to `SKINS` in `tools/build_undergarments.py`, run that, and copy `bronze/def.tres`. Never paint skin into anything else: hair that it shows through goes in `ON_SKIN` in `tools/build_cosmetics.py` and sets `on_skin`.
 
+**Eye colours** (slot `eyes`) are for both bodies too, and set `shared`. The four in `eyes` are starters; one to unlock is a cosmetic of its own, with only a swatch.
+
 **Faces** (slot `face`) are painted on as well: makeup, scars, face paint or slight changes to the eyes, never the shape. Their `skin` and `colors` hold only the paint, on a clear background, made by `tools/build_faces.py`. Only the female has any so far.
 
 **Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked. `archived` takes it out of the loot chests, so only the debug key that unlocks everything gives it.
