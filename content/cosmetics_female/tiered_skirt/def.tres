@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/tiered_skirt/tiered_skirt.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/tiered_skirt/tiered_skirt_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Tiered Skirt & Ankle Boots"
+slot = &"lower"
+bone = &""
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.702, 0.663, 0.573, 1), Color(0.192, 0.192, 0.212, 1)])
