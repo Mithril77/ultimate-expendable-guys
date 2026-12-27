@@ -1572,7 +1572,7 @@ def baggy_jeans():
     cloth.mirror()
 
     def paint(p, n, stuff):
-        result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.934, .974), .087, (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
+        result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.934, .974), (1, .152, (), .087, .0555), (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
         return np.where((stuff == LINING)[:, None], cosmetics.dye(cosmetics.JEANS, np.full(len(p), 21)), result)
 
     return cloth.result(paint)
