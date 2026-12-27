@@ -4,6 +4,7 @@ extends Node3D
 ## Server: runs the rules, then broadcasts a full snapshot after every change.
 ## Everyone: rebuilds players and props from the latest snapshot.
 
+signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
@@ -16,10 +17,8 @@ const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be 
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
 const FATAL := 100000 ## Damage that nothing can soften enough to live through.
-const HAT_THROW_SPEED := 13.0
-const HAT_THROW_LIFT := 2.0
-const GRENADE_THROW_SPEED := 16.0
-const GRENADE_THROW_LIFT := 3.0
+const HAT_THROW_SPEED := 16.0
+const GRENADE_THROW_SPEED := 20.0
 ## Where a worn hat's middle is, above the eyes.
 const HAT_HEIGHT := 0.28
 const HEAVY_HIT := preload("res://core/player/heavy_hit.tres") ## Being hit by a chest, bomb, pig or body.
@@ -181,6 +180,10 @@ func request_pick_up() -> void:
 	_server_pick_up.rpc_id(1)
 
 
+func request_drop() -> void:
+	_server_drop.rpc_id(1)
+
+
 ## `aside` is how far the crosshair's line runs to the right of the eyes.
 func request_attack(heavy: bool, aside := 0.0) -> void:
 	_server_attack.rpc_id(1, heavy, aside)
@@ -238,6 +241,18 @@ func _server_pick_up() -> void:
 		_dirty = true
 
 
+## Drops what is in hand, or puts down whoever is over the shoulder.
+@rpc("any_peer", "call_local", "reliable")
+func _server_drop() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _is_able(id):
+		return
+	if state.is_carrying_body(id) and _carrying.has(id):
+		_put_down(id, get_player(id).put_down_spot())
+	elif state.drop_held(id, get_player(id).drop_spot(), get_player(id).rotation.y):
+		_dirty = true
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _server_attack(heavy: bool, aside: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
@@ -265,15 +280,15 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	elif held == null or not held.is_thrown():
 		_hit_in_arc(id, attack)
 	elif held.is_hat or held.is_grenade:
-		var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD
-		var push := player.velocity + aim * (GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED) + Vector3.UP * (GRENADE_THROW_LIFT if held.is_grenade else HAT_THROW_LIFT)
-		if state.throw_item(id, player.throw_spot(aim), push, player.rotation.y):
+		var from := player.shot_from(aside)
+		var push := player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED)
+		if state.throw_item(id, from.origin, push, player.rotation.y):
 			if held.is_hat: # Grenades only hurt when they go off.
 				_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
 			_dirty = true
 	else:
-		var push := player.toss_velocity()
 		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
+		var push := player.throw_velocity(player.toss_direction(spot, aside), Player.TOSS_SPEED)
 		if held.is_body and _carrying.has(id):
 			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})
@@ -351,10 +366,12 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
 			continue
 		if attacker.can_reach(target.global_position + Vector3.UP * 1.1):
-			_strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance)
+			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance):
+				_confirm_hit(attacker_id)
 	for found in _pigs():
 		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
-			_strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance)
+			if _strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance):
+				_confirm_hit(attacker_id)
 	var part := _prop_in_reach(attacker, attack.reach)
 	if _hurt_prop(part, roundi(attack.damage * attack.prop_damage_scale)):
 		_dirty = true
@@ -436,16 +453,24 @@ func _check_carriers() -> void:
 			get_player(id).add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
 
 
-## Hurts, pushes and maybe knocks out one player.
-func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> void:
+## Shows whoever landed a hit a hit marker, if they are still here.
+func _confirm_hit(by: int) -> void:
+	if state.players.has(by):
+		_show_hit.rpc_id(by)
+
+
+## Hurts, pushes and maybe knocks out one player. Returns true if it did.
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> bool:
 	var push := direction * attack.knockback
-	if damage(id, attack.damage, push, by, attack.death):
-		var target := get_player(id)
-		hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
-		var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
-		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
-		if attack.status != &"" and randf() < attack.status_chance:
-			give_status(target, attack.status, by)
+	if not damage(id, attack.damage, push, by, attack.death):
+		return false
+	var target := get_player(id)
+	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
+	var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
+	target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
+	if attack.status != &"" and randf() < attack.status_chance:
+		give_status(target, attack.status, by)
+	return true
 
 
 ## Every pig there is, as {pig, body, at, holder}. body: its Pig, or null while a player holds it.
@@ -500,14 +525,16 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 	return true
 
 
-func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> void:
-	if hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
-		hear(attack.sound_name() + "_hit", found.at)
-		if attack.status != &"" and randf() < attack.status_chance:
-			state.give_status(found.pig, attack.status)
-		if found.body:
-			var push := Vector3(direction.x, 0, direction.z) * attack.knockback
-			found.body.knock(push + Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE))
+func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> bool:
+	if not hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
+		return false
+	hear(attack.sound_name() + "_hit", found.at)
+	if attack.status != &"" and randf() < attack.status_chance:
+		state.give_status(found.pig, attack.status)
+	if found.body:
+		var push := Vector3(direction.x, 0, direction.z) * attack.knockback
+		found.body.knock(push + Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE))
+	return true
 
 
 ## Wakes the knocked out ones once they lie still, and has players nudge the others out of their way.
@@ -689,7 +716,8 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			strike = _strike_pig.bind(found, ARROW_HIT, direction, ARROW_HIT.knockout_chance)
 	if strike.is_null():
 		return false
-	strike.call()
+	if strike.call() and arrow.by_hand: # Not for the autocrossbows they placed.
+		_confirm_hit(arrow.by)
 	_remove_arrow.rpc(arrow.name)
 	return true
 
@@ -723,13 +751,15 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
-		_strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance)
+		if _strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance) and id != by:
+			_confirm_hit(by)
 		_bounce_hat(uid, hat)
 		return true
 	for found in _pigs():
 		var near := _pass_pig(found, from, hat.position)
 		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near[0].distance_to(near[1]) < reach:
-			_strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance)
+			if _strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance):
+				_confirm_hit(by)
 			_bounce_hat(uid, hat)
 			return true
 	return false
@@ -820,6 +850,12 @@ func set_off(uid: int) -> void:
 func _set_off(uid: int) -> void:
 	if prop_holder.has_node(str(uid)):
 		prop_holder.get_node(str(uid)).set_off()
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_hit() -> void:
+	Sfx.play_flat(&"hit_marker")
+	hit_landed.emit()
 
 
 @rpc("authority", "call_local", "unreliable")

@@ -78,6 +78,8 @@ const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still h
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
 const TOSS_SPEED := 13.0
 const TOSS_HEIGHT := 0.9
+const TOSS_AIM_RANGE := 30.0 ## Metres along the crosshair's line that heavy throws look for something to aim at.
+const TOSS_AIM_NEAREST := 2.0 ## Closer than this, they just go the way the player looks.
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
 const KNOCK_LIFT := 2.0
@@ -360,13 +362,7 @@ func drop_spot() -> Vector3:
 	return global_position if floor_hit.is_empty() else floor_hit.position
 
 
-## Where something this player throws starts: in front of the eyes, unless a wall is.
-func throw_spot(aim: Vector3) -> Vector3:
-	var eyes := global_position + Vector3.UP * eye_height()
-	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
-
-
-## Where an arrow this player shoots starts: on the line of the crosshair, which in third person
+## Where an arrow, hat or grenade from this player starts: on the line of the crosshair, which in third person
 ## runs `aside` metres to the right of the eyes.
 func shot_from(aside: float) -> Transform3D:
 	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0))
@@ -379,9 +375,22 @@ func shot_from(aside: float) -> Transform3D:
 	return Transform3D(aim, start)
 
 
-## How fast something heavy leaves this player's arms: straight along the aim.
-func toss_velocity() -> Vector3:
-	return velocity + Basis.from_euler(Vector3(look_pitch, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED
+## How fast something this player throws starts out: exactly along `aim`, or running and jumping would throw it off.
+## Moving that way already only makes it faster.
+func throw_velocity(aim: Vector3, speed: float) -> Vector3:
+	return aim * (speed + maxf(velocity.dot(aim), 0.0))
+
+
+## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
+## whatever is under the crosshair.
+func toss_direction(spot: Vector3, aside: float) -> Vector3:
+	var line := shot_from(aside)
+	var far := line.origin - line.basis.z * TOSS_AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return spot.direction_to(far)
+	return spot.direction_to(hit.position) if line.origin.distance_to(hit.position) > TOSS_AIM_NEAREST else -line.basis.z
 
 
 ## False if there is a wall between this player's chest and a point.

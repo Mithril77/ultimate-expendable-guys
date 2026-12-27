@@ -12,6 +12,7 @@
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
 [ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
+[ext_resource type="Script" path="res://core/ui/hit_marker.gd" id="hit_marker"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -106,6 +107,13 @@ theme_override_font_sizes/font_size = 24
 text = "+"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="HitMarker" type="Control" parent="Crosshair"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("hit_marker")
 
 [node name="Slots" type="HBoxContainer" parent="."]
 anchors_preset = 7

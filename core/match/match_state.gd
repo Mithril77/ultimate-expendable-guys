@@ -655,6 +655,15 @@ func _make_room(player_id: int, id: StringName, spot: Vector3, yaw: float) -> in
 	return slot
 
 
+## Drops what a player has in hand. Match puts bodies down itself.
+func drop_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or held.is_body:
+		return false
+	_drop_held(player_id, spot, yaw)
+	return true
+
+
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	var player: Dictionary = players[player_id]
 	_drop(player, player.active, spot, yaw)

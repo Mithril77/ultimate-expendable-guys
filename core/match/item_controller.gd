@@ -1,5 +1,5 @@
 extends Node
-## Turns the local player's clicks and keys into requests to swap, pick up, use and wear items.
+## Turns the local player's clicks and keys into requests to swap, pick up, drop, use and wear items.
 
 const GIVE_UP_SECONDS := 5.0 ## How long the key has to be held.
 
@@ -60,3 +60,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_swap(1 - game.state.players[id].active)
 	elif event.is_action_pressed(&"pick_up"):
 		game.request_pick_up()
+	elif event.is_action_pressed(&"drop_item"):
+		game.request_drop()

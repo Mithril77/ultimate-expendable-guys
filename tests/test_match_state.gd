@@ -371,6 +371,13 @@ func test_swapping_drops_what_does_not_fit_on_the_back() -> void:
 	bat.fits_on_back = true
 
 
+func test_dropping_what_is_in_hand() -> void:
+	var state := _fighter_with([&"bat", &""])
+	check(state.drop_held(1, Vector3.ZERO), "drop it")
+	check_equal([state.players[1].slots, state.items[-1].id], [[&"", &""], &"bat"])
+	check(not state.drop_held(1, Vector3.ZERO), "nothing left to drop")
+
+
 func test_items_return_each_round() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

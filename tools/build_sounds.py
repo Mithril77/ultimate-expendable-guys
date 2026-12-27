@@ -232,6 +232,11 @@ def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood
 @sound("throw_hit", 0.6, 2)
 def _(i): return Mix(0.6).put(knock("wood", near(420), 0.3), 0, 0.8, 0.15).put(thump(0.15, 80, 70, 30), 0, 0.7).put(grunt(near(145), 0.16), 0.03, 0.4).done(0.5)
 
+@sound("hit_marker", 0.5)
+def _(i):
+    """A short dry tick, only for whoever landed the hit."""
+    return Mix(0.16).put(burst(0.05, 2200, 7000, 90), 0, 1).put(knock("wood", 1150, 0.07), 0, 0.9).put(knock("wood", 1700, 0.05), 0.03, 0.5).done()
+
 @sound("knockout", 0.7)
 def _(i):
     """A clonk, then birds round the head."""

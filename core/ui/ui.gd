@@ -62,6 +62,7 @@ func _ready() -> void:
 		button.pressed.connect(_host.bind(id))
 		$Modes/Panel/Box/List.add_child(button)
 	game.changed.connect(_refresh_slots)
+	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
 	$PropHealth.game = game
 	Session.ended.connect(func(reason: String) -> void:
