@@ -35,7 +35,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
-PLAIN["balloon"] = ["4a0c10", "6b1116", "8d171c", "ae1f22", "cb2b2a", "de3f39", "ec6257", "ffb3a6"]
+PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -979,22 +979,45 @@ def balloon_rope():
     parts += [limb(turn(k), turn(k + 1), .026, .026, .05, "iron", stamp="eye") for k in range(8)]
     for y in (.325, .37):  # The knot.
         parts.append(limb((0, y - .02, 0), (0, y + .025, 0), .05 if y < .35 else .036, .045, -.05, "rope"))
-    parts.append(limb((0, .36, 0), (0, 2.61, 0), .018, .018, 0, "rope"))  # Pulled dead straight.
-    parts.append(limb((0, 2.55, 0), (0, 2.61, 0), .034, .034, -.05, "rope"))
+    parts.append(limb((0, .36, 0), (0, 3.43, 0), .018, .018, 0, "rope"))  # Pulled dead straight.
+    parts.append(limb((0, 3.37, 0), (0, 3.43, 0), .034, .034, -.05, "rope"))
     return parts, False, PROPS / "balloon_floor", 256
 
 
 def balloon():
-    """The balloon over it, big and red, down to its knot. Drawn at a smaller size and then blown up, more so in height."""
-    big, tall, foot = 1.625, 2.03, 2.73
-    def shine(image, at):
-        x, y = np.floor(at[..., 0] / big / .05), np.floor(((at[..., 1] - foot) / tall + 1.94) / .05)
-        on = (at[..., 2] > 0) & (((x > -9) & (x < -5) & (y > 58) & (y < 65)) | ((x == -9) & (y > 55) & (y < 61)))
-        image[on] = rgb(PLAIN["balloon"][7])
+    """The balloon over it, big and faded red, down to its knot: panels of cloth sewn together, with a few patches on.
+    Drawn at a smaller size and then blown up, more so in height."""
+    big, tall, foot = 1.19, 1.52, 3.55
+    # Which way each patch faces, in degrees, its height, its size, and its colours.
+    patches = [(103, 4.62, .56, .5, "8a6d42", "75592f"), (52, 5.18, .42, .46, "5d6660", "4c5550"), (148, 5.3, .4, .36, "6f5340", "5c4232"),
+        (212, 4.8, .5, .56, "5d6660", "4c5550"), (272, 5.1, .54, .44, "8a6d42", "75592f"), (318, 4.55, .42, .5, "6f5340", "5c4232")]
+    thread, dark = rgb("cdbb93"), rgb(PLAIN["balloon"][1])
+    chunk = .032
+    speckle = np.random.default_rng(91).random((256, 256)) < .16
+
+    def sewn(image, at):
+        far = np.hypot(at[..., 0], at[..., 2])
+        turn = np.degrees(np.arctan2(at[..., 2], at[..., 0])) % 360
+        up = np.floor(at[..., 1] / chunk)
+        # Seams between the panels, with stitches across them.
+        off = np.round(np.radians((turn % 45) - 22.5) * far / chunk)
+        image[off == 0] = dark
+        image[(abs(off) <= 2) & (up % 5 == 0) & (far > .3)] = thread
+        for way, high, wide, height, light, shade in patches:
+            x = np.round(np.radians((turn - way + 180) % 360 - 180) * far / chunk)
+            y = up - np.floor(high / chunk)
+            half, top = round(wide / 2 / chunk), round(height / 2 / chunk)
+            on = (abs(x) <= half) & (abs(y) <= top)
+            image[(abs(x) <= half + 1) & (abs(y) <= top + 1) & ~on] = dark
+            image[on] = rgb(light)
+            image[on & (speckle[(up % 256).astype(int), (x % 256).astype(int)] | (y == -top) | (x == half))] = rgb(shade)
+            # Stitches over its edges.
+            image[(abs(abs(x) - half) <= 1) & (abs(y) < top) & (y % 4 == 0)] = thread
+            image[(abs(abs(y) - top) <= 1) & (abs(x) < half) & (x % 4 == 0)] = thread
 
     rings = [(1.94, .07), (2.02, .2), (2.2, .46), (2.45, .68), (2.75, .8), (3.05, .78), (3.3, .62), (3.48, .36), (3.55, .12)]
-    parts = [([Loft([(y, 0, 0, r) for y, r in [(foot + (y - 1.94) * tall, r * big) for y, r in rings]], .05, "balloon", shine)], [], LAID, HERE)]
-    parts.append(([Loft([(2.57, 0, 0, .15), (2.64, 0, 0, .07), (2.74, 0, 0, .1)], -.1, "balloon")], [], LAID, HERE))
+    parts = [([Loft([(y, 0, 0, r) for y, r in [(foot + (y - 1.94) * tall, r * big) for y, r in rings]], .05, "balloon", sewn)], [], LAID, HERE)]
+    parts.append(([Loft([(3.39, 0, 0, .13), (3.46, 0, 0, .06), (3.56, 0, 0, .08)], -.1, "balloon")], [], LAID, HERE))
     return parts, False, PROPS / "balloon_floor"
 
 
