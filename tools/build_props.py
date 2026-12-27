@@ -219,38 +219,37 @@ def grow_moss(rng, cracks, patches, hang):
     for _ in range(rng.poisson(patches) if len(cracks) else 0):
         root, reach, tone = cracks[rng.integers(len(cracks))], rng.uniform(.16, .5), rng.choice([3, 3, 4])
         near = cracks[np.hypot(*(cracks - root).T) < reach]
-        for x, y in near[rng.integers(0, len(near), int(110 * reach))]:
+        for x, y in near[rng.integers(0, len(near), int(40 * reach))]:
             close = 1 - np.hypot(x - root[0], y - root[1]) / reach
-            tufts.append((x, y, .018 + .05 * close * rng.uniform(.6, 1.2), tone))
-            if hang and rng.random() < .16:
-                size, sway = .02 + .02 * close, rng.uniform(-.2, .2)
+            tufts.append((x, y, .03 + .065 * close * rng.uniform(.6, 1.2), tone))
+            if hang and rng.random() < .3:
+                size, sway = .03 + .025 * close, rng.uniform(-.2, .2)
                 for step in np.arange(0, rng.uniform(.06, .12 + .2 * close), .018):
-                    tufts.append((x + sway * step, y - step, max(size - step * .07, .01), tone))
-        for x, y in root + rng.normal(0, reach * .2, (int(45 * reach), 2)) * [1.3, .8]:
-            tufts.append((x, y, rng.uniform(.03, .065), tone))
+                    tufts.append((x + sway * step, y - step, max(size - step * .08, .016), tone))
+        for x, y in root + rng.normal(0, reach * .2, (int(16 * reach), 2)) * [1.3, .8]:
+            tufts.append((x, y, rng.uniform(.05, .095), tone))
     return np.array(tufts).reshape(-1, 4)
 
 
-def paint_moss(rng, image, middles, sizes, tones, shade):
-    """Paints tufts as leafy blobs in flat tones, lit from the upper left, with a shadow on the stone below."""
+def paint_moss(image, middles, sizes, tones, shade, chunk=4):
+    """Paints tufts as angular clumps in flat tones and big square pixels, lit from the upper left, with a
+    shadow on the stone below."""
     h, w = image.shape[:2]
-    moss = np.full((h, w), -1)
+    across, up = np.meshgrid(np.arange(w // chunk + 1) + .5, np.arange(h // chunk + 1) + .5)
+    moss = np.full(across.shape, -1)
+    corners = lambda x, y: np.maximum(np.maximum(abs(x), abs(y)), .72 * (abs(x) + abs(y)))  # An eight-sided distance.
     for i in np.argsort(middles[:, 1]):  # The upper ones overlap those below, like shingles.
-        (x, y), size, spin = middles[i], sizes[i], rng.uniform(0, 6)
-        x0, x1, y0, y1 = [int(np.clip(edge, 0, most)) for edge, most in ((x - size * 1.3, w), (x + size * 1.3 + 1, w), (y - size * 1.3, h), (y + size * 1.3 + 1, h))]
-        if x0 >= x1 or y0 >= y1:
-            continue
-        across, up = np.meshgrid(np.arange(x0, x1) + .5 - x, np.arange(y0, y1) + .5 - y)
-        edge = size * (1 + .14 * np.sin(5 * np.arctan2(up, across) + spin))
-        inside = np.hypot(across, up) < edge
-        level = tones[i] - 1.0 * (np.hypot(across + size * .22, up - size * .3) > edge * .92)
-        level += np.hypot(across + size * .3, up - size * .38) < edge * .48
-        part = moss[y0:y1, x0:x1]
-        part[inside] = level[inside]
+        (x, y), size = middles[i] / chunk, sizes[i] / chunk
+        if -size < x < w / chunk + size and -size < y < h / chunk + size:
+            inside = corners(across - x, up - y) < size
+            level = tones[i] - (corners(across - x + 1, up - y - 1) >= size).astype(int)
+            level += corners(across - x + size * .35, up - y - size * .4) < size * .45
+            moss[inside] = level[inside]
     grown = moss >= 0
     shadow = np.zeros_like(grown)
-    shadow[:-4, 2:] = grown[4:, :-2]
+    shadow[:-1] = grown[1:]
     shadow &= ~grown
+    moss, grown, shadow = [layer.repeat(chunk, 0).repeat(chunk, 1)[:h, :w] for layer in (moss, grown, shadow)]
     image[shadow] = shade[shadow]
     image[grown] = np.array([rgb(c) for c in OLD_MOSS])[moss[grown]]
 
@@ -367,7 +366,7 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
             y, x = np.nonzero(joint | (lit < 3))
             tufts = grow_moss(rng, np.stack([x - PAD, y - PAD], 1) / DENSITY, w * h / DENSITY ** 2 * (1.6 if normal[1] > .5 else .8), hang)
             middles = tufts[:, :2]
-        paint_moss(rng, image, middles * DENSITY + PAD, tufts[:, 2] * DENSITY, tufts[:, 3], palette[np.maximum(index() - 2, 0)])
+        paint_moss(image, middles * DENSITY + PAD, tufts[:, 2] * DENSITY, tufts[:, 3], palette[np.maximum(index() - 2, 0)])
     return spun(image, board.spin)
 
 
