@@ -44,6 +44,28 @@ const HEAVY_SWING := {
 	0.8: {turn = 65.0, arm = Vector3(-0.1, -0.35, -0.9), fore = Vector3(-0.85, 0.1, -0.5), item = Vector3(-0.75, 0.2, 0.6)},
 	1.0: HOLD,
 }
+## `two` is how much the left hand reaches for the handle, below the right one. `face` is where the item's +X points, so that
+## the hammer's head leads.
+const HAMMER_HOLD := {turn = 0.0, arm = HOLD.arm, fore = HOLD.fore, item = HOLD.item, face = Vector3(0.0, 0.0, -1.0)}
+const HAMMER_SWING := {
+	0.0: HAMMER_HOLD,
+	0.17: {turn = -50.0, arm = Vector3(0.6, -0.75, 0.3), fore = Vector3(0.35, 0.35, -0.6), item = Vector3(0.75, 0.6, 0.5), face = Vector3(0.5, 0.0, -0.75), two = 1.0},
+	0.31: {turn = -60.0, arm = Vector3(0.65, -0.7, 0.4), fore = Vector3(0.45, 0.35, -0.5), item = Vector3(0.75, 0.45, 0.7), face = Vector3(0.7, 0.0, -0.75), two = 1.0},
+	0.4: {turn = 0.0, arm = Vector3(0.3, -0.6, -0.6), fore = Vector3(-0.1, 0.1, -1.0), item = Vector3(0.3, 0.0, -0.95), face = Vector3(-0.95, 0.0, -0.3), two = 1.0},
+	0.5: {turn = 50.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.7, 0.05, -0.65), item = Vector3(-0.95, 0.05, -0.2), face = Vector3(-0.2, 0.0, 0.95), two = 1.0},
+	0.68: {turn = 55.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.75, 0.1, -0.55), item = Vector3(-0.9, 0.2, 0.2), face = Vector3(0.2, 0.0, 0.9), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+## Heaved up over the head, held there, and brought down in front.
+const SLAM := {
+	0.0: HAMMER_HOLD,
+	0.22: {turn = -15.0, arm = Vector3(0.35, 0.5, -0.75), fore = Vector3(-0.3, 0.9, -0.1), item = Vector3(0.0, 0.8, 0.6), face = Vector3(0.0, 0.6, -0.8), two = 1.0},
+	0.43: {turn = -20.0, arm = Vector3(0.35, 0.85, -0.4), fore = Vector3(-0.35, 0.8, 0.3), item = Vector3(0.0, 0.2, 1.0), face = Vector3(0.0, 1.0, -0.2), two = 1.0},
+	0.465: {turn = -5.0, arm = Vector3(0.2, 0.3, -0.9), fore = Vector3(-0.3, 0.5, -0.8), item = Vector3(0.0, 0.9, -0.5), face = Vector3(0.0, -0.5, -0.9), two = 1.0},
+	0.5: {turn = 10.0, arm = Vector3(0.1, -0.7, -0.7), fore = Vector3(-0.3, -0.35, -0.9), item = Vector3(0.0, -0.45, -0.9), face = Vector3(0.0, -0.9, 0.45), two = 1.0},
+	0.7: {turn = 10.0, arm = Vector3(0.1, -0.75, -0.65), fore = Vector3(-0.3, -0.4, -0.85), item = Vector3(0.0, -0.5, -0.85), face = Vector3(0.0, -0.85, 0.5), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
 ## `both` is how much the left arm mirrors the right one.
 const SHOVE := {
 	0.0: GUARD,
@@ -62,11 +84,12 @@ const SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
 const WRAP := {fingers = 50.0, tips = 56.0, thumb = 40.0, thumb_out = 34.0} ## Round the handle of an item.
+const LOWER_GRIP := 0.2 ## Metres down the handle from the right hand to the left one.
 const COMBO_TIME := 1.5 ## Seconds from one punch to the next for it to come from the other hand.
 const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 
@@ -156,8 +179,29 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var ahead := skeleton.get_bone_global_pose(skeleton.find_bone("forearm_r")).basis.y.slide(up).normalized()
 		if aimed:
 			ahead = (facing * Vector3.FORWARD).slide(up).normalized()
+		elif pose.has("face"):
+			ahead = (facing * pose.face).slide(up).normalized()
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
+		if pose.get("two", 0.0) > 0.0 and not carrying:
+			_reach_handle(skeleton, up, pose.two)
 	facing = level
+
+
+## Brings the left hand to the handle of what the right one holds, which points `up`.
+func _reach_handle(skeleton: Skeleton3D, up: Vector3, weight: float) -> void:
+	var at := func(bone: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+	var shoulder: Vector3 = at.call("upper_arm_l")
+	var upper: float = shoulder.distance_to(at.call("forearm_l"))
+	var lower: float = at.call("forearm_l").distance_to(at.call("hand_l"))
+	var grip: Vector3 = skeleton.get_bone_global_pose(skeleton.find_bone("hand_r")) * GRIP.origin - up * LOWER_GRIP
+	var gap := grip - shoulder
+	var reach := clampf(gap.length() - GRIP.origin.y, absf(upper - lower) + 0.01, upper + lower - 0.01) # The wrist stops short of it.
+	var way := gap.normalized()
+	var along := (upper * upper - lower * lower + reach * reach) / (2.0 * reach)
+	var out := (facing * Vector3(-0.6, -1.0, 0.0)).slide(way).normalized() # Where the elbow goes.
+	var elbow := way * along + out * sqrt(maxf(upper * upper - along * along, 0.0))
+	_pose_arm(skeleton, "_l", facing.inverse() * elbow, facing.inverse() * (way * reach - elbow), weight, false)
+	_pose_fingers(skeleton, "_l", WRAP, weight)
 
 
 ## Points one arm. `weight` is how far to go there from the playing animation. `palm_out` turns
@@ -213,8 +257,8 @@ func _pose_at(moves: Dictionary, share: float) -> Dictionary:
 	var from: Dictionary = moves[times[next - 1]]
 	var to: Dictionary = moves[times[next]]
 	var weight := smoothstep(times[next - 1], times[next], share)
-	var pose := {turn = lerpf(from.turn, to.turn, weight), both = lerpf(from.get("both", 0.0), to.get("both", 0.0), weight)}
-	for part: String in ["arm", "fore", "item", "left_arm", "left_fore"]:
+	var pose := {turn = lerpf(from.turn, to.turn, weight), both = lerpf(from.get("both", 0.0), to.get("both", 0.0), weight), two = lerpf(from.get("two", 0.0), to.get("two", 0.0), weight)}
+	for part: String in ["arm", "fore", "item", "face", "left_arm", "left_fore"]:
 		if from.has(part):
 			pose[part] = from[part].normalized().slerp(to[part].normalized(), weight)
 	return pose

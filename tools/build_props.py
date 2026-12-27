@@ -1325,6 +1325,20 @@ def shortsword():
     return parts, False, PROPS.parent / "items/shortsword", 256
 
 
+def sledgehammer():
+    """The Sledgehammer item, pointing up +Y with its grip at the origin and the faces of its head towards x."""
+    parts = [
+        limb((0, -.3, 0), (0, .66, 0), .019, .016, -.04, None),
+        limb((0, -.32, 0), (0, -.27, 0), .024, .021, -.1, "iron"),
+        limb((0, .47, 0), (0, .53, 0), .024, .021, -.1, "iron"),  # A collar under the head.
+        limb((-.1, .6, 0), (.1, .6, 0), .058, .058, -.12, "steel"),
+    ]
+    for s in (-1, 1):  # Wider faces, bevelled at the end.
+        parts.append(limb((s * .1, .6, 0), (s * .155, .6, 0), .07, .07, .02, "steel"))
+        parts.append(limb((s * .155, .6, 0), (s * .175, .6, 0), (.07, .052), .06, .14, "steel"))
+    return parts, False, PROPS.parent / "items/sledgehammer", 256
+
+
 def crossbow(loaded=True):
     """The Crossbow item, shooting towards +Y with its top towards +X and its handle on the origin."""
     top, front = (1, 0, 0), (0, 1, 0)
@@ -1745,7 +1759,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

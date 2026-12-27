@@ -352,7 +352,7 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
 			_strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance)
 	var uid := _prop_in_reach(attacker, attack.reach)
-	if state.damage_prop(uid, attack.damage):
+	if state.damage_prop(uid, roundi(attack.damage * attack.prop_damage_scale)):
 		_dirty = true
 		var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
 		hear("hit_" + sound_material_of(prop_holder.get_node(str(uid))), attacker.global_position + Vector3.UP + ahead)

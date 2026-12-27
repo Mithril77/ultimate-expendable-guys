@@ -6,6 +6,8 @@ extends Resource
 ## Its sound, from content/sounds, and with "_hit" added for when it lands. The same as `move` if left empty.
 @export var sound := &""
 @export var damage := 35
+## How many times that it does to placed props.
+@export var prop_damage_scale := 1.0
 ## How far it hits, in metres between the middles of both players.
 @export var reach := 2.4
 ## The whole arc, centred on where the player faces.
