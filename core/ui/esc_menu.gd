@@ -1,6 +1,6 @@
 class_name EscMenu
 extends Control
-## The menu behind Escape during a game: back to it, settings, or leave. The game goes on meanwhile.
+## The menu behind Escape: resume, settings, or leave the game. A game goes on meanwhile.
 ## Also applies the settings when the game starts.
 
 signal closed
@@ -8,6 +8,7 @@ signal closed
 const FILE := "user://settings.cfg"
 
 @onready var _main: Control = $Center/Main
+@onready var _leave: Button = $Center/Main/Box/Leave
 @onready var _settings: Control = $Center/Settings
 @onready var _volume: HSlider = $Center/Settings/Box/Volume/Slider
 
@@ -15,7 +16,8 @@ const FILE := "user://settings.cfg"
 func _ready() -> void:
 	$Center/Main/Box/Resume.pressed.connect(close)
 	$Center/Main/Box/Settings.pressed.connect(_show_settings.bind(true))
-	$Center/Main/Box/Leave.pressed.connect(Session.leave)
+	_leave.pressed.connect(Session.leave)
+	Session.ended.connect(hide.unbind(1))
 	$Center/Settings/Box/Back.pressed.connect(_show_settings.bind(false))
 	_volume.value_changed.connect(_set_volume)
 	_volume.drag_ended.connect(func(_changed: bool) -> void: Sfx.play_flat(&"click")) # To hear how loud it is now.
@@ -26,7 +28,12 @@ func _ready() -> void:
 	visibility_changed.connect(_save)
 
 
+func _process(_delta: float) -> void:
+	_leave.disabled = not Session.is_online()
+
+
 func open() -> void:
+	get_viewport().gui_release_focus()
 	_show_settings(false)
 	show()
 
