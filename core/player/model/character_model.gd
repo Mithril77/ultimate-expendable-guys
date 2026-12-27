@@ -233,7 +233,10 @@ func set_ghost(ghost: bool) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			# An own copy, so one player turning into a ghost doesn't fade everyone.
 			if not mesh.get_surface_override_material(surface):
-				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
+				var shared := mesh.mesh.surface_get_material(surface)
+				if shared == null: # Like the wounds of a princess in their arms, which have one material over it all.
+					continue
+				mesh.set_surface_override_material(surface, shared.duplicate())
 			if mesh.get_surface_override_material(surface) is ShaderMaterial: # The skin.
 				mesh.get_surface_override_material(surface).shader = SKIN_GHOST if ghost else SKIN
 				continue

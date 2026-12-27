@@ -109,3 +109,24 @@ func test_pig_and_princess_can_be_untucked() -> void:
 		model.tuck_in(false)
 		check(not model.has_node(^"Legs") or model.get_node(^"Legs").visible, "%s hides its legs" % id)
 		model.free()
+
+
+## A cut princess in someone's arms has wounds like this, with a material over the whole mesh and none of its own.
+func test_ghosts_can_carry_meshes_without_a_material() -> void:
+	var model := CharacterModel.new()
+	model._skeleton = Skeleton3D.new()
+	var wounds := MeshInstance3D.new()
+	wounds.mesh = BoxMesh.new()
+	wounds.material_override = StandardMaterial3D.new()
+	model._skeleton.add_child(wounds)
+	var next := MeshInstance3D.new()
+	next.mesh = BoxMesh.new()
+	next.mesh.material = StandardMaterial3D.new()
+	model._skeleton.add_child(next)
+	model.set_ghost(true)
+	var faded := next.get_surface_override_material(0) as BaseMaterial3D
+	check(faded != null and faded.albedo_color.a < 1.0, "what comes after the wounds fades too")
+	model._skeleton.free()
+	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
+		modifier.free()
+	model.free()
