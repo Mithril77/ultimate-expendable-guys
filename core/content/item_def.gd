@@ -33,8 +33,9 @@ extends Resource
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
-## If set, left click shoots its only arrow, and this is the item it turns into.
+## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone.
 @export var spent := &""
+@export var shots := 1
 
 ## Folder name, filled in by Registry.
 var id := &""
