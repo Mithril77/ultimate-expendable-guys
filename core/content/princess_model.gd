@@ -37,7 +37,7 @@ const WAVE_EVERY := Vector2(5.0, 12.0) ## after standing still for this long.
 const WAVE_RATE := 15.0 ## Radians per second.
 const BOUNCE := 0.07 ## Metres, up on her toes.
 const QUIET := 1.5 ## Seconds without whining after she said something else.
-const KNOCKED := 3.0 ## A sudden gain in speed like this is a throw or a blow, in m/s.
+const KNOCKED := 2.0 ## A sudden gain in speed like this is a throw or a blow, in m/s.
 const HANDED_OVER := 0.5 ## Seconds in which the next one can take over the pose of the last, as she is picked up or thrown.
 
 var carrier: Player ## Whoever has her over the shoulder.
@@ -201,11 +201,12 @@ func _physics_process(delta: float) -> void:
 		return
 	var speed := body.speed()
 	var change := speed - _led
+	var was := _led.length()
 	_led = speed
-	if minf(change.y, speed.y) > Ragdoll.SPRUNG or change.dot(speed.normalized()) > KNOCKED: # All of her goes at once. Landings she does by herself.
+	if Ragdoll.is_sprung(change, speed) or speed.length() - was > KNOCKED: # All of her goes at once. Landings she does by herself.
 		change.y = maxf(0.0, speed.y - _doll.speed().y)
 		_doll.knock(change)
-	_doll.lead(body.global_position, speed, delta) # From its middle, because it tumbles.
+	_doll.keep_with(null if body.freeze else body, body.global_position + Vector3.UP * (Ragdoll.MIDDLE - MatchState.PIG_MIDDLE), speed, delta) # From its middle, because it tumbles.
 
 
 ## The carrier's place, lowered as they crouch.

@@ -1,10 +1,14 @@
 class_name Ragdoll
 extends Node3D
-## A dead body going limp. Each machine simulates its own, so where it lands can
-## differ slightly. Nothing in the game may depend on it.
+## A body going limp: free physics, with nothing steering it unless it strays from where it really is. Each machine simulates
+## its own, so poses can differ. On the server the real body goes wherever the ragdoll ends up once it has hit something.
 
 const CHARACTER := preload("res://core/player/model/character.glb")
 const SOLID_MASK := 0b101
+const LAYER := 0b100000 ## Only ragdolls touch ragdolls: others, and their own arms and legs.
+## Bone -> width and depth of its box. A torso of round parts would roll away.
+const BOXES: Dictionary[String, Vector2] = {hips = Vector2(0.30, 0.20), spine = Vector2(0.26, 0.17), chest = Vector2(0.32, 0.21)}
+const STIFFNESS := 7.0 ## How quickly joints stop swinging, per second. The body as a whole keeps turning.
 
 ## Bone (or its name without _l / _r) -> [length, radius, mass, swing in degrees].
 ## Knees and elbows are hinges, so they list [min, max] bend instead, measured
@@ -22,13 +26,18 @@ const PARTS := {
 	foot = [0.2, 0.045, 1.5, 25.0],
 }
 
-const LEAD_RATE := 10.0 ## How firmly the torso keeps to the player's real speed, per second.
+const LEAD_RATE := 10.0 ## How firmly it is steered to where they really are, per second, at FAR from there. Nothing steers it at NEAR.
+const NEAR := 0.25
+const FAR := 1.0
+const LOST := 2.5 ## So far from the real body, it comes to that, and not the other way round.
+const HELD_UP := 0.5 ## Further from the ragdoll than this, the real body is stuck behind an edge and gets lifted over it.
+const STOPPED := 2.0 ## Being this much slower or faster than the real body means that it hit something.
 const CATCH_UP := 3.0 ## Extra speed per metre that it lies from where they really are.
 const TOPPLE := 0.35 ## How much harder throws hit per metre above the hips, and softer below.
-const SPRUNG := 1.0 ## A sudden gain in upward speed like this is a bounce.
+const SPRUNG := 6.0 ## Suddenly going up this fast means a bouncy pad. Slower is only the real body bumping along.
 const THUD_SPEED := 2.5 ## Falls that end from this speed can be heard, in m/s.
-const SLACK := 0.6 ## How far the hips may lie from a player at rest before being pulled along.
-const FALL_SLACK := 0.8
+const MIDDLE := 0.7 ## Above the feet: halfway between lying and standing up, so that neither is out of
+const FALL_SLACK := 0.8 ## this reach.
 const FLING := 3.0 ## How fast cut off limbs fly, in m/s,
 const FLING_SPIN := 9.0 ## and turn, in radians per second.
 ## Over the left shoulder, seen by the carrier: legs in front, head behind, face down.
@@ -53,17 +62,20 @@ var _simulator: PhysicalBoneSimulator3D
 var _half_turns := HalfTurns.new()
 var _lost: Array[PhysicalBone3D] = [] ## Parts of limbs that were cut off. They lie wherever they land.
 var _was_carried := false
+var _has_hit := false ## Whether it touched anything since it was last thrown.
+var _joined: Array[Array] = [] ## [part, the part it hangs from, share of a turn between them that goes to the first]
 var _fall_speed := 0.0
 var _led := Vector3.ZERO ## The player's speed a moment ago,
 var _events_seen := 0 ## and how many events had happened to them.
 
 
 func _physics_process(delta: float) -> void:
+	_stiffen(delta)
 	if follow == null:
 		return
 	var carrier := follow.carrier()
 	var change := follow.velocity - _led
-	var thrown := follow.events_taken != _events_seen or minf(change.y, follow.velocity.y) > SPRUNG # Not landings.
+	var thrown := follow.events_taken != _events_seen or is_sprung(change, follow.velocity)
 	if follow.events_taken == _events_seen: # The ragdoll may have landed a little sooner or later.
 		change.y = maxf(0.0, follow.velocity.y - (_simulator.get_node(^"hips") as PhysicalBone3D).linear_velocity.y)
 	_led = follow.velocity
@@ -71,7 +83,7 @@ func _physics_process(delta: float) -> void:
 	if thrown and not carrier and not _was_carried:
 		knock(change)
 	for part in _attached():
-		part.collision_mask = 0 if carrier else SOLID_MASK # Don't snag on things while carried.
+		_touch(part, carrier == null) # Don't snag on things while carried.
 		if _was_carried and not carrier:
 			part.linear_velocity = follow.velocity # Leaves with the toss.
 	_was_carried = carrier != null
@@ -85,25 +97,69 @@ func _physics_process(delta: float) -> void:
 		var low := Player.EYE_HEIGHT - carrier.eye_height()
 		hang_on(carrier.global_transform.translated(Vector3.DOWN * low), carrier.velocity, delta)
 	else:
-		lead(follow.global_position + Vector3.UP * 0.2, follow.velocity, delta)
+		keep_with(follow.loose_body(), follow.global_position + Vector3.UP * MIDDLE, follow.velocity, delta)
 
 
-## Pulls the torso along with whatever it belongs to, whose middle is `at`.
+static func is_sprung(change: Vector3, velocity: Vector3) -> bool:
+	return minf(change.y, velocity.y) > SPRUNG
+
+
+## Keeps the ragdoll and what it stands for together, whose middle is `at`. `body` is the real one, on the server only.
+func keep_with(body: RigidBody3D, at: Vector3, velocity: Vector3, delta: float) -> void:
+	if body and (body.get_contact_count() > 0 or (_middle_speed() - body.linear_velocity).length() > STOPPED):
+		_has_hit = true
+	if body == null or not _has_hit or body.global_position.distance_to(_middle()) > LOST:
+		lead(at, velocity, delta)
+		return
+	var gap := _middle() - body.global_position
+	var fix := _middle_speed() + gap * CATCH_UP * 2.0 - body.linear_velocity
+	if gap.length() < HELD_UP:
+		fix.y = 0.0 # It lies on the ground by itself.
+	body.linear_velocity += fix * (1.0 - exp(-LEAD_RATE * delta))
+
+
+func _middle() -> Vector3:
+	return (_part(^"hips").global_position + _part(^"spine").global_position + _part(^"chest").global_position) / 3.0
+
+
+func _middle_speed() -> Vector3:
+	return (_part(^"hips").linear_velocity + _part(^"spine").linear_velocity + _part(^"chest").linear_velocity) / 3.0
+
+
+func _part(part_name: NodePath) -> PhysicalBone3D:
+	return _simulator.get_node(part_name)
+
+
+## Slows down how fast parts turn against each other, as flesh does, without slowing the whole body.
+func _stiffen(delta: float) -> void:
+	var much := 1.0 - exp(-STIFFNESS * delta)
+	for joint in _joined:
+		var part: PhysicalBone3D = joint[0]
+		var above: PhysicalBone3D = joint[1]
+		var turning := (part.angular_velocity - above.angular_velocity) * much
+		if part not in _lost and turning.length() > 0.02:
+			part.angular_velocity -= turning * joint[2]
+			above.angular_velocity += turning * (1.0 - joint[2])
+
+
+func _touch(part: PhysicalBone3D, solid: bool) -> void:
+	part.collision_layer = LAYER if solid else 0
+	part.collision_mask = SOLID_MASK | LAYER if solid else 0
+
+
+## Steers all of it to whatever it belongs to, whose middle is `at`, the harder the further it is from there.
 func lead(at: Vector3, velocity: Vector3, delta: float) -> void:
-	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
-	var gap := at - hips.global_position
+	var gap := at - _middle()
 	if absf(gap.y) < FALL_SLACK:
 		gap.y = 0.0
-	var moving := Vector3(velocity.x, 0, velocity.z).length() > 0.5
-	if not moving and gap.length() <= SLACK:
+	var much := clampf(inverse_lerp(NEAR, FAR, gap.length()), 0.0, 1.0)
+	if much == 0.0:
 		return
-	var torso: Array[PhysicalBone3D] = [hips, _simulator.get_node(^"spine"), _simulator.get_node(^"chest")]
-	var speed := (torso[0].linear_velocity + torso[1].linear_velocity + torso[2].linear_velocity) / 3.0
-	var fix := velocity + gap * CATCH_UP - speed
+	var fix := velocity + gap * CATCH_UP - _middle_speed()
 	if gap.y == 0.0:
 		fix.y = 0.0 # Falls and bumps along by itself.
-	for part in torso:
-		part.linear_velocity += fix * (1.0 - exp(-LEAD_RATE * delta))
+	for part in _attached():
+		part.linear_velocity += fix * (1.0 - exp(-LEAD_RATE * much * delta))
 
 
 ## How fast its middle goes.
@@ -113,6 +169,7 @@ func speed() -> Vector3:
 
 ## Changes the speed of the whole body, the upper half most, to topple it.
 func knock(change: Vector3) -> void:
+	_has_hit = false
 	var middle: float = _simulator.get_node(^"hips").global_position.y
 	for part in _attached():
 		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
@@ -122,7 +179,7 @@ func knock(change: Vector3) -> void:
 func hang_on(place: Transform3D, velocity: Vector3, delta: float) -> void:
 	var hips: PhysicalBone3D = _simulator.get_node(^"hips")
 	for part in _attached():
-		part.collision_mask = 0 # Don't snag on things.
+		_touch(part, false) # Don't snag on things.
 	var gap := place * SHOULDER - hips.global_position
 	hips.linear_velocity = velocity + gap * 0.4 / delta
 	_turn_part(hips, (place.basis * OVER_SHOULDER * hips.global_basis.orthonormalized().inverse()).get_rotation_quaternion(), delta)
@@ -173,7 +230,7 @@ func dismember(luck: int) -> void:
 				up = skeleton.get_bone_parent(up)
 			if up == bone:
 				_lost.append(part)
-				part.collision_mask = SOLID_MASK
+				_touch(part, true)
 				part.linear_velocity += away
 				part.angular_velocity += spin
 	Dismember.cut(skeleton, bones)
@@ -184,7 +241,7 @@ func dismember(luck: int) -> void:
 ## Takes away what dismember() cut off.
 func lose_limbs() -> void:
 	for part in _lost:
-		part.collision_mask = 0
+		_touch(part, false)
 		part.gravity_scale = 0.0
 		part.linear_velocity = Vector3.ZERO
 		part.global_position += Vector3.DOWN * 1000.0
@@ -278,6 +335,7 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 	for bone in skeleton.get_bone_count():
 		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:
 			simulator.add_child(_make_part(skeleton, bone))
+	_join_parts(skeleton)
 	skeleton.add_child(_half_turns)
 	for drape: Drape in skeleton.find_children("*", "Drape", false, false):
 		drape.on_feet = false
@@ -299,26 +357,65 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		knock(player.velocity)
 
 
+## Lists what hangs from what, and lets parts that touch in the rest pose pass through each other, or they would push apart.
+func _join_parts(skeleton: Skeleton3D) -> void:
+	var parts := _attached()
+	for part in parts:
+		var up := skeleton.get_bone_parent(part.get_bone_id())
+		while up >= 0 and not _simulator.has_node(skeleton.get_bone_name(up)):
+			up = skeleton.get_bone_parent(up)
+		if up >= 0:
+			var above := _part(skeleton.get_bone_name(up))
+			_joined.append([part, above, _heft(above) / (_heft(above) + _heft(part))])
+		var info := _info(part.name)
+		var rest := skeleton.get_bone_global_rest(part.get_bone_id())
+		for other in parts:
+			if other.get_index() <= part.get_index():
+				continue
+			var its_rest := skeleton.get_bone_global_rest(other.get_bone_id())
+			var near := Geometry3D.get_closest_points_between_segments(rest.origin, rest * (Vector3.UP * info[0]), its_rest.origin, its_rest * (Vector3.UP * _info(other.name)[0]))
+			if near[0].distance_to(near[1]) < info[1] + _info(other.name)[1] + 0.03:
+				part.add_collision_exception_with(other)
+
+
+## How hard a part is to turn, roughly.
+func _heft(part: PhysicalBone3D) -> float:
+	var info := _info(part.name)
+	return part.mass * (info[0] * info[0] + info[1] * info[1])
+
+
+func _info(bone_name: String) -> Array:
+	return PARTS[bone_name.trim_suffix("_l").trim_suffix("_r")]
+
+
 func _make_part(skeleton: Skeleton3D, bone: int) -> PhysicalBone3D:
 	var bone_name := skeleton.get_bone_name(bone)
-	var info: Array = PARTS[bone_name.trim_suffix("_l").trim_suffix("_r")]
+	var info := _info(bone_name)
 	var part := PhysicalBone3D.new()
 	part.name = bone_name
 	part.bone_name = bone_name
-	part.collision_layer = 0
-	part.collision_mask = SOLID_MASK
+	_touch(part, true)
 	part.mass = info[2]
-	part.friction = 0.4
+	part.friction = 0.7
+	part.bounce = LimpBody.BOUNCE
 	part.gravity_scale = Player.LIMP_GRAVITY / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
-	part.angular_damp = 1.0
+	part.angular_damp = 0.1
 	# Bones run along their own +Y.
 	var middle: Vector3 = Vector3.UP * info[0] / 2.0
 	part.body_offset = Transform3D(Basis.IDENTITY, middle)
 
 	var shape := CollisionShape3D.new()
-	shape.shape = CapsuleShape3D.new()
-	shape.shape.radius = info[1]
-	shape.shape.height = maxf(info[0], info[1] * 2.0)
+	if BOXES.has(bone_name):
+		var box := BoxShape3D.new()
+		box.size = Vector3(BOXES[bone_name].x, info[0] + 0.06, BOXES[bone_name].y)
+		shape.shape = box
+		var turned := skeleton.get_bone_global_rest(bone).basis.orthonormalized() # Its width goes from side to side.
+		shape.basis = turned.inverse() * Basis(turned.y.cross(Vector3.BACK).normalized(), turned.y, turned.y.cross(Vector3.BACK).normalized().cross(turned.y))
+	else:
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = info[1]
+		capsule.height = maxf(info[0], info[1] * 2.0)
+		shape.shape = capsule
 	part.add_child(shape)
 
 	if info[3] is Array:

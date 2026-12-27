@@ -33,7 +33,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
 - **Sounds:** worked out on each machine from what it sees. Only what the server alone notices, such as a hit landing, is sent, unreliably, with `Match.hear()`.
 - **Debris:** not synced. Each machine breaks its own copy of a destroyed prop, so it must never affect the game.
-- **Ragdolls:** not synced. Each machine drops its own when a player dies, so bodies can settle differently and must never affect the game. A knocked out or dead player's real position is still simulated and synced; their ragdoll is only pulled along with it.
+- **Ragdolls:** not synced. Each machine drops its own when a player dies, so poses can differ. They are free physics. A knocked out or dead player's real position is synced: on the server, the hidden body flies by itself until something is hit, and from then on is pulled along with the server's ragdoll. On clients, a ragdoll that strays too far from the real position is steered back.
 
 ## Physics layers
 

@@ -21,7 +21,6 @@ const SAFE := 6.0 ## who wants to be this far from danger.
 const LOOK_ROUND := 0.25 ## Seconds between looking where to go.
 const WAYS := 16 ## How many ways she considers.
 const WORTH_IT := 0.15 ## How much safer a step has to be.
-const PERSON_BOUNCE := 0.4 ## Like BOUNCE. She lands like a player's body, see LimpBody.
 const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
 const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
 const PERSON_TOP := 1.15 ## Above the middle, for things that fly past her.
@@ -154,7 +153,7 @@ func show_pig(now: Dictionary) -> void:
 	_standing.set_deferred(&"disabled", not awake)
 	_lying.set_deferred(&"disabled", awake)
 	_surface.friction = 0.8 if def.is_person else 0.6
-	_surface.bounce = 0.0 if awake else PERSON_BOUNCE if def.is_person else BOUNCE
+	_surface.bounce = 0.0 if awake else LimpBody.BOUNCE if def.is_person else BOUNCE
 	if awake:
 		_yaw = atan2(basis.z.x, basis.z.z)
 		_goal_yaw = _yaw
