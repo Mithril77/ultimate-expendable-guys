@@ -15,14 +15,15 @@ const OLD_HAIR_COLORS: Array[StringName] = [&"hair_brown", &"hair_black", &"hair
 const FILE := "user://outfit.cfg"
 
 
-## Everything owned that fits in a slot, starting with nothing if that is allowed. Without their colours.
+## Everything owned that fits in a slot, starting with nothing if that is allowed, then from common to rare. Without their colours.
 static func options(slot: StringName, female: bool) -> Array[StringName]:
 	var found: Array[StringName] = []
 	if not FALLBACK.has(slot):
 		found.append(&"")
-	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.slot == slot and def.suits(female) and not def.base in found and Collection.owns(def.id):
-			found.append(def.base)
+	for rarity in PropDef.RARITY_COLORS.size():
+		for def: CosmeticDef in Registry.cosmetics.values():
+			if def.slot == slot and def.rarity == rarity and def.suits(female) and not def.base in found and Collection.owns(def.id):
+				found.append(def.base)
 	return found
 
 
