@@ -4464,9 +4464,9 @@ def sallet():
 
 def close_helm():
     """A knight's close helmet, all wedge: flat plates that meet in a sharp ridge down the front, from a blade of a crest over a
-    peaked brow to a pointed chin. The slit narrows to a point on either side. Mail hangs round the neck. All of it turns with the head."""
+    peaked brow to a pointed chin. The slit narrows to a point on either side. All of it turns with the head."""
     cloth = Cloth()
-    LINING, SKULL, BROW, JAW, SIDE, HINGE, CREST, MAIL = range(8)
+    LINING, SKULL, BROW, JAW, SIDE, HINGE, CREST = range(7)
     HEAD, around = {"head": 1}, lambda at: Vector((0, -.020, at.z))
     core = lambda at: Vector((0, .010, min(max(at.z, 1.60), 1.76)))
 
@@ -4520,14 +4520,6 @@ def close_helm():
             cloth.face(f"{low}{k} {low}{k + 1} {high}{k + 1} {high}{k}", CREST, (-.06, blade[k][0] - .02, blade[k][1] - .03))
         cloth.edges.setdefault(CREST, []).append((cloth.points[f"blade{k}"], cloth.points[f"blade{k + 1}"]))
 
-    # Mail, from under the helmet down over the neck.
-    fringe = [row(turns, .100, .110, .108, (1.592, 1.592, 1.596, 1.606, 1.612, 1.590, 1.580, 1.576)), row(turns, .104, .120, .110, 1.552), row(turns, .110, .121, .116, 1.518), row(turns, .124, .130, .128, [1.496 if c % 2 else 1.480 for c in range(8)])]
-    for r, line in enumerate(fringe):
-        for c, at in enumerate(line):
-            cloth.add(f"mail{r}_{c}", at, HEAD)
-    for r in range(3):
-        for c in range(7):
-            cloth.face(f"mail{r}_{c} mail{r}_{c + 1} mail{r + 1}_{c + 1} mail{r + 1}_{c}", MAIL, (0, .008, 1.53))
     cloth.mirror()
 
     rivets = [((.1315, .002, 1.722), .0065), ((.124, .024, 1.724), .0065), ((.108, .046, 1.726), .0065), ((.128, -.014, 1.676), .0065), ((.123, -.018, 1.650), .0065), ((.119, -.022, 1.624), .0065), ((.146, -.030, 1.716), .008)]
@@ -4564,10 +4556,7 @@ def close_helm():
                 tone = np.where(gap < wide * 1.7, 1, tone)
                 tone = np.where(gap < wide, 5, tone)
             result = np.where((stuff == own)[:, None], dye(KNIGHT_STEEL, tone), result)
-        band, lean = np.mod(v, 3), np.where(np.mod(np.floor(v / 3), 2) == 0, 1, -1)  # Rows of rings that lean one way and then the other.
-        ring = np.mod(u + lean * band, 3)
-        links = np.where(ring == 0, 4, np.where(ring == 1, 3 - (band == 0), np.where(band == 1, 0, 1))) - (z > 1.535)
-        return np.where((stuff == MAIL)[:, None], dye(MAIL_TONES, np.maximum(links, 0)), result)
+        return result
 
     points_, polygons, painted, second, *_ = cloth.result(paint)
     return points_, polygons, painted, second, None, None, None, None, False
