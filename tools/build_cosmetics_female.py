@@ -2253,22 +2253,21 @@ def athletic_shorts():
 
 
 def ranger_corset():
-    """A gathered blouse off the shoulders with striped sleeves tied into puffs, a laced leather corset under the bust, and straps that cross up to a choker."""
+    """A gathered blouse off the shoulders with striped sleeves tied into puffs, a short leather corset under the bust, laced in front and behind, and straps that cross up to a choker."""
     cloth = Cloth()
     BLOUSE, LINING, SLEEVE, STRAP = range(4)
     skin = lambda name: female.verts[body.points[name]]
     held = lambda name: body.weights[body.points[name]]
     chest = {"chest": 1}
-    rows = {"top": ((1.279, 1.286, 1.292, 1.284, 1.244, 1.266, 1.276, 1.276), ((0, .101), (.036, .112), (.074, .112), (.122, .086), (.123, -.026), (.113, -.089), (.072, -.119), (0, -.113)), chest),
-            "bust": ((1.262, 1.262, 1.262, 1.258, 1.234, 1.244, 1.246, 1.246), ((0, .121), (.034, .134), (.070, .139), (.1265, .095), (.122, -.022), (.110, -.080), (.070, -.108), (0, -.101)), chest),
-            "puff": ((1.222, 1.221, 1.221, 1.223, 1.220, 1.224, 1.224, 1.224), ((0, .110), (.036, .126), (.072, .128), (.115, .076), (.117, -.018), (.105, -.068), (.065, -.095), (0, -.087)), {"chest": .9, "spine": .1}),
-            "low": (1.206, ((0, .095), (.036, .099), (.070, .096), (.107, .055), (.111, -.007), (.100, -.055), (.061, -.086), (0, -.077)), {"chest": .8, "spine": .2}),
-            "rib": (1.160, ((0, .094), (.036, .093), (.060, .087), (.092, .047), (.100, -.008), (.090, -.045), (.052, -.069), (0, -.060)), {"spine": .55, "chest": .45}),
-            "waist": (1.105, ((0, .096), (.030, .095), (.054, .089), (.082, .048), (.090, -.006), (.080, -.036), (.047, -.056), (0, -.049)), {"spine": 1}),
-            "navel": (1.045, ((0, .105), (.036, .103), (.070, .097), (.106, .055), (.117, -.005), (.105, -.051), (.060, -.080), (0, -.068)), {"spine": .72, "hips": .28}),
-            "hip": (1.008, ((0, .120), (.042, .117), (.084, .111), (.127, .061), (.146, -.005), (.130, -.063), (.074, -.106), (0, -.100)), {"spine": .45, "hips": .55}),
-            "hem": ((.958, .970, .979, .984, .984, .983, .981, .979), ((0, .132), (.045, .129), (.093, .121), (.140, .068), (.167, -.005), (.149, -.075), (.085, -.130), (0, -.121)), {"spine": .2, "hips": .8}),
-            "tuck": ((.976, .986, .993, .998, .998, .997, .995, .993), ((0, .119), (.042, .116), (.085, .109), (.129, .060), (.153, -.005), (.136, -.067), (.078, -.116), (0, -.103)), {"spine": .3, "hips": .7})}
+    # Behind, everything dips in a V.
+    rows = {"top": ((1.279, 1.286, 1.292, 1.284, 1.246, 1.238, 1.206, 1.176), ((0, .101), (.036, .112), (.074, .112), (.122, .086), (.123, -.026), (.112, -.080), (.066, -.088), (0, -.067)), chest),
+            "bust": ((1.262, 1.262, 1.262, 1.258, 1.232, 1.224, 1.194, 1.166), ((0, .121), (.034, .134), (.070, .139), (.1265, .095), (.121, -.022), (.107, -.073), (.062, -.081), (0, -.063)), chest),
+            "puff": ((1.222, 1.221, 1.221, 1.223, 1.218, 1.210, 1.182, 1.156), ((0, .110), (.036, .126), (.072, .128), (.115, .076), (.116, -.018), (.103, -.064), (.058, -.076), (0, -.061)), {"chest": .9, "spine": .1}),
+            "low": ((1.206, 1.206, 1.206, 1.206, 1.204, 1.196, 1.170, 1.145), ((0, .095), (.036, .099), (.070, .096), (.107, .055), (.110, -.007), (.098, -.053), (.055, -.073), (0, -.059)), {"chest": .8, "spine": .2}),
+            "rib": ((1.160, 1.160, 1.160, 1.160, 1.158, 1.150, 1.136, 1.122), ((0, .094), (.036, .093), (.060, .087), (.092, .047), (.100, -.008), (.090, -.044), (.051, -.066), (0, -.056)), {"spine": .55, "chest": .45}),
+            "waist": (1.106, ((0, .096), (.030, .095), (.054, .089), (.082, .048), (.090, -.006), (.080, -.037), (.047, -.057), (0, -.051)), {"spine": 1}),
+            "hem": ((1.052, 1.062, 1.071, 1.077, 1.077, 1.074, 1.069, 1.062), ((0, .115), (.037, .112), (.071, .104), (.107, .056), (.117, -.006), (.106, -.049), (.063, -.079), (0, -.070)), {"spine": .8, "hips": .2}),
+            "tuck": ((1.064, 1.074, 1.082, 1.088, 1.088, 1.085, 1.080, 1.073), ((0, .106), (.035, .104), (.066, .097), (.100, .052), (.109, -.006), (.098, -.045), (.058, -.072), (0, -.063)), {"spine": .85, "hips": .15})}
     for name, (z, spots, weight) in rows.items():
         for i, (x, y) in enumerate(spots):
             cloth.add(f"{name}{i}", (x, y, z[i] if isinstance(z, tuple) else z), weight)
@@ -2291,12 +2290,12 @@ def ranger_corset():
     for high, down in zip(fine, fine[1:]):
         for a, b in zip(columns, columns[1:]):
             cloth.face(f"{high}{a} {high}{b} {down}{b} {down}{a}", BLOUSE, (0, -.008, cloth.points[down + "4"].z))
-    coarse = ["low", "rib", "waist", "navel", "hip", "hem", "tuck"]
+    coarse = ["low", "rib", "waist", "hem", "tuck"]
     for high, down in zip(coarse, coarse[1:]):
         for i in range(7):
             between = f"{high}{i}m" if high == "low" and i < 3 else ""
             cloth.face(f"{high}{i} {between} {high}{i + 1} {down}{i + 1} {down}{i}", LINING if down == "tuck" else BLOUSE, (0, 0, 1.5) if down == "tuck" else (0, -.008, cloth.points[down + "4"].z))
-    cloth.clear(BLOUSE, 1.02, 1.29, .004, arms=False)
+    cloth.clear(BLOUSE, 1.085, 1.29, .004, arms=False)
     # A frill along the top, that turns in to her skin.
     edge = [cloth.points[f"top{i}m"].copy() if t and i < 3 else cloth.points[f"top{i}"].lerp(cloth.points[f"top{i + 1}"], t) for i in range(7) for t in (0, .5)] + [cloth.points["top7"].copy()]
     for i, at in enumerate(edge):
@@ -2309,6 +2308,12 @@ def ranger_corset():
         cloth.face(f"seam{i} seam{i + 1} ruffle{i + 1} ruffle{i}", BLOUSE, (0, -.010, edge[i].z))
         cloth.face(f"ruffle{i} ruffle{i + 1} skin{i + 1} skin{i}", BLOUSE, edge[i] - Vector((0, 0, .1)))
 
+    # Half of the bow that ends the lacing behind, with a cord hanging from it.
+    for name, x, y, z in (("mid0", 0, -.078, 1.090), ("mid1", 0, -.078, 1.078), ("loop0", .026, -.080, 1.096), ("loop1", .029, -.080, 1.076), ("loop2", .015, -.089, 1.086),
+                          ("end0", .002, -.079, 1.082), ("end1", .010, -.080, 1.082), ("end2", .021, -.104, 1.004), ("end3", .013, -.104, 1.000)):
+        cloth.add("bow_" + name, (x, y, z), {"spine": .8, "hips": .2})
+    for line in ("mid0 loop0 loop2", "loop0 loop1 loop2", "loop1 mid1 loop2", "mid1 mid0 loop2", "end0 end1 end2 end3"):
+        cloth.face(["bow_" + n for n in line.split()], STRAP, (.012, 0, 1.07))
     # The choker.
     neck = {"chest": .3, "head": .7}
     for i in range(7):
@@ -2319,7 +2324,7 @@ def ranger_corset():
     for i in range(6):
         for a, b, inside in (("in0", "a", (0, -.046, 1.30)), ("a", "b", (0, -.046, 1.435)), ("b", "in1", (0, -.046, 1.55))):
             cloth.face(f"choker{i}{a} choker{i + 1}{a} choker{i + 1}{b} choker{i}{b}", STRAP, inside)
-    cloth.clear(STRAP, 1.30, 1.45, .003, arms=False)
+    cloth.clear(STRAP, 1.36, 1.45, .003, arms=False)
 
     # The sleeves: from a frill below the shoulder, tied into three puffs, and open like a bell at the end.
     letters = "pqrstv"
@@ -2378,32 +2383,32 @@ def ranger_corset():
         column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5) for v in (side, forward, z))
         front = forward > .012
         long = np.modf(np.abs(np.sin((column + deep) * 12.9898 + 4) * 43758.5453))[0]
+        edge = np.where(forward > -.010, 1.211, np.interp(side, (0, .055, .098, .110), (1.150, 1.175, 1.201, 1.210)))  # Of the corset: a V behind.
         # The linen: gathered at the frill and down into the corset, smooth between them.
         linen = 4 + (n[:, 2] > .30) - (n[:, 2] < -.35)
         linen = np.where((z > 1.281 - .018 * long) & (long > .40) & front, 3, linen)
-        linen = np.where((z < 1.224 + .016 * long) & (long > .35), 3, linen)
-        linen = np.where((z < 1.217) | front & (side < .005) & (z < 1.260), 2, linen)
+        linen = np.where((z < edge + .013 + .016 * long) & (long > .35), 3, linen)
+        linen = np.where((z < edge + .006) | front & (side < .005) & (z < 1.260), 2, linen)
         bow = front & (z > 1.248) & (z < 1.280) & ((np.abs(np.abs(z - 1.272) - side * .5) < .0045) & (side < .020) | (np.abs(side - (1.272 - z) * .45) < .0045) & (z < 1.272))
         linen = np.where(bow, 10, linen)
         # The corset: panels with seams, a trimmed edge, lacing down the front, and a brass plate where that ends.
         hide = 14 + (n[:, 2] > .30) - (n[:, 2] < -.40)
-        for seam in (np.interp(z, (.97, 1.105, 1.21), (.046, .034, .044)), np.interp(z, (.97, 1.105, 1.21), (.100, .066, .084))):
+        for seam in (np.interp(z, (1.06, 1.105, 1.21), (.038, .034, .044)), np.interp(z, (1.06, 1.105, 1.21), (.074, .062, .084))):
             hide = np.where((np.abs(side - seam) < .0042) & (np.abs(n[:, 1]) > .3), 13, hide)
         hide = np.where((np.abs(n[:, 0]) > .6) & (deep == -1), 13, hide)
-        hide = np.where(~front & (side < .004), 12, hide)
-        gap = np.interp(z, (1.03, 1.21), (.010, .017))
-        laced = front & (z > 1.030) & (z < 1.200)
+        gap = np.where(front, np.interp(z, (1.08, 1.21), (.010, .017)), np.interp(z, (1.07, 1.15), (.009, .016)))
+        laced = (n[:, 1] * forward > 0) & (z > np.where(front, 1.098, 1.078)) & (z < edge - .010)
         hide = np.where(laced & (side < gap), 12, hide)
         climb = np.mod(z * cosmetics.DENSITY, 8) / 8
         for way in (1, -1):
             hide = np.where(laced & (np.abs(p[:, 0] - way * (2 * np.abs(2 * climb - 1) - 1) * gap) < .0048), 16, hide)
         hide = np.where(laced & (side >= gap) & (side < gap + .008) & (np.mod(rows, 4) == 0), 18, hide)
-        hem = np.interp(np.degrees(np.arctan2(forward + .005, side)), (-90, -30, 0, 28, 52, 71, 90), (.979, .983, .984, .984, .979, .970, .958))
-        hide = np.where((z < hem + .009) | (z > 1.201), 16, hide)
-        plate = front & (side + np.abs(z - .998) * .75 < .026)
-        hide = np.where(plate, 18 + (z > 1.002) - (side + np.abs(z - .998) * .75 > .019), hide)
-        hide = np.where(front & (np.abs(side - .070) < .0042) & np.isin(rows, (131, 137, 143)), 18, hide)
-        torso = np.where(z > 1.211, linen, hide)
+        hem = np.interp(np.degrees(np.arctan2(forward + .005, side)), (-90, -48, -30, 0, 28, 56, 72, 90), (1.062, 1.069, 1.074, 1.077, 1.077, 1.071, 1.062, 1.052))
+        hide = np.where((z < hem + .008) | (z > edge - .009), 16, hide)
+        size = side + np.abs(z - 1.078) * .75
+        hide = np.where(front & (size < .021), 18 + (z > 1.080) - (size > .015), hide)
+        hide = np.where((np.abs(side - .054) < .0042) & np.isin(rows, (142, 147)) & (front | (z < edge - .012)), 18, hide)
+        torso = np.where(z > edge, linen, hide)
         # The sleeves: striped lengthways, gathered at the ties, with a trimmed end.
         x, y = np.interp(z, line[:, 2], line[:, 0]), np.interp(z, line[:, 2], line[:, 1])
         stripe = np.mod(np.floor((np.degrees(np.arctan2(forward - y, side - x)) + 180) / 22.5), 2) == 0
@@ -2421,9 +2426,9 @@ def ranger_corset():
 
 
 def ranger_skirt():
-    """A long wrap skirt, open over her left leg, on a wide belt with a brass buckle. Under it short shorts, a strap round each thigh, and buckled boots."""
+    """A long, high-waisted wrap skirt, open over her left leg, on a wide belt with a brass buckle. Under it short shorts, a strap round each thigh, and buckled boots."""
     cloth = Cloth()
-    SKIRT, LINING, BELT, METAL, FLAP, SHORTS, STRAP, BOOT, SOLE = range(9)
+    SKIRT, LINING, BELT, METAL, FLAP, SHORTS, STRAP, BOOT, SOLE, POUCH = range(10)
     COLUMNS, COUNT = 30, 20
     chosen = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "thigh"} for v in f)]
     count = len(female.verts)
@@ -2434,16 +2439,16 @@ def ranger_skirt():
         turn = math.radians(90 - column * 360 / COLUMNS)
         way = Vector((math.cos(turn), math.sin(turn), 0))
         high = max(z, .895)
-        near = max(((figure.ray_cast(Vector((0, -.004, level)) + way, -way)[0] or Vector()) - Vector((0, -.004, level))).to_2d().length for level in (high, high - .02))
+        near = max(((figure.ray_cast(Vector((0, -.004, level)) + way, -way)[0] or Vector()) - Vector((0, -.004, level))).to_2d().length for level in ((high,) if z > 1.0 else (high, high - .02)))
         fall = max(0, .935 - z)
         return Vector((0, -.004, z)) + way * (near + out + float(np.interp(fall, (0, .10, .30, .55, .80), (0, .012, .038, .062, .080))) + wave * float(np.interp(fall, (0, .10, .80), (.001, .007, .018))))
 
     JOINTS = (.920, .680, .430, .180)
 
     def weight(column, z):
-        spine = float(np.interp(z, (.965, 1.0), (.12, .35)))
+        spine = float(np.interp(z, (.965, 1.0, 1.025, 1.063, 1.095), (.12, .35, .55, .78, 1)))
         if z > .935:
-            return {"hips": 1 - spine, "spine": spine}
+            return {"hips": 1 - spine, "spine": spine} if spine < 1 else {"spine": 1}
         loose = float(np.interp(z, (.880, .935), (1, 0)))
         held = {"hips": 1 - loose} if loose < 1 else {}
         parts = [1.0, 0.0, 0.0]
@@ -2461,17 +2466,19 @@ def ranger_skirt():
     for c in range(10):
         cloth.strip(f"skirt{c}", [spot(c * 3, z, .010) for z in JOINTS])
     # The waist goes all the way round, down to under the belt.
-    for name, z, out in (("yoke0", 1.003, .009), ("yoke1", .955, .013), ("yoke2", .912, .014)):
-        for c in range(0, COLUMNS, 2):
-            cloth.add(f"{name}_{c}", spot(c, z, out), weight(c, max(z, .936)))
-            if name != "yoke1":
-                cloth.add(f"{name}_{c}_in", spot(c, z, .003), weight(c, max(z, .936)))
-    for c in range(0, COLUMNS, 2):
-        d = (c + 2) % COLUMNS
-        for a, b in (("yoke0", "yoke1"), ("yoke1", "yoke2")):
-            cloth.face(f"{a}_{c} {a}_{d} {b}_{d} {b}_{c}", SKIRT, (0, -.004, .95))
-        cloth.face(f"yoke0_{c} yoke0_{d} yoke0_{d}_in yoke0_{c}_in", SKIRT, (0, -.004, .5))
-        cloth.face(f"yoke2_{c} yoke2_{d} yoke2_{d}_in yoke2_{c}_in", SKIRT, (0, -.004, 1.5))
+    waist = ((1.094, .006), (1.045, .010), (1.000, .012), (.955, .013), (.912, .014))
+    for i, (z, out) in enumerate(waist):
+        for c in range(COLUMNS):
+            fold = (.5 - c % 2) * float(np.interp(z, (.94, 1.0, 1.08), (0, .005, .001)))  # Gathered.
+            cloth.add(f"yoke{i}_{c}", spot(c, z, out + fold), weight(c, max(z, .936)))
+            if i in (0, 4):
+                cloth.add(f"yoke{i}_{c}_in", spot(c, z, .002), weight(c, max(z, .936)))
+    for c in range(COLUMNS):
+        d = (c + 1) % COLUMNS
+        for i in range(4):
+            cloth.face(f"yoke{i}_{c} yoke{i}_{d} yoke{i + 1}_{d} yoke{i + 1}_{c}", SKIRT, (0, -.004, waist[i + 1][0]))
+        for i, z in ((0, .5), (4, 1.5)):
+            cloth.face(f"yoke{i}_{c} yoke{i}_{d} yoke{i}_{d}_in yoke{i}_{c}_in", SKIRT, (0, -.004, z))
     # The wrap: from an edge that slants from the buckle to her right, round behind her, to her left hip.
     edge_at = lambda z: float(np.interp(z, (.20, .60, .930), (2.6, .9, -2.6)))
     LAST = 20.6
@@ -2530,6 +2537,20 @@ def ranger_skirt():
         m = (k + 1) % 6
         cloth.face(f"plate{k} plate{m} plate", METAL, (0, y - .1, .926))
         cloth.face(f"plate{k} plate{m} plate{m}_in plate{k}_in", METAL, (0, y, .926))
+    # A pouch on the belt, behind her right hip.
+    POUCH_AT = 11.6
+    base, tip = spot(POUCH_AT, .900, .016), spot(POUCH_AT, .900, .050)
+    out = (tip - base).normalized()
+    across = Vector((-out.y, out.x, 0))
+    for name, u, v, deep in (("tl", -1, 1, .9), ("tr", 1, 1, .9), ("br", 1, -1, 1), ("bl", -1, -1, 1)):
+        at = base + across * u * (.028 if v > 0 else .032) + Vector((0, 0, .034 * v))
+        cloth.add(f"pouch_{name}", at + out * .030 * deep, {"hips": 1})
+        cloth.add(f"pouch_{name}_in", at, {"hips": 1})
+    middle = base + out * .014
+    names = ("tl", "tr", "br", "bl")
+    cloth.face([f"pouch_{name}" for name in names], POUCH, middle)
+    for a, b in zip(names, names[1:] + names[:1]):
+        cloth.face(f"pouch_{a} pouch_{b} pouch_{b}_in pouch_{a}_in", POUCH, middle)
     skirt = cloth
 
     # Both legs: the shorts are her own polygons, a little further out.
@@ -2597,6 +2618,14 @@ def ranger_skirt():
         lift = (z - .928 + .011 * np.sin(np.radians(round_ * 360 / COLUMNS))) * cosmetics.DENSITY
         hide = np.where(np.abs(lift) > 1.6, 13, 15)
         hide = np.where((np.abs(lift) < .6) & (np.mod(np.floor(round_ * 4), 5) == 0), 18, hide)
+        # The waist: gathers of uneven length under the corset.
+        tuck = np.floor(round_ * 2)
+        cloth_ = np.where((stuff == SKIRT) & (z > 1.060 - .100 * chance(tuck, 9)) & (chance(tuck, 5) > .45), 8, cloth_)
+        bag = 14 + (n[:, 2] > .4) - (n[:, 2] < -.4)
+        bag = np.where(z > .902, 15, bag)
+        bag = np.where(np.abs(z - .901) < .0042, 12, bag)
+        middle_ = np.hypot(p[:, 0] - tip.x, forward - tip.y)
+        bag = np.where((middle_ < .026) & (np.abs(z - .905) < .0085) & (np.abs((p[:, 0] - base.x) * across.x + (forward - base.y) * across.y) < .0065), 18, bag)
         size = side / .040 + np.abs(z - .926) / .052
         metal = np.where(size > .80, 17, np.where((size > .30) & (size < .48), 17, 18 + (n[:, 2] > .05)))
         flap = 4 - cosmetics.threads(column, deep, rows)
@@ -2614,8 +2643,8 @@ def ranger_skirt():
         boot = np.where((z > .385) & (np.abs(n[:, 2]) < .8), 14, boot)
         thigh = 14 + (n[:, 2] > .3)
         thigh = np.where((n[:, 1] > .3) & (np.abs(side - .078) < .0090), 18, thigh)
-        colour = np.select([stuff == LINING, stuff == BELT, stuff == METAL, stuff == FLAP, stuff == SHORTS, stuff == STRAP, stuff == BOOT, stuff == SOLE],
-                           [7, hide, metal, flap, 21 - (z < .826), thigh, boot, 12], cloth_)
+        colour = np.select([stuff == LINING, stuff == BELT, stuff == METAL, stuff == FLAP, stuff == SHORTS, stuff == STRAP, stuff == BOOT, stuff == SOLE, stuff == POUCH],
+                           [7, hide, metal, flap, 21 - (z < .826), thigh, boot, 12, bag], cloth_)
         return cosmetics.dye(cosmetics.RANGER, colour)
 
     return cloth.result(paint)
