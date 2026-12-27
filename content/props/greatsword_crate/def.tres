@@ -10,5 +10,5 @@ scene = ExtResource("scene")
 is_small = true
 item = &"greatsword"
 item_at = Vector3(0, 1, 0)
-rarity = 1
+rarity = 2
 health = 1000

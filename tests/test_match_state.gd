@@ -51,10 +51,10 @@ func test_picking_is_first_come_first_served() -> void:
 
 func test_rarity_decides_what_is_dealt() -> void:
 	var state := MatchState.new()
-	state.rules.rarity_chances = [0.0, 1.0]
+	state.rules.rarity_chances = [0.0, 1.0, 0.0]
 	for i in 20:
 		check_equal(Registry.props[state._random_prop(Registry.props)].rarity, PropDef.Rarity.UNCOMMON)
-	state.rules.rarity_chances = [1.0, 0.0]
+	state.rules.rarity_chances = [1.0, 0.0, 0.0]
 	for i in 20:
 		var id := state._random_prop(Registry.props)
 		check(Registry.props[id].rarity == PropDef.Rarity.COMMON and id != &"testing_block", "dealt %s" % id)
