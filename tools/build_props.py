@@ -36,6 +36,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
 PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
+PLAIN["cast iron"] = ["0c0c0d", "161617", "212122", "2d2d2e", "3b3b3b", "4a4948", "5d5b59", "7a7774"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -1055,49 +1056,49 @@ def claymore_legs():
 
 
 def magic_cannon():
-    """The Magic Cannon: a fat iron barrel tilted 45 degrees up and forwards (-Z), with glowing runes round it, between two
-    stone cheeks on a stone slab. Keep it in step with the scene's collision and muzzle. Its numbers are for one 3.8 m tall,
-    and `size` brings that down to 2 m."""
+    """The Magic Cannon: an old cast iron barrel tilted 45 degrees up and forwards (-Z) on a stand of thick planks, with one
+    glowing rune carved into its back. Keep it in step with the scene's collision and muzzle. Its numbers are for one
+    3.8 m tall, and `size` brings that down to 2 m."""
     lean, size = .5 ** .5, .53
     tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 2.05, 0]) * size  # The barrel's own z runs out of its mouth.
+    glyph = np.array([[c == "1" for c in row] for row in RUNES[2].split()])
+    glyph = np.pad(glyph[:, :4], 1)
+    edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
 
-    def runes(image, at):
+    def carved(image, at):
         x, y, z = np.moveaxis((at - pivot) / size @ tilt, -1, 0)
-        far, cell = np.hypot(x, y), .045
-        turn = (np.degrees(np.arctan2(y, x)) + 22.5) % 360
-        side = (turn // 45).astype(int)
-        i = np.floor(-np.radians(turn % 45 - 22.5) * far / cell / 2 + 2.5).astype(int)
-        for start in (-.62, .5):
-            j = np.floor((start + .63 - z) / cell / 2).astype(int)
-            glyphs = np.array([[[c == "1" for c in row] for row in RUNES[(k * 5 + (start > 0)) % 8].split()] for k in range(8)])
-            on = (i >= 0) & (i < 5) & (j >= 0) & (j < 7) & (far > .4)
-            on &= glyphs[side, np.clip(j, 0, 6), np.clip(i, 0, 4)]
-            image[on] = rgb(RUNE_GLOW[1])
-        # The light down its throat, in a swirl.
-        deep = (z > 1.3) & (far < .6)
-        swirl = np.floor((np.degrees(np.arctan2(np.floor(y / .05), np.floor(x / .05))) + np.floor(far / .05) * 22) / 40).astype(int)
-        image[deep] = rgb(PLAIN["black"][1])
-        image[deep & (swirl % 3 == 0)] = rgb(RUNE_GLOW[0])
-        image[deep & (far < .16)] = rgb(RUNE_GLOW[1])
+        far = np.hypot(x, y)
+        i, j = np.floor(x / .1 + 3).astype(int), np.floor((.02 - z) / .1).astype(int)
+        on = (y < -.4) & (i >= 0) & (i < 6) & (j >= 0) & (j < 9)
+        i, j = np.clip(i, 0, 5), np.clip(j, 0, 8)
+        image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
+        image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
+        image[(z > 1.54) & (far < .5)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
 
-    tube = lambda rings, tone, stone, decal: ([Loft([(z * size, 0, 0, r * size) for z, r in rings], tone, stone, decal)], [], tilt, pivot)
-    parts = [tube([(-1.62, .3), (-1.5, .6), (-1.2, .74), (-.7, .74), (.4, .66), (1.42, .64)], 0, "dark iron", runes)]
-    for z, r in ((-.95, .8), (.18, .74), (1.24, .72)):
-        parts.append(tube([(z - .07, r - .03), (z - .05, r), (z + .05, r), (z + .07, r - .03)], .05, "steel", None))
-    parts.append(tube([(-1.78, .12), (-1.7, .17), (-1.6, .12)], .05, "steel", None))
+    tube = lambda rings, tone: ([Loft([(z * size, 0, 0, r * size) for z, r in rings], tone, "cast iron", carved)], [], tilt, pivot)
+    parts = [tube([(-1.55, .3), (-1.46, .62), (-1.3, .75), (-.02, .69), (.02, .62), (1.12, .5), (1.36, .54), (1.55, .6)], 0)]
+    for z, r in ((-1.18, .8), (.04, .74), (1.1, .57)):
+        parts.append(tube([(z - .07, r - .04), (z - .04, r), (z + .04, r), (z + .07, r - .04)], .08))
+    parts.append(tube([(-1.6, .13), (-1.68, .1)][::-1], 0))
+    parts.append(tube([(-1.94, .09), (-1.86, .19), (-1.76, .19), (-1.66, .1)], .05))  # The knob.
     for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
-        a, b = [np.array([.72 * np.cos(t), .72 * np.sin(t), 1.52]) * size / [np.cos(np.pi / 8), np.cos(np.pi / 8), 1] for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
+        a, b = [np.array([.55 * np.cos(t), .55 * np.sin(t), 1.6]) * size / [np.cos(np.pi / 8), np.cos(np.pi / 8), 1] for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
         out = (a + b) / 2 * [1, 1, 0]
-        boards, nails, turn, at = limb(a, b, .13 * size, .09 * size, .05, "steel", out / np.linalg.norm(out), stamp="lip")
+        boards, nails, turn, at = limb(a, b, .13 * size, .1 * size, .08, "cast iron", out / np.linalg.norm(out), stamp="lip")
         parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
-    # The carriage.
-    slab = Masonry(np.random.default_rng(93), (-.8, .8), (-.8, .8), (.35, .5), (.4, .65))
-    parts.append(([Board(np.array([(-1.4, -1.4), (1.4, -1.4), (1.4, 1.4), (-1.4, 1.4)]) * size, 0, .3 * size, stone=slab)], [], LAID, HERE))
+    # The stand: a cheek of three planks on either side, on two beams with planks across.
+    rng = np.random.default_rng(94)
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for s in (-1, 1):
-        for low, high, wide, top in ((.3, 1.0, 1.05, .86), (1.0, 1.7, .86, .62), (1.7, 2.3, .62, .4)):
-            parts.append(([Board(np.array([(-wide, low), (wide, low), (top, high), (-top, high)]) * size, -.16 * size, .16 * size, 0, stone="block")], [], quarter, np.array([s * size, 0, 0])))
-        parts.append(limb(pivot + [s * .7 * size, 0, 0], pivot + [s * 1.24 * size, 0, 0], .17 * size, .17 * size, 0, "steel", stamp="axle"))
+        planks, nails = [], []
+        for low, high, wide, top in ((.16, .5, .72, .62), (.5, .82, .6, .5), (.82, 1.2, .44, .32)):
+            planks.append(Board([(-wide, low), (wide, low), (top, high - .008), (-top, high - .008)], -.075, .075, rng.uniform(-.1, .08)))
+            nails += [(np.array([x * top, (low + high) / 2, .075]), np.array([0, 0, 1])) for x in (-.75, .75)]
+        parts.append((planks, nails, quarter if s > 0 else quarter.T, np.array([s * .53, 0, 0])))
+        parts.append(([Board(level(-.74, .74, .055, .055, .055), -.09, .09, -.1)], [], quarter, np.array([s * .53, 0, 0])))
+        parts.append(limb((s * .36, pivot[1], 0), (s * .64, pivot[1], 0), .085, .085, .05, "cast iron", stamp="axle"))
+    deck = [(-.72, -.42), (-.41, .0), (.01, .4), (.41, .72)]
+    parts.append(([Board(level(-.72, .72, (a + b) / 2, (a + b) / 2, (b - a) / 2 - .006), .1, .16 + rng.uniform(0, .008), rng.uniform(-.12, .06)) for a, b in deck], [], LAID, HERE))
     return parts, False
 
 
