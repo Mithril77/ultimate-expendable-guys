@@ -94,17 +94,19 @@ func _join() -> void:
 	_status.text = "Connecting..." if error == OK else "Codes need Steam to be running" if error == ERR_UNAVAILABLE else error_string(error)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Before anything else gets it, so that Escape works while typing too.
+func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
 		if _esc_menu.visible:
 			_esc_menu.back()
-		elif not game.local_player_data().is_empty():
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			_esc_menu.open()
-		_choosing_mode = false
-		_dressing = false
-		_looting = false
-	elif event is InputEventMouseButton and event.pressed and _in_body() \
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and _in_body() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
@@ -173,8 +175,6 @@ func _process(_delta: float) -> void:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
-	if not online and _esc_menu.visible:
-		_esc_menu.hide()
 	_stage.visible = not online
 	_menu.visible = not online and not _choosing_mode and not _dressing and not _looting
 	_wardrobe.visible = not online and _dressing
