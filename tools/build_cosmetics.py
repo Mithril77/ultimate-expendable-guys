@@ -2229,36 +2229,52 @@ def ragged_trousers():
 
 def kilt():
     """One long tartan cloth wrapped round him in layers: gathered behind, folded across the front, drawn up and tied at his left hip.
-    A single pelt goes round the waist over it and hangs down in front, under two thick belts, up to his navel. Wrapped shins and shoes with steel toes.
+    A single pelt goes round the waist over it and hangs down in front, under two thick belts, up to his navel. The same fur on his shins, bound with leather straps, over soft
+    leather shoes.
     His knees are bare, so it hides nothing."""
     cloth = Cloth()
-    INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, WRAP, SHOE = range(10)
+    INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, SHOE = range(9)
     HIPS = {"hips": 1}
     half = [Vector(v) for v in body.verts]
     lower = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "thigh", "knee", "shin", "foot"} for v in f)]
     figure = BVHTree.FromPolygons(half + [Vector((-v.x, v.y, v.z)) for v in half], lower + [tuple(v + len(half) for v in reversed(f)) for f in lower])
     leg = BVHTree.FromPolygons(half, lower)
 
-    # Rags wound round his shins, over the skin.
+    # Fur round his shins, folded over below the knee.
     AXIS = ((.09, .177, -.045), (.150, .170, -.052), (.250, .155, -.055), (.360, .150, -.052), (.460, .145, -.012))
-    rows = ((.452, -.004), (.460, .007), (.438, .010), (.424, .007), (.396, .010), (.376, .007), (.342, .011), (.318, .007), (.280, .011), (.256, .007), (.216, .010), (.194, .006), (.156, .009), (.134, .005), (.108, .008))
-    count = 12
-    for r, (z, out) in enumerate(rows):
-        for i in range(count):
-            turn = math.radians(i * 360 / count)
-            way = Vector((math.cos(turn), math.sin(turn), 0))
-            high = z + (.007 * math.sin(turn + r * 1.9) if 1 < r < len(rows) - 1 else 0)
-            middle = Vector((*(float(np.interp(high, [a[0] for a in AXIS], [a[k] for a in AXIS])) for k in (1, 2)), high))
-            # As far out as the skin gets anywhere near here, so that none of its corners stick out in between.
-            beside = [(leg.ray_cast(middle + Vector((0, 0, up)), Matrix.Rotation(math.radians(by), 3, "Z") @ way)[3] or 0) * math.cos(math.radians(by)) for by in (-20, -10, 0, 10, 20) for up in (-.012, 0, .012)]
-            at = middle + way * (max(beside) + out)
-            cloth.add(f"wrap{r}_{i}", (max(at.x, .004), at.y, at.z), body.SHIN)
-    for r in range(len(rows) - 1):
-        for i in range(count):
-            j, z = (i + 1) % count, rows[r + 1][0]
-            middle = [float(np.interp(z, [a[0] for a in AXIS], [a[k] for a in AXIS])) for k in (1, 2)]
-            cloth.face(f"wrap{r}_{i} wrap{r}_{j} wrap{r + 1}_{j} wrap{r + 1}_{i}", WRAP, (*middle, 0 if r == 0 else z))
-    cloth.clear(WRAP, .13, .44, .002, arms=False)
+    shin = lambda z: [np.interp(z, [a[0] for a in AXIS], [a[k] for a in AXIS]) for k in (1, 2)]
+
+    def on_shin(name, turn, z, out):
+        """Over the skin of his shin, by degrees. As far out as the skin gets anywhere near here, so that none of its corners stick out."""
+        way, middle = Vector((math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0)), Vector((*map(float, shin(z)), z))
+        beside = [(leg.ray_cast(middle + Vector((0, 0, up)), Matrix.Rotation(math.radians(by), 3, "Z") @ way)[3] or 0) * math.cos(math.radians(by)) for by in (-20, -10, 0, 10, 20) for up in (-.012, 0, .012)]
+        at = middle + way * (max(beside) + out)
+        cloth.add(name, (max(at.x, .004), at.y, at.z), body.SHIN)
+
+    count = 14
+    cuff = [.392 + (.020 if i % 2 else 0) + .006 * math.sin(i * 2.4) for i in range(count)]
+    rows = [(None, .004), (None, .013), (.428, .017), (.448, .015), (.460, .007), (.452, -.004)], [(.430, .004), (.370, .008), (.320, .009), (.270, .009), (.220, .009), (.170, .009), (.132, .009), (.106, .009)]
+    for title, own in zip(("cuff", "shin"), rows):
+        for r, (z, out) in enumerate(own):
+            for i in range(count):
+                on_shin(f"{title}{r}_{i}", i * 360 / count, z or cuff[i] + (.012 if r == 0 else 0), out + (.003 if title == "shin" and (i + r) % 2 else 0))
+        for r in range(len(own) - 1):
+            for i in range(count):
+                j = (i + 1) % count
+                z = cloth.points[f"{title}{r}_{i}"].z
+                cloth.face(f"{title}{r}_{i} {title}{r}_{j} {title}{r + 1}_{j} {title}{r + 1}_{i}", FUR, (*map(float, shin(z)), z if 0 < r < 4 or title == "shin" else 2 if r == 0 else 0))
+    # One long strap wound down over it.
+    TOP, PITCH, WIDE, TURNS = .375, .060, .013, 4.3
+    steps = int(TURNS * count)
+    for k in range(steps + 1):
+        turn = k * 360 / count
+        z = TOP - PITCH * turn / 360
+        for name, up, out in (("a", WIDE, .007), ("b", WIDE - .002, .0145), ("c", .002 - WIDE, .0145), ("d", -WIDE, .007)):
+            on_shin(f"wound{name}{k}", turn, z + up, out)
+    for k in range(steps):
+        for high, low, z in (("a", "b", -.1), ("b", "c", 0), ("c", "d", .1)):
+            at = cloth.points[f"wound{high}{k}"].z
+            cloth.face(f"wound{high}{k} wound{high}{k + 1} wound{low}{k + 1} wound{low}{k}", STRAP, (*map(float, shin(at)), at + z))
 
     # The same shoes as under his trousers.
     points, polygons, _, shoes, weights = trousers([("hem", .765, (.116, 0), .1, .11, body.THIGH), ("calf", .345, (.155, -.036), .08, .09, body.SHIN)], [], None)
@@ -2455,11 +2471,18 @@ def kilt():
         result = np.where((stuff == LINING)[:, None], tartan(a, b) * .42, result)
 
         # Fur: long tufts, each dark at the root and pale at the tip, darker down the sides.
-        tuft = np.floor((row + 8 * chance(column, 3)) / 8)
-        within = np.mod(row + np.floor(8 * chance(column, 3)), 8)
-        tone = 1 + (chance(column, tuft) > .35) + (within < 3) + (chance(np.floor(column / 2), tuft + 7) > .72) - (within == 7)
+        hair = np.where(z < .5, u, column)  # The tufts on his shins run down all the way round.
+        tuft = np.floor((row + 8 * chance(hair, 3)) / 8)
+        within = np.mod(row + np.floor(8 * chance(hair, 3)), 8)
+        tone = 1 + (chance(hair, tuft) > .35) + (within < 3) + (chance(np.floor(hair / 2), tuft + 7) > .72) - (within == 7)
         end = np.interp(turn, [c * 360 / TUFTS for c in range(TUFTS + 1)], pelt + pelt[:1])
-        tone = np.where(z - end < .016, tone - 1, tone)
+        # On his shins: dark beside the strap, which presses it in, and at the edge of the fold.
+        middle = shin(z)
+        around = np.mod(np.degrees(np.arctan2(forward - middle[1], side - middle[0])), 360) / 360
+        beside = np.abs(np.mod(TOP - PITCH * around - z + PITCH / 2, PITCH) - PITCH / 2)
+        folded = np.interp(around * count, range(count + 1), cuff + cuff[:1])
+        bound = (z < .5) & ((z < folded) & (beside < WIDE + .007) | (z > folded) & (z < folded + .012))
+        tone = np.where(bound | (z > .5) & (z - end < .016), tone - 1, tone)
         tone = np.where((z < .926) & (z > .908) | (z < .998) & (z > .990) | (z > .969) & (z < .977), tone - 1, tone)  # Pressed in by the belt.
         result = np.where((stuff == FUR)[:, None], swatch[5 + np.clip(tone, 0, 4).astype(int)], result)
 
@@ -2470,24 +2493,22 @@ def kilt():
         tone = np.where((level > .010) & (level < .0175) & (np.mod(u, 3) != 0), 4, tone)
         tone = np.where((level < .005) & (n[:, 1] > .5) & (np.where(upper, -1, 1) * p[:, 0] > .085) & (np.mod(column, 5) == 0), 0, tone)
         result = np.where((stuff == STRAP)[:, None], dye(LEATHER, tone - (n[:, 2] < -.5)), result)
+        tone = np.where(beside > WIDE - .004, 1, 2 + (chance(np.floor(around * 16), 4) > .7))
+        result = np.where(((stuff == STRAP) & (z < .5))[:, None], dye(LEATHER, tone), result)
         # The buckles: worn brass, bright along the outside.
         outer = np.min([np.maximum(np.abs(p[:, 0] - x) / .046, np.abs(z - middle) / .037) for middle, _, x in BELTS], axis=0)
         tone = np.where((n[:, 1] > .5) & ((outer > .84) | (outer < .55)), 2, 1)
         tone = np.where((n[:, 2] < -.4) | (n[:, 1] < .2) & (n[:, 2] < .4), 0, tone)
         result = np.where((stuff == BUCKLE)[:, None], dye(BRASS, tone), result)
 
-        # Wrapped shins: strips that cross, dark where one goes under the next.
-        wound = np.mod(np.round((z + .20 * (side - .16) * np.where(n[:, 1] > 0, 1, -1)) * DENSITY), 8)
-        tone = 2 + (n[:, 2] > .25) - (n[:, 2] < -.25) - threads(np.abs(column), deep, row)
-        tone = np.where(wound == 0, 0, np.where(wound == 1, 3, tone))
-        result = np.where((stuff == WRAP)[:, None], dye(SHIN_RAGS, tone), result)
-        # Shoes: dark leather, and a dented steel cap over the toes.
-        tone = 1 + (n[:, 2] > .45) - (z < .0245)
-        shoe = dye(RAG_WRAPS, tone)
-        cap = (forward > .118) & (z > .0245)
-        steel = 2 + (n[:, 2] > .45) - (chance(np.floor(column / 2), np.floor(deep / 2)) > .80)
-        steel = np.where(forward < .127, 0, steel)
-        shoe = np.where(cap[:, None], dye(PLATE, steel), shoe)
+        # Shoes: soft dark leather, sewn round the toes, with a strap over the foot.
+        tone = 2 + (n[:, 2] > .45) - (n[:, 2] < -.3) - (chance(np.floor(column / 3), np.floor(deep / 2)) > .85)
+        seam = np.abs(np.hypot((side - .186) * 1.15, forward - .105) - .062) < .005
+        tone = np.where(seam & (forward > .09) & (z > .035), np.where(np.mod(column + deep, 3) == 0, 3, 0), tone)
+        shoe = dye(SHIN_RAGS, np.where(z < .0245, 0, tone))
+        across = np.abs(forward - .052 + .25 * (side - .18))
+        strap = (across < .015) & (z > .0245)
+        shoe = np.where(strap[:, None], dye(LEATHER, np.where(across > .010, 1, 2)), shoe)
         result = np.where((stuff == SHOE)[:, None], shoe, result)
         return np.clip(result, 0, 255)
 
