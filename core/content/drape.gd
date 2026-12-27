@@ -11,8 +11,10 @@ const AIR := 0.85 ## How hard the air holds it back, per second.
 const SETTLE := 4.0 ## How fast it stops swinging, per second.
 const GRAVITY := 9.8
 const LEG := 0.075 ## Radius of the thigh. The skin is this far from the bone or less.
+const HIS_LEG := 0.11 ## The same for the male, in his pants.
 const ROOM := 0.02 ## Between leg and cloth.
 const LAID := 0.12 ## Metres that a leg has to push before the cloth lies on it instead of hanging.
+const SHORT := 0.3 ## Metres. A skirt no longer than this starts at the crease of a raised leg, or all of it would end up behind the leg.
 const GROUND := 0.03
 
 
@@ -42,7 +44,7 @@ static func is_cloth(bone_name: String) -> bool:
 
 
 ## Gives the body the cloth's own bones, and something to move them. Returns null if it has none.
-static func add_to(body: Skeleton3D, cloth: Skeleton3D) -> Drape:
+static func add_to(body: Skeleton3D, cloth: Skeleton3D, leg_radius := LEG) -> Drape:
 	var drape := Drape.new()
 	for i in cloth.get_bone_count():
 		var bone_name := cloth.get_bone_name(i)
@@ -61,7 +63,7 @@ static func add_to(body: Skeleton3D, cloth: Skeleton3D) -> Drape:
 		drape.free()
 		return null
 	for strip_name in drape._names:
-		drape._strips.append(_make_strip(body, strip_name))
+		drape._strips.append(_make_strip(body, strip_name, leg_radius))
 	var others := body.find_children("*", "Drape", false, false)
 	body.add_child(drape)
 	if drape._strips[0].is_skirt and others: # What lies on a skirt has to know where the skirt went.
@@ -69,7 +71,7 @@ static func add_to(body: Skeleton3D, cloth: Skeleton3D) -> Drape:
 	return drape
 
 
-static func _make_strip(body: Skeleton3D, strip_name: String) -> Strip:
+static func _make_strip(body: Skeleton3D, strip_name: String, leg_radius: float) -> Strip:
 	var strip := Strip.new()
 	strip.is_skirt = strip_name.begins_with("skirt")
 	while body.find_bone("%s_%d" % [strip_name, strip.bones.size()]) >= 0:
@@ -94,7 +96,7 @@ static func _make_strip(body: Skeleton3D, strip_name: String) -> Strip:
 			var top := body.get_bone_global_rest(joints[1 if on_shin else 0]).origin
 			var bottom := body.get_bone_global_rest(joints[2 if on_shin else 1]).origin
 			var middle := top.lerp(bottom, clampf(inverse_lerp(top.y, bottom.y, point.y), 0.0, 1.0))
-			near[joints[1 if on_shin else 0]] = maxf(0.0, (point - middle).dot(strip.out) - LEG - ROOM)
+			near[joints[1 if on_shin else 0]] = maxf(0.0, (point - middle).dot(strip.out) - leg_radius - ROOM)
 		strip.legs.append(near)
 	return strip
 
@@ -171,7 +173,12 @@ func _lift(strip: Strip, i: int, hips: Transform3D) -> Vector3:
 		var share := clampf(_overlap(strip, i, hips, leg, down) / LAID, 0.0, 1.0)
 		if share > most:
 			most = share
-			lifted = down.lerp(_moved[leg] * (strip.rest[i] - strip.out * strip.legs[i][leg]), share)
+			var laid: Vector3 = _moved[leg] * (strip.rest[i] - strip.out * strip.legs[i][leg])
+			if strip.is_skirt and strip.rest[0].y - strip.rest[-1].y < SHORT:
+				var joint := get_skeleton().get_bone_global_rest(leg).origin
+				var raised := maxf(0.0, (_moved[leg].basis * strip.out).dot(hips.basis.y))
+				laid -= _moved[leg].basis.y * raised * ((strip.rest[i] - joint).dot(strip.out) + strip.rest[0].y - joint.y)
+			lifted = down.lerp(laid, share)
 	return lifted
 
 

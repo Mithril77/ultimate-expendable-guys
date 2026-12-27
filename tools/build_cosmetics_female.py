@@ -14,6 +14,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 body = female.base
+Cloth = cosmetics.Cloth
 body.verts = female.upright_verts  # Everything here is laid out on the upright body, and moved with her head at the end.
 PLACE = Vector((0, female.FORWARD, female.LONGER))
 cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
@@ -639,89 +640,6 @@ def viking_braids():
         return cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
 
     return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
-
-
-class Cloth:
-    """Collects the points and polygons of something she wears on her body. Give only her right half, and then mirror() it."""
-
-    def __init__(self):
-        self.points, self.weights, self.sway, self.bones, self.polygons, self.stuff = {}, {}, {}, {}, [], []
-
-    def add(self, name, at, weight, sway=0.0):
-        assert name not in self.points, f"two points called {name}"
-        self.points[name], self.weights[name], self.sway[name] = Vector(at), body.on_side(weight, "_r"), sway
-
-    def face(self, names, stuff, inside, inwards=False):
-        """Faces away from the spot `inside`, or towards it."""
-        names = names.split() if isinstance(names, str) else list(names)
-        q = [self.points[n] for n in names]
-        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector())
-        if (normal.dot(sum(q, Vector()) / len(q) - Vector(inside)) < 0) != inwards:
-            names.reverse()
-        self.polygons.append(names)
-        self.stuff.append(stuff)
-
-    def strip(self, name, joints, holder="hips"):
-        """A strip of bones from the top down, that Drape swings from the hips, or from another bone. If that one is on her right,
-        end the name with an r, for mirror()."""
-        for k, at in enumerate(joints):
-            below = joints[k + 1] if k + 1 < len(joints) else at + (at - joints[k - 1]) * .2
-            self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else holder, at, below)
-
-    def clear(self, stuff, low, high, margin=.005):
-        """Moves this stuff out until her skin between these heights is this far under it, wherever it covers her."""
-        body.build()
-        skin = []
-        for part in [o for o in female.base.bpy.data.objects if o.type == "MESH"]:
-            for polygon in part.data.polygons:
-                q = [part.data.vertices[v].co.copy() for v in polygon.vertices]
-                if min(p.x for p in q) > -1e-5 and max(p.z for p in q) > low and min(p.z for p in q) < high:
-                    middle = sum(q, Vector()) / len(q)
-                    skin += [(at, polygon.normal.copy()) for a, b in zip(q, q[1:] + q[:1]) for at in (a.lerp(middle, .02), a.lerp(b, .5).lerp(middle, .02), a.lerp(middle, .5))] + [(middle, polygon.normal.copy())]
-        own, deep = [f for f, of in zip(self.polygons, self.stuff) if of == stuff], .025
-        order = {n: i for i, n in enumerate(self.points)}
-        for _ in range(40):
-            tree = BVHTree.FromPolygons(list(self.points.values()), [[order[n] for n in f] for f in own])
-            moves = {}
-            for at, way in skin:
-                _, facing, index, far = tree.ray_cast(at - way * deep, way, deep + margin)
-                if index is not None and facing.dot(way) > .2 and far < deep + margin - 1e-4:
-                    for n in own[index]:
-                        if far < moves.get(n, (9,))[0]:
-                            moves[n] = far, way
-            for n, (far, way) in moves.items():
-                x = self.points[n].x
-                self.points[n] += way * (deep + margin - far) * .6
-                self.points[n].x = 0 if x == 0 else max(self.points[n].x, .001)
-            if not moves:
-                return
-        print(f"still {len(moves)} points too close to her skin")
-
-    def mirror(self):
-        other = {n: n if abs(p.x) < 1e-5 else n + "*" for n, p in self.points.items()}
-        left = lambda bone: bone.replace("r_", "l_") if bone in self.bones else bone[:-2] + "_l" if bone.endswith("_r") else bone
-        for n, twin in other.items():
-            if twin != n:
-                x, y, z = self.points[n]
-                self.points[twin], self.sway[twin] = Vector((-x, y, z)), self.sway[n]
-                self.weights[twin] = {left(bone): w for bone, w in self.weights[n].items()}
-        self.polygons += [[other[n] for n in reversed(f)] for f in self.polygons]
-        self.stuff += self.stuff
-        self.bones |= {left(bone): (left(parent), *(Vector((-x, y, z)) for x, y, z in ends)) for bone, (parent, *ends) in self.bones.items()}
-
-    def result(self, paint):
-        """What build() needs. paint also gets what each spot is made of."""
-        order = {n: i for i, n in enumerate(self.points)}
-        points, polygons = list(self.points.values()), [tuple(order[n] for n in f) for f in self.polygons]
-        tree, stuff = BVHTree.FromPolygons(points, polygons), np.array(self.stuff)
-
-        def painted(p, n, soft, _):
-            def under(at, way):  # Where polygons cross, the one that faces the right way.
-                return min(tree.find_nearest_range(Vector(at), .004) or [tree.find_nearest(Vector(at))], key=lambda hit: (round(1 - hit[1].dot(Vector(way)), 3) > .002, hit[3]))[2]
-
-            return paint(p, n, stuff[[under(at, way) for at, way in zip(p, n)]])
-
-        return points, polygons, painted, [False] * len(polygons), list(self.weights.values()), None, None, None, False, list(self.sway.values()), self.bones
 
 
 # The polygons of a top from the neck to under the bust, for points with these names.
