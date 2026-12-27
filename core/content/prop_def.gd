@@ -2,8 +2,8 @@ class_name PropDef
 extends Resource
 ## One placeable prop. Lives at content/props/<id>/def.tres
 
-enum Rarity { COMMON, UNCOMMON }
-const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
+enum Rarity { COMMON, UNCOMMON, RARE }
+const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Color(0.35, 0.6, 1.0)]
 
 @export var display_name := ""
 @export var scene: PackedScene

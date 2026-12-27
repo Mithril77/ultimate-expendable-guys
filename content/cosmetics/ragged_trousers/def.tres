@@ -9,7 +9,6 @@
 script = ExtResource("script")
 display_name = "Ragged Trousers & Wrapped Boots"
 slot = &"lower"
-rarity = 1
 bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Legs"])

@@ -9,7 +9,6 @@
 script = ExtResource("script")
 display_name = "Ragged Tunic & Fingerless Gloves"
 slot = &"upper"
-rarity = 1
 bone = &""
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
