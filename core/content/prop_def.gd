@@ -54,7 +54,7 @@ const WEAK_SPOT := &"weak_spot"
 ## Chance of being dealt relative to others of the same rarity. 0 is never.
 @export var weight := 1.0
 
-const TILTS: Array[float] = [0.0, PI / 4.0, -PI / 4.0] ## From 45 degrees up.
+const TILTS: Array[float] = [0.0, PI * 40.0 / 180.0, -PI / 4.0] ## From 45 degrees up. Straight up leans 5 degrees, so that what it fires doesn't land back on it.
 
 ## Folder name, filled in by Registry.
 var id := &""
