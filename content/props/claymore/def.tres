@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/claymore/claymore.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Claymore"
+scene = ExtResource("scene")
+is_small = true
+needs_floor = true
+rarity = 2
+health = 1000
+sound_material = &"metal"

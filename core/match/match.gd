@@ -580,8 +580,8 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	return true
 
 
-func hit_prop_with_arrow(collider: Node) -> void:
-	if _hurt_prop(collider, ARROW_PROP_DAMAGE):
+func hit_prop_with_arrow(collider: Node, amount := ARROW_PROP_DAMAGE) -> void:
+	if _hurt_prop(collider, amount):
 		_dirty = true
 
 

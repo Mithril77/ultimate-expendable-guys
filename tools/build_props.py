@@ -1021,6 +1021,39 @@ def balloon():
     return parts, False, PROPS / "balloon_floor"
 
 
+FRONT = ["111 110 111 101 111", "100 101 101 111 010", "110 110 101 111 010", "100 101 101 111 010", "100 101 111 101 010"]
+
+
+def claymore():
+    """The Claymore's mine: three plates bent round towards whoever comes (-Z), so that nobody mistakes the front."""
+    def words(image, at):
+        rows = np.array([[c == "1" for c in row.replace(" ", "0")] for row in FRONT])
+        x, y = np.floor(-at[..., 0] / .03 + 9.5).astype(int), np.floor((.49 - at[..., 1]) / .03).astype(int)
+        on = (x >= 0) & (x < 19) & (y >= 0) & (y < 5) & (at[..., 2] < -.0)
+        on &= rows[np.clip(y, 0, 4), np.clip(x, 0, 18)]
+        image[on] = rgb(PLAIN["olive"][7])
+
+    parts = []
+    for s in (-1, 0, 1):
+        x, z, ahead = s * .25, .055 * abs(s) - .02, (s * np.sin(np.radians(25)), 0, -np.cos(np.radians(25 * s)))
+        parts.append(limb((x, .22, z), (x, .62, z), .137, .07, 0, "olive", ahead, decal=words))
+        for y in (.2, .6):  # Rims.
+            parts.append(limb((x, y, z), (x, y + .045, z), .146, .082, -.12, "olive", ahead, stamp="rim"))
+    for x in (-.13, .13):  # Detonators.
+        parts.append(limb((x, .64, 0), (x, .73, 0), .026, .026, 0, "iron", stamp="cap"))
+    parts.append(limb((-.13, .715, 0), (.13, .715, 0), .012, .012, .1, "rope"))
+    return parts, False, PROPS / "claymore", 256
+
+
+def claymore_legs():
+    """What the Claymore stands on, and all that is left of it once it has gone off."""
+    parts = [limb((-.3, .2, .03), (.3, .2, .03), .03, .03, -.1, "iron")]
+    for x in (-.22, .22):
+        for z in (-.2, .24):
+            parts.append(limb((x, .22, .03), (x * 1.25, 0, z), (.022, .012), .014, 0, "iron", (1, 0, 0), stamp="leg"))
+    return parts, False, PROPS / "claymore", 256
+
+
 def rune_glow():
     """Only the runes of the Magic Floor, on black, for its material's emission."""
     image = np.array(Image.open(PROPS / "magic_floor/magic_floor.png").convert("RGB"))
@@ -1932,7 +1965,7 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
