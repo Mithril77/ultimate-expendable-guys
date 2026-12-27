@@ -1060,21 +1060,11 @@ def claymore_legs():
 DAGAZ = "1000001 1100011 1010101 1001001 1010101 1100011 1000001"
 
 
-def magic_cannon():
-    """What the Magic Cannon floats over: a hollow square of four thick beams, lapped at the corners."""
-    boards, nails = [], []
-    for s in (-1, 1):
-        boards.append(Board(level(-.74, .74, s * .63, s * .63, .11), 0, .17, -.03 * s))
-        boards.append(Board([(s * .63 - .11, -.52), (s * .63 + .11, -.52), (s * .63 + .11, .52), (s * .63 - .11, .52)], 0, .155, .05 * s))
-        nails += [(np.array([x + t, s * .63, .17]), np.array([0, 0, 1])) for x in (-.63, .63) for t in (-.05, .05)]
-    return [(boards, nails, LAID, HERE)], False
-
-
 def magic_cannon_barrel():
     """The Magic Cannon itself: a black cast iron barrel tilted 45 degrees up and forwards (-Z), with one glowing rune carved
     into its back. Keep it in step with the scene's collision and muzzle. Its numbers are blown down by `size`."""
     lean, size = .5 ** .5, .45
-    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 1.25, 0])  # The barrel's own z runs out of its mouth.
+    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 1, 0])  # The barrel's own z runs out of its mouth.
     glyph = np.array([[c == "1" for c in row] for row in DAGAZ.split()])
     glyph = np.pad(glyph, 1)
     edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
@@ -1128,21 +1118,30 @@ def pig_cannon_barrel():
 
 
 def pig_cannon():
-    """The Pig Cannon's wooden carriage: a cheek on either side, on planks across two skids."""
+    """The Pig Cannon's wooden carriage: a cheek on either side, on an octagon of planks, which looks the same after every 45 degrees."""
     parts = []
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     for s in (-1, 1):
         low, high = sorted((s * .50, s * .64))
-        for y0, y1, z0, z1, tone in ((.26, .56, .72, .58, -.08), (.56, .84, .58, .42, .05), (.84, 1.08, .42, .24, -.02)):
+        for y0, y1, z0, z1, tone in ((.26, .56, .60, .50, -.08), (.56, .84, .50, .38, .05), (.84, 1.08, .38, .24, -.02)):
             parts.append(([Board([(-z0, y0), (z0, y0), (z1, y1 + .004), (-z1, y1 + .004)], low, high, tone)],
                 [(np.array([x, (y0 + y1) / 2, high if s > 0 else low]), np.array([0, 0, s])) for x in (-z1 * .7, z1 * .7)], side, HERE))
-        parts.append(([Board([(-.88, 0), (.88, 0), (.80, .15), (-.80, .15)], low - .02, high + .02, -.12)], [], side, HERE))
-    planks, nails = [], []
-    for i in range(5):
-        z = i * .31 - .62
-        planks.append(Board([(-.74, z - .145), (.74, z - .145), (.74, z + .145), (-.74, z + .145)], .15, .265 + .008 * (i % 2), (-.05, .07, -.1, .03, .1)[i]))
-        nails += [(np.array([x, z, .265 + .008 * (i % 2)]), np.array([0, 0, 1])) for x in (-.69, .69)]
+    far = .90  # From the middle to each side.
+    half = far * np.tan(np.pi / 8)
+    wide = lambda z: far - max(abs(z) - half, 0)
+    planks, nails, cuts = [], [], (-far, -.64, -half, -.125, .125, half, .64, far)
+    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        top = .245 + .008 * (i % 2)
+        planks.append(Board([(-wide(a), a), (wide(a), a), (wide(b), b), (-wide(b), b)], .12, top, (-.05, .07, -.1, .03, .1, -.04, .06)[i]))
+        z = (a + b) / 2
+        nails += [(np.array([x * (wide(z) - .08), z, top]), np.array([0, 0, 1])) for x in (-1, 1)]
     parts.append((planks, nails, LAID, HERE))
+    for k in range(8):  # The beams round it.
+        way = np.pi * k / 4
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        inner, outer = (far - .03) * np.tan(np.pi / 8), (far + .07) * np.tan(np.pi / 8)
+        beam = Board([(-outer, 0), (outer, 0), (outer, .27), (-outer, .27)], far - .03, far + .07, (-.1, .02)[k % 2])
+        parts.append(([beam], [(np.array([x, .135, far + .07]), np.array([0, 0, 1])) for x in (-.24, .24)], turn, HERE))
     return parts, False
 
 
@@ -2137,7 +2136,7 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):

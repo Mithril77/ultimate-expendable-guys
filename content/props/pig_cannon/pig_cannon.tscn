@@ -6,8 +6,8 @@
 [ext_resource type="ArrayMesh" path="res://content/props/pig_cannon/pig_cannon_barrel.obj" id="barrel_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/pig_cannon/pig_cannon_barrel.png" id="barrel_texture"]
 
-[sub_resource type="BoxShape3D" id="base"]
-size = Vector3(1.5, 0.27, 1.7)
+[sub_resource type="ConvexPolygonShape3D" id="base"]
+points = PackedVector3Array(0.97, 0, 0.4018, 0.97, 0.27, 0.4018, 0.4018, 0, 0.97, 0.4018, 0.27, 0.97, -0.4018, 0, 0.97, -0.4018, 0.27, 0.97, -0.97, 0, 0.4018, -0.97, 0.27, 0.4018, -0.97, 0, -0.4018, -0.97, 0.27, -0.4018, -0.4018, 0, -0.97, -0.4018, 0.27, -0.97, 0.4018, 0, -0.97, 0.4018, 0.27, -0.97, 0.97, 0, -0.4018, 0.97, 0.27, -0.4018)
 
 [sub_resource type="BoxShape3D" id="cheeks"]
 size = Vector3(1.28, 0.7, 0.9)
@@ -58,7 +58,6 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Base" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0.135, 0)
 shape = SubResource("base")
 
 [node name="Cheeks" type="CollisionShape3D" parent="Body"]

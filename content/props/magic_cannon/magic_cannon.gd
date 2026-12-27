@@ -29,7 +29,6 @@ func _ready() -> void:
 	hover.tween_method(func(turn: float) -> void:
 		$Body/Iron.position.y = low + sin(turn + phase) * BOB
 		iron.emission_energy_multiplier = 1.6 + 0.9 * sin(turn + phase)
-		$Pool.modulate.a = 0.75 + 0.25 * sin(turn + phase)
 		$Hover.light_energy = 2.5 + 1.0 * sin(turn + phase), 0.0, TAU, TAU / BOB_RATE)
 
 

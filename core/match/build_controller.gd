@@ -8,6 +8,7 @@ const REACH := 6.0
 @export var game: Match
 
 var _rot := 0
+var _half := 0 ## 1 for another 45 degrees, for cannons.
 var _tilt := 0 ## For cannons. See PropDef.TILTS.
 var _cell := Vector3i.ZERO
 var _side := 0 ## For props that go on walls and ceilings too. See Grid.SIDES.
@@ -40,9 +41,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _ghost == null:
 		return
 	if event.is_action_pressed(&"rotate_prop"):
-		_rot = (_rot + 1) % 4
+		if Registry.props[_ghost_id].aims:
+			_half = 1 - _half
+		if _half == 0 or not Registry.props[_ghost_id].aims:
+			_rot = (_rot + 1) % 4
 		Sfx.play_flat(&"rotate")
-	elif event.is_action_pressed(&"tilt_prop") and Registry.props[_ghost_id].tilts:
+	elif event.is_action_pressed(&"tilt_prop") and Registry.props[_ghost_id].aims:
 		_tilt = (_tilt + 1) % PropDef.TILTS.size()
 		Sfx.play_flat(&"rotate")
 	elif event.is_action_pressed(&"fire"):
@@ -55,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _placed_rot() -> int:
 	var def: PropDef = Registry.props[_ghost_id]
 	if not def.is_wall and not def.fills_tile and not def.is_long():
-		return _side + _rot + (_tilt * 4 if def.tilts else 0)
+		return _side + _rot + ((_half * PropDef.TILTS.size() + _tilt) * 4 if def.aims else 0)
 	var player := game.get_player(multiplayer.get_unique_id())
 	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)) + (2 if def.is_long() else 0), 4)
 

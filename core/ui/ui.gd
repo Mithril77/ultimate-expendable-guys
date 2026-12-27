@@ -283,7 +283,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "%s: waiting for others  %d" % [round_name, clock]
 			var def: PropDef = Registry.props[me.prop]
 			var left := " (%d left)" % (def.placements - me.laid) if def.placements > 1 else ""
-			return "%s: place your %s%s  %d\nClick to place, R to rotate, %sSpace / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock, "T to tilt, " if def.tilts else ""]
+			return "%s: place your %s%s  %d\nClick to place, R to rotate, %sSpace / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock, "T to tilt, " if def.aims else ""]
 		MatchState.Phase.FIGHT:
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]

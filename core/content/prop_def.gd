@@ -34,9 +34,10 @@ const WEAK_SPOT := &"weak_spot"
 @export var is_danger := false
 ## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
 @export var on_any_side := false
-## A cannon that can also be placed pointing straight up or level: `rot` then counts through TILTS, in fours. What tilts are the
-## nodes in the group "barrel" of its scene, which is built at 45 degrees, round `tilt_pivot`.
-@export var tilts := false
+## A cannon that can be turned in steps of 45 degrees, and tilted to TILTS. Its `rot` is the quarter turns, plus 4 for each tilt,
+## plus 12 for another 45 degrees. What tilts are the nodes in the group "barrel" of its scene, which is built at 45 degrees up,
+## round `tilt_pivot`. It has to fit its cells either way.
+@export var aims := false
 @export var tilt_pivot := Vector3.ZERO
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
@@ -71,12 +72,12 @@ func is_the_point() -> bool:
 
 ## How many different `rot` this has.
 func turns() -> int:
-	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 4 if tilts else 4
+	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if aims else 4
 
 
 ## Tilts the barrel of its scene, or of a preview of that, to go with `rot`.
 func tilt(root: Node3D, rot: int) -> void:
-	if not tilts:
+	if not aims:
 		return
 	for part: Node3D in root.find_children("*", "Node3D", true, false):
 		if part.is_in_group(&"barrel"):
@@ -86,7 +87,7 @@ func tilt(root: Node3D, rot: int) -> void:
 
 
 func _tilted(rot: int) -> Transform3D:
-	return Transform3D(Basis(Vector3.RIGHT, TILTS[posmod(rot, turns()) / 4] if tilts else 0.0), tilt_pivot) * Transform3D(Basis.IDENTITY, -tilt_pivot)
+	return Transform3D(Basis(Vector3.RIGHT, TILTS[posmod(rot, turns()) / 4 % TILTS.size()] if aims else 0.0), tilt_pivot) * Transform3D(Basis.IDENTITY, -tilt_pivot)
 
 
 ## Where the middle of a pig in its barrel is, in its scene.
@@ -148,7 +149,8 @@ func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 		return Grid.side_transform(cell, rot, Grid.SMALL if is_small else Grid.CELL)
 	if is_small:
 		return Transform3D(Grid.rotation_basis(rot), (Vector3(cell) + Vector3(0.5, 0, 0.5)) * Grid.SMALL)
-	return Grid.prop_transform(cell, rot, snaps_to_tile())
+	var half := PI / 4.0 if aims and posmod(rot, turns()) >= TILTS.size() * 4 else 0.0
+	return Grid.prop_transform(cell, rot, snaps_to_tile()) * Transform3D(Basis(Vector3.UP, half))
 
 
 ## Away from the surface it is on.

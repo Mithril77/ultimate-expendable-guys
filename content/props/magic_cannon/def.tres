@@ -7,10 +7,10 @@
 script = ExtResource("script")
 display_name = "Magic Cannon"
 scene = ExtResource("scene")
-needs_floor = true
+floats = true
 rarity = 2
 health = 3000
 sound_material = &"metal"
 is_danger = true
-tilts = true
-tilt_pivot = Vector3(0, 1.25, 0)
+aims = true
+tilt_pivot = Vector3(0, 1, 0)

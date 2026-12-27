@@ -804,6 +804,10 @@ func test_cannons_tilt() -> void:
 	var ahead := Basis(state.items[-1].turn as Quaternion) * Vector3.FORWARD
 	check(ahead.is_equal_approx(Vector3.LEFT), "the pig faces along the barrel: %s" % ahead)
 	check(state.place_prop(2, Vector3i(-3, 0, 3), 9, map) and state.props[-1].rot == 1, "nothing else tilts")
+	var magic: PropDef = Registry.props[&"magic_cannon"]
+	var way := -magic.transform_at(Vector3i.ZERO, 12 + 1).basis.z
+	check(way.is_equal_approx(Vector3(-1, 0, 1).normalized()), "three eighths of a turn: %s" % way)
+	check(state.can_place(magic, Vector3i(3, 3, 3), 12, map), "in mid-air")
 	map.free()
 
 
