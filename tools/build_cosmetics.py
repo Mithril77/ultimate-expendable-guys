@@ -424,18 +424,39 @@ nape1 nape2 occiput1 occiput0
     return outer + inner, polygons, paint
 
 
+RIM, HAT_UP = Vector((0, .012, 1.664)), Vector((0, math.sin(math.radians(7)), math.cos(math.radians(7))))  # Of the bucket, on his head.
+BAND_ROOM = .0085  # How thick hair may be under the bandana.
+
+
+def bare_skull():
+    """His head without the ears, for measuring."""
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    verts, faces, weights = getattr(body, "HIS", (body.verts, body.faces, body.weights))  # For her, the body is another.
+    return BVHTree.FromPolygons(verts, [f for f in faces if all(weights[v] == body.HEAD for v in f) and not ears & set(f)])
+
+
+def room_under_hat(height, way, skull):
+    """How far from the middle hair may reach: into the bucket, which is the tightest there is, and flat where the bandana goes,
+    which all the others cover. height: above the bucket's rim. skull: his, from bare_skull()."""
+    room = (.1335 - .0912 * max(height, 0)) * .966 - .006
+    axis = RIM + HAT_UP * height
+    if skin := skull.ray_cast(axis + Vector((1e-4, 0, 0)), way)[3]:
+        z = (axis + way * (skin + BAND_ROOM)).z
+        room = min(room, skin + BAND_ROOM + max(1.698 - z, 0) * 2.5 + max(z - 1.772, 0) * 1.5)
+    return room
+
+
 def squeeze(points):
-    """Where thick hair goes under a hat: into the bucket's room, which is the tightest there is."""
-    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
-    up = Vector((0, math.sin(tip), math.cos(tip)))
-    squeezed = []
+    """Where thick hair goes under a hat."""
+    skull, squeezed = bare_skull(), []
     for p in points:
-        height = (p - rim).dot(up)
+        p = Vector(p)
+        height = (p - RIM).dot(HAT_UP)
         if height > -.015:
-            axis = rim + up * height
-            room = (.1335 - .0912 * max(height, 0)) * .966 - .006
+            axis = RIM + HAT_UP * height
             out = p - axis
-            p = axis + out * min(1, room / max(out.length, 1e-6)) - up * max(height - .160, 0)
+            room = room_under_hat(height, Vector((abs(out.x), out.y, out.z)).normalized(), skull)
+            p = axis + out * min(1, room / max(out.length, 1e-6)) - HAT_UP * max(height - .160, 0)
         squeezed.append(p)
     return squeezed
 
@@ -813,15 +834,14 @@ def long_beard():
 def bandana():
     """A folded bandana tied round the head, with a knot at the back and two loose tails."""
     middle = Vector((0, -.005, 0))
-    ears = {i for name, i in body.points.items() if name.startswith("ear")}
-    skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
+    skull = bare_skull()
     turns = [90, 70, 50, 30, 10, -10, -30, -50, -70, -90]
     # Height, how far off the skin, and whether it is one of the edges tucked in against the head.
-    rows = [(1.768, -.004, True), (1.768, .009, False), (1.755, .014, False), (1.725, .014, False), (1.712, .010, False), (1.712, -.004, True)]
-    # Over thick hair it needs the room that squeezed hair takes up, as in haircut().
-    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
-    up = Vector((0, math.sin(tip), math.cos(tip)))
-    points, over, polygons, tail, spots = [], [], [], [], {}
+    rows = [(1.768, -.004, True), (1.768, .0035, False), (1.755, .0065, False), (1.725, .0065, False), (1.712, .0035, False), (1.712, -.004, True)]
+    # Over thick hair it needs the room that squeezed hair takes up: see room_under_hat().
+    points, over, polygons, tail, spots, reach = [], [], [], [], {}, {}
+    direction = lambda turn: Vector((0 if abs(turn) == 90 else math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
+    at_reach = lambda i, j, more=0: middle + Vector((0, 0, rows[i][0])) + direction(turns[j]) * (reach[i, j] + more)
 
     def add(at, wide=None):
         points.append(Vector(at))
@@ -836,13 +856,22 @@ def bandana():
 
     for i, (z, by, tucked) in enumerate(rows):
         for j, turn in enumerate(turns):
-            way = Vector((0 if abs(turn) == 90 else math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0))
-            start = middle + Vector((0, 0, z))
-            far = skull.ray_cast(start, way)[3]
-            room = .07
-            while ((p := start + way * room - rim) - up * p.dot(up)).length < (.1335 - .0912 * p.dot(up)) * .966 - .006:
-                room += .0005
-            spots[i, j] = add(start + way * (far + by), start + way * (far + by if tucked else max(far + by, room + by * .7)))
+            far = skull.ray_cast(middle + Vector((0, 0, z)), direction(turn))[3]
+            reach[i, j] = far + by
+    for _ in range(40):  # The corners of his head may not come through between two points. Hers is a little wider here and there.
+        for i, j in [(i, j) for i in range(1, 4) for j in range(len(turns) - 1)]:
+            for a, b in [(a / 6, b / 4) for a in range(7) for b in range(5)]:
+                parts = {(i, j): (1 - a) * (1 - b), (i, j + 1): a * (1 - b), (i + 1, j): (1 - a) * b, (i + 1, j + 1): a * b}
+                at = sum((at_reach(*k) * share for k, share in parts.items()), Vector())
+                start = Vector((0, middle.y, at.z))
+                far = skull.ray_cast(start + Vector((1e-4, 0, 0)), Vector((max(at.x, 1e-4), at.y - middle.y, 0)).normalized())[3]
+                short = far + .0080 - (at - start).length
+                if short > 0:
+                    for k, share in parts.items():
+                        reach[k] += short * share
+    for i, (z, by, tucked) in enumerate(rows):
+        for j in range(len(turns)):
+            spots[i, j] = add(at_reach(i, j), at_reach(i, j, 0 if tucked else BAND_ROOM - .0030))
     for i in range(len(rows) - 1):
         for j in range(len(turns) - 1):
             face([spots[i, j], spots[i, j + 1], spots[i + 1, j + 1], spots[i + 1, j]], Vector((0, -.005, 1.74)) if i in (0, 4) else middle + Vector((0, 0, 1.74)))
@@ -854,7 +883,7 @@ def bandana():
 
     # The knot, a rounded lump.
     heart = Vector((0, -.124, 1.738))
-    rings = [[add(heart + Vector((x * wide, y, z * wide))) for x, z in ((0, .021), (.018, .016), (.025, 0), (.018, -.016), (0, -.021))] for y, wide in ((.022, .9), (-.004, 1.08), (-.018, .62))]
+    rings = [[add(heart + Vector((x * wide, y, z * wide))) for x, z in ((0, .021), (.018, .016), (.025, 0), (.018, -.016), (0, -.021))] for y, wide in ((.022, .8), (-.002, .95), (-.012, .55))]
     for near, back in zip(rings, rings[1:]):
         for j in range(4):
             face([near[j], near[j + 1], back[j + 1], back[j]], heart)
@@ -866,7 +895,7 @@ def bandana():
     for outline in ([(.003, 1.730), (.017, 1.733), (.046, 1.655), (.040, 1.648), (.022, 1.648), (.015, 1.657)],
                     [(.016, 1.659), (.045, 1.657), (.066, 1.592), (.040, 1.574), (.027, 1.600)]):
         lower = outline[0][1] < 1.7
-        half = .0022 if lower else .0030
+        half = .0012 if lower else .0016
         front, back = ([add(flat(x, z, -.137 + s * half)) for x, z in outline] for s in (1, -1))
         core = sum((points[v] for v in front + back), Vector()) / (len(front) * 2)
         face(front, core, True)

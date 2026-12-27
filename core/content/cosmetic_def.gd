@@ -16,7 +16,7 @@ const HIS_HAIR: Array[Color] = [Color8(43, 28, 21), Color8(59, 40, 29), Color8(7
 const HER_HAIR: Array[Color] = [Color8(50, 28, 21), Color8(72, 41, 29), Color8(97, 58, 41), Color8(124, 79, 56)]
 const SKIN := preload("res://core/player/model/skin.gdshader")
 ## From the male's head to the female's, for hats picked up from him. Scaled about HEAD_BASE like hers in tools/build_character_female.py.
-const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 0.93)), Vector3(0, 0.001, 0.035))
+const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 1.023)), Vector3(0, 0.001, 0.0392)) ## Hers is narrower, but as deep.
 
 @export var display_name := ""
 @export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes, skin or hair_color. Wearing something replaces whatever is in the same slot.

@@ -142,31 +142,77 @@ def tube(points, polygons, rings, cap=False):
     return middles
 
 
-def under_hat(points):
-    """Where the points of any thick hair go under a hat. Presses it between her head and the inside of the bucket, which is
-    the tightest hat there is, and keeps what lies on top on top. Below the rim it comes out again."""
-    SIZE, OFF = female.HEAD, Vector((0, -.035, .001)) - PLACE  # From his head, which hats are made for, to hers. As TO_HER_HEAD in cosmetic_def.gd.
-    rim, tip = Vector((0, .012, 1.664)) * SIZE + OFF, math.radians(7)
-    up = Vector((0, math.sin(tip), math.cos(tip)))
-    beside = Vector((1e-4, 0, 0))
+HAT_SIZE, HAT_AT = Vector((.93, 1.023, .93)), Vector((0, -.0392, .001))  # From his head, which hats are made for, to hers. As TO_HER_HEAD in cosmetic_def.gd.
+
+
+def under_hat(points, polygons, places):
+    """Where the points of any thick hair go under a hat. Presses it between her head and what room_under_hat() leaves, and keeps what
+    lies on top on top. Below the rim it comes out again. places: point -> where its own function wants it.
+    Then it is let out wherever her skin would show through."""
+    to_hat = lambda p: Vector((at + place - off) / size for at, place, off, size in zip(p, PLACE, HAT_AT, HAT_SIZE))
+    from_hat = lambda p: Vector(at * size + off - place for at, place, off, size in zip(p, PLACE, HAT_AT, HAT_SIZE))
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    head = [f for f in body.faces if all(set(body.weights[v]) == {"head"} for v in f) and not ears & set(f)]
+    spread = [to_hat(v) for v in body.verts]
+    hers, his = BVHTree.FromPolygons(spread, head), cosmetics.bare_skull()
+    with_ears = BVHTree.FromPolygons(spread, [f for f in body.faces if all(set(body.weights[v]) == {"head"} for v in f)])
+    rim, up, beside = cosmetics.RIM, cosmetics.HAT_UP, Vector((1e-4, 0, 0))
     press = lambda t: t / (1 + t ** 1.5) ** (1 / 1.5)  # Never quite gets to 1.
-    top, lid = skull.ray_cast(rim + beside, up)[3], .163 * SIZE
-    pressed = []
-    for p in points:
-        p = Vector(p)
+    top, lid = hers.ray_cast(rim + beside, up)[3], .163
+    before = [to_hat(p) for p in points]
+    pressed, most = [], {}
+    for i, p in enumerate(before):
+        if i in places:
+            pressed.append(to_hat(places[i]))
+            continue
         height = (p - rim).dot(up)
         out = p - rim - up * height
         if height > top:
             height = top + (lid - top) * press((height - top) / (lid - top))
-        h = height / SIZE
-        room = ((.1335 - .0912 * max(h, 0)) * .966 - .006 + max(-.015 - h, 0) * 1.2) * SIZE
-        if out.length > 1e-6 and h > -.12:
+        if out.length > 1e-6 and height > -.12:
             way = Vector((abs(out.x), out.y, out.z)).normalized()
-            skin = min(skull.ray_cast(rim + up * height + beside, way)[3] or 0, room - .004)
+            skin = hers.ray_cast(rim + up * height + beside, way)[3] or 0
+            room = max(cosmetics.room_under_hat(height, way, his) + max(-.015 - height, 0) * 1.2, skin + .003)
             if out.length > skin:
                 out *= (skin + (room - skin) * press((out.length - skin) / (room - skin))) / out.length
+            most[i] = room + .002
         pressed.append(rim + up * height + out)
-    return pressed
+
+    middle = to_hat(MIDDLE)
+
+    def above(p):
+        """How far off her skin, or her ear."""
+        way = Vector((max(abs(p.x), 1e-4), p.y, p.z)) - middle
+        outside = middle + way.normalized() * .3
+        far = with_ears.ray_cast(outside, -way)[3]
+        return way.length - .3 + far if far else 1
+
+    shares = [(a / 5, b / 5, (5 - a - b) / 5) for a in range(6) for b in range(6 - a)]
+    spots = []  # Of every triangle that lay on her head: which points, how much of each, and how far off it should stay.
+    for f in polygons:
+        for t in [(f[0], f[k], f[k + 1]) for k in range(1, len(f) - 1)]:
+            for share in shares:
+                far = above(sum((before[v] * s for v, s in zip(t, share)), Vector()))
+                if .0015 < far < .06:
+                    spots.append((t, share, min(far, .003)))
+    for _ in range(40):
+        moves = {}
+        for t, share, far in spots:
+            short = far - above(sum((pressed[v] * s for v, s in zip(t, share)), Vector()))
+            if short > .0002:
+                for v, s in zip(t, share):
+                    if s > .15:
+                        moves[v] = max(moves.get(v, 0), short * min(1, s * 1.6))
+        if not moves:
+            break
+        for v, by in moves.items():
+            way = (pressed[v] - middle).normalized()
+            pressed[v] += Vector((0 if abs(pressed[v].x) < 1e-5 else way.x, way.y, way.z)) * by
+            axis = rim + up * (pressed[v] - rim).dot(up)
+            out = pressed[v] - axis
+            if out.length > most.get(v, 1):  # It has to stay under the hat.
+                pressed[v] = axis + out * (most[v] / out.length)
+    return [from_hat(p) for p in pressed]
 
 
 # --- Cosmetics -----------------------------------------------------------------------
@@ -3467,7 +3513,7 @@ if __name__ == "__main__":
         rest += [None] * (3 - len(rest))
         if name != "shaved":  # Too thin to need it.
             hatted = getattr(globals()[name], "hatted", {})  # Where its function has a place of its own for a point.
-            rest[2] = [hatted.get(i, p) + PLACE for i, p in enumerate(under_hat(points))]
+            rest[2] = [p + PLACE for p in under_hat([Vector(p) for p in points], polygons, hatted)]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
             rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, *more) for part, belongs, at, *more in rest[3]]
