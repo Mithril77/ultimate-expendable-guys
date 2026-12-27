@@ -3071,7 +3071,7 @@ def crimson_greaves():
             continue
         for name in names:
             if "own_" + name not in cloth.points:
-                cloth.add("own_" + name, let_out(name, .004, inside), body.weights[body.points[name]])
+                cloth.add("own_" + name, let_out(name, .004 if body.verts[body.points[name]].z < .90 else .012 if body.verts[body.points[name]].y < -.05 else .008, inside), body.weights[body.points[name]])
         cloth.face(["own_" + name for name in names], PANTS, inside(sum((body.verts[v] for v in f), Vector()) / len(f)))
 
     def wrap(z, wide, deep, spread, bulge=0.0, dip=.010, count=9):
