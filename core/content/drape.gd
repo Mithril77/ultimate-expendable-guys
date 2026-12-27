@@ -1,7 +1,7 @@
 class_name Drape
 extends SkeletonModifier3D
 ## Lets cloth swing: skirts, and the loose ends of sashes. The cloth's model brings strips of bones for it, called
-## <name>_0, <name>_1 and so on from the top down. They hang from the hips, trail behind in the air, and get pushed
+## <name>_0, <name>_1 and so on from the top down. They hang from the hips or another bone, trail behind in the air, and get pushed
 ## out by the legs. Only for looks: every computer works it out for itself, and nothing in the match may depend on it.
 
 const TELEPORT := 1.0 ## Metres in one frame that are no real movement.
@@ -23,6 +23,7 @@ class Strip:
 	var rest: Array[Vector3] = [] ## Where each bone starts, on the body in its rest pose.
 	var out := Vector3.ZERO ## Away from the body.
 	var is_skirt := false
+	var holder := 0 ## The body's bone that it hangs from.
 	var legs: Array[Dictionary] = [] ## For each bone, the leg bones that push it -> how close they may come.
 	var at: Array[Vector3] = [] ## In the world, like the rest.
 	var speed: Array[Vector3] = []
@@ -77,7 +78,13 @@ static func _make_strip(body: Skeleton3D, strip_name: String, leg_radius: float)
 		var bone := body.find_bone("%s_%d" % [strip_name, strip.bones.size()])
 		strip.bones.append(bone)
 		strip.rest.append(body.get_bone_global_rest(bone).origin)
+	strip.holder = body.get_bone_parent(strip.bones[0])
 	var last := strip.rest[-1]
+	if body.get_bone_name(strip.holder) != "hips": # A cord on the side of a limb.
+		strip.out = Vector3(signf(last.x), 0, 0)
+		for point in strip.rest:
+			strip.legs.append({})
+		return strip
 	strip.out = Vector3(last.x if strip.is_skirt else 0.0, 0, last.z).normalized()
 	for point in strip.rest:
 		var near: Dictionary[int, float] = {}
@@ -101,7 +108,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_moved.clear()
 	for bone_name: String in ["hips", "thigh_r", "thigh_l", "shin_r", "shin_l"]:
 		var bone := skeleton.find_bone(bone_name)
-		var now := world * skeleton.get_bone_global_pose(bone) * skeleton.get_bone_global_rest(bone).affine_inverse()
+		var now := world * _from_rest(bone)
 		var above := skeleton.get_bone_parent(bone)
 		var joint := skeleton.get_bone_global_rest(bone).origin
 		if above < 0 or _moved.has(above) and (now * joint).distance_to(_moved[above] * joint) < 0.2: # Or it was cut off.
@@ -114,24 +121,29 @@ func _process_modification_with_delta(delta: float) -> void:
 			var end := skeleton.find_bone(skeleton.get_bone_name(bone).replace("shin", "foot").replace("thigh", "shin"))
 			_ground = minf(_ground, (_moved[bone] * skeleton.get_bone_global_rest(end).origin).y - LEG)
 	for strip in _strips:
-		_swing(strip, hips, world, step)
+		var held := world * _from_rest(strip.holder)
+		_swing(strip, held, step)
 		for i in strip.bones.size() - 1:
-			var was := hips.basis * (strip.rest[i + 1] - strip.rest[i])
-			var turned := Basis(Quaternion(was.normalized(), (strip.at[i + 1] - strip.at[i]).normalized())) * hips.basis
+			var was := held.basis * (strip.rest[i + 1] - strip.rest[i])
+			var turned := Basis(Quaternion(was.normalized(), (strip.at[i + 1] - strip.at[i]).normalized())) * held.basis
 			var now := Transform3D(turned, strip.at[i] - turned * strip.rest[i])
 			skeleton.set_bone_global_pose(strip.bones[i], world.affine_inverse() * now * skeleton.get_bone_global_rest(strip.bones[i]))
 
 
-func _swing(strip: Strip, hips: Transform3D, world: Transform3D, step: float) -> void:
+func _from_rest(bone: int) -> Transform3D:
+	return get_skeleton().get_bone_global_pose(bone) * get_skeleton().get_bone_global_rest(bone).affine_inverse()
+
+
+func _swing(strip: Strip, held: Transform3D, step: float) -> void:
 	var home: Array[Vector3] = []
 	for i in strip.rest.size():
-		home.append(_lift(strip, i, hips))
+		home.append(_lift(strip, i, held))
 	if strip.at.is_empty() or home[0].distance_to(strip.home[0]) > TELEPORT:
 		strip.at = home.duplicate()
 		strip.speed.assign(home.map(func(_point: Vector3) -> Vector3: return Vector3.ZERO))
 		strip.home = home
 	var before := strip.at.duplicate()
-	var weight := (Vector3.DOWN - hips.basis * Vector3.DOWN) * GRAVITY # It was cut to hang from someone upright.
+	var weight := (Vector3.DOWN - held.basis * Vector3.DOWN) * GRAVITY # It was cut to hang from someone upright.
 	strip.at[0] = home[0]
 	if step > 0.0:
 		for i in range(1, home.size()):
@@ -142,7 +154,7 @@ func _swing(strip: Strip, hips: Transform3D, world: Transform3D, step: float) ->
 			strip.at[i] = home[i] + (strip.at[i] + speed * step - home[i]).limit_length(REACH[i])
 	for repeat in 2:
 		for i in range(1, home.size()):
-			strip.at[i] = _keep_out(strip, i, hips, strip.at[i])
+			strip.at[i] = _keep_out(strip, i, held, strip.at[i])
 			strip.at[i].y = maxf(strip.at[i].y, _ground)
 			var along := strip.at[i] - strip.at[i - 1]
 			strip.at[i] = strip.at[i - 1] + along.normalized() * strip.rest[i].distance_to(strip.rest[i - 1])
@@ -188,6 +200,8 @@ func _keep_out(strip: Strip, i: int, hips: Transform3D, at: Vector3) -> Vector3:
 		at += _overlap(strip, i, hips, leg, at) * (hips.basis * strip.out if not _moved.has(leg) else _moved[leg].basis * strip.out)
 	if not strip.is_skirt:
 		at += hips.basis * strip.out * maxf(0.0, -(at - hips * point).dot(hips.basis * strip.out))
+		if strip.legs[i].is_empty(): # Not in front of the hips.
+			return at
 		var skirt := _skirt_at(point)
 		var way := (skirt.basis * strip.out).normalized()
 		at += way * maxf(0.0, -(at - skirt * point).dot(way))
@@ -203,6 +217,6 @@ func _skirt_at(point: Vector3) -> Transform3D:
 		var bone := skeleton.find_bone(bone_name)
 		if bone < 0:
 			return _moved[skeleton.find_bone("hips")]
-		found.append(skeleton.global_transform * skeleton.get_bone_global_pose(bone) * skeleton.get_bone_global_rest(bone).affine_inverse())
+		found.append(skeleton.global_transform * _from_rest(bone))
 		sides.append(skeleton.get_bone_global_rest(bone).origin.x)
 	return found[0].interpolate_with(found[1], clampf(inverse_lerp(sides[0], sides[1], point.x), 0.0, 1.0))
