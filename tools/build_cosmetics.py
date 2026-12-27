@@ -1956,9 +1956,9 @@ def kettle_helm():
 
 def sallet():
     """A knight's closed helmet: a skull with a comb, a pointed visor under a slit for his eyes, a tail of plates over
-    his nape, and a chin plate with two more down his throat. All of it turns with the head."""
+    his nape, and a guard that wraps under his chin and flares over the throat. All of it turns with the head."""
     cloth = Cloth()
-    LINING, STRAP, SKULL, TAIL, TAIL_END, BROW, VISOR, CHIN, THROAT, THROAT_END = range(10)
+    LINING, STRAP, SKULL, TAIL, TAIL_END, BROW, VISOR, CHIN = range(8)
     HEAD, core = {"head": 1}, lambda at: Vector((0, .010, min(max(at.z, 1.60), 1.76)))
     around = lambda at: Vector((0, .010, at.z))
 
@@ -1984,19 +1984,20 @@ def sallet():
     cloth.plate("brow", [row(ahead, .121, .142, (1.702, 1.701, 1.698, 1.694, 1.692), .008), row(ahead, .119, .140, (1.736, 1.735, 1.732, 1.728, 1.722), .008)], HEAD, BROW, around)
     cloth.plate("visor", [row(ahead, .122, .146, (1.674, 1.676, 1.682, 1.698, 1.714), .012), row(ahead, .126, .154, (1.640, 1.643, 1.650, 1.662, 1.684), .034),
                           row(ahead, .117, .140, (1.596, 1.602, 1.614, 1.632, 1.654), .010)], HEAD, VISOR, around, lining=LINING)
-    # The chin and throat. Each plate hangs over the next one, and ends a little further forward.
-    for title, stuff, high, low, last, sizes in (("chin", CHIN, 1.624, 1.558, 104, ((.106, .128, .004), (.111, .137, .010))),
-                                                 ("throat", THROAT, 1.570, 1.526, 97, ((.106, .131, .008), (.116, .134, .010))),
-                                                 ("lowest", THROAT_END, 1.538, 1.494, 88, ((.111, .128, .008), (.125, .142, .014)))):
-        upper, lower = (0, 25, 50, 75, last), (0, 25, 50, 75, last - 10)
-        cloth.plate(title, [row(upper, sizes[0][0], sizes[0][1], [high + rise * (title == "chin") for rise in (0, .002, .010, .028, .048)], sizes[0][2]), row(lower, sizes[1][0], sizes[1][1], [low - .008, low, low + .004, low + .008, low + .010], sizes[1][2])],
-                    HEAD, stuff, around, lining=LINING)
+    # The chin guard: one plate that cups his chin, tucks in under the jaw and flares out again over the throat.
+    cloth.plate("chin", [row((0, 25, 50, 76, last), wide, front, heights, point) for last, wide, front, point, heights in (
+        (104, .106, .130, .004, (1.624, 1.626, 1.634, 1.652, 1.672)),
+        (106, .107, .134, .008, (1.586, 1.588, 1.596, 1.612, 1.630)),
+        (108, .103, .116, .004, (1.557, 1.559, 1.568, 1.585, 1.604)),
+        (112, .098, .082, .003, (1.541, 1.544, 1.556, 1.572, 1.590)),
+        (114, .106, .108, .006, (1.514, 1.514, 1.524, 1.546, 1.570)),
+        (104, .118, .128, .010, (1.486, 1.476, 1.480, 1.508, 1.546)))], HEAD, CHIN, around, lining=LINING)
     # A strap round the back of his neck holds that on.
     nape = (92, 122, 151, 180)
     cloth.plate("strap", [row(nape, .103, .130, [z] * 4, back=.112) for z in (1.582, 1.562)], HEAD, STRAP, around, lining=STRAP, thick=.004)
     cloth.mirror()
 
-    rivets = [(.121, .000, 1.704, .009), (.114, -.062, 1.634, .006), (.060, -.112, 1.632, .006), (.110, .012, 1.590, .006), (.110, .016, 1.546, .006), (.116, .022, 1.514, .006)]
+    rivets = [(.121, .000, 1.704, .009), (.114, -.062, 1.634, .006), (.060, -.112, 1.632, .006), (.100, -.012, 1.606, .006), (.102, -.016, 1.572, .006)]
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -2009,7 +2010,7 @@ def sallet():
             tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.15, 1, 2))
             tone = np.where((chance > .94) & (np.mod(u + v, 4) == 0), tone - 1, tone)
             tone = np.where((own in (SKULL, VISOR)) & (side < .005), 4, tone)  # The comb, and the visor's keel.
-            tone = np.where((own in (SKULL, VISOR)) & (far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
+            tone = np.where((own in (SKULL, VISOR, CHIN)) & (far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
             for x, y, height, wide in rivets:
                 gap = np.linalg.norm((q - np.array((x, y, height))) * (.5, 1, 1), axis=1)
                 tone = np.where(gap < wide * 1.7, 1, tone)
