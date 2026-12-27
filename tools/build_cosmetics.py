@@ -53,6 +53,10 @@ COLORS = {
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
 }
+# Six for denim, its stitches, three for the belt, two for the buckle, three for white leather, three for coloured leather, two for the sole's side, its bottom, and the dark inside.
+JEANS = ["10131a", "191e28", "222937", "2c3546", "394456", "4b586b"] + ["a06c34"] + ["20130c", "38210f", "4f3119"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["4a0d10", "751417", "931c1e"] + ["a09c92", "c6c2b7"] + ["6a1316", "0a0f1a"]
+JEANS_LIGHT = ["333d47", "45535f", "586a78", "6a8090", "8197a5", "9badb8"] + ["b98c50"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["0b0b0c", "161618", "232326"] + ["a09c92", "c6c2b7"] + ["111113", "1c2733"]
+COLORS["baggy_jeans"] = ("JEANS", [JEANS_LIGHT])
 MAIL_TONES = ["18181b", "2b2b2f", "434348", "5f5f64", "7b7b7f", "909091"]
 PADDING = ["2e1512", "47201b", "5b2b24", "68352c"]
 PLATE = ["19191b", "303236", "494c50", "62656a", "7c7f82", "a0a19f"]  # Duller than the hats' steel.
@@ -1193,6 +1197,91 @@ def cargo_pants():
         return np.where(boot[:, None], dye(LEATHER, hide), cloth)
 
     return trousers(legs, folds, paint, panels)
+
+
+def denim(p, n, middle, waist, foot, shoe, sole):
+    """Paints jeans with a belt, and high-top sneakers. For both bodies.
+
+    middle: where the middle of the leg is at each height. waist: the bottom and top of the waistband.
+    foot: the heel, the toe, where the laces run, how wide, and the height of the sole.
+    """
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+    across = np.where(p[:, 0] < 0, -1, 1) * n[:, 0]
+    front, back, outside = n[:, 1] > .45, n[:, 1] < -.45, across > .6
+    within = lambda v, low, high: (v > low) & (v < high)
+    near = lambda a, b: np.hypot(side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))
+    line = lambda where, *ends, width=.0050: where & (near(*ends) < width)
+    chance = lambda *seeds: np.modf(np.abs(np.sin(sum(v * by for v, by in zip(seeds, (12.9898, 78.233)))) * 43758.5453))[0]
+    core = middle(z)
+    # Denim: worn pale down the front of the thighs, on the knees and the seat, with a few loose threads.
+    worn = np.hypot((side - core) / .050, (z - .680) / .150)
+    worn = np.where(front, np.minimum(worn, np.hypot((side - core) / .055, (z - .480) / .070)), np.where(back, np.hypot((side - .080) / .060, (z - .850) / .080), 9))
+    tone = 3 + (worn + .35 * chance(column, row) < 1.0)
+    tone = tone - (chance(column + deep, np.floor(row / 4)) > .98)
+    # Creases: whiskers at the hips, a few behind the knee, and the folds where it rests on the shoe.
+    dark = line(front, (.030, .862), (.100, .832)) | line(front, (.040, .828), (.095, .790)) | line(back, (.035, .800), (.110, .772))
+    for high, slant in ((.520, -.018), (.470, .020)):
+        dark |= back & (np.abs(z - high - slant * (side - core) / .06) < .0045) & (np.abs(side - core) < .055)
+    tone = tone - dark + ((n[:, 2] > .2) & (z < .26)) - (n[:, 2] < -.22) * (z < .26)
+    # Seams with bright stitches: down the outside, the fly, the pockets in front and the yoke and pockets behind.
+    dashed = np.mod(row, 3) > 0
+    tone = np.where(outside & (deep == 0) & (z < waist[0]), 1, tone)
+    tone = np.where((column == 0) & within(z, .82, waist[0]) & (front | back), 1, tone)
+    stitch = front & (column == 4) & within(z, .880, waist[0]) & dashed | line(front, (.031, .880), (.004, .860), width=.004)
+    scoop = np.hypot((side - .150) / .062, (z - waist[0]) / .062)
+    tone = np.where(~back & (side < .150) & within(z, .8, waist[0]) & (scoop < .93), 2, tone)
+    stitch |= ~back & (side < .150) & within(z, .8, waist[0]) & within(scoop, .93, 1.05)
+    stitch |= line(back & (side < .150), (0, .905), (.150, .930), width=.004)
+    seat = back & within(side, .034, .106) & within(z, .806 + np.abs(side - .070) * .25, .893)
+    tone = np.where(seat & (tone < 5), tone + (z > .880), tone)
+    stitch |= seat & ~(within(side, .042, .098) & within(z, .815 + np.abs(side - .070) * .25, .885))
+    tone = np.where(stitch, 6, tone)
+    # The waistband, with a belt through its loops.
+    band = within(z, waist[0], waist[1])
+    belt = band & within(z, waist[0] + .007, waist[1] - .007)
+    tone = np.where(band, 2, tone)
+    tone = np.where(belt, 8 + (np.abs(z - sum(waist) / 2) < .005), tone)
+    loop = np.isin(column, (9, 10)) & (front | back) | outside & (np.abs(deep) < 1.5) | back & (column == 0)
+    tone = np.where(band & loop, 4, tone)
+    buckle = band & front & (column <= 3)
+    tone = np.where(buckle, np.where((column == 3) | ~belt, 11, np.where(column == 0, 10, 7)), tone)
+    tone = np.where((n[:, 2] > .8) & (z > waist[1] - .006), 1, tone)
+
+    # The sneakers: white, with coloured leather round the toe and the heel, along the laces and up the ankle.
+    heel, toe, laced, wide, thick = foot
+    t = (forward - heel) / (toe - heel)
+    top = n[:, 2] > .45
+    white = 13 + top - (n[:, 2] < -.2)
+    colour = 16 + top - (n[:, 2] < -.2)
+    tip = (t > .84) & ~top | (t > .955)
+    shoe_tone = np.where(tip | (t < .24 + .10 * (z > .060)) | (z > .088), colour, white)
+    shoe_tone = np.where(top & within(t, .80, .92) & (np.mod(column, 2) == 0) & (np.mod(deep, 2) == 0) & (np.abs(side - laced) < wide), 12, shoe_tone)  # Holes over the toes.
+    lane = np.abs(side - laced)
+    shoe_tone = np.where(within(t, .40, .76) & (n[:, 2] > .25) & (lane < wide * 1.45), colour, shoe_tone)
+    shoe_tone = np.where(within(t, .44, .74) & (n[:, 2] > .25) & (lane < wide * .8), np.where(np.mod(deep, 3) == 0, 14, 15), shoe_tone)
+    shoe_tone = np.where(~top & within(t, .24, .84) & (np.abs(z - thick - .012 - .030 * np.abs(t - .54)) < .004), 12, shoe_tone)  # A seam along the side.
+    sole_tone = np.where((z < .0085) | (n[:, 2] < -.7), 20, 19 - (np.abs(z - thick + .004) < .004))
+    return dye(JEANS, np.select([sole, shoe], [sole_tone, shoe_tone], np.clip(tone, 0, 11)))
+
+
+def baggy_jeans():
+    """Jeans that fit at the waist and get wider all the way down, where they rest on a pair of high-top sneakers."""
+    legs = [("hem", .765, (.116, .000), .106, .120, body.THIGH),
+            ("thigh", .640, (.128, -.002), .106, .118, body.THIGH),
+            ("over", .556, (.139, .000), .106, .117, body.THIGH),
+            ("knee", .508, (.144, .002), .107, .118, KNEE_WEIGHTS),
+            ("under", .458, (.147, -.010), .110, .120, body.SHIN),
+            ("calf", .345, (.155, -.032), .114, .126, body.SHIN)]
+    folds = [(.205, .119, .132, .012, 50, ()), (.162, .124, .139, .024, 110, (("d", -.04),)), (.142, .117, .131, .024, 100, ()),
+             (.108, .126, .143, .020, -40, (("a", .03),)), (.090, .121, .137, .022, -60, ()), (.050, .128, .148, .040, -90, ())]
+
+    def paint(p, n, soft, boot):
+        boot = np.array(boot, dtype=bool)
+        middle = lambda z: np.interp(z, [leg[1] for leg in legs][::-1], [leg[2][0] for leg in legs][::-1])
+        return denim(p, n, middle, (.951, .992), (-.134, .220, .180, .028, .030), boot, boot & (p[:, 2] < .0300))
+
+    return trousers(legs, folds, paint)
 
 
 def compression_shirt():
@@ -4638,5 +4727,5 @@ def close_helm():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())

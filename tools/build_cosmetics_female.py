@@ -35,6 +35,7 @@ cosmetics.TEE = ["6f6854", "8b836c", "a19982", "b0a890", "bcb59e", "c9c3ae"] + [
 cosmetics.CARGOS = ["4a3d27", "655537", "806d49", "927e57", "a08c63", "b09d75"] + ["0d0d0f", "19191c", "26262a", "38383e", "55555c"] + ["1a1a1d", "2c2c30", "3f3f45"]
 cosmetics.COLORS |= {
     "baby_tee": ("TEE", [["0e0e10", "161619", "1f1f23", "28282d", "313137", "3d3d44"] + ["b9b3a4"], ["5c3335", "774547", "905859", "a06868", "ad7877", "bb8a87"] + ["ded2c2"]]),  # Black, dusty rose.
+    "baggy_jeans": ("JEANS", [cosmetics.JEANS_LIGHT]),
     "baggy_cargos": ("CARGOS", [["131316", "1d1d21", "29292e", "34343a", "3e3e45", "4c4c54"] + ["6b675e", "8f8a7e", "aca698", "c2bcad", "d8d2c4"] + ["8a857a", "bdb7a9", "d5cfc1"],
                                 ["23271a", "333925", "444b32", "50583b", "5b6445", "6b7453"] + ["2b1d15", "3f2c20", "543c2c", "6b4f3b", "87684f"] + ["8f8468", "b9ad8d", "cdc2a3"]]),  # Charcoal with pale sneakers, olive with brown ones.
 }
@@ -71,7 +72,7 @@ cosmetics.COLORS |= {name: ("RANGER", [["48433a", "676052", "867d6c", "9f9684", 
 CRIMSON = ["1f0709", "390e11", "561619", "701f21", "862b2a", "9b3d38"]
 CRIMSON_LINEN = ["57534c", "7d7870", "a09b91", "b9b4a9", "cac5ba"]
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -1518,6 +1519,61 @@ def baggy_cargos():
         canvas = np.where(laces, np.where(np.mod(deep, 3) == 0, 4, 1), canvas)
         rubber = 2 - (np.abs(rows - 2) < .5) - (n[:, 2] < -.7)
         return cosmetics.dye(cosmetics.CARGOS, np.select([stuff == SHOE, stuff == SOLE], [6 + canvas, 11 + rubber], tone))
+
+    return cloth.result(paint)
+
+
+def baggy_jeans():
+    """Like his: they fit at the waist, get wider all the way down, and rest on a pair of high-top sneakers."""
+    cloth = Cloth()
+    CLOTH, LINING, SHOE, SOLE = range(4)
+    hips = lambda leg: {"hips": 1 - leg, "thigh": leg} if leg else {"hips": 1}
+
+    # The seat, from the front centre round to the back centre.
+    seat = {"edge": (.997, ((0, .097), (.058, .094), (.106, .062), (.126, -.005), (.113, -.054), (.064, -.092), (0, -.079)), [{"hips": .65, "spine": .35}] * 7),
+            "waist": (1.001, ((0, .110), (.064, .106), (.117, .070), (.139, -.005), (.125, -.062), (.072, -.105), (0, -.091)), [{"hips": .65, "spine": .35}] * 7),
+            "band": (.957, ((0, .110), (.070, .106), (.124, .071), (.150, -.006), (.140, -.070), (.080, -.122), (0, -.102)), [{"hips": .85, "spine": .15}] * 7),
+            "hip": (.885, ((0, .114), (.082, .114), (.143, .076), (.171, -.006), (.158, -.079), (.090, -.138), (0, -.116)), [hips(leg) for leg in (0, .25, .35, .4, .35, .25, 0)])}
+    for name, (z, spots, weights) in seat.items():
+        for i, (x, y) in enumerate(spots):
+            cloth.add(f"{name}{i}", (x, y, z), weights[i])
+    for (high, _), (low, _) in zip(seat.items(), list(seat.items())[1:]):
+        for i in range(6):
+            cloth.face(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", CLOTH, (0, 0, .5 if high == "edge" else seat[low][0]))
+    cloth.add("hip7", (0, -.055, .818), {"hips": 1})
+    cloth.add("hip8", (0, .048, .824), {"hips": 1})
+
+    # The legs, in rings that go on round the inside: front, outside, back, inside.
+    corners = ((-.60, .88), (.06, 1), (.72, .72), (1, 0), (.74, -.72), (.08, -1), (-.60, -.88), (-1, -.36), (-1, .36))
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.775, .004, .178, .112, -.126, 0, body.THIGH), "thigh": (.665, .004, .178, .112, -.120, 0, body.THIGH), "over": (.575, .004, .181, .116, -.116, 0, body.THIGH),
+             "knee": (.505, .003, .183, .120, -.114, 0, knee), "under": (.445, .003, .186, .116, -.124, .004, body.SHIN), "shin": (.340, .003, .194, .115, -.138, 0, body.SHIN),
+             "calf": (.235, .002, .197, .115, -.144, .003, body.SHIN),
+             "fold0": (.172, .001, .200, .122, -.149, -.014, body.SHIN), "fold1": (.152, .003, .192, .114, -.141, -.014, body.SHIN),
+             "fold2": (.114, .001, .201, .126, -.150, .012, body.SHIN), "fold3": (.095, .003, .194, .118, -.143, .014, body.SHIN),
+             "hem": (.043, .002, .199, .130, -.152, .036, body.SHIN), "inner": (.075, .018, .130, .070, -.095, .030, body.SHIN)}
+    middles = {}
+    for name, (z, near, far, front, back, tilt, weight) in rings.items():
+        middle = Vector(((near + far) / 2, (front + back) / 2, z))
+        middles[name] = middle
+        for k, (u, v) in enumerate(corners):
+            lean = .009 * math.sin(k * 2.4 + z * 40) if name.startswith("fold") else 0
+            cloth.add(f"{name}{k}", middle + Vector((u * (far - near) / 2, v * (front - back) / 2, tilt * v + lean)), weight[k] if isinstance(weight, list) else weight)
+    names = ["hip", *rings]
+    for high, low in zip(names, names[1:]):
+        for k in range(9):
+            m = (k + 1) % 9
+            inside = (middles.get(high, middles["crotch"] + Vector((0, 0, .06))) + middles[low]) / 2
+            cloth.face(f"{high}{k} {high}{m} {low}{m} {low}{k}", LINING if low == "inner" else CLOTH, inside + Vector((0, 0, .3)) if low == "inner" else inside)
+    cloth.clear(CLOTH, .84, .999, arms=False)
+    shoe(cloth, {"ankle": (.104, ((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), body.FOOT),
+                 "collar": (.150, ((.068, .030), (.082, -.020), (.070, -.066), (.046, -.074), (.021, -.066), (.007, -.024), (.027, .032)), body.FOOT),
+                 "rim": (.146, ((.056, .010), (.064, -.022), (.056, -.050), (.046, -.054), (.034, -.050), (.022, -.024), (.036, .010)), body.FOOT)}, SHOE, SOLE, thick=.032, lift=.012)
+    cloth.mirror()
+
+    def paint(p, n, stuff):
+        result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.957, 1.002), (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
+        return np.where((stuff == LINING)[:, None], cosmetics.dye(cosmetics.JEANS, np.full(len(p), 21)), result)
 
     return cloth.result(paint)
 
