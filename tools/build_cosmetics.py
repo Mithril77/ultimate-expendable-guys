@@ -116,7 +116,7 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             shape.from_mesh(part.data)
             shape.faces.ensure_lookup_table()
             unwanted = [f for f in shape.faces if not wanted(second[f.index], f.calc_center_median())]
-            bmesh.ops.delete(shape, geom=unwanted, context="FACES_ONLY" if over_hair else "FACES")  # A shape needs every point.
+            bmesh.ops.delete(shape, geom=unwanted, context="FACES_ONLY" if under_hat or over_hair else "FACES")  # A shape needs every point.
             shape.to_mesh(part.data)
 
         keep(model, lambda is_second, at: not is_second)

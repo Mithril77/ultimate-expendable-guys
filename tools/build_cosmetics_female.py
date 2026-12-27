@@ -89,6 +89,33 @@ def tube(points, polygons, rings, cap=False):
     return middles
 
 
+def under_hat(points):
+    """Where the points of any thick hair go under a hat. Presses it between her head and the inside of the bucket, which is
+    the tightest hat there is, and keeps what lies on top on top. Below the rim it comes out again."""
+    SIZE, OFF = female.HEAD, Vector((0, -.035, .001)) - PLACE  # From his head, which hats are made for, to hers. As TO_HER_HEAD in cosmetic_def.gd.
+    rim, tip = Vector((0, .012, 1.664)) * SIZE + OFF, math.radians(7)
+    up = Vector((0, math.sin(tip), math.cos(tip)))
+    beside = Vector((1e-4, 0, 0))
+    press = lambda t: t / (1 + t ** 1.5) ** (1 / 1.5)  # Never quite gets to 1.
+    top, lid = skull.ray_cast(rim + beside, up)[3], .163 * SIZE
+    pressed = []
+    for p in points:
+        p = Vector(p)
+        height = (p - rim).dot(up)
+        out = p - rim - up * height
+        if height > top:
+            height = top + (lid - top) * press((height - top) / (lid - top))
+        h = height / SIZE
+        room = ((.1335 - .0912 * max(h, 0)) * .966 - .006 + max(-.015 - h, 0) * 1.2) * SIZE
+        if out.length > 1e-6 and h > -.12:
+            way = Vector((abs(out.x), out.y, out.z)).normalized()
+            skin = min(skull.ray_cast(rim + up * height + beside, way)[3] or 0, room - .004)
+            if out.length > skin:
+                out *= (skin + (room - skin) * press((out.length - skin) / (room - skin))) / out.length
+        pressed.append(rim + up * height + out)
+    return pressed
+
+
 # --- Cosmetics -----------------------------------------------------------------------
 
 
@@ -599,6 +626,9 @@ if __name__ == "__main__":
     for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids"]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         points, polygons, paint, *rest = globals()[name]()
+        rest += [None] * (3 - len(rest))
+        if name != "shaved":  # Too thin to need it.
+            rest[2] = [p + PLACE for p in under_hat(points)]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
             rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, parent) for part, belongs, at, parent in rest[3]]

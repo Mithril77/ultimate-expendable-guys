@@ -110,16 +110,12 @@ func _fit_hair() -> void:
 		return
 	var hat: CosmeticDef = _worn.get(&"hat")
 	var fit := hat.hair_fit if hat else CosmeticDef.HairFit.LOOSE
-	CosmeticDef.fit_together(_holders[&"hair"], _holders.get(&"hat"), fit)
+	var is_thick := CosmeticDef.fit_together(_holders[&"hair"], _holders.get(&"hat"), fit)
 	var hair: CosmeticDef = _worn[&"hair"]
-	for mesh: MeshInstance3D in _holders[&"hair"].find_children("*", "MeshInstance3D", true, false):
-		if not hair.female and mesh.find_blend_shape_by_name(&"under_hat") < 0:
-			continue
-		# Hers has no shape for being squeezed, so it makes way for those hats too.
-		mesh.visible = fit == CosmeticDef.HairFit.LOOSE or fit == CosmeticDef.HairFit.SQUEEZED and not hair.female
-		if not mesh.visible and not hair.bald_under_helmet and _buzz_cut == null:
-			_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "female/shaved" if hair.female else "buzz_cut"))].attach(_skeleton)
-			set_ghost(_ghost)
+	_holders[&"hair"].visible = not is_thick or fit != CosmeticDef.HairFit.BUZZED
+	if not _holders[&"hair"].visible and not hair.bald_under_helmet:
+		_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "female/shaved" if hair.female else "buzz_cut"))].attach(_skeleton)
+		set_ghost(_ghost)
 
 
 func _head() -> MeshInstance3D:
