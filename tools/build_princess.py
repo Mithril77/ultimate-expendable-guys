@@ -30,12 +30,12 @@ for name, i in body.points.items():
         for verts in (female.upright_verts, female.verts):
             verts[i] = verts[i] + move
 
-# As in build_character_female.py. Big empty eyes, eyebrows raised at nothing, small lips and a lot of blush.
+# As in build_character_female.py. Big empty eyes, worried eyebrows, a small unhappy mouth and a lot of blush.
 female.FACE_TOP = 205
 female.FACE = """
-....hhh...
-...h...h..
-..........
+...hh.....
+.....hh...
+.......h..
 ....sss...
 ...slllss.
 ...lkkkll.
@@ -46,9 +46,9 @@ female.FACE = """
 ....BBbbBB
 ....BBbbBB
 .....BBBB.
-..M.......
+..........
 MM........
-QQ........
+QQM.......
 """
 female.COLORS = female.COLORS | {"h": "7a5230", "s": "c98a94", "l": "2a1a18", "b": "d46a68", "B": "cf7c70", "M": "c04a66", "Q": "dd6f88"}
 
@@ -56,7 +56,7 @@ female.COLORS = female.COLORS | {"h": "7a5230", "s": "c98a94", "l": "2a1a18", "b
 def shift(result, p, n, soft, cloth):
     """Cloth in the gown's colour under it, so nothing shows if a hard bend opens it."""
     side, z = np.abs(p[:, 0]), p[:, 2]
-    linen = (z > .80) & (z < 1.285)
+    linen = (z > .80) & (z < 1.245)
     return np.where(linen[:, None], female.garment_pick(PINK[2:5], 1 + soft[:, 2]), result)
 
 
@@ -158,7 +158,7 @@ def gown():
         cloth.strip(f"skirt{c}", [spot(c * 3, z, .010, False) for z in JOINTS])
 
     # From the neckline, which dips under the arms, down to the waist, and on down to the floor.
-    top = lambda c: float(np.interp(min(c, COLUMNS - c), (0, 2, 4, 6, 8, 11, 15), (1.312, 1.322, 1.318, 1.268, 1.258, 1.275, 1.285)))
+    top = lambda c: float(np.interp(min(c, COLUMNS - c), (0, 2, 4, 6, 8, 11, 15), (1.268, 1.291, 1.293, 1.266, 1.256, 1.270, 1.280)))
     SNUG = (0, .12, .24, .36, .48, .60, .72, .86, 1)
     FULL = (1.050, 1.000, .950, .890, .780, .640, .490, .320)
     rows = len(SNUG) + len(FULL) + 1

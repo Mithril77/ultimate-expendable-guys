@@ -58,9 +58,12 @@ func _exit_tree() -> void:
 
 
 func show_pig(pig: Dictionary) -> void:
+	var is_new := _pig.is_empty() # Just picked up or thrown: nothing happened to her.
 	_pig = pig
 	var before := mood
 	mood = mood_of(pig)
+	if mood != before and not is_new: # What a player would sound like.
+		Sfx.play([&"get_up", &"knockout", &"death"][mood], global_position + Vector3.UP)
 	if _doll and mood == Mood.DEAD and before != Mood.DEAD:
 		_die(true)
 
