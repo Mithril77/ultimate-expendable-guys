@@ -31,7 +31,7 @@ extends Resource
 @export var post_mortem_points := 2
 @export var kill_points := 1
 ## For finishing with a living pig in your arms, even if everyone makes it.
-@export var pig_points := 1
+@export var pig_points := 2
 @export var princess_points := 5 ## The same for the Princess, who can only be saved once.
 @export var knockout_seconds := 2.5
 ## Landing after a fall of this many metres or more may knock the player out.

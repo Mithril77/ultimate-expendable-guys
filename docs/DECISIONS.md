@@ -131,7 +131,7 @@
 | Burning | 10 damage a second for 3 s, on top of the 50 from the fire trap or pyro turret |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
 | Barbed wire, ice and bounces | Wire: only bleeding, and 2 m/s at most. Ice: 8% of normal grip. Bouncy pad: 6 m up |
-| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 1 point for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
+| Pig | 100 health, walks at 1.6 m/s and turns back at drops of more than 1 m. 2 points for finishing with it alive, knocked out or not, even when everyone finishes. Slows its carrier like a chest. Killing it scores nothing. Its pad has 1000 health |
 | The Princess | 100 health, walks at 3.2 m/s to stay 6 m away from danger, and turns back at drops of more than 1 m. 5 points for finishing with her alive, knocked out or not, even when everyone finishes, once per stage. Slows her carrier like a chest. Her stage has 1000 health |
 | Autocrossbow | One arrow a second, 25 m/s, from 0.8 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces. Kills count for whoever placed it. Only goes on flat surfaces |
 | Log saw | 3.5 m/s. It can be placed as a bridge, because it only has to touch something |
