@@ -676,6 +676,30 @@ def box():
     return parts,
 
 
+def barrel():
+    """Barrel: a 1 m cask of twelve staves and four iron hoops, bulging in the middle."""
+    parts, n, wide, thin, tall = [], 12, .48, .41, .5
+    bulge = (wide - thin) / tall
+    half = lambda r: r * np.tan(np.pi / n)
+    wood = lambda y0, y1, out, **more: Board([(-half(wide + out - bulge * y0), y0), (half(wide + out - bulge * y0), y0),
+        (half(wide + out - bulge * y1), y1), (-half(wide + out - bulge * y1), y1)], wide + out - .06, wide + out, taper=bulge, **more)
+    for i in range(n):
+        way = 2 * np.pi * i / n
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        for up in (STANDING, np.diag([1., -1., -1.])):  # Upside down also turns a half to the back.
+            boards = [wood(0, tall, 0, tone=(-.1, .02, -.03, .08)[i % 4], keep=(0, 1, 4))]
+            boards += [wood(y, y + .06, .009, stone="iron", keep=(0, 2, 4)) for y in (.14, .39)]
+            parts.append((boards, [], turn @ up, np.array([0, tall, 0])))
+    # The lids, sunk a little inside the staves.
+    r = (thin - .03) / np.cos(np.pi / n)
+    rim = [(r * np.cos(np.pi * (2 * i + 1) / n), r * np.sin(np.pi * (2 * i + 1) / n)) for i in range(n)]
+    for way in (LAID, LAID.T):
+        for i in range(0, n, 2):
+            lid = Board([(0, 0), rim[i], rim[(i + 1) % n], rim[(i + 2) % n]], 0, tall - .035, (-.08, .02, -.02)[i // 2 % 3], keep=(0,))
+            parts.append(([lid], [], way, np.array([0, tall, 0])))
+    return parts,
+
+
 def arch(hole, spring, gap, steps=7):
     """Points along an opening's arched top, from left to right, `gap` outside it."""
     x0, x1, _, y1 = hole
@@ -1574,7 +1598,7 @@ if __name__ == "__main__":
     for name in SPECIAL:
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
-    for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box",
+    for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.

@@ -5,9 +5,9 @@ extends Resource
 
 @export var min_players := 2
 @export var max_players := 8
-## The match ends after a round in which someone has this many points, or after `rounds`.
+## The match ends after a round in which someone has this many points, or after `rounds`, unless that is 0.
 @export var win_score := 25
-@export var rounds := 10
+@export var rounds := 0
 ## How many times everyone picks and places a prop before each fight.
 @export var placement_rounds := 1
 ## Props on offer beyond one per player.

@@ -13,6 +13,7 @@ enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 const SPEED := 7.0
 const SPRINT_SPEED := 10.5
 const GHOST_SPEED := 10.0
+const GHOST_SPRINT_SPEED := 20.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
 const LIMP_GRAVITY := 12.0 ## For bodies and their ragdolls. The living's would yank them down.
@@ -858,7 +859,7 @@ func _fit_shape() -> void:
 func _fly(delta: float) -> void:
 	var direction := Basis(Vector3.UP, input.yaw) * input.movement
 	direction.y = float(input.jump) - float(input.descend)
-	velocity = direction.limit_length() * GHOST_SPEED
+	velocity = direction.limit_length() * (GHOST_SPRINT_SPEED if input.sprint else GHOST_SPEED)
 	var low := Vector3(_match.map.build_min) * Grid.CELL + Vector3(0.5, 0, 0.5)
 	var high := Vector3(_match.map.build_max) * Grid.CELL - Vector3(0.5, 2, 0.5)
 	global_position = (global_position + velocity * delta).clamp(low, high)

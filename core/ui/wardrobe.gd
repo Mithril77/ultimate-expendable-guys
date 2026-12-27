@@ -149,8 +149,12 @@ func _choose(slot: StringName, id: StringName) -> void:
 		swatches.remove_child(swatch)
 		swatch.queue_free()
 	if def:
-		for color in Outfit.colors(def.base):
-			swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
+		var bases: Array[StringName] = [def.base]
+		if slot in ONLY_COLORS: # Each skin colour is a cosmetic of its own.
+			bases = Outfit.options(slot, _outfit.female)
+		for base in bases:
+			for color in Outfit.colors(base):
+				swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
 	stage.model.put_on(slot, id)
 	if id != _outfit[slot]:
 		_outfit[slot] = id

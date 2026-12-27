@@ -168,6 +168,25 @@ def color(p, n, soft, cloth):
     return result
 
 
+def see_through(draw, bare=lambda: SKIN):
+    """What draw() paints over the skin, with how much it covers as a fourth channel. bare() draws only the skin.
+
+    Drawn once on black skin and once on white: the more the two differ, the more skin shows."""
+    own, runs = (SKIN[:], BLOOD.copy()), []
+    for level in (0, 255):
+        SKIN[:], BLOOD[:] = [f"{level:02x}" * 3] * len(SKIN), level
+        sheet = draw().astype(float)
+        runs.append((sheet, np.full_like(sheet, level) if (skin := bare()) is SKIN else skin.astype(float)))
+    SKIN[:], BLOOD[:] = own
+    (black, black_bare), (white, white_bare) = runs
+    range_ = (white_bare - black_bare).mean(2, keepdims=True)
+    cover = 1 - (white - black).mean(2, keepdims=True) / np.maximum(range_, 1)
+    same = (np.abs(black - black_bare).max(2) < 2) & (np.abs(white - white_bare).max(2) < 2)
+    cover = np.where(same[..., None], 0, np.clip(cover, 0, 1))
+    color = (black - (1 - cover) * black_bare) / np.maximum(cover, 1e-6)
+    return np.round(np.dstack([np.where(cover > 0, np.clip(color, 0, 255), 0), cover * 255])).astype(np.uint8)
+
+
 def eye_marks(irises):
     """What to paint when the eyes are closed or dead, given which pixels are irises: see skin.gdshaderinc."""
     marks = np.zeros((*irises.shape, 3), np.uint8)

@@ -2,14 +2,14 @@ class_name Outfit
 extends RefCounted
 ## What a player chose to wear: slot -> cosmetic id, or &"" for nothing, and whether their body is
 ## `female`. Kept as a plain dictionary so it can travel over the network. Each body has an outfit
-## of its own, from its own set of cosmetics and the shared hats.
+## of its own, from its own set of cosmetics and the shared hats and skin colours.
 
 const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"under", &"hair", &"beard", &"face", &"eyes", &"skin"]
 const DEFAULT := {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
-const DEFAULT_FEMALE := {female = true, hat = &"", upper = &"", lower = &"", under = &"female/thrall", hair = &"female/shaved", beard = &"", face = &"", eyes = &"female/eyes", skin = &"female/skin"}
+const DEFAULT_FEMALE := {female = true, hat = &"", upper = &"", lower = &"", under = &"female/thrall", hair = &"female/shaved", beard = &"", face = &"", eyes = &"female/eyes", skin = &"skin"}
 ## Slots that can't be left empty, and what goes there instead.
 const FALLBACK := {under = &"thrall", hair = &"bald", eyes = &"eyes", skin = &"skin"}
-const FALLBACK_FEMALE := {under = &"female/thrall", hair = &"female/shaved", eyes = &"female/eyes", skin = &"female/skin"}
+const FALLBACK_FEMALE := {under = &"female/thrall", hair = &"female/shaved", eyes = &"female/eyes", skin = &"skin"}
 const FILE := "user://outfit.cfg"
 
 

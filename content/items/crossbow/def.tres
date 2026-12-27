@@ -13,3 +13,4 @@ icon = ExtResource("icon")
 is_aimed = true
 light = ExtResource("shot")
 spent = &"spent_crossbow"
+shots = 4
