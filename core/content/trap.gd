@@ -1,6 +1,6 @@
 class_name Trap
 extends Node3D
-## Goes off when something living steps on its `Plate`, and for a second catches whatever is in its `Harm`.
+## Goes off when something living is in its `Plate`, whether that is just the plate or all the room over it, and for a second catches whatever is in its `Harm`.
 ## Both are Area3Ds. The server decides when, and who gets hurt.
 
 const ACTIVE_TIME := 1.0
@@ -11,6 +11,15 @@ var _since := INF ## Seconds since it last went off, or `_at_rest` between round
 var _hurt: Array[Node3D] = [] ## Each body only once every time.
 
 @onready var _harm: Area3D = $Harm
+
+
+func _ready() -> void:
+	if not is_on_floor():
+		$Body/Mesh.scale.y = 2.0 # Or the planks and bricks of a wall stick out through it.
+
+
+func is_on_floor() -> bool:
+	return global_basis.y.y > 0.9
 
 
 func _physics_process(delta: float) -> void:

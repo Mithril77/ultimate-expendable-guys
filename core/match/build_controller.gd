@@ -9,6 +9,7 @@ const REACH := 6.0
 
 var _rot := 0
 var _cell := Vector3i.ZERO
+var _side := 0 ## For props that go on walls and ceilings too. See Grid.SIDES.
 var _ghost: Node3D
 var _ghost_id := &""
 
@@ -25,7 +26,9 @@ func _process(_delta: float) -> void:
 	if not placing:
 		return
 	var def: PropDef = Registry.props[data.prop]
-	_cell = def.cell_at(player.camera_rig.reach_point(REACH))
+	var aim: Vector3 = player.camera_rig.reach_point(REACH)
+	_cell = def.cell_at(aim)
+	_side = _nearest_side(def, aim) if def.on_any_side else 0
 	var rot := _placed_rot()
 	_ghost.transform = def.transform_at(_cell, rot)
 	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
@@ -47,9 +50,19 @@ func _unhandled_input(event: InputEvent) -> void:
 func _placed_rot() -> int:
 	var def: PropDef = Registry.props[_ghost_id]
 	if not def.is_wall and not def.fills_tile and not def.is_long():
-		return _rot
+		return _side + _rot
 	var player := game.get_player(multiplayer.get_unique_id())
 	return posmod(_rot + roundi(player.input.yaw / (PI / 2.0)) + (2 if def.is_long() else 0), 4)
+
+
+## The floor, wall or ceiling closest to the crosshair, out of those that can hold the prop if there are any.
+func _nearest_side(def: PropDef, aim: Vector3) -> int:
+	var sides := game.state.sides_for(def, _cell, game.map)
+	if sides.is_empty():
+		sides.assign(range(0, Grid.SIDES.size() * 4, 4))
+	var gap := func(side: int) -> float:
+		return (aim - Grid.side_transform(_cell, side).origin).dot(Vector3(Grid.outward(side)))
+	return sides.reduce(func(best: int, side: int) -> int: return side if gap.call(side) < gap.call(best) else best)
 
 
 func _set_ghost(prop_id: StringName) -> void:
