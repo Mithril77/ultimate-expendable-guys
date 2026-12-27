@@ -16,7 +16,8 @@ import paint_character as male
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
-SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"]}
+SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"]}
+FRECKLES = {"ginger": "9c5638"}  # The skins that have them, and their colour.
 # Dark to light. The first is each one's own colour.
 LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
 GREIGE = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]
@@ -210,20 +211,43 @@ def save(folder, name, number, draw, sheet=None):
     Image.fromarray(sheet[::-1]).save(CONTENT / folder / name / (f"{name}_{number}.png" if number else f"{name}.png"))
 
 
+def freckled(paint):
+    """The same paint, with light freckles all over if the skin being drawn has them: most on the face, then the shoulders and arms."""
+    def result(p, n, soft, stuff):
+        sheet = paint(p, n, soft, stuff)
+        if freckle is None:
+            return sheet
+        cell = np.floor(p * male.DENSITY + .5)
+        chance = lambda seed: np.modf(np.abs(np.sin(cell @ [12.9898, 78.233, 37.719] + seed) * 43758.5453))[0]
+        side, z = np.abs(p[:, 0]), p[:, 2]
+        many = np.where((z > 1.45) & (side < .09), .10, np.where((z > 1.30) | (side > .20) & (z > .85), .07, .045))
+        cover = (chance(0) < many) * np.where(chance(5) < .4, .50, .28)
+        for colors in (male.FACE_COLORS, female_colors):  # Not on the eyes and mouth.
+            for c in colors.values():
+                cover[(np.abs(sheet - [int(c[i:i + 2], 16) for i in (0, 2, 4)]) < 1).all(1)] = 0
+        return sheet * (1 - cover[:, None]) + np.array([int(freckle[i:i + 2], 16) for i in (0, 2, 4)]) * cover[:, None]
+    return result
+
+
+freckle, female_colors = None, {}
+
+
 def save_skins(ending, draw):
+    global freckle
     for name, male.SKIN[:] in SKINS.items():
+        freckle = FRECKLES.get(name)
         save("cosmetics", name, ending, None, draw())
-    male.SKIN[:] = SKINS["skin"]
+    male.SKIN[:], freckle = SKINS["skin"], None
 
 
 def her_bare():
     own, female.GARMENT = female.GARMENT, lambda skin, *_: skin
-    sheet = unwrap(*layout["female"], female.paint)[0]
+    sheet = unwrap(*layout["female"], freckled(female.paint))[0]
     female.GARMENT = own
     return sheet
 
 
-bare = {"cosmetics": lambda: unwrap(*layout["male"], lambda p, n, soft, _: male.color(p, n, soft, np.zeros(len(p), bool)))[0], "cosmetics_female": her_bare}
+bare = {"cosmetics": lambda: unwrap(*layout["male"], freckled(lambda p, n, soft, _: male.color(p, n, soft, np.zeros(len(p), bool))))[0], "cosmetics_female": her_bare}
 # What build() passes to unwrap() decides the layout.
 layout = {}
 unwrap = male.unwrap
@@ -245,6 +269,7 @@ for number, CLOTH in enumerate(PLAID):
 import build_character_female as female  # Only now: it reshapes the body.
 
 body.eye_marks = female.eye_marks
+female_colors = female.COLORS
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
