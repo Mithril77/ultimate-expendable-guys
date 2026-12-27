@@ -19,7 +19,7 @@ static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	var female := Outfit.female_selected()
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.female == female and not def.archived and not owns(def.id):
+		if def.suits(female) and not def.archived and not owns(def.id):
 			found.append(def.id)
 	return found
 
