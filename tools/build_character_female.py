@@ -1081,7 +1081,12 @@ base.limb_pose = limb_pose
 base.CLIPS |= {name: (clip, base.CLIPS[name][1]) for name, clip in {"idle": idle, "run": run, "jump": jump, "fall": fall, "land": land, "crouch": crouch, "turn": turn_step}.items()}
 
 
-if __name__ == "__main__":
+def use_her_paint():
+    """For base.build()."""
     base.eye_marks = eye_marks
     base.unwrap = lambda corners, polygons, _: unwrap(corners, polygons, [i % len(base.faces) in cups for i in range(len(polygons))], paint)
+
+
+if __name__ == "__main__":
+    use_her_paint()
     base.export()

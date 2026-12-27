@@ -56,10 +56,11 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None):
     """mirror: whether this is only the right half. If not, second has to be given.
     under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
     over_hair: the same for a hat that fits closely, while there is thick hair under it.
+    sway: how far the air moves each point, in metres. The shader reads it from the second UV.
     hinge: makes the second material an object of its own, "dangle", that can swing from here.
     For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent)."""
     corners, mirrored = [tuple(p) for p in points], []
@@ -93,6 +94,11 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     for polygon in mesh.polygons:
         for loop, uv in zip(polygon.loop_indices, uvs[polygon.index]):
             layer.data[loop].uv = uv
+    if sway:
+        second_layer = mesh.uv_layers.new()
+        for polygon in mesh.polygons:
+            for loop, i in zip(polygon.loop_indices, polygon.vertices):
+                second_layer.data[loop].uv = (0, 1 + sway[i])  # Exporting turns it over, so it ends up below 0, where the body's never is.
     image = bpy.data.images.new("texture", sheet.shape[1], sheet.shape[0])
     image.pixels.foreach_set((np.dstack([sheet, np.full(sheet.shape[:2], 255)]) / 255).astype(np.float32).ravel())
     image.pack()
