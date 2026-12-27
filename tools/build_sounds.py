@@ -367,6 +367,12 @@ def _(i):
 @sound("arrow_hit", 0.7, 2)
 def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).done()
 
+@sound("throw_knife", 0.4)
+def _(i): return Mix(0.4).put(whoosh(0.18, 700, 6000), 0, 1).put(cloth(0.1), 0, 0.3).done()
+
+@sound("throw_knife_hit", 0.7, 2)
+def _(i): return Mix(0.4).put(thump(0.16, near(95), 110, 34), 0, 0.8).put(burst(0.09, 1200, 6500, 60), 0, 1.5).done()
+
 @sound("arrow_land", 0.5, 2)
 def _(i):
     """Stuck fast, with the shaft still quivering."""

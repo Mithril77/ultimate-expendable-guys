@@ -595,7 +595,7 @@ func is_live_grenade(item: Dictionary) -> bool:
 ## Throws the hat, chest, bomb, grenade or pig in hand. `at` is where it starts. Pigs are knocked out by it.
 func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	var held := held_item(player_id)
-	if not can_act(player_id) or held == null or not held.is_thrown() or held.is_body:
+	if not can_act(player_id) or held == null or not held.tumbles() or held.is_body:
 		return false
 	var player: Dictionary = players[player_id]
 	if not player.pig.is_empty():
@@ -735,7 +735,7 @@ func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 ## Hats and chests tumble, so they start above the floor.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
 	var def: ItemDef = Registry.items[player.slots[slot]]
-	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT if def.is_thrown() else spot, yaw)
+	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT if def.tumbles() else spot, yaw)
 
 
 ## Match puts bodies down itself, once it sees that they are no longer in hand.
@@ -749,7 +749,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 	_add_item(id, at, yaw)
 	if fired > 0:
 		items[-1].fired = fired
-	if Registry.items[id].is_thrown():
+	if Registry.items[id].tumbles():
 		_loosen(items[-1], push)
 	if Registry.items[id].is_loot or Registry.items[id].is_person:
 		items[-1].from = player.chest_from

@@ -8,6 +8,8 @@ extends Resource
 @export var damage := 35
 ## How many times that it does to placed props.
 @export var prop_damage_scale := 1.0
+## If set, it lets go of the item at this speed, in metres per second, and whoever that hits first takes the damage.
+@export var throw_speed := 0.0
 ## How far it hits, in metres between the middles of both players.
 @export var reach := 2.4
 ## The whole arc, centred on where the player faces.

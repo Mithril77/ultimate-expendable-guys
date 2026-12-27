@@ -59,6 +59,16 @@ func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
 
 
+## Whether right click throws it, as it does a knife.
+func is_thrown_heavily() -> bool:
+	return heavy != null and heavy.throw_speed > 0.0
+
+
+## Whether it is a LooseItem that tumbles around, once someone has let go of it.
+func tumbles() -> bool:
+	return is_thrown() or is_thrown_heavily()
+
+
 ## A model of this lying flat, or standing if it is a potion or held in both arms, with its middle on `at`.
 func lay_out(at: Vector3, yaw: float) -> Node3D:
 	var model: Node3D = scene.instantiate()

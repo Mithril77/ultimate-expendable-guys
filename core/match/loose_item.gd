@@ -1,6 +1,6 @@
 class_name LooseItem
 extends RigidBody3D
-## A hat, chest, lit bomb, grenade or pig nobody has, tumbling around. Only the server simulates it; clients glide to
+## A hat, chest, lit bomb, grenade, knife or pig nobody has, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -54,7 +54,7 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 			if loose.linear_velocity.length() > HEARD_SPEED:
 				loose.landed.emit())
 		loose.linear_velocity = item.push
-		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(10.0 if def.is_hat else 4.0) + (loose.basis.x * 3.0 if def.is_hat else Vector3.ZERO)
+		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(10.0 if def.is_hat else 18.0 if def.is_thrown_heavily() else 4.0) + (loose.basis.x * 3.0 if def.is_hat else Vector3.ZERO)
 	return loose
 
 

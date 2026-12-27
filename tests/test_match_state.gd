@@ -378,6 +378,15 @@ func test_dropping_what_is_in_hand() -> void:
 	check(not state.drop_held(1, Vector3.ZERO), "nothing left to drop")
 
 
+func test_a_thrown_knife_can_be_picked_up_again() -> void:
+	var state := _fighter_with([&"throwing_knife", &""])
+	check(state.throw_item(1, Vector3.ONE, Vector3.UP), "throw it")
+	check_equal(state.players[1].slots, [&"", &""])
+	check(state.items[-1].has("push"), "it flies")
+	check(state.pick_up(2, state.items[-1].uid, Vector3.ZERO), "pick it up")
+	check_equal(state.held_item(2).id, &"throwing_knife")
+
+
 func test_items_return_each_round() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

@@ -330,6 +330,11 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	elif state.shoot(id):
 		_dirty = true
 		shoot_arrow(player.shot_from(aside), id, true)
+	elif attack.throw_speed > 0.0:
+		var from := player.shot_from(aside)
+		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, attack.throw_speed), player.rotation.y + PI / 2.0): # Edge first.
+			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, from.origin]
+			_dirty = true
 	elif held == null or not held.is_thrown():
 		_hit_in_arc(id, attack)
 	elif held.is_hat or held.is_grenade:
@@ -684,7 +689,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 		hurt_pig(loose.pig, loose, at, 0, true)
 	var def: ItemDef = Registry.items[state.items[index].id]
 	if speed != Vector3.ZERO and not def.is_grenade:
-		_thrown[uid] = [by, def.light if def.is_hat else HEAVY_HIT, NetworkTime.tick, at]
+		_thrown[uid] = [by, def.light if def.is_hat else def.heavy if def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
 	_dirty = true
 
 
@@ -804,7 +809,7 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
-		if _strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance) and id != by:
+		if _strike(id, attack, direction, by, maxf(attack.head_knockout_chance, attack.knockout_chance) if on_head else attack.knockout_chance) and id != by:
 			_confirm_hit(by)
 		_bounce_hat(uid, hat)
 		return true
