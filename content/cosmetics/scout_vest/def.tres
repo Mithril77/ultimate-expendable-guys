@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/scout_vest/scout_vest.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/scout_vest/scout_vest_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Scout Vest & Pauldrons"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.486, 0.267, 0.125, 1), Color(0.220, 0.278, 0.341, 1)])

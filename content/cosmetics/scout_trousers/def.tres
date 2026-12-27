@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/scout_trousers/scout_trousers.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/scout_trousers/scout_trousers_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Scout Trousers & Knee Pads"
+slot = &"lower"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.314, 0.200, 0.141, 1), Color(0.157, 0.192, 0.231, 1)])
