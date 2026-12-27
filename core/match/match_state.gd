@@ -12,6 +12,8 @@ const BODY := &"body" ## In the slot of someone carrying a body. Match knows who
 ## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
 const MAX_INSIDE := 0.3
 
+const LOBBY_RESPAWN := 2.0 ## Seconds until someone who fell out of the lobby is back.
+
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 ## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first; burned ones turn to smoking charcoal.
 enum Death { NORMAL, DISMEMBERED, BURNED }
@@ -24,7 +26,10 @@ var round_number := 0
 var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses}
+## In the lobby: the map the host has chosen, and whether they have started the match, which begins once everyone is ready.
+var next_map := &""
+var called := false
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, ready, back}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
@@ -33,6 +38,7 @@ var time_left := 0.0
 ## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
 ## pig: {health, out, statuses} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
 ## death: what kind their last one was.
+## ready: they have pressed the button in the lobby. back: seconds until they are, after falling out of it.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
@@ -70,8 +76,10 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 	players[id] = {
 		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		slots = [&"", &""], fired = [0, 0], active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {},
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, ready = false, back = 0.0,
 	}
+	if phase == Phase.LOBBY:
+		_wake_in_lobby(players[id])
 
 
 func remove_player(id: int) -> void:
@@ -109,6 +117,59 @@ func is_last_round() -> bool:
 	return rules.rounds > 0 and round_number >= rules.rounds
 
 
+## Clears the board and brings everyone to the lobby.
+func open_lobby() -> void:
+	props.clear()
+	items.clear()
+	offers.clear()
+	_joined.clear()
+	_anchors.clear()
+	called = false
+	for player: Dictionary in players.values():
+		_wake_in_lobby(player)
+	_set_phase(Phase.LOBBY, 0.0)
+
+
+func _wake_in_lobby(player: Dictionary) -> void:
+	player.merge({health = rules.max_health, alive = true, finished = false, prop = &"", placed = true, slots = [&"", &""], fired = [0, 0],
+		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, ready = false, back = 0.0}, true)
+
+
+## Has everyone press the button before the match starts, except `host`. Or takes that back.
+func call_match(host: int, wanted := true) -> bool:
+	if phase != Phase.LOBBY or called == wanted or wanted and not can_start():
+		return false
+	called = wanted
+	for id: int in players:
+		players[id].ready = wanted and id == host
+	return true
+
+
+func set_ready(player_id: int) -> bool:
+	if phase != Phase.LOBBY or not called or not players.has(player_id) or not players[player_id].alive or players[player_id].ready:
+		return false
+	players[player_id].ready = true
+	return true
+
+
+## Counts down for those who fell out of the lobby. Returns the ids of those who are back.
+func revive(delta: float) -> Array[int]:
+	var revived: Array[int] = []
+	if phase != Phase.LOBBY:
+		return revived
+	for id: int in players:
+		var player: Dictionary = players[id]
+		if player.alive:
+			continue
+		player.back -= delta
+		if player.back <= 0.0:
+			var was_ready: bool = player.ready
+			_wake_in_lobby(player)
+			player.ready = was_ready
+			revived.append(id)
+	return revived
+
+
 func can_start() -> bool:
 	return phase in [Phase.LOBBY, Phase.MATCH_OVER] and players.size() >= rules.min_players
 
@@ -129,13 +190,11 @@ func start_match(prop_defs: Dictionary) -> bool:
 
 ## Advances timers. Returns true when something changed that clients must hear about.
 func tick(delta: float, prop_defs: Dictionary) -> bool:
-	if phase in [Phase.LOBBY, Phase.MATCH_OVER]:
-		return false
+	if phase == Phase.LOBBY:
+		return called and players.values().all(func(p: Dictionary) -> bool: return p.ready) and start_match(prop_defs)
 	time_left -= delta
 	if players.size() < rules.min_players:
-		for player: Dictionary in players.values():
-			player.alive = false
-		_set_phase(Phase.LOBBY, 0.0)
+		open_lobby()
 		return true
 	match phase:
 		Phase.PICK:
@@ -157,9 +216,13 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 		Phase.SCORE:
 			if time_left <= 0.0:
 				if is_last_round() or has_winner():
-					_set_phase(Phase.MATCH_OVER, 0.0)
+					_set_phase(Phase.MATCH_OVER, rules.over_seconds)
 				else:
 					_begin_pick(prop_defs)
+				return true
+		Phase.MATCH_OVER:
+			if time_left <= 0.0:
+				open_lobby()
 				return true
 	return false
 
@@ -729,7 +792,7 @@ func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 ## Returns true if the player took damage.
 ## `by` is the attacker or whoever placed the trap, or 0. `death` is how they die if this kills them.
 func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool:
-	if phase != Phase.FIGHT or not players.has(player_id) or not players[player_id].alive:
+	if phase not in [Phase.FIGHT, Phase.LOBBY] or not players.has(player_id) or not players[player_id].alive:
 		return false
 	var player: Dictionary = players[player_id]
 	if player.finished:
@@ -738,6 +801,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 	player.alive = player.health > 0
 	if not player.alive:
 		player.death = death
+		player.back = LOBBY_RESPAWN
 		player.statuses = {}
 	if not player.alive and by != player_id and players.has(by):
 		players[by].kills += 1
@@ -746,7 +810,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 
 func to_dict() -> Dictionary:
 	return {
-		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left,
+		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left, next_map = next_map, called = called,
 		players = players.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
@@ -757,6 +821,8 @@ func from_dict(data: Dictionary) -> void:
 	round_number = data.round_number
 	placement_round = data.placement_round
 	time_left = data.time_left
+	next_map = data.next_map
+	called = data.called
 	players = data.players
 	props = data.props
 	offers = data.offers

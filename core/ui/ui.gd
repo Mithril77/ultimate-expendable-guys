@@ -12,11 +12,10 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 @onready var _name: LineEdit = $Menu/Box/Name
 @onready var _address: LineEdit = $Menu/Box/JoinRow/Address
 @onready var _status: Label = $Menu/Box/Status
-@onready var _modes: Control = $Modes
+@onready var _terminal: Control = $Terminal
 @onready var _wardrobe: Control = $Wardrobe
 @onready var _loot: Control = $LootScreen
 @onready var _scroll: ScoreScroll = $ScoreScroll
-@onready var _start: Button = $Start
 @onready var _leave: Button = $Leave
 @onready var _top: Label = $Top
 @onready var _scores: Label = $Scores
@@ -37,7 +36,7 @@ func _ready() -> void:
 			Session.player_name = last.left(_name.max_length)
 	_name.text = Session.player_name
 	_name.text_changed.connect(_save_name)
-	$Modes/Panel/Box/Steam.visible = Session.has_steam()
+	$Menu/Box/Steam.visible = Session.has_steam()
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(func() -> void: _dressing = false)
 	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
@@ -48,28 +47,21 @@ func _ready() -> void:
 	_esc_menu.closed.connect(func() -> void:
 		if _in_body():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
-	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
+	$Menu/Box/Host.pressed.connect(_host)
 	$Menu/Box/JoinRow/Join.pressed.connect(_join)
-	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
-	_start.pressed.connect(game.request_start)
-	$Modes/Panel/Box/Map/Previous.pressed.connect(_step_map.bind(-1))
-	$Modes/Panel/Box/Map/Next.pressed.connect(_step_map.bind(1))
-	_step_map(0)
-	for id: StringName in Registry.modes:
-		var button := Button.new()
-		button.custom_minimum_size.y = 48
-		button.text = Registry.modes[id].display_name
-		button.pressed.connect(_host.bind(id))
-		$Modes/Panel/Box/List.add_child(button)
+	$Terminal/Panel/Box/Back.pressed.connect(func() -> void: _using_terminal = false)
+	$Terminal/Panel/Box/Start.pressed.connect(_start_or_cancel)
+	$Terminal/Panel/Box/Map/Previous.pressed.connect(_step_map.bind(-1))
+	$Terminal/Panel/Box/Map/Next.pressed.connect(_step_map.bind(1))
+	$Terminal/Panel/Box/Mode/Previous.pressed.connect(_step_mode.bind(-1))
+	$Terminal/Panel/Box/Mode/Next.pressed.connect(_step_mode.bind(1))
 	game.changed.connect(_refresh_slots)
 	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
 	$PropHealth.game = game
-	Session.ended.connect(func(reason: String) -> void:
-		_status.text = reason
-		_step_map(0)) # The last host may have had another map.
+	Session.ended.connect(func(reason: String) -> void: _status.text = reason)
 	if Session.options.has("host"):
-		_host(Match.DEFAULT_MODE)
+		_host()
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
@@ -88,21 +80,28 @@ func _count_chests() -> void:
 
 
 func _step_map(by: int) -> void:
-	var ids := Registry.maps.keys()
-	game.set_map(ids[posmod(ids.find(game.map_id) + by, ids.size())])
-	$Modes/Panel/Box/Map/Name.text = Registry.maps[game.map_id].display_name
+	var ids := Registry.playable_maps()
+	game.choose_map(ids[posmod(ids.find(game.state.next_map) + by, ids.size())])
 
 
-func _host(mode: StringName) -> void:
-	_choosing_mode = false
+func _step_mode(by: int) -> void:
+	var ids := Registry.modes.keys()
+	game.choose_mode(ids[posmod(ids.find(game.mode_id) + by, ids.size())])
+
+
+func _host() -> void:
 	Session.player_name = _name.text
-	game.set_mode(mode)
-	if $Modes/Panel/Box/Steam.visible and $Modes/Panel/Box/Steam.button_pressed:
+	if $Menu/Box/Steam.visible and $Menu/Box/Steam.button_pressed:
 		_status.text = "Opening a Steam lobby..."
 		Session.host_on_steam(game.state.rules.max_players)
 		return
 	var error := Session.host(game.state.rules.max_players)
 	_status.text = "" if error == OK else "Could not host: %s" % error_string(error)
+
+
+func _start_or_cancel() -> void:
+	game.request_start(not game.state.called)
+	_using_terminal = false
 
 
 func _join() -> void:
@@ -117,6 +116,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _esc_menu.visible:
 			_esc_menu.back()
+		elif _using_terminal:
+			_using_terminal = false
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			_esc_menu.open()
@@ -127,12 +128,26 @@ func _unhandled_input(event: InputEvent) -> void:
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pick_up") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		match _lobby_spot():
+			&"Laptop":
+				_using_terminal = true
+			&"ReadyButton":
+				game.ready_up()
+
+
+## The laptop or the button, if the local player is near it and has a use for it.
+func _lobby_spot() -> StringName:
+	var player := game.get_player(multiplayer.get_unique_id())
+	var spot := game.lobby_spot(player) if player else &""
+	var useful: bool = multiplayer.is_server() if spot == &"Laptop" else game.state.called and not game.local_player_data().ready
+	return spot if useful else &""
 
 
 ## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not _using_terminal
 
 
 func _prompt_for(player: Player) -> String:
@@ -141,6 +156,8 @@ func _prompt_for(player: Player) -> String:
 		var watching := "" if watched == player else "Watching %s" % watched.name_label.text
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
+	if game.state.phase == MatchState.Phase.LOBBY:
+		return {&"Laptop": "E  Use the laptop", &"ReadyButton": "E  Ready up"}.get(_lobby_spot(), "")
 	if player.is_knocked_out():
 		return ""
 	var lines := PackedStringArray()
@@ -178,7 +195,7 @@ func _refresh_slots() -> void:
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 
-var _choosing_mode := false
+var _using_terminal := false
 var _dressing := false
 var _looting := false
 var _was_in_body := false
@@ -188,21 +205,21 @@ func _process(_delta: float) -> void:
 	var state := game.state
 	var me := game.local_player_data()
 	var online := not me.is_empty()
-	var fighting: bool = me.get("alive", false) and not me.finished
+	var in_lobby := state.phase == MatchState.Phase.LOBBY
+	_using_terminal = _using_terminal and online and in_lobby
+	var fighting: bool = me.get("alive", false) and not me.finished and not in_lobby
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
 	_stage.visible = not online
-	_menu.visible = not online and not _choosing_mode and not _dressing and not _looting
+	_menu.visible = not online and not _dressing and not _looting
 	_wardrobe.visible = not online and _dressing
 	_loot.visible = not online and _looting
-	_modes.visible = not online and _choosing_mode
+	_terminal.visible = _using_terminal and not _esc_menu.visible
 	_scroll.follow(state, online)
-	_leave.visible = online and state.phase in [MatchState.Phase.LOBBY, MatchState.Phase.MATCH_OVER]
-	_start.visible = _leave.visible and multiplayer.is_server()
-	_start.disabled = not state.can_start()
+	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
 	_top.visible = online and not scoring
 	_scores.visible = online and not scoring
 	_health.visible = fighting
@@ -210,10 +227,17 @@ func _process(_delta: float) -> void:
 	_slots.visible = fighting
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
 	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
-	_prompt.visible = online and not scoring and (watching or state.can_act(multiplayer.get_unique_id()))
+	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(multiplayer.get_unique_id()))
 	_crosshair.visible = in_body and not watching
 	if not online:
 		return
+	if _using_terminal:
+		$Terminal/Panel/Box/Map/Name.text = Registry.maps[state.next_map].display_name
+		$Terminal/Panel/Box/Mode/Name.text = Registry.modes[game.mode_id].display_name
+		for button: String in ["Map/Previous", "Map/Next", "Mode/Previous", "Mode/Next"]:
+			$Terminal/Panel/Box.get_node(button).disabled = state.called
+		$Terminal/Panel/Box/Start.text = "Cancel start" if state.called else "Start"
+		$Terminal/Panel/Box/Start.disabled = not state.can_start()
 	if _prompt.visible:
 		var held_for: float = $"../ItemController".give_up_time
 		if held_for > 0.0:
@@ -223,10 +247,13 @@ func _process(_delta: float) -> void:
 	_health.text = "Health %d" % me.health
 	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
-	if state.phase == MatchState.Phase.LOBBY and Session.lobby_code != "":
+	if in_lobby and Session.lobby_code != "":
 		_top.text += "\nCode: " + Session.lobby_code
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():
+		if in_lobby:
+			lines.append(player.name + ("  (ready)" if state.called and player.ready else ""))
+			continue
 		lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
 
@@ -238,7 +265,13 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 		round_name += ", prop %d of %d" % [state.placement_round, state.rules.placement_rounds]
 	match state.phase:
 		MatchState.Phase.LOBBY:
-			return "Lobby: %d of at least %d players" % [state.players.size(), state.rules.min_players]
+			var next := "%s, %s" % [Registry.maps[state.next_map].display_name, Registry.modes[game.mode_id].display_name]
+			if state.called:
+				var left: int = state.players.values().filter(func(player: Dictionary) -> bool: return not player.ready).size()
+				return "%s\n%s" % [next, "Press the red button on the wall to ready up!" if not me.ready else "Waiting for %d more to ready up" % left]
+			if state.players.size() < state.rules.min_players:
+				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
+			return "%s\n%s" % [next, "Use the laptop to start the match" if multiplayer.is_server() else "Waiting for the host to start"]
 		MatchState.Phase.PICK:
 			if not state.can_pick():
 				return round_name

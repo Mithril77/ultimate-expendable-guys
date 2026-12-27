@@ -774,3 +774,40 @@ func test_common_chests_only_hold_commons() -> void:
 func test_rare_chests_hold_no_commons() -> void:
 	for id in Collection.left_in(&"rare_loot_chest"):
 		check(Registry.cosmetics[id].rarity != PropDef.Rarity.COMMON, "%s is common" % id)
+
+
+func test_match_starts_once_everyone_is_ready() -> void:
+	var state := _match_with(3)
+	check(not state.set_ready(2), "the host has not started it yet")
+	check(state.call_match(1), "the host starts it")
+	check(not state.tick(0.1, Registry.props) and state.set_ready(2), "two still have to press the button")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+	check(state.call_match(1, false) and not state.players[2].ready, "taking it back clears who was ready")
+	state.call_match(1)
+	state.set_ready(2)
+	state.remove_player(3)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.PICK)
+
+
+func test_falling_out_of_the_lobby_is_not_for_long() -> void:
+	var state := _match_with(2)
+	state.call_match(1)
+	state.set_ready(2)
+	check(state.damage(2, 999) and not state.players[2].alive, "the fall kills")
+	check(state.revive(state.LOBBY_RESPAWN / 2.0).is_empty(), "not back yet")
+	check_equal(state.revive(state.LOBBY_RESPAWN), [2] as Array[int])
+	check(state.players[2].alive and state.players[2].ready, "back, and still ready")
+
+
+func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
+	var state := _to_fight(2)
+	state.award(1, &"kill", state.rules.win_score)
+	state.damage(2, 999)
+	state.tick(0.1, Registry.props)
+	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	check_equal(state.phase, Phase.MATCH_OVER)
+	state.tick(state.rules.over_seconds + 1.0, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.called, "a clean lobby")

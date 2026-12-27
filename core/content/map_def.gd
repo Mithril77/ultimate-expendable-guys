@@ -9,5 +9,7 @@ extends Resource
 @export var sound_material := &"stone"
 ## A looping sound from content/sounds heard all over the map, or none.
 @export var ambience := &""
+## Where players wait between matches, rather than a map to play on.
+@export var is_lobby := false
 
 var id := &""

@@ -25,6 +25,11 @@ func _ready() -> void:
 		_add_colors(def)
 
 
+## The ids of the maps a match can be played on.
+func playable_maps() -> Array[StringName]:
+	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby)
+
+
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever
 ## carries the id around carries the colour with it.
 func _add_colors(def: CosmeticDef) -> void:

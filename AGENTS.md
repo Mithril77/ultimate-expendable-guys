@@ -53,7 +53,7 @@ Finished changes gather on the branch `next`, where the owner tries them. `main`
 |---|---|---|
 | Prop | `content/props/<id>/def.tres` and scene | No |
 | Item | `content/items/<id>/def.tres` and scene, with the grip at the origin, pointing up +Y. To hand it out, set `item` on a prop. A hat sets `is_hat` and shares its id with a cosmetic | No |
-| Map | `content/maps/<id>/def.tres` and scene | No |
+| Map | `content/maps/<id>/def.tres` and scene. `is_lobby` is only for the room players wait in | No |
 | Game mode | `content/modes/<id>/def.tres` and `rules.tres`; a new win condition goes in `core/match/objectives/` | No |
 | Status (buff or debuff) | `content/statuses/<id>/def.tres`, with an icon and an effect scene, then `Match.give_status()` | No |
 | Cosmetic | `content/cosmetics/<id>/def.tres` and scene, built in place on the body in its rest pose (`tools/build_cosmetics.py`) | No |

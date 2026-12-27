@@ -1,4 +1,4 @@
-"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps into content/maps: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
@@ -1111,17 +1111,105 @@ def bloom(seed, stone):
 bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (lambda: bloom(312, "bloom_violet")), (lambda: bloom(313, "bloom_gold"))
 
 
+# --- Lobby -----------------------------------------------------------------------------
+LOBBY = PROPS.parent / "maps/lobby"
+LOBBY_MODELS = {"room": 4096, "room_glow": 512}
+
+
+def room():
+    """The lobby: one big eight-sided room high up in a tower, with barred windows and a balcony on -Z. The laptop's desk is on
+    the side to the right of that and the ready button on the left. What moves or lights up on those two is in lobby.tscn.
+    Also writes room.tscn, with the matching collision."""
+    h, far, high = House(), 9.0, 8
+    half = far * np.tan(np.pi / 8)
+    rim = [facing(k * 45) @ np.array([-half, 0, far]) for k in range(8)]
+    for low, top in ((-1, .1), (high, high + .5)):
+        h.hull([(x, y, z) for x, _, z in rim for y in (low, top)])
+
+    # Each quarter of the floor is cut from the same painting.
+    flags = Masonry(np.random.default_rng(65), (-.3, 9.5), (-.3, 9.5), (.45, .72), (.5, 1.05))
+    e, r = half, far
+    for sx in (1, -1):
+        for sy in (1, -1):
+            for outline in ([(0, 0), (e, 0), (e, r), (0, r)], [(e, 0), (r, 0), (r, e), (e, e)], [(e, e), (r, e), (e + .01, r), (e, r)]):
+                points = [(x * sx, y * sy) for x, y in outline]
+                points = points if sx * sy > 0 else points[1::-1] + points[:1:-1]
+                shift = [0 if s > 0 else 9.1 for s in (sx, sy)]
+                for y in (0, high + .3):  # The upper one is the roof, which keeps the sun out.
+                    h.put([Board(points, -.1, .1, keep=(0,), stone=flags, swatch=("roomflags", 9.2, 9.2, *shift))], (0, y, 0), LAID)
+    h.put([Board(box(-1.3, 1.3, -6, 8.7), .05, .115, keep=(0, 2, 4), stone="red")] + [Board(box(x - .05, x + .05, -6, 8.7), .05, .125, keep=(0,), stone="gold", stamp="hem") for x in (-1.15, 1.15)], turn=LAID)
+    h.parts += [(boards, nails, turn, np.array(at, float)) for boards, nails, turn, at in ceiling([p + [0, high, 0] for p in rim], (7.6, 9.1))]
+
+    windows = [(c, 1.2, 1.7, 4.1, "window") for c in (half - 1.9, half + 1.9)]
+    flames = []
+    for k in range(8):
+        turn, inward = facing(k * 45), facing(k * 45 + 180)
+        a, b = [turn @ np.array([x, 0, far]) for x in (-half, half)]
+        h.wall((a[0], a[2]), (b[0], b[2]), 0, high, [(half, 3, 0, 4, "door")] if k == 4 else [] if k in (3, 5) else windows, seed=40 + k)
+        for y in (-11.5, -23):
+            h.put([Board(box(-half - .09, half + .09, y, y + 11.5), far - .3, far + .2, keep=(0,), stone=ROCK, swatch=("rock", 12, 11.5, half + .1 + .5 * k, -y))], turn=turn)
+        h.put([Board(box(-half - .2, half + .2, high - .1, high + .9), far - .1, far + .5, stamp="crown", stone="stack")]
+            + [Board(box(x - .5, x + .5, high + .9, high + 1.8), far, far + .45, stamp="crownmerlon", stone="stack") for x in (-2.7, -.9, .9, 2.7)], turn=turn)
+        for x in (-2.2, 2.2) if k in (3, 4, 5) else (0,):
+            cage, flame = lantern(x, 3, .2 - far)
+            h.put(cage, turn=inward)
+            flames.append((flame, [], inward, np.zeros(3)))
+        for x in (-3, 3) if k in (3, 4, 5) else ():
+            h.put([Board(box(x - .42, x + .42, 4.4, 7.2), .2 - far, .26 - far, stone="red", stamp="banner"), Board(box(x - .52, x + .52, 7.2, 7.3), .2 - far, .32 - far, stamp="bannerpole")], turn=inward)
+
+    # The balcony, with a wall low enough to jump.
+    out, wide = far + 4, 3.4
+    h.put([Board(box(-wide, wide, far, out), -.4, .1, keep=(0, 1), stone=flags, swatch=("roomflags", 9.2, 9.2, wide, -far))], turn=LAID)
+    h.slab(-wide, wide, -.4, .1, -out, .2 - far)
+    back = facing(180)
+    h.put([Board(box(-wide - .1, wide + .1, -.45, .04), out - .02, out + .1, stamp="lip", stone="stack")], turn=back)
+    for side in (-1, 1):
+        h.put([Board(box(far, out + .1, -.45, .04), wide - .02, wide + .1, stamp="sidelip", stone="stack")], turn=facing(90 * side))
+    h.put([Board(box(-wide, wide, .1, .95), out - .34, out - .04, stamp="balustrade", stone="stack"), Board(box(-wide - .04, wide + .04, .95, 1.07), out - .4, out + .02, .1, stamp="railcap", stone="block")], turn=back, solid=True)
+    for x in (-wide + .19, wide - .19):
+        h.put([Board(box(-(out - .34), -(far + .2), .1, .95), -.15, .15, stamp="balustrade2", stone="stack"), Board(box(-(out - .36), -(far + .2), .95, 1.07), -.21, .21, .1, stamp="railcap2", stone="block")], (x, 0, 0), facing(-90), True)
+        h.put([Board(box(-.27, .27, .1, 1.35), -.27, .27, stamp="balconypost", stone="stack"), Board(box(-.33, .33, 1.35, 1.48), -.33, .33, .12, stamp="balconycap", stone="block")], (x, 0, .19 - out), solid=True)
+    for x in (-2.6, 0, 2.6):  # What holds it up.
+        for i, deep in enumerate((3.2, 2.1, 1.1)):
+            h.put([Board(box(-(far + deep), -far, -.9 - .5 * i, -.4 - .5 * i), -.22, .22, .05 * i, stamp=f"corbel{i}", stone="block")], (x, 0, 0), facing(-90))
+
+    # The desk with the laptop.
+    turn, z = facing(135), 7.7
+    h.put([Board(box(-1.1, 1.1, .9, 1.0), z - .45, z + .45, .05)] + [Board(box(x - .07, x + .07, .1, .9), z + b - .07, z + b + .07, stamp="deskleg") for x in (-.95, .95) for b in (-.33, .33)], turn=turn, solid=True)
+    h.put([Board(box(-.32, .32, 1, 1.035), z - .28, z + .16, stone="dark iron"), Board(box(-.27, .27, 1.035, 1.045), z - .12, z + .12, stone="black")], turn=turn)
+    lean = np.radians(14)
+    h.put([Board(box(-.32, .32, 0, .44), 0, .03, stone="dark iron")], turn @ np.array([0, 1.03, z + .14]), turn @ np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]]))
+
+    # The plate and sign of the ready button.
+    h.put([Board(box(-.32, .32, 1.33, 1.97), .15 - far, .3 - far, stone="iron"), Board(box(-.85, .85, 2.2, 2.7), .15 - far, .28 - far, .05)], turn=facing(45))
+
+    h.table(-4.2, .1, 4)
+    h.scene("room", [(3.9, 3.4, -5.2, 2.6, 10.0), (-3.9, 3.4, -5.2, 2.6, 10.0), (5.2, 3.4, 4.6, 2.6, 10.0), (-5.2, 3.4, 4.6, 2.6, 10.0)], LOBBY)
+    room.flames = flames
+    return h.parts
+
+
+def room_glow():
+    """The flames of its lanterns, a model of their own so that their material can glow."""
+    if not hasattr(room, "flames"):
+        room()
+    return room.flames
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
     TOWER.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS]:
+    LOBBY.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
+        elif name in LOBBY_MODELS:
+            build(name, globals()[name](), False, LOBBY, LOBBY_MODELS[name])
         else:
             parts = flag(name[5:]) if name.startswith("flag_") else globals()[name]()
             build(name, parts, False, OUT, 1024 if name.startswith("flag_") else 4096 if name == "keep" else 2048)

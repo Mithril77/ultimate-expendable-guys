@@ -20,6 +20,8 @@ extends Resource
 @export var place_seconds := 45.0
 @export var fight_seconds := 60.0
 @export var score_seconds := 8.0
+## How long the final scores show before everyone is back in the lobby.
+@export var over_seconds := 12.0
 @export var max_health := 100
 @export var win_points := 1
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.

@@ -3,7 +3,7 @@
 One player hosts and is the server. Everyone, host included, runs the same `core/main.tscn`.
 
 ```
-LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER -> PICK (play again)
+LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER -> LOBBY
 ```
 
 | File | Job |

@@ -12,6 +12,8 @@ const PLAYER_SCENE := preload("res://core/player/player.tscn")
 const DEFAULT_MODE := &"normal"
 const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
+const LOBBY_MAP := &"lobby"
+const LOBBY_REACH := 2.4 ## For the laptop and the button.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
@@ -58,6 +60,7 @@ var _hauling: Dictionary[int, int] = {}
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
 var _arrows_shot := 0
+var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 
 @onready var map_holder: Node3D = $Map
 @onready var prop_holder: Node3D = $Props
@@ -69,7 +72,7 @@ var _arrows_shot := 0
 func _ready() -> void:
 	add_to_group(&"match")
 	set_mode(DEFAULT_MODE)
-	set_map(StringName(Session.options.get("map", DEFAULT_MAP)))
+	set_map(LOBBY_MAP)
 	Session.started.connect(_on_session_started)
 	Session.ended.connect(_on_session_ended)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
@@ -90,7 +93,12 @@ func _physics_process(delta: float) -> void:
 			_respawn_everyone(Player.Form.ALIVE)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			_respawn_everyone(Player.Form.GHOST)
-		elif before != state.phase and state.phase in [MatchState.Phase.PICK, MatchState.Phase.LOBBY]:
+		elif before != state.phase and state.phase == MatchState.Phase.LOBBY:
+			set_map(LOBBY_MAP)
+			_forget_fight()
+			_arriving.assign(state.players.keys())
+		elif before != state.phase and state.phase == MatchState.Phase.PICK:
+			set_map(state.next_map)
 			for player: Player in player_holder.get_children():
 				player.stop()
 	for id: int in state.living_ids():
@@ -116,16 +124,30 @@ func _physics_process(delta: float) -> void:
 	_run_statuses(delta)
 	_settle_items()
 	_check_carriers()
+	for id in state.revive(delta):
+		_arriving.append(id)
+		_dirty = true
 	if _dirty:
 		_dirty = false
 		_receive_state.rpc(mode_id, map_id, state.to_dict())
+	if state.phase == MatchState.Phase.LOBBY: # Now that whoever just joined has a character.
+		var spawns := map.spawn_transforms()
+		for id in _arriving:
+			if get_player(id):
+				get_player(id).respawn(spawns[state.players.keys().find(id) % spawns.size()], Player.Form.ALIVE)
+	_arriving.clear()
 
 
-## Starts from a clean slate with this mode's rules. Call before hosting.
+## Starts from a clean slate with this mode's rules, and the map that was chosen last.
 func set_mode(id: StringName) -> void:
 	mode_id = id
-	var mode: GameMode = Registry.modes[id]
-	var rules := mode.rules
+	var next_map: StringName = state.next_map if state else StringName(Session.options.get("map", DEFAULT_MAP))
+	state = MatchState.new(_rules_of(id), Registry.modes[id].objective.new())
+	state.next_map = next_map
+
+
+func _rules_of(id: StringName) -> MatchRules:
+	var rules: MatchRules = Registry.modes[id].rules
 	if Session.options.has("fast"):
 		rules = rules.duplicate()
 		rules.rounds = 2
@@ -134,10 +156,10 @@ func set_mode(id: StringName) -> void:
 		rules.place_seconds = 4.0
 		rules.fight_seconds = 8.0
 		rules.score_seconds = 1.0
-	state = MatchState.new(rules, mode.objective.new())
+	return rules
 
 
-## Swaps the map. Call before hosting; clients follow the host.
+## Swaps the map. Clients follow the host.
 func set_map(id: StringName) -> void:
 	if id == map_id:
 		return
@@ -159,9 +181,31 @@ func local_player_data() -> Dictionary:
 
 # --- Requests from clients -------------------------------------------------
 
-func request_start() -> void:
-	if multiplayer.is_server() and state.start_match(Registry.props):
+## These three are for the host only. Settings are fixed while everyone gets ready.
+func choose_map(id: StringName) -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and id in Registry.playable_maps():
+		state.next_map = id
 		_dirty = true
+
+
+func choose_mode(id: StringName) -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and Registry.modes.has(id):
+		mode_id = id
+		state.rules = _rules_of(id)
+		state.objective = Registry.modes[id].objective.new()
+		_dirty = true
+
+
+## Asks everyone to get ready, or takes that back. `at_once` doesn't wait for them, for automated tests.
+func request_start(wanted := true, at_once := false) -> void:
+	if multiplayer.is_server() and state.call_match(multiplayer.get_unique_id(), wanted):
+		_dirty = true
+		for id: int in state.players if at_once else {}:
+			state.set_ready(id)
+
+
+func ready_up() -> void:
+	_server_ready.rpc_id(1)
 
 
 func request_pick(index: int) -> void:
@@ -205,7 +249,16 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not state.players.has(id):
 		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
+		_arriving.append(id)
 		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_ready() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and get_player(id) and lobby_spot(get_player(id)) == &"ReadyButton" and state.set_ready(id):
+		_dirty = true
+		hear(&"click", get_player(id).global_position + Vector3.UP)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -820,12 +873,16 @@ func _settle_items() -> void:
 	_dirty = true
 
 
-func _respawn_everyone(form: Player.Form) -> void:
+func _forget_fight() -> void:
 	_thrown.clear()
 	_busy_until.clear() # Ticks start over with every game that is hosted.
 	_cooling_until.clear()
 	_carrying.clear()
 	_hauling.clear()
+
+
+func _respawn_everyone(form: Player.Form) -> void:
+	_forget_fight()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
 	var index := 0
@@ -1016,6 +1073,15 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
+## What a player in the lobby can reach: Laptop, ReadyButton or nothing.
+func lobby_spot(player: Player) -> StringName:
+	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
+		for spot: StringName in [&"Laptop", &"ReadyButton"]:
+			if map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP) < LOBBY_REACH:
+				return spot
+	return &""
+
+
 ## The nearest item a player could pick up, or an empty dictionary.
 func item_in_reach(player: Player) -> Dictionary:
 	var nearest := {}
@@ -1060,6 +1126,8 @@ func _on_session_started() -> void:
 
 func _on_session_ended(_reason: String) -> void:
 	set_mode(DEFAULT_MODE)
+	set_map(LOBBY_MAP)
+	_arriving.clear()
 	_carrying.clear()
 	_hauling.clear()
 	_sync_players()
