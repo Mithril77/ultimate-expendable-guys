@@ -264,7 +264,7 @@ def gown():
 
 
 def hat():
-    """A tall cone, tipped back, with a thin veil that hangs from its point. The veil swings."""
+    """A tall cone, tipped back, with a thin veil that hangs from its point. The veil swings, in three lengths."""
     sides, tip, rim = 12, math.radians(-24), Vector((0, -.052, 1.648))
     TALL, WIDE = .44, .092
     place = lambda x, y, h: rim + Vector((x, y * math.cos(tip) + h * math.sin(tip), h * math.cos(tip) - y * math.sin(tip)))
@@ -285,7 +285,7 @@ def hat():
             face([on(h, r, a), on(h, r, b)][:1 if r == 0 else 2] + ([on(h2, 0, 0)] if r2 == 0 else [on(h2, r2, b), on(h2, r2, a)]), facing)
     cone = len(polygons)
     hinge = place(0, 0, TALL - .012)
-    path = ((0, .006, 0), (.10, .034, -.012), (.24, .060, -.020), (.40, .078, -.016), (.52, .082, -.004))
+    path = ((0, .006, 0), (.10, .034, -.012), (.20, .054, -.018), (.36, .074, -.018), (.54, .082, -.004))
     for (d, w, y), (d2, w2, y2) in zip(path, path[1:]):
         for back in (1, -1):
             for x, x2, u, u2 in ((0, 0, .5, .5), (.5, .5, 1, 1)):
@@ -306,9 +306,12 @@ def hat():
         gauze = 8 - (np.mod(np.floor(np.abs(p[:, 0]) * DENSITY + .5), 3) == 2) + ((hinge.z - p[:, 2]) > .50)
         return cosmetics.dye(PALETTE, np.where(veil, gauze, tone))
 
-    points = [Vector(s) + hers.PLACE for s in spots]
+    points, start, veil, above = [Vector(s) + hers.PLACE for s in spots], hinge + hers.PLACE, [], None
+    for title, top, bottom, y in (("dangle", 0, .20, 0), ("veil_middle", .20, .36, -.018), ("veil_end", .36, 1, -.018)):
+        veil.append((title, lambda at, top=top, bottom=bottom: top <= start.z - at.z < bottom, start + Vector((0, y, -top)), above))
+        above = title
     moved = lambda *args: paint(args[0] - np.array(hers.PLACE), *args[1:])
-    return points, polygons, moved, [i >= cone for i in range(len(polygons))], None, None, hinge + hers.PLACE
+    return points, polygons, moved, [i >= cone for i in range(len(polygons))], None, None, veil
 
 
 if __name__ == "__main__":

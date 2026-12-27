@@ -12,3 +12,19 @@ worn_limits = Vector2(-140, 14)
 side_limits = Vector2(-50, 50)
 drag = 4.0
 wind = 1.6
+
+[node name="veil_middle" parent="hat/dangle" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-40, 40)
+worn_limits = Vector2(-40, 8)
+side_limits = Vector2(-10, 10)
+drag = 5.0
+wind = 0.9
+
+[node name="veil_end" parent="hat/dangle/veil_middle" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-45, 8)
+side_limits = Vector2(-10, 10)
+drag = 6.0
+wind = 0.6
