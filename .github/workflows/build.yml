@@ -1,0 +1,59 @@
+# Builds the Windows game after each merge and puts it on the Releases page, replacing the last one.
+name: Windows build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'tests/**', 'tools/**', '.github/**']
+  workflow_dispatch:
+# When merges come close together, only the newest is built.
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GODOT: Godot_v4.8-stable_linux.x86_64
+      RELEASES: https://github.com/godotengine/godot/releases/download/4.8-stable
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: templates
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: windows-template-4.8-stable
+      - name: Get the Windows export template
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -sSLf -o templates.tpz "$RELEASES/Godot_v4.8-stable_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+          unzip -qj templates.tpz 'templates/windows_release_x86_64*' templates/version.txt -d ~/.local/share/godot/export_templates/4.8.stable
+          rm templates.tpz
+      - name: Install Godot
+        run: |
+          curl -sSLf -o godot.zip "$RELEASES/$GODOT.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+      - run: $RUNNER_TEMP/$GODOT --headless --path . --import
+      - name: Export and zip
+        run: |
+          version="$(TZ=America/New_York date +%Y-%m-%d)-$(git rev-parse --short HEAD)"
+          folder="UltimateExpendableGuys-$version"
+          mkdir -p "build/$folder"
+          "$RUNNER_TEMP/$GODOT" --headless --path . --export-release Windows "build/$folder/UltimateExpendableGuys.exe"
+          # Godot can report success after a failed export. Without the DLLs there is no Steam.
+          ls -l "build/$folder"
+          test -s "build/$folder/UltimateExpendableGuys.exe"
+          test -s "build/$folder/steam_api64.dll"
+          ls "build/$folder"/libgodotsteam*.dll
+          cd build && zip -qr UltimateExpendableGuys-Windows.zip "$folder"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish
+        run: |
+          notes="Unzip the whole folder, start Steam, then run UltimateExpendableGuys.exe. Everyone needs the same version: $VERSION"
+          gh release view windows-latest > /dev/null 2>&1 || gh release create windows-latest --prerelease --title "Windows build" --notes "$notes"
+          gh release upload windows-latest build/UltimateExpendableGuys-Windows.zip --clobber
+          gh release edit windows-latest --title "Windows build $VERSION" --notes "$notes"
