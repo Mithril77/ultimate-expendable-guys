@@ -77,7 +77,7 @@ SHIN_RAGS = ["17110e", "2a201a", "3b2e26", "4b3c32"]
 SCOUT = ["3a1b0d", "5c2f17", "7c4420", "965829", "ad6d3a", "1b191c", "343138", "4f4b53", "6a656d", "89848c", "190d07", "301a0e", "4a2a18", "633c23", "7d4f32", "665031", "8a7047", "a98e5d", "c4ab78"]  # Five for the vest, five for the plates, five for the leather and the trousers, and four for the fur.
 SCOUT_LINEN = ["4c4a46", "706d67", "8d8a82", "a8a49b", "bcb8ae", "cbc7bd"]
 KNIGHT_BLUE = ["111926", "1a2539", "26344c", "32435e", "42546d"]
-KNIGHT_PALE = ["5f6b7c", "8b939d", "b0b5ba", "cdd0d1"]
+KNIGHT_PALE = ["5f6b7c", "8b939d", "b9bec2", "d0d4d6"]
 KNIGHT_STEEL = ["2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "d6d8d8"]  # Like the scout's silver plates.
 KNIGHT_LEATHER = ["170c07", "2a180e", "422718", "5a3824", "755036"]
 GAMBESON = ["412911", "6e471c", "986727", "bb8634", "cf9f45", "d8b666"]  # Yellow.
@@ -3436,34 +3436,38 @@ def steel(p, n, own, edges, rivets, spots, fluted=False):
 
 # Half of a stag's head, from the middle out and from the top down. One letter is one pixel.
 STAG = """
-..........#...
-......#...#..#
-......#...#..#
-..#...##..#.##
-..#....#..#.##
-..##...#..####
-...#...##.###.
-...##..######.
-....#..#####..
-....#######...
-....######....
-...#####......
-..####........
-..###....##...
-####...####...
-###########...
-#########.....
-#####.........
-###.#.........
-###.#.........
-#####.........
-####..........
-####..........
-####..........
-###...........
-###...........
-##............
-#.............
+..........##.....
+......##..##..##.
+......##..##..##.
+..##..##..##..##.
+..##..##..##.###.
+..##..##..#####..
+..###.##.#####...
+...##.#######....
+...#########.....
+....#######......
+....#####........
+...#####.........
+..####....###....
+..###...######...
+####..########...
+############.....
+#########........
+######...........
+######...........
+###..#...........
+####.#...........
+#####............
+#####............
+####.............
+####.............
+####.............
+###..............
+###..............
+####.............
+#..#.............
+####.............
+##...............
 """.split()
 
 
@@ -3866,6 +3870,12 @@ blade0 blade2 blade3 blade1
         for n in set(kept) - used:
             del kept[n]
     edges = {of: [(Vector((abs(a.x), a.y, a.z)), Vector((abs(b.x), b.y, b.z))) for a, b in own] for of, own in cloth.edges.items()}
+    hems = []
+    for name, rows_, columns in (("right", 9, 9), ("left", 9, 7), ("behind", 8, 17)):
+        spots = [[cloth.points[f"{name}{r}_{c}"] for c in range(columns)] for r in range(rows_ + 1)]
+        sides = [[row[c] for row in spots] for c in (0, columns - 1)]
+        for line in (spots[-1], *sides):
+            hems += [(one, two) for one, two in zip(line, line[1:]) if line is not sides[0] or name == "behind" or one.z < SPLIT + .02 and two.z < SPLIT]
     stag = np.array([[letter == "#" for letter in line] for line in STAG])
     bow = np.array([lying(path[i][0], path[i][1], .004) for i in range(len(path))])
 
@@ -3894,24 +3904,21 @@ blade0 blade2 blade3 blade1
         fold = np.abs(np.mod(ridge, 2) - 1)  # 0 on a ridge.
         deepens = np.interp(z, (.55, .93), (.42, .16))
         tone = np.where(hung, np.where(fold < deepens * .55, 3, np.where(fold > 1 - deepens * .35, 0, np.where(fold > 1 - deepens, 1, tone))), tone)
-        hem = np.where(on_right, np.interp(ridge, range(9), [c[1] for c in right]), np.where(on_left, np.interp(ridge, range(7), [c[1] for c in left]), np.interp(ridge, range(17), [c[1] for c in behind])))
-        tone = np.where(hung & (z - hem < .008), 3, np.where(hung & (z - hem < .016), 0, tone))
         for b in (1, 2):
             low = BELTS[b][0] + BELTS[b][2] * np.sin(np.radians(turn - 30)) - BELTS[b][1]
             tone = np.where((z < low) & (z > low - .012), 0, tone)
         result = dye(KNIGHT_BLUE, tone)
-        # Its pale border along the split, with a fine line inside, and the stag.
-        gap = np.where(on_right, way - edge_right, edge_left - way) * np.interp(z, (.36, .85), (.0036, .0031))
-        border = hung & (on_right | on_left) & (z < SPLIT + .016) & (gap < .017)
-        lined = hung & (on_right | on_left) & (z < SPLIT + .010) & (gap > .024) & (gap < .030)
-        result = np.where(lined[:, None], dye(KNIGHT_PALE, np.full(len(p), 0)), result)
-        result = np.where(border[:, None], dye(KNIGHT_PALE, np.where(gap < .003, 3, 2 - (fold > 1 - deepens))), result)
+        # Its pale border, equally wide along every edge, with a dark line inside.
+        trim = np.where(hung & (z < .955), plate_edge(p, hems), 1)
+        result = np.where((trim < .024)[:, None], dye(KNIGHT_BLUE, np.zeros(len(p))), result)
+        result = np.where((trim < .0175)[:, None], dye(KNIGHT_PALE, 2 + (trim < .009)), result)
+        # The stag, with a dark outline.
         x, y = np.abs(column).astype(int), (173 - row).astype(int)
-        inside_ = (x < stag.shape[1]) & (y >= 0) & (y < stag.shape[0]) & front & (z > 1.0)
-        marked = np.zeros(len(p), bool)
-        marked[inside_] = stag[y[inside_], x[inside_]]
-        worn = chance(column, row) > .93
-        result = np.where((marked & ~worn)[:, None], dye(KNIGHT_PALE, 2 + (n[:, 2] > .1) - (tone < 2)), result)
+        drawn = lambda x, y: np.where((x < stag.shape[1]) & (y >= 0) & (y < stag.shape[0]), stag[np.clip(y, 0, stag.shape[0] - 1), np.clip(x, 0, stag.shape[1] - 1)], False)
+        near = np.any([drawn(np.abs(x + dx), y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)], axis=0)
+        chested = front & (z > 1.09)
+        result = np.where((chested & near)[:, None], dye(KNIGHT_BLUE, np.zeros(len(p))), result)
+        result = np.where((chested & drawn(x, y))[:, None], dye(KNIGHT_PALE, np.full(len(p), 3)), result)
         sash = plate_edge(p, list(zip(bow, bow[1:])))
         result = np.where(((stuff == SURCOAT) & (sash < .027) & (z > 1.0))[:, None], dye(KNIGHT_BLUE, np.zeros(len(p))), result)  # In the shade of the strap.
 
@@ -3969,7 +3976,7 @@ blade0 blade2 blade3 blade1
 
 
 def knight_greaves():
-    """Dark padded breeches with a turned-up cuff, and steel from the knees down: knee cops with a wing on the outside, greaves
+    """Dark padded breeches with a thick belt at the waist and a turned-up cuff, and steel from the knees down: knee cops with a wing on the outside, greaves
     with a ridge, and pointed shoes of overlapping plates. Every plate hangs on a single bone."""
     legs = [("hem", .765, (.117, .000), .104, .117, body.THIGH),
             ("thigh", .660, (.128, -.003), .098, .110, body.THIGH),
@@ -4075,6 +4082,36 @@ def knight_greaves():
     heel = [f"shoe0{0}_{c}" for c in range(7)]
     cloth.face(heel, SHOE, (.176, 0, .04))
     cloth.mirror()
+
+    # The waist goes on up from the hips, close to him, under a broad thick belt with a big buckle.
+    ROUND, BELT = 36, 1.030
+    for r, z in enumerate((.955, .990, 1.030, 1.072, 1.070)):
+        for k in range(ROUND):
+            cloth.add(f"waist{r}_{k}", waist(k * 360 / ROUND, z, .013 if r == 0 else .006 if r < 4 else -.004), waist_weight(z))
+    for r in range(4):
+        for k in range(ROUND):
+            j = (k + 1) % ROUND
+            cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", PANTS, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
+    for k in range(ROUND):
+        for r, (up, out) in enumerate(((.036, .005), (.034, .014), (-.034, .014), (-.036, .005))):
+            cloth.add(f"belt{r}_{k}", waist(k * 360 / ROUND, BELT + up, out), waist_weight(BELT + up))
+    for k in range(ROUND):
+        j = (k + 1) % ROUND
+        for r, up in enumerate((-.1, 0, .1)):
+            cloth.face(f"belt{r}_{k} belt{r}_{j} belt{r + 1}_{j} belt{r + 1}_{k}", STRAP, (0, 0, BELT + up))
+    ahead = waist(0, BELT, .014).y
+    for title, wide, tall, out in (("back", .052, .045, -.008), ("frame", .052, .045, .005), ("lip", .034, .028, .006), ("hole", .034, .028, -.001)):
+        for k, (x, up) in enumerate(((-1, .6), (-.7, 1), (.7, 1), (1, .6), (1, -.6), (.7, -1), (-.7, -1), (-1, -.6))):
+            cloth.add(f"{title}{k}", (x * wide, ahead + out - 3 * (x * wide)**2, BELT + up * tall), waist_weight(BELT))
+    for k in range(8):
+        j = (k + 1) % 8
+        cloth.face(f"back{k} back{j} frame{j} frame{k}", BUCKLE, (0, ahead, BELT))
+        cloth.face(f"frame{k} frame{j} lip{j} lip{k}", BUCKLE, (0, 0, BELT))
+        cloth.face(f"lip{k} lip{j} hole{j} hole{k}", BUCKLE, (0, ahead, BELT), True)
+    for name, x in (("a", -.038), ("b", .043)):
+        for k, up in enumerate((.005, -.005)):
+            cloth.add(f"prong_{name}{k}", (x, ahead + .008 - 3 * x * x, BELT + up), waist_weight(BELT))
+    cloth.face("prong_a0 prong_b0 prong_b1 prong_a1", BUCKLE, (0, 0, BELT))
     edges = {of: [(Vector((abs(a.x), a.y, a.z)), Vector((abs(b.x), b.y, b.z))) for a, b in own] for of, own in cloth.edges.items()}
 
     def paint(p, n, stuff):
@@ -4099,8 +4136,14 @@ def knight_greaves():
         tone = np.where(z > .958, 1 + (np.mod(column + deep, 4) == 0), tone)
         result = dye(GAMBESON_DARK, tone)
         tone = np.where(np.min([np.abs(np.abs(z - at) - .010) for at in (.392, .158)], axis=0) < .004, 1, 2 + (np.mod(u, 5) == 0) * 2 * (np.min([np.abs(z - at) for at in (.392, .158)], axis=0) < .004))
-        result = np.where((stuff == STRAP)[:, None], dye(KNIGHT_LEATHER, tone), result)
-        result = np.where((stuff == BUCKLE)[:, None], dye(BRASS, 1 + (across > .3)), result)
+        level = np.abs(z - BELT)
+        chance = np.modf(np.abs(np.sin(np.floor(u / 5) * 12.9898 + np.floor(row / 4) * 78.233) * 43758.5453))[0]
+        belted = np.where(level > .0295, 1, np.where((level > .019) & (level < .0275) & (np.mod(u, 3) != 0), 4, 2 + (chance > .8)))
+        belted = np.where((level < .005) & front & (side > .055) & (np.mod(column, 6) == 0), 0, belted) - (n[:, 2] < -.5)
+        result = np.where((stuff == STRAP)[:, None], dye(KNIGHT_LEATHER, np.where(z > .9, belted, tone)), result)
+        framed = np.maximum(side / .052, level / .045)
+        brass = np.where(z > .9, np.where((n[:, 1] > .5) & ((framed > .84) | (framed < .5)), 2, 1), 1 + (across > .3))
+        result = np.where((stuff == BUCKLE)[:, None], dye(BRASS, brass), result)
         result = np.where((stuff == LINING)[:, None], dye(GAMBESON_DARK, np.zeros(len(p))), result)
         for own in (UPPER, KNEE, WING, SHINS, GREAVE, *range(SHOE, SHOE + 6)):
             plate = steel(p, n, own, edges, rivets, (u, v), own == GREAVE)
