@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/gambeson_breeches/gambeson_breeches.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/gambeson_breeches/gambeson_breeches_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/gambeson_breeches/gambeson_breeches_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Breeches & Bound Shins"
+slot = &"lower"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.831, 0.561, 0.133, 1), Color(0.486, 0.125, 0.176, 1), Color(0.098, 0.447, 0.455, 1)])
