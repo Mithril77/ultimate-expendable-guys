@@ -57,7 +57,7 @@ func test_cosmetics_fit_the_body() -> void:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check_equal(def.female, def.id.begins_with("female/"))
-		check(not def.shared or def.slot == &"hat" and not def.female, "%s: only hats in content/cosmetics can be shared" % def.id)
+		check(def.shared == (def.slot == &"hat") and not (def.shared and def.female), "%s: every hat has to be shared, because anyone can steal it, and nothing else can be" % def.id)
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
