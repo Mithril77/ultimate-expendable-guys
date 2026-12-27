@@ -113,8 +113,6 @@ func _physics_process(delta: float) -> void:
 			else:
 				_thrown.erase(uid)
 	_tend_pigs(delta)
-	for blast in state.burn_fuses(delta):
-		_explode(blast)
 	_settle_items()
 	_check_carriers()
 	if _dirty:
@@ -483,7 +481,7 @@ func _on_pig_fell(distance: float, body: Pig) -> void:
 ## Hurts and throws everyone near a bomb, and maybe knocks out survivors, unless something solid is in between. Pieces take the same damage.
 func _explode(blast: Dictionary) -> void:
 	_dirty = true
-	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
+	var at: Vector3 = blast.at
 	_show_blast.rpc(at)
 	for player: Player in player_holder.get_children():
 		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
@@ -514,6 +512,17 @@ func _explode(blast: Dictionary) -> void:
 			gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
 		if gap < BLAST_REACH:
 			state.damage_prop(placed.uid, ceili(BLAST_DAMAGE * (1.0 - gap / BLAST_REACH)))
+
+
+## Sets off the armed bomb that is this item, if it still is one.
+func _detonate(uid: int) -> void:
+	var bomb := item_holder.get_node_or_null(str(uid)) as LooseItem
+	if bomb == null:
+		return
+	var blast := state.detonate(uid, bomb.position)
+	if not blast.is_empty():
+		_thrown.erase(uid)
+		_explode(blast)
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
@@ -558,7 +567,7 @@ func hit_prop_with_arrow(collider: Node) -> void:
 
 
 ## Checks the stretch something thrown just flew for players and pigs in the way.
-func _hit_with_thrown(uid: int, hat: RigidBody3D) -> void:
+func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 	var by: int = _thrown[uid][0]
 	var attack: AttackDef = _thrown[uid][1]
 	var from: Vector3 = _thrown[uid][3]
@@ -568,7 +577,7 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> void:
 	if hat.linear_velocity.length() < (HEAVY_HIT_SPEED if heavy else HAT_HIT_SPEED):
 		if not heavy or hat.get_contact_count() > 0: # Heavy things thrown straight up slow down on the way.
 			_thrown.erase(uid)
-		return
+		return false
 	var may_hit_thrower: bool = heavy and (NetworkTime.tick - _thrown[uid][2]) * NetworkTime.ticktime > OWN_THROW_GRACE
 	for id: int in state.living_ids():
 		var target := get_player(id)
@@ -583,13 +592,14 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> void:
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
 		_strike(id, attack, direction, by, attack.head_knockout_chance if on_head else attack.knockout_chance)
 		_bounce_hat(uid, hat)
-		return
+		return true
 	for found in _pigs():
 		var near := Geometry3D.get_closest_point_to_segment(found.at, from, hat.position)
 		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near.distance_to(found.at) < reach:
 			_strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance)
 			_bounce_hat(uid, hat)
-			return
+			return true
+	return false
 
 
 func _bounce_hat(uid: int, hat: RigidBody3D) -> void:
@@ -604,8 +614,9 @@ func _track_loose_items() -> void:
 		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
 		if hat == null or hat.is_settled:
 			continue
-		if _thrown.has(item.uid):
-			_hit_with_thrown(item.uid, hat)
+		if _thrown.has(item.uid) and _hit_with_thrown(item.uid, hat) and item.has("by"):
+			_detonate(item.uid)
+			continue
 		item.at = hat.position
 		item.turn = hat.quaternion
 		moved[item.uid] = [item.at, item.turn]
@@ -815,6 +826,8 @@ func _sync_items() -> void:
 					node.landed.connect(func() -> void: hear(&"body_fall", node.position))
 					node.fell.connect(_on_pig_fell.bind(node), CONNECT_DEFERRED)
 				else:
+					if item.has("by"):
+						node.bumped.connect(_detonate.bind(item.uid), CONNECT_DEFERRED)
 					node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
