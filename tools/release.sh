@@ -36,7 +36,6 @@ while true; do
 done
 # A merge commit, not a squash: every change stays a commit of its own that can be undone.
 gh api -X PUT "$repo/pulls/$pr/merge" -f merge_method=merge -f sha="$sha" --jq .message
-git push -q origin --delete "$branch" || true
 git fetch -q origin +main:refs/remotes/origin/main
 git push -q origin origin/main:refs/heads/next 2> /dev/null || true # Fails harmlessly if next has moved on.
 echo "Released #$pr. The Windows build is on the Releases page in about 2 minutes."
