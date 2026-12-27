@@ -2168,16 +2168,23 @@ def athletic_shorts():
         for name, y in (("seat0i", -.115), ("seat1i", -.117), ("seat2i", -.113), ("seat3i", -.104), ("groin0", .107), ("fork0", .084), ("fork1", .086)):
             points[name].y = y
         # The legs end in a curve, high at the sides, and stand off her a little.
-        ends = {"a": (.838, .806), "b": (.850, .830), "c": (.870, .862), "d": (.846, .824), "e": (.822, .796), "f": (.824, .800), "g": (.828, .802)}
+        ends = {"a": (.846, .824), "b": (.858, .845), "c": (.880, .875), "d": (.851, .843), "e": (.834, .826), "f": (.838, .822), "g": (.842, .825)}
         for i, (k, (middle, end)) in enumerate(ends.items()):
             top, smooth, hem = points["top" + k], points[f"smooth_edge{14 + i}"], points["hem" + k]
             wide = Vector((hem.x - .080, hem.y, 0)).normalized() * (.002 if k in "fg" else .009)
-            if k == "c":
-                top.z = .884
+            top.z = {"c": .892}.get(k, top.z)
             for at, z, by in ((smooth, middle, .5), (hem, end, 1)):
                 at.x, at.y = (top.x + hem.x) / 2 + wide.x * by, (top.y + hem.y) / 2 + wide.y * by
                 at.x, at.z = max(at.x, .003), z
-            edge.append(tuple(hem))
+        # Behind, it hangs from her hips more than from her thighs, or a raised leg would pull it forward underneath.
+        for names, share in ((("seat2i", "seat2s", "seat2d", "seat2h"), .28), (("seat3i", "seat3s", "seat3d", "seat3h"), .34), (("seat4i", "seat4s", "seat4d"), .36), (("tope", "topd"), .38),
+                             (("smooth_edge17", "smooth_edge18"), .40), (("hemd", "heme"), .42), (("topf", "smooth_edge19", "hemf"), .60)):
+            for name in names:
+                weights[name] = {"hips": 1 - share, "thigh": share}
+                if share > .33 and share < .5:
+                    points[name].y -= .009 if name.startswith(("hem", "smooth")) else .007
+
+        edge.extend(tuple(points["hem" + k]) for k in ends)
 
     points, polygons, weights = second_skin(chosen, THICK, reshape, .890, "side1")
     edge.append(edge[0])
