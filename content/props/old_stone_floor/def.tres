@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/old_stone_floor/old_stone_floor.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Old Stone Floor"
+scene = ExtResource("scene")
+is_floor = true
+health = 1000
+sound_material = &"stone"

@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/old_stone_broken_wall/old_stone_broken_wall.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/old_stone_broken_wall/old_stone_broken_wall.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="shape1"]
+size = Vector3(4.000, 0.340, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape2"]
+size = Vector3(3.721, 0.584, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape3"]
+size = Vector3(3.080, 0.592, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape4"]
+size = Vector3(2.417, 0.568, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape5"]
+size = Vector3(1.593, 0.580, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape6"]
+size = Vector3(1.395, 0.503, 0.2)
+
+[sub_resource type="BoxShape3D" id="shape7"]
+size = Vector3(0.673, 0.508, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="wall_mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="OldStoneBrokenWallProp" type="Node3D"]
+
+[node name="Wall" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, -2)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape1" type="CollisionShape3D" parent="Wall"]
+position = Vector3(0.000, 0.170, 0)
+shape = SubResource("shape1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-0.140, 0.632, 0)
+shape = SubResource("shape2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-0.460, 1.268, 0)
+shape = SubResource("shape3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-0.791, 1.918, 0)
+shape = SubResource("shape4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-1.203, 2.559, 0)
+shape = SubResource("shape5")
+
+[node name="Shape6" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-1.302, 3.179, 0)
+shape = SubResource("shape6")
+
+[node name="Shape7" type="CollisionShape3D" parent="Wall"]
+position = Vector3(-1.664, 3.723, 0)
+shape = SubResource("shape7")
+
+[node name="Mesh" type="MeshInstance3D" parent="Wall"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("wall_mat")
