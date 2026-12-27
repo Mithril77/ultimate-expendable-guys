@@ -11,6 +11,16 @@ extends Resource
 ## Done every `interval` seconds, the first time after one of them. 0 for none.
 @export var damage := 0
 @export var interval := 1.0
+## Health given back that often.
+@export var heal := 0
+## Share of all damage that still gets through.
+@export var damage_scale := 1.0
+## Times the normal running speed. Players only.
+@export var speed_scale := 1.0
+## Lets players jump once more in the air.
+@export var double_jump := false
+## If set, whoever still has it at the end blows up like this item, and dies.
+@export var ends_in_blast := &""
 ## How they die if that kills them.
 @export var death := MatchState.Death.NORMAL
 ## Shown on whoever has it, with its origin at the middle of their body.

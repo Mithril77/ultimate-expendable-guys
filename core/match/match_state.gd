@@ -430,7 +430,7 @@ func detonate(uid: int, at: Vector3) -> Dictionary:
 func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.NORMAL) -> bool:
 	if phase != Phase.FIGHT or pig.health <= 0:
 		return false
-	pig.health = maxi(0, pig.health - amount)
+	pig.health = maxi(0, pig.health - _softened(pig, amount))
 	if pig.health == 0:
 		pig.statuses = {}
 	if pig.health == 0 and death == Death.BURNED:
@@ -454,7 +454,8 @@ func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
 
 
 ## Counts down every status. Returns what became of them: {player} or {pig}, and the {amount} it hurts them,
-## {by} whom and which {death} that is. The amount is 0 for one that just ended.
+## {by} whom and which {death} that is. The amount is 0 for one that just ended or healed them.
+## {blast} is the item to blow up like, if that is how it ends.
 func run_statuses(delta: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	if phase != Phase.FIGHT:
@@ -479,10 +480,33 @@ func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Arr
 		if def.damage > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death}))
+		elif def.heal > 0 and status.wait <= 0.0:
+			status.wait += def.interval
+			holder.health = mini(rules.max_health, holder.health + def.heal)
+			events.append(whom.merged({amount = 0, by = 0, death = Death.NORMAL}))
 		if status.left <= 0.0:
 			holder.statuses.erase(id)
-			events.append(whom.merged({amount = 0, by = 0, death = Death.NORMAL}))
+			events.append(whom.merged({amount = 0, by = status.by, death = Death.NORMAL}))
+			if def.ends_in_blast != &"":
+				events[-1].blast = def.ends_in_blast
 	return events
+
+
+## What is left of some damage after statuses like ironskin.
+func _softened(holder: Dictionary, amount: int) -> int:
+	var share := 1.0
+	for id: StringName in holder.statuses:
+		share *= Registry.statuses[id].damage_scale
+	return ceili(amount * share)
+
+
+## Uses up the potion in hand. Returns the status it gives, picked at random, or &"" if there is none.
+func drink(player_id: int) -> StringName:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or held.drinks.is_empty():
+		return &""
+	players[player_id].slots[players[player_id].active] = &""
+	return held.drinks[_rng.randi_range(0, held.drinks.size() - 1)]
 
 
 ## Brings a knocked out pig closer to coming round. Returns true when it does.
@@ -694,7 +718,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 	var player: Dictionary = players[player_id]
 	if player.finished:
 		return false
-	player.health = maxi(0, player.health - amount)
+	player.health = maxi(0, player.health - _softened(player, amount))
 	player.alive = player.health > 0
 	if not player.alive:
 		player.death = death

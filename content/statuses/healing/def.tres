@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/status_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/statuses/healing/icon.png" id="icon"]
+[ext_resource type="PackedScene" path="res://content/statuses/healing/healing.tscn" id="effect"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Healing"
+icon = ExtResource("icon")
+color = Color(0.55, 0.9, 0.5, 1)
+effect = ExtResource("effect")
+seconds = 10.0
+heal = 5

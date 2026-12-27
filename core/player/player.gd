@@ -130,6 +130,10 @@ var out_until := 0 ## The tick a knocked out player comes round.
 var carrying := 0 ## Whose body is on this player's shoulder, CHEST, BOMB, or 0.
 var carried_by := 0
 var stuck_until := 0 ## The tick a trap lets go of the player.
+var speed_scale := 1.0 ## From a status, until `quick_until`.
+var quick_until := 0
+var air_jump_until := 0 ## While a status lets the player jump again in the air.
+var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 
 var _match: Match
@@ -141,7 +145,7 @@ var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
-var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), at, carrying and carried_by.
+var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), quick and air_jump (in ticks), speed_scale, at, carrying and carried_by.
 var _seen_spawns := 0
 var _body: LimpBody ## Server only: there while knocked out or dead, unless carried.
 var _body_events := 0 ## How many of the `_events` it has felt.
@@ -300,6 +304,14 @@ func leave_inside(at: Vector3, speed: Vector3, out_seconds := 0.0) -> void:
 	add_event({at = at, velocity = speed, inside = 0, out = _to_ticks(out_seconds)})
 
 
+## Server only. Starts whatever a status does to movement.
+func boost(status: StatusDef) -> void:
+	if status.speed_scale != 1.0:
+		add_event({speed_scale = status.speed_scale, quick = _to_ticks(status.seconds)})
+	if status.double_jump:
+		add_event({air_jump = _to_ticks(status.seconds)})
+
+
 func fits_at(feet: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(_probe_at(feet, true), 1).is_empty()
 
@@ -426,6 +438,9 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		out_until = 0
 		stuck_until = 0
 		inside_until = 0
+		quick_until = 0
+		air_jump_until = 0
+		air_jumped = false
 		carrying = 0
 		carried_by = 0
 		return
@@ -491,6 +506,11 @@ func _take_events(tick: int) -> bool:
 			stuck_until = event.tick + event.stuck
 		if event.has("inside"):
 			inside_until = event.tick + event.inside
+		if event.has("quick"):
+			speed_scale = event.speed_scale
+			quick_until = event.tick + event.quick
+		if event.has("air_jump"):
+			air_jump_until = event.tick + event.air_jump
 	return knocked
 
 
@@ -615,7 +635,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var grounded := is_on_floor() and not knocked and velocity.y < SPRINGING
 	var grip := _grip() if grounded else 1.0
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
-	var fastest := _top_speed()
+	var fastest := _top_speed() * (speed_scale if tick < quick_until else 1.0)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
@@ -637,6 +657,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	if is_on_floor() and not knocked: # Bouncy pads count too.
 		wall_jumped = false
+		air_jumped = false
 
 	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
 	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
@@ -647,12 +668,16 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		ground_tick = LONG_AGO
 	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
 		return
-	elif not grounded and jump_wanted and not wall_jumped and carrying == 0 and not _is_landing():
-		var away := _wall_beside()
+	elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
+		var away := Vector3.ZERO if wall_jumped else _wall_beside()
 		if away != Vector3.ZERO:
 			flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
 			rise = WALL_JUMP_SPEED
 			wall_jumped = true
+			jump_tick = LONG_AGO
+		elif tick < air_jump_until and not air_jumped:
+			rise = JUMP_SPEED
+			air_jumped = true
 			jump_tick = LONG_AGO
 
 	var low := grounded and input.descend

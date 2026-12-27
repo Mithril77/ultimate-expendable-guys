@@ -320,6 +320,14 @@ def _(i): return Mix(0.8).put(whoosh(0.45, 180, 3000, 0.8), 0, 1.2).put(thump(0.
 @sound("cannon_fire", 0.95, 2)
 def _(i): return Mix(1.6).put(thump(0.7, near(48), 160, 7), 0, 1.3, 0.3).put(burst(0.15, 500, 5000, 30), 0, 1.0, 0.3).put(boom(0.9), 0, 0.6, 0.3).put(bell(pitch(57), 1.2), 0.02, 0.3, 0.5).put(whoosh(0.4, 500, 4000, 0.15), 0.03, 0.7).done(0.8, 1.3)
 
+@sound("drink", 0.7)
+def _(i):
+    """A cork, then three gulps."""
+    x = Mix(1.0).put(burst(0.04, 600, 3500, 90), 0, 0.8).put(thump(0.06, 260, 160, 60), 0, 0.5)
+    for k in range(3):
+        x.put(thump(0.11, near(150), 110, 34), 0.17 + k * 0.17, 0.8).put(burst(0.07, 300, 1100, 45), 0.18 + k * 0.17, 0.5)
+    return x.done()
+
 @sound("balloon_pop", 0.8)
 def _(i): return Mix(0.4).put(burst(0.05, 900, 9000, 90), 0, 1.6).put(thump(0.12, 150, 160, 40), 0, 0.6).done()
 

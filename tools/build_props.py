@@ -38,6 +38,8 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
 PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
 PLAIN["cast iron"] = ["060607", "0b0b0c", "111112", "18181a", "202022", "2a2a2c", "373739", "4c4c4e"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
+PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
+PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -1575,6 +1577,23 @@ def greatsword():
     return parts, False, PROPS.parent / "items/greatsword"
 
 
+def mystery_potion():
+    """The Mystery Potion item: a corked flask of murky violet, pointing up +Y with its grip at the middle of the glass."""
+    def murk(image, at):
+        x, y, z = np.floor(at[..., 0] / .0115), np.floor(at[..., 1] / .0115), at[..., 2]
+        mark = np.array([[c == "1" for c in row] for row in "01110 10001 00001 00110 00100 00000 00100".split()])
+        i, j = (np.where(z > 0, x, -1 - x) + 2).astype(int), (2 - y).astype(int)
+        on = (abs(z) > .03) & (i >= 0) & (i < 5) & (j >= 0) & (j < 7)
+        on &= mark[np.clip(j, 0, 6), np.clip(i, 0, 4)]
+        image[at[..., 1] > .048] = rgb(PLAIN["glass"][5])
+        image[on] = rgb(CREAM[6])
+
+    parts = [([Loft([(-.075, 0, 0, .05), (-.06, 0, 0, .072), (-.02, 0, 0, .084), (.02, 0, 0, .076), (.055, 0, 0, .045), (.075, 0, 0, .026), (.12, 0, 0, .024)], 0, "potion", murk)], [], LAID, HERE)]
+    parts.append(([Loft([(.112, 0, 0, .033), (.128, 0, 0, .033)], .1, "glass")], [], LAID, HERE))
+    parts.append(limb((0, .12, 0), (0, .165, 0), (.019, .023), .02, .1, None))
+    return parts, False, PROPS.parent / "items/mystery_potion", 256
+
+
 def crossbow(loaded=True):
     """The Crossbow item, shooting towards +Y with its top towards +X and its handle on the origin."""
     top, front = (1, 0, 0), (0, 1, 0)
@@ -2013,7 +2032,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

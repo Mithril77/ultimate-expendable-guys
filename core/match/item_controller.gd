@@ -43,7 +43,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var held := game.state.held_item(id)
 	for action: StringName in [&"fire", &"alt_fire"]:
 		if event.is_action_pressed(action):
-			var repeats := held == null or not held.is_thrown() and held.spent == &""
+			var repeats := held == null or not held.is_thrown() and held.spent == &"" and held.drinks.is_empty()
 			_repeating[action] = game.state.attack_of(id, action == &"alt_fire") if repeats else null
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out() or game.get_player(id).is_inside():

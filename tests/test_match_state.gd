@@ -666,6 +666,33 @@ func test_burning_hurts_for_a_while_and_starts_over() -> void:
 	check(state.players[1].statuses.is_empty() and not state.give_status(state.players[1], &"burning", 2), "not when dead")
 
 
+func test_statuses_heal_soften_and_blow_up() -> void:
+	var state := _to_fight(2)
+	var me: Dictionary = state.players[1]
+	state.damage(1, 20)
+	state.give_status(me, &"healing")
+	state.run_statuses(1.1)
+	check_equal(me.health, 85)
+	for i in 10:
+		state.run_statuses(1.0)
+	check_equal([me.health, me.statuses], [100, {}])
+	state.give_status(me, &"ironskin")
+	state.damage(1, 50)
+	check_equal(me.health, 75)
+	state.give_status(me, &"explosive", 1)
+	check(state.run_statuses(4.0).is_empty(), "not yet")
+	check_equal(state.run_statuses(1.5), [{player = 1, amount = 0, by = 1, death = MatchState.Death.NORMAL, blast = &"bomb"}] as Array[Dictionary])
+
+
+func test_drinking_uses_up_the_potion() -> void:
+	var state := _fighter_with([&"mystery_potion", &"bat"])
+	check(state.drink(1) in Registry.items[&"mystery_potion"].drinks, "gives one of its statuses")
+	check_equal(state.players[1].slots, [&"", &"bat"])
+	check_equal(state.drink(1), &"")
+	for id: StringName in Registry.items[&"mystery_potion"].drinks:
+		check(Registry.statuses.has(id), "%s exists" % id)
+
+
 func test_grenades_are_lit_by_the_throw() -> void:
 	var state := _fighter_with([&"grenade", &""])
 	check(state.burn_fuses(60.0).is_empty(), "not lit in hand")

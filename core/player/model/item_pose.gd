@@ -78,6 +78,13 @@ const SPIN := {
 }
 const SPIN_START := 0.42
 const SPIN_END := 0.74
+## Tips it up to the mouth, holds it there and puts it down.
+const DRINK := {
+	0.0: HOLD,
+	0.3: {turn = 0.0, arm = Vector3(0.3, -0.25, -0.9), fore = Vector3(-0.45, 0.75, 0.35), item = Vector3(-0.15, 0.25, 0.95)},
+	0.75: {turn = 0.0, arm = Vector3(0.3, -0.15, -0.9), fore = Vector3(-0.45, 0.75, 0.35), item = Vector3(-0.15, -0.15, 1.0)},
+	1.0: HOLD,
+}
 ## `both` is how much the left arm mirrors the right one.
 const SHOVE := {
 	0.0: GUARD,
@@ -96,7 +103,7 @@ const SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, drink = DRINK}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}

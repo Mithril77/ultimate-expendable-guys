@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StatusDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/status_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/statuses/ironskin/icon.png" id="icon"]
+[ext_resource type="PackedScene" path="res://content/statuses/ironskin/ironskin.tscn" id="effect"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Ironskin"
+icon = ExtResource("icon")
+color = Color(0.75, 0.78, 0.82, 1)
+effect = ExtResource("effect")
+seconds = 15.0
+damage_scale = 0.5

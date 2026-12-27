@@ -7,7 +7,7 @@
 - Built so several people's AI agents can work on it together
 - The host picks a game mode, each with its own settings, before hosting
 - Each round: pick from a shared random assortment and place, twice over, then play and show scores. The small building props, the wood box and the rubble pile, give three to place each time; everything else gives one
-- Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest), uncommon (the stone ones, ice, spikes, the bat, shortsword, crossbow, Frag Grenade, Balloon Floor, bouncy pad, fire trap, spike trap, bear trap, pyro turret, autocrossbow, log saw, angel statue and Loot Chest) and rare (Old Stone, the sledgehammer, greatsword, bomb, Claymore, Magic Cannon, Magic Floor and Rare Loot Chest)
+- Every prop has a rarity, and the props on offer are drawn by it: common (the wooden pieces, rubble, barbed wire, the Pig and the Common Loot Chest), uncommon (the stone ones, ice, spikes, the bat, shortsword, crossbow, Frag Grenade, Mystery Potion, Balloon Floor, bouncy pad, fire trap, spike trap, bear trap, pyro turret, autocrossbow, log saw, angel statue and Loot Chest) and rare (Old Stone, the sledgehammer, greatsword, bomb, Claymore, Magic Cannon, Magic Floor and Rare Loot Chest)
 - Picking happens over a dice tray seen from above. The round's props are dumped in, roll around and settle, outlined by rarity (white common, green uncommon, blue rare; only on this screen). Big text says "Rolling Props..." until, a moment later, "Pick a Prop!" pops up and players may click one to grab it. Placing starts once everyone has one, or when time runs out
 - Players place props as flying ghosts of their own character. Shift makes them fly twice as fast. A ghost has one slot at the bottom of the screen, showing its prop
 - Players start unarmed, with two inventory slots shown at the bottom of the screen. They swap between them; the other item hangs on their back, or is dropped if it is too big for that. An empty slot in hand is "unarmed": left click punches and right click shoves
@@ -23,6 +23,7 @@
 - The Shortsword works like the Bat, with more damage and less knockback
 - The Sledgehammer is very slow, but does three times its damage to placed pieces. Left click is a swing like the Bat's. Right click is an even slower overhead slam, that only hits what is right in front. It is carried in one hand and swung with both
 - The Greatsword is as slow as the Sledgehammer and swung with both hands too, but does a lot of damage to people and no extra to pieces. Right click winds up and then spins all the way round, hitting everyone near
+- The Mystery Potion lies on a wood crate too. Left click drinks it, which uses it up for the round and gives one of eight statuses, each as likely: burning, bleeding, explosive, poisoned, healing, quick, ironskin or double jump
 - The Crossbow lies on a wood crate too, and is aimed with both hands. It has four arrows. Left click shoots one, which flies to the crosshair like an autocrossbow's and does the same. After the fourth it is spent, and does nothing until it is back, loaded, the next round
 - Holding the button down keeps punching, shoving or swinging, as fast as the cooldown allows. Throws and shots take a click each
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
@@ -98,7 +99,7 @@
 | Greatsword numbers | Swing: 75 damage. Spin: 90 damage, all the way round. Timing is the Sledgehammer's. Reach 2.8 m. Knockback 6 m/s, spin 10. Knockout 25%, spin 60%. Bleeding 10% |
 | Unarmed numbers | Punch: 15 damage, 1.7 m reach, 70 degree arc, one a second. Shove: no damage, 1.8 m, 80 degrees, hits after 0.45 s and takes 1.5 s. Punches in quick succession switch hands, starting with the right. Punch kills score like item kills |
 | Knockback | Punch 4 m/s, bat 7, shove 10, heavy bat 13 |
-| Piece health | Wood: box 750, bat, shortsword, sledgehammer, greatsword and crossbow crates bear trap and Claymore 1000, half-wall 1000, window and door 1250, wall, floor, Balloon Floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad, autocrossbow and pyro turret 1500, rubble 2000, spikes, fire trap, spike trap and log saw 2500, Rare Loot Chest stand 2000, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. Magic Floor 3500. Old Stone: broken wall 2750, door 4000, wall and floor 4500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
+| Piece health | Wood: box 750, bat, shortsword, sledgehammer, greatsword, Mystery Potion and crossbow crates bear trap and Claymore 1000, half-wall 1000, window and door 1250, wall, floor, Balloon Floor and ramp 1500. Rotten wood 60. Narrow floors 1000 in wood, 2500 in stone. Ice, barbed wire, bomb stand and common chest stand 1000, bouncy pad, autocrossbow and pyro turret 1500, rubble 2000, spikes, fire trap, spike trap and log saw 2500, Rare Loot Chest stand 2000, angel 3000. Stone: half-wall 2250, window and door 3000, wall and floor 3500. Magic Floor 3500. Old Stone: broken wall 2750, door 4000, wall and floor 4500. A swing hits the one piece being looked at, or one in front of the legs, for its normal damage; shoves and hats do none. Bars show within 3 m |
 | Hats | Everyone gets the hat they chose back each round. Thrown hats do no damage, but nudge whoever they hit at 2 m/s |
 | Knockouts | Last 2.5 s. Chances: punch 10%, shove 20%, bat and arrow 25%, heavy bat 60%, thrown hat 20%, or always if it hits the head, a fall of 8 m or more 50%, and a bomb from 100% right next to it to 0% at 10 m. The knocked out keep their items and hat, still take damage, and can't be knocked out again until they come round |
 | Bombs | 5 s fuse, and a thrown one goes off on contact. 160 damage right next to it, fading to none at 10 m, so it kills within 3.75 m. Pieces take 800, fading the same way, plus up to 1000 more within 4 m. Tossed like a chest; kills go to whoever held it last |
@@ -109,6 +110,13 @@
 | Claymore | Sees 2.5 m ahead, 1.4 m wide. The blast is a 70 degree fan, 6 m long: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
 | Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw |
+| Mystery Potion | Takes 0.9 s to work |
+| Explosive | Flashes red, and after 5 s blows up like a bomb and dies, whatever their health |
+| Poisoned | 3 damage a second for 15 s |
+| Healing | 5 health a second for 10 s, up to full |
+| Quick | Runs 1.5 times as fast for 10 s |
+| Ironskin | Half of all damage for 15 s. Falling off the map and giving up still kill |
+| Double jump | One more jump in the air for 15 s, back after touching the ground. Not while carrying something heavy |
 | Burning | 10 damage a second for 3 s, on top of the 50 from the fire trap or pyro turret |
 | Fire trap | 50 damage. The jets last 1 s, and it can go off again 1.5 s after they stop |
 | Barbed wire, ice and bounces | Wire: only bleeding, and 2 m/s at most. Ice: 8% of normal grip. Bouncy pad: 6 m up |

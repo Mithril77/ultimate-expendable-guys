@@ -15,6 +15,7 @@ const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
+const FATAL := 100000 ## Damage that nothing can soften enough to live through.
 const HAT_THROW_SPEED := 13.0
 const HAT_THROW_LIFT := 2.0
 const GRENADE_THROW_SPEED := 16.0
@@ -96,7 +97,7 @@ func _physics_process(delta: float) -> void:
 	for id: int in state.living_ids():
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
-			damage(id, state.rules.max_health)
+			damage(id, FATAL)
 		if player and player.is_settled() and map.is_at_finish(player.global_position):
 			_finish(id)
 	for player: Player in player_holder.get_children():
@@ -255,7 +256,10 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		return
 	var held := state.held_item(id)
 	var player := get_player(id)
-	if state.shoot(id):
+	if held and not held.drinks.is_empty():
+		give_status(player, state.drink(id), id)
+		_dirty = true
+	elif state.shoot(id):
 		_dirty = true
 		shoot_arrow(player.shot_from(aside), id, true)
 	elif held == null or not held.is_thrown():
@@ -303,7 +307,7 @@ func _server_wear() -> void:
 func _server_give_up() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and state.can_act(id):
-		damage(id, state.rules.max_health)
+		damage(id, FATAL)
 
 
 # --- Server-only game actions ----------------------------------------------
@@ -594,11 +598,16 @@ func give_status(target: Node3D, id: StringName, by := 0) -> void:
 	var holder: Dictionary = target.pig if target is Pig else state.players.get((target as Player).player_id, {})
 	if not holder.is_empty() and state.give_status(holder, id, by):
 		_dirty = true
+		if target is Player:
+			target.boost(Registry.statuses[id])
 
 
 func _run_statuses(delta: float) -> void:
 	for event in state.run_statuses(delta):
 		_dirty = true
+		if event.has("blast") and event.has("player") and get_player(event.player):
+			_explode({id = event.blast, by = event.by, at = get_player(event.player).global_position + Vector3.UP})
+			damage(event.player, FATAL, Vector3.ZERO, event.by, MatchState.Death.BURNED)
 		if event.amount == 0:
 			continue
 		if event.has("player"):
