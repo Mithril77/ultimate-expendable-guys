@@ -580,6 +580,138 @@ def braided_bun():
     return points, polygons, paint, second
 
 
+def high_ponytail():
+    """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The arch off her head
+    is still, so that a hat presses it flat. The tail hangs from below any hat, in two parts that swing: see high_ponytail.tscn."""
+    columns = [90, 74, 60, 47, 30, 10, -12, -32, -56, -90]
+    ends = [1.627, 1.625, 1.611, 1.592, 1.584, 1.580, 1.566, 1.512, 1.486, 1.482]
+    locks = []
+    for i, end in enumerate(ends):
+        wave = .001 if i % 2 else -.001
+        if end > 1.54:
+            low = math.degrees(math.atan2(end - MIDDLE.z, .105))
+            angle = lambda share: 62 + (low - 62) * share
+            locks.append([(90, .022), (62, .019), (angle(.38), .018 + wave), (angle(.68), .013 + wave), (angle(.88), .0060), (low, .0024), (low - 1, -.006)])
+        else:
+            locks.append([(90, .022), (62, .022), (34, .021 + wave), (4, .018 + wave), (HANG + 1.535, .014), (HANG + end + .010, .005), (HANG + end, -.003)])
+    points, polygons = sheet(columns, locks, 0)
+    loose, owner, spots = [False] * len(polygons), {}, []
+
+    def add(rings, part=None, cap=False):
+        middles = tube(points, polygons, rings, cap)
+        loose.extend([part is not None] * len(middles))
+        if part is not None:
+            owner.update({len(spots) + i: part for i in range(len(middles))})
+            spots.extend(middles)
+
+    def oval(at, along, wide, thick):
+        """The right half of a ring round a spot on her middle line."""
+        out = Vector((0, along.z, -along.y)).normalized()
+        return [at + Vector((0 if abs(a) == 90 else math.cos(math.radians(a)) * wide, 0, 0)) + out * math.sin(math.radians(a)) * thick for a in (90, 45, 0, -45, -90)]
+
+    way = Vector((0, -.74, .67)).normalized()
+    root = MIDDLE + way * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), way)[3] + .008)
+    # The lock that is wound round it.
+    add([oval(root + way * up, way, wide, wide) for up, wide in ((-.004, .021), (.006, .0255), (.018, .0250), (.026, .019))])
+    path = [(root + way * .010, .016, .015), (root + way * .028, .023, .021), (Vector((0, -.171, 1.688)), .031, .026), (Vector((0, -.192, 1.676)), .037, .030), (Vector((0, -.206, 1.648)), .041, .032),
+            (Vector((0, -.210, 1.606)), .044, .032), (Vector((0, -.204, 1.556)), .046, .031), (Vector((0, -.190, 1.506)), .047, .029), (Vector((0, -.178, 1.468)), .047, .027)]
+    middle_line = [at for at, _, _ in path]
+    ways = [way, way] + [(b - a).normalized() for a, b in zip(middle_line[1:], middle_line[3:])] + [Vector((0, .1, -1)).normalized()]
+    add([oval(at, along, wide, thick) for (at, wide, thick), along in zip(path, ways)], cap=True)
+    high_ponytail.still = range(len(points) - 5, len(points))  # Under a hat the arch reaches from inside it to the tail.
+    down, hinges = Vector((0, .06, -1)).normalized(), {}
+    for lower, rows in ((False, ((1.484, .044, .025), (1.430, .049, .029), (1.375, .051, .030), (1.315, .049, .027))),
+                        (True, ((1.330, .047, .025), (1.265, .046, .026), (1.200, .037, .021), (1.140, .010, .006)))):
+        middle = lambda z: Vector((0, float(np.interp(z, (1.14, 1.32, 1.484), (-.166, -.174, -.182))), z))
+        add([oval(middle(z), down, wide, thick) for z, wide, thick in rows], (0, lower), cap=True)
+        hinges[0, lower] = middle(rows[0][0])
+    # Strands beside the face: a long one from the parting to the jaw, and a short one behind it.
+    for line in (((.012, .080, 1.630, .0012), (.044, .082, 1.612, .0032), (.068, .072, 1.580, .0036), (.079, .061, 1.545, .0036), (.077, .056, 1.508, .0032), (.066, .058, 1.472, .0026), (.055, .062, 1.446, .0006)),
+                 ((.056, .062, 1.612, .0012), (.076, .050, 1.588, .0028), (.084, .040, 1.560, .0030), (.082, .036, 1.528, .0024), (.074, .036, 1.500, .0006))):
+        add([[(x + dx * w, y + dy * w, z) for dx, dy in ((1, .2), (-.5, .9), (-.5, -.9))] for x, y, z, w in line])
+    dangles = swinging(owner, spots, hinges)
+    up = Vector((0, way.z, -way.y))
+    centre = np.array([tuple(at) for at in middle_line])
+
+    def paint(p, n, soft, swings):
+        side, ahead, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        chance = lambda lock, seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        off = np.stack([side, ahead, z], 1) - np.array(root)
+        tail = (ahead < -.158) | swings
+        far = np.linalg.norm(off, axis=1)
+        # On her head every strand runs to the tie, with a sheen across them halfway.
+        lock = np.floor(np.degrees(np.arctan2(side, off @ np.array(up))) / 4.6)
+        tone = 1 + (chance(lock, 1) > .56).astype(int) - (chance(lock, 2) > .76)
+        tone += (far > .062 + .016 * chance(lock, 3)) & (far < .092 + .018 * chance(lock, 4)) & (chance(lock, 5) > .25)
+        tone -= (far > .150) & (chance(lock, 6) > .5)
+        # Down the tail they run lengthwise, straight, and it shines over the bend and again further down.
+        wide = np.interp(z, (1.14, 1.205, 1.33, 1.565, 1.66), (.012, .038, .048, .043, .034))
+        strand = np.floor(np.clip(side / wide, 0, 1.2) * 6 + (n[:, 1] > 0) * 9 + (p[:, 0] < 0) * 20)
+        hung = 1 + (chance(strand, 7) > .55).astype(int) - (chance(strand, 8) > .70)
+        hung += ((z > 1.600 + .020 * chance(strand, 9)) & (z < 1.655 + .02 * chance(strand, 10)) | (z > 1.375 + .04 * chance(strand, 11)) & (z < 1.440 + .04 * chance(strand, 12))) & (chance(strand, 13) > .25)
+        hung -= (n[:, 1] > .4) | (z < 1.200) & (chance(strand, 14) > .55)
+        tone = np.where(tail, hung, tone)
+        # The wound lock slants round.
+        height = off @ np.array(way)
+        ring = ~swings & (height > -.006) & (height < .030) & (np.linalg.norm(off - height[:, None] * np.array(way), axis=1) > .0185) & (np.linalg.norm(off, axis=1) < .040)
+        slant = np.mod(np.floor((height * 1.0 + np.arctan2(side, off @ np.array(up)) * .010) * cosmetics.DENSITY), 3)
+        tone = np.where(ring, np.where(slant == 0, 0, 1 + (slant == 1)), tone)
+        strandy = ~tail & (ahead > .030) & (z < 1.585)
+        return cosmetics.dye(cosmetics.HAIR, np.clip(np.where(strandy, 1 + (n[:, 0] * np.sign(p[:, 0]) > .3), tone), 0, 3))
+
+    return points, polygons, paint, loose, None, None, dangles
+
+
+def pixie():
+    """A short, shaggy cut in layers: a parted fringe down to the brows, tufts that flick out over the ears, and points down the nape."""
+    columns = [90, 80, 70, 60, 50, 40, 29, 17, 4, -9, -23, -38, -54, -72, -90]
+    ends = [1.606, 1.584, 1.597, 1.575, 1.586, 1.556, 1.524, 1.482, 1.510, 1.470, 1.494, 1.458, 1.476, 1.446, 1.462]
+    locks = []
+    for i, end in enumerate(ends):
+        wave = .0050 if i % 2 else -.0040  # Every other lock stands out, over the ones beside it.
+        if i < 6:
+            low = math.degrees(math.atan2(end - MIDDLE.z, .112))
+            angle = lambda share: 62 + (low - 62) * share
+            dip = .010 if i == 0 else 0  # The parting.
+            locks.append([(90, .050), (66, .050 - dip), (angle(.35), .040 + wave * .7 - dip), (angle(.66), .027 + wave - dip * .6), (angle(.88), .019 + wave), (low, .010 + wave * .5), (low + 5, .001)])
+        else:
+            locks.append([(90, .050), (66, .051), (36, .045 + wave), (10, .040 + wave), (HANG + (1.565 + end) / 2, .034 + wave * 1.3), (HANG + end, .013 + wave), (HANG + end + .016, .001)])
+    points, polygons = sheet(columns, locks, .068)
+    # Tufts lying on top, each a thin wedge that lifts off at its tip: where it starts, which way it runs from there, how long and wide.
+    flat = len(polygons)
+    for turn, down_, to, long, wide in ((74, 47, 9, .078, .012), (60, 40, 13, .080, .014), (45, 36, 10, .078, .014), (31, 30, 3, .092, .015), (15, 28, -3, .100, .015), (-2, 24, -5, .092, .015),
+                                        (-19, 26, -5, .104, .015), (-37, 20, -5, .098, .015), (-56, 24, -4, .108, .015), (-75, 18, 3, .100, .014), (20, 62, -6, .070, .014), (-40, 58, -5, .072, .014)):
+        out = Vector((math.cos(math.radians(turn)) * math.cos(math.radians(down_)), math.sin(math.radians(turn)) * math.cos(math.radians(down_)), math.sin(math.radians(down_))))
+        level = Vector((-math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+        fall = (out.cross(level) * (1 if out.cross(level).z < 0 else -1)).normalized()
+        run = (fall * math.cos(math.radians(to * 2)) + level * math.sin(math.radians(to * 2))).normalized()
+        beside = run.cross(out).normalized()
+        start = MIDDLE + out * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), out)[3] + float(np.interp(down_, (10, 36, 66), (.040, .045, .051))))
+        rings = []
+        for share, lift, size in ((0, -.012, .5), (.30, -.001, 1), (.72, .001, .85), (1, .007, .05)):
+            at = start + run * long * share - out * (.5 * (long * share) ** 2 / .115) + out * lift
+            ring = [at + beside * wide * size, at + out * .0050 * size, at - beside * wide * size, at - out * .010 * size]
+            rings.append([Vector((max(q.x, .0008), q.y, q.z)) for q in ring])
+        tube(points, polygons, rings)
+
+    def paint(p, n, soft, tufted):
+        side, ahead, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        chance = lambda lock, seed: np.modf(np.abs(np.sin(lock * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        turn = np.degrees(np.arctan2(ahead - MIDDLE.y, side))
+        # Strands fall from the crown, a little wavy, in clumps, dark at the roots and the clumps' edges, lighter at the ends.
+        strand = np.floor((turn + 5 * np.sin(z * 46 + turn * .05)) / 4.2)
+        tone = 1 + (chance(strand, 1) > .54).astype(int) - (chance(strand, 2) > .72)
+        tone += (z > 1.625 + .014 * chance(strand, 3)) & (z < 1.662 + .014 * chance(strand, 4)) & (chance(strand, 5) > .28)
+        end = np.interp(turn, columns[::-1], ends[::-1])
+        tone += (z - end < .026 * chance(strand, 6)) & (chance(strand, 7) > .35)
+        tone -= (z > 1.695) & (chance(strand, 8) > .45) | (side < .005) & (ahead > -.02) & (z > 1.60)
+        tone = np.where(tufted & (chance(strand, 9) > .75), tone + 1, tone)
+        out = n[:, 0] * np.sign(p[:, 0]) * np.cos(np.radians(turn)) + n[:, 1] * np.sin(np.radians(turn)) + .6 * n[:, 2]
+        return cosmetics.dye(cosmetics.HAIR, np.where(~tufted & (out < -.1), 0, np.clip(tone, 0, 3)))
+
+    return points, polygons, paint, [i >= flat for i in range(len(polygons))]
+
+
 def viking_braids():
     """Five braids over the scalp from the hairline to the back, long loose hair behind, and a thin braid over each shoulder.
     The loose hair and the thin braids swing: see viking_braids.tscn."""
@@ -3183,7 +3315,7 @@ def crimson_greaves():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids", *CLOTHES]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids", "high_ponytail", "pixie", *CLOTHES]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         if name in CLOTHES:
             body.verts = female.verts
@@ -3195,7 +3327,8 @@ if __name__ == "__main__":
         points, polygons, paint, *rest = globals()[name]()
         rest += [None] * (3 - len(rest))
         if name != "shaved":  # Too thin to need it.
-            rest[2] = [p + PLACE for p in under_hat(points)]
+            still = getattr(globals()[name], "still", ())  # Where something hangs from it.
+            rest[2] = [(points[i] if i in still else p) + PLACE for i, p in enumerate(under_hat(points))]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
             rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, parent) for part, belongs, at, parent in rest[3]]
