@@ -17,6 +17,12 @@ uniform vec3 iris_shade : source_color;
 
 const float BENT = 0.2; // Radians per metre.
 
+// Loose cloth stirs in the air, by as many metres as UV2.y is below 0.
+void vertex() {
+	float loose = max(-UV2.y, 0.0);
+	VERTEX.xz += loose * vec2(sin(TIME * 1.9 + VERTEX.z * 9.0), sin(TIME * 1.4 + VERTEX.x * 9.0));
+}
+
 void fragment() {
 	vec2 part = texture(face, UV).rg;
 	ALBEDO = texture(albedo, UV).rgb * (1.0 - part.r - part.g) + part.r * iris + part.g * iris_shade;

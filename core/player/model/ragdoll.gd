@@ -180,8 +180,6 @@ func let_go() -> void:
 		node.queue_free()
 	loose.clear()
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
-	if _hair:
-		_hair.show()
 	mark(true)
 
 
@@ -228,8 +226,6 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		elif cosmetic.slot == &"hair":
 			_hair = holder
 	CosmeticDef.fit_together(_hair, hat, fit)
-	if female and _hair: # It has no shape for being squeezed.
-		_hair.visible = fit == CosmeticDef.HairFit.LOOSE
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()
@@ -239,6 +235,9 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 		if skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in PARTS:
 			simulator.add_child(_make_part(skeleton, bone))
 	skeleton.add_child(_half_turns)
+	for drape: Drape in skeleton.find_children("*", "Drape", false, false):
+		drape.on_feet = false
+		skeleton.move_child(drape, -1) # After the body has moved.
 
 	for bone in skeleton.get_bone_count():
 		skeleton.set_bone_pose(bone, source.get_bone_pose(bone))

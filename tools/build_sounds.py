@@ -1,4 +1,4 @@
-"""Every sound effect, made by code: no recordings and no AI audio. The instruments follow
+"""Every sound effect but hurt_male and hurt_female, which are clips the owner supplied, made by code. The instruments follow
 StreetWizard HexBrawl's make_sounds.py, plus wood, stone and metal ones.
 
     python3 tools/build_sounds.py [name ...]     (needs numpy, scipy and ffmpeg)
@@ -218,16 +218,16 @@ def _(i): return Mix(0.4).put(whoosh(0.2, 450, 3000), 0, 0.7).put(cloth(0.3), 0.
 def _(i): return Mix(0.4).put(burst(0.12, 700, 5000, 40), 0, 1).put(cloth(0.2), 0.02, 0.6).put(grunt(near(145), 0.14), 0.03, 0.4).done()
 
 @sound("punch_hit", 0.6, 3)
-def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).put(grunt(near(140, 0.12), 0.16), 0.03, 0.5).done()
+def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).done()
 
 @sound("shove_hit", 0.55, 2)
 def _(i): return Mix(0.5).put(thump(0.3, 60, 50, 18)).put(cloth(0.2), 0, 0.5).put(grunt(near(125, 0.1), 0.24), 0.03, 0.7).done()
 
 @sound("swing_hit", 0.75, 3)
-def _(i): return Mix(0.6).put(thump(0.28, 65, 100, 18), 0, 0.7).put(knock("wood", near(310, 0.1), 0.3), 0, 1.2, 0.15).put(burst(0.12, 900, 5000, 45), 0, 0.6).put(grunt(near(135, 0.12), 0.2), 0.04, 0.45).done(0.5)
+def _(i): return Mix(0.6).put(thump(0.28, 65, 100, 18), 0, 0.7).put(knock("wood", near(310, 0.1), 0.3), 0, 1.2, 0.15).put(burst(0.12, 900, 5000, 45), 0, 0.6).done(0.5)
 
 @sound("heavy_swing_hit", 0.95, 2)
-def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood", near(240), 0.4), 0, 0.8, 0.3).put(boom(0.6), 0, 0.45, 0.2).put(grunt(near(120), 0.34), 0.05, 0.5).done(0.9, 1.3)
+def _(i): return Mix(1.2).put(thump(0.6, 42, 130, 8), 0, 1, 0.2).put(knock("wood", near(240), 0.4), 0, 0.8, 0.3).put(boom(0.6), 0, 0.45, 0.2).done(0.9, 1.3)
 
 @sound("throw_hit", 0.6, 2)
 def _(i): return Mix(0.6).put(knock("wood", near(420), 0.3), 0, 0.8, 0.15).put(thump(0.15, 80, 70, 30), 0, 0.7).put(grunt(near(145), 0.16), 0.03, 0.4).done(0.5)
@@ -246,7 +246,7 @@ def _(i):
 def _(i): return Mix(0.6).put(cloth(0.35), 0, 0.6).put(grunt(120, 0.3, -0.25), 0.08, 1).done()
 
 @sound("death", 0.8, 2)
-def _(i): return Mix(1.6).put(grunt([150, 132][i], 0.5, 0.5), 0, 1.0, 0.3).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
+def _(i): return Mix(1.6).put(thump(0.7, 38, 110, 6), 0, 0.8, 0.2).put(pluck(pitch(38), 1.2), 0.02, 0.9, 0.5).put(pluck(pitch(39), 1.2), 0.02, 0.6, 0.5).done(1.2)
 
 @sound("fall_death", 0.75)
 def _(i):
@@ -320,7 +320,7 @@ def _(i):
     return Mix(0.45).put(whoosh(near(0.27), 900, 7500), 0, 1).put(modes(0.35, [(2900, 0.5, 14), (4350, 0.3, 18)]), 0.1, 0.1).done()
 
 @sound("slash_hit", 0.75, 3)
-def _(i): return Mix(0.5).put(burst(0.16, 1600, 8000, 30), 0, 1.3).put(thump(0.18, near(75), 90, 26), 0, 0.7).put(modes(0.3, [(near(2300), 0.5, 16), (near(3700), 0.3, 22)]), 0, 0.2).put(grunt(near(138, 0.12), 0.2), 0.04, 0.5).done()
+def _(i): return Mix(0.5).put(burst(0.16, 1600, 8000, 30), 0, 1.3).put(thump(0.18, near(75), 90, 26), 0, 0.7).put(modes(0.3, [(near(2300), 0.5, 16), (near(3700), 0.3, 22)]), 0, 0.2).done()
 
 @sound("arrow", 0.5, 2)
 def _(i):
@@ -328,7 +328,7 @@ def _(i):
     return Mix(0.5).put(pluck(near(105), 0.3), 0, 0.9).put(knock("wood", near(260), 0.2), 0, 0.9).put(knock("metal", near(420), 0.15), 0.03, 0.25).put(whoosh(0.22, 700, 5000, 0.25), 0.01, 0.7).done()
 
 @sound("arrow_hit", 0.7, 2)
-def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).put(grunt(near(140, 0.1), 0.2), 0.03, 0.5).done()
+def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).done()
 
 @sound("arrow_land", 0.5, 2)
 def _(i):

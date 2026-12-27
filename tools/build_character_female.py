@@ -21,7 +21,7 @@ points, verts = base.points, base.verts
 # Measured from a reference: long legs under a short torso, a high narrow waist, and hips as wide as the shoulders.
 # The leg joints stay at the height of his, so every step still lands. She is shorter from the hips up.
 DOWN = 16 / DENSITY  # How far the head comes down, in whole pixels.
-HEAD_BACK = .026
+HEAD_BACK = .026  # After moving her head, update TO_HER_HEAD in cosmetic_def.gd and OFF in build_cosmetics_female.py, or hats sit wrong.
 HEAD = .93  # Its size next to his. Hair and hats need the same scale.
 HAND = .72
 OLD = {name: Vector(getattr(base, name)) for name in ("SHOULDER", "ELBOW", "WRIST")}
@@ -1081,7 +1081,12 @@ base.limb_pose = limb_pose
 base.CLIPS |= {name: (clip, base.CLIPS[name][1]) for name, clip in {"idle": idle, "run": run, "jump": jump, "fall": fall, "land": land, "crouch": crouch, "turn": turn_step}.items()}
 
 
-if __name__ == "__main__":
+def use_her_paint():
+    """For base.build()."""
     base.eye_marks = eye_marks
     base.unwrap = lambda corners, polygons, _: unwrap(corners, polygons, [i % len(base.faces) in cups for i in range(len(polygons))], paint)
+
+
+if __name__ == "__main__":
+    use_her_paint()
     base.export()
