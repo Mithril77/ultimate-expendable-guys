@@ -1,7 +1,7 @@
 class_name Pig
 extends LooseItem
 ## A pig nobody holds. Awake, it wanders around by itself; knocked out or dead, it tumbles like any
-## other loose item. Only the server simulates it. The Princess is one too, but she stands up, and only moves to get away from danger.
+## other loose item. Only the server simulates it. The Princess is one too, but she stands up, and only takes a few steps unless she has to get away from danger.
 
 signal fell(distance: float) ## Server only: it landed.
 
@@ -18,6 +18,10 @@ const NUDGE_REACH := 0.75
 const NUDGE_SPEED := 4.0
 const FLEE_SPEED := 3.2 ## For the Princess,
 const SAFE := 6.0 ## who wants to be this far from danger.
+const STROLL_SPEED := 1.8 ## With nothing to fear she takes a few steps now and then,
+const STROLL_TIME := Vector2(0.5, 1.3) ## for this many seconds,
+const STROLL_EVERY := Vector2(3.0, 8.0) ## after standing around for this many,
+const STROLL_FAR := 2.5 ## and stays this close to where she was.
 const LOOK_ROUND := 0.25 ## Seconds between looking where to go.
 const WAYS := 16 ## How many ways she considers.
 const WORTH_IT := 0.15 ## How much safer a step has to be.
@@ -44,6 +48,10 @@ var _yaw := 0.0
 var _goal_yaw := 0.0
 var _is_walking := false
 var _next_whim := 0.0
+var _is_strolling := false
+var _stroll_left := 0.0 ## Seconds until she stops, or below 0, since she did.
+var _next_stroll := randf_range(STROLL_EVERY.x, STROLL_EVERY.y)
+var _home := Vector3.INF
 var _since_fall := 0.0
 var _last_rise := 0.0
 var _fall_top := -INF
@@ -249,7 +257,9 @@ func _flee(state: PhysicsDirectBodyState3D) -> void:
 	var dangers := game.dangers()
 	var least := _threat(state.transform.origin, dangers) - WORTH_IT
 	if least <= 0.0:
+		_stroll(state, dangers)
 		return
+	_is_strolling = false
 	for i in WAYS:
 		var yaw := TAU * i / WAYS
 		var ahead := Vector3.FORWARD.rotated(Vector3.UP, yaw)
@@ -258,6 +268,31 @@ func _flee(state: PhysicsDirectBodyState3D) -> void:
 			least = threat
 			_goal_yaw = yaw
 			_is_walking = true
+	if _is_walking:
+		_home = Vector3.INF
+	else: # As safe as it gets.
+		_stroll(state, dangers)
+
+
+## A few steps some way or other now and then, but never closer to danger.
+func _stroll(state: PhysicsDirectBodyState3D, dangers: Array[AABB]) -> void:
+	var at := state.transform.origin
+	if at.distance_to(_home) > STROLL_FAR * 2.0: # Someone brought her here.
+		_home = at
+	_stroll_left -= LOOK_ROUND
+	if not _is_strolling and -_stroll_left > _next_stroll:
+		var yaw := randf() * TAU
+		if at.distance_to(_home) > STROLL_FAR:
+			yaw = atan2(at.x - _home.x, at.z - _home.z) # Back again.
+		_goal_yaw = yaw
+		_is_strolling = true
+		_stroll_left = randf_range(STROLL_TIME.x, STROLL_TIME.y)
+		_next_stroll = randf_range(STROLL_EVERY.x, STROLL_EVERY.y)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _goal_yaw)
+	if _is_strolling and (_stroll_left <= 0.0 or not _is_clear(state, ahead) or _threat(at + ahead, dangers) > _threat(at, dangers) + 0.01):
+		_is_strolling = false
+		_stroll_left = minf(_stroll_left, 0.0)
+	_is_walking = _is_strolling
 
 
 ## 0 if nothing is too close.
@@ -291,7 +326,7 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 	state.angular_velocity = Vector3.ZERO
 	if not grounded:
 		return speed
-	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * (FLEE_SPEED if def.is_person else WALK_SPEED) if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
+	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * (STROLL_SPEED if _is_strolling else FLEE_SPEED if def.is_person else WALK_SPEED) if going else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
 	return Vector3(flat.x, speed.y, flat.z)
 
 

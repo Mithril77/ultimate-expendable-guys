@@ -32,7 +32,7 @@ extends Resource
 
 ## If above 0 this is an animal with that much health: awake, it wanders around by itself. Its scene uses pig_model.gd.
 @export var animal_health := 0
-## The Princess: an animal that stands, keeps away from danger instead of wandering, and goes over the shoulder like a body.
+## The Princess: an animal that stands, keeps away from danger and hardly wanders, and goes over the shoulder like a body.
 ## Once someone brings her to the finish alive, her prop is empty for good. Its scene uses princess_model.gd.
 @export var is_person := false
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
