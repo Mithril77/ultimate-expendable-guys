@@ -823,6 +823,8 @@ func test_the_princess_is_saved_only_once() -> void:
 	var look: int = state.items[0].pig.look
 	map.free()
 	state._begin_fight()
+	check(not state.pick_up(1, state.items[0].uid, Vector3.ZERO) and not state.hurt_pig(state.items[0].pig, 10), "behind bars")
+	state.damage_prop(state.props[0].uid, 100)
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	state.hurt_pig(state.players[1].pig, 1000)
 	state.finish(1)
@@ -831,6 +833,8 @@ func test_the_princess_is_saved_only_once() -> void:
 	check_equal(state.items.size(), 1)
 	check_equal(state.items[0].pig.look, look)
 	state._begin_fight()
+	check(not state.pick_up(1, state.items[0].uid, Vector3.ZERO) and not state.hurt_pig(state.items[0].pig, 10), "behind bars")
+	state.damage_prop(state.props[0].uid, 100)
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "passed on")
 	check_equal(state.items[0].pig.look, look)

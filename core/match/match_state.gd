@@ -36,7 +36,7 @@ var called := false
 ## chest_from: uid of the prop the chest or princess in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
-## pig: {health, out, statuses} of the pig in hand, and the look of a princess, a random number that picks her colours. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
+## pig: {health, out, statuses} of the pig in hand, and the look of a princess, a random number that picks her colours. She is `caged` until someone smashes her cage. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
 ## death: what kind their last one was.
 ## ready: they have pressed the button in the lobby. back: seconds until they are, after falling out of it.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
@@ -398,7 +398,14 @@ func damage_prop(uid: int, amount: int) -> bool:
 	props[index].health = maxi(0, props[index].health - amount)
 	if props[index].health == 0:
 		_collapse()
+		_open_cages()
 	return true
+
+
+func _open_cages() -> void:
+	for item: Dictionary in items:
+		if item.has("pig") and item.pig.has("caged") and not props.any(func(placed: Dictionary) -> bool: return placed.uid == item.from and placed.health > 0):
+			item.pig.erase("caged")
 
 
 ## Breaks every prop no longer joined, through others, to one that stands by itself.
@@ -529,7 +536,7 @@ func detonate(uid: int, at: Vector3) -> Dictionary:
 
 ## Hurts a pig, held or not. Returns false if it can't be, or is dead already. `death` is how it dies if this kills it.
 func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.NORMAL) -> bool:
-	if phase != Phase.FIGHT or pig.health <= 0:
+	if phase != Phase.FIGHT or pig.health <= 0 or pig.has("caged"):
 		return false
 	pig.health = maxi(0, pig.health - _softened(pig, amount))
 	if pig.health == 0:
@@ -546,7 +553,7 @@ func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.
 ## Gives a player or pig, as they are in here, a status for its full time. `by` is who gets the credit, or 0.
 ## Returns false for the dead and finished.
 func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
-	if phase != Phase.FIGHT or holder.health <= 0 or holder.get("finished", false):
+	if phase != Phase.FIGHT or holder.health <= 0 or holder.get("finished", false) or holder.has("caged"):
 		return false
 	var def: StatusDef = Registry.statuses[id]
 	var wait: float = holder.statuses[id].wait if holder.statuses.has(id) else def.interval
@@ -696,7 +703,7 @@ func swap_to(player_id: int, slot: int, spot: Vector3, yaw := 0.0) -> bool:
 ## in hand, which is dropped at `spot`.
 func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
-	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]):
+	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]) or items[index].get("pig", {}).has("caged"):
 		return false
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
@@ -820,6 +827,7 @@ func _lay_out_item(placed: Dictionary) -> void:
 		if not placed.has("look"): # The same one comes back every round.
 			placed.look = randi()
 		items[-1].pig.look = placed.look
+		items[-1].pig.caged = true # Until her cage is smashed. Nobody can hurt or take her before that.
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:

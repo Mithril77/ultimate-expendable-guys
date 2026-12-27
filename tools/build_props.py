@@ -1974,11 +1974,30 @@ def pig():
 
 
 def princess():
-    """The Princess's stage: three planks on a frame, with a red carpet over them, 2 m square."""
+    """The Princess's cage: a planked floor with a red carpet, and a rickety crate of wooden bars round it with a peaked top, held
+    shut by an iron padlock. 2 m square and 2.75 m tall. Keep it in step with the scene's collision."""
     parts = [([Board(level(x - .3, x + .3, .055, .055, .035), -.92, .92, tone)], [], np.eye(3), HERE) for x, tone in ((-.62, -.05), (0, .06), (.62, -.12))]
     parts += [([Board(level(-.94, .94, .032, .032, .06), z - .06, z + .06, -.25)], [], np.eye(3), HERE) for z in (-.84, .84)]
-    parts.append(([Board(level(-.60, .60, .080, .080, .022), -.95, .95, .05, stone="red")], [], np.eye(3), HERE))
-    parts += [([Board(level(-.62, .62, .080, .080, .030), z - .035, z + .035, -.05, stone="rope")], [], np.eye(3), HERE) for z in (-.93, .93)]
+    parts.append(([Board(level(-.60, .60, .080, .080, .022), -.78, .78, .05, stone="red")], [], np.eye(3), HERE))
+    for x in (-.87, .87):
+        for z in (-.87, .87):
+            parts.append(limb((x, .05, z), (x, 2.36, z), .065, .065, -.06, ahead=(0, 0, z), stone=None, stamp="post"))
+            parts.append(limb((x, 2.36, z), (0, 2.72, 0), .05, .04, .02, ahead=(0, 1, 0), stone=None, stamp="rafter"))
+    for k in range(4):  # The sides, each with two rails and five bars that nobody measured.
+        way = np.pi * k / 2
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        out = turn @ [0, 0, 1]
+        for y, tone in ((.17, -.10), (2.28, .04)):
+            parts.append(limb(turn @ [-.93, y, .90], turn @ [.93, y, .90], .07, .04, tone, ahead=out, stone=None, stamp="rail%s" % (y > 1)))
+        parts.append(limb(turn @ [-.93, 1.17 + .03 * (k % 2), .93], turn @ [.93, 1.20 - .03 * (k % 2), .93], .05, .025, -.02, ahead=out, stone=None, stamp="band"))
+        for n, x in enumerate((-.58, -.29, 0, .29, .58)):
+            lean = .03 * ((n * 3 + k) % 3 - 1)
+            parts.append(limb(turn @ [x, .12, .87], turn @ [x + lean, 2.32, .87], .034, .03, .06 * ((n + k) % 3 - 1), ahead=out, stone=None, stamp="bar%d" % (n % 3)))
+    parts.append(limb((0, 2.62, 0), (0, 2.80, 0), .085, .085, -.05, "iron", stamp="cap"))
+    parts.append(limb((.145, 1.02, -.985), (.145, 1.22, -.985), .085, .035, -.05, "iron", ahead=(0, 0, -1), stamp="lock"))
+    for s in (-1, 1):
+        parts.append(limb((.145 + s * .05, 1.21, -.985), (.145 + s * .05, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle"))
+    parts.append(limb((.08, 1.33, -.985), (.21, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle_top"))
     return parts, False
 
 

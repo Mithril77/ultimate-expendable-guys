@@ -1171,7 +1171,7 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded"):
+		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded") and not item.get("pig", {}).has("caged"):
 			nearest = item
 			distance = gap
 	return nearest
