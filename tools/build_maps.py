@@ -7,7 +7,7 @@ import sys
 
 import numpy as np
 
-from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Masonry, arch, build, level
+from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Loft, Masonry, arch, build, level
 
 OUT = PROPS.parent / "maps/cloud_turrets"
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
@@ -733,23 +733,64 @@ TOWER = PROPS.parent / "maps/wizard_tower"
 PLAIN.update({"royal": ["120e24", "1c1638", "29204f", "382c68", "493a80", "5c4c96", "7767ae", "9a8cc8"],
     "gold": ["3a230d", "5c3a13", "81551b", "a87425", "c99433", "e0b04a", "f0ca6e", "fbe5a3"],
     "glow": ["a8500f", "cc6d18", "e88c28", "fba83c", "ffc057", "ffd47a", "ffe6a3", "fff6d2"],
+    "brew": ["1f5a2a", "2c7a35", "3c9a40", "55b84c", "78d05c", "9ce472", "c2f293", "e6fbc4"],
     "bloom_white": ["8d8a99", "a9a6b4", "c3c0cc", "d6d4dd", "e6e4ea", "f1f0f4", "f8f7fa", "ffffff"],
     "bloom_violet": ["3a2257", "4c2f70", "603d8a", "754ea2", "8b63b8", "a17bca", "b996da", "d2b6e8"],
     "bloom_gold": ["7a4a0c", "9a6412", "ba801a", "d49b25", "e8b436", "f4c952", "fadb7a", "ffeeb0"]})
-TOWER_MODELS = {"tower": 4096, "tower_glow": 512, "hat": 4096, "bloom_white": 256, "bloom_violet": 256, "bloom_gold": 256}
+TOWER_MODELS = {"tower": 4096, "tower_glow": 512, "spire": 4096, "bloom_white": 256, "bloom_violet": 256, "bloom_gold": 256}
 TOP = 60  # How high the deck is: fifteen tiles.
 EAVE = 64.6
+HEAD = 52  # From here up it is a tile wider all round, on a flare that starts a tile lower.
+ROOM = 28  # The floor of the room halfway up, two tiles high, with a doorway in the front and one in the back.
 TOWER_ROCK = Masonry(np.random.default_rng(301), (-.6, 12.6), (0, 8.4), (.3, .45), (.45, .95))
 # The platforms, in the order they are climbed: side, where they start and stop along it going round, and height.
 # Sides count round from the door's. The straight ones, which are even, are two tiles wide and stand on gridlines.
-# The odd ones cut a corner off a tile, and a platform there fills what is left of it.
-STEPS = [(0, 4, 6, 4), (1, 0, 0, 8), (2, 4, 8, 12), (4, 0, 2, 14), (4, 6, 8, 18), (6, 0, 4, 20), (7, 0, 0, 24), (0, 6, 8, 26), (2, 0, 2, 28),
-    (3, 0, 0, 32), (4, 4, 6, 36), (5, 0, 0, 40), (6, 4, 8, 44), (0, 0, 2, 46), (0, 6, 8, 50), (2, 2, 4, 50), (3, 0, 0, 54), (4, 4, 6, 56)]
+# The odd ones cut a corner off a tile, and a platform there fills what is left of it. Each is 8 m above the last, which
+# nobody can jump, so every one of them needs something placed on the way, such as a floor on the straight wall between.
+# The two at the room's doorways are level: the way up leads in at the back and out at the front.
+STEPS = [(0, 0, 2, 4), (1, 0, 0, 12), (3, 0, 0, 20), (4, 2, 6, ROOM), (0, 2, 6, ROOM), (7, 0, 0, 36), (5, 0, 0, 44), (4, 0, 2, HEAD)]
 
 
-def tower_side(k):
-    """How far one of the tower's eight sides is from its middle, and half its length."""
+def tower_side(k, y=0):
+    """How far one of the tower's eight sides is from its middle at a height, and half its length."""
+    if y >= HEAD:
+        return (16 / 2 ** .5, 32 ** .5) if k % 2 else (12.0, 4.0)
     return (12 / 2 ** .5, 8 ** .5) if k % 2 else (8.0, 4.0)
+
+
+def tower_ring(y, wide=8):
+    """The corners of the tower at a height, going round from the front's left one."""
+    return [np.array([x, y, z], float) for x, z in ((-4, wide), (4, wide), (wide, 4), (wide, -4), (4, -wide), (-4, -wide), (-wide, -4), (-wide, 4))]
+
+
+def flat_frame(a, b, d):
+    """A turn whose x runs from a to b, with y towards d."""
+    across = (b - a) / np.linalg.norm(b - a)
+    up = d - a - ((d - a) @ across) * across
+    up /= np.linalg.norm(up)
+    return np.stack([across, up, np.cross(across, up)], 1)
+
+
+def flagstones(h, y, wide):
+    """The floor of the tower at a height, cut from one painting. Laid out seen from above, with y pointing to -Z."""
+    flags = Masonry(np.random.default_rng(65), (-.3, 8.3), (-.3, 8.3), (.45, .72), (.5, 1.05))
+    w = wide
+    for outline in (box(-4, 4, -4, 4), box(-w, -4, -4, 4), box(4, w, -4, 4), box(-4, 4, 4, w), box(-4, 4, -w, -4), [(4, 4), (w, 4), (4.01, w), (4, w)],
+            [(-w, 4), (-4, 4), (-4, w), (-4.01, w)], [(4, -w), (4.01, -w), (w, -4), (4, -4)], [(-4.01, -w), (-4, -w), (-4, -4), (-w, -4)]):
+        h.put([Board(outline, -.1, .1, keep=(0,), stone=flags, swatch=("deckflags", 8, 8, *-np.min(outline, 0)))], (0, y, 0), LAID)
+
+
+def ceiling(rim, size):
+    """Planks overhead between these corners, on beams from the middle out to them. `size` is of their painting."""
+    parts, y = [], np.array([0, rim[0][1], 0])
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        wide, out = np.linalg.norm(b - a), (a + b) / 2 - y
+        deep = np.linalg.norm(out)
+        turn = np.stack([(a - b) / wide, -out / deep, [0, -1, 0]], 1)
+        parts.append(([Board([(-wide / 2, 0), (wide / 2, 0), (.01, deep), (-.01, deep)], -.05, 0, -.12, keep=(0,), stamp="planks", swatch=("ceiling", *size, size[0] / 2, 0))], [], turn, (a + b) / 2))
+        far = np.linalg.norm(a - y)
+        parts.append(([Board(box(0, far - .1, -.3, 0), -.13, .13, -.05, stamp="rafter", keep=(0, 1, 2, 3))], [], facing(np.degrees(np.arctan2(-a[2], a[0]))), y))
+    return parts
 
 
 def star(x, y, size, back, front, stone="gold"):
@@ -785,16 +826,16 @@ def lit_window(x, y, wide, tall, wall):
     return boards, panes
 
 
-def step_corners(k, start, stop):
+def step_corners(k, start, stop, y):
     """The outline of a platform, as (x, z) on the map."""
-    wall, half = tower_side(k)
+    wall, half = tower_side(k, y)
     points = [(-half, wall), (half, wall), (0, wall + half)] if k % 2 else [(start - 4, wall), (stop - 4, wall), (stop - 4, wall + 2), (start - 4, wall + 2)]
     return [(facing(k * 45) @ np.array([x, 0, z]))[[0, 2]] for x, z in points]
 
 
 def platform(h, k, start, stop, y):
     """A small platform of planks on two braces. Straight ones lie along the wall, 2 m deep."""
-    (wall, half), turn, up = tower_side(k), facing(k * 45), np.array([0, y, 0])
+    (wall, half), turn, up = tower_side(k, y), facing(k * 45), np.array([0, y, 0])
     deep, rng = half if k % 2 else 2, np.random.default_rng(y * 10 + k)
     left, right = (-half, half) if k % 2 else (start - 4, stop - 4)
     rows = np.linspace(0, deep, 7 if k % 2 else 6)
@@ -810,8 +851,10 @@ def platform(h, k, start, stop, y):
         beam = [Board(box(wall - .1, wall + reach, -.27, -.05), -.1, .1, -.06, stamp=f"beam{reach:.1f}"),
             Board([(wall - .05, -1.65), (wall + .12, -1.65), (wall + reach - .1, -.27), (wall + reach - .32, -.27)], -.075, .075, -.02),
             Board(box(wall - .1, wall + .1, -1.85, -.27), -.13, .13, -.12, stamp="wallpost")]
+        if y >= HEAD:  # There is no wall under this one, so it hangs from iron stays.
+            beam[1:] = [Board([(wall - .05, 1.8), (wall + reach - .12, .05), (wall + reach - .05, .05), (wall - .05, 1.87)], -.03, .03, stone="iron"), Board(box(wall - .05, wall + .08, 1.65, 2), -.12, .12, stamp="stay", stone="iron")]
         h.put(beam, up + turn @ np.array([x, 0, 0]), turn @ facing(-90))
-    corners = step_corners(k, start, stop)
+    corners = step_corners(k, start, stop, y)
     if k % 2:
         h.hull([(x, y + v, z) for x, z in corners for v in (-.1, .1)])
         (x0, z0) = np.sign(corners[2]) * 6  # The whole square of the grid in it, which things can stand on.
@@ -822,59 +865,131 @@ def platform(h, k, start, stop, y):
     h.slab(min(x0, x1), max(x0, x1), y - .1, y + .1, min(z0, z1), max(z0, z1))
 
 
+def bookcase(h, x, y, wall, turn, rng):
+    """A full bookcase, 2.2 m wide, with its back to a wall inside the tower. `wall` is how far that is from the middle."""
+    z = -wall
+    boards = [Board(box(-1.1, 1.1, 0, 3.1), z, z + .06, -.2, stamp="caseback", keep=(0,))]
+    boards += [Board(box(a - .05, a + .05, 0, 3.1), z, z + .46, -.05, stamp="caseside") for a in (-1.05, 1.05)] + [Board(box(-1.16, 1.16, 3.1, 3.22), z, z + .52, .06, stamp="casetop")]
+    for i in range(5):
+        boards.append(Board(box(-1, 1, .08 + .6 * i, .14 + .6 * i), z, z + .44, stamp="shelf"))
+        at = -.98
+        while at < .8:
+            wide, tall = rng.choice([.07, .09, .12]), rng.choice([.32, .38, .44])
+            stuff = rng.choice(["royal", "barn", "shutter", "blade", "gold"])
+            if rng.random() < .88:
+                boards.append(Board(box(at, at + wide - .008, .14 + .6 * i, .14 + .6 * i + tall), z + .1, z + .36 + rng.choice([0, .04]), stamp=f"book{stuff}{wide}{tall}", keep=(0, 2, 3, 4, 5), stone=str(stuff)))
+            at += wide
+    place = turn @ np.array([x, 0, 0]) + [0, y, 0]
+    h.put(boards, place, turn)
+    h.hull([turn @ np.array([a, b, c]) + place for a in (-1.1, 1.1) for b in (0, 3.2) for c in (z, z + .46)])
+
+
+def magic_circle(image, p):
+    """Paints a star in two rings on the floor of the tower's room."""
+    x, z = np.floor(p[..., 0] / .05) * .05 + .025, np.floor(p[..., 2] / .05) * .05 + .025
+    far = np.hypot(x, z)
+    on = (abs(far - 2.3) < .06) | (abs(far - 1.85) < .04)
+    tips = [(1.85 * np.sin(i * np.pi * .4), -1.85 * np.cos(i * np.pi * .4)) for i in range(5)]
+    for i in range(5):
+        (a, b), (c, d) = tips[i], tips[(i + 2) % 5]
+        t = np.clip(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2), 0, 1)
+        on |= np.hypot(x - a - t * (c - a), z - b - t * (d - b)) < .04
+    worn = np.sin(np.floor(x * 7) * 12.9 + np.floor(z * 7) * 78.2) * 43758.5 % 1
+    for low, code in ((0, "9a8cc8"), (.45, "7767ae"), (.9, "5c4c96")):
+        image[on & (worn >= low)] = [int(code[i:i + 2], 16) for i in (0, 2, 4)]
+
+
 def tower():
-    """A wizard's tower, 60 m up to its deck. Its straight walls stand on gridlines, two tiles wide, joined by slanted ones that
-    cut the corner off a tile. The scene's collision and the glowing parts come from here too: see tower_glow()."""
+    """A wizard's tower, 60 m up to its deck, with a room halfway and a wider head. Its straight walls stand on gridlines, two
+    tiles wide, joined by slanted ones that cut the corner off a tile. The scene's collision and the glowing parts come from
+    here too: see tower_glow()."""
     h, light = House(), House()
     rng = np.random.default_rng(302)
     taken = lambda k, x0, x1, y0, y1: any(k == s and (s % 2 or x0 < b - 3.8 and x1 > a - 4.2) and y0 < y + .3 and y1 > y - 2 for s, a, b, y in STEPS)
+    gate = (-1.2, 1.2, 0, 3.2)  # The room's doorways.
+    inner, outer = arch(gate, 2.1, 0, 8), arch(gate, 2.1, .36, 8)
+    low_ring, high_ring = tower_ring(HEAD - 4), tower_ring(HEAD, 12)
     for k in range(8):
-        (wall, half), turn = tower_side(k), facing(k * 45)
+        turn = facing(k * 45)
         for i in range(TOP // 4):
             y = 4 * i
-            look = lambda: ("towerrock", 12, 8.4, half + rng.uniform(0, 12 - 2 * half), rng.choice([0, 4.3]))
-            boards = [Board(box(-half, half, 0, 4), wall - .3, wall, keep=(0,), stone=TOWER_ROCK, swatch=look())]
+            (wall, half), inside = tower_side(k, y), y in (ROOM, ROOM + 4)
+            swatch = dict(stone=TOWER_ROCK, swatch=("towerrock", 12, 8.4, half + rng.uniform(0, 12 - 2 * half), rng.choice([0, 4.3])))
+            if y == HEAD - 4:  # The flare, on ribs.
+                a, b, d = low_ring[k], low_ring[(k + 1) % 8], high_ring[k]
+                way = flat_frame(a, b, d)
+                shape = [((p - a) @ way)[:2] - [half, 0] for p in (a, b, high_ring[(k + 1) % 8], d)]
+                top_half = tower_side(k, HEAD)[1]
+                swatch["swatch"] = ("towerrock", 12, 8.4, 6, rng.uniform(0, 2))
+                h.put([Board(shape, -.3, 0, -.08, keep=(0,), **swatch)], a + way @ np.array([half, 0, 0]), way)
+                out = tower_side(k, HEAD)[0]
+                for x in ((-1.9, 0, 1.9) if k % 2 else (-3, -1, 1, 3)):
+                    h.put([Board([(wall - .1, -.9), (wall + .22, -.9), (out + .05, 3.75), (out - .5, 3.75)], -.17, .17, .1, stamp=f"rib{k % 2}", stone="stack"),
+                        Board(box(wall - .1, wall + .3, -1.15, -.88), -.22, .22, .14, stamp="ribfoot", stone="block")], turn @ np.array([x, 0, 0]) + [0, y, 0], turn @ facing(-90))
+                h.put([Board(box(-half - .06, half + .06, -.16, .1), wall - .3, wall + .08, .08, stamp="courseFalse", keep=(0, 2, 4), stone="stack")], (0, y, 0), turn)
+                continue
+            back = wall - (.5 if inside else .3)
+            if y == ROOM and k in (0, 4):
+                x0, x1, _, tall = gate
+                boards = [Board(box(*x, 0, 4), back, wall, keep=(0, 1), **swatch) for x in ((-half, x0), (x1, half))] + [Board(box(x0, x1, tall, 4), back, wall, keep=(0, 1), **swatch)]
+                for j, ((a, p), (b, q)) in enumerate(zip(inner, inner[1:])):
+                    boards.append(Board([(a, p), (b, q), (b, tall + .01), (a, tall + .01)], back, wall, keep=(0, 1), **swatch))
+                    boards.append(Board([inner[j], inner[j + 1], outer[j + 1], outer[j]], back - .1, wall + .12, .12 * (j % 2) + .04, stamp=f"gatearch{j}", stone="block"))
+                boards += [Board(box(*x, a, a + .42), back - .1, wall + .12, .1 * (j % 2), stamp=f"gatejamb{j % 2}{x[1] - x[0]:.2f}", stone="block") for j, a in enumerate(np.arange(0, 2.05, .42))
+                    for x in ((x0 - (.36 if j % 2 else .5), x0), (x1, x1 + (.36 if j % 2 else .5)))]
+            else:
+                boards = [Board(box(-half, half, 0, 4), back, wall, keep=(0, 1) if inside else (0,), **swatch)]
             if i:  # A course on every gridline, and a heavier one every third.
-                big = i % 3 == 0
+                big = y == HEAD or i % 3 == 0
                 boards.append(Board(box(-half - .06, half + .06, -.16 - .1 * big, .1), wall - .3, wall + .08 + .08 * big, .08, stamp=f"course{big}", keep=(0, 2, 4), stone="stack"))
-                if big:
+                if big and y < HEAD:
                     boards += [Board(box(x - .14, x + .14, -.5, -.26), wall - .2, wall + .12, stamp="dentil", stone="block") for x in np.linspace(-half + .5, half - .5, round(half * 2))]
-            if k % 2 == 0 and (i or k):  # The seam between the two tiles.
+            if k % 2 == 0 and i and not (y == ROOM and k in (0, 4)):  # The seam between the two tiles.
                 boards.append(Board(box(-.2, .2, .1, 3.84), wall - .2, wall + .05, -.03, stamp="seam", keep=(0, 3, 5), stone="stack"))
             h.put(boards, (0, y, 0), turn)
-            # Windows, spiralling up the other way from the platforms.
             for x in ((-2, 2) if k % 2 == 0 else (0,)):
                 spot = k * 3 // 2 + (x > 0)
-                if i and (spot + i * 2) % 5 == 0 and i < 14 and not taken(k, x - .9, x + .9, y + .7, y + 3.6):
+                in_room = y == ROOM and k in (2, 6)  # These can be seen from inside as well.
+                if y == ROOM and k in (0, 4) or k % 2 and y == TOP - 4:
+                    continue
+                if in_room or i and (spot + i * 2) % 5 == 0 and not taken(k, x - .9, x + .9, y + .7, y + 3.6):
                     frame, panes = lit_window(x, .85, 1.0, 2.3, wall)
                     h.put(frame, (0, y, 0), turn)
                     light.put(panes, (0, y, 0), turn)
+                if in_room:
+                    frame, panes = lit_window(x, .85, 1.0, 2.3, .5 - wall)
+                    h.put(frame, (0, y, 0), facing(k * 45 + 180))
+                    light.put(panes, (0, y, 0), facing(k * 45 + 180))
         # A foot of bigger stones, and the lip of the deck on corbels.
+        wall, half = tower_side(k)
         spans = [(-half, -1.75), (1.75, half)] if k == 0 else [(-half, half)]
         for a, b in spans:
             h.put([Board(box(a - .07, b + .07, 0, .75), wall - .2, wall + .14, -.05, keep=(0, 2, 3, 4, 5), stone=masonry(303, half + .2, .75)),
                 Board(box(a - .07, b + .07, .75, .92), wall - .2, wall + .18, .1, keep=(0, 2, 3, 4, 5), stone="stack")], HERE, turn)
+        wall, half = tower_side(k, TOP)
         lip = [Board(box(-half - .13, half + .13, -.55, .1), wall - .6, wall + .3, .04, stamp="lip", keep=(0, 2, 4), stone="stack")]
         for x in np.linspace(-half + .35, half - .35, round(half * 2.4)):
-            lip += [Board(box(x - .16, x + .16, -.95, -.55), wall - .2, wall + .24, .06, stamp="corbel", stone="block"), Board(box(x - .13, x + .13, -1.3, -.95), wall - .2, wall + .13, -.04, stamp="corbel2", stone="block")]
+            lip.append(Board(box(x - .16, x + .16, -.95, -.55), wall - .2, wall + .24, .06, stamp="corbel", stone="block"))
         h.put(lip, (0, TOP, 0), turn)
-        # The deck's wall. Each straight side has one tile of it open, the way the platforms go round.
+        # The deck's wall. Each straight side has one tile of it open.
         a, b = (-half + .25, half - .25) if k % 2 else (-half + .25, 0)
         h.put([Board(box(a, b, .05, .85), wall - .42, wall - .04, stamp="parapet", keep=(0, 1, 3, 5), stone="stack"), Board(box(a, b, .82, .96), wall - .48, wall + .02, .1, stamp="coping", stone="stack")]
-            + [Board(box(x - .4, x + .4, .96, 1.55), wall - .4, wall - .06, .02, stamp="merlon", stone="block") for x in ((-1.4, 0, 1.4) if k % 2 else (-2.6, -1))], (0, TOP, 0), turn, True)
+            + [Board(box(x - .4, x + .4, .96, 1.55), wall - .4, wall - .06, .02, stamp="merlon", stone="block") for x in ((-4.2, -2.1, 0, 2.1, 4.2) if k % 2 else (-2.6, -1))], (0, TOP, 0), turn, True)
         # Posts on the corners, up to the roof, and quoins all the way below them.
-        corner = facing(k * 45 + (26.565 if k % 2 == 0 else 18.435))
-        foot = np.array([4., 0, 8.]) if k % 2 == 0 else np.array([8., 0, 4.])
-        foot = facing(k // 2 * 90) @ foot
-        h.put([Board(box(-.27, .27, .05, EAVE - TOP), -.27, .27, stamp="deckpost", keep=(0, 1, 3, 5), stone="stack")], foot * .945 + [0, TOP, 0], corner, True)
-        h.put([Board(box(-.36, .36, *v), -.36, .36, .1, stamp=f"postring{v[0]}", stone="block") for v in ((.05, .4), (EAVE - TOP - .5, EAVE - TOP - .2))], foot * .945 + [0, TOP, 0], corner)
-        for i in range(TOP // 4):
-            h.put([Board(box(-.3, .3, 0, 4), -.3, .3, .07, stamp=f"quoin{(i + k) % 3}", keep=(0, 3, 5), stone="stack")], foot * .972 + [0, 4 * i, 0], corner)
+        for wide, levels in ((8, range(0, HEAD - 4, 4)), (12, range(HEAD, TOP, 4))):
+            foot = tower_ring(0, wide)[(k + 1) % 8]
+            far = np.linalg.norm(foot)
+            corner = facing(np.degrees(np.arctan2(foot[0], foot[2])))
+            for y in levels:
+                h.put([Board(box(-.3, .3, 0, 4), -.3, .3, .07, stamp=f"quoin{(y // 4 + k) % 3}", keep=(0, 1, 3, 5), stone="stack")], foot * (1 - .25 / far) + [0, y, 0], corner)
+        post = foot * (1 - .5 / far) + [0, TOP, 0]
+        h.put([Board(box(-.27, .27, .05, EAVE - TOP), -.27, .27, stamp="deckpost", keep=(0, 1, 3, 5), stone="stack")], post, corner, True)
+        h.put([Board(box(-.36, .36, *v), -.36, .36, .1, stamp=f"postring{v[0]}", stone="block") for v in ((.05, .4), (EAVE - TOP - .5, EAVE - TOP - .2))], post, corner)
         if k % 2:  # A banner on each slanted side, just under the deck.
             h.put([Board(box(-.85, .85, -.05, .05), wall, wall + .2, stamp="pole"), Board([(-.72, -4.3), (0, -3.8), (0, 0), (-.72, 0)], wall + .08, wall + .12, stamp="clothl", stone="royal"),
-                Board([(0, -3.8), (.72, -4.3), (.72, 0), (0, 0)], wall + .08, wall + .12, stamp="clothr", stone="royal"), Board(box(-.72, .72, -.3, -.2), wall + .1, wall + .135, stamp="trim", stone="gold"), *star(0, -1.6, .5, wall + .1, wall + .14)], (0, 58.3 if k in (1, 5, 7) else 52, 0), turn)
+                Board([(0, -3.8), (.72, -4.3), (.72, 0), (0, 0)], wall + .08, wall + .12, stamp="clothr", stone="royal"), Board(box(-.72, .72, -.3, -.2), wall + .1, wall + .135, stamp="trim", stone="gold"), *star(0, -1.6, .5, wall + .1, wall + .14)], (0, 58.6, 0), turn)
 
-    # The door: shut, under an arch, with a lantern either side.
+    # The door at the foot: shut, under an arch, with a lantern either side.
     hole = (-1.25, 1.25, 0, 3.1)
     inner, outer = arch(hole, 1.9, 0, 10), arch(hole, 1.9, .42, 10)
     top = lambda x: float(np.interp(x, inner[:, 0], inner[:, 1]))
@@ -886,27 +1001,52 @@ def tower():
     door += [Board(box(*x, a, a + .475), 7.8, 8.16, .1 * (i % 2), stamp=f"doorjamb{i % 2}", stone="block") for i, a in enumerate(np.arange(0, 1.8, .475)) for x in ((-1.72, -1.25), (1.25, 1.72))]
     door.append(Board(box(-1.75, 1.75, 0, .05), 7.9, 9.0, .1, stone="block"))
     h.put(door)
-    lamps = [(0, -2.35, 2.3), (0, 2.35, 2.3)]
-    for k, start, stop, y in STEPS[1::2]:  # One over every other platform, on the wall.
-        lamps.append((k, 1.7 if k % 2 else (start + stop) / 2 - 4, y + 2.7))
+    lamps = [(0, x, y) for x in (-2, 2) for y in (2.3, ROOM + 2.3)] + [(4, x, ROOM + 2.3) for x in (-2, 2)]
+    lamps += [(k, 1.7 if k % 2 else (start + stop) / 2 - 4, y + 2.7) for k, start, stop, y in STEPS if y not in (4, ROOM)]
     for k, x, y in lamps:
-        cage, flame = lantern(x, 0, tower_side(k)[0])
+        cage, flame = lantern(x, 0, tower_side(k, y)[0])
         h.put(cage, (0, y, 0), facing(k * 45))
         light.put(flame, (0, y, 0), facing(k * 45))
-
     for step in STEPS:
         platform(h, *step)
 
-    # The deck's flagstones, cut from one painting. Laid out seen from above, with y pointing to -Z.
-    flags = Masonry(np.random.default_rng(65), (-.3, 8.3), (-.3, 8.3), (.45, .72), (.5, 1.05))
-    for outline in ([(-8, -4), (0, -4), (0, 4), (-8, 4)], [(0, -4), (8, -4), (8, 4), (0, 4)], box(-4, 4, 4, 8), box(-4, 4, -8, -4),
-            [(4, 4), (8, 4), (4.01, 8), (4, 8)], [(-8, 4), (-4, 4), (-4, 8), (-4.01, 8)], [(4, -8), (4.01, -8), (8, -4), (4, -4)], [(-4.01, -8), (-4, -8), (-4, -4), (-8, -4)]):
-        low = np.min(outline, 0)
-        h.put([Board(outline, -.1, .1, keep=(0,), stone=flags, swatch=("deckflags", 8, 8, *-low))], (0, TOP, 0), LAID)
-    h.hull([(x, y, z) for a, b in ((8, 4), (4, 8)) for x in (-a, a) for z in (-b, b) for y in (0, TOP + .1)])
-    for x, z in ((8, 4), (4, 8), (6, 6)):  # Boxes, so that things can go on its walls and deck.
-        h.slab(-x, x, 0, TOP + .1, -z, z)
-    h.scene("tower", [(0, 2.6, 9.6, 1.2, 7), (0, 63.6, 0, 1.6, 13)], TOWER)
+    # The room: bookcases along the slanted walls, a table, a cauldron, and a circle on the floor.
+    flagstones(h, ROOM, 8)
+    h.put([Board(box(-2.5, 2.5, -2.5, 2.5), 0, .108, stone=Masonry(np.random.default_rng(66), (-2.6, 2.6), (-2.6, 2.6), (.8, 1), (.9, 1.3)), keep=(0,), decal=magic_circle)], (0, ROOM, 0), LAID)
+    h.parts += ceiling(tower_ring(ROOM + 7.9), (8.2, 8.6))
+    for k in (1, 3, 5, 7):
+        for x in (-1.15, 1.15):
+            bookcase(h, x, ROOM + .1, tower_side(k)[0] - .5, facing(k * 45 + 180), rng)
+    h.table(-5.5, ROOM + .1, .5)  # Lined up with three spaces of the 1 m grid.
+    h.put([Board(box(-.2, .2, 0, .06), -.15, .15, stamp="tome", stone="royal"), Board(box(-.17, .17, .06, .09), -.13, .13, stamp="page", stone="rope")], (-6.3, ROOM + 1.06, .4))
+    for x in (-5.4, -4.6):
+        h.put([Board(box(-.04, .04, 0, .22), -.04, .04, .1, stamp="candle", stone="rope")], (x, ROOM + 1.06, .7))
+        light.put([Board(box(-.025, .025, .22, .32), -.025, .025, stamp="wick", stone="glow")], (x, ROOM + 1.06, .7))
+    pot = np.array([5.5, ROOM + .1, 0])
+    h.parts.append(([Loft([(v, 0, 0, w) for v, w in ((.12, .3), (.3, .62), (.62, .74), (.92, .62), (1.0, .7), (1.08, .7))], .05, "black")], [], LAID, pot))
+    for a in (30, 150, 270):
+        h.put([Board(box(-.05, .05, 0, .35), .38, .5, stamp="potfoot", stone="iron")], pot, facing(a))
+    light.put([Board([(-.62, -.26), (.62, -.26), (.62, .26), (-.62, .26)], 1.0, 1.085, stamp="brew", keep=(0,), stone="brew"), Board([(-.26, -.62), (.26, -.62), (.26, .62), (-.26, .62)], 1.0, 1.087, stamp="brew2", keep=(0,), stone="brew"),
+        Board(box(-.45, .45, -.45, .45), 1.0, 1.089, stamp="brew3", keep=(0,), stone="brew")], pot, LAID)
+    h.hull([pot + [w * np.cos(a), v, w * np.sin(a)] for a in np.arange(8) * np.pi / 4 for v, w in ((0, .5), (1.08, .7))])
+
+    # Collision: solid below the room, walls round it, and solid above it. Things can only go on what is made of boxes.
+    flagstones(h, TOP, 12)
+    for low, high, wide in ((0, ROOM + .1, 8), (ROOM + 7.9, HEAD, 8), (HEAD, TOP + .1, 12)):
+        h.hull([p for y in (low, high) for p in tower_ring(y, wide)])
+        for x in range(4, wide + 1, 2):
+            h.slab(-x, x, low, high, x - wide - 4, wide + 4 - x)
+    h.hull(low_ring + high_ring)
+    low, high = ROOM, ROOM + 8
+    for side in (-1, 1):
+        z0, z1 = sorted((side * 7.5, side * 8))
+        h.slab(z0, z1, low, high, -4, 4)
+        for x0, x1, y0 in ((-4, -1.2, low), (1.2, 4, low), (-1.2, 1.2, low + 3.2)):
+            h.slab(x0, x1, y0, high, z0, z1)
+    for k in (1, 3, 5, 7):
+        wall, half = tower_side(k)
+        h.hull([facing(k * 45) @ np.array([x, y, z]) for x in (-half, half) for y in (low, high) for z in (wall - .5, wall)])
+    h.scene("tower", [(0, 2.6, 9.6, 1.2, 7), (0, ROOM + 5, 0, 2.2, 13), (0, 63.6, 0, 1.8, 18)], TOWER)
     tower_glow.parts = light.parts
     return h.parts
 
@@ -918,16 +1058,14 @@ def tower_glow():
     return tower_glow.parts
 
 
-# Its rings from the eaves up: height, size, and how far the tip leans over by then.
-HAT = [(EAVE - .35, 10.6, 0), (66.1, 8.3, 0), (68.6, 6.6, 0), (72, 4.9, .3), (75.6, 3.4, 1.1), (78.6, 2.3, 2.4), (80.8, 1.4, 4.0), (81.9, .8, 5.6), (81.8, .2, 7.2)]
+# Its rings from the eaves up: height, and how far out its corners are.
+ROOF = [(EAVE - .35, 16.2), (66.6, 12.9), (93, .1)]
 
 
-def hat():
-    """The tower's roof: a crooked, shingled wizard's hat, open below over the deck."""
+def spire():
+    """The tower's roof: a tall point of purple shingles with wide eaves, open below over the deck."""
     parts = []
-    unit = np.array([(4, 8), (8, 4), (8, -4), (4, -8), (-4, -8), (-8, -4), (-8, 4), (-4, 8)]) / 80 ** .5
-    lean = np.array([.97, 0, .24])
-    ring = lambda y, size, out: np.array([[x * size, y, z * size] for x, z in unit]) + lean * out
+    ring = lambda y, size: [p * [size / 160 ** .5, 1, size / 160 ** .5] for p in tower_ring(y, 12)]
     ramp = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in PLAIN["royal"]])
 
     def shingled(foot, across, up, seed):
@@ -942,60 +1080,20 @@ def hat():
             image[:] = ramp[np.clip(tone, 0, 7).astype(int)]
         return paint
 
-    def frame(a, b, c):
-        """A turn whose x runs from a to b, with z facing away from the hat and c up it."""
-        across = (b - a) / np.linalg.norm(b - a)
-        up = c - a - ((c - a) @ across) * across
-        up /= np.linalg.norm(up)
-        return np.stack([across, up, np.cross(across, up)], 1)
-
-    for j, (low, high) in enumerate(zip(HAT, HAT[1:])):
-        count = max(1, round(np.hypot(high[0] - low[0], high[1] - low[1]) / 1.26))
+    for j, (low, high) in enumerate(zip(ROOF, ROOF[1:])):
+        count = round(np.hypot(high[0] - low[0], high[1] - low[1]) / 1.26)
         for i in range(count):  # Bands that overlap the one above.
-            mix = lambda t: [p + (q - p) * t for p, q in zip(low, high)]
-            (y0, r0, o0), (y1, r1, o1) = mix(i / count), mix((i + 1) / count)
-            lip = min(.16, r0 * .12)
-            foot, head = ring(y0 - .05, r0 + lip, o0), ring(y1, r1, o1)
+            (y0, r0), (y1, r1) = [[p + (q - p) * t for p, q in zip(low, high)] for t in (i / count, (i + 1) / count)]
+            foot, head = ring(y0 - .05, r0 + min(.16, r0 * .12)), ring(y1, r1)
             for k in range(8):
                 a, b, c, d = foot[k], foot[(k + 1) % 8], head[(k + 1) % 8], head[k]
-                turn = frame(a, b, d)
-                flat = [((p - a) @ turn)[:2] for p in (a, b, c, d)]
-                parts.append(([Board(flat, -.12, 0, -.05, stamp="" if o1 else f"band{j}.{i}.{k % 2}", keep=(0, 2), stone="royal", decal=shingled(a, turn[:, 0], turn[:, 1], j * 50 + i * 9 + k))], [], turn, a))
-        if j in (3, 5):  # Gold bands round it.
-            y, r, o = low
-            inner, outer = ring(y - .22, r + .3, o), ring(y + .22, r + .22, o)
-            for k in range(8):
-                a, b, c, d = inner[k], inner[(k + 1) % 8], outer[(k + 1) % 8], outer[k]
-                turn = frame(a, b, d)
-                parts.append(([Board([((p - a) @ turn)[:2] for p in (a, b, c, d)], -.3, 0, keep=(0, 2, 4), stone="gold")], [], turn, a))
-    # Gold stars, some way up a few of its sides.
-    for j, k, size in ((1, 0, .8), (2, 2, .7), (2, 5, .7), (1, 6, .8), (3, 7, .55), (3, 3, .55), (1, 4, .8), (2, 1, .5)):
-        foot, head = ring(*HAT[j]), ring(*HAT[j + 1])
-        a, b, c, d = foot[k], foot[(k + 1) % 8], head[(k + 1) % 8], head[k]
-        parts.append((star(0, 0, size, 0, .3), [], frame(a, b, d), (a + b + c + d) / 4))
-    y, _, out = HAT[-1]  # And one on the tip.
-    tip = lean * out + [0, y, 0]
-    parts.append((star(0, 0, 1.0, -.12, .12), [], facing(14), tip + [.5, -.45, .12]))
-
-    # Below it, a ceiling of planks, with beams under it from the middle out to the corners.
-    rim = ring(EAVE, 10.5, 0)
-    for k in range(8):
-        a, b = rim[k], rim[(k + 1) % 8]
-        wide = np.linalg.norm(b - a)
-        out = (a + b) / 2 - [0, EAVE, 0]
-        deep = np.linalg.norm(out)
-        turn = np.stack([(b - a) / wide, -out / deep, [0, -1, 0]], 1)
-        turn[:, 0] *= np.sign(np.linalg.det(turn))
-        parts.append(([Board([(-wide / 2, 0), (wide / 2, 0), (.01, deep), (-.01, deep)], -.05, 0, -.12, keep=(0,), swatch=("ceiling", 9.6, 10, 4.8, 0))], [], turn, a + (b - a) / 2))
-        far = np.linalg.norm(rim[k][[0, 2]])
-        parts.append(([Board(box(0, far - .1, -.3, 0), -.13, .13, -.05, stamp="rafter", keep=(0, 1, 2, 3))], [], facing(np.degrees(np.arctan2(-rim[k][2], rim[k][0]))), np.array([0, EAVE, 0])))
-    hull = []
-    for low, high in ((0, 1), (1, 3), (3, 5), (5, 8)):  # Its collision, for hat.tscn.
-        hull.append([p for j in (low, high) for p in ring(*HAT[j])])
-    h = House()
-    for points in hull:
-        h.hull(points)
-    h.scene("hat", [], TOWER)
+                turn = flat_frame(a, b, d)
+                parts.append(([Board([((p - a) @ turn)[:2] for p in (a, b, c, d)], -.12, 0, -.05, stamp=f"band{j}.{i}.{k % 2}", keep=(0, 2), stone="royal", decal=shingled(a, turn[:, 0], turn[:, 1], j * 50 + i * 9 + k))], [], turn, a))
+    parts += ceiling(ring(EAVE - .38, 16.33), (14.8, 15.6))
+    h = House()  # Its collision, for spire.tscn.
+    for low, high in zip(ROOF, ROOF[1:]):
+        h.hull(ring(*low) + ring(*high))
+    h.scene("spire", [], TOWER)
     return parts
 
 

@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
 [ext_resource type="PackedScene" path="res://content/maps/wizard_tower/tower.tscn" id="tower"]
-[ext_resource type="PackedScene" path="res://content/maps/wizard_tower/hat.tscn" id="hat"]
+[ext_resource type="PackedScene" path="res://content/maps/wizard_tower/spire.tscn" id="spire"]
 [ext_resource type="ArrayMesh" path="res://content/maps/wizard_tower/tower_glow.obj" id="glow"]
 [ext_resource type="Texture2D" path="res://content/maps/wizard_tower/tower_glow.png" id="glow_png"]
 
@@ -100,7 +100,7 @@ cast_shadow = 0
 mesh = ExtResource("glow")
 surface_material_override/0 = SubResource("glow_mat")
 
-[node name="Hat" parent="." instance=ExtResource("hat")]
+[node name="Spire" parent="." instance=ExtResource("spire")]
 
 [node name="Start" parent="." instance=ExtResource("start")]
 position = Vector3(0, 0, 16)
