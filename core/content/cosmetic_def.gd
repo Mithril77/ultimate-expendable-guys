@@ -29,6 +29,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var drawn_brows := false ## Only for faces: the paint has eyebrows, instead of the ones that match the hair.
 @export var shared := false ## Only for hats in content/cosmetics: the female can wear it too, and owning it counts for both.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
+@export var hides_beard := false ## Only for hats that close over the chin.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.

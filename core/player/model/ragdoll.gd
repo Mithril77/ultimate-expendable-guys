@@ -47,6 +47,7 @@ var follow: Player
 var loose: Array[Node3D] = []
 
 var _hair: Node3D
+var _covered: Array[Node3D] = [] ## Hair and beard that a helmet hides until it comes off.
 var _stars: StarRing
 var _simulator: PhysicalBoneSimulator3D
 var _half_turns := HalfTurns.new()
@@ -180,6 +181,9 @@ func let_go() -> void:
 		node.queue_free()
 	loose.clear()
 	CosmeticDef.fit_together(_hair, null, CosmeticDef.HairFit.LOOSE)
+	for node in _covered:
+		node.show()
+	_covered.clear()
 	mark(true)
 
 
@@ -216,6 +220,8 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 	global_transform = source.global_transform * (global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
 
 	var hat: Node3D
+	var beard: Node3D
+	var hides_beard := false
 	var fit := CosmeticDef.HairFit.LOOSE
 	for cosmetic: CosmeticDef in worn:
 		var holder := cosmetic.attach(skeleton, female)
@@ -223,9 +229,17 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 			loose.append(holder)
 			hat = holder
 			fit = cosmetic.hair_fit
+			hides_beard = cosmetic.hides_beard
 		elif cosmetic.slot == &"hair":
 			_hair = holder
-	CosmeticDef.fit_together(_hair, hat, fit)
+		elif cosmetic.slot == &"beard":
+			beard = holder
+	if CosmeticDef.fit_together(_hair, hat, fit) and fit == CosmeticDef.HairFit.BUZZED:
+		_covered.append(_hair)
+	if beard and hides_beard:
+		_covered.append(beard)
+	for node in _covered:
+		node.hide()
 
 	# Built in the rest pose, because joint limits are measured from it.
 	var simulator := PhysicalBoneSimulator3D.new()

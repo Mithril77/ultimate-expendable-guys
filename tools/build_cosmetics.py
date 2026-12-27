@@ -178,6 +178,7 @@ class Cloth:
 
     def __init__(self):
         self.points, self.weights, self.sway, self.bones, self.polygons, self.stuff = {}, {}, {}, {}, [], []
+        self.edges = {}  # Of every kind of plate, for painting.
 
     def add(self, name, at, weight, sway=0.0):
         assert name not in self.points, f"two points called {name}"
@@ -232,6 +233,46 @@ class Cloth:
             if not moves:
                 return
         print(f"still {len(moves)} points too close to the skin")
+
+    def plate(self, title, rows, held, stuff, inside, closed=False, lining=None, thick=.005, lip=.010, rims=None):
+        """A stiff plate from rows of points, on one bone. closed: each row goes all the way round. lining: what its back is
+        made of, for where it can be seen. rims: which rows are edges, if not the first and the last. Ends on the centre line aren't."""
+        count, last = len(rows[0]), len(rows) - 1
+        rims = (0, last) if rims is None else rims
+        ends = [] if closed else [c for c in (0, count - 1) if any(abs(row[c].x) > 1e-5 for row in rows)]
+        columns = [(c, (c + 1) % count) for c in range(count if closed else count - 1)]
+        normals = [[Vector() for _ in row] for row in rows]
+        for r in range(last):
+            for a, b in columns:
+                spots = ((r, a), (r, b), (r + 1, b), (r + 1, a))
+                q = [rows[i][k] for i, k in spots]
+                normal = sum((u.cross(v) for u, v in zip(q, q[1:] + q[:1])), Vector())
+                middle = sum(q, Vector()) / 4
+                if normal.dot(middle - inside(middle)) < 0:
+                    normal = -normal
+                for i, k in spots:
+                    normals[i][k] += normal.normalized()
+        for r, row in enumerate(rows):
+            for c, at in enumerate(row):
+                normal = normals[r][c]
+                if at.x == 0 and c not in ends:
+                    normal.x = 0
+                self.add(f"{title}{r}_{c}", at, held)
+                on_rim = r in rims or c in ends
+                if lining is not None or on_rim:
+                    self.add(f"{title}{r}_{c}_in", at - normal.normalized() * (thick if lining is not None else lip), held)
+        border = [(r, a, r, b, 1 if r == 0 else last - 1, a) for r in rims for a, b in columns]
+        border += [(r, c, r + 1, c, r, abs(c - 1)) for r in range(last) for c in ends]
+        for r in range(last):
+            for a, b in columns:
+                names = [f"{title}{r}_{a}", f"{title}{r}_{b}", f"{title}{r + 1}_{b}", f"{title}{r + 1}_{a}"]
+                middle = sum((self.points[n] for n in names), Vector()) / 4
+                self.face(names, stuff, inside(middle))
+                if lining is not None:
+                    self.face([n + "_in" for n in names], lining, inside(middle), True)
+        for r, a, r2, b, away, across in border:
+            self.face([f"{title}{r}_{a}", f"{title}{r2}_{b}", f"{title}{r2}_{b}_in", f"{title}{r}_{a}_in"], stuff, rows[away][across])
+            self.edges.setdefault(stuff, []).append((rows[r][a], rows[r2][b]))
 
     def mirror(self):
         other = {n: n if abs(p.x) < 1e-5 else n + "*" for n, p in self.points.items()}
@@ -1347,7 +1388,7 @@ def chainmail():
     Cloth and mail bend with him. Every plate of steel hangs on a single bone, so it only turns and slides over its neighbours."""
     cloth = Cloth()
     MAIL, PAD, STRAP, GLOVE, LINING, BUCKLE, STEEL_FROM = range(7)
-    edges, rivets = {}, []  # Of the plates, for painting.
+    rivets = []
     HIPS, CHEST = {"hips": 1}, {"chest": 1}
 
     # --- What bends: mail, padding, belt and gloves
@@ -1499,45 +1540,7 @@ blade0 blade2 blade3 blade1
         quad(f"strap{i}a strap{i}b strap{i + 1}b strap{i + 1}a", STRAP)
 
     # --- What doesn't: plates
-    def plate(title, rows, held, stuff, inside, closed=False, lined=False, thick=.005, seam=False, lip=.010):
-        """Rows of points, on one bone. closed: each row goes all the way round. lined: has a back, for where it can be seen.
-        seam: the ends of the rows are on the centre line, where the other half goes on."""
-        count, last = len(rows[0]), len(rows) - 1
-        columns = [(c, (c + 1) % count) for c in range(count if closed else count - 1)]
-        normals = [[Vector() for _ in row] for row in rows]
-        for r in range(last):
-            for a, b in columns:
-                spots = ((r, a), (r, b), (r + 1, b), (r + 1, a))
-                q = [rows[i][k] for i, k in spots]
-                normal = sum((u.cross(v) for u, v in zip(q, q[1:] + q[:1])), Vector())
-                middle = sum(q, Vector()) / 4
-                if normal.dot(middle - inside(middle)) < 0:
-                    normal = -normal
-                for i, k in spots:
-                    normals[i][k] += normal.normalized()
-        for r, row in enumerate(rows):
-            for c, at in enumerate(row):
-                normal = normals[r][c]
-                if seam and at.x == 0:
-                    normal.x = 0
-                cloth.add(f"{title}{r}_{c}", at, held)
-                on_rim = r in (0, last) or not closed and not seam and c in (0, count - 1)
-                if lined or on_rim:
-                    cloth.add(f"{title}{r}_{c}_in", at - normal.normalized() * (thick if lined else lip), held)
-        border = [(r, a, r, b, 1 if r == 0 else last - 1, a) for r in (0, last) for a, b in columns]
-        if not closed and not seam:
-            border += [(r, c, r + 1, c, r, abs(c - 1)) for r in range(last) for c in (0, count - 1)]
-        for r in range(last):
-            for a, b in columns:
-                names = [f"{title}{r}_{a}", f"{title}{r}_{b}", f"{title}{r + 1}_{b}", f"{title}{r + 1}_{a}"]
-                middle = sum((cloth.points[n] for n in names), Vector()) / 4
-                cloth.face(names, stuff, inside(middle))
-                if lined:
-                    cloth.face([n + "_in" for n in names], LINING, inside(middle), True)
-        for r, a, r2, b, away, across in border:
-            cloth.face([f"{title}{r}_{a}", f"{title}{r2}_{b}", f"{title}{r2}_{b}_in", f"{title}{r}_{a}_in"], stuff, rows[away][across])
-            edges.setdefault(stuff, []).append((rows[r][a], rows[r2][b]))
-
+    plate, edges = lambda *what, lined=False, **how: cloth.plate(*what, lining=LINING if lined else None, **how), cloth.edges
     GUARD, FOREARM, TOP, CAP, LAME, UPPER_ARM, COUTER = range(STEEL_FROM, STEEL_FROM + 7)
     # The neck guard: a collar with a plate below it that comes to a point on his chest and back.
     collar = [[Vector(at) for at in row] for row in (
@@ -1545,7 +1548,7 @@ blade0 blade2 blade3 blade1
         ((0, .109, 1.470), (.051, .099, 1.479), (.091, .054, 1.500), (.106, -.006, 1.520), (.092, -.074, 1.522), (.053, -.118, 1.516), (0, -.129, 1.513)))]
     collar.append([off_skin(*at, .034) for at in ((0, .12, 1.425), (.068, .11, 1.440), (.128, .055, 1.470), (.146, -.015, 1.497), (.128, -.092, 1.480), (.070, -.120, 1.462), (0, -.115, 1.452))])
     collar.append([off_skin(*at, by) for at, by in (((0, .16, 1.352), .026), ((.075, .14, 1.392), .028), ((.142, .080, 1.440), .028), ((.170, -.015, 1.490), .026), ((.146, -.110, 1.455), .026), ((.080, -.125, 1.425), .026), ((0, -.12, 1.392), .026))])
-    plate("guard", collar, CHEST, GUARD, lambda at: Vector((0, -.010, at.z - .06)), seam=True)
+    plate("guard", collar, CHEST, GUARD, lambda at: Vector((0, -.010, at.z - .06)))
     for x, y, z in ((.105, .10, 1.432), (.022, .15, 1.385), (.118, -.11, 1.455)):
         rivets.append((off_skin(x, y, z, .030), .008))
 
@@ -1945,6 +1948,73 @@ def kettle_helm():
     return [Vector(s) for s in spots], polygons, paint, [i >= helm for i in range(len(polygons))], None, None, hinge
 
 
+def sallet():
+    """A knight's closed helmet: a skull with a comb, a pointed visor under a slit for his eyes, a tail of plates over
+    his nape, and a chin plate with two more down his throat. All of it turns with the head."""
+    cloth = Cloth()
+    LINING, STRAP, SKULL, TAIL, TAIL_END, BROW, VISOR, CHIN, THROAT, THROAT_END = range(10)
+    HEAD, core = {"head": 1}, lambda at: Vector((0, .010, min(max(at.z, 1.60), 1.76)))
+    around = lambda at: Vector((0, .010, at.z))
+
+    def row(turns, wide, front, heights, point=0.0, back=0.0):
+        """Round the head, by degrees from the front. point: how much further out the middle of the front is."""
+        result = []
+        for turn, z in zip(turns, heights):
+            s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+            result.append(Vector((0 if turn in (0, 180) else s * wide, .008 + c * (front if c > 0 else back) + (point if turn == 0 else 0), z)))
+        return result
+
+    turns = (0, 30, 60, 90, 120, 150, 180)
+    level = lambda z: [z] * len(turns)
+    rows = [row(turns, .113, .130, (1.708, 1.708, 1.696, 1.650, 1.636, 1.630, 1.628), .003, .136),
+            row(turns, .112, .124, level(1.758), .004, .139), row(turns, .094, .096, level(1.806), .006, .114), row(turns, .054, .046, level(1.838), .008, .068)]
+    rows.append([Vector((0, y, z)) for y, z in ((.050, 1.846), (.034, 1.851), (.016, 1.854), (-.006, 1.855), (-.026, 1.853), (-.044, 1.849), (-.058, 1.844))])
+    cloth.plate("skull", rows, HEAD, SKULL, core, lining=LINING, rims=(0,))
+    behind = (86, 118, 149, 180)
+    cloth.plate("tail", [row(behind, .108, .130, (1.668, 1.660, 1.656, 1.654), back=.133), row(behind, .117, .130, (1.622, 1.612, 1.606, 1.603), back=.166)], HEAD, TAIL, around, lining=LINING)
+    cloth.plate("end", [row(behind, .110, .130, (1.634, 1.626, 1.620, 1.617), back=.150), row(behind, .124, .130, (1.596, 1.586, 1.580, 1.574), back=.202)], HEAD, TAIL_END, around, lining=LINING)
+    # The visor: a band over his brow and the plate below the slit, both on the pivots at his temples.
+    ahead = (0, 25, 50, 73, 97)
+    cloth.plate("brow", [row(ahead, .121, .142, (1.702, 1.701, 1.698, 1.694, 1.692), .008), row(ahead, .119, .140, (1.736, 1.735, 1.732, 1.728, 1.722), .008)], HEAD, BROW, around)
+    cloth.plate("visor", [row(ahead, .122, .146, (1.674, 1.676, 1.682, 1.698, 1.714), .012), row(ahead, .126, .154, (1.640, 1.643, 1.650, 1.662, 1.684), .034),
+                          row(ahead, .117, .140, (1.596, 1.602, 1.614, 1.632, 1.654), .010)], HEAD, VISOR, around, lining=LINING)
+    # The chin and throat. Each plate hangs over the next one, and ends a little further forward.
+    for title, stuff, high, low, last, sizes in (("chin", CHIN, 1.624, 1.558, 104, ((.106, .128, .004), (.111, .137, .010))),
+                                                 ("throat", THROAT, 1.570, 1.526, 97, ((.106, .131, .008), (.116, .134, .010))),
+                                                 ("lowest", THROAT_END, 1.538, 1.494, 88, ((.111, .128, .008), (.125, .142, .014)))):
+        upper, lower = (0, 25, 50, 75, last), (0, 25, 50, 75, last - 10)
+        cloth.plate(title, [row(upper, sizes[0][0], sizes[0][1], [high + rise * (title == "chin") for rise in (0, .002, .010, .028, .048)], sizes[0][2]), row(lower, sizes[1][0], sizes[1][1], [low - .008, low, low + .004, low + .008, low + .010], sizes[1][2])],
+                    HEAD, stuff, around, lining=LINING)
+    # A strap round the back of his neck holds that on.
+    nape = (92, 122, 151, 180)
+    cloth.plate("strap", [row(nape, .103, .130, [z] * 4, back=.112) for z in (1.582, 1.562)], HEAD, STRAP, around, lining=STRAP, thick=.004)
+    cloth.mirror()
+
+    rivets = [(.121, .000, 1.704, .009), (.114, -.062, 1.634, .006), (.060, -.112, 1.632, .006), (.110, .012, 1.590, .006), (.110, .016, 1.546, .006), (.116, .022, 1.514, .006)]
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        face = np.argmax(np.abs(n), axis=1)
+        u, v = (np.floor(np.where(face == k, a, b) * DENSITY + .5) for k, a, b in ((0, forward, side), (2, forward, z)))
+        chance = np.modf(np.abs(np.sin(np.floor(u / 4) * 12.9898 + np.floor(v / 4) * 78.233) * 43758.5453))[0]
+        q, result = np.stack([side, forward, z], 1), dye(PLATE, np.zeros(len(p)))
+        for own, lines in cloth.edges.items():
+            far = plate_edge(q, lines)
+            tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.15, 1, 2))
+            tone = np.where((chance > .94) & (np.mod(u + v, 4) == 0), tone - 1, tone)
+            tone = np.where((own in (SKULL, VISOR)) & (side < .005), 4, tone)  # The comb, and the visor's keel.
+            tone = np.where((own in (SKULL, VISOR)) & (far > .008) & (far < .016), 1, np.where(far <= .008, 4, tone))
+            for x, y, height, wide in rivets:
+                gap = np.linalg.norm((q - np.array((x, y, height))) * (.5, 1, 1), axis=1)
+                tone = np.where(gap < wide * 1.7, 1, tone)
+                tone = np.where(gap < wide, 5, tone)
+            result = np.where((stuff == own)[:, None], dye(LEATHER, 1 + (far > .006)) if own == STRAP else dye(PLATE, tone), result)
+        return result
+
+    points, polygons, painted, second, *_ = cloth.result(paint)
+    return points, polygons, painted, second, None, None, None, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
