@@ -9,4 +9,4 @@ display_name = "Sleepless"
 slot = &"face"
 bone = &""
 skin = ExtResource("skin")
-swatches = Array[Color]([Color(0.541, 0.227, 0.204, 1)])
+swatches = Array[Color]([Color(0.431, 0.071, 0.086, 1)])

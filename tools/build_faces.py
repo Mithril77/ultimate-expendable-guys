@@ -238,14 +238,12 @@ HUNTER_EYES = (217, 0, """
 ...SSSSS...
 ...tttt....
 """)
-SLEEPLESS = (217, 0, """
-...ppppp...
-.pr.....p..
-.rR.....rp.
-.rRR...wrp.
-..rRRRRrp..
-...rrrrrp..
-...bbbbb...
+SLEEPLESS = (216, 0, """
+..r........
+..R.....r..
+..RR...wr..
+...RRRRR...
+....rrr....
 """)
 # Strokes of a finger, for paint and mud: from and to, as pixels along the skin from the centre line and a row, how far the middle
 # bends up, and half the width. The first list is for his right, the second for his left if it isn't the same.
@@ -259,7 +257,7 @@ HIS_FACES = {
     "highland_paint": ("highland", "Highland Paint", 1, "a", [], WOAD),
     "eagle_paint": (EAGLE_PAINT, "Eagle Paint", 1, "a", ["painted_lids = true"], WOAD),
     "hunter_eyes": (HUNTER_EYES, "Hunter Eyes", 0, "u", ["lid = Color(0.353, 0.220, 0.165, 1)"], [{"B": ("5a2d12", 1), "S": ("bf896c", 1), "W": ("d0c4bd", 1), "L": ("0d090a", 1), "u": ("3a2019", .62), "t": ("3a2019", .32)}]),  # B turns into the colour of the hair, and S into that of the skin: see skin.gdshaderinc.
-    "sleepless": (SLEEPLESS, "Sleepless", 0, "r", [], [{"R": ("86302c", .50), "r": ("8a3a34", .32), "p": ("8a3a34", .15), "b": ("5a2a34", .24), "w": ("cf958a", .8)}]),
+    "sleepless": (SLEEPLESS, "Sleepless", 0, "r", [], [{"R": ("6e1216", .72), "r": ("6e1216", .42), "w": ("cf958a", .8)}]),
     "hunter_smear": (HUNTER_SMEAR, "Hunter Smear", 0, "a", [], [MUD]),
     "eye_scar": (EYE_SCAR, "Eye Scar", 0, "s", [], [SCAR]),
     "nose_scar": (NOSE_SCAR, "Nose Scar", 0, "s", [], [SCAR]),
