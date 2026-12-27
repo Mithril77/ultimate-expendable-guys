@@ -1074,6 +1074,7 @@ def baby_tee():
         cloth.face(f"arm2{a} arm2{b} sleeve{b} sleeve{a}", SHIRT, (spine[1] + spine[2]) / 2)
         cloth.face(f"sleeve{a} sleeve{b} inner{b} inner{a}", LINING, spine[2] + Vector((0, 0, .2)))
     cloth.clear(SHIRT, 1.17, 1.44)
+    cloth.clear(SHIRT, 1.36, 1.44, .011)  # More on the shoulders, which her arms lift.
     for i, (_, weight) in enumerate(neck):  # The collar turns in to her neck, so that no gap opens when she moves.
         x, y, z = cloth.points[f"neck{i}"]
         cloth.add(f"collar{i}", (x * .80, y * .80 - .008, z - .012), weight)
