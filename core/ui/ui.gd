@@ -23,6 +23,7 @@ extends CanvasLayer
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
 @onready var _crosshair: Label = $Crosshair
+@onready var _esc_menu: EscMenu = $EscMenu
 
 
 func _ready() -> void:
@@ -35,6 +36,9 @@ func _ready() -> void:
 	_menu.visibility_changed.connect(_count_chests)
 	_count_chests()
 	_leave.pressed.connect(Session.leave)
+	_esc_menu.closed.connect(func() -> void:
+		if _in_body():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
 	$Menu/Box/JoinRow/Join.pressed.connect(_join)
 	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
@@ -93,6 +97,10 @@ func _join() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if _esc_menu.visible:
+			_esc_menu.back()
+		elif not game.local_player_data().is_empty():
+			_esc_menu.open()
 		_choosing_mode = false
 		_dressing = false
 		_looting = false
@@ -163,8 +171,10 @@ func _process(_delta: float) -> void:
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	if not online and _esc_menu.visible:
+		_esc_menu.hide()
 	_stage.visible = not online
 	_menu.visible = not online and not _choosing_mode and not _dressing and not _looting
 	_wardrobe.visible = not online and _dressing
