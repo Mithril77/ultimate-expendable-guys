@@ -35,6 +35,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
+PLAIN["balloon"] = ["4a0c10", "6b1116", "8d171c", "ae1f22", "cb2b2a", "de3f39", "ec6257", "ffb3a6"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -969,6 +970,33 @@ def magic_floor():
     return [(boards, [], LAID, HERE)], False
 
 
+def balloon_rope():
+    """What stands on the Balloon Floor: an iron eye on a plate, with a rope tied to it."""
+    parts = [limb((0, .09, 0), (0, .125, 0), .17, .17, -.1, "iron", stamp="plate")]
+    for x, z in ((-.12, -.12), (.12, -.12), (.12, .12), (-.12, .12)):
+        parts.append(limb((x, .12, z), (x, .145, z), .022, .022, .15, "iron", stamp="bolt"))
+    turn = lambda k: np.array([.1 * np.sin(np.pi * k / 4), .245 - .1 * np.cos(np.pi * k / 4), 0])
+    parts += [limb(turn(k), turn(k + 1), .026, .026, .05, "iron", stamp="eye") for k in range(8)]
+    for y in (.325, .37):  # The knot.
+        parts.append(limb((0, y - .02, 0), (0, y + .025, 0), .05 if y < .35 else .036, .045, -.05, "rope"))
+    spots = [(0, .36, 0), (.03, .8, .02), (-.02, 1.25, -.02), (0, 1.86, 0)]
+    parts += [limb(a, b, .02, .02, 0, "rope") for a, b in zip(spots, spots[1:])]
+    return parts, False, PROPS / "balloon_floor", 256
+
+
+def balloon():
+    """The balloon over it, big and red, down to its knot."""
+    def shine(image, at):
+        x, y = np.floor(at[..., 0] / .05), np.floor(at[..., 1] / .05)
+        on = (at[..., 2] > 0) & (((x > -9) & (x < -5) & (y > 58) & (y < 65)) | ((x == -9) & (y > 55) & (y < 61)))
+        image[on] = rgb(PLAIN["balloon"][7])
+
+    rings = [(1.94, .07), (2.02, .2), (2.2, .46), (2.45, .68), (2.75, .8), (3.05, .78), (3.3, .62), (3.48, .36), (3.55, .12)]
+    parts = [([Loft([(y, 0, 0, r) for y, r in rings], .05, "balloon", shine)], [], LAID, HERE)]
+    parts.append(([Loft([(1.85, 0, 0, .1), (1.9, 0, 0, .05), (1.95, 0, 0, .065)], -.1, "balloon")], [], LAID, HERE))
+    return parts, False, PROPS / "balloon_floor"
+
+
 def rune_glow():
     """Only the runes of the Magic Floor, on black, for its material's emission."""
     image = np.array(Image.open(PROPS / "magic_floor/magic_floor.png").convert("RGB"))
@@ -1880,7 +1908,7 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):

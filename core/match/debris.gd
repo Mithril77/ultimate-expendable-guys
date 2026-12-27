@@ -24,6 +24,8 @@ func prepare(def: PropDef) -> void:
 	var root: Node3D = def.scene.instantiate()
 	var parts := PropModel.meshes(root)
 	for part in parts:
+		if part.get_parent().is_in_group(PropDef.WEAK_SPOT):
+			continue # A popped balloon leaves nothing.
 		for lump in _cut(_lumps(part.mesh, parts[part])):
 			made.append(_make_bit(lump, part.get_active_material(0)))
 	root.free()

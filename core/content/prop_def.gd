@@ -5,6 +5,8 @@ extends Resource
 enum Rarity { COMMON, UNCOMMON, RARE }
 const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Color(0.35, 0.6, 1.0)]
 
+const WEAK_SPOT := &"weak_spot"
+
 @export var display_name := ""
 @export var scene: PackedScene
 ## Footprint in grid cells before rotation.
@@ -25,6 +27,9 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Col
 @export var needs_floor := false
 ## Holds itself up, and whatever is joined to it, so it can go in mid-air.
 @export var floats := false
+## The box round a balloon over the middle of this floor. Any damage to it breaks the whole prop, and nothing can be built
+## in the middle of the tile, from the floor to its top. In the scene it is a body in the group WEAK_SPOT.
+@export var weak_spot := AABB()
 ## With `needs_floor`: can go on walls and ceilings just the same. Its `rot` then says which, see Grid.SIDES.
 @export var on_any_side := false
 ## How many of it a player gets to place each time they pick it.
@@ -109,6 +114,15 @@ func transform_at(cell: Vector3i, rot: int) -> Transform3D:
 ## Away from the surface it is on.
 func outward(rot: int) -> Vector3i:
 	return Grid.outward(rot) if on_any_side else Vector3i.UP
+
+
+## The small cells round the middle of the tile that a balloon and its rope need.
+func weak_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
+	var cells: Array[Vector3i] = []
+	if weak_spot.has_volume():
+		var middle := Vector3i((transform_at(cell, rot).origin / Grid.SMALL).round())
+		cells = Grid.occupied_cells(Vector3i(2, ceili(weak_spot.end.y / Grid.SMALL), 2), middle - Vector3i(1, 0, 1), 0)
+	return cells
 
 
 ## Every small cell this covers. Walls and floors only take up one side of theirs.

@@ -569,6 +569,24 @@ func test_the_magic_floor_floats_and_holds_others_up() -> void:
 	map.free()
 
 
+func test_nothing_goes_where_the_balloon_is() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"balloon_floor"
+	state.players[2].prop = &"box"
+	var map := _map()
+	var box: PropDef = Registry.props[&"box"]
+	check(state.place_prop(1, Vector3i(2, 4, 2), 0, map), "in mid-air")
+	for y in 4:
+		check(not state.can_place(box, Vector3i(5, 8 + y, 6), 0, map), "in the middle at %d" % y)
+	check(state.place_prop(2, Vector3i(4, 8, 4), 0, map), "in the corner")
+	state.props.remove_at(0)
+	check(state.can_place(Registry.props[&"balloon_floor"], Vector3i(2, 4, 2), 0, map), "round the box")
+	state.props[0].cell = Vector3i(5, 10, 6)
+	check(not state.can_place(Registry.props[&"balloon_floor"], Vector3i(2, 4, 2), 0, map), "where a box is")
+	map.free()
+
+
 func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
 	var state := _match_with(5)
 	_start_placing(state)

@@ -32,6 +32,8 @@ func test_props_fit_their_footprint() -> void:
 				if node is Node3D:
 					box = node.transform * box
 				node = node.get_parent()
+			if def.weak_spot.has_volume(): # A balloon, its rope and what it is tied to.
+				room = room.merge(AABB(Vector3(def.weak_spot.position.x, 0, def.weak_spot.position.z), Vector3(def.weak_spot.size.x, def.weak_spot.end.y, def.weak_spot.size.z)).grow(0.05))
 			check(room.encloses(box), "%s: %s sticks out of its footprint" % [def.id, mesh.name])
 		root.free()
 

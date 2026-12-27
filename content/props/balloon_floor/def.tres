@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/balloon_floor/balloon_floor.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Balloon Floor"
+scene = ExtResource("scene")
+is_floor = true
+floats = true
+weak_spot = AABB(-0.8, 1.85, -0.8, 1.6, 1.7, 1.6)
+rarity = 1
+health = 1500

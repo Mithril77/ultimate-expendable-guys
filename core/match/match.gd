@@ -350,41 +350,55 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 	for found in _pigs():
 		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
 			_strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance)
-	var uid := _prop_in_reach(attacker, attack.reach)
-	if state.damage_prop(uid, roundi(attack.damage * attack.prop_damage_scale)):
+	var part := _prop_in_reach(attacker, attack.reach)
+	if _hurt_prop(part, roundi(attack.damage * attack.prop_damage_scale)):
 		_dirty = true
 		var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
-		hear("hit_" + sound_material_of(prop_holder.get_node(str(uid))), attacker.global_position + Vector3.UP + ahead)
+		hear("hit_" + sound_material_of(_prop_of(part)), attacker.global_position + Vector3.UP + ahead)
 
 
-## The placed prop a swing hits, or 0: the one being looked at, else whatever is in front of the legs.
-func _prop_in_reach(player: Player, reach: float) -> int:
+## The body of the placed prop a swing hits, or null: the one being looked at, else whatever is in front of the legs.
+func _prop_in_reach(player: Player, reach: float) -> Node:
 	var eyes := player.global_position + Vector3.UP * player.eye_height()
 	var low := player.global_position + Vector3.UP * LOW_HIT_HEIGHT
 	var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD * reach
 	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD * reach
-	var uid := _prop_along(eyes, eyes + aim, false)
-	if uid == 0:
-		uid = _prop_along(low, low + ahead, true)
-	if uid == 0: # Spikes are nearly flat.
-		uid = _prop_along(low, player.global_position + ahead + Vector3.DOWN * 0.1, true)
-	return uid
+	var part := _prop_along(eyes, eyes + aim, false)
+	if part == null:
+		part = _prop_along(low, low + ahead, true)
+	if part == null: # Spikes are nearly flat.
+		part = _prop_along(low, player.global_position + ahead + Vector3.DOWN * 0.1, true)
+	return part
 
 
 ## `past_floors` ignores floors, so that fighting on a bridge doesn't wear it down.
-func _prop_along(from: Vector3, to: Vector3, past_floors: bool) -> int:
+func _prop_along(from: Vector3, to: Vector3, past_floors: bool) -> Node:
 	var query := PhysicsRayQueryParameters3D.create(from, to, Player.SOLID_MASK)
 	while true:
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
 		if hit.is_empty() or not prop_holder.is_ancestor_of(hit.collider):
-			return 0
-		var prop: Node = hit.collider
-		while prop.get_parent() != prop_holder:
-			prop = prop.get_parent()
-		if not past_floors or not prop.get_meta(&"def").is_floor:
-			return str(prop.name).to_int()
+			return null
+		if not past_floors or not _prop_of(hit.collider).get_meta(&"def").is_floor or hit.collider.is_in_group(PropDef.WEAK_SPOT):
+			return hit.collider
 		query.exclude = query.exclude + [hit.rid]
-	return 0
+	return null
+
+
+## The placed prop that a node is part of, or null.
+func _prop_of(part: Node) -> Node:
+	while part and part.get_parent() != prop_holder:
+		part = part.get_parent()
+	return part
+
+
+## Damages the prop that a body is part of. Returns true if it took any. Weak spots break it at once.
+func _hurt_prop(part: Node, amount: int) -> bool:
+	var prop := _prop_of(part)
+	if prop == null:
+		return false
+	if amount > 0 and part.is_in_group(PropDef.WEAK_SPOT):
+		amount = prop.get_meta(&"def").health
+	return state.damage_prop(str(prop.name).to_int(), amount)
 
 
 ## Takes the body off a carrier's shoulder. Either of them may have left the game.
@@ -512,7 +526,11 @@ func _explode(blast: Dictionary) -> void:
 		var gap := INF
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):
 			gap = minf(gap, at.distance_to(at.clamp(box.position, box.end)))
-		if gap < size.reach:
+		var def: PropDef = Registry.props[placed.id]
+		var weak := def.transform_at(placed.cell, placed.rot) * def.weak_spot
+		if weak.has_volume() and at.distance_to(at.clamp(weak.position, weak.end)) < size.reach:
+			state.damage_prop(placed.uid, def.health)
+		elif gap < size.reach:
 			var close := maxf(1.0 - gap / size.close_reach, 0.0)
 			state.damage_prop(placed.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close))
 
@@ -563,9 +581,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 
 
 func hit_prop_with_arrow(collider: Node) -> void:
-	while collider and collider.get_parent() != prop_holder:
-		collider = collider.get_parent()
-	if collider and state.damage_prop(str(collider.name).to_int(), ARROW_PROP_DAMAGE):
+	if _hurt_prop(collider, ARROW_PROP_DAMAGE):
 		_dirty = true
 
 
@@ -788,6 +804,8 @@ func _sync_props() -> void:
 			if broken.has(str(node.name)):
 				debris.shatter(node.get_meta(&"def"), node.transform)
 				Sfx.play("break_" + node.get_meta(&"def").sound_material, node.position)
+				if node.get_meta(&"def").weak_spot.has_volume():
+					Sfx.play(&"balloon_pop", node.position + Vector3.UP * 2.0)
 				_items_unsettled = multiplayer.is_server()
 			prop_holder.remove_child(node)
 			node.queue_free()

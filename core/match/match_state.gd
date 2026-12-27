@@ -188,6 +188,8 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		if placed_def.is_floor:
 			for used in placed_def.floor_cells(placed.cell, placed.rot):
 				taken[Grid.floor_side(used)] = true
+			for used in placed_def.weak_cells(placed.cell, placed.rot):
+				taken[used] = placed.uid
 			continue
 		for used in placed_def.small_cells(placed.cell, placed.rot):
 			taken[used] = placed.uid
@@ -204,6 +206,14 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			for small in Grid.small_cells(covered):
 				if small.y == covered.y * 2 and taken.has(small) and taken[small] == taken.get(small + Vector3i.DOWN):
 					return false
+	var weak := def.weak_cells(cell, rot)
+	for wanted in weak:
+		if taken.has(wanted) or posmod(wanted.y, 2) == 0 and wanted + Vector3i.DOWN in weak \
+				and taken.has(Grid.floor_side(Vector3i(wanted.x >> 1, wanted.y >> 1, wanted.z >> 1))):
+			return false
+	var middles := PackedVector3Array(weak.map(func(used: Vector3i) -> Vector3: return (Vector3(used) + Vector3.ONE / 2.0) * Grid.SMALL))
+	if FlatSurfaces.share_inside(middles, map.solids()) > 0.0:
+		return false
 	if def.is_wall and taken.has(Grid.wall_edge(cell, rot)):
 		return false
 	var covers := def.small_cells(cell, rot)
