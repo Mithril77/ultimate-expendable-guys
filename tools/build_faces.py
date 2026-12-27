@@ -216,7 +216,7 @@ EYE_SCAR = (222, -9, """
 ....sh...
 ....sh...
 ....sh...
-....s....
+.........
 .........
 .........
 ....sh...
@@ -226,90 +226,97 @@ EYE_SCAR = (222, -9, """
 ..sh.....
 ..s......
 """)
-NOSE_SCAR = (213, -4, """
-ss.......
-hhssss...
-..hhhhsss
-......hhh
+NOSE_SCAR = (212, -4, """
+sssssssss
+.hhhh.hh.
 """)
-HUNTER_EYES = (217, -9, """
-.uuuuuuut.tuuuuuuu.
-.lLLLLLut.tuLLLLLl.
-.v.....ut.tu.....v.
-.......t...t.......
-..tttt.......tttt..
+HUNTER_EYES = (217, 0, """
+.BBBBBuuuL.
+.BBuLLLLL..
+..uL....L..
+..uW.SSS...
+...tttt....
 """)
-HUNTER_SMEAR = (213, -17, """
-........bbaaaab.....bbaaabb........
-....bbaaaaaaaaab...baaaaaaaabb.....
-...baaaaaacaaaab...baaacaaaaaaab...
-..baaaabbaaaaab.....baaaaaabbaab...
-....bb..baaabb.......baaaab...bb...
-.......baaab..........bbaab........
-........bb.............ba..........
-........b...............b..........
-""")
-EAGLE_PAINT = (223, 0, """
-................a..
-.............aaaa..
-..........aaaaaaa..
-.......aaaaaaaaa...
-.....aaaaaaaa......
-a...aaaaaaaa.aaaa..
-aa.aaaaaaaaaaaaaa..
-aaa.....aaaaaaa....
-aaa.....aaaa.......
-aaa.....aaaaaaaa...
-aaaaaaaaaaaaaa.....
-aaaaaaaaaa.........
-.aaaaaaaaaaaa......
-..aaaaaaaa.........
-...aaaa.aaa........
-....aa...aa........
-.....a.............
-""")
+# Strokes of a finger, for paint and mud: from and to, as pixels along the skin from the centre line and a row, how far the middle
+# bends up, and half the width. The first list is for his right, the second for his left if it isn't the same.
+EAGLE_PAINT = ([((-1, 215.5), (17, 225), -1.0, 1.7), ((0, 214), (19, 220.5), -.6, 1.6), ((0, 212.5), (17, 216), .2, 1.6), ((1, 211), (14, 211.5), 1.0, 1.5), ((2, 210.5), (10, 206.5), 1.0, 1.4)],)
+HUNTER_SMEAR = ([((2, 212.3), (16, 211), .7, 1.15), ((2.5, 209.6), (15, 207.6), .7, 1.15), ((4, 207), (12, 204.4), .5, 1.0)],
+                [((2, 212.3), (14, 210.2), .5, 1.15), ((3, 209.6), (16, 206.8), .8, 1.15), ((3.5, 206.9), (10, 204.8), .4, 1.0)])
 SCAR = {"s": ("7e3a33", .80), "h": ("dba590", .55)}
-MUD = {"a": ("4a3320", .88), "b": ("4a3320", .45), "c": ("33220f", .92)}
-WOAD = [{"a": (color, .93), "b": (light, .93), "c": (dark, .93), "e": (color, .5)} for color, light, dark in (("3a5272", "4a6282", "2b3f5a"), ("7c2526", "8e3632", "5a181a"))]
+MUD = {"a": ("4a3320", .90), "b": ("5a4129", .86), "c": ("33220f", .92), "d": ("4a3320", .62), "e": ("4a3320", .34)}
+WOAD = [{"a": (color, .93), "b": (light, .93), "c": (dark, .93), "d": (color, .70), "e": (color, .38)} for color, light, dark in (("3a5272", "4a6282", "2b3f5a"), ("7c2526", "8e3632", "5a181a"))]
 HIS_FACES = {
-    "highland_paint": (None, "Highland Paint", 1, "a", [], WOAD),
+    "highland_paint": ("highland", "Highland Paint", 1, "a", [], WOAD),
     "eagle_paint": (EAGLE_PAINT, "Eagle Paint", 1, "a", ["painted_lids = true"], WOAD),
-    "hunter_eyes": (HUNTER_EYES, "Hunter Eyes", 0, "u", ["lid = Color(0.353, 0.220, 0.165, 1)"], [{"l": ("0d090a", 1), "L": ("0d090a", 1), "u": ("3a2019", .80), "t": ("3a2019", .38), "v": ("0d090a", .45)}]),
+    "hunter_eyes": (HUNTER_EYES, "Hunter Eyes", 0, "u", ["lid = Color(0.353, 0.220, 0.165, 1)"], [{"B": ("5a2d12", 1), "S": ("bf896c", 1), "W": ("d0c4bd", 1), "L": ("0d090a", 1), "u": ("3a2019", .62), "t": ("3a2019", .32)}]),  # B turns into the colour of the hair, and S into that of the skin: see skin.gdshaderinc.
     "hunter_smear": (HUNTER_SMEAR, "Hunter Smear", 0, "a", [], [MUD]),
     "eye_scar": (EYE_SCAR, "Eye Scar", 0, "s", [], [SCAR]),
     "nose_scar": (NOSE_SCAR, "Nose Scar", 0, "s", [], [SCAR]),
 }
 
 
-def highland(x, forward, z, row, grain):
-    """One half of the face, and a strip down the far side of the other, both running down onto the neck."""
-    chance = lambda seed: np.modf(np.abs(np.sin(grain * 12.9898 + row * 78.233 + seed) * 43758.5453))[0]
-    column = np.floor(x * male.DENSITY + .5)
-    half = x > np.interp(z, (1.60, 1.63, 1.645, 1.69, 1.71, 1.75), (.000, .000, .012, .010, .006, .010))
-    strip = -x > np.interp(z, (1.50, 1.575, 1.61, 1.65, 1.685, 1.75), (.020, .020, .038, .060, .064, .056))
-    drip = 1.500 + .030 * np.modf(np.abs(np.sin(np.floor(column / 2) * 12.9898) * 43758.5453))[0]
-    worn = (half | strip) & (z > drip) & (z < 1.80) & (forward > np.interp(z, (1.50, 1.60, 1.66), (.010, .016, .024)))
-    side = np.abs(column)
-    worn &= ~((row >= 214) & (row <= 216) & (side >= 3) & (side <= 7) & (forward > .08))  # The eyes.
-    worn &= ~((row == 205) & (side <= 3) & (forward > .08))  # The mouth.
-    return np.where(worn, np.where(chance(1) > .95, "b", np.where(chance(2) > .95, "c", "a")), ".")
+def chance(*seeds):
+    return np.modf(np.abs(np.sin(sum(seed * by for seed, by in zip(seeds, (12.9898, 78.233, 37.719)))) * 43758.5453))[0]
+
+
+def highland(x, forward, z, row, ahead):
+    """One half of the face, and a strip down the far side of the other, both dragged down onto the neck by hand."""
+    lane = np.where(ahead, np.floor(x * male.DENSITY + .5), np.floor(forward * male.DENSITY + .5) + 40)
+    uneven = (chance(np.floor(row / 2), 5) - .5) * .014
+    half = x - uneven - np.interp(z, (1.60, 1.63, 1.645, 1.69, 1.71, 1.75), (.000, .000, .012, .010, .006, .010))
+    strip = -x + uneven - np.interp(z, (1.50, 1.575, 1.61, 1.65, 1.685, 1.75), (.020, .020, .038, .060, .064, .056))
+    inside = np.maximum(half, strip)
+    end = 1.485 + .055 * chance(np.floor(x * male.DENSITY + .5), 2)
+    worn = (inside > 0) & (z > end) & (z < 1.80) & (forward > np.interp(z, (1.50, 1.60, 1.66), (.010, .016, .024)))
+    # Streaks down the skin: some thick, some so thin that it shows.
+    streak = chance(lane, np.floor((row + 9 * chance(lane, 3)) / 9))
+    keys = np.select([streak > .88, streak > .74, streak > .56], ["e", "d", "b"], "a")
+    keys = np.where((streak < .12), "c", keys)
+    keys = np.where((inside < .009) & (chance(row, lane, 4) > .45) | (z < end + .016), "d", keys)
+    return np.where(worn, keys, ".")
+
+
+def strokes(fingers, around, row, right):
+    """Smears that start out thick and run dry in streaks."""
+    keys = np.full(len(row), ".")
+    t = np.linspace(0, 1, 80)
+    for number, (start, end, bend, wide) in enumerate(fingers):
+        line = np.stack([start[k] + (end[k] - start[k]) * t + (bend * 4 * t * (1 - t) if k else 0) for k in (0, 1)], 1)
+        gap = np.stack([around, row], 1)[:, None] - line
+        far = np.linalg.norm(gap, axis=2)
+        near = far.argmin(1)
+        along, lane = near / 79, np.floor((gap[np.arange(len(row)), near, 1] + 8) * 1.4)
+        seed = number * 7 + right * 3
+        dry = 1 - .42 * chance(lane, seed, 1)
+        on = (far.min(1) < wide * np.interp(along, (0, .15, 1), (.8, 1, .8))) & (along < dry)
+        tone = chance(lane, seed, 2)
+        key = np.select([along > dry - .13, along > dry - .32, tone > .72, tone < .22], ["e", "d", "b", "c"], "a")
+        keys = np.where(on & ((keys == ".") | (keys == "e") | (keys == "d")), key, keys)
+    return keys
 
 
 def his_painter(face, palette, alpha):
     def paint(p, n, soft, _):
         x, forward, z = p.T
         row, column = (np.floor(v * male.DENSITY + .5).astype(int) for v in (z, x))
-        if face is None:
-            keys = highland(x, forward, z, row, np.where(n[:, 1] > .35, column, np.floor(forward * male.DENSITY + .5) + 40))
+        ahead = n[:, 1] > .35
+        around = np.where(ahead, np.abs(x) * male.DENSITY, (np.abs(x) + np.maximum(.095 - forward, 0)) * male.DENSITY)
+        if face == "highland":
+            keys = highland(x, forward, z, row, ahead)
+        elif isinstance(face[0], list):
+            keys = np.where(forward > .018, np.where(x > -.004, strokes(face[0], around, z * male.DENSITY, 1), strokes(face[-1], around, z * male.DENSITY, 0)), ".")
         else:
             top, left, text = face
             rows = text.split()
-            around = np.where(n[:, 1] > .35, np.abs(column), np.floor((np.abs(x) + np.maximum(.095 - forward, 0)) * male.DENSITY + .5)).astype(int)
+            around = np.floor(around + .5).astype(int)
             around = around if left == 0 else around * np.where(x < 0, -1, 1) - left
             down = top - row
             on = (down >= 0) & (down < len(rows)) & (around >= 0) & (around < len(rows[0])) & (forward > .018)
             keys = np.array([rows[d][a] if a < len(rows[d]) else "." for d, a in zip(np.where(on, down, 0), np.where(on, around, 0))])
             keys = np.where(on, keys, ".")
+        if not isinstance(face[0], int):  # Paint keeps clear of the eyes and the mouth.
+            side = np.abs(column)
+            keys = np.where((forward > .08) & ((row >= 214) & (row <= 216) & (side >= 3) & (side <= 7) | (row == 205) & (side <= 3)), ".", keys)
         result = np.zeros((len(p), 3))
         for key, (color, cover) in palette.items():
             result[keys == key] = cover * 255 if alpha else [int(color[k:k + 2], 16) for k in (0, 2, 4)]

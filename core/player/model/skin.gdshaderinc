@@ -10,6 +10,7 @@ uniform sampler2D face : filter_nearest_mipmap, hint_default_black;
 // The eyes when closed or dead: red is painted over with skin, green is the lashes of closed eyes, blue the Xs.
 uniform sampler2D marks : filter_nearest_mipmap, hint_default_black;
 uniform sampler2D paint : source_color, filter_nearest_mipmap, hint_default_transparent; // Makeup, scars and the like, over the skin and the open eyes.
+uniform vec3 painted_brow : source_color = vec3(0.353, 0.176, 0.071); // Never set. 5a2d12: eyebrows that a face draws in this colour take on that of the hair.
 uniform vec4 dyed_brow : source_color = vec4(0.0); // Goes over the colour of the eyebrows.
 uniform bool drawn_brows = false; // The paint has eyebrows of its own.
 uniform int eyes = 0; // 0 open, 1 closed, 2 dead.
@@ -34,7 +35,12 @@ void fragment() {
 	vec3 body = mix(on_skin ? skin_tone : texture(albedo, UV).rgb, worn.rgb, worn.a);
 	ALBEDO = body * (1.0 - part.r - part.g) + part.r * iris + part.g * iris_shade;
 	vec4 makeup = texture(paint, UV);
-	ALBEDO = mix(ALBEDO, distance(makeup.rgb, PAINTED_SKIN) < 0.02 ? skin_tone : makeup.rgb, makeup.a);
+	if (distance(makeup.rgb, PAINTED_SKIN) < 0.02) {
+		makeup.rgb = skin_tone;
+	} else if (distance(makeup.rgb, painted_brow) < 0.012) {
+		makeup.rgb = mix(skin_tone, brow.rgb, brow.a);
+	}
+	ALBEDO = mix(ALBEDO, makeup.rgb, makeup.a);
 	if (eyes > 0) {
 		vec3 mark = texture(marks, UV).rgb;
 		ALBEDO = mix(ALBEDO, mix(skin_tone, lid.rgb, lid.a), mark.r);
