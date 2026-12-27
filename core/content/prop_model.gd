@@ -14,6 +14,8 @@ static func create(def: PropDef) -> Node3D:
 	elif def.item != &"":
 		root.add_child(Registry.items[def.item].lay_out(def.item_at, -PI / 4.0))
 	root.process_mode = Node.PROCESS_MODE_DISABLED
+	for sparks: CPUParticles3D in root.find_children("*", "CPUParticles3D", true, false):
+		sparks.local_coords = true # Or they would stay behind when a preview moves.
 	for body: CollisionObject3D in root.find_children("*", "CollisionObject3D", true, false):
 		body.collision_layer = 0
 		body.collision_mask = 0
