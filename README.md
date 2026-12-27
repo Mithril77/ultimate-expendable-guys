@@ -11,7 +11,8 @@ This is the bare foundation. The art is grey boxes and the numbers are placehold
 3. Press **F5**, then **Host game** and **Normal mode**. One player is enough.
 
 To try it with two players on one computer, use **Debug > Customize Run Instances** to open two windows. Host in one and join `127.0.0.1` from the other.
-Over the internet, the host must forward UDP port 24565 until Steam networking is added.
+For that, untick **Play over Steam** before hosting.
+Over the internet, start Steam first, host with **Play over Steam** ticked and send your friends the code shown in the lobby. Without Steam, the host must forward UDP port 24565.
 
 | Control | Placing | Fighting |
 |---|---|---|

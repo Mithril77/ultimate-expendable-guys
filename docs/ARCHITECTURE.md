@@ -53,12 +53,17 @@ Put these after a bare `--`.
 | `--shots=<folder>` | Save a picture of each phase (needs a window) |
 | `--smoke` | Print the result and quit when the match ends |
 
-## Adding Steam
+## Steam
 
-1. Register on Steamworks and get an app ID (480 is Valve's public test ID).
-2. Add the GodotSteam GDExtension for Godot 4.4+ and check it against 4.8. **This has not been tried yet.**
-3. In `Session.host()` and `Session.join()`, create a `SteamMultiplayerPeer` in place of the ENet one, and add lobby invites. Keep ENet for the smoke test.
+`Session` opens Steam lobbies through the GodotSteam GDExtension (4.24 or newer, for Godot 4.4+), which goes in `addons/godotsteam`. Without it, or with Steam closed, only IP addresses work.
+
+- The host's lobby gets a five-letter code. Joining looks the code up in Steam's lobby list.
+- It uses 480, Valve's public test ID. Set `STEAM_APP_ID` in `core/session.gd` once the game has its own.
+- Two players need two Steam accounts on two computers. To test alone, untick "Play over Steam" and join `127.0.0.1`.
+- Headless copies never start Steam, so the smoke test always runs over IP.
 
 ## Third-party code
 
 `addons/netfox*` 1.49.12, MIT licence, unmodified. https://github.com/foxssake/netfox
+
+`addons/godotsteam` 4.24, MIT licence, unmodified apart from leaving out the Android, ARM and 32-bit builds. https://codeberg.org/godotsteam/godotsteam
