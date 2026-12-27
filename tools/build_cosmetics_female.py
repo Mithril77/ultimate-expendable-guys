@@ -2259,9 +2259,9 @@ def ranger_corset():
     skin = lambda name: female.verts[body.points[name]]
     held = lambda name: body.weights[body.points[name]]
     chest = {"chest": 1}
-    rows = {"top": ((1.297, 1.305, 1.313, 1.302, 1.244, 1.266, 1.276, 1.276), ((0, .101), (.036, .112), (.074, .112), (.115, .080), (.123, -.026), (.113, -.089), (.072, -.119), (0, -.113)), chest),
-            "bust": ((1.262, 1.262, 1.262, 1.258, 1.234, 1.244, 1.246, 1.246), ((0, .121), (.034, .134), (.070, .139), (.127, .099), (.122, -.022), (.110, -.080), (.070, -.108), (0, -.101)), chest),
-            "puff": ((1.226, 1.226, 1.226, 1.226, 1.220, 1.224, 1.224, 1.224), ((0, .110), (.036, .126), (.072, .128), (.118, .084), (.117, -.018), (.105, -.068), (.065, -.095), (0, -.087)), {"chest": .9, "spine": .1}),
+    rows = {"top": ((1.279, 1.286, 1.292, 1.284, 1.244, 1.266, 1.276, 1.276), ((0, .101), (.036, .112), (.074, .112), (.122, .086), (.123, -.026), (.113, -.089), (.072, -.119), (0, -.113)), chest),
+            "bust": ((1.262, 1.262, 1.262, 1.258, 1.234, 1.244, 1.246, 1.246), ((0, .121), (.034, .134), (.070, .139), (.1265, .095), (.122, -.022), (.110, -.080), (.070, -.108), (0, -.101)), chest),
+            "puff": ((1.222, 1.221, 1.221, 1.223, 1.220, 1.224, 1.224, 1.224), ((0, .110), (.036, .126), (.072, .128), (.115, .076), (.117, -.018), (.105, -.068), (.065, -.095), (0, -.087)), {"chest": .9, "spine": .1}),
             "low": (1.206, ((0, .095), (.036, .099), (.070, .096), (.107, .055), (.111, -.007), (.100, -.055), (.061, -.086), (0, -.077)), {"chest": .8, "spine": .2}),
             "rib": (1.160, ((0, .094), (.036, .093), (.060, .087), (.092, .047), (.100, -.008), (.090, -.045), (.052, -.069), (0, -.060)), {"spine": .55, "chest": .45}),
             "waist": (1.105, ((0, .096), (.030, .095), (.054, .089), (.082, .048), (.090, -.006), (.080, -.036), (.047, -.056), (0, -.049)), {"spine": 1}),
@@ -2272,17 +2272,38 @@ def ranger_corset():
     for name, (z, spots, weight) in rows.items():
         for i, (x, y) in enumerate(spots):
             cloth.add(f"{name}{i}", (x, y, z[i] if isinstance(z, tuple) else z), weight)
-    for high, down in zip(rows, list(rows)[1:]):
+    # Over the bust it follows her closely, with a soft dip in the middle: a point more between every two in front, and two rows more.
+    for name, high, down in (("upper", "top", "bust"), ("lower", "bust", "puff")):
+        for i in range(8):
+            cloth.add(f"{name}{i}", cloth.points[f"{high}{i}"].lerp(cloth.points[f"{down}{i}"], .5), chest)
+    figure = BVHTree.FromPolygons(female.verts, [f for f in body.faces if all("chest" in body.weights[v] for v in f)])
+    fine = ["top", "upper", "bust", "lower", "puff", "low"]
+    for name in fine:
+        for i in range(3):
+            cloth.add(f"{name}{i}m", cloth.points[f"{name}{i}"].lerp(cloth.points[f"{name}{i + 1}"], .5), cloth.weights[f"{name}{i}"])
+        if name != "low":
+            for i in ("2m", "2", "1m", "1", "0m"):
+                at = cloth.points[name + i]
+                hit = figure.ray_cast(Vector((at.x, .5, at.z)), Vector((0, -1, 0)))[0]
+                at.y = hit.y + .005
+            cloth.points[name + "0"].y = cloth.points[name + "0m"].y - .008
+    columns = ["0", "0m", "1", "1m", "2", "2m", "3", "4", "5", "6", "7"]
+    for high, down in zip(fine, fine[1:]):
+        for a, b in zip(columns, columns[1:]):
+            cloth.face(f"{high}{a} {high}{b} {down}{b} {down}{a}", BLOUSE, (0, -.008, cloth.points[down + "4"].z))
+    coarse = ["low", "rib", "waist", "navel", "hip", "hem", "tuck"]
+    for high, down in zip(coarse, coarse[1:]):
         for i in range(7):
-            cloth.face(f"{high}{i} {high}{i + 1} {down}{i + 1} {down}{i}", LINING if down == "tuck" else BLOUSE, (0, 0, 1.5) if down == "tuck" else (0, -.008, cloth.points[down + "4"].z))
-    cloth.clear(BLOUSE, 1.02, 1.30, .004, arms=False)
+            between = f"{high}{i}m" if high == "low" and i < 3 else ""
+            cloth.face(f"{high}{i} {between} {high}{i + 1} {down}{i + 1} {down}{i}", LINING if down == "tuck" else BLOUSE, (0, 0, 1.5) if down == "tuck" else (0, -.008, cloth.points[down + "4"].z))
+    cloth.clear(BLOUSE, 1.02, 1.29, .004, arms=False)
     # A frill along the top, that turns in to her skin.
-    edge = [(cloth.points[f"top{i}"].lerp(cloth.points[f"top{min(i + 1, 7)}"], t)) for i in range(7) for t in (0, .5)] + [cloth.points["top7"].copy()]
+    edge = [cloth.points[f"top{i}m"].copy() if t and i < 3 else cloth.points[f"top{i}"].lerp(cloth.points[f"top{i + 1}"], t) for i in range(7) for t in (0, .5)] + [cloth.points["top7"].copy()]
     for i, at in enumerate(edge):
         away = Vector((at.x, at.y + .010, 0)).normalized()
         cloth.add(f"seam{i}", at + away * .002 - Vector((0, 0, .004)), chest)
-        cloth.add(f"ruffle{i}", at + away * (.004 if i % 2 else .011) + Vector((0, 0, .013 if i % 2 else .007)), chest)
-        inwards = away * (.020 if i < 6 else .010)
+        cloth.add(f"ruffle{i}", at + away * (.003 if i % 2 else .008) + Vector((0, 0, .010 if i % 2 else .005)), chest)
+        inwards = away * (.030 if i == 0 else .010)
         cloth.add(f"skin{i}", at - Vector((0 if at.x == 0 else inwards.x, inwards.y, .008)), chest)
     for i in range(14):
         cloth.face(f"seam{i} seam{i + 1} ruffle{i + 1} ruffle{i}", BLOUSE, (0, -.010, edge[i].z))
@@ -2290,7 +2311,7 @@ def ranger_corset():
 
     # The straps, from the bust over each other to the choker. Mirrored at the middle, so they cross.
     neck = {"chest": .3, "head": .7}
-    path = (((.082, .108, 1.313), (.8, .6), chest), ((.044, .074, 1.335), (.55, .85), chest), ((0, .038, 1.358), (0, 1), chest), ((.017, .008, 1.386), (.9, -.45), {"chest": .7, "head": .3}), ((.026, -.012, 1.426), (1, -.2), neck))
+    path = (((.080, .109, 1.292), (.8, .6), chest), ((.044, .080, 1.326), (.55, .85), chest), ((0, .038, 1.358), (0, 1), chest), ((.017, .008, 1.386), (.9, -.45), {"chest": .7, "head": .3}), ((.026, -.012, 1.426), (1, -.2), neck))
     for i, ((x, y, z), (u, v), weight) in enumerate(path):
         for end, by in (("a", .0062), ("b", -.0062)):
             cloth.add(f"strap{i}{end}", (max(0, x + u * by), y + .003, z + v * by), weight)
@@ -2338,10 +2359,10 @@ def ranger_corset():
         long = np.modf(np.abs(np.sin((column + deep) * 12.9898 + 4) * 43758.5453))[0]
         # The linen: gathered at the frill and down into the corset, smooth between them.
         linen = 4 + (n[:, 2] > .30) - (n[:, 2] < -.35)
-        linen = np.where((z > 1.300 - .026 * long) & (long > .40) & front, 3, linen)
-        linen = np.where((z < 1.226 + .024 * long) & (long > .35), 3, linen)
-        linen = np.where((z < 1.221) | front & (side < .005) & (z < 1.285), 2, linen)
-        bow = front & (z > 1.268) & (z < 1.300) & ((np.abs(np.abs(z - 1.292) - side * .5) < .0045) & (side < .020) | (np.abs(side - (1.292 - z) * .45) < .0045) & (z < 1.292))
+        linen = np.where((z > 1.281 - .018 * long) & (long > .40) & front, 3, linen)
+        linen = np.where((z < 1.224 + .016 * long) & (long > .35), 3, linen)
+        linen = np.where((z < 1.217) | front & (side < .005) & (z < 1.260), 2, linen)
+        bow = front & (z > 1.248) & (z < 1.280) & ((np.abs(np.abs(z - 1.272) - side * .5) < .0045) & (side < .020) | (np.abs(side - (1.272 - z) * .45) < .0045) & (z < 1.272))
         linen = np.where(bow, 10, linen)
         # The corset: panels with seams, a trimmed edge, lacing down the front, and a brass plate where that ends.
         hide = 14 + (n[:, 2] > .30) - (n[:, 2] < -.40)
@@ -2419,7 +2440,7 @@ def ranger_skirt():
     for c in range(10):
         cloth.strip(f"skirt{c}", [spot(c * 3, z, .010) for z in JOINTS])
     # The waist goes all the way round, down to under the belt.
-    for name, z, out in (("yoke0", 1.003, .007), ("yoke1", .955, .009), ("yoke2", .912, .011)):
+    for name, z, out in (("yoke0", 1.003, .009), ("yoke1", .955, .013), ("yoke2", .912, .014)):
         for c in range(0, COLUMNS, 2):
             cloth.add(f"{name}_{c}", spot(c, z, out), weight(c, max(z, .936)))
             if name != "yoke1":
