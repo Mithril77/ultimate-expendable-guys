@@ -11,7 +11,11 @@ static func owns(id: StringName) -> bool:
 	var def: CosmeticDef = Registry.cosmetics[id]
 	var file := _load()
 	# "unlocked" is from when a piece came in all its colours at once. Those stay owned.
-	return def.starter or id in file.get_value("collection", "owned", []) or def.base in file.get_value("collection", "unlocked", [])
+	var owned: Array = file.get_value("collection", "owned", [])
+	# Hair was unlocked in one colour at a time, before those became a choice of their own. Any of them will do.
+	if def.slot in [&"hair", &"beard"] and owned.any(func(old: StringName) -> bool: return str(old).begins_with(id + ".")):
+		return true
+	return def.starter or id in owned or def.base in file.get_value("collection", "unlocked", [])
 
 
 ## For the body they have selected. Leaves out what is archived.

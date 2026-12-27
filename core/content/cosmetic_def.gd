@@ -11,17 +11,20 @@ extends Resource
 ## or swaps it for a buzz cut (or nothing, see `bald_under_helmet`) if it covers the whole head. Thin hair always stays as it is.
 enum HairFit { LOOSE, SQUEEZED, BUZZED }
 
+## What hairstyles and beards are painted in, dark to light, his and hers. The hair colour's `tones` take their place.
+const HIS_HAIR: Array[Color] = [Color8(43, 28, 21), Color8(59, 40, 29), Color8(76, 53, 39), Color8(93, 67, 50)]
+const HER_HAIR: Array[Color] = [Color8(50, 28, 21), Color8(72, 41, 29), Color8(97, 58, 41), Color8(124, 79, 56)]
 const SKIN := preload("res://core/player/model/skin.gdshader")
 ## From the male's head to the female's, for hats picked up from him. Scaled about HEAD_BASE like hers in tools/build_character_female.py.
 const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 0.93)), Vector3(0, 0.001, 0.035))
 
 @export var display_name := ""
-@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes or skin. Wearing something replaces whatever is in the same slot.
+@export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes, skin or hair_color. Wearing something replaces whatever is in the same slot.
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var archived := false ## Out of the loot chests, so only the debug key gives it. Whoever has it already keeps it.
 @export var bone := &"head"
-@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, faces, undergarments, or the eyebrows of someone bald.
+@export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, hair colours, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.
 @export var her_skin: Texture2D ## Only for skin colours: the same for the female.
 @export var on_skin := false ## Only for thin hair: its textures are see-through where the skin shows.
@@ -29,19 +32,23 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var painted_lids := false ## Only for faces: closed eyes have the swatch's colour, so each colour has its own.
 @export var brow := Color.TRANSPARENT ## Only for faces: the colour of the eyebrows, if they shouldn't match the hair.
 @export var drawn_brows := false ## Only for faces: the paint has eyebrows, instead of the ones that match the hair.
-@export var shared := false ## Only for hats, skin and eye colours, in content/cosmetics: the female can wear it too, and owning it counts for both.
+@export var shared := false ## Only for hats, and skin, eye and hair colours, in content/cosmetics: the female can wear it too, and owning it counts for both.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
 @export var hides_beard := false ## Only for hats that close over the chin.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
-@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. The hair's is also for the eyebrows: see-through means none, in this skin colour.
+@export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. A hair colour's is also for the eyebrows. Hair has none, unless it is see-through, which means no eyebrows.
+
+@export var tones: Array[Color] = [] ## Only for hair colours: four, dark to light.
 
 var female := false ## Which body it is for. Set by the Registry.
 var id := &"" ## The folder name, after "female/" for hers, then ".1" and so on for its other colours. Set by the Registry.
 var base := &"" ## The same without the colour.
 var texture: Texture2D ## Null for the model's own.
 var swatch := Color.BLACK
+
+static var _dyed: Dictionary[String, Texture2D] = {} ## Hair and beards in every colour seen so far.
 
 
 ## Whether this body can choose it.
@@ -53,7 +60,9 @@ func suits(on_female: bool) -> bool:
 func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	for part in hides:
 		(skeleton.get_node(NodePath(part)) as Node3D).hide()
-	if slot == &"face":
+	if slot == &"hair_color": # For the hair and the beard that go on after it.
+		skeleton.set_meta(&"hair_color", self)
+	elif slot == &"face":
 		_paint_face(skeleton)
 	elif skin:
 		_paint_body(skeleton, on_female)
@@ -70,7 +79,7 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	if on_skin:
 		_lay_on_skin(model, skeleton)
 	else:
-		paint(model)
+		paint(model, skeleton)
 	if on_female and not female:
 		model.transform = TO_HER_HEAD * model.transform
 	model.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * model.transform
@@ -100,15 +109,53 @@ static func _set_shape(model: Node3D, shape_name: StringName, on: bool) -> bool:
 	return found
 
 
-## Gives a copy of the model this colour.
-func paint(model: Node3D) -> void:
-	if texture == null:
+## Gives a copy of the model this colour. Hair takes the hair colour of whoever has this skeleton.
+func paint(model: Node3D, skeleton: Skeleton3D = null) -> void:
+	if texture == null and slot not in [&"hair", &"beard"]:
 		return
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
 		for surface in mesh.mesh.get_surface_count():
 			var material: BaseMaterial3D = mesh.mesh.surface_get_material(surface).duplicate()
-			material.albedo_texture = texture
+			material.albedo_texture = texture if texture else _dye(material.albedo_texture, skeleton)
 			mesh.set_surface_override_material(surface, material)
+
+
+## This hair's texture in the hair colour. Whatever isn't painted in the tones of hair, like a silver ring, stays as it is.
+func _dye(own: Texture2D, skeleton: Skeleton3D) -> Texture2D:
+	var color: CosmeticDef = skeleton.get_meta(&"hair_color") if skeleton and skeleton.has_meta(&"hair_color") else null
+	if color == null or own == null or slot not in [&"hair", &"beard"]:
+		return own
+	var key := "%s %s" % [id, color.id]
+	if _dyed.has(key):
+		return _dyed[key]
+	var image := own.get_image()
+	if image == null: # On a server without a screen.
+		return own
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGBA8)
+	var pixels := image.get_data()
+	var swaps: Dictionary[int, Color] = {}
+	for i in range(0, pixels.size(), 4):
+		var seen := pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2]
+		if not swaps.has(seen):
+			swaps[seen] = _swap(Color8(pixels[i], pixels[i + 1], pixels[i + 2]), color)
+		var tone := swaps[seen]
+		pixels[i] = tone.r8
+		pixels[i + 1] = tone.g8
+		pixels[i + 2] = tone.b8
+	image.set_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8, pixels)
+	image.generate_mipmaps()
+	_dyed[key] = ImageTexture.create_from_image(image)
+	return _dyed[key]
+
+
+## Thin hair is a little off its tones, because it is stored see-through.
+func _swap(own: Color, color: CosmeticDef) -> Color:
+	var painted := HER_HAIR if female else HIS_HAIR
+	for i in painted.size():
+		if absi(own.r8 - painted[i].r8) + absi(own.g8 - painted[i].g8) + absi(own.b8 - painted[i].b8) <= 12:
+			return color.tones[i]
+	return own
 
 
 ## Lets the skin colour show through a thin haircut or beard.
@@ -117,7 +164,7 @@ func _lay_on_skin(model: Node3D, skeleton: Skeleton3D) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			var material := ShaderMaterial.new()
 			material.shader = SKIN
-			material.set_shader_parameter(&"under", texture if texture else (mesh.mesh.surface_get_material(surface) as BaseMaterial3D).albedo_texture)
+			material.set_shader_parameter(&"under", texture if texture else _dye((mesh.mesh.surface_get_material(surface) as BaseMaterial3D).albedo_texture, skeleton))
 			material.set_shader_parameter(&"on_skin", true)
 			if skeleton.has_meta(&"skin_tone"):
 				material.set_shader_parameter(&"skin_tone", skeleton.get_meta(&"skin_tone"))

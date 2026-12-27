@@ -6,10 +6,11 @@ extends Control
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {skin = "Skin Color", eyes = "Eye Color", hair = "Hair", beard = "Beard", face = "Face", hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments"}
-const LOOKS: Array[StringName] = [&"skin", &"eyes", &"hair", &"beard", &"face"]
+const SLOT_NAMES: Dictionary[StringName, String] = {skin = "Skin Color", eyes = "Eye Color", hair_color = "Hair Color", hair = "Hair", beard = "Beard", face = "Face", hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments"}
+const LOOKS: Array[StringName] = [&"skin", &"eyes", &"hair_color", &"hair", &"beard", &"face"]
 const CLOTHES: Array[StringName] = [&"hat", &"upper", &"lower", &"under"]
-const ONLY_COLORS: Array[StringName] = [&"skin", &"eyes"]
+const ONLY_COLORS: Array[StringName] = [&"skin", &"eyes", &"hair_color"]
+const NO_COLORS: Array[StringName] = [&"hair", &"beard"] ## They take the hair colour.
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
@@ -105,6 +106,8 @@ func _add_section(slot: StringName, page: Container) -> void:
 	swatches.add_theme_constant_override(&"h_separation", 10)
 	swatches.add_theme_constant_override(&"v_separation", 10)
 	section.add_child(swatches)
+
+	swatches.visible = slot not in NO_COLORS
 
 	page.add_child(section)
 	_rows[slot] = [choice, swatches]

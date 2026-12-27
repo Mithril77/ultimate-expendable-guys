@@ -94,8 +94,13 @@ func wear(cosmetic: CosmeticDef) -> void:
 	set_ghost(_ghost)
 	_fit_hair()
 	var skin: ShaderMaterial = _head().get_surface_override_material(0)
-	if cosmetic.slot == &"hair":
-		skin.set_shader_parameter(&"brow", cosmetic.swatch)
+	if cosmetic.slot in [&"hair", &"hair_color"] and _worn.has(&"hair_color"): # The eyebrows match, unless this hair comes without any.
+		var has_brows: bool = not _worn.has(&"hair") or _worn[&"hair"].swatch.a > 0.0
+		skin.set_shader_parameter(&"brow", _worn[&"hair_color"].swatch if has_brows else Color.TRANSPARENT)
+	if cosmetic.slot == &"hair_color":
+		for slot: StringName in [&"hair", &"beard"]:
+			if _worn.has(slot):
+				wear(_worn[slot])
 	elif cosmetic.slot == &"eyes":
 		skin.set_shader_parameter(&"iris", cosmetic.swatch)
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
@@ -116,7 +121,7 @@ func _fit_hair() -> void:
 	var hair: CosmeticDef = _worn[&"hair"]
 	_holders[&"hair"].visible = not is_thick or fit != CosmeticDef.HairFit.BUZZED
 	if not _holders[&"hair"].visible and not hair.bald_under_helmet:
-		_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "female/shaved" if hair.female else "buzz_cut"))].attach(_skeleton)
+		_buzz_cut = Registry.cosmetics[&"female/shaved" if hair.female else &"buzz_cut"].attach(_skeleton)
 		set_ghost(_ghost)
 
 

@@ -21,6 +21,7 @@ from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, see_throu
 
 COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
 # Dark to light.
+# Every hairstyle and beard is painted in these four. The game swaps them for the hair colour: see CosmeticDef.HIS_HAIR.
 HAIR = ["2b1c15", "3b281d", "4c3527", "5d4332"]
 LINEN = ["5f523f", "7d6e55", "988869", "a59475", "ad9c7c", "bbab8b"]
 PALE_LINEN = ["5a5141", "796e5a", "978b72", "aca085", "b7ab90", "c5b99f"]
@@ -31,21 +32,10 @@ BANDANA = ["08080a", "101013", "1b1b1f", "27272c", "b9b4a6"]  # The last is the 
 IRON = ["1a191b", "2d2c2f", "434246", "5e5c5e"]
 STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63", "797c80", "95989a"]  # The last three are 2 to 4 again, where rust gathers.
 POT = ["2a2d32", "4f545a", "7c8187", "a2a6aa", "c3c6c8", "e6e8e8"] * 2  # The second six are where rust gathers.
-OTHER_HAIR = [["120e0d", "1c1614", "28201d", "352b27"], ["43331f", "594630", "6f5a40", "867051"]]  # Black, dark blond.
 ON_SKIN = ("shaved", "stubble", "warrior_cut")  # The skin shows through these, so their textures are see-through there. Their def.tres sets on_skin.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
 COLORS = {
-    "shaved": ("HAIR", OTHER_HAIR),
-    "buzz_cut": ("HAIR", OTHER_HAIR),
-    "monk_cut": ("HAIR", OTHER_HAIR),
-    "shaggy_hair": ("HAIR", OTHER_HAIR),
-    "wolf_cut": ("HAIR", OTHER_HAIR),
-    "warrior_cut": ("HAIR", OTHER_HAIR),
-    "stubble": ("HAIR", OTHER_HAIR),
     "bandana": ("BANDANA", [["2c0c0d", "461415", "661f1f", "7c2a28", "c4bba9"], ["10182a", "18243d", "24365a", "2f456f", "bcbab0"], ["1b2014", "2a311f", "3e472e", "4d573a", "bfb99f"]]),  # Red, navy, olive.
-    "short_beard": ("HAIR", OTHER_HAIR),
-    "van_dyke": ("HAIR", OTHER_HAIR),
-    "long_beard": ("HAIR", OTHER_HAIR),
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
     "linen_shirt": ("PALE_LINEN", [["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "625f43", "6b6849"], ["301f17", "422b20", "543729", "623f2f", "694433", "734a38"]]),  # Moss, russet.
     "cargo_pants": ("CARGO", [["1f1610", "31241a", "433225", "503d2d", "5a4634", "6a5441"], ["1b2015", "2a3120", "3a432d", "465036", "505a3e", "606b4b"]]),  # Brown, green.

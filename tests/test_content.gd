@@ -58,11 +58,13 @@ func test_cosmetics_fit_the_body() -> void:
 			check(CosmeticDef.fit_together(hair, null, CosmeticDef.HairFit.SQUEEZED), "%s: hair needs an under_hat shape" % def.id)
 			hair.free()
 		check(def.colors.is_empty() or def.swatches.size() == def.colors.size() + 1, "%s: needs a swatch per colour" % def.id)
+		check((def.tones.size() == 4) == (def.slot == &"hair_color") and (def.slot == &"hair_color" or def.tones.is_empty()), "%s: hair colours need four tones, and nothing else has any" % def.id)
+		check(def.slot not in [&"hair", &"beard"] or def.colors.is_empty(), "%s: hair takes the hair colour, so it has no colours of its own" % def.id)
 		for part in def.hides:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check_equal(def.female, def.id.begins_with("female/"))
-		check(def.shared == (def.slot in [&"hat", &"skin", &"eyes"]) and not (def.shared and def.female), "%s: hats, skin and eye colours have to be shared, and nothing else can be" % def.id)
+		check(def.shared == (def.slot in [&"hat", &"skin", &"eyes", &"hair_color"]) and not (def.shared and def.female), "%s: hats, and skin, eye and hair colours have to be shared, and nothing else can be" % def.id)
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
@@ -74,8 +76,11 @@ func test_cosmetics_fit_the_body() -> void:
 	for slot in Outfit.SLOTS:
 		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &""), Outfit.DEFAULT_FEMALE[slot], Outfit.FALLBACK_FEMALE.get(slot, &"")]:
 			check(id == &"" or Registry.cosmetics[id].starter, "%s: worn from the start, so it must be a starter" % id)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	var old := {hair = &"female/bob.2", beard = &"stubble.1"} # From before hair colours were a choice of their own.
+	Outfit._split_hair_color(old)
+	check_equal(old, {hair = &"female/bob", beard = &"stubble", hair_color = &"hair_blond"})
 	for body in bodies:
 		body.free()
 

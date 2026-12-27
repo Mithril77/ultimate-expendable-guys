@@ -18,10 +18,9 @@ Cloth = cosmetics.Cloth
 body.verts = female.upright_verts  # Everything here is laid out on the upright body, and moved with her head at the end.
 PLACE = Vector((0, female.FORWARD, female.LONGER))
 cosmetics.COSMETICS = cosmetics.COSMETICS.with_name("cosmetics_female")
-# Dark to light: chestnut, then black, blonde and red.
+# Dark to light. The game swaps them for the hair colour: see CosmeticDef.HER_HAIR.
 cosmetics.HAIR = ["321c15", "48291d", "613a29", "7c4f38"]
-OTHER_HAIR = [["131014", "1e1a20", "2b262e", "3d3741"], ["6b4f30", "8d6e43", "ae8d59", "c9ab76"], ["451611", "651f18", "872f22", "a6452f"]]
-cosmetics.COLORS = {name: ("HAIR", OTHER_HAIR) for name in ("shaved", "bob", "half_up", "braided_bun", "viking_braids")}
+cosmetics.COLORS = {}
 # Clothes: the cloth, then the leather or felt over it, then the sash. The skirt and the bodice match in every colour.
 CREAM, MOSS, RUSSET = ["5f5444", "80735e", "a09480", "b9ad95", "c8bda5", "d6ccb6"], ["2d2b1f", "3e3c2a", "4f4c36", "5b583e", "67644a", "747154"], ["301f17", "422b20", "543729", "653f2e", "744a38", "845844"]
 cosmetics.SKIRT = CREAM
