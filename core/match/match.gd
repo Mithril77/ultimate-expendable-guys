@@ -309,6 +309,9 @@ func _server_pick_up() -> void:
 	var item := item_in_reach(get_player(id))
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
 		_dirty = true
+		var def: ItemDef = Registry.items[item.id]
+		if def.complaint != &"" and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE:
+			hear(def.complaint, get_player(id).global_position + Vector3.UP * 1.5)
 
 
 ## Drops what is in hand, or puts down whoever is over the shoulder.

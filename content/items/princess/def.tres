@@ -15,4 +15,5 @@ in_arms = true
 animal_health = 100
 light = ExtResource("throw")
 is_person = true
-cry = &"hurt_female"
+cry = &"princess_hurt"
+complaint = &"princess_hey"

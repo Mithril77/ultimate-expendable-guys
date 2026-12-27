@@ -15,6 +15,7 @@ const WAVE_TIME := 2.8 ## Seconds that she waves for help,
 const WAVE_EVERY := Vector2(5.0, 12.0) ## after standing still for this long.
 const WAVE_RATE := 15.0 ## Radians per second.
 const BOUNCE := 0.07 ## Metres, up on her toes.
+const QUIET := 1.5 ## Seconds without whining after she said something else.
 const HANDED_OVER := 0.5 ## Seconds in which the next one can take over the pose of the last, as she is picked up or thrown.
 
 var carrier: Player ## Whoever has her over the shoulder.
@@ -69,6 +70,8 @@ func show_pig(pig: Dictionary) -> void:
 	_pig = pig
 	var before := mood
 	mood = mood_of(pig)
+	if is_new:
+		_next_oink = maxf(_next_oink, QUIET)
 	if mood != before and not is_new: # What a player would sound like.
 		Sfx.play([&"get_up", &"knockout", &"death"][mood], global_position + Vector3.UP)
 	if _doll and mood == Mood.DEAD and before != Mood.DEAD:
@@ -111,6 +114,8 @@ func _process(delta: float) -> void:
 		if _next_wave <= 0.0:
 			_next_wave = randf_range(WAVE_EVERY.x, WAVE_EVERY.y)
 			_waved = 0.0
+			_next_oink = maxf(_next_oink, WAVE_TIME)
+			Sfx.play(&"princess_help", global_position + Vector3.UP * 1.5)
 	else:
 		_waved += delta
 		_wave(smoothstep(0.0, 0.3, _waved) * smoothstep(WAVE_TIME, WAVE_TIME - 0.4, _waved))

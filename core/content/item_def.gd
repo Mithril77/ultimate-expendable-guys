@@ -36,6 +36,7 @@ extends Resource
 ## Once someone brings her to the finish alive, her prop is empty for good. Its scene uses princess_model.gd.
 @export var is_person := false
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
+@export var complaint := &"" ## What it says when someone picks it up awake, if anything.
 
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
