@@ -14,6 +14,8 @@ static func blacken(model: Node3D) -> void:
 			var texture: Texture2D
 			if old is ShaderMaterial:
 				texture = old.get_shader_parameter(&"albedo")
+				if texture == null: # Thin hair.
+					texture = old.get_shader_parameter(&"under")
 			elif old is BaseMaterial3D:
 				texture = old.albedo_texture
 			var material := StandardMaterial3D.new()

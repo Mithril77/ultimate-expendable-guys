@@ -1,7 +1,8 @@
-"""Builds the undergarments: textures of the whole body with them painted on, for the male and the female.
+"""Builds the skin colours and the undergarments: two layers of textures for the whole body, for the male and the female.
 
 Run after changing a body or its paint: python tools/build_undergarments.py
-Saves content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
+Saves the skin colours as content/cosmetics/<id>/<id>.png and <id>_her.png. Undergarments are only the cloth, see-through elsewhere:
+content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
 Every texture is laid out like the body's own, so that they can be swapped.
 """
 import sys
@@ -14,6 +15,8 @@ import build_character as body
 import paint_character as male
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
+# Dark to light, by id.
+SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"]}
 # Dark to light. The first is each one's own colour.
 LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
 GREIGE = ["574f48", "776e65", "958a7f", "b0a599", "c8beb2"]
@@ -200,27 +203,44 @@ def pick(ramp, tone):
     return np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
 
 
-def save(folder, name, number, sheet):
+def save(folder, name, number, draw, sheet=None):
     (CONTENT / folder / name).mkdir(parents=True, exist_ok=True)
+    if draw:
+        sheet = male.see_through(draw, bare[folder])
     Image.fromarray(sheet[::-1]).save(CONTENT / folder / name / (f"{name}_{number}.png" if number else f"{name}.png"))
 
 
+def save_skins(ending, draw):
+    for name, male.SKIN[:] in SKINS.items():
+        save("cosmetics", name, ending, None, draw())
+    male.SKIN[:] = SKINS["skin"]
+
+
+def her_bare():
+    own, female.GARMENT = female.GARMENT, lambda skin, *_: skin
+    sheet = unwrap(*layout["female"], female.paint)[0]
+    female.GARMENT = own
+    return sheet
+
+
+bare = {"cosmetics": lambda: unwrap(*layout["male"], lambda p, n, soft, _: male.color(p, n, soft, np.zeros(len(p), bool)))[0], "cosmetics_female": her_bare}
 # What build() passes to unwrap() decides the layout.
 layout = {}
 unwrap = male.unwrap
 body.unwrap = lambda *given: layout.update(male=given) or unwrap(*given)
 body.build()
+save_skins(0, bare["cosmetics"])
 for number, male.CLOTH in enumerate(BOXERS):
-    save("cosmetics", "boxers", number, unwrap(*layout["male"])[0])
+    save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
 for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
-    save("cosmetics", "thrall", number, unwrap(*layout["male"], thrall)[0])
+    save("cosmetics", "thrall", number, lambda: unwrap(*layout["male"], thrall)[0])
 
 for number, CLOTH in enumerate(ONE_PIECE):
-    save("cosmetics", "one_piece", number, unwrap(*layout["male"], one_piece)[0])
+    save("cosmetics", "one_piece", number, lambda: unwrap(*layout["male"], one_piece)[0])
 for number, (CLOTH, GOLD) in enumerate(DESIGNER):
-    save("cosmetics", "designer", number, unwrap(*layout["male"], designer)[0])
+    save("cosmetics", "designer", number, lambda: unwrap(*layout["male"], designer)[0])
 for number, CLOTH in enumerate(PLAID):
-    save("cosmetics", "plaid", number, unwrap(*layout["male"], plaid)[0])
+    save("cosmetics", "plaid", number, lambda: unwrap(*layout["male"], plaid)[0])
 
 import build_character_female as female  # Only now: it reshapes the body.
 
@@ -228,26 +248,27 @@ body.eye_marks = female.eye_marks
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
+save_skins("her", her_bare)
 for number, female.LINGERIE in enumerate(UNDERWEAR):
-    save("cosmetics_female", "underwear", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "underwear", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.thrall
 for number, female.THRALL in enumerate((GREIGE, LINEN, UMBER)):
-    save("cosmetics_female", "thrall", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "thrall", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.one_piece
 for number, female.SUIT in enumerate(ONE_PIECE):
-    save("cosmetics_female", "one_piece", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "one_piece", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.lace
 for number, female.LACE in enumerate(ONE_PIECE + [RED]):
-    save("cosmetics_female", "lace", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "lace", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.tactical
 for number, (female.LEATHER, female.FABRIC) in enumerate(TACTICAL):
-    save("cosmetics_female", "tactical", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "tactical", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.nightgown
 for number, female.SATIN in enumerate(SATIN):
-    save("cosmetics_female", "nightgown", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "nightgown", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.kitty
 for number, (female.CLOTH, female.STITCH) in enumerate(KITTY):
-    save("cosmetics_female", "kitty", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "kitty", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.bikini
 for number, female.CLOTH in enumerate(BIKINI):
-    save("cosmetics_female", "bikini", number, unwrap(*layout["female"], female.paint)[0])
+    save("cosmetics_female", "bikini", number, lambda: unwrap(*layout["female"], female.paint)[0])

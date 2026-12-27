@@ -22,12 +22,14 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var archived := false ## Out of the loot chests, so only the debug key gives it. Whoever has it already keeps it.
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, faces, undergarments, or the eyebrows of someone bald.
-@export var skin: Texture2D ## Only for what is painted on, which has no scene. For undergarments, the whole body with them on it. For faces, only the paint, laid out like the body.
+@export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.
+@export var her_skin: Texture2D ## Only for skin colours: the same for the female.
+@export var on_skin := false ## Only for thin hair: its textures are see-through where the skin shows.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
 @export var painted_lids := false ## Only for faces: closed eyes have the swatch's colour, so each colour has its own.
 @export var brow := Color.TRANSPARENT ## Only for faces: the colour of the eyebrows, if they shouldn't match the hair.
 @export var drawn_brows := false ## Only for faces: the paint has eyebrows, instead of the ones that match the hair.
-@export var shared := false ## Only for hats in content/cosmetics: the female can wear it too, and owning it counts for both.
+@export var shared := false ## Only for hats and skin colours, in content/cosmetics: the female can wear it too, and owning it counts for both.
 @export var hair_fit := HairFit.LOOSE ## Only for hats.
 @export var hides_beard := false ## Only for hats that close over the chin.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
@@ -54,7 +56,7 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	if slot == &"face":
 		_paint_face(skeleton)
 	elif skin:
-		_paint_body(skeleton)
+		_paint_body(skeleton, on_female)
 	if scene == null:
 		var nothing := Node3D.new()
 		skeleton.add_child(nothing)
@@ -65,7 +67,10 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	skeleton.add_child(holder)
 	holder.bone_name = bone
 	var model: Node3D = scene.instantiate()
-	paint(model)
+	if on_skin:
+		_lay_on_skin(model, skeleton)
+	else:
+		paint(model)
 	if on_female and not female:
 		model.transform = TO_HER_HEAD * model.transform
 	model.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * model.transform
@@ -106,13 +111,35 @@ func paint(model: Node3D) -> void:
 			mesh.set_surface_override_material(surface, material)
 
 
-func _paint_body(skeleton: Skeleton3D) -> void:
+## Lets the skin colour show through a thin haircut or beard.
+func _lay_on_skin(model: Node3D, skeleton: Skeleton3D) -> void:
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
+		for surface in mesh.mesh.get_surface_count():
+			var material := ShaderMaterial.new()
+			material.shader = SKIN
+			material.set_shader_parameter(&"under", texture if texture else (mesh.mesh.surface_get_material(surface) as BaseMaterial3D).albedo_texture)
+			material.set_shader_parameter(&"on_skin", true)
+			if skeleton.has_meta(&"skin_tone"):
+				material.set_shader_parameter(&"skin_tone", skeleton.get_meta(&"skin_tone"))
+			mesh.set_surface_override_material(surface, material)
+
+
+## The skin and the undergarments are two layers.
+func _paint_body(skeleton: Skeleton3D, on_female: bool) -> void:
+	var layer := &"albedo" if slot == &"skin" else &"under"
+	var own := her_skin if slot == &"skin" and on_female else texture if texture else skin
 	for part: NodePath in [^"Body", ^"Torso", ^"Legs"]:
 		var mesh: MeshInstance3D = skeleton.get_node(part)
 		for surface in mesh.mesh.get_surface_count():
 			if not mesh.get_surface_override_material(surface): # An own copy, or everyone would change.
 				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
-			mesh.get_surface_override_material(surface).set_shader_parameter(&"albedo", texture if texture else skin)
+			mesh.get_surface_override_material(surface).set_shader_parameter(layer, own)
+	if slot == &"skin": # Also for the eyelids, and hair that is already on.
+		skeleton.set_meta(&"skin_tone", swatch)
+		for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+			var material := mesh.get_surface_override_material(0) as ShaderMaterial
+			if material:
+				material.set_shader_parameter(&"skin_tone", swatch)
 
 
 func _paint_face(skeleton: Skeleton3D) -> void:
