@@ -36,7 +36,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
 PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
-PLAIN["cast iron"] = ["0c0c0d", "161617", "212122", "2d2d2e", "3b3b3b", "4a4948", "5d5b59", "7a7774"]
+PLAIN["cast iron"] = ["060607", "0b0b0c", "111112", "18181a", "202022", "2a2a2c", "373739", "4c4c4e"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -1055,22 +1055,36 @@ def claymore_legs():
     return parts, False, PROPS / "claymore", 256
 
 
+DAGAZ = "1000001 1100011 1010101 1001001 1010101 1100011 1000001"
+
+
 def magic_cannon():
-    """The Magic Cannon: an old cast iron barrel tilted 45 degrees up and forwards (-Z) on a stand of thick planks, with one
-    glowing rune carved into its back. Keep it in step with the scene's collision and muzzle. Its numbers are for one
-    3.8 m tall, and `size` brings that down to 2 m."""
-    lean, size = .5 ** .5, .53
-    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 2.05, 0]) * size  # The barrel's own z runs out of its mouth.
-    glyph = np.array([[c == "1" for c in row] for row in RUNES[2].split()])
-    glyph = np.pad(glyph[:, :4], 1)
+    """What the Magic Cannon floats over: a square of planks in a frame."""
+    rng = np.random.default_rng(94)
+    seams = lanes(rng, -.62, .62, 5, .2)
+    boards = [Board([(a, -.64), (b, -.64), (b, .64), (a, .64)], .02, rng.uniform(.1, .108), rng.uniform(-.12, .06)) for a, b in zip(seams, seams[1:])]
+    nails = [(np.array([(a + b) / 2, y, .108]), np.array([0, 0, 1])) for a, b in zip(seams, seams[1:]) for y in (-.5, .5)]
+    for s in (-1, 1):
+        boards.append(Board(level(-.74, .74, s * .68, s * .68, .06), 0, .14, -.05))
+        boards.append(Board([(s * .68 - .06, -.62), (s * .68 + .06, -.62), (s * .68 + .06, .62), (s * .68 - .06, .62)], 0, .135, 0))
+    return [(boards, nails, LAID, HERE)], False
+
+
+def magic_cannon_barrel():
+    """The Magic Cannon itself: a black cast iron barrel tilted 45 degrees up and forwards (-Z), with one glowing rune carved
+    into its back. Keep it in step with the scene's collision and muzzle. Its numbers are blown down by `size`."""
+    lean, size = .5 ** .5, .45
+    tilt, pivot = np.array([[1, 0, 0], [0, -lean, lean], [0, -lean, -lean]]), np.array([0, 1.25, 0])  # The barrel's own z runs out of its mouth.
+    glyph = np.array([[c == "1" for c in row] for row in DAGAZ.split()])
+    glyph = np.pad(glyph, 1)
     edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
 
     def carved(image, at):
         x, y, z = np.moveaxis((at - pivot) / size @ tilt, -1, 0)
         far = np.hypot(x, y)
-        i, j = np.floor(x / .1 + 3).astype(int), np.floor((.02 - z) / .1).astype(int)
-        on = (y < -.4) & (i >= 0) & (i < 6) & (j >= 0) & (j < 9)
-        i, j = np.clip(i, 0, 5), np.clip(j, 0, 8)
+        i, j = np.floor(x / .09 + 4.5).astype(int), np.floor((-.18 - z) / .09).astype(int)
+        on = (y < -.4) & (i >= 0) & (i < 9) & (j >= 0) & (j < 9)
+        i, j = np.clip(i, 0, 8), np.clip(j, 0, 8)
         image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
         image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
         image[(z > 1.54) & (far < .5)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
@@ -1079,34 +1093,21 @@ def magic_cannon():
     parts = [tube([(-1.55, .3), (-1.46, .62), (-1.3, .75), (-.02, .69), (.02, .62), (1.12, .5), (1.36, .54), (1.55, .6)], 0)]
     for z, r in ((-1.18, .8), (.04, .74), (1.1, .57)):
         parts.append(tube([(z - .07, r - .04), (z - .04, r), (z + .04, r), (z + .07, r - .04)], .08))
-    parts.append(tube([(-1.6, .13), (-1.68, .1)][::-1], 0))
+    parts.append(tube([(-1.7, .11), (-1.5, .15)], 0))
     parts.append(tube([(-1.94, .09), (-1.86, .19), (-1.76, .19), (-1.66, .1)], .05))  # The knob.
     for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
         a, b = [np.array([.55 * np.cos(t), .55 * np.sin(t), 1.6]) * size / [np.cos(np.pi / 8), np.cos(np.pi / 8), 1] for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
         out = (a + b) / 2 * [1, 1, 0]
         boards, nails, turn, at = limb(a, b, .13 * size, .1 * size, .08, "cast iron", out / np.linalg.norm(out), stamp="lip")
         parts.append((boards, nails, tilt @ turn, tilt @ at + pivot))
-    # The stand: a cheek of three planks on either side, on two beams with planks across.
-    rng = np.random.default_rng(94)
-    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-    for s in (-1, 1):
-        planks, nails = [], []
-        for low, high, wide, top in ((.16, .5, .72, .62), (.5, .82, .6, .5), (.82, 1.2, .44, .32)):
-            planks.append(Board([(-wide, low), (wide, low), (top, high - .008), (-top, high - .008)], -.075, .075, rng.uniform(-.1, .08)))
-            nails += [(np.array([x * top, (low + high) / 2, .075]), np.array([0, 0, 1])) for x in (-.75, .75)]
-        parts.append((planks, nails, quarter if s > 0 else quarter.T, np.array([s * .53, 0, 0])))
-        parts.append(([Board(level(-.74, .74, .055, .055, .055), -.09, .09, -.1)], [], quarter, np.array([s * .53, 0, 0])))
-        parts.append(limb((s * .36, pivot[1], 0), (s * .64, pivot[1], 0), .085, .085, .05, "cast iron", stamp="axle"))
-    deck = [(-.72, -.42), (-.41, .0), (.01, .4), (.41, .72)]
-    parts.append(([Board(level(-.72, .72, (a + b) / 2, (a + b) / 2, (b - a) / 2 - .006), .1, .16 + rng.uniform(0, .008), rng.uniform(-.12, .06)) for a, b in deck], [], LAID, HERE))
-    return parts, False
+    return parts, False, PROPS / "magic_cannon"
 
 
-def rune_glow(name):
+def rune_glow(name, folder):
     """Only the runes of a prop, on black, for its material's emission."""
-    image = np.array(Image.open(PROPS / f"{name}/{name}.png").convert("RGB"))
+    image = np.array(Image.open(PROPS / f"{folder}/{name}.png").convert("RGB"))
     lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW], 0)
-    Image.fromarray(image * lit[..., None]).save(PROPS / f"{name}/{name}_glow.png")
+    Image.fromarray(image * lit[..., None]).save(PROPS / f"{folder}/{name}_glow.png")
 
 
 def stone_narrow_floor():
@@ -2013,14 +2014,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon", "magic_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
-        if name in ("magic_floor", "magic_cannon"):
-            rune_glow(name)
+        if name in ("magic_floor", "magic_cannon_barrel"):
+            rune_glow(name, name.removesuffix("_barrel"))
         if name == "saw_blade":
             half_blades()

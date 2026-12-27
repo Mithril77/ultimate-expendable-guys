@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dtj4wr4pko1fq"
-path="res://.godot/imported/magic_cannon_glow.png-cde8060a04cf71c40853a4d82c84a47c.ctex"
+uid="uid://2eh52kghkmid"
+path="res://.godot/imported/magic_cannon_barrel.png-297a8250c71d539ec57c2c7aacc1b009.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/props/magic_cannon/magic_cannon_glow.png"
-dest_files=["res://.godot/imported/magic_cannon_glow.png-cde8060a04cf71c40853a4d82c84a47c.ctex"]
+source_file="res://content/props/magic_cannon/magic_cannon_barrel.png"
+dest_files=["res://.godot/imported/magic_cannon_barrel.png-297a8250c71d539ec57c2c7aacc1b009.ctex"]
 
 [params]
 

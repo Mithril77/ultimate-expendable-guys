@@ -8,12 +8,26 @@ const SPARE_TIME := 0.5 ## How long something it shot is left alone.
 const REACH := 0.12 ## From its surface.
 const PLAYER_HEIGHTS: Array[float] = [0.4, 0.9, 1.4]
 
+const BOB := 0.035 ## Metres up and down, only for show.
+const BOB_RATE := 1.8 ## Radians per second.
+
 var _game: Match
 var _inside: Array[Dictionary] = [] ## {left, from} and either player, uid of an item, or arrow_by.
 var _spared: Dictionary[int, float] = {} ## Player id, or minus an item's uid -> seconds left.
 
 @onready var _muzzle: Marker3D = $Muzzle ## Just clear of the barrel, pointing out of it (-Z).
 @onready var _shapes: Array[Node] = $Body.find_children("*", "CollisionShape3D")
+
+
+func _ready() -> void:
+	var phase := global_position.x + global_position.z # So that two of them don't move as one.
+	var iron: StandardMaterial3D = $Body/Iron.get_active_material(0).duplicate()
+	$Body/Iron.set_surface_override_material(0, iron)
+	var hover := create_tween().set_loops()
+	hover.tween_method(func(turn: float) -> void:
+		$Body/Iron.position.y = sin(turn + phase) * BOB
+		iron.emission_energy_multiplier = 0.9 + 0.5 * sin(turn + phase)
+		$Hover.light_energy = 0.7 + 0.25 * sin(turn + phase), 0.0, TAU, TAU / BOB_RATE)
 
 
 func _physics_process(delta: float) -> void:
