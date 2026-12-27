@@ -1,12 +1,12 @@
 class_name Arrow
 extends Node3D
-## An arrow in flight, dead straight, or a dart, which falls a little and stays where it hits. Every machine flies its own, but only the server's hurts anything.
+## An arrow in flight, dead straight, or a dart, which falls a little and sticks in players too. Every machine flies its own, but only the server's hurts anything.
 ## Its origin is its tip, and it flies towards -Z.
 
 const MODEL := preload("res://content/props/autocrossbow/arrow.tscn")
 const SPEED := 25.0
 const LIFETIME := 4.0
-const STUCK_TIME := 1.0 ## How long it stays in whatever solid it hit.
+const STUCK_TIME := 1.0 ## How long it stays in whatever it hit, if a prop shot it. A player's stays for the round.
 
 const DART_SPEED := 22.0
 const DART_FALL := 9.8
@@ -18,7 +18,7 @@ var dart: ItemDef ## Null for arrows.
 var attack: AttackDef
 var _game: Match
 var _velocity := Vector3.ZERO
-## What a dart is stuck in, the bone if that is a player, and where in there.
+## What it is stuck in, the bone if that is a player, and where in there.
 var _holder: Node3D
 var _bone := -1
 var _place := Transform3D.IDENTITY
@@ -44,9 +44,9 @@ func _ready() -> void:
 		Sfx.play(&"arrow", position)
 
 
-## Every machine does this for itself, so a dart follows what it is in wherever that is here.
+## Every machine does this for itself, so it follows what it is stuck in wherever that is here.
 func _process(_delta: float) -> void:
-	if not _is_stuck or dart == null:
+	if not _is_stuck:
 		return
 	if not is_instance_valid(_holder) or not _holder.is_inside_tree():
 		queue_free()
@@ -78,7 +78,7 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 
 func _stay_in(holder: Node3D, inside: Transform3D) -> void:
 	_is_stuck = true
-	_left = INF
+	_left = INF if by_hand else STUCK_TIME # Until the round is over.
 	_holder = holder
 	_place = inside.affine_inverse() * global_transform
 
@@ -106,10 +106,7 @@ func _physics_process(delta: float) -> void:
 			hit.collider.get_parent().take_arrow(by, dart.id if dart else &"")
 		queue_free()
 	elif not hit.is_empty():
-		_is_stuck = true
-		_left = STUCK_TIME
-		if dart:
-			_stay_in(hit.collider, hit.collider.global_transform)
+		_stay_in(hit.collider, hit.collider.global_transform)
 		Sfx.play(&"arrow_land", position)
 		if multiplayer.is_server():
 			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE)

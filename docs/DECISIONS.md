@@ -23,6 +23,7 @@
 - The Shortsword works like the Bat, with more damage and less knockback
 - The Throwing Knife slashes for a little damage. Right click winds up and throws it end over end, for a little more. It drops where it hits, for anyone to pick up again. Killed by one, people just go limp
 - The Sledgehammer is very slow, but does three times its damage to placed pieces. Left click is a swing like the Bat's. Right click is an even slower overhead slam, that only hits what is right in front. It is carried in one hand and swung with both
+- Arrows and darts that a player shot or threw stay stuck where they hit until the round is over, or until what they are in breaks. Those from an autocrossbow or a Magic Cannon are gone after 1 s
 - The Dartboard is 1 m square and goes on floors, walls and ceilings. Three darts are stuck in it, picked up as one item. Left click throws one, which falls a little on the way. Darts stick in whatever they hit, players and animals too, until the round is over, and nobody can pick them up again. If the board breaks, darts still in it drop to the floor
 - The Greatsword is as slow as the Sledgehammer and swung with both hands too, but does a lot of damage to people and no extra to pieces. Right click winds up and then spins all the way round, hitting everyone near
 - The Mystery Potion stands on a barrel. Left click drinks it, which uses it up for the round and gives one of eight statuses, each as likely: burning, bleeding, explosive, poisoned, healing, quick, ironskin or double jump
