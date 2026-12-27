@@ -77,6 +77,28 @@ func test_fight_starts_early_once_all_have_placed() -> void:
 	check_equal(state.living_ids().size(), 2)
 
 
+func test_several_placement_rounds_before_the_fight() -> void:
+	var state := _match_with(2)
+	state.rules.placement_rounds = 2
+	_start_placing(state)
+	state.players[1].prop = &"bat_crate"
+	state.players[2].prop = &"box"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a crate")
+	for i in 3:
+		check(not state.players[2].placed and state.place_prop(2, Vector3i(5 + i, 0, 3), 0, map), "box %d" % i)
+	check(not state.place_prop(2, Vector3i(8, 0, 3), 0, map), "only three boxes")
+	map.free()
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.round_number, state.placement_round], [Phase.PICK, 1, 2])
+	check_equal([state.props.size(), state.items.size(), state.players[2].prop], [4, 1, &""])
+	state.tick(100.0, Registry.props)
+	state.tick(100.0, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	state._begin_pick(Registry.props)
+	check_equal([state.round_number, state.placement_round], [2, 1])
+
+
 func test_last_player_standing_scores() -> void:
 	var state := _to_fight(3)
 	state.damage(1, 999)
@@ -482,7 +504,7 @@ func test_broken_props_take_down_what_they_hold_up_until_next_round() -> void:
 	var uids := state.props.map(func(placed: Dictionary) -> int: return placed.uid)
 	var standing := func() -> Array: return state.props.map(func(placed: Dictionary) -> bool: return placed.health > 0)
 	check(not state.damage_prop(uids[0], 10), "nothing breaks before the fight")
-	state.tick(0.1, Registry.props)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.FIGHT)
 	check(state.damage_prop(uids[0], 10) and state.props[0].health == Registry.props[&"wall"].health - 10, "takes damage")
 	state.damage_prop(uids[0], 9999)

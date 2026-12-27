@@ -1,14 +1,22 @@
 extends Node
 ## Turns the local player's clicks and keys into requests to swap, pick up, use and wear items.
 
+const GIVE_UP_SECONDS := 5.0 ## How long the key has to be held.
+
 @export var game: Match
 
 ## Action -> the attack that goes on for as long as it is held down, or null for throws and shots.
 var _repeating: Dictionary[StringName, AttackDef] = {}
+var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var holding := Input.is_action_pressed(&"give_up") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and game.state.can_act(multiplayer.get_unique_id())
+	give_up_time = give_up_time + delta if holding else 0.0
+	if give_up_time >= GIVE_UP_SECONDS:
+		give_up_time = 0.0
+		game.request_give_up()
 	for action: StringName in _repeating.keys():
 		var id := multiplayer.get_unique_id()
 		if not Input.is_action_pressed(action) or not game.state.can_act(id):

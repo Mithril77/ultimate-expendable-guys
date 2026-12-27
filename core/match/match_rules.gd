@@ -8,6 +8,8 @@ extends Resource
 ## The match ends after a round in which someone has this many points, or after `rounds`.
 @export var win_score := 25
 @export var rounds := 10
+## How many times everyone picks and places a prop before each fight.
+@export var placement_rounds := 1
 ## Props on offer beyond one per player.
 @export var spare_offers := 2
 ## Relative chance of each PropDef.Rarity, common first.
@@ -15,7 +17,7 @@ extends Resource
 ## How long the props tumble into the tray before anyone may pick.
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
-@export var place_seconds := 20.0
+@export var place_seconds := 45.0
 @export var fight_seconds := 60.0
 @export var score_seconds := 8.0
 @export var max_health := 100
@@ -27,7 +29,7 @@ extends Resource
 @export var post_mortem_points := 2
 @export var kill_points := 1
 ## For finishing with a living pig in your arms, even if everyone makes it.
-@export var pig_points := 2
+@export var pig_points := 1
 @export var knockout_seconds := 2.5
 ## Landing after a fall of this many metres or more may knock the player out.
 @export var fall_knockout_height := 8.0

@@ -104,7 +104,7 @@ func _in_body() -> bool:
 
 
 func _prompt_for(player: Player) -> String:
-	if player.form == Player.Form.DEAD:
+	if player.is_spectating():
 		var watched: Player = player.camera_rig.watched
 		var watching := "" if watched == player else "Watching %s" % watched.name_label.text
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
@@ -154,7 +154,7 @@ func _process(_delta: float) -> void:
 	var state := game.state
 	var me := game.local_player_data()
 	var online := not me.is_empty()
-	var fighting: bool = me.get("alive", false)
+	var fighting: bool = me.get("alive", false) and not me.finished
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
@@ -174,13 +174,17 @@ func _process(_delta: float) -> void:
 	_health.visible = fighting
 	_slots.visible = fighting
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
-	var watching := in_body and game.get_player(multiplayer.get_unique_id()).form == Player.Form.DEAD
+	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
 	_prompt.visible = online and not scoring and (watching or state.can_act(multiplayer.get_unique_id()))
 	_crosshair.visible = in_body and not watching
 	if not online:
 		return
 	if _prompt.visible:
-		_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
+		var held_for: float = $"../ItemController".give_up_time
+		if held_for > 0.0:
+			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
+		else:
+			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
@@ -191,17 +195,22 @@ func _process(_delta: float) -> void:
 
 func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
+	var round_name := "Round %d" % state.round_number
+	if state.rules.placement_rounds > 1:
+		round_name += ", prop %d of %d" % [state.placement_round, state.rules.placement_rounds]
 	match state.phase:
 		MatchState.Phase.LOBBY:
 			return "Lobby: %d of at least %d players" % [state.players.size(), state.rules.min_players]
 		MatchState.Phase.PICK:
 			if not state.can_pick():
-				return "Round %d" % state.round_number
-			return "Round %d: %s  %d" % [state.round_number, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
+				return round_name
+			return "%s: %s  %d" % [round_name, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
 			if me.placed:
-				return "Round %d: waiting for others  %d" % [state.round_number, clock]
-			return "Round %d: place your %s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [state.round_number, Registry.props[me.prop].display_name, clock]
+				return "%s: waiting for others  %d" % [round_name, clock]
+			var def: PropDef = Registry.props[me.prop]
+			var left := " (%d left)" % (def.placements - me.laid) if def.placements > 1 else ""
+			return "%s: place your %s%s  %d\nClick to place, R to rotate, Space / Ctrl to fly up / down" % [round_name, def.display_name, left, clock]
 		MatchState.Phase.FIGHT:
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]

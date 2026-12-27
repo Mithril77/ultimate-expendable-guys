@@ -190,6 +190,11 @@ func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
 
+## Dies on purpose, for anyone who is stuck.
+func request_give_up() -> void:
+	_server_give_up.rpc_id(1)
+
+
 @rpc("any_peer", "call_local", "reliable")
 func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not multiplayer.is_server():
@@ -294,6 +299,13 @@ func _server_wear() -> void:
 		_dirty = true
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _server_give_up() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and state.can_act(id):
+		damage(id, state.rules.max_health)
+
+
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0. `death` is how they die if this kills them.
@@ -316,6 +328,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 func _finish(id: int) -> void:
 	if state.finish(id):
 		_dirty = true
+		if state.players[id].alive and get_player(id):
+			get_player(id).stop(Player.Form.FINISHED)
 		if state.players[id].looted != &"":
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if _carrying.has(id):
@@ -774,8 +788,8 @@ func _sync_props() -> void:
 		debris.prepare(def)
 		node.transform = def.transform_at(placed.cell, placed.rot)
 		prop_holder.add_child(node)
-		# The last one to be placed arrives together with the fight.
-		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT]:
+		# The last one to be placed arrives together with the fight or the next pick.
+		if state.phase in [MatchState.Phase.PLACE, MatchState.Phase.FIGHT] or state.phase == MatchState.Phase.PICK and state.placement_round > 1:
 			Sfx.play("place_" + def.sound_material, node.position)
 
 

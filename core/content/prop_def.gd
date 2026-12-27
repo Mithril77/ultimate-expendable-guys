@@ -23,6 +23,8 @@ const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35)]
 @export var small_size := Vector3i.ONE
 ## Can only be placed on a flat surface: the ground, a floor, the top of a box.
 @export var needs_floor := false
+## How many of it a player gets to place each time they pick it.
+@export var placements := 1
 ## An item that lies on top of this at the start of each round, from content/items.
 @export var item := &""
 @export var item_at := Vector3.ZERO

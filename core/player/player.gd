@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## movement code must stay inside _rollback_tick, which netfox may re-run.
 
 ## NONE: hidden and frozen. GHOST: flying around to place props. ALIVE: fighting. DEAD: a body on the floor.
-enum Form { NONE, GHOST, ALIVE, DEAD }
+enum Form { NONE, GHOST, ALIVE, DEAD, FINISHED }
 ## What a living character's body is doing.
 enum Stance { STAND, CROUCH, SLIDE, MANTLE }
 
@@ -261,6 +261,11 @@ func is_knocked_out() -> bool:
 	return alive and form == Form.ALIVE and (NetworkTime.tick < out_until or carried_by != 0)
 
 
+## Dead or at the finish: the player only watches from now on.
+func is_spectating() -> bool:
+	return form in [Form.DEAD, Form.FINISHED]
+
+
 ## True for a body that someone could pick up.
 func is_limp() -> bool:
 	return form == Form.DEAD or is_knocked_out()
@@ -385,7 +390,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	if carried_by != 0:
 		_step_carried()
 		return
-	if form == Form.ALIVE and tick < stuck_until:
+	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		_step_stuck(delta, tick)
 		jump_held = input.jump
 		return
@@ -418,7 +423,7 @@ func _take_events(tick: int) -> bool:
 		if event.has("at"):
 			global_position = event.at
 			velocity = Vector3.ZERO
-		if event.has("velocity"):
+		if event.has("velocity") and form != Form.FINISHED:
 			velocity = Vector3(velocity.x + event.velocity.x, event.velocity.y if event.has("at") else maxf(velocity.y, event.velocity.y), velocity.z + event.velocity.z)
 			stance = Stance.STAND # Lets go of a ledge.
 			knocked = true
@@ -430,13 +435,15 @@ func _take_events(tick: int) -> bool:
 
 
 ## Held by the foot in a trap: can look around and fight, unless knocked out, but not go anywhere.
+## Those at the finish just stand there.
 func _step_stuck(delta: float, tick: int) -> void:
-	if tick < out_until:
+	if form != Form.FINISHED and tick < out_until:
 		stance = Stance.CROUCH
 		look_pitch = 0.0
 	else:
-		rotation.y = input.yaw
-		look_pitch = input.pitch
+		if form != Form.FINISHED: # The mouse turns their camera instead.
+			rotation.y = input.yaw
+			look_pitch = input.pitch
 		if _has_headroom():
 			stance = Stance.STAND
 	jump_tick = LONG_AGO
@@ -870,14 +877,14 @@ func _after_tick_loop() -> void:
 		_limp = visual.drop_ragdoll(true)
 		Sfx.play(&"knockout", global_position + Vector3.UP)
 	elif not out and _limp:
-		if alive and form == Form.ALIVE:
+		if alive and form in [Form.ALIVE, Form.FINISHED]:
 			visual.get_up(_limp)
 			Sfx.play(&"get_up", global_position + Vector3.UP)
 		_limp.queue_free()
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
-	visual.visible = (ghost or form == Form.ALIVE and alive) and not out and not (is_local() and camera_rig.is_inside_head())
-	name_label.visible = (ghost or form == Form.ALIVE and carried_by == 0) and not is_local()
+	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not (is_local() and camera_rig.is_inside_head())
+	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()
