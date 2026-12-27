@@ -582,7 +582,7 @@ def braided_bun():
 
 def high_ponytail():
     """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The arch off her head
-    is still, so that a hat presses it flat. The tail hangs from below any hat, in two parts that swing: see high_ponytail.tscn."""
+    is still: under a hat it becomes a low ponytail, that comes out below the rim. The tail hangs from below any hat, in two parts that swing: see high_ponytail.tscn."""
     columns = [90, 74, 60, 50, 42, 36, 30, 22, 5, -12, -32, -56, -90]
     ends = [1.618, 1.615, 1.603, 1.587, 1.562, 1.546, 1.550, 1.580, 1.581, 1.568, 1.512, 1.486, 1.482]  # Down the temples to a point in front of the ears, and over them.
     locks = []
@@ -612,13 +612,17 @@ def high_ponytail():
     way = Vector((0, -.74, .67)).normalized()
     root = MIDDLE + way * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), way)[3] + .008)
     # The lock that is wound round it.
+    first = len(points)
     add([oval(root + way * up, way, wide, wide) for up, wide in ((-.004, .021), (.006, .0255), (.018, .0250), (.026, .019))])
     path = [(root + way * .010, .016, .015), (root + way * .028, .023, .021), (Vector((0, -.171, 1.688)), .031, .026), (Vector((0, -.192, 1.676)), .037, .030), (Vector((0, -.206, 1.648)), .041, .032),
             (Vector((0, -.210, 1.606)), .044, .032), (Vector((0, -.204, 1.556)), .046, .031), (Vector((0, -.190, 1.506)), .047, .029), (Vector((0, -.178, 1.468)), .047, .027)]
     middle_line = [at for at, _, _ in path]
     ways = [way, way] + [(b - a).normalized() for a, b in zip(middle_line[1:], middle_line[3:])] + [Vector((0, .1, -1)).normalized()]
     add([oval(at, along, wide, thick) for (at, wide, thick), along in zip(path, ways)], cap=True)
-    high_ponytail.still = range(len(points) - 5, len(points))  # Under a hat the arch reaches from inside it to the tail.
+    # Under a hat: the knot and the top of the arch hide inside her head, and the rest falls from the back of it into the tail.
+    low = [(Vector((0, -.095, 1.590)), .010, .006)] * 9 + [(Vector((0, -.124, 1.566)), .034, .012), (Vector((0, -.150, 1.538)), .041, .021), (Vector((0, -.170, 1.506)), .046, .026), path[-1]]
+    falls = [Vector((0, -.6, -1)).normalized()] * 10 + [Vector((0, -.8, -1)).normalized(), Vector((0, -.4, -1)).normalized(), ways[-1]]
+    high_ponytail.hatted = dict(enumerate([p for (at, wide, thick), along in zip(low, falls) for p in oval(at, along, wide, thick)], first))
     down, hinges = Vector((0, .06, -1)).normalized(), {}
     for lower, rows in ((False, ((1.484, .044, .025), (1.430, .049, .029), (1.375, .051, .030), (1.315, .049, .027))),
                         (True, ((1.330, .047, .025), (1.265, .046, .026), (1.200, .037, .021), (1.140, .010, .006)))):
@@ -3327,8 +3331,8 @@ if __name__ == "__main__":
         points, polygons, paint, *rest = globals()[name]()
         rest += [None] * (3 - len(rest))
         if name != "shaved":  # Too thin to need it.
-            still = getattr(globals()[name], "still", ())  # Where something hangs from it.
-            rest[2] = [(points[i] if i in still else p) + PLACE for i, p in enumerate(under_hat(points))]
+            hatted = getattr(globals()[name], "hatted", {})  # Where its function has a place of its own for a point.
+            rest[2] = [hatted.get(i, p) + PLACE for i, p in enumerate(under_hat(points))]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
             rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, parent) for part, belongs, at, parent in rest[3]]
