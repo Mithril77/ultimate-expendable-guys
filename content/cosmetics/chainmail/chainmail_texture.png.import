@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://n423n6pa4i7h"
-path="res://.godot/imported/chainmail_texture.png-aaf7d7b8a07ea9a13ef5abe04b648f6e.ctex"
+path.s3tc="res://.godot/imported/chainmail_texture.png-aaf7d7b8a07ea9a13ef5abe04b648f6e.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d8568a5c5b3e1eb80d5797d281fc06f5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://content/cosmetics/chainmail/chainmail_texture.png"
-dest_files=["res://.godot/imported/chainmail_texture.png-aaf7d7b8a07ea9a13ef5abe04b648f6e.ctex"]
+dest_files=["res://.godot/imported/chainmail_texture.png-aaf7d7b8a07ea9a13ef5abe04b648f6e.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +44,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
