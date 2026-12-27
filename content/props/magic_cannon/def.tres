@@ -7,7 +7,6 @@
 script = ExtResource("script")
 display_name = "Magic Cannon"
 scene = ExtResource("scene")
-fills_tile = true
 needs_floor = true
 rarity = 2
 health = 3000

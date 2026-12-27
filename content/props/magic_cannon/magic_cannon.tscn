@@ -6,13 +6,13 @@
 [ext_resource type="Texture2D" path="res://content/props/magic_cannon/magic_cannon_glow.png" id="glow"]
 
 [sub_resource type="BoxShape3D" id="slab"]
-size = Vector3(2.8, 0.3, 2.8)
+size = Vector3(1.48, 0.16, 1.48)
 
 [sub_resource type="BoxShape3D" id="cheek"]
-size = Vector3(0.32, 2, 1.5)
+size = Vector3(0.17, 1.06, 0.8)
 
 [sub_resource type="BoxShape3D" id="barrel"]
-size = Vector3(1.4, 1.4, 3.3)
+size = Vector3(0.74, 0.74, 1.75)
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")
@@ -50,19 +50,19 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Slab" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0.15, 0)
+position = Vector3(0, 0.08, 0)
 shape = SubResource("slab")
 
 [node name="CheekA" type="CollisionShape3D" parent="Body"]
-position = Vector3(-1, 1.3, 0)
+position = Vector3(-0.53, 0.69, 0)
 shape = SubResource("cheek")
 
 [node name="CheekB" type="CollisionShape3D" parent="Body"]
-position = Vector3(1, 1.3, 0)
+position = Vector3(0.53, 0.69, 0)
 shape = SubResource("cheek")
 
 [node name="Barrel" type="CollisionShape3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 2.05, 0)
+transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 1.087, 0)
 shape = SubResource("barrel")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
@@ -70,10 +70,10 @@ mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
 
 [node name="Muzzle" type="Marker3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 4.030, -1.980)
+transform = Transform3D(1, 0, 0, 0, 0.70710678, -0.70710678, 0, 0.70710678, 0.70710678, 0, 2.501, -1.414)
 
 [node name="Flash" type="CPUParticles3D" parent="."]
-position = Vector3(0, 3.25, -1.2)
+position = Vector3(0, 1.8, -0.72)
 emitting = false
 amount = 50
 lifetime = 0.45
@@ -91,13 +91,13 @@ initial_velocity_min = 4.0
 initial_velocity_max = 13.0
 damping_min = 6.0
 damping_max = 14.0
-scale_amount_min = 0.6
-scale_amount_max = 1.6
+scale_amount_min = 0.4
+scale_amount_max = 1.1
 scale_amount_curve = SubResource("size")
 color_ramp = SubResource("spell")
 
 [node name="Lamp" type="OmniLight3D" parent="."]
-position = Vector3(0, 3.6, -1.6)
+position = Vector3(0, 2, -1)
 light_color = Color(0.45, 0.85, 1, 1)
 light_energy = 0.0
 omni_range = 8.0
