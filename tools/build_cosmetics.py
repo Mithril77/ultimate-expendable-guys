@@ -3501,19 +3501,21 @@ def knight_surcoat():
         names = names.split() if isinstance(names, str) else names
         cloth.face(names, stuff, centre or inside(sum((cloth.points[n] for n in names), Vector()) / len(names)), inwards)
 
-    # The neck ends under the neck guard, and a dark padded collar stands up inside that.
+    # The neck ends under the neck guard, and a dark padded collar stands up inside that, close round his neck to just under the jaw.
     neck = [(0, .095, 1.448), (.046, .085, 1.460), (.086, .045, 1.485), (.094, -.010, 1.510), (.070, -.082, 1.503), (0, -.102, 1.495)]
     for i, at in enumerate(neck):
         cloth.add(f"neck{i}", at, CHEST)
     stand = [(0, .084, 1.512), (.042, .076, 1.522), (.073, .043, 1.545), (.084, -.007, 1.562), (.072, -.062, 1.566), (.041, -.094, 1.562), (0, -.103, 1.560)]
+    high = [(0, .063, 1.559), (.040, .055, 1.560), (.059, .028, 1.566), (.066, -.008, 1.579), (.063, -.043, 1.585), (.044, -.071, 1.586), (0, -.078, 1.586)]
     for i, at in enumerate(stand):
         out = Vector((at[0], at[1] + .01, 0)).normalized()
         cloth.add(f"stand0_{i}", Vector(at) - Vector((0, 0, .035)) + out * .004, CHEST)
         cloth.add(f"stand1_{i}", at, {"chest": .8, "head": .2})
-        cloth.add(f"stand2_{i}", Vector(at) - out * .014 - Vector((0, 0, .004)), {"chest": .8, "head": .2})
+        cloth.add(f"stand2_{i}", high[i], {"chest": .3, "head": .7})
+        cloth.add(f"stand3_{i}", Vector(high[i]) - out * .018 - Vector((0, 0, .002)), {"chest": .1, "head": .9})
     for i in range(6):
-        for r in range(2):
-            quad(f"stand{r}_{i} stand{r}_{i + 1} stand{r + 1}_{i + 1} stand{r + 1}_{i}", SHIRT, (0, -.01, 1.53 if r == 0 else 1.0))
+        for r in range(3):
+            quad(f"stand{r}_{i} stand{r}_{i + 1} stand{r + 1}_{i + 1} stand{r + 1}_{i}", SHIRT, (0, -.01, 1.53 if r < 2 else 1.0))
     for name in "pec0 pec1 pec2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
         by = {"arm1r": .009, "arm1s": .007, "clav2": .010, "arm1p": .016, "arm0q": .012, "trap0": .008, "trap1": .008, "blade0": .009, "blade1": .009}.get(name, .013)
         cloth.add(name, let_out(name, by), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[body.points[name]])
