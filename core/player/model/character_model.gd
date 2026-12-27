@@ -106,9 +106,11 @@ func _fit_hair() -> void:
 	if _buzz_cut:
 		_buzz_cut.queue_free()
 		_buzz_cut = null
+	var hat: CosmeticDef = _worn.get(&"hat")
+	if _holders.has(&"beard"):
+		_holders[&"beard"].visible = not (hat and hat.hides_beard)
 	if not _holders.has(&"hair"):
 		return
-	var hat: CosmeticDef = _worn.get(&"hat")
 	var fit := hat.hair_fit if hat else CosmeticDef.HairFit.LOOSE
 	var is_thick := CosmeticDef.fit_together(_holders[&"hair"], _holders.get(&"hat"), fit)
 	var hair: CosmeticDef = _worn[&"hair"]
