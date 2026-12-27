@@ -4,6 +4,7 @@ extends Node3D
 
 const HOLD_TIME := 1.0
 const SPEED := 35.0
+const CREATURE_SPEED := 20.0 ## They go limp, which makes them fall slowly, so this still takes them about 35 m.
 const SPARE_TIME := 0.5 ## How long something it shot is left alone.
 const REACH := 0.12 ## From its surface.
 const PLAYER_HEIGHTS: Array[float] = [0.4, 0.9, 1.4]
@@ -99,7 +100,8 @@ func _swallow(held: Dictionary) -> void:
 
 
 func _shoot(held: Dictionary) -> void:
-	var speed := -_muzzle.global_basis.z * SPEED
+	var is_creature: bool = held.has("player") or held.has("uid") and _game.item_holder.get_node_or_null(str(held.uid)) is Pig
+	var speed := -_muzzle.global_basis.z * (CREATURE_SPEED if is_creature else SPEED)
 	var spot := _muzzle.global_position
 	var mouth := spot + _muzzle.global_basis.z * 0.9
 	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mouth, spot, Player.SOLID_MASK))

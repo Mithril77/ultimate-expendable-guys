@@ -288,9 +288,9 @@ func go_inside(at: Vector3, seconds: float) -> void:
 	add_event({at = at, inside = _to_ticks(seconds), stuck = 0})
 
 
-## Server only. Puts the player's feet at `at`, flying at `speed`.
-func leave_inside(at: Vector3, speed: Vector3) -> void:
-	add_event({at = at, velocity = speed, inside = 0})
+## Server only. Puts the player's feet at `at`, flying at `speed` and knocked out for `out_seconds`.
+func leave_inside(at: Vector3, speed: Vector3, out_seconds := 0.0) -> void:
+	add_event({at = at, velocity = speed, inside = 0, out = _to_ticks(out_seconds)})
 
 
 func fits_at(feet: Vector3) -> bool:

@@ -563,19 +563,22 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	loose.sleeping = false
 	loose.is_settled = false
 	loose.show()
+	if loose is Pig and speed != Vector3.ZERO:
+		hurt_pig(loose.pig, loose, at, 0, true)
 	var def: ItemDef = Registry.items[state.items[index].id]
 	if speed != Vector3.ZERO and not def.is_grenade:
 		_thrown[uid] = [by, def.light if def.is_hat else HEAVY_HIT, NetworkTime.tick, at]
 	_dirty = true
 
 
-## Brings back a player who was swallowed, feet at `at`.
+## Brings back a player who was swallowed, feet at `at`. Being shot out knocks them out.
 func release_player(id: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	var player := get_player(id)
 	if player == null:
 		return
-	player.leave_inside(at, speed)
-	if speed != Vector3.ZERO and player.is_limp():
+	var shot := speed != Vector3.ZERO
+	player.leave_inside(at, speed, state.rules.knockout_seconds if shot and player.form == Player.Form.ALIVE else 0.0)
+	if shot:
 		_thrown[-id] = [by, HEAVY_HIT, NetworkTime.tick + 1, at]
 
 
