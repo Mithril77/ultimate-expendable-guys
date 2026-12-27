@@ -554,6 +554,20 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	return true
 
 
+## The bars round a princess, for explosions to go through.
+func cage_of(pig: Dictionary) -> Array[RID]:
+	if pig.has("caged"):
+		for item: Dictionary in state.items:
+			if is_same(item.get("pig"), pig) and prop_holder.has_node(str(item.from)):
+				return [(prop_holder.get_node(str(item.from)).get_node(^"Body") as CollisionObject3D).get_rid()]
+	return []
+
+
+## The player over someone's shoulder, or null.
+func carried_on(id: int) -> Player:
+	return get_player(_carrying[id]) if _carrying.has(id) else null
+
+
 ## Every pig there is, as {pig, body, at, holder}. body: its Pig, or null while a player holds it.
 func _pigs() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -592,14 +606,17 @@ func dangers() -> Array[AABB]:
 
 
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
-func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL) -> bool:
-	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death):
+func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL, through_bars := false) -> bool:
+	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death, through_bars):
 		return false
 	_dirty = true
 	var cry: StringName = body.def.cry if body else &"pig_squeal"
 	for id: int in state.players: # Or whoever has it.
 		if is_same(state.players[id].pig, pig) and state.held_item(id):
 			cry = state.held_item(id).cry
+	for item: Dictionary in state.items: # Or dropped it just now.
+		if is_same(item.get("pig"), pig):
+			cry = Registry.items[item.id].cry
 	if body:
 		body.show_pig(pig)
 	hear(cry, at)
@@ -644,6 +661,7 @@ func _explode(blast: Dictionary) -> void:
 	var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
 	var size: BlastDef = Registry.items[blast.id].blast
 	_show_blast.rpc(at, blast.id)
+	var pigs := _pigs() # Before whoever holds one dies and drops it.
 	for player: Player in player_holder.get_children():
 		var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
 		var strength := 1.0 - middle.distance_to(at) / size.reach
@@ -659,14 +677,19 @@ func _explode(blast: Dictionary) -> void:
 			if knocked_out or not alive or player.is_limp():
 				push.y *= Player.LIMP_LIFT
 			player.add_event({velocity = push, out = roundi(state.rules.knockout_seconds / NetworkTime.ticktime) if knocked_out else 0})
-	for found in _pigs():
+	for found in pigs:
 		var strength: float = 1.0 - found.at.distance_to(at) / size.reach
-		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK)
+		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK, cage_of(found.pig))
 		if strength <= 0.0 or not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 			continue
-		hurt_pig(found.pig, found.body, found.at, ceili(size.damage * strength), randf() < strength, MatchState.Death.BURNED)
+		hurt_pig(found.pig, found.body, found.at, ceili(size.damage * strength), randf() < strength, MatchState.Death.BURNED, true)
+		var push: Vector3 = (at.direction_to(found.at) * size.push + Vector3.UP * size.lift) * strength
 		if found.body:
-			found.body.knock((at.direction_to(found.at) * size.push + Vector3.UP * size.lift) * strength)
+			found.body.knock(push)
+		else: # If it was dropped just now, it isn't there yet.
+			for item: Dictionary in state.items:
+				if is_same(item.get("pig"), found.pig):
+					item.push = push
 	for placed: Dictionary in state.props:
 		var gap := INF
 		for box in Registry.props[placed.id].bounds_at(placed.cell, placed.rot):

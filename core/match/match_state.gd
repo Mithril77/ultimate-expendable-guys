@@ -534,9 +534,9 @@ func detonate(uid: int, at: Vector3) -> Dictionary:
 	return {id = bomb.id, by = bomb.by, at = at}
 
 
-## Hurts a pig, held or not. Returns false if it can't be, or is dead already. `death` is how it dies if this kills it.
-func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.NORMAL) -> bool:
-	if phase != Phase.FIGHT or pig.health <= 0 or pig.has("caged"):
+## Hurts a pig, held or not. Returns false if it can't be, or is dead already. `death` is how it dies if this kills it. Only explosions go `through_bars`.
+func hurt_pig(pig: Dictionary, amount: int, knocks_out := false, death := Death.NORMAL, through_bars := false) -> bool:
+	if phase != Phase.FIGHT or pig.health <= 0 or pig.has("caged") and not through_bars:
 		return false
 	pig.health = maxi(0, pig.health - _softened(pig, amount))
 	if pig.health == 0:
@@ -827,7 +827,7 @@ func _lay_out_item(placed: Dictionary) -> void:
 		if not placed.has("look"): # The same one comes back every round.
 			placed.look = randi()
 		items[-1].pig.look = placed.look
-		items[-1].pig.caged = true # Until her cage is smashed. Nobody can hurt or take her before that.
+		items[-1].pig.caged = true # Until her cage is smashed. Nobody can take her before that, and only explosions hurt her.
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:

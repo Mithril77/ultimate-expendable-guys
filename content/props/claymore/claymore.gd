@@ -36,18 +36,25 @@ func _reaches(body: Node3D) -> bool:
 	if _since > 0.0:
 		return false
 	var way := to_local(_middle(body))
-	return Vector2(way.x, way.z).length() <= REACH and absf(Vector2(-way.z + 0.5, way.x).angle()) <= HALF_ANGLE and _sees(body)
+	return Vector2(way.x, way.z).length() <= REACH and absf(Vector2(-way.z + 0.5, way.x).angle()) <= HALF_ANGLE and _sees(body, true)
 
 
 func hurt(body: Node3D, game: Match) -> void:
 	var share := _share(_middle(body))
 	var push := (_muzzle.global_position.direction_to(_middle(body)) * PUSH + Vector3.UP * LIFT) * share
 	if body is Pig:
-		if game.hurt_pig(body.pig, body, body.position, ceili(DAMAGE * share), true, MatchState.Death.DISMEMBERED):
+		if game.hurt_pig(body.pig, body, body.position, ceili(DAMAGE * share), true, MatchState.Death.DISMEMBERED, true):
 			body.knock(push)
-	elif game.damage(body.player_id, ceili(DAMAGE * share), push, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED):
+		return
+	var held: Dictionary = game.state.players[body.player_id].pig
+	var carried := game.carried_on(body.player_id)
+	if game.damage(body.player_id, ceili(DAMAGE * share), push, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED):
 		var stunned: bool = _is_living(body, game) and not body.is_knocked_out()
 		body.knock_back(push, game.state.rules.knockout_seconds if stunned else 0.0)
+	if not held.is_empty(): # Whatever they carry gets it too.
+		game.hurt_pig(held, null, _middle(body), ceili(DAMAGE * share), true, MatchState.Death.DISMEMBERED)
+	if carried:
+		hurt(carried, game)
 
 
 ## Whatever pieces stand in the way, each once.
@@ -82,9 +89,12 @@ func _middle(body: Node3D) -> Vector3:
 	return body.global_position + (Vector3.ZERO if body is Pig else Vector3.UP * 0.9)
 
 
-func _sees(body: Node3D) -> bool:
-	return _ray(_middle(body)).is_empty()
+func _sees(body: Node3D, through_bars := false) -> bool:
+	var bars: Array[RID] = []
+	if through_bars and body is Pig:
+		bars = (get_tree().get_first_node_in_group(&"match") as Match).cage_of(body.pig)
+	return _ray(_middle(body), bars).is_empty()
 
 
-func _ray(to: Vector3) -> Dictionary:
-	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_muzzle.global_position, to, Player.SOLID_MASK))
+func _ray(to: Vector3, ignored: Array[RID] = []) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_muzzle.global_position, to, Player.SOLID_MASK, ignored))

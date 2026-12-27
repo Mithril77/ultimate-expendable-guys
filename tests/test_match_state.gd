@@ -824,6 +824,7 @@ func test_the_princess_is_saved_only_once() -> void:
 	map.free()
 	state._begin_fight()
 	check(not state.pick_up(1, state.items[0].uid, Vector3.ZERO) and not state.hurt_pig(state.items[0].pig, 10), "behind bars")
+	check(state.hurt_pig(state.items[0].pig, 10, false, MatchState.Death.BURNED, true), "bombs reach her")
 	state.damage_prop(state.props[0].uid, 100)
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	state.hurt_pig(state.players[1].pig, 1000)

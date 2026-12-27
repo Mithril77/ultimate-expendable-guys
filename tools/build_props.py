@@ -404,13 +404,13 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
     old = board.stone == "rusty"
     if old:  # Eaten away in big ragged patches, with darker pits, and streaks that ran down from them.
         tone -= .125
-        for _ in range(rng.poisson(w * h / 420) + 1):
-            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.uniform(3, 9), rng.uniform(5, 16)
-            rust |= ((X - x) / wide) ** 2 + ((Y - y) / tall) ** 2 < rng.uniform(.6, 1.1, (h // 3 + 1, w // 3 + 1)).repeat(3, 0).repeat(3, 1)[:h, :w]
+        for _ in range(rng.poisson(w * h / 1300)):
+            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.uniform(3, 8), rng.uniform(5, 13)
+            rust |= ((X - x) / wide) ** 2 + ((Y - y) / tall) ** 2 < rng.uniform(.5, 1.1, (h, w))
         for _ in range(rng.poisson(w * h / 900)):
             x, y = rng.integers(0, w), rng.integers(0, h)
             tone[y:y + rng.integers(2, 7), x:x + rng.integers(1, 4)] -= .125
-        tone[rust] += .06
+        rust = rust[::3, ::3].repeat(3, 0).repeat(3, 1)[:h, :w]  # As coarse as the hammer marks.
     index = np.clip(tone * len(STEEL), 0, len(STEEL) - 1).astype(int)
     image = np.array([rgb(c) for c in STEEL])[index]
     image[rust] = np.array([rgb(c) for c in (RUST if old else RUSTY)])[index][rust]
