@@ -11,6 +11,10 @@ const HERS := preload("res://content/items/princess/princess.glb")
 const RUN_SPEED := 5.2 ## What her running animation is made for, in m/s.
 const HAIR_BACK := -35.0 ## Degrees.
 const KICK_RATE := 13.0 ## Radians per second.
+const WAVE_TIME := 2.8 ## Seconds that she waves for help,
+const WAVE_EVERY := Vector2(5.0, 12.0) ## after standing still for this long.
+const WAVE_RATE := 15.0 ## Radians per second.
+const BOUNCE := 0.07 ## Metres, up on her toes.
 const HANDED_OVER := 0.5 ## Seconds in which the next one can take over the pose of the last, as she is picked up or thrown.
 
 var carrier: Player ## Whoever has her over the shoulder.
@@ -19,6 +23,8 @@ var _doll: Ragdoll ## Only while she is limp.
 var _get_up := GetUp.new()
 var _half_turns := HalfTurns.new()
 var _pig := {}
+var _next_wave := randf_range(2.0, WAVE_EVERY.y)
+var _waved := -1.0 ## Seconds since she began, or below 0.
 var _speed_now := Vector3.ZERO
 var _limp_at := Vector3.INF
 var _bones: Dictionary[int, Transform3D] = {} ## Where they were a moment ago, while carried or limp,
@@ -48,6 +54,7 @@ func _ready() -> void:
 		_skeleton.move_child(drape, -1) # After the body has moved.
 	for clip: String in ["idle", "run", "fall"]:
 		_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL # _process() adds to it.
 	_animation.play(&"idle")
 	_animation.advance(randf() * 4.0)
 
@@ -73,16 +80,17 @@ func _process(delta: float) -> void:
 	_was_at = global_position
 	_speed_now = _speed_now.lerp(moved, 1.0 - exp(-10.0 * delta))
 	_get_up.advance(delta)
-	_half_turns.active = _get_up.active or carrier != null
+	_half_turns.active = _get_up.active or carrier != null or _waved >= 0.0
 	if mood == Mood.AWAKE:
 		_next_oink -= delta
 		if _next_oink <= 0.0:
 			_next_oink = randf_range(1.5, 4.0) if carrier else randf_range(5.0, 12.0)
 			Sfx.play(&"princess_whine", global_position)
+	if _doll or carrier:
+		_waved = -1.0
 	if _doll:
 		return
 	if carrier:
-		_animation.pause()
 		_phase += delta * KICK_RATE
 		_kick()
 		return
@@ -93,6 +101,21 @@ func _process(delta: float) -> void:
 		_animation.play(&"run", 0.15, running / RUN_SPEED)
 	else:
 		_animation.play(&"idle", 0.25)
+	_skeleton.reset_bone_poses()
+	_animation.advance(delta)
+	if running > 0.4 or absf(_speed_now.y) > 0.5 or _get_up.active:
+		_waved = -1.0
+		_next_wave = maxf(_next_wave, 1.0)
+	elif _waved < 0.0:
+		_next_wave -= delta
+		if _next_wave <= 0.0:
+			_next_wave = randf_range(WAVE_EVERY.x, WAVE_EVERY.y)
+			_waved = 0.0
+	else:
+		_waved += delta
+		_wave(smoothstep(0.0, 0.3, _waved) * smoothstep(WAVE_TIME, WAVE_TIME - 0.4, _waved))
+		if _waved >= WAVE_TIME:
+			_waved = -1.0
 
 
 func _physics_process(delta: float) -> void:
@@ -167,6 +190,26 @@ func _kick() -> void:
 		var hit := 0.5 + 0.5 * beat * way
 		_point("upper_arm" + side, Vector3(-0.35 * way, -0.75, 0.3 + 0.5 * hit), to_model.basis)
 		_point("forearm" + side, Vector3(0.1 * way, lerpf(-0.9, 0.2, hit), lerpf(-0.6, 0.6, hit)), to_model.basis)
+
+
+## Both hands over her head, swaying apart and together, while she bounces on her toes. `much`: 0 to 1, over her idle pose.
+func _wave(much: float) -> void:
+	var up := much * absf(sin(_waved * WAVE_RATE * 0.5))
+	var sway := sin(_waved * WAVE_RATE)
+	var hips := _skeleton.find_bone("hips")
+	_skeleton.set_bone_pose_position(hips, _skeleton.get_bone_pose_position(hips) + Vector3.UP * up * BOUNCE)
+	for side: String in ["_l", "_r"]:
+		var out := 1.0 if side == "_r" else -1.0
+		_lean_to("upper_arm" + side, Vector3(out * (0.5 + 0.08 * sway), 1, 0), much)
+		_lean_to("forearm" + side, Vector3(out * (0.05 + 0.45 * sway), 1, 0), much)
+		_lean_to("hand" + side, Vector3(out * (0.05 + 0.8 * sway), 1, 0), much)
+		_lean_to("foot" + side, Vector3.DOWN, up * 0.38) # The toes stay on the ground.
+
+
+## Turns a bone part of the way towards `along`.
+func _lean_to(bone_name: String, along: Vector3, much: float) -> void:
+	var now := _skeleton.get_bone_global_pose(_skeleton.find_bone(bone_name)).basis.y.normalized()
+	_point(bone_name, now.slerp(along.normalized(), much), Basis.IDENTITY)
 
 
 func _point(bone_name: String, along: Vector3, frame: Basis) -> void:
