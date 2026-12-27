@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
+[ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -366,3 +367,6 @@ mouse_filter = 2
 
 [node name="Rods" type="Control" parent="ScoreScroll"]
 mouse_filter = 2
+
+[node name="EscMenu" parent="." instance=ExtResource("esc_menu")]
+visible = false

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/ginger/ginger.png" id="skin"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/ginger/ginger_her.png" id="her_skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Ginger Skin"
+slot = &"skin"
+rarity = 1
+shared = true
+bone = &""
+skin = ExtResource("skin")
+her_skin = ExtResource("her_skin")
+swatches = Array[Color]([Color(0.796, 0.604, 0.525, 1)])

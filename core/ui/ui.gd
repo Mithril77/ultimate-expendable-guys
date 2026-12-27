@@ -23,6 +23,7 @@ extends CanvasLayer
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
 @onready var _crosshair: Label = $Crosshair
+@onready var _esc_menu: EscMenu = $EscMenu
 
 
 func _ready() -> void:
@@ -35,6 +36,9 @@ func _ready() -> void:
 	_menu.visibility_changed.connect(_count_chests)
 	_count_chests()
 	_leave.pressed.connect(Session.leave)
+	_esc_menu.closed.connect(func() -> void:
+		if _in_body():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	$Menu/Box/Host.pressed.connect(func() -> void: _choosing_mode = true)
 	$Menu/Box/JoinRow/Join.pressed.connect(_join)
 	$Modes/Panel/Box/Back.pressed.connect(func() -> void: _choosing_mode = false)
@@ -90,13 +94,19 @@ func _join() -> void:
 	_status.text = "Connecting..." if error == OK else "Codes need Steam to be running" if error == ERR_UNAVAILABLE else error_string(error)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Before anything else gets it, so that Escape works while typing too.
+func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_choosing_mode = false
-		_dressing = false
-		_looting = false
-	elif event is InputEventMouseButton and event.pressed and _in_body() \
+		get_viewport().set_input_as_handled()
+		if _esc_menu.visible:
+			_esc_menu.back()
+		else:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			_esc_menu.open()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and _in_body() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
@@ -163,7 +173,7 @@ func _process(_delta: float) -> void:
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
 	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
 	_stage.visible = not online
 	_menu.visible = not online and not _choosing_mode and not _dressing and not _looting
