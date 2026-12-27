@@ -20,7 +20,8 @@ WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b
 IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
-OLD_STONE = ["0e0f0f", "181a19", "242723", "32352e", "41443a", "515347", "626355", "757566"]
+OLD_STONE = ["0d0d0f", "17181a", "222326", "2d2e32", "3a3b3f", "48494d", "58595d", "6a6b6f"]
+OLD_MOSS = ["0f160e", "182416", "22341e", "2e4527", "3b5631", "4b693c", "5f7d4b", "76925e"]
 STEEL = ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b", "a0a4a8", "c0c3c6"]
 RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "9c8072"]
 CLOTH = {"green": ["0c1a12", "12291b", "193a25", "214c30", "2b5f3c", "397349", "4e8a5b", "6ba274"],
@@ -211,6 +212,32 @@ class Masonry:
         return stone, left, right, b - self.rows[row], self.rows[row + 1] - b
 
 
+class Fieldstone(Masonry):
+    """Masonry of angular, uneven stones, roughly in rows."""
+
+    def __init__(self, rng, x, y, rows, lengths):
+        super().__init__(rng, x, y, rows, lengths)
+        self.middles = np.array([((a + b) / 2 + rng.uniform(-.2, .2) * (b - a), (low + high) / 2 + rng.uniform(-.3, .3) * (high - low))
+            for low, high, joints in zip(self.rows, self.rows[1:], self.joints) for a, b in zip(joints, joints[1:])])
+
+    def find(self, a, b):
+        # Every point belongs to the nearest middle, counting height for more so that stones lie flat.
+        squash = np.array([1, 1.7])
+        away = np.stack([(a - x) ** 2 + (squash[1] * (b - y)) ** 2 for x, y in self.middles])
+        stone = away.argmin(0)
+        nearest, sides = away.min(0), np.full((4, *a.shape), 9.)
+        for i, middle in enumerate(self.middles):
+            way = middle - self.middles[stone]
+            steep = np.hypot(way[..., 0], way[..., 1] * squash[1] ** 2)
+            gap = (away[i] - nearest) / np.maximum(2 * steep, 1e-6)
+            level = abs(way[..., 0]) > abs(way[..., 1]) * squash[1] ** 2
+            side = np.where(level, way[..., 0] > 0, 2 + (way[..., 1] > 0))
+            for k in range(4):
+                here = (side == k) & (stone != i)
+                sides[k][here] = np.minimum(sides[k], gap)[here]
+        return stone, *sides
+
+
 def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
     """Paints one face of stonework, in the same few flat tones as the wood."""
     w, h = size
@@ -269,7 +296,7 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
     tone[joint] = .2
     tone -= shadows(world, normal, board, boards)
     index = lambda: np.clip(tone * len(STONE), 0, len(STONE) - 1).astype(int)
-    palette = np.array([rgb(c) for c in (OLD_STONE if board.old else STONE)])
+    palette, mosses = [np.array([rgb(c) for c in codes]) for codes in ((OLD_STONE, OLD_MOSS) if board.old else (STONE, MOSS))]
     image = palette[index()]
     if ground:
         # Damp near the ground, with moss creeping out of the joints.
@@ -278,16 +305,15 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
         image = palette[index()]
         patch = np.kron(rng.random((h // 12 + 1, w // 12 + 1)), np.ones((12, 12)))[:h, :w]
         moss = (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
-        image[moss] = np.array([rgb(c) for c in MOSS])[index()][moss]
+        image[moss] = mosses[index()][moss]
     if board.old:
-        # Moss fills the joints and spreads over the stones in broad clumps, thickest on top.
-        clumps = Image.fromarray(rng.random((h // 45 + 3, w // 45 + 3)).astype(np.float32)).resize((w, h), Image.BICUBIC)
-        grown = np.array(clumps) + .3 * ragged + .35 * (normal[1] > .5)
-        moss = (grown > .82) | (np.minimum(lit, dim) < 26 * (grown - .38))
-        tone[moss] -= .125
+        # Moss grows in separate patches, reaching a little further along the joints.
+        clumps = Image.fromarray(rng.random((h // 60 + 3, w // 60 + 3)).astype(np.float32)).resize((w, h), Image.BICUBIC)
+        grown = np.array(clumps) + .2 * ragged + .1 * (normal[1] > .5)
+        moss = (grown > .8) | (np.minimum(lit, dim) < 40 * (grown - .62))
         tone[moss & joint] += .2
         tone += .125 * (rng.random((h // 3 + 1, w // 3 + 1)) < .2).repeat(3, 0).repeat(3, 1)[:h, :w]
-        image[moss] = np.array([rgb(c) for c in MOSS])[index()][moss]
+        image[moss] = mosses[index()][moss]
     return spun(image, board.spin)
 
 
@@ -720,7 +746,7 @@ def arch(hole, spring, gap, steps=7):
     return np.stack([(x0 + x1) / 2 + ((x1 - x0) / 2 + gap) * np.cos(turn), spring + (y1 - spring + gap) * np.sin(turn)], 1)
 
 
-OLD_BLOCKS = (.5, .68), (.8, 1.3)  # The heights and lengths of Old Stone's big blocks.
+OLD_BLOCKS = (.42, .74), (.55, 1.35)  # The heights and lengths of Old Stone's big blocks.
 
 
 def aged(boards):
@@ -735,8 +761,9 @@ def stonework(seed, height=4.0, foot=.175, hole=None, spring=0, old=False):
     whose arch starts at `spring`. Overhangs, tapers and stacks like the wooden walls, but is a little
     thicker, so stone covers wood where the two meet."""
     rng = np.random.default_rng(seed)
-    stones = Masonry(rng, (-2.2, 2.2), (.34, height + .4), *(OLD_BLOCKS if old else ((.24, .36), (.34, .72))))
-    footing = Masonry(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
+    kind = Fieldstone if old else Masonry
+    stones = kind(rng, (-2.2, 2.2), (.34, height + .4), *(OLD_BLOCKS if old else ((.24, .36), (.34, .72))))
+    footing = kind(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
     thick = dict(taper=.004, stone=stones)
     square = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
     boards = []
@@ -775,7 +802,7 @@ def stonework(seed, height=4.0, foot=.175, hole=None, spring=0, old=False):
         boards.append(Board(square(-2, 2, 0, top), -.1, .1, **thick))
 
     # A few stones stand proud of the rest.
-    for side in (-1, 1):
+    for side in () if old else (-1, 1):
         for i in rng.permutation(len(stones.rows) - 2)[:8]:
             j = rng.integers(1, len(stones.joints[i]) - 2)
             (a, b), (c, d) = stones.joints[i][j:j + 2] + [.015, -.015], stones.rows[i:i + 2] + [.015, -.015]
@@ -820,11 +847,11 @@ def stone_door():
 def stone_floor(wide=2, seed=25, at=HERE, old=False):
     """Stone Floor: uneven flagstones inside a border like the Wood Floor's, slightly larger to cover it."""
     rng = np.random.default_rng(seed)
-    flags = Masonry(rng, (.1 - wide, wide - .1), (-1.9, 1.9), *(((.85, 1.1), (.9, 1.5)) if old else ((.45, .72), (.5, 1.05))))
+    flags = (Fieldstone if old else Masonry)(rng, (.1 - wide, wide - .1), (-1.9, 1.9), *(((.6, 1.1), (.6, 1.5)) if old else ((.45, .72), (.5, 1.05))))
     square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
     x, y = wide - .12, 1.88
     boards = [Board([(-x, -y), (x, -y), (x, y), (-x, y)], -.08, .088, stone=flags)]
-    for i in range(len(flags.joints)):  # One raised flag in most rows.
+    for i in range(0 if old else len(flags.joints)):  # One raised flag in most rows.
         j = rng.integers(0, len(flags.joints[i]) - 1)
         (a, b), (c, d) = flags.joints[i][j:j + 2] + [.015, -.015], flags.rows[i:i + 2] + [.015, -.015]
         if a > .2 - wide and b < wide - .2:
@@ -864,8 +891,8 @@ def old_stone_broken_wall():
     The scene has a collision box for the footing and for each row of blocks. Keep them in step.
     """
     rng = np.random.default_rng(84)
-    stones = Masonry(rng, (-2.2, 2.2), (.34, 4.02), *OLD_BLOCKS)
-    footing = Masonry(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
+    stones = Fieldstone(rng, (-2.2, 2.2), (.34, 4.02), *OLD_BLOCKS)
+    footing = Fieldstone(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
     boards, ends = [Board([(-2, 0), (2, 0), (2, .34), (-2, .34)], -.13, .13, -.06, stone=footing)], [2]
     for joints, low, high in zip(stones.joints, stones.rows, stones.rows[1:]):
         x = 2.35 - (low + high) / 2 + rng.uniform(-.12, .12)
@@ -874,10 +901,10 @@ def old_stone_broken_wall():
     for low, high, below, x, above in zip(stones.rows, stones.rows[1:], ends, ends[1:], ends[2:] + [-1.8]):
         # Level under the next row, so no light shows between them, and worn down where it is bare.
         for outline in ([(-2, low), (above, low), (above, high), (-2, high)],
-                [(above, low), (x + rng.uniform(0, .08), low), (x - rng.uniform(.02, .14), high - rng.uniform(.06, .16)), (above, high)]):
+                [(above, low), (x + rng.uniform(0, .14), low), (x - rng.uniform(.02, .2), high - rng.uniform(.06, .24)), (above, high)]):
             boards.append(Board(outline, -.1, .1, taper=.004, stone=stones, keep=(0, 1, 3, 4)))
-        if below - x > .35:  # A loose lump on the step below.
-            size, at = rng.uniform(.09, .15), rng.uniform(x + .16, below - .2)
+        if below - x > .56:  # A loose lump on the step below.
+            size, at = rng.uniform(.09, .15), rng.uniform(x + .16, below - .38)
             boards.append(Board([(at - size, low - .16), (at + size, low - .16), (at + size * .6, low + size * .8), (at - size * .8, low + size)],
                 -.085, .08, rng.choice([-.1, .05]), stone="block"))
     for x, tall, slip in ((-2, 4.12, 0), (2, .8, .2)):

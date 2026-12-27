@@ -7,22 +7,22 @@
 size = Vector3(4.000, 0.340, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape2"]
-size = Vector3(3.721, 0.584, 0.2)
+size = Vector3(3.585, 0.594, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape3"]
-size = Vector3(3.080, 0.592, 0.2)
+size = Vector3(3.074, 0.597, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape4"]
-size = Vector3(2.417, 0.568, 0.2)
+size = Vector3(2.207, 0.560, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape5"]
-size = Vector3(1.593, 0.580, 0.2)
+size = Vector3(1.560, 0.607, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape6"]
-size = Vector3(1.395, 0.503, 0.2)
+size = Vector3(1.001, 0.417, 0.2)
 
 [sub_resource type="BoxShape3D" id="shape7"]
-size = Vector3(0.673, 0.508, 0.2)
+size = Vector3(0.394, 0.404, 0.2)
 
 [sub_resource type="StandardMaterial3D" id="wall_mat"]
 albedo_texture = ExtResource("texture")
@@ -41,27 +41,27 @@ position = Vector3(0.000, 0.170, 0)
 shape = SubResource("shape1")
 
 [node name="Shape2" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-0.140, 0.632, 0)
+position = Vector3(-0.208, 0.637, 0)
 shape = SubResource("shape2")
 
 [node name="Shape3" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-0.460, 1.268, 0)
+position = Vector3(-0.463, 1.293, 0)
 shape = SubResource("shape3")
 
 [node name="Shape4" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-0.791, 1.918, 0)
+position = Vector3(-0.896, 1.983, 0)
 shape = SubResource("shape4")
 
 [node name="Shape5" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-1.203, 2.559, 0)
+position = Vector3(-1.220, 2.666, 0)
 shape = SubResource("shape5")
 
 [node name="Shape6" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-1.302, 3.179, 0)
+position = Vector3(-1.499, 3.274, 0)
 shape = SubResource("shape6")
 
 [node name="Shape7" type="CollisionShape3D" parent="Wall"]
-position = Vector3(-1.664, 3.723, 0)
+position = Vector3(-1.803, 3.760, 0)
 shape = SubResource("shape7")
 
 [node name="Mesh" type="MeshInstance3D" parent="Wall"]
