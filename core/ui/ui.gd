@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Placeholder menu, lobby and HUD. Reads Match; never changes game state itself.
 
+const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
+
 @export var game: Match
 @export var slot_style: StyleBox
 @export var active_slot_style: StyleBox
@@ -27,7 +29,14 @@ extends CanvasLayer
 
 
 func _ready() -> void:
+	if not Session.options.has("name"):
+		var file := ConfigFile.new()
+		file.load(NAME_FILE)
+		var last: String = file.get_value("player", "name", "")
+		if last.strip_edges() != "":
+			Session.player_name = last.left(_name.max_length)
 	_name.text = Session.player_name
+	_name.text_changed.connect(_save_name)
 	$Modes/Panel/Box/Steam.visible = Session.has_steam()
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(func() -> void: _dressing = false)
@@ -63,6 +72,13 @@ func _ready() -> void:
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
+
+
+func _save_name(text: String) -> void:
+	Session.player_name = text # For joining by a Steam invite, which skips the menu.
+	var file := ConfigFile.new()
+	file.set_value("player", "name", text)
+	file.save(NAME_FILE)
 
 
 func _count_chests() -> void:
