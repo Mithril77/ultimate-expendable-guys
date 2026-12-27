@@ -1,6 +1,6 @@
 # Working on Ultimate Expendable Guys
 
-Several people and their AI agents work on this at once. These rules keep them out of each other's way.
+One person and several AI agents work on this at once; friends playtest the Windows builds. These rules keep them out of each other's way.
 
 ## Setup
 
@@ -15,7 +15,7 @@ People are waiting, and tokens cost money. Do the task the most straightforward 
 - **Size the work to the request.** For a number, a colour, a rename or a small fix: search for it, change it, ship it. Aim for under 5 tool calls.
 - **Read little, all at once.** Search first, then read the parts you need in one or two commands. Don't tour the repo, re-read files, or read whole big files (`match.gd`, `player.gd`, `match_state.gd`, `tools/build_*.py`) for one function.
 - Read `docs/DECISIONS.md` only if the task changes how the game plays, and `docs/ARCHITECTURE.md` only for networking or a new system.
-- Make the whole change in one go, then check it once. Several small requests in one message are one branch and one pull request.
+- Make the whole change in one go, then check it once. Several small requests in one message are one commit.
 - Make the smallest change that works. No extra features, refactors, options or docs nobody asked for.
 - Show the first good version. Don't polish in rounds before a person has seen it.
 - Don't start subagents, web research or long plans unless asked.
@@ -25,7 +25,7 @@ People are waiting, and tokens cost money. Do the task the most straightforward 
 
 ## Testing
 
-People playtest; GitHub runs the unit tests on every pull request. **Let it.** Network matches with lag are not part of that: they run before a multiplayer playtest, when a person asks or starts **Multiplayer check** on GitHub's Actions tab. If a change could affect syncing, say so when you finish. By default:
+People playtest; `tools/ship.sh` runs the unit tests. **Let it.** Network matches with lag are not part of that: they run before a multiplayer playtest, when a person asks or starts **Multiplayer check** on GitHub's Actions tab, with `next` as the branch. If a change could affect syncing, say so when you finish. By default:
 
 - Don't write throwaway scenes or scripts to play through a feature, and don't run the smoke test locally, unless a person asks or you are debugging a failure.
 - Changed a script or scene? One quick local check is enough: `/tmp/godot/godot --headless --path . res://tests/run_tests.tscn`
@@ -39,11 +39,12 @@ To see the game, run one copy with a window and `-- --host --autostart=2 --shots
 
 ## How we share work
 
-1. Before a big task, open a GitHub issue and assign yourself; if it's assigned, it's taken. The repo owner's Claude skips this.
-2. One branch per task, in your own clone or `git worktree`. Never push to `main`.
-3. Ship with `tools/ship.sh "Title" "What changed, and what is untested"`, with a 10 minute timeout. It commits, merges in the latest `main`, opens the pull request, waits for the checks and merges. If it reports a conflict or a failure, fix it and run it again. Don't write your own version. Agents that may not merge add `--no-merge`.
-4. A human approves any change to `core/`, `project.godot` or `addons/`.
-   Exception: the repo owner's Claude may merge its own pull requests, including these, once the `test` check passes. It never merges anyone else's.
+Finished changes gather on the branch `next`, where the owner tries them. `main` is the stable version that friends get. GitHub's free minutes are limited, and only pull requests and `main` use them.
+
+1. Start from the latest `next`, in your own clone or `git worktree`: `git fetch origin +next:refs/remotes/origin/next && git checkout -B next origin/next`
+2. Ship each finished change with `tools/ship.sh "Title" "What changed, and what is untested"`, with a 10 minute timeout. It commits, merges in the latest work, runs the unit tests and pushes to `next` as one commit. If it reports a conflict or a failure, fix it and run it again. Don't write your own version, and don't open pull requests.
+3. Run `tools/release.sh`, with a 10 minute timeout, only when the owner says to ship or release the batch. It merges `next` into `main` as one pull request, and that makes a new Windows build. Never push to `main` yourself.
+4. The owner's Claude may change `core/`, `project.godot` and `addons/` this way too. Anyone else asks first.
 5. Don't make game-design decisions in code. If `docs/DECISIONS.md` lists it as open, ask.
 
 ## Where things go
