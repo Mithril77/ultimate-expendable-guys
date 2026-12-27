@@ -55,13 +55,16 @@ func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
 
 
-## A model of this lying flat, or standing if it is held in both arms, with its middle on `at`.
+## A model of this lying flat, or standing if it is a potion or held in both arms, with its middle on `at`.
 func lay_out(at: Vector3, yaw: float) -> Node3D:
 	var model: Node3D = scene.instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
+	if not drinks.is_empty():
+		model.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.DOWN * box.position.y)
+		return model
 	var lying := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI / 2.0)
 	var height := box.size.x
 	if not is_aimed and box.size.z < box.size.x: # A blade lies on its flat side, not its edge.
