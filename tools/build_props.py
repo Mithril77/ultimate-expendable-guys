@@ -1340,6 +1340,24 @@ def sledgehammer():
     return parts, False, PROPS.parent / "items/sledgehammer", 256
 
 
+def greatsword():
+    """The Greatsword item, pointing up +Y with its grip at the origin and its edges towards x."""
+    parts = [
+        limb((0, .2, 0), (0, 1.08, 0), (.058, .046), .011, .2, "steel"),  # The blade.
+        limb((0, 1.08, 0), (0, 1.27, 0), (.046, .003), .011, .2, "steel"),
+        limb((0, .2, 0), (0, .95, 0), (.016, .009), .0135, -.12, "steel"),
+        limb((0, .1, 0), (0, .2, 0), .03, .015, -.05, "steel"),
+        limb((-.17, .1, 0), (.17, .1, 0), .02, .022, -.12, "iron"),  # The guard, with turned-up ends.
+        limb((0, -.29, 0), (0, .09, 0), .02, .017, -.12, None),
+        limb((0, -.11, 0), (0, -.085, 0), .024, .021, -.1, "iron"),
+        limb((0, -.345, 0), (0, -.285, 0), (.024, .036), .026, -.08, "iron"),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((s * .16, .1, 0), (s * .2, .145, 0), (.018, .012), .018, -.05, "iron"))
+        parts.append(limb((s * .025, .2, 0), (s * .075, .235, 0), (.016, .004), .011, 0, "steel"))
+    return parts, False, PROPS.parent / "items/greatsword"
+
+
 def crossbow(loaded=True):
     """The Crossbow item, shooting towards +Y with its top towards +X and its handle on the origin."""
     top, front = (1, 0, 0), (0, 1, 0)
@@ -1778,7 +1796,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "sledgehammer", "greatsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

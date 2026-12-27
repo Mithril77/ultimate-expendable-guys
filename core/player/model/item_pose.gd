@@ -67,6 +67,17 @@ const SLAM := {
 	0.7: {turn = 10.0, arm = Vector3(0.1, -0.75, -0.65), fore = Vector3(-0.3, -0.4, -0.85), item = Vector3(0.0, -0.5, -0.85), face = Vector3(0.0, -0.85, 0.5), two = 1.0},
 	1.0: HAMMER_HOLD,
 }
+## Wound up like a hammer swing, then the whole body turns once, SPIN_START to SPIN_END, with the blade held out.
+const SPIN := {
+	0.0: HAMMER_HOLD,
+	0.2: {turn = -50.0, arm = Vector3(0.6, -0.75, 0.3), fore = Vector3(0.35, 0.2, -0.6), item = Vector3(0.8, 0.25, 0.5), face = Vector3(0.5, 0.0, -0.75), two = 1.0},
+	0.42: {turn = -65.0, arm = Vector3(0.65, -0.75, 0.4), fore = Vector3(0.45, 0.1, -0.5), item = Vector3(0.75, 0.05, 0.75), face = Vector3(0.7, 0.0, -0.75), two = 1.0},
+	0.52: {turn = 0.0, arm = Vector3(0.3, -0.6, -0.6), fore = Vector3(-0.1, 0.05, -1.0), item = Vector3(0.2, 0.0, -1.0), face = Vector3(-1.0, 0.0, -0.2), two = 1.0},
+	0.74: {turn = 20.0, arm = Vector3(0.2, -0.6, -0.7), fore = Vector3(-0.3, 0.05, -0.95), item = Vector3(-0.3, 0.0, -0.95), face = Vector3(-0.95, 0.0, 0.3), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+const SPIN_START := 0.42
+const SPIN_END := 0.74
 ## `both` is how much the left arm mirrors the right one.
 const SHOVE := {
 	0.0: GUARD,
@@ -85,7 +96,7 @@ const SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -148,6 +159,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var level := facing
 	if aimed:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
+	if is_attacking() and _attack.move == &"spin":
+		var spin := Basis(Vector3.UP, TAU * smoothstep(SPIN_START, SPIN_END, _time / _attack.duration))
+		var root := get_skeleton().get_parentless_bones()[0]
+		get_skeleton().set_bone_global_pose(root, Transform3D(spin) * get_skeleton().get_bone_global_pose(root))
+		facing = spin * facing
 	var is_left := _is_left and item == null
 	var turn: float = -pose.turn if is_left else pose.turn
 	var skeleton := get_skeleton()
