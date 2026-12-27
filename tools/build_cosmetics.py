@@ -2229,7 +2229,7 @@ def ragged_trousers():
 
 def kilt():
     """One long tartan cloth wrapped round him in layers: gathered behind, folded across the front, drawn up and tied at his left hip.
-    A single pelt goes round the waist over it and hangs down in front, under a thick belt. Wrapped shins and shoes with steel toes.
+    A single pelt goes round the waist over it and hangs down in front, under two thick belts, up to his navel. Wrapped shins and shoes with steel toes.
     His knees are bare, so it hides nothing."""
     cloth = Cloth()
     INNER, BACK, OVER, TUCK, LINING, FUR, STRAP, BUCKLE, WRAP, SHOE = range(10)
@@ -2272,23 +2272,27 @@ def kilt():
     cloth.clear(SHOE, .012, .10, .002, arms=False)
     cloth.mirror()
 
-    LEVELS = ((.990, .170, .138, .112), (.950, .174, .142, .124), (.900, .194, .145, .134), (.830, .218, .146, .138), (.740, .225, .144, .138), (.650, .226, .144, .140), (.450, .230, .146, .152))
+    LEVELS = ((1.127, .152, .142, .084), (1.030, .156, .144, .084), (.990, .170, .138, .112), (.950, .174, .142, .124), (.900, .194, .145, .134), (.830, .218, .146, .138), (.740, .225, .144, .138), (.650, .226, .144, .140), (.450, .230, .146, .152))
 
     def spot(turn, z, out=0.0):
         """Round his hips, by degrees from the front: close to the skin, and boxier than an ellipse."""
         wide, front, back = (np.interp(z, [level[0] for level in LEVELS][::-1], [level[k] for level in LEVELS][::-1]) for k in (1, 2, 3))
         s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
-        size = (abs(s)**2.6 + abs(c)**2.6)**(-1 / 2.6)
+        boxy = float(np.interp(z, (.74, .88), (2.6, 2.2)))
+        size = (abs(s)**boxy + abs(c)**boxy)**(-1 / boxy)
         at, way = Vector((s * size * wide, c * size * (front if c > 0 else back), 0)), Vector((s, c, 0))
         near = figure.ray_cast(Vector((0, 0, z)) + at.normalized(), -at.normalized())[0] if z > .80 else None
-        if near and near.to_2d().length + .006 > at.length:
-            at = at.normalized() * (near.to_2d().length + .006)
+        if near and near.to_2d().length + .004 > at.length:
+            at = at.normalized() * (near.to_2d().length + .004)
         return at + way * out + Vector((0, 0, z))
 
     # One stiff length for each strip, like the tunic's. Their own names, because the skirt of a tunic can hang over them.
     JOINTS = (.905, .615)
 
     def held(turn, z):
+        if z > .950:
+            spine = float(np.interp(z, (.962, 1.017, 1.127), (.15, .55, 1)))  # Like the skin there.
+            return {"hips": 1 - spine, "spine": spine}
         loose = float(np.interp(z, (.850, .915), (1, 0)))
         result = {"hips": 1 - loose} if loose < 1 else {}
         first, share = int(turn % 360 // 36), turn % 36 / 36
@@ -2337,9 +2341,9 @@ def kilt():
     fall = [(-50, .830, .002), (-59, .735, .022), (-67, .760, .003), (-76, .640, .030), (-85, .668, .005), (-95, .555, .030), (-105, .610, .005), (-115, .690, .022), (-127, .810, .002)]
     layer("inner", INNER, inner, .985, 0)
     layer("back", BACK, behind, .990, .002, 6)
-    layer("over", OVER, front, .985, .008)
-    layer("fall", TUCK, fall, .925, .010)
-    layer("fold", TUCK, fold, .925, .014, 4)
+    layer("over", OVER, front, .985, .006)
+    layer("fall", TUCK, fall, .925, .008)
+    layer("fold", TUCK, fold, .925, .010, 4)
     # The knot that holds it up.
     knot = spot(-58, .858, .022)
     away, aside = Vector((knot.x, knot.y, 0)).normalized(), Vector((-knot.y, knot.x, 0)).normalized()
@@ -2357,36 +2361,43 @@ def kilt():
         pelt.append(float(np.interp(off, (0, 9, 18, 28, 40, 60, 180), (.715, .735, .775, .825, .868, .884, .880))) + (.016 if c % 2 else 0) + .006 * math.sin(c * 2.4))
     for c, hem in enumerate(pelt):
         turn = c * 360 / TUFTS
-        below = lambda t: .930 + (hem - .930) * t
-        for r, (z, out) in enumerate(((1.000, .003), (.988, .008), (.930, .009), (below(.35), .020), (below(.75), .024), (hem, .020), (hem + .012, .012))):
+        below = lambda t: .922 + (hem - .922) * t
+        top = 1.048 + (.009 if c % 2 else 0)
+        for r, (z, out) in enumerate(((top - .012, -.002), (top, .004), (1.037, .003), (.999, .003), (.984, .009), (.968, .005), (.922, .006), (below(.35), .014), (below(.75), .017), (hem, .014), (hem + .012, .007))):
             cloth.add(f"pelt{r}_{c}", spot(turn, z, out + (.003 if c % 2 else 0)), held(turn, z), float(np.interp(z, (.72, .86), (.006, 0))))
     for c in range(TUFTS):
         d = (c + 1) % TUFTS
-        for r in range(6):
-            cloth.face(f"pelt{r}_{c} pelt{r}_{d} pelt{r + 1}_{d} pelt{r + 1}_{c}", FUR, (0, 0, .5 if r == 0 else 2 if r == 5 else cloth.points[f"pelt{r + 1}_{c}"].z))
+        for r in range(10):
+            cloth.face(f"pelt{r}_{c} pelt{r}_{d} pelt{r + 1}_{d} pelt{r + 1}_{c}", FUR, (0, 0, .5 if r == 0 else 2 if r == 9 else cloth.points[f"pelt{r + 1}_{c}"].z))
 
-    # One thick belt over it, with a big open buckle.
-    rings = ((.986, .006), (.984, .013), (.936, .014), (.934, .006))
-    for r, (z, out) in enumerate(rings):
-        for k in range(24):
-            cloth.add(f"belt{r}_{k}", spot(k * 15, z, out), HIPS)
-    for r in range(3):
-        for k in range(24):
-            j = (k + 1) % 24
-            cloth.face(f"belt{r}_{k} belt{r}_{j} belt{r + 1}_{j} belt{r + 1}_{k}", STRAP, (0, 0, (.8, .96, 1.1)[r]))
-    ahead = spot(0, .960, .014).y
-    for ring, wide, tall, out in (("back", .048, .040, -.004), ("rim", .048, .040, .005), ("lip", .030, .024, .006), ("hole", .030, .024, -.002)):
-        for i, (x, z) in enumerate(((-1, .6), (-.7, 1), (.7, 1), (1, .6), (1, -.6), (.7, -1), (-.7, -1), (-1, -.6))):
-            cloth.add(f"{ring}_{i}", (x * wide, ahead + out - 3 * (x * wide)**2, .960 + z * tall), HIPS)
-    for i in range(8):
-        k = (i + 1) % 8
-        cloth.face(f"back_{i} back_{k} rim_{k} rim_{i}", BUCKLE, (0, ahead, .960))
-        cloth.face(f"rim_{i} rim_{k} lip_{k} lip_{i}", BUCKLE, (0, 0, .960))
-        cloth.face(f"lip_{i} lip_{k} hole_{k} hole_{i}", BUCKLE, (0, ahead, .960), True)
-    for name, x, z, y in (("a", -.034, .0055, .008), ("b", .038, .0045, .008)):
-        cloth.add(f"prong_{name}0", (x, ahead + y, .960 + z), HIPS)
-        cloth.add(f"prong_{name}1", (x, ahead + y, .960 - z), HIPS)
-    cloth.face("prong_a0 prong_b0 prong_b1 prong_a1", BUCKLE, (0, 0, .960))
+    # Two thick belts over it, each with a big open buckle, one to either side.
+    BELTS = ((.948, .022, .036), (1.018, .021, -.040))
+    for b, (middle, half_wide, x) in enumerate(BELTS):
+        for r, (up, out) in enumerate(((half_wide + .001, .003), (half_wide, .010), (-half_wide, .010), (-half_wide - .001, .003))):
+            for k in range(24):
+                cloth.add(f"belt{b}{r}_{k}", spot(k * 15, middle + up, out), held(k * 15, middle + up))
+        for r in range(3):
+            for k in range(24):
+                j = (k + 1) % 24
+                cloth.face(f"belt{b}{r}_{k} belt{b}{r}_{j} belt{b}{r + 1}_{j} belt{b}{r + 1}_{k}", STRAP, (0, 0, middle + (-.15, 0, .15)[r]))
+
+        def on_belt(name, across, up, out):
+            at = spot(math.degrees(math.atan2(x + across, .150)), middle, .010 + out)
+            cloth.add(name, (x + across, at.y, middle + up), held(0, middle))
+
+        for ring, wide, tall, out in (("base", .046, .037, -.006), ("rim", .046, .037, .004), ("lip", .029, .022, .005), ("hole", .029, .022, -.003)):
+            for i, (across, up) in enumerate(((-1, .6), (-.7, 1), (.7, 1), (1, .6), (1, -.6), (.7, -1), (-.7, -1), (-1, -.6))):
+                on_belt(f"{ring}{b}_{i}", across * wide, up * tall, out)
+        ahead = cloth.points[f"rim{b}_1"].lerp(cloth.points[f"rim{b}_2"], .5).y - .004
+        for i in range(8):
+            k = (i + 1) % 8
+            cloth.face(f"base{b}_{i} base{b}_{k} rim{b}_{k} rim{b}_{i}", BUCKLE, (x, ahead, middle))
+            cloth.face(f"rim{b}_{i} rim{b}_{k} lip{b}_{k} lip{b}_{i}", BUCKLE, (0, 0, middle))
+            cloth.face(f"lip{b}_{i} lip{b}_{k} hole{b}_{k} hole{b}_{i}", BUCKLE, (x, ahead, middle), True)
+        for name, across, thick in (("a", -.033, .0055), ("b", .037, .0045)):
+            on_belt(f"prong{b}_{name}0", across, thick, .007)
+            on_belt(f"prong{b}_{name}1", across, -thick, .007)
+        cloth.face(f"prong{b}_a0 prong{b}_b0 prong{b}_b1 prong{b}_a1", BUCKLE, (0, 0, middle))
 
     def paint(p, n, stuff):
         forward, z = p[:, 1], p[:, 2]
@@ -2449,17 +2460,18 @@ def kilt():
         tone = 1 + (chance(column, tuft) > .35) + (within < 3) + (chance(np.floor(column / 2), tuft + 7) > .72) - (within == 7)
         end = np.interp(turn, [c * 360 / TUFTS for c in range(TUFTS + 1)], pelt + pelt[:1])
         tone = np.where(z - end < .016, tone - 1, tone)
-        tone = np.where((z < .934) & (z > .915) | (z > .990), tone - 1, tone)  # Pressed in by the belt.
+        tone = np.where((z < .926) & (z > .908) | (z < .998) & (z > .990) | (z > .969) & (z < .977), tone - 1, tone)  # Pressed in by the belt.
         result = np.where((stuff == FUR)[:, None], swatch[5 + np.clip(tone, 0, 4).astype(int)], result)
 
-        # The belt: thick leather with a stitched line along both edges, and holes in front.
-        level = np.abs(z - .960)
-        tone = np.where(level > .0205, 1, 2 + (chance(np.floor(u / 5), 1) > .75))
-        tone = np.where((level > .012) & (level < .0195) & (np.mod(u, 3) != 0), 4, tone)
-        tone = np.where((level < .005) & (n[:, 1] > .5) & (p[:, 0] > .050) & (np.mod(column, 5) == 0), 0, tone)
+        # The belts: thick leather with a stitched line along both edges, and holes in front.
+        upper = z > .984
+        level = np.where(upper, np.abs(z - BELTS[1][0]), np.abs(z - BELTS[0][0]))
+        tone = np.where(level > .0185, 1, 2 + (chance(np.floor(u / 5), 1) > .75))
+        tone = np.where((level > .010) & (level < .0175) & (np.mod(u, 3) != 0), 4, tone)
+        tone = np.where((level < .005) & (n[:, 1] > .5) & (np.where(upper, -1, 1) * p[:, 0] > .085) & (np.mod(column, 5) == 0), 0, tone)
         result = np.where((stuff == STRAP)[:, None], dye(LEATHER, tone - (n[:, 2] < -.5)), result)
-        # The buckle: worn brass, bright along the outside.
-        outer = np.maximum(side / .048, np.abs(z - .960) / .040)
+        # The buckles: worn brass, bright along the outside.
+        outer = np.min([np.maximum(np.abs(p[:, 0] - x) / .046, np.abs(z - middle) / .037) for middle, _, x in BELTS], axis=0)
         tone = np.where((n[:, 1] > .5) & ((outer > .84) | (outer < .55)), 2, 1)
         tone = np.where((n[:, 2] < -.4) | (n[:, 1] < .2) & (n[:, 2] < .4), 0, tone)
         result = np.where((stuff == BUCKLE)[:, None], dye(BRASS, tone), result)
