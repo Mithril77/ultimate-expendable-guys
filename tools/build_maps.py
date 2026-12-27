@@ -6,6 +6,7 @@ Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floo
 import sys
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Loft, Masonry, arch, build, level
 
@@ -865,15 +866,15 @@ def platform(h, k, start, stop, y):
     h.slab(min(x0, x1), max(x0, x1), y - .1, y + .1, min(z0, z1), max(z0, z1))
 
 
-def bookcase(h, x, y, wall, turn, rng):
-    """A full bookcase, 2.2 m wide, with its back to a wall inside the tower. `wall` is how far that is from the middle."""
-    z = -wall
-    boards = [Board(box(-1.1, 1.1, 0, 3.1), z, z + .06, -.2, stamp="caseback", keep=(0,))]
-    boards += [Board(box(a - .05, a + .05, 0, 3.1), z, z + .46, -.05, stamp="caseside") for a in (-1.05, 1.05)] + [Board(box(-1.16, 1.16, 3.1, 3.22), z, z + .52, .06, stamp="casetop")]
-    for i in range(5):
-        boards.append(Board(box(-1, 1, .08 + .6 * i, .14 + .6 * i), z, z + .44, stamp="shelf"))
-        at = -.98
-        while at < .8:
+def bookcase(h, x, y, wall, turn, rng, half=1.1, rows=5, bare=()):
+    """A full bookcase with its back to a wall inside the tower. `wall` is how far that is from the middle. `bare` rows get no books."""
+    z, top = -wall, .1 + .6 * rows
+    boards = [Board(box(-half, half, 0, top), z, z + .06, -.2, stamp="caseback", keep=(0,))]
+    boards += [Board(box(a - .05, a + .05, 0, top), z, z + .46, -.05, stamp="caseside") for a in (.05 - half, half - .05)] + [Board(box(-half - .06, half + .06, top, top + .12), z, z + .52, .06, stamp="casetop")]
+    for i in range(rows):
+        boards.append(Board(box(.1 - half, half - .1, .08 + .6 * i, .14 + .6 * i), z, z + .44, stamp="shelf"))
+        at = .12 - half if i not in bare else half
+        while at < half - .3:
             wide, tall = rng.choice([.07, .09, .12]), rng.choice([.32, .38, .44])
             stuff = rng.choice(["royal", "barn", "shutter", "blade", "gold"])
             if rng.random() < .88:
@@ -881,7 +882,7 @@ def bookcase(h, x, y, wall, turn, rng):
             at += wide
     place = turn @ np.array([x, 0, 0]) + [0, y, 0]
     h.put(boards, place, turn)
-    h.hull([turn @ np.array([a, b, c]) + place for a in (-1.1, 1.1) for b in (0, 3.2) for c in (z, z + .46)])
+    h.hull([turn @ np.array([a, b, c]) + place for a in (-half, half) for b in (0, top + .1) for c in (z, z + .46)])
 
 
 def magic_circle(image, p):
@@ -1113,7 +1114,11 @@ bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (la
 
 # --- Lobby -----------------------------------------------------------------------------
 LOBBY = PROPS.parent / "maps/lobby"
-LOBBY_MODELS = {"room": 4096, "room_glow": 512}
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512}
+PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
+    "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
+    "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
+    "crisps": ["5a2a06", "8a430a", "b55f10", "d87c1a", "ec962a", "f6ae46", "fbc66e", "fddf9f"]})
 
 
 def room():
@@ -1194,6 +1199,215 @@ def room_glow():
     if not hasattr(room, "flames"):
         room()
     return room.flames
+
+
+def poster(name):
+    """The picture of an imaginary band's poster, in two or three flat colours: 1 m wide and 1.375 m tall."""
+    w, h = 128, 176
+    paper, ink, spot = {"GOOSEFIST": ("e8b436", "17120f", "f4ead0"), "SIR MILDEW": ("17243d", "e6dcc0", "58b39a"), "VOID CASSEROLE": ("4b2a6e", "120c1c", "f08a3c"),
+        "RAT TRIBUNAL": ("151212", "d9482b", "efe3c8"), "WIZARD TAX": ("ddd2b4", "b3262b", "1c1a22")}[name]
+    paper, ink, spot = ("#" + c for c in (paper, ink, spot))
+    image = Image.new("RGB", (w, h), paper)
+    d = ImageDraw.Draw(image)
+    d.fontmode = "1"
+    dot = lambda x, y, r, c: d.ellipse((x - r, y - r, x + r, y + r), c)
+    ray = lambda x, y, a, b, r0, r1, c: d.polygon([(x + r * np.cos(t), y + r * np.sin(t)) for t, r in ((a, r0), (a, r1), (b, r1), (b, r0))], c)
+    if name == "GOOSEFIST":
+        dot(64, 72, 50, spot)
+        d.ellipse((26, 76, 98, 124), ink)  # Body, tail, neck, head and bill.
+        d.polygon([(92, 92), (116, 72), (98, 112)], ink)
+        d.polygon([(30, 100), (34, 44), (50, 40), (54, 92)], ink)
+        dot(44, 40, 13, ink)
+        d.polygon([(34, 36), (10, 42), (34, 50)], ink)
+        dot(41, 37, 3, spot)
+        d.polygon([(50, 90), (88, 86), (72, 112)], paper)
+    elif name == "SIR MILDEW":
+        dot(64, 62, 46, ink)
+        dot(82, 52, 40, paper)
+        for x, y, r in ((40, 122, 20), (82, 114, 28), (108, 128, 14)):
+            d.rectangle((x - r // 4, y - 2, x + r // 4, 142), ink)
+            d.pieslice((x - r, y - r, x + r, y + r), 180, 360, spot)
+            dot(x - r // 3, y - r // 2, r // 7 + 1, ink)
+            dot(x + r // 3, y - r // 3, r // 7 + 1, ink)
+    elif name == "VOID CASSEROLE":
+        for i in range(12):
+            ray(64, 74, i * np.pi / 6, i * np.pi / 6 + .22, 0, 120, spot)
+        dot(64, 74, 46, ink)
+        d.polygon([(26, 74), (64, 50), (102, 74), (64, 98)], spot)
+        dot(64, 74, 16, ink)
+        dot(64, 74, 6, paper)
+        d.rectangle((0, 134, w, h), paper)
+    elif name == "RAT TRIBUNAL":
+        for x in (24, 64, 104):
+            y = 84 if x == 64 else 98
+            d.polygon([(x - 20, 140), (x - 13, y), (x + 13, y), (x + 20, 140)], ink)
+            for a in (-11, 11):
+                dot(x + a, y - 15, 8, ink)
+            d.polygon([(x - 14, y - 12), (x + 14, y - 12), (x, y + 16)], ink)
+            for a in (-5, 5):
+                dot(x + a, y - 6, 2, spot)
+        d.polygon([(46, 56), (46, 36), (55, 46), (64, 32), (73, 46), (82, 36), (82, 56)], spot)
+    else:
+        d.polygon([(64, 10), (98, 78), (30, 78)], ink)
+        d.ellipse((14, 70, 114, 90), ink)
+        d.polygon([(38, 90), (90, 90), (64, 138)], spot)
+        for x in (52, 76):
+            dot(x, 96, 4, paper)
+        dot(66, 48, 10, paper)
+        d.rectangle((65, 40, 67, 56), ink)
+    size, face = 46, PROPS.parents[1] / "core/ui/theme/fonts" / "jersey_15.ttf"
+    while d.textlength(name, font=ImageFont.truetype(face, size)) > w - 12:
+        size -= 1
+    d.text((64, 158), name, spot if name != "WIZARD TAX" else ink, ImageFont.truetype(face, size), "mm")
+    if name == "GOOSEFIST":
+        d.text((64, 158), name, ink, ImageFont.truetype(face, size), "mm")
+    return np.array(image)
+
+
+def decor():
+    """What furnishes the lobby, half medieval and half modern. Also writes decor.tscn, with the collision of the big things."""
+    h, rng, flames = House(), np.random.default_rng(77), []
+    inward = lambda k: facing(k * 45 + 180)
+    spot = lambda k, x, y, z: inward(k) @ np.array([x, 0, z]) + [0, y, 0]  # On side k, with z = -8.8 at its wall.
+    tube = lambda rings, stone, tone=0.0, wide=1.0: Loft([(z, 0, 0, r) for z, r in rings], tone, stone, wide=wide)
+
+    def rounds(at, turn, *tubes):
+        h.put(tubes, at, turn @ LAID)
+
+    def skull(at, yaw, size=1.25):
+        turn = facing(yaw)
+        rounds(at, turn, Loft([(z * size, 0, y * size, r * size) for z, y, r in ((0, -.02, .05), (.05, -.025, .062), (.075, .0, .085), (.12, .01, .1), (.17, .015, .095), (.21, .02, .055))], 0, "bone", wide=.92))
+        holes = [box(a * .044 - .02, a * .044 + .02, .095, .135) for a in (-1, 1)] + [box(-.01, .01, .07, .09)] + [box(a - .003, a + .003, .01, .045) for a in (-.018, 0, .018)]
+        h.put([Board(np.array(o) * size, 0, z * size, stone="black", stamp="socket") for o, z in zip(holes, (.092, .092, .09, .076, .076, .076))], at, turn)
+
+    def candles(at, count, spread=.13):
+        for i in range(count):
+            a, tall, wide = i * 2.4, rng.uniform(.1, .32), rng.uniform(.028, .045)
+            foot = np.array(at) + np.array([np.cos(a), 0, np.sin(a)]) * spread * (i > 0)
+            rounds(foot, facing(rng.uniform(0, 90)), tube([(0, wide * 1.7), (.015, wide * 1.4), (.02, wide), (tall, wide)], "bone", .08), tube([(tall, .005), (tall + .03, .005)], "black"))
+            flames.append(([tube([(0, .008), (.025, .02), (.05, .013), (.085, .002)], "glow", .1)], [], LAID, foot + [0, tall + .012, 0]))
+
+    def potion(at, kind, stone, size=1.0):
+        glass = [[(0, .05), (.03, .085), (.09, .092), (.14, .06), (.17, .028), (.24, .026), (.25, .034), (.265, .034)], [(0, .05), (.17, .052), (.2, .024), (.27, .022), (.28, .03), (.295, .03)], [(0, .085), (.02, .09), (.16, .03), (.23, .026), (.24, .034), (.255, .034)]][kind]
+        body = tube([(z * size, r * size) for z, r in glass], stone, .05)
+        if stone in ("brew", "glow"):
+            flames.append(([body], [], facing(20) @ LAID, np.array(at, float)))
+        else:
+            rounds(at, facing(20), body)
+        top = glass[-1][0] * size
+        rounds(at, facing(20), tube([(top - .01, .02 * size), (top + .035, .024 * size)], "rope", -.1))
+
+    def can(at, stone, yaw=0, tipped=False):
+        turn = facing(yaw) @ (LAID if tipped else STANDING)
+        rounds(np.array(at) + [0, .05 if tipped else 0, 0], turn, tube([(0, .04), (.012, .05)], "steel"), tube([(.012, .05), (.15, .05)], stone, .05), tube([(.06, .0525), (.095, .0525)], "white", .1), tube([(.15, .05), (.168, .04)], "steel", .1))
+
+    def bag(at, stone, yaw=0, flat=True):
+        turn = facing(yaw) @ (LAID if flat else STANDING)
+        at = np.array(at) + [0, .07 if flat else 0, 0]
+        for way in (STANDING, np.diag([1., -1., -1.])):  # Puffed up in the middle, flat at both ends.
+            h.put([Board(box(-.16, .16, 0, .17), -.07, .07, .03, .36, stone=stone, stamp=f"bag{stone}"), Board(box(-.17, .17, .165, .205), -.014, .014, .22, stone=stone, stamp=f"crimp{stone}")], np.array(at) + turn @ np.array([0, .19, 0]), turn @ way)
+        h.put([Board([(-.09, .19), (0, .1), (.09, .19), (0, .28)], .03, .074, .1, stone="white", stamp="crest"), Board(box(-.035, .035, .165, .215), .03, .08, stone="soda red", stamp="crestdot")], at, turn)
+
+    def couch(at, yaw, wide):
+        w, n, part = wide / 2, round((wide - .5) / .85), []
+        part += [Board(box(-w + .05, w - .05, .08, .3), -.45, .42, -.12, stone="sofa", stamp="couchbase"), Board(box(-w + .1, w - .1, .3, .92), -.48, -.24, -.02, stone="sofa", stamp="couchback")]
+        part += [Board(box(a - .13, a + .13, .08, .66), -.48, .46, .04, stone="sofa", stamp="coucharm") for a in (.13 - w, w - .13)]
+        edges = np.linspace(.26 - w, w - .26, n + 1)
+        part += [Board(box(a + .008, b - .008, .3, .47), -.26, .45, .08, stone="sofa", stamp="cushion") for a, b in zip(edges, edges[1:])]
+        h.put(part, at, facing(yaw), True)
+        h.put([Board(box(a + .02, b - .02, .5, .97), -.26, -.12, .05, stone="sofa", stamp="backcushion") for a, b in zip(edges, edges[1:])]
+            + [Board(box(x - .05, x + .05, 0, .08), z - .05, z + .05, stamp="couchfoot") for x in (.15 - w, w - .15) for z in (-.35, .35)], at, facing(yaw))
+        for x, stone, lean in ((.5 - w, "gold", 14), (w - .5, "soda red", -12)):
+            a = np.radians(lean)
+            h.put([Board(box(-.2, .2, 0, .4), -.06, .06, stone=stone, stamp=f"pillow{stone}")], np.array(at) + facing(yaw) @ np.array([x, .48, -.03]), facing(yaw) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+
+    # Bookcases between the windows of three sides, with a shelf each for other things.
+    for k in (0, 1, 7):
+        bookcase(h, 0, .1, 8.78, inward(k), rng, .86, 4, (2,))
+        shelf, top = lambda x: spot(k, x, .1 + 1.34, -8.52), lambda x: spot(k, x, .1 + 2.62, -8.52)
+        skull(shelf((-.45, .1, .5)[k % 3]), k * 45 + 180 + 12, 1.15)
+        for i, x in enumerate(x for x in (-.6, -.35, -.1, .15, .4, .62) if abs(x - (-.45, .1, .5)[k % 3]) > .2):
+            potion(shelf(x), (i + k) % 3, ("potion", "brew", "balloon", "ice", "gold")[(i * 2 + k) % 5])
+        candles(top(-.55), 3, .1)
+        if k != 1:
+            skull(top(.55), k * 45 + 165)
+        else:
+            can(top(.5), "ice")
+            can(top(.63), "soda red")
+
+    # The alchemist's bench, and a cauldron beside it.
+    h.put([Board(box(-1.35, 1.35, .86, .96), -8.72, -7.86, stamp="benchtop"), Board(box(-1.2, 1.2, .3, .37), -8.65, -7.95, -.1, stamp="benchshelf")]
+        + [Board(box(x - .07, x + .07, 0, .86), z - .07, z + .07, stamp="deskleg") for x in (-1.22, 1.22) for z in (-8.6, -7.98)], (0, .1, 0), inward(6), True)
+    for i, (x, z) in enumerate(((-1.2, -8.5), (-.95, -8.55), (-.7, -8.5), (-.45, -8.56), (-1.05, -8.25), (-.72, -8.22), (.95, -8.55), (1.17, -8.45))):
+        potion(spot(6, x, 1.06, z), i % 3, ("brew", "potion", "gold", "ice", "balloon", "brew", "potion", "brew")[i], 1.15)
+    for x in (-.9, -.3, .1, .7):
+        potion(spot(6, x, .47, -8.4), 1 if x < 0 else 2, "balloon" if x < 0 else "potion", 1.3)
+    h.put([Board(box(-.26 if a < 0 else 0, 0 if a < 0 else .26, -.19, .19), 0, .035, .1, stone="bone", stamp="page") for a in (-1, 1)] + [Board(box(-.28, .28, -.21, .21), -.005, .01, stone="barn", stamp="cover")], spot(6, .1, 1.065, -8.2), inward(6) @ facing(8) @ LAID)
+    skull(spot(6, .55, 1.06, -8.45), 90 - 15)
+    candles(spot(6, .15, 1.06, -8.55), 3, .12)
+    can(spot(6, .95, 1.06, -8.12), "brew")
+    pot = spot(6, 2.35, .1, -7.95)
+    rounds(pot, STANDING, tube([(.1, .2), (.2, .36), (.4, .42), (.6, .36), (.66, .34), (.7, .4), (.74, .4)], "cast iron", .05))
+    h.put([Board(box(x - .04, x + .04, 0, .22), z - .04, z + .04, stone="iron", stamp="potfoot") for x, z in ((-.2, -.15), (.2, -.15), (0, .22))], pot)
+    flames.append(([tube([(.74, .35), (.755, .35)], "brew", .08), *(Loft([(.75, x, y, r), (.75 + r * .7, x, y, r * .6)], .15, "brew") for x, y, r in ((.1, .12, .07), (-.14, .02, .05), (.03, -.18, .06)))], [], LAID, pot))
+    h.hull([pot + [x, y, z] for x in (-.36, .36) for y in (0, .72) for z in (-.36, .36)])
+
+    # The television on its console, and the couches round it.
+    h.put([Board(box(-1.3, 1.3, .06, .48), -8.72, -8.22, .1, stone="enamel", stamp="console"), Board(box(-1.24, 1.24, 0, .06), -8.66, -8.28, stone="black", stamp="consolefoot")], (0, .1, 0), inward(2), True)
+    h.put([Board(box(a, a + .8, .11, .43), -8.3, -8.2, -.05, stone="enamel", stamp="drawer") for a in (-1.24, -.4, .44)] + [Board(box(a + .3, a + .5, .36, .385), -8.3, -8.185, stone="black", stamp="pull") for a in (-1.24, -.4, .44)], (0, .1, 0), inward(2))
+    h.put([Board(box(-.86, .86, .58, 1.55), -8.56, -8.5, .05, stone="black", stamp="tv")], (0, .1, 0), inward(2), True)
+    h.put([Board(box(-.83, .83, .625, 1.52), -8.52, -8.495, -.12, stone="dark iron", stamp="tvscreen"), Board(box(-.3, .3, .48, .5), -8.64, -8.42, stone="black", stamp="tvfoot"), Board(box(-.05, .05, .48, .6), -8.58, -8.52, stone="black", stamp="tvneck"),
+        Board(box(.62, .98, .48, .55), -8.45, -8.25, stone="black", stamp="gamebox"), Board(box(.66, .7, .505, .52), -8.3, -8.245, stone="soda red", stamp="gamelight")], (0, .1, 0), inward(2))
+    candles(spot(2, -1.1, .58, -8.45), 3, .1)
+    skull(spot(2, 1.12, .58, -8.42), -70)
+    h.put([Board(box(4.3, 8, -1.95, 2.05), .05, .108, keep=(0,), stone="royal", stamp="rug")] + [Board(o, .05, .114, keep=(0,), stone="gold", stamp="rughem") for o in framed(4.5, 7.8, -1.75, 1.85, .07)], turn=LAID)
+    couch((4.45, .1, 0), 90, 2.7)
+    couch((6.5, .1, 2.75), 180, 2.0)
+    h.put([Board(box(-.42, .42, .36, .43), -.72, .72, .05, stamp="coffeetop")] + [Board(box(x - .03, x + .03, 0, .36), z - .03, z + .03, stone="black", stamp="coffeeleg") for x in (-.36, .36) for z in (-.64, .64)], (6.3, .1, 0), solid=True)
+    can((6.1, .53, -.35), "soda red"), can((6.02, .53, -.2), "ice"), can((6.5, .53, .5), "brew", 65, True)
+    bag((6.42, .53, -.35), "crisps", 65), bag((6.15, .53, .55), "royal", -30)
+    candles((6.38, .53, .12), 4, .12)
+
+    # The long table, the laptop's desk and the floor.
+    skull((-4.7, 1.06, 4.1), 150), candles((-4.2, 1.06, 4.0), 5, .15)
+    can((-3.4, 1.06, 3.75), "soda red"), can((-3.3, 1.06, 4.1), "crisps"), can((-5.3, 1.06, 4.25), "ice", 20, True)
+    bag((-3.75, 1.06, 4.3), "soda red", 160), bag((-5.35, 1.06, 3.75), "crisps", 200)
+    potion((-4.95, 1.06, 3.8), 0, "potion", 1.2), potion((-3.05, 1.06, 4.0), 1, "brew", 1.2)
+    desk = lambda x, z: facing(135) @ np.array([x, 0, z]) + [0, 1, 0]
+    can(desk(-.62, 7.75), "brew"), can(desk(-.78, 7.9), "soda red"), bag(desk(.72, 7.55), "crisps", 350), candles(desk(.8, 8), 2, .1), skull(desk(-.85, 7.45), 330, 1.1)
+    can((5.2, .1, -1.75), "ice", 40, True), can((-2.2, .1, 5.3), "soda red", 110, True), can((7.5, .1, 4.3), "crisps"), bag((5.0, .1, 1.95), "blade", 130), bag((-6.9, .1, 1.8), "crisps", 30)
+    for x, z, n in ((-7.4, -2.7, 5), (7.5, -2.75, 5), (-3.1, 8.1, 6), (3.1, 8.1, 5), (-7.8, 3.0, 4)):
+        candles((x, .1, z), n, .2)
+    skull((-7.6, .1, -2.35), 100), skull((2.75, .1, 8.0), 195)
+
+    # Candle stands on both sides of the way to the balcony.
+    for x in (-1.95, 1.95):
+        at = (x, .1, -7.3)
+        h.put([Board(box(-.03, .03, .04, 1.4), -.03, .03, stone="iron", stamp="standpole"), Board(box(-.2, .2, 0, .05), -.2, .2, stone="iron", stamp="standfoot")], at, solid=True)
+        h.put([Board(box(-.36, .36, 1.2, 1.24), -.02, .02, stone="iron", stamp="standarm")] + [Board(box(a - .02, a + .02, 1.2, 1.36), -.02, .02, stone="iron", stamp="standtip") for a in (-.34, .34)] + [Board(box(a - .07, a + .07, y, y + .025), -.07, .07, stone="iron", stamp="standcup") for a, y in ((-.34, 1.35), (0, 1.4), (.34, 1.35))], at)
+        for a, y in ((-.34, 1.375), (0, 1.425), (.34, 1.375)):
+            candles((x + a, .1 + y, -7.3), 1)
+
+    # Posters on the two sides without windows.
+    for name, k, x, y, lean in (("GOOSEFIST", 5, -1.38, 2.35, 2), ("SIR MILDEW", 5, 1.38, 2.3, -2.5), ("RAT TRIBUNAL", 3, -1.32, 3.0, -2), ("VOID CASSEROLE", 3, 0, 3.15, 1.5), ("WIZARD TAX", 3, 1.32, 2.95, 3)):
+        a, picture = np.radians(lean), poster(name)
+        turn, at = inward(k) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), spot(k, x, y, -8.8)
+
+        def show(image, where, turn=turn, at=at, picture=picture):
+            local = (where - at) @ turn
+            image[:] = picture[np.clip(((.6875 - local[..., 1]) * 128).astype(int), 0, 175), np.clip(((local[..., 0] + .5) * 128).astype(int), 0, 127)]
+        h.put([Board(box(-.5, .5, -.6875, .6875), 0, .015, keep=(0,), stone="bone", stamp=name, decal=show)] + [Board(box(b - .035, b + .035, c - .035, c + .035), 0, .02, keep=(0,), stone="enamel", stamp="tape", tone=.1) for b in (-.47, .47) for c in (-.66, .66)], at, turn)
+
+    h.scene("decor", [], LOBBY)
+    decor.flames = flames
+    return h.parts
+
+
+def decor_glow():
+    """The flames and the potions that shine."""
+    if not hasattr(decor, "flames"):
+        decor()
+    return decor.flames
 
 
 if __name__ == "__main__":
