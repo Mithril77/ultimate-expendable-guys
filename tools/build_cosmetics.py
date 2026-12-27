@@ -15,6 +15,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from PIL import Image
 
 from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, see_through, unwrap
@@ -411,6 +412,22 @@ nape1 nape2 occiput1 occiput0
     return outer + inner, polygons, paint
 
 
+def squeeze(points):
+    """Where thick hair goes under a hat: into the bucket's room, which is the tightest there is."""
+    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
+    up = Vector((0, math.sin(tip), math.cos(tip)))
+    squeezed = []
+    for p in points:
+        height = (p - rim).dot(up)
+        if height > -.015:
+            axis = rim + up * height
+            room = (.1335 - .0912 * max(height, 0)) * .966 - .006
+            out = p - axis
+            p = axis + out * min(1, room / max(out.length, 1e-6)) - up * max(height - .160, 0)
+        squeezed.append(p)
+    return squeezed
+
+
 def haircut(columns, rows):
     """Thick hair as one sheet, wrapped from its top edge down the outside and back up underneath.
 
@@ -460,18 +477,7 @@ def haircut(columns, rows):
             else:
                 polygons.append(tuple(f))
 
-    # Room inside a hat: the bucket's, which is the tightest there is.
-    rim, tip = Vector((0, .012, 1.664)), math.radians(7)
-    up = Vector((0, math.sin(tip), math.cos(tip)))
-    squeezed = []
-    for p in points:
-        height = (p - rim).dot(up)
-        if height > -.015:
-            axis = rim + up * height
-            room = (.1335 - .0912 * max(height, 0)) * .966 - .006
-            out = p - axis
-            p = axis + out * min(1, room / max(out.length, 1e-6)) - up * max(height - .160, 0)
-        squeezed.append(p)
+    squeezed = squeeze(points)
 
     def paint(p, n, soft, _):
         # Locks running down from the crown, each one flat tone, with a few dark gaps between them.
@@ -596,6 +602,83 @@ def warrior_cut():
     points = [Vector(p) for p in sides] + top
     polygons = under + [tuple(v + len(sides) for v in f) for f in over]
     return points, polygons, paint, [True] * len(under) + [False] * len(over), None, [Vector(p) for p in sides] + squeezed
+
+
+def suave_cut():
+    """Swept up off the forehead and over to his left in long waves, above short, neat sides."""
+    half, under, _ = buzz_cut(.009)
+    half = [Vector(p) for p in half]
+    for corner, towards, share in ((14, 4, .50), (15, 5, .22)):  # The hairline arches up at the temples.
+        step = (half[towards] - half[corner]) * share
+        half[corner] += step
+        half[corner + len(half) - 27] += step
+    base = [Vector(p) for p in half] + [Vector((-p[0], p[1], p[2])) for p in half]
+    under = under + [tuple(v + len(half) for v in reversed(f)) for f in under]
+    middle = Vector((0, -.005, 1.70))
+    ears = {i for name, i in body.points.items() if name.startswith("ear")}
+    skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
+    across = [0, .15, .3, .5, .7, .85, 1]  # From his right to his left, for the three lines the locks run through.
+    front = [(.080, .040, 1.750), (.068, .072, 1.757), (.042, .100, 1.762), (0, .107, 1.757), (-.042, .100, 1.762), (-.068, .072, 1.755), (-.080, .038, 1.742)]
+    top = [(.090, -.005, 1.762), (.068, .010, 1.790), (.036, .014, 1.802), (-.012, .014, 1.802), (-.050, .010, 1.797), (-.078, .004, 1.776), (-.090, -.008, 1.744)]
+    back = [(.082, -.050, 1.742), (.062, -.078, 1.730), (.036, -.092, 1.720), (-.004, -.097, 1.714), (-.040, -.092, 1.718), (-.064, -.078, 1.726), (-.082, -.050, 1.732)]
+    LOCKS, STEPS = 12, [0, .05, .13, .25, .39, .54, .69, .84, 1]
+
+    def spot(c, r, sink=False):
+        ridge = .0062 * (1 if round(c * LOCKS) % 2 else -1) * min(1, r * 9) * (1 - .85 * r)
+        c += .20 * math.sin(math.pi * c) * min(1, r * 1.7)  # Over to his left.
+        a, b, d = (np.array([np.interp(c, across, [p[k] for p in line]) for k in range(3)]) for line in (front, top, back))
+        way = (1 - r) * (1 - 2 * r) * a + 4 * r * (1 - r) * b + r * (2 * r - 1) * d - np.array(middle)
+        inside = math.sin(math.pi * c)
+        way[0] += .009 * inside * math.sin(r * 8.5 + c * 2)  # The waves.
+        way = Vector(way).normalized()
+        thick = np.interp(c, [0, .1, .25, .45, .7, .9, 1], [.012, .020, .034, .042, .038, .030, .016])
+        thick *= np.interp(r, [0, .13, .32, .55, .8, 1], [.30, 1.0, 1.04, .74, .48, .20])
+        return middle + way * ((skull.ray_cast(middle, way)[3] or .09) + (-.004 if sink else max(thick + ridge, .0098)))
+
+    points, rows = [], []
+    for j in range(-1, len(STEPS) + 1):
+        rows.append([])
+        for i in range(-1, LOCKS + 2):  # One more all round, down into the head.
+            c, r = min(max(i / LOCKS, 0), 1), STEPS[min(max(j, 0), len(STEPS) - 1)]
+            rows[-1].append(len(points))
+            points.append(spot(c, r, i in (-1, LOCKS + 1) or j in (-1, len(STEPS))))
+    polygons = []
+    for high, low in zip(rows, rows[1:]):
+        for i in range(LOCKS + 2):
+            f = [high[i], low[i], low[i + 1], high[i + 1]]
+            q = [points[v] for v in f]
+            if ((q[0] + q[2]) / 2 - middle).length < ((q[1] + q[3]) / 2 - middle).length:
+                f = f[1:] + f[:1]
+            polygons += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
+    q = [points[v] for v in polygons[len(polygons) // 2]]
+    if (q[1] - q[0]).cross(q[2] - q[0]).dot(q[0] - middle) < 0:
+        polygons = [tuple(reversed(f)) for f in polygons]
+
+    marks = [(c, r) for c in np.linspace(0, 1, 113) for r in np.linspace(0, 1, 46)]
+    near = KDTree(len(marks))
+    for i, (c, r) in enumerate(marks):
+        near.insert(spot(c, r), i)
+    near.balance()
+
+    def paint(p, n, soft, is_top):
+        c, r = np.array([marks[near.find(Vector(q))[1]] for q in p]).T
+        # On top, strands that follow the locks, dark between them, with a band of light where they turn over.
+        lock = c * LOCKS / 2
+        strand = np.floor(lock * 3)
+        chance = lambda seed, of: np.modf(np.abs(np.sin(of * 12.9898 + seed * 78.233) * 43758.5453))[0]
+        piece = np.floor((r + .25 * chance(3, strand)) * 3)
+        deep = np.abs(np.modf(lock)[0] - .5) > .40
+        shine = np.abs(r - .30 - .10 * (chance(5, strand) - .5)) < .075
+        swept = 1 + ((r > .10) & (r < .62) & ~deep) + (shine & ~deep) - (deep & (r < .8)) - (chance(9, strand + piece * 31) > .88)
+        # The sides are combed back, and get darker towards the edge.
+        comb = np.floor((p[:, 2] + .35 * p[:, 1]) * DENSITY / 2)
+        run = np.floor((p[:, 1] + .05 * chance(7, comb)) * DENSITY / 5)
+        sides = 1 - (p[:, 2] < 1.672) + (chance(11, comb + run * 17) > .80) * (p[:, 2] > 1.69)
+        return dye(HAIR, np.where(is_top, swept, sides))
+
+    every = base + points
+    polygons = under + [tuple(v + len(base) for v in f) for f in polygons]
+    return every, polygons, paint, [False] * len(under) + [True] * (len(polygons) - len(under)), None, base + squeeze(points), None, None, False
 
 
 def beard(cheeks, moustache, thick, drop=None, streaks=False):
@@ -4555,5 +4638,5 @@ def close_helm():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
