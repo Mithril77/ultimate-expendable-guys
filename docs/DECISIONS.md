@@ -30,7 +30,7 @@
 - Landing after a fall of 8 m or more can knock someone out too. Sliding down a wall, climbing a ledge or hitting a bouncy pad breaks the fall
 - Players can carry anyone who is knocked out or dead over their shoulder, by the same rules as chests: it takes both hands and a slot, so there is no attacking, swapping drops the body, and left click throws it. Both slow the carrier a little. The knocked out are dropped when they come round
 - What kills someone decides how they die. A normal death just goes limp. A dismembered one, from the log saw, the Shortsword or a bear trap, first loses one to three random arms or legs, at the shoulder, elbow, hip or knee, with a light spray of blood. The limbs stay where they land and are only for show. A burned one, from a bomb, a fire trap or a pyro turret, turns the body and everything on it to black charcoal that gives off light smoke
-- K kills your own character during the fight, for anyone who gets stuck. It counts as a normal death, and nobody scores for it
+- Holding K for 5 s kills your own character during the fight, for anyone who gets stuck. It counts as a normal death, and nobody scores for it
 - The dead, and those who have finished, watch their own body, and click to switch between it and everyone still playing
 - What a player carries drops where they die, for anyone to pick up. All items go back to where they came from after each round
 - Bodies keep the momentum they had, plus the knock that felled them, and tumble as far as that carries them
