@@ -583,13 +583,13 @@ def braided_bun():
 def high_ponytail():
     """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The arch off her head
     is still, so that a hat presses it flat. The tail hangs from below any hat, in two parts that swing: see high_ponytail.tscn."""
-    columns = [90, 74, 60, 47, 30, 10, -12, -32, -56, -90]
-    ends = [1.627, 1.625, 1.611, 1.592, 1.584, 1.580, 1.566, 1.512, 1.486, 1.482]
+    columns = [90, 74, 60, 50, 42, 36, 30, 22, 5, -12, -32, -56, -90]
+    ends = [1.618, 1.615, 1.603, 1.587, 1.562, 1.546, 1.550, 1.580, 1.581, 1.568, 1.512, 1.486, 1.482]  # Down the temples to a point in front of the ears, and over them.
     locks = []
     for i, end in enumerate(ends):
         wave = .001 if i % 2 else -.001
         if end > 1.54:
-            low = math.degrees(math.atan2(end - MIDDLE.z, .105))
+            low = math.degrees(math.atan2(end - MIDDLE.z, .105 if i < 4 else .086))
             angle = lambda share: 62 + (low - 62) * share
             locks.append([(90, .022), (62, .019), (angle(.38), .018 + wave), (angle(.68), .013 + wave), (angle(.88), .0060), (low, .0024), (low - 1, -.006)])
         else:
@@ -626,8 +626,8 @@ def high_ponytail():
         add([oval(middle(z), down, wide, thick) for z, wide, thick in rows], (0, lower), cap=True)
         hinges[0, lower] = middle(rows[0][0])
     # Strands beside the face: a long one from the parting to the jaw, and a short one behind it.
-    for line in (((.012, .080, 1.630, .0012), (.044, .082, 1.612, .0032), (.068, .072, 1.580, .0036), (.079, .061, 1.545, .0036), (.077, .056, 1.508, .0032), (.066, .058, 1.472, .0026), (.055, .062, 1.446, .0006)),
-                 ((.056, .062, 1.612, .0012), (.076, .050, 1.588, .0028), (.084, .040, 1.560, .0030), (.082, .036, 1.528, .0024), (.074, .036, 1.500, .0006))):
+    for line in (((.012, .082, 1.622, .0012), (.044, .082, 1.606, .0032), (.068, .072, 1.580, .0036), (.079, .061, 1.545, .0036), (.077, .056, 1.508, .0032), (.066, .058, 1.472, .0026), (.055, .062, 1.446, .0006)),
+                 ((.058, .062, 1.602, .0012), (.077, .050, 1.584, .0028), (.084, .040, 1.560, .0030), (.082, .036, 1.528, .0024), (.074, .036, 1.500, .0006))):
         add([[(x + dx * w, y + dy * w, z) for dx, dy in ((1, .2), (-.5, .9), (-.5, -.9))] for x, y, z, w in line])
     dangles = swinging(owner, spots, hinges)
     up = Vector((0, way.z, -way.y))
@@ -665,31 +665,31 @@ def high_ponytail():
 def pixie():
     """A short, shaggy cut in layers: a parted fringe down to the brows, tufts that flick out over the ears, and points down the nape."""
     columns = [90, 80, 70, 60, 50, 40, 29, 17, 4, -9, -23, -38, -54, -72, -90]
-    ends = [1.606, 1.584, 1.597, 1.575, 1.586, 1.556, 1.524, 1.482, 1.510, 1.470, 1.494, 1.458, 1.476, 1.446, 1.462]
+    ends = [1.606, 1.584, 1.597, 1.575, 1.586, 1.556, 1.530, 1.506, 1.532, 1.500, 1.506, 1.470, 1.486, 1.458, 1.472]
     locks = []
     for i, end in enumerate(ends):
-        wave = .0050 if i % 2 else -.0040  # Every other lock stands out, over the ones beside it.
+        wave = .0035 if i % 2 else -.0030  # Every other lock stands out, over the ones beside it.
         if i < 6:
             low = math.degrees(math.atan2(end - MIDDLE.z, .112))
             angle = lambda share: 62 + (low - 62) * share
-            dip = .010 if i == 0 else 0  # The parting.
-            locks.append([(90, .050), (66, .050 - dip), (angle(.35), .040 + wave * .7 - dip), (angle(.66), .027 + wave - dip * .6), (angle(.88), .019 + wave), (low, .010 + wave * .5), (low + 5, .001)])
+            dip = .007 if i == 0 else 0  # The parting.
+            locks.append([(90, .030), (66, .030 - dip), (angle(.35), .025 + wave * .7 - dip), (angle(.66), .018 + wave - dip * .6), (angle(.88), .013 + wave), (low, .008 + wave * .5), (low + 5, .001)])
         else:
-            locks.append([(90, .050), (66, .051), (36, .045 + wave), (10, .040 + wave), (HANG + (1.565 + end) / 2, .034 + wave * 1.3), (HANG + end, .013 + wave), (HANG + end + .016, .001)])
-    points, polygons = sheet(columns, locks, .068)
+            locks.append([(90, .030), (66, .031), (36, .028 + wave), (10, .024 + wave), (HANG + (1.565 + end) / 2, .020 + wave * 1.3), (HANG + end, .006 + wave), (HANG + end + .016, .001)])
+    points, polygons = sheet(columns, locks, .064)
     # Tufts lying on top, each a thin wedge that lifts off at its tip: where it starts, which way it runs from there, how long and wide.
     flat = len(polygons)
-    for turn, down_, to, long, wide in ((74, 47, 9, .078, .012), (60, 40, 13, .080, .014), (45, 36, 10, .078, .014), (31, 30, 3, .092, .015), (15, 28, -3, .100, .015), (-2, 24, -5, .092, .015),
-                                        (-19, 26, -5, .104, .015), (-37, 20, -5, .098, .015), (-56, 24, -4, .108, .015), (-75, 18, 3, .100, .014), (20, 62, -6, .070, .014), (-40, 58, -5, .072, .014)):
+    for turn, down_, to, long, wide in ((74, 47, 9, .067, .0102), (60, 40, 13, .069, .0119), (45, 36, 10, .067, .0119), (31, 30, 3, .079, .0127), (15, 28, -3, .086, .0127), (-2, 24, -5, .079, .0127),
+                                        (-19, 26, -5, .089, .0127), (-37, 20, -5, .084, .0127), (-56, 24, -4, .093, .0127), (-75, 18, 3, .086, .0119), (20, 62, -6, .060, .0119), (-40, 58, -5, .062, .0119)):
         out = Vector((math.cos(math.radians(turn)) * math.cos(math.radians(down_)), math.sin(math.radians(turn)) * math.cos(math.radians(down_)), math.sin(math.radians(down_))))
         level = Vector((-math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
         fall = (out.cross(level) * (1 if out.cross(level).z < 0 else -1)).normalized()
         run = (fall * math.cos(math.radians(to * 2)) + level * math.sin(math.radians(to * 2))).normalized()
         beside = run.cross(out).normalized()
-        start = MIDDLE + out * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), out)[3] + float(np.interp(down_, (10, 36, 66), (.040, .045, .051))))
+        start = MIDDLE + out * (skull.ray_cast(MIDDLE + Vector((1e-4, 0, 0)), out)[3] + float(np.interp(down_, (10, 36, 66), (.024, .028, .031))))
         rings = []
         for share, lift, size in ((0, -.012, .5), (.30, -.001, 1), (.72, .001, .85), (1, .007, .05)):
-            at = start + run * long * share - out * (.5 * (long * share) ** 2 / .115) + out * lift
+            at = start + run * long * share - out * (.5 * (long * share) ** 2 / .098) + out * lift
             ring = [at + beside * wide * size, at + out * .0050 * size, at - beside * wide * size, at - out * .010 * size]
             rings.append([Vector((max(q.x, .0008), q.y, q.z)) for q in ring])
         tube(points, polygons, rings)
