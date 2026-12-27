@@ -27,6 +27,7 @@ extends CanvasLayer
 
 func _ready() -> void:
 	_name.text = Session.player_name
+	$Modes/Panel/Box/Steam.visible = Session.has_steam()
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(func() -> void: _dressing = false)
 	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
@@ -75,6 +76,10 @@ func _host(mode: StringName) -> void:
 	_choosing_mode = false
 	Session.player_name = _name.text
 	game.set_mode(mode)
+	if $Modes/Panel/Box/Steam.visible and $Modes/Panel/Box/Steam.button_pressed:
+		_status.text = "Opening a Steam lobby..."
+		Session.host_on_steam(game.state.rules.max_players)
+		return
 	var error := Session.host(game.state.rules.max_players)
 	_status.text = "" if error == OK else "Could not host: %s" % error_string(error)
 
@@ -82,7 +87,7 @@ func _host(mode: StringName) -> void:
 func _join() -> void:
 	Session.player_name = _name.text
 	var error := Session.join(_address.text)
-	_status.text = "Connecting..." if error == OK else error_string(error)
+	_status.text = "Connecting..." if error == OK else "Codes need Steam to be running" if error == ERR_UNAVAILABLE else error_string(error)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -187,6 +192,8 @@ func _process(_delta: float) -> void:
 			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
 	_health.text = "Health %d" % me.health
 	_top.text = _headline(state, me)
+	if state.phase == MatchState.Phase.LOBBY and Session.lobby_code != "":
+		_top.text += "\nCode: " + Session.lobby_code
 	var lines := PackedStringArray()
 	for player: Dictionary in state.players.values():
 		lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
