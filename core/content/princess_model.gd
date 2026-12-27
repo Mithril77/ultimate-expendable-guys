@@ -6,6 +6,7 @@ extends PigModel
 const HAIR: CosmeticDef = preload("res://content/cosmetics_female/half_up/def.tres")
 const GOWN: CosmeticDef = preload("res://content/items/princess/gown/gown.tres")
 const HAT: CosmeticDef = preload("res://content/items/princess/hat/hat.tres")
+const SHIFT: CosmeticDef = preload("res://content/items/princess/shift/shift.tres")
 ## What `look` in her state picks from. The first of each is for pictures.
 const HAIR_COLORS: Array[CosmeticDef] = [
 	preload("res://content/cosmetics/hair_gold/def.tres"), preload("res://content/cosmetics/hair_platinum/def.tres"),
@@ -21,6 +22,11 @@ const HAT_COLORS: Array[Texture2D] = [ ## In the same order.
 	preload("res://content/items/princess/hat/hat_texture.png"), preload("res://content/items/princess/hat/hat_blue.png"),
 	preload("res://content/items/princess/hat/hat_green.png"), preload("res://content/items/princess/hat/hat_violet.png"),
 	preload("res://content/items/princess/hat/hat_red.png"), preload("res://content/items/princess/hat/hat_yellow.png"),
+]
+const SHIFT_COLORS: Array[Texture2D] = [ ## In the same order.
+	preload("res://content/items/princess/shift/shift_rose.png"), preload("res://content/items/princess/shift/shift_blue.png"),
+	preload("res://content/items/princess/shift/shift_green.png"), preload("res://content/items/princess/shift/shift_violet.png"),
+	preload("res://content/items/princess/shift/shift_red.png"), preload("res://content/items/princess/shift/shift_yellow.png"),
 ]
 const HERS := preload("res://content/items/princess/princess.glb")
 const RUN_SPEED := 5.2 ## What her running animation is made for, in m/s.
@@ -93,9 +99,11 @@ func _outfit() -> Array[CosmeticDef]:
 	var hat: CosmeticDef = HAT.duplicate()
 	gown.texture = GOWN_COLORS[dye]
 	hat.texture = HAT_COLORS[dye]
+	var shift: CosmeticDef = SHIFT.duplicate()
+	shift.texture = SHIFT_COLORS[dye]
 	gown.female = true
 	hat.female = true
-	return [HAIR_COLORS[_look / GOWN_COLORS.size() % HAIR_COLORS.size()], HAIR, gown, hat]
+	return [HAIR_COLORS[_look / GOWN_COLORS.size() % HAIR_COLORS.size()], HAIR, gown, hat, shift]
 
 
 ## For when she was dressed before anyone knew which princess she is.
@@ -105,6 +113,7 @@ func _change_colors() -> void:
 	HAIR.paint(_worn[1].get_child(0), _skeleton)
 	(_worn[2] as MeshInstance3D).get_surface_override_material(0).set_shader_parameter(&"albedo", outfit[2].texture)
 	outfit[3].paint(_worn[3].get_child(0))
+	outfit[4].attach(_skeleton, true).queue_free() # Only paint.
 
 
 func show_pig(pig: Dictionary) -> void:

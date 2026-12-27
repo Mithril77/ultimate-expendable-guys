@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/items/princess/shift/shift_rose.png" id="skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Princess's Shift"
+slot = &"under"
+skin = ExtResource("skin")

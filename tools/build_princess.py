@@ -323,7 +323,14 @@ def hat():
 
 
 def dyes():
-    """Copies of the gown's and hat's textures in the other colours."""
+    """Copies of the gown's and hat's textures in the other colours, and her shift in all of them, as undergarments are: see-through
+    elsewhere. It matches the gown, because it shows under her arms when she raises them."""
+    skin = np.array(Image.open(OUT / "princess_texture.png").convert("RGB"))
+    for name, tones in ({"rose": PINK} | DYES).items():
+        image = np.zeros((*skin.shape[:2], 4), np.uint8)
+        for old, new in zip(CREAM, tones[2:5]):
+            image[(skin == list(bytes.fromhex(old))).all(-1)] = [*bytes.fromhex(new), 255]
+        Image.fromarray(image).save(OUT / "shift" / f"shift_{name}.png")
     for part in ("gown", "hat"):
         own = np.array(Image.open(OUT / part / f"{part}_texture.png").convert("RGB"))
         for name, tones in DYES.items():
