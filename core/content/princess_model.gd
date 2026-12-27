@@ -3,9 +3,24 @@ extends PigModel
 ## The Princess: the female skeleton with a body, gown and hat of her own. She stands and runs like a player, kicks and
 ## pounds over someone's shoulder, and goes limp like a ragdoll. Only for show: each machine works out its own.
 
-const WORN: Array[CosmeticDef] = [
-	preload("res://content/cosmetics/hair_gold/def.tres"), preload("res://content/cosmetics_female/half_up/def.tres"),
-	preload("res://content/items/princess/gown/gown.tres"), preload("res://content/items/princess/hat/hat.tres"),
+const HAIR: CosmeticDef = preload("res://content/cosmetics_female/half_up/def.tres")
+const GOWN: CosmeticDef = preload("res://content/items/princess/gown/gown.tres")
+const HAT: CosmeticDef = preload("res://content/items/princess/hat/hat.tres")
+## What `look` in her state picks from. The first of each is for pictures.
+const HAIR_COLORS: Array[CosmeticDef] = [
+	preload("res://content/cosmetics/hair_gold/def.tres"), preload("res://content/cosmetics/hair_platinum/def.tres"),
+	preload("res://content/cosmetics/hair_brown/def.tres"), preload("res://content/cosmetics/hair_black/def.tres"),
+	preload("res://content/cosmetics/hair_red/def.tres"),
+]
+const GOWN_COLORS: Array[Texture2D] = [
+	preload("res://content/items/princess/gown/gown_texture.png"), preload("res://content/items/princess/gown/gown_blue.png"),
+	preload("res://content/items/princess/gown/gown_green.png"), preload("res://content/items/princess/gown/gown_violet.png"),
+	preload("res://content/items/princess/gown/gown_red.png"), preload("res://content/items/princess/gown/gown_yellow.png"),
+]
+const HAT_COLORS: Array[Texture2D] = [ ## In the same order.
+	preload("res://content/items/princess/hat/hat_texture.png"), preload("res://content/items/princess/hat/hat_blue.png"),
+	preload("res://content/items/princess/hat/hat_green.png"), preload("res://content/items/princess/hat/hat_violet.png"),
+	preload("res://content/items/princess/hat/hat_red.png"), preload("res://content/items/princess/hat/hat_yellow.png"),
 ]
 const HERS := preload("res://content/items/princess/princess.glb")
 const RUN_SPEED := 5.2 ## What her running animation is made for, in m/s.
@@ -24,6 +39,8 @@ var _doll: Ragdoll ## Only while she is limp.
 var _get_up := GetUp.new()
 var _half_turns := HalfTurns.new()
 var _pig := {}
+var _look := 0
+var _worn: Array[Node3D] = [] ## What is on her, in the order of _outfit().
 var _next_wave := randf_range(2.0, WAVE_EVERY.y)
 var _waved := -1.0 ## Seconds since she began, or below 0.
 var _speed_now := Vector3.ZERO
@@ -41,9 +58,8 @@ func _ready() -> void:
 	for part: MeshInstance3D in _skeleton.find_children("*", "MeshInstance3D", false, false):
 		for surface in part.mesh.get_surface_count(): # An own copy, for her eyes.
 			part.set_surface_override_material(surface, part.mesh.surface_get_material(surface).duplicate())
-	for cosmetic in WORN:
-		cosmetic.female = true
-		cosmetic.attach(_skeleton, true)
+	for cosmetic in _outfit():
+		_worn.append(cosmetic.attach(_skeleton, true))
 	for part: Dangle in _skeleton.find_children("*", "Dangle", true, false):
 		if part.clear_of: # Hair that swings further back than this stays on end while she is face down.
 			part.worn_limits.x = HAIR_BACK
@@ -70,9 +86,34 @@ func _exit_tree() -> void:
 		_last = {bones = _bones, at = _bones_at, when = Time.get_ticks_msec()}
 
 
+## Everything she wears, in her own colours. They are the same every time for the same `look`.
+func _outfit() -> Array[CosmeticDef]:
+	var dye := _look % GOWN_COLORS.size()
+	var gown: CosmeticDef = GOWN.duplicate()
+	var hat: CosmeticDef = HAT.duplicate()
+	gown.texture = GOWN_COLORS[dye]
+	hat.texture = HAT_COLORS[dye]
+	gown.female = true
+	hat.female = true
+	return [HAIR_COLORS[_look / GOWN_COLORS.size() % HAIR_COLORS.size()], HAIR, gown, hat]
+
+
+## For when she was dressed before anyone knew which princess she is.
+func _change_colors() -> void:
+	var outfit := _outfit()
+	_skeleton.set_meta(&"hair_color", outfit[0])
+	HAIR.paint(_worn[1].get_child(0), _skeleton)
+	(_worn[2] as MeshInstance3D).get_surface_override_material(0).set_shader_parameter(&"albedo", outfit[2].texture)
+	outfit[3].paint(_worn[3].get_child(0))
+
+
 func show_pig(pig: Dictionary) -> void:
 	var is_new := _pig.is_empty() # Just picked up or thrown: nothing happened to her.
 	_pig = pig
+	if pig.get("look", 0) != _look:
+		_look = pig.look
+		if is_node_ready():
+			_change_colors()
 	var before := mood
 	mood = mood_of(pig)
 	if is_new:
@@ -162,7 +203,7 @@ func _go_limp() -> void:
 		_pose_like(_last.bones)
 	_doll = Ragdoll.new()
 	add_child(_doll)
-	_doll.start(_skeleton, null, WORN, null, true, HERS)
+	_doll.start(_skeleton, null, _outfit(), null, true, HERS)
 	_doll.wear_face(_skeleton)
 	_doll.mark(false)
 	_skeleton.hide()

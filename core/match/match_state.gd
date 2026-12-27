@@ -36,7 +36,7 @@ var called := false
 ## chest_from: uid of the prop the chest or princess in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
-## pig: {health, out, statuses} of the pig in hand. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
+## pig: {health, out, statuses} of the pig in hand, and the look of a princess, a random number that picks her colours. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
 ## death: what kind their last one was.
 ## ready: they have pressed the button in the lobby. back: seconds until they are, after falling out of it.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
@@ -816,6 +816,10 @@ func _lay_out_item(placed: Dictionary) -> void:
 		items[-1].merge({side = placed.rot, on = placed.uid})
 	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
 		items[-1].from = placed.uid
+	if Registry.items[def.item].is_person:
+		if not placed.has("look"): # The same one comes back every round.
+			placed.look = randi()
+		items[-1].pig.look = placed.look
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:

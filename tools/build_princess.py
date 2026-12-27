@@ -1,6 +1,6 @@
 """Builds the Princess, content/items/princess: her body, a fuller version of the female one with a face of its own, her gown and her hat.
 
-Run after editing, or after changing the female body: python tools/build_princess.py [body] [gown] [hat]
+Run after editing, or after changing the female body: python tools/build_princess.py [body] [gown] [hat] [dyes]
 Her hair is one of the female cosmetics. PrincessModel puts it all together.
 """
 import math
@@ -8,6 +8,7 @@ import sys
 
 import build_cosmetics_female as hers  # First: it reshapes the body, and brings the rest.
 import numpy as np
+from PIL import Image
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import convex_hull_2d
@@ -54,10 +55,10 @@ female.COLORS = female.COLORS | {"h": "7a5230", "s": "c98a94", "l": "2a1a18", "b
 
 
 def shift(result, p, n, soft, cloth):
-    """Cloth in the gown's colour under it, so nothing shows if a hard bend opens it."""
+    """A linen shift under the gown, so nothing shows if a hard bend opens it."""
     side, z = np.abs(p[:, 0]), p[:, 2]
     linen = (z > .80) & (z < 1.245)
-    return np.where(linen[:, None], female.garment_pick(PINK[2:5], 1 + soft[:, 2]), result)
+    return np.where(linen[:, None], female.garment_pick(CREAM[:3], 1 + soft[:, 2]), result)
 
 
 def build_body():
@@ -83,6 +84,13 @@ PINK = ["4a1f2c", "6b3041", "8a4456", "a35a6b", "b56f7d", "c78792"]
 CREAM = ["7b7160", "a0957f", "b9ad95", "cdc2aa"]
 GOLD = ["5d4119", "94692a", "bf9348", "d6b066"]
 PALETTE = PINK + CREAM + GOLD
+DYES = {  # What else her gown and hat come in, instead of PINK. PrincessModel picks one.
+    "blue": ["1f2c4a", "2f4468", "405d86", "55759e", "6c8bb0", "88a3c0"],
+    "green": ["1e3324", "2e4c35", "406647", "547d5a", "6a9270", "88a888"],
+    "violet": ["2f2148", "463266", "5e4684", "765d9c", "8c74ae", "a48fbf"],
+    "red": ["4a1414", "6b1f1c", "8c2c26", "a63e33", "b85547", "c87463"],
+    "yellow": ["4f3612", "76531d", "9a7029", "b58a3a", "c79f52", "d6b572"],
+}
 COLUMNS = 30
 
 
@@ -314,9 +322,23 @@ def hat():
     return points, polygons, moved, [i >= cone for i in range(len(polygons))], None, None, veil
 
 
+def dyes():
+    """Copies of the gown's and hat's textures in the other colours."""
+    for part in ("gown", "hat"):
+        own = np.array(Image.open(OUT / part / f"{part}_texture.png").convert("RGB"))
+        for name, tones in DYES.items():
+            image = own.copy()
+            for old, new in zip(PINK, tones):
+                image[(own == list(bytes.fromhex(old))).all(-1)] = list(bytes.fromhex(new))
+            Image.fromarray(image).save(OUT / part / f"{part}_{name}.png")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for part in sys.argv[1:] or ["body", "gown", "hat"]:
+    for part in sys.argv[1:] or ["body", "gown", "hat", "dyes"]:
+        if part == "dyes":  # After an import, which takes the textures out of the models.
+            dyes()
+            continue
         if part == "body":
             build_body()
             continue

@@ -820,6 +820,7 @@ func test_the_princess_is_saved_only_once() -> void:
 	state.players[1].prop = &"princess"
 	var map := _map()
 	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a princess")
+	var look: int = state.items[0].pig.look
 	map.free()
 	state._begin_fight()
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
@@ -828,9 +829,11 @@ func test_the_princess_is_saved_only_once() -> void:
 	check_equal(state.players[1].brought, &"")
 	state._begin_pick(Registry.props)
 	check_equal(state.items.size(), 1)
+	check_equal(state.items[0].pig.look, look)
 	state._begin_fight()
 	state.pick_up(1, state.items[0].uid, Vector3.ZERO)
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "passed on")
+	check_equal(state.items[0].pig.look, look)
 	state.pick_up(2, state.items[0].uid, Vector3.ZERO)
 	state.finish(2)
 	ReachFinishObjective.new().award_points(state)

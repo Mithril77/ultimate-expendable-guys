@@ -1129,6 +1129,8 @@ func _sync_items() -> void:
 					node.landed.connect(func() -> void: hear(("hat_" if Registry.items[item.id].is_hat else "place_") + Registry.items[item.id].sound_material, node.position))
 			if not item.has("turn"):
 				node.set_meta(&"at", item.at)
+				if node is PrincessModel:
+					node.show_pig(item.pig)
 			item_holder.add_child(node)
 		item_holder.get_node(key).visible = not item.has("inside")
 		if item_holder.get_node(key) is Pig:
