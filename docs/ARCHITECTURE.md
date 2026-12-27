@@ -65,3 +65,5 @@ Put these after a bare `--`.
 ## Third-party code
 
 `addons/netfox*` 1.49.12, MIT licence, unmodified. https://github.com/foxssake/netfox
+
+`addons/godotsteam` 4.24, MIT licence, unmodified apart from leaving out the Android, ARM and 32-bit builds. https://codeberg.org/godotsteam/godotsteam
