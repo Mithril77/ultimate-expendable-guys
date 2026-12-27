@@ -68,7 +68,7 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Faces** (slot `face`) are painted on as well: makeup, scars, face paint or slight changes to the eyes, never the shape. Their `skin` and `colors` hold only the paint, on a clear background, made by `tools/build_faces.py`. Only the female has any so far.
 
-**Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked.
+**Cosmetic rules:** set `rarity` (0 common, 1 uncommon). `starter` means everyone owns it from the start; anything else has to be unlocked. `archived` takes it out of the loot chests, so only the debug key that unlocks everything gives it.
 
 **Hair and hats:** never make a shape for one particular pair. Each hat sets `hair_fit`: loose if it only sits on top of the head, squeezed if it covers more, like the bucket, or buzzed if it covers the whole head, like a helmet. A haircut with bare skin, like the Monk Cut, sets `bald_under_helmet` so that it goes bald there and never gains hair. Thick hair has a single `under_hat` shape for squeezed, made by `haircut()` in `tools/build_cosmetics.py`. Loose hats must sit over thick hair, and squeezed ones need at least the bucket's room inside. A squeezed hat that fits closely, like the bandana, is made to fit bare skin, with one `over_hair` shape that has that room.
 

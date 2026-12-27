@@ -19,6 +19,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var slot := &"hair" ## hair, hat, upper (shirt and gloves) lower (pants and shoes), under (undergarments), beard, face (makeup, scars and face paint), eyes or skin. Wearing something replaces whatever is in the same slot.
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
+@export var archived := false ## Out of the loot chests, so only the debug key gives it. Whoever has it already keeps it.
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. For undergarments, the whole body with them on it. For faces, only the paint, laid out like the body.
