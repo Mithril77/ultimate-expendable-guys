@@ -201,12 +201,16 @@ class Cloth:
             below = joints[k + 1] if k + 1 < len(joints) else at + (at - joints[k - 1]) * .2
             self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else holder, at, below)
 
-    def clear(self, stuff, low, high, margin=.005):
-        """Moves this stuff out until the skin between these heights is this far under it, wherever it covers it."""
+    def clear(self, stuff, low, high, margin=.005, arms=True):
+        """Moves this stuff out until the skin between these heights is this far under it, wherever it covers it.
+        arms: whether to mind those too. Not for what only covers the torso, next to them."""
         body.build()
         skin = []
         for part in [o for o in bpy.data.objects if o.type == "MESH"]:
+            arm = {g.index for g in part.vertex_groups if g.name.startswith(("upper_arm", "shoulder", "elbow", "forearm", "hand"))}
             for polygon in part.data.polygons:
+                if not arms and any(g.group in arm and g.weight > .4 for v in polygon.vertices for g in part.data.vertices[v].groups):
+                    continue
                 q = [part.data.vertices[v].co.copy() for v in polygon.vertices]
                 if min(p.x for p in q) > -1e-5 and max(p.z for p in q) > low and min(p.z for p in q) < high:
                     middle = sum(q, Vector()) / len(q)

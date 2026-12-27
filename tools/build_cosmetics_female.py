@@ -1023,10 +1023,12 @@ def ragged_skirt():
     return cloth.result(paint)
 
 
-def second_skin(chosen, thick, reshape):
+def second_skin(chosen, thick, reshape, loose=0.0):
     """Thin, skintight cloth: her own polygons, let out by `thick` metres, so that it moves exactly like her skin.
 
-    chosen: which of the body's polygons. reshape gets name -> point and name -> weights, to move the ends and pull it straight.
+    chosen: which of the body's polygons. reshape gets name -> point and name -> weights, to move the ends. It can also leave points
+    out and return polygons to go there instead, from the ones that are left and any new ones.
+    loose: up to this height it hangs clear of her, so it gets an inside as well.
     """
     # Her polygons don't all go round the same way. Neighbours that do run along their shared edge in opposite directions.
     called = {i: name for name, i in body.points.items()}
@@ -1052,7 +1054,9 @@ def second_skin(chosen, thick, reshape):
         ways[called[v]] = sum(normals, Vector()).normalized()
         points[called[v]] = body.verts[v] + Vector((0 if body.verts[v].x == 0 else out.x, out.y, out.z))
         weights[called[v]] = dict(body.weights[v])
-    reshape(points, weights)
+    panels = reshape(points, weights) or []
+    for n, at in points.items():
+        ways.setdefault(n, Vector((at.x, at.y + .010, 0)).normalized())
 
     def fold(f):
         """The triangles that take up the most room, so that bent polygons fold outwards."""
@@ -1062,7 +1066,7 @@ def second_skin(chosen, thick, reshape):
             options.append((one + two + points[f[0]].cross(points[f[k]]).dot(points[f[-1]]), before + after + [(f[0], f[k], f[-1])]))
         return max(options)
 
-    polygons = [t for f in faces for t in fold(tuple(called[v] for v in f))[1]]
+    polygons = [t for f in [tuple(called[v] for v in f) for f in faces] + panels if all(n in points for n in f) for t in fold(f)[1]]
     # Every open edge turns in to the skin.
     sides = {e for f in polygons for e in zip(f, f[1:] + f[:1])}
     for a, b in sorted(sides):
@@ -1073,12 +1077,19 @@ def second_skin(chosen, thick, reshape):
                 at = points[v] - ways[v] * (thick + .004)
                 points[v + "_in"], weights[v + "_in"] = Vector((0 if points[v].x == 0 else at.x, at.y, at.z)), weights[v]
         polygons.append((b, a, a + "_in", b + "_in"))
+    for f in [f for f in polygons if all(points[n].z < loose and not n.endswith("_in") for n in f)]:
+        for v in f:
+            if v + "_lining" not in points:
+                at = points[v] - ways[v] * .002
+                points[v + "_lining"], weights[v + "_lining"] = Vector((0 if points[v].x == 0 else at.x, at.y, at.z)), weights[v]
+        polygons.append(tuple(v + "_lining" for v in reversed(f)))
     order = {n: k for k, n in enumerate(points)}
     return list(points.values()), [tuple(order[n] for n in f) for f in polygons], list(weights.values())
 
 
 def baby_tee():
-    """A short, skintight T-shirt of thin cloth that ends under the bust. Her skin stays under it, so it leaves her stomach bare."""
+    """A short T-shirt of thin cloth: tight on the shoulders and across the middle of the bust, and hanging straight down from there.
+    Her skin stays under it, so it leaves her stomach bare."""
     THICK = .003
     parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3")
     called = {i: name for name, i in body.points.items()}
@@ -1092,23 +1103,54 @@ def baby_tee():
             both = {**weights[name], **weights[to]}
             weights[name] = {bone: w for bone in both if (w := weights[name].get(bone, 0) * (1 - t) + weights[to].get(bone, 0) * t) > .001}
 
-        for i in range(7):  # The hem, a little below the ribs, and the collar, a little below the neck.
-            move(f"waist{i}", f"rib{i}", .74)
+        for i in range(7):  # The collar, a little below the neck.
             move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], .40)
         for k in "pqrstv":
             move("arm3" + k, "arm2" + k, .20)
-        # Pulled straight across the front instead of following every curve, or it would look painted on.
-        ridge = [(points[n].z, points[n].y) for n in ("rib1", "bust2_6", "bust_middle", "bust2_0", "bust1_0", "bust0_0")]
-        ridge = [(points["waist1"].z, points["waist1"].y), (ridge[0][0], ridge[0][1] + .010), *ridge[1:]]
-        for name, at in points.items():
-            if at.y > .02 and at.x < (.066 if at.z > 1.245 else .100) and ridge[0][0] < at.z < ridge[-1][0]:
-                beside = (.066 - at.x) / .066 if at.x < .066 else (at.x - .066) / .034
-                at.y = max(at.y, float(np.interp(at.z, *zip(*ridge))) - (.007 if at.x < .066 else .014) * beside)
+        # Below the shoulders it doesn't follow every curve, or it would look painted on. Smooth panels, from the front round to the back:
+        # tight straight across the bust, and hanging from it.
+        for name in list(points):
+            if name.startswith(("sternum", "pec", "under", "rib", "waist", "bust")):
+                del points[name], weights[name]
+        rows = {"high": (1.352, {"chest": 1}, ((0, .046), (.036, .054), (.074, .050))),
+                "top": (1.316, {"chest": 1}, ((0, .084), (.036, .092), (.072, .095), (.108, .086))),
+                "bust": (1.262, {"chest": 1}, ((0, .1240), (.036, .1262), (.080, .1272), (.1275, .0930))),
+                "low": (1.215, {"chest": .85, "spine": .15}, ((0, .1240), (.036, .1265), (.080, .1275), (.123, .086), (.128, -.010), (.118, -.076), (.074, -.110), (0, -.100))),
+                "hem": (1.150, {"chest": .5, "spine": .5}, ((0, .1230), (.036, .1255), (.079, .1260), (.120, .074), (.120, -.010), (.108, -.064), (.066, -.097), (0, -.088)))}
+        for row, (z, weight, spots) in rows.items():
+            for i, (x, y) in enumerate(spots):
+                points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
+        panel = Cloth()
+        panel.points = points
+        for line in """
+clav0 clav1 high1 high0
+clav1 clav2 high2 high1
+clav2 arm1p high2
+high0 high1 top1 top0
+high1 high2 top2 top1
+high2 top3 top2
+high2 arm1p top3
+top0 top1 bust1 bust0
+top1 top2 bust2 bust1
+top2 top3 bust3 bust2
+top3 arm1p arm2p bust3
+bust0 bust1 low1 low0
+bust1 bust2 low2 low1
+bust2 bust3 low3 low2
+bust3 arm2p low4 low3
+arm2p arm2v low4
+arm2v arm2t low5 low4
+arm2t blade2 low6 low5
+blade2 blade3 low7 low6
+""".strip().splitlines() + [f"low{i} low{i + 1} hem{i + 1} hem{i}" for i in range(7)]:
+            panel.face(line, 0, (.01, -.010, 1.25))
+        panel.clear(0, 1.16, 1.385, THICK, arms=False)
         necks.extend(tuple(points[f"base{i}"]) for i in range(7))
         ends["shoulder"] = np.mean([body.verts[body.points["arm1" + k]] for k in "pqrst"], 0)
         ends["sleeve"] = np.mean([points["arm3" + k] for k in "pqrstv"], 0)
+        return [tuple(f) for f in panel.polygons]
 
-    points, polygons, weights = second_skin(chosen, THICK, reshape)
+    points, polygons, weights = second_skin(chosen, THICK, reshape, 1.245)
     shoulder = ends["shoulder"]
     end = float(np.linalg.norm(ends["sleeve"] - shoulder))
     down = (ends["sleeve"] - shoulder) / end
@@ -1132,9 +1174,9 @@ def baby_tee():
         front = n[:, 1] > .3
         tone = 4 + (n[:, 2] > .55) - (n[:, 2] < -.35)
         sleeve = side > .128
-        # Soft folds: pulled from the armpits, and under the bust.
+        # Soft folds: pulled tight across the bust from the armpits, and hanging from it.
         near = lambda a, b: np.hypot(side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))
-        for a, b in (((.118, 1.290), (.092, 1.306)), ((.120, 1.268), (.098, 1.272)), ((.098, 1.214), (.070, 1.196)), ((.050, 1.206), (.024, 1.192)), ((.108, 1.190), (.088, 1.178))):
+        for a, b in (((.122, 1.276), (.090, 1.268)), ((.118, 1.292), (.098, 1.282)), ((.074, 1.232), (.078, 1.186)), ((.040, 1.226), (.036, 1.190)), ((.104, 1.226), (.100, 1.196))):
             tone = np.where(front & ~sleeve & (near(a, b) < .0045), 3, tone)
         for a, b in (((.104, 1.290), (.070, 1.272)), ((.090, 1.235), (.040, 1.220)), ((.080, 1.200), (.030, 1.186))):
             tone = np.where((n[:, 1] < -.3) & ~sleeve & (near(a, b) < .0045), 3, tone)
@@ -1150,6 +1192,7 @@ def baby_tee():
             for spot, mark in enumerate(code):
                 if mark == "#":
                     tone = np.where(front & (rows == 167 - line) & (across == 7 - spot), 6, tone)
+        tone = np.where((n[:, 0] * p[:, 0] + n[:, 1] * (forward + .010) < 0) & (z < 1.214) & ~sleeve, 1, tone)  # Its inside.
         return cosmetics.dye(cosmetics.TEE, tone)
 
     return points, polygons, paint, None, weights
