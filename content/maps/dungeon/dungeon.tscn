@@ -1,0 +1,235 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/ambient_sound.gd" id="ambient"]
+[ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
+[ext_resource type="Script" path="res://content/maps/dungeon/clearing.gd" id="clearing"]
+[ext_resource type="Script" path="res://content/maps/dungeon/portcullis.gd" id="portcullis_script"]
+[ext_resource type="Shader" path="res://content/maps/dungeon/ground.gdshader" id="ground"]
+[ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
+[ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
+[ext_resource type="PackedScene" path="res://content/maps/dungeon/dungeon_hall.tscn" id="hall"]
+[ext_resource type="ArrayMesh" path="res://content/maps/dungeon/dungeon_glow.obj" id="glow"]
+[ext_resource type="Texture2D" path="res://content/maps/dungeon/dungeon_glow.png" id="glow_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/dungeon/portcullis.obj" id="portcullis"]
+[ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
+
+[sub_resource type="StandardMaterial3D" id="glow_mat"]
+albedo_texture = ExtResource("glow_png")
+metallic_specular = 0.1
+texture_filter = 2
+emission_enabled = true
+emission_energy_multiplier = 0.9
+emission_texture = ExtResource("glow_png")
+
+[sub_resource type="StandardMaterial3D" id="portcullis_mat"]
+albedo_texture = ExtResource("portcullis_png")
+metallic_specular = 0.25
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="ground_box"]
+size = Vector3(140, 4, 66)
+
+[sub_resource type="BoxShape3D" id="portcullis_box"]
+size = Vector3(4.0, 4.1, 0.35)
+
+[sub_resource type="BoxShape3D" id="clear_x"]
+size = Vector3(1.0, 18.0, 20.0)
+
+[sub_resource type="BoxShape3D" id="clear_z"]
+size = Vector3(22.0, 18.0, 1.0)
+
+[sub_resource type="BoxShape3D" id="clear_roof"]
+size = Vector3(22.0, 1.0, 20.0)
+
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+shader = ExtResource("ground")
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_mat")
+size = Vector2(700, 700)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.2, 0.42, 0.68, 1)
+sky_horizon_color = Color(0.75, 0.84, 0.8, 1)
+sky_curve = 0.18
+ground_bottom_color = Color(0.32, 0.42, 0.26, 1)
+ground_horizon_color = Color(0.75, 0.84, 0.8, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.68, 0.78, 1)
+ambient_light_energy = 0.45
+fog_enabled = true
+fog_light_color = Color(0.72, 0.8, 0.78, 1)
+fog_density = 0.0025
+fog_sky_affect = 0.0
+
+[sub_resource type="StandardMaterial3D" id="cap_mat"]
+albedo_color = Color(0.08, 0.08, 0.09, 1)
+roughness = 1.0
+metallic_specular = 0.0
+
+[sub_resource type="BoxMesh" id="cap_hall"]
+material = SubResource("cap_mat")
+size = Vector3(19.0, 0.8, 51.0)
+
+[sub_resource type="BoxMesh" id="cap_throat"]
+material = SubResource("cap_mat")
+size = Vector3(10.0, 0.8, 9.5)
+
+[sub_resource type="BoxMesh" id="cap_side"]
+material = SubResource("cap_mat")
+size = Vector3(9.2, 0.8, 27.0)
+
+[node name="Dungeon" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-4, 0, -16)
+build_max = Vector3i(8, 6, 10)
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.02, 0)
+collision_layer = 1
+collision_mask = 0
+metadata/sound_material = &"grass"
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -2, 57)
+shape = SubResource("ground_box")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+cast_shadow = 0
+mesh = SubResource("ground_mesh")
+
+[node name="DungeonHall" parent="." instance=ExtResource("hall")]
+
+[node name="ShadowCaps" type="Node3D" parent="."]
+
+[node name="HallCap" type="MeshInstance3D" parent="ShadowCaps"]
+position = Vector3(0, 12.9, -8)
+mesh = SubResource("cap_hall")
+
+[node name="ThroatCap" type="MeshInstance3D" parent="ShadowCaps"]
+position = Vector3(0, 8.85, 20.25)
+mesh = SubResource("cap_throat")
+
+[node name="SideCap" type="MeshInstance3D" parent="ShadowCaps"]
+position = Vector3(13.1, 4.85, -4)
+mesh = SubResource("cap_side")
+
+[node name="Glow" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+mesh = ExtResource("glow")
+surface_material_override/0 = SubResource("glow_mat")
+
+[node name="Portcullis" type="Node3D" parent="."]
+position = Vector3(0, 0, 24.5)
+script = ExtResource("portcullis_script")
+
+[node name="Mesh" type="MeshInstance3D" parent="Portcullis"]
+mesh = ExtResource("portcullis")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="Body" type="StaticBody3D" parent="Portcullis"]
+collision_layer = 1
+collision_mask = 0
+metadata/sound_material = &"metal"
+
+[node name="Shape" type="CollisionShape3D" parent="Portcullis/Body"]
+position = Vector3(0, 2.05, 0)
+shape = SubResource("portcullis_box")
+
+[node name="ClearingBounds" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="ClearingBounds"]
+position = Vector3(-10.5, 9, 33.5)
+shape = SubResource("clear_x")
+
+[node name="East" type="CollisionShape3D" parent="ClearingBounds"]
+position = Vector3(10.5, 9, 33.5)
+shape = SubResource("clear_x")
+
+[node name="South" type="CollisionShape3D" parent="ClearingBounds"]
+position = Vector3(0, 9, 42.5)
+shape = SubResource("clear_z")
+
+[node name="Roof" type="CollisionShape3D" parent="ClearingBounds"]
+position = Vector3(0, 14.5, 33.5)
+shape = SubResource("clear_roof")
+
+[node name="Start" parent="." instance=ExtResource("start")]
+position = Vector3(0, 0, 34)
+
+[node name="Finish" parent="." instance=ExtResource("finish")]
+position = Vector3(0, 0, -28)
+
+[node name="BuilderSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 0.05, -30.5)
+rotation = Vector3(0, 3.14159, 0)
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(0, 0.05, 34)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.4, 0, 0.6)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.6, 0, 1.4)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.6, 0, 1.4)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.4, 0, 0.6)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.4, 0, -0.6)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.6, 0, -1.4)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.6, 0, -1.4)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.4, 0, -0.6)
+
+[node name="Clearing" type="Node3D" parent="."]
+script = ExtResource("clearing")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-46, 32, 0)
+light_color = Color(1, 0.94, 0.82, 1)
+light_energy = 1.25
+shadow_enabled = true
+directional_shadow_max_distance = 120.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Torch1" type="Node3D" parent="."]
+position = Vector3(0, 3.5, 16)
+script = ExtResource("ambient")
+sound = &"torch_loop"
+full_volume_range = 4.0
+hearing_range = 18.0
+
+[node name="Torch2" type="Node3D" parent="."]
+position = Vector3(0, 3.5, -4)
+script = ExtResource("ambient")
+sound = &"torch_loop"
+full_volume_range = 4.0
+hearing_range = 18.0
+
+[node name="Torch3" type="Node3D" parent="."]
+position = Vector3(0, 3.5, -24)
+script = ExtResource("ambient")
+sound = &"torch_loop"
+full_volume_range = 4.0
+hearing_range = 18.0

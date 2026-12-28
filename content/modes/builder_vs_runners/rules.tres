@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MatchRules" format=3]
+
+[ext_resource type="Script" path="res://core/match/match_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+min_players = 2
+win_score = 20
+rounds = 10
+spare_offers = 4
+countdown_seconds = 5.0
+fight_seconds = 300.0
+builder_vs_runners = true

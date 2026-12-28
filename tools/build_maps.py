@@ -1690,6 +1690,245 @@ def split_chest(name):
 
 HINGE = np.array([0, .324, -.235])
 CHESTS = ["common_loot_chest", "loot_chest", "rare_loot_chest"]
+DUNGEON = PROPS.parent / "maps/dungeon"
+DUNGEON_MODELS = {"dungeon_hall": 4096, "dungeon_glow": 512, "portcullis": 1024}
+
+
+def dungeon_hall():
+    """Fortified stone gatehouse and narrow entry throat (8 m wide, 8 m tall) opening into a wide,
+    high stone dungeon hall (16 m wide, 12 m tall) with an 8 m deep pit across the middle, a 1-tile
+    (4 m x 4 m) side tunnel bypassing the pit on the east side, and a finish treasure vault piled with
+    gold and sacks of gold. Also writes dungeon_hall.tscn with exact grid-aligned BoxShape3D collision."""
+    h = House()
+    flames = []
+    lights = []
+    rng = np.random.default_rng(799)
+
+    # --- Exact grid-aligned BoxShape3D collision ---
+    # Floors (top flush at y = 0; open 8 m gap at z = -8..0 forms the deep pit across the main hall).
+    h.slab(-4.6, 4.6, -1.0, 0.0, 16.0, 24.6)        # Entry throat floor (z = 16..24)
+    h.slab(-8.6, 8.6, -1.0, 0.0, 0.0, 16.0)         # Main hall south floor before pit (z = 0..16)
+    h.slab(-8.6, 8.6, -1.0, 0.0, -32.6, -8.0)       # Main hall north floor & finish vault (z = -32..-8)
+    h.slab(8.0, 16.6, -1.0, 0.0, -16.6, 8.6)        # Side tunnel floor (split, corridor, rejoin)
+    # Pit shaft walls plunging down to y = -14 (below kill_height = -10).
+    h.slab(-8.8, -8.0, -14.0, 0.0, -8.6, 0.6)       # Pit west wall
+    h.slab(8.0, 8.8, -14.0, 0.0, -8.6, 0.6)         # Pit east wall
+    h.slab(-8.6, 8.6, -14.0, 0.0, 0.0, 0.8)         # Pit south wall (under z = 0 ledge)
+    h.slab(-8.6, 8.6, -14.0, 0.0, -8.8, -8.0)       # Pit north wall (under z = -8 ledge)
+    # Narrow entry throat walls & ceiling (x = -4..4, y = 0..8, z = 16..24).
+    h.slab(-8.6, -4.0, 0.0, 12.8, 16.0, 24.6)       # West throat mass (also caps main hall west-south)
+    h.slab(4.0, 8.6, 0.0, 12.8, 16.0, 24.6)         # East throat mass (also caps main hall east-south)
+    h.slab(-4.0, 4.0, 8.0, 12.8, 16.0, 24.6)        # Throat ceiling & upper transition wall
+    # Grand hall walls, ceiling, and back finish wall (x = -8..8, y = 0..12, z = -32..16).
+    h.slab(-8.8, -8.0, 0.0, 12.0, -32.6, 16.0)      # West hall wall (inner face x = -8)
+    h.slab(-8.8, 8.8, 12.0, 13.0, -32.6, 16.0)      # Grand hall ceiling (underside y = 12)
+    h.slab(-8.8, 8.8, 0.0, 12.0, -32.8, -32.0)      # Back finish wall (inner face z = -32)
+    # East hall wall (split around the two 4 m x 4 m side tunnel doorways at z = 4..8 and z = -16..-12).
+    h.slab(8.0, 16.8, 0.0, 12.8, 8.0, 20.6)         # Solid rock south of side tunnel
+    h.slab(8.0, 12.0, 0.0, 12.8, -12.0, 4.0)        # Central rock pillar between hall and side tunnel
+    h.slab(8.0, 16.8, 0.0, 12.8, -32.6, -16.0)      # Solid rock north of side tunnel
+    h.slab(8.0, 16.8, 4.0, 12.8, -16.0, 8.0)        # Solid rock above the 4 m tall side tunnel (underside y = 4)
+    h.slab(16.0, 16.8, 0.0, 4.0, -16.0, 8.0)        # Outer east wall of side tunnel (inner face x = 16)
+    # Gatehouse facade at z = +24 with 4 m wide x 4 m tall arched entrance (x = -2..2, y = 0..4).
+    h.slab(-5.6, -2.0, 0.0, 10.2, 23.8, 25.2)       # West gate tower
+    h.slab(2.0, 5.6, 0.0, 10.2, 23.8, 25.2)         # East gate tower
+    h.slab(-2.0, 2.0, 4.0, 9.2, 23.8, 25.2)         # Arch lintel / parapet
+    h.slab(-12.2, -5.6, 0.0, 5.2, 23.8, 25.0)       # West curtain wall
+    h.slab(5.6, 12.2, 0.0, 5.2, 23.8, 25.0)         # East curtain wall
+
+    flags = Masonry(np.random.default_rng(701), (-.3, 8.5), (-.3, 8.5), (.48, .78), (.55, 1.15))
+
+    def floor_bay(x0, x1, z0, z1, y0=-.2, y1=0.0, keep=(0,), swatch_name="dflags"):
+        h.put([Board(box(x0, x1, -z1, -z0), y0, y1, keep=keep, stone=flags, swatch=(swatch_name, 8.2, 8.2, -x0 + .1, z1 + .1))], turn=LAID)
+
+    # --- Entry throat (x = -4..4, y = 0..8, z = 16..24) ---
+    floor_bay(-4.05, 4.05, 16, 24)
+    floor_bay(-4.05, 4.05, 16, 24, 8.0, 8.4, (1,), "dceil")
+    h.put([Board(box(-3.2, 3.2, -26.8, -24.0), -.15, 0.02, keep=(0, 2, 3, 4, 5), stone=flags, swatch=("dflags", 8.2, 8.2, 3.3, 26.9))], turn=LAID)
+    h.wall((-4.25, 16), (-4.25, 24), 0, 8.0, seed=711, solid=False, thick=.25)
+    h.wall((4.25, 24), (4.25, 16), 0, 8.0, seed=712, solid=False, thick=.25)
+    # Transition wall at z = 16 with an 8 m wide x 8 m tall opening from the throat into the grand hall.
+    h.wall((-8.25, 16.25), (8.25, 16.25), 0, 12.0, [(8.25, 8.0, 0.0, 8.0, "door")], seed=715, solid=False, thick=.25)
+
+    # --- Grand hall floors & ceiling (x = -8..8, z = -32..16, skipping floor in pit z = -8..0) ---
+    for z0 in range(-32, 16, 8):
+        z1 = z0 + 8
+        for x0 in (-8, 0):
+            x1 = x0 + 8
+            if z0 != -8:
+                floor_bay(x0 - .04, x1 + .04, z0, z1)
+            floor_bay(x0 - .04, x1 + .04, z0, z1, 12.0, 12.5, (1,), "dceil")
+
+    # --- Deep pit across the middle (x = -8..8, z = -8..0, y = -14..0) ---
+    # Dressed stone coping rims along both edges of the pit.
+    for z_edge in (0.0, -8.0):
+        z_a, z_b = (z_edge, z_edge + .42) if z_edge == 0.0 else (z_edge - .42, z_edge)
+        h.put([Board(box(-8.0, 8.0, -z_b, -z_a), -.25, 0.03, .08, stamp="pitrim", stone="block")], turn=LAID)
+    # Pit walls plunging 14 m down, plus dark abyss floor at y = -14.
+    for y0 in (-14.0, -7.0):
+        h.wall((-8.25, -8), (-8.25, 0), y0, 7.0, seed=720 + int(y0), solid=False, thick=.25)
+        h.wall((8.25, 0), (8.25, -8), y0, 7.0, seed=725 + int(y0), solid=False, thick=.25)
+        h.wall((-8.25, 0.25), (8.25, 0.25), y0, 7.0, seed=730 + int(y0), solid=False, thick=.25)
+        h.wall((8.25, -8.25), (-8.25, -8.25), y0, 7.0, seed=735 + int(y0), solid=False, thick=.25)
+    h.put([Board(box(-8.2, 8.2, 0.0, 8.0), -14.1, -13.9, keep=(0,), stone="black", stamp="pitabyss")], turn=LAID)
+
+    # --- Grand hall walls (x = -8 west, x = +8 east with two 4 m x 4 m side-tunnel doors, z = -32 back) ---
+    for i, z0 in enumerate(range(-32, 16, 8)):
+        h.wall((-8.25, z0), (-8.25, z0 + 8), 0, 12.0, seed=740 + i, solid=False, thick=.25)
+    # East wall split so each 4 m doorway sits centered in a 12 m bay (leaving solid stone jambs on both sides).
+    h.wall((8.25, 16), (8.25, 12), 0, 12.0, seed=760, solid=False, thick=.25)
+    h.wall((8.25, 12), (8.25, 0), 0, 12.0, [(6.0, 4.0, 0.0, 4.0, "door")], seed=761, solid=False, thick=.25)
+    h.wall((8.25, 0), (8.25, -8), 0, 12.0, seed=762, solid=False, thick=.25)
+    h.wall((8.25, -8), (8.25, -20), 0, 12.0, [(6.0, 4.0, 0.0, 4.0, "door")], seed=763, solid=False, thick=.25)
+    h.wall((8.25, -20), (8.25, -32), 0, 12.0, seed=764, solid=False, thick=.25)
+    # Back finish wall at z = -32 (two 8 m bays).
+    h.wall((8.25, -32.25), (0.0, -32.25), 0, 12.0, seed=775, solid=False, thick=.25)
+    h.wall((0.0, -32.25), (-8.25, -32.25), 0, 12.0, seed=776, solid=False, thick=.25)
+
+    # --- One-tile-wide side tunnel (x = 8..16, y = 0..4, z = -16..8) ---
+    # South branch (x = 8..12, z = 4..8), parallel corridor (x = 12..16, z = -16..8), north branch (x = 8..12, z = -16..-12).
+    floor_bay(8.0, 12.04, 4, 8)
+    floor_bay(8.0, 12.04, 4, 8, 4.0, 4.4, (1,), "dceil")
+    floor_bay(8.0, 12.04, -16, -12)
+    floor_bay(8.0, 12.04, -16, -12, 4.0, 4.4, (1,), "dceil")
+    for z0 in range(-16, 8, 8):
+        z1 = z0 + 8
+        floor_bay(11.96, 16.05, z0, z1)
+        floor_bay(11.96, 16.05, z0, z1, 4.0, 4.4, (1,), "dceil")
+        h.wall((16.25, z1), (16.25, z0), 0, 4.0, seed=790 + z0, solid=False, thick=.25)
+    # Side tunnel west inner wall along the central rock pillar (x = 12, z = -12..4) and branch walls.
+    for z0 in (-12, -4):
+        h.wall((11.75, z0), (11.75, z0 + 8), 0, 4.0, seed=800 + z0, solid=False, thick=.25)
+    h.wall((8.0, 8.25), (16.25, 8.25), 0, 4.0, seed=805, solid=False, thick=.25)       # South outer wall
+    h.wall((12.0, 3.75), (8.0, 3.75), 0, 4.0, seed=806, solid=False, thick=.25)        # South branch north wall
+    h.wall((8.0, -12.25), (12.0, -12.25), 0, 4.0, seed=807, solid=False, thick=.25)    # North branch south wall
+    h.wall((16.25, -16.25), (8.0, -16.25), 0, 4.0, seed=808, solid=False, thick=.25)   # North outer wall
+    # Side tunnel rib frames and warm lanterns.
+    for z in (-12, -4, 4):
+        h.put([Board(box(12.0, 16.0, 3.74, 4.0), z - .18, z + .18, -.05, stamp="srib", stone="stack")])
+    for z in (-14, -4, 6):
+        cage, flame = lantern(z, 2.65, -15.96)
+        h.put(cage, turn=facing(-90))
+        flames.append((flame, [], facing(-90), np.zeros(3)))
+        lights.append((14.0, 2.9, float(z), 1.9, 11.0))
+
+    # --- Heavy decorative stone pilasters & towering vaulted rib arches every 8 m in the grand hall ---
+    for z in (-24, -16, -8, 0, 8):
+        for sx in (-1, 1):
+            x0, x1 = (-8.0, -7.74) if sx < 0 else (7.74, 8.0)
+            h.put([Board(box(x0, x1, 0.0, 9.8), z - .34, z + .34, .05, stamp="dpilaster", stone="stack"),
+                   Board(box(x0 - .05 if sx > 0 else x0, x1 + .05 if sx < 0 else x1, 9.75, 10.05), z - .4, z + .4, .1, stamp="dcap", stone="block")])
+        h.put([Board(box(-8.0, 8.0, 11.55, 12.0), z - .32, z + .32, -.06, stamp="drib", stone="stack"),
+               Board([(-8.0, 9.9), (-7.74, 9.9), (-5.8, 11.6), (-8.0, 11.6)], z - .28, z + .28, .04, stamp="dhaunch_l", stone="block"),
+               Board([(7.74, 9.9), (8.0, 9.9), (8.0, 11.6), (5.8, 11.6)], z - .28, z + .28, .04, stamp="dhaunch_r", stone="block")])
+
+    # --- Wall lanterns in throat and grand hall ---
+    for side, turn in ((-1, facing(90)), (1, facing(-90))):
+        cage, flame = lantern(-20 * side, 3.5, -3.96)
+        h.put(cage, turn=turn)
+        flames.append((flame, [], turn, np.zeros(3)))
+    lights.append((0.0, 5.2, 20.0, 2.6, 14.0))
+    for z in (-28, -20, -10, 2, 12):
+        for side, turn in ((-1, facing(90)), (1, facing(-90))):
+            cage, flame = lantern(-z * side, 4.4, -7.96)
+            h.put(cage, turn=turn)
+            flames.append((flame, [], turn, np.zeros(3)))
+        lights.append((0.0, 7.6, float(z), 4.0 if z == -28 else 3.4, 20.0))
+
+    # --- Finish Treasure Vault: royal banners, gleaming gold piles, ingots, and bags of gold ---
+    for x in (-4.8, -2.4, 2.4, 4.8):
+        h.put([Board(box(x - .54, x + .54, 4.6, 8.8), -31.96, -31.9, stone="red", stamp="dbanner"),
+               Board(box(x - .64, x + .64, 8.8, 8.96), -31.96, -31.8, stamp="dbannerpole")])
+    # Sculpted low-poly gold coin mounds along the left, right, and back corners of the finish chamber.
+    gold_mounds = [
+        (-6.2, -30.3, 1.85, 1.25), (-4.4, -30.8, 1.35, 0.82), (-6.7, -27.7, 1.55, 0.95), (-6.4, -25.4, 1.2, 0.65),
+        (6.2, -30.3, 1.85, 1.25),  (4.4, -30.8, 1.35, 0.82),  (6.7, -27.7, 1.55, 0.95),  (6.4, -25.4, 1.2, 0.65),
+        (-3.2, -31.1, 0.95, 0.45), (3.2, -31.1, 0.95, 0.45),
+    ]
+    for mx, mz, rad, tall in gold_mounds:
+        rings = [(0.0, 0.0, 0.0, rad), (tall * .38, .08 * rad, -.05 * rad, rad * .76),
+                 (tall * .74, -.05 * rad, .06 * rad, rad * .44), (tall, 0.0, 0.0, rad * .14)]
+        h.put([Loft(rings, .06, "gold")], (mx, 0.0, mz), facing(rng.uniform(0, 360)) @ LAID)
+        # Scattered thick gold coin discs and gold ingot bars resting around and atop each mound.
+        for _ in range(5):
+            a = rng.uniform(0, TAU := 2 * np.pi)
+            d = rng.uniform(rad * .55, rad * 1.18)
+            cx, cz = np.clip(mx + np.cos(a) * d, -7.75, 7.75), np.clip(mz + np.sin(a) * d, -31.75, -24.3)
+            cr = rng.uniform(.1, .18)
+            ch = rng.uniform(.04, .11)
+            h.put([Loft([(0.0, 0.0, 0.0, cr), (ch, 0.0, 0.0, cr * .95)], .1, "gold")], (cx, 0.0, cz), LAID)
+    # Stacks of gleaming gold bars tucked near the treasure heaps.
+    for bx, bz, ang in ((-5.1, -28.6, 22), (5.2, -28.5, -18), (-5.3, -26.2, -30), (5.0, -26.4, 34)):
+        bars = [Board([(a - .16, b), (a + .16, b), (a + .12, b + .12), (a - .12, b + .12)], -.22, .22, .06 * (j % 2), stone="gold", stamp=f"dingot{j % 2}")
+                for j, (a, b) in enumerate(((-.18, 0.0), (.18, 0.0), (0.0, .12)))]
+        h.put(bars, (bx, 0.0, bz), facing(ang))
+    # Plump canvas/burlap bags of gold tied with dark rope (some resting upright, some leaning on mounds).
+    gold_bags = [
+        (-4.9, 0.0, -29.4, 1.35, 18),  (-5.6, 0.55, -29.8, 1.1, -25), (-5.5, 0.0, -27.0, 1.25, 42), (-4.7, 0.0, -25.4, 1.05, -15),
+        (4.9, 0.0, -29.4, 1.35, -22),  (5.6, 0.55, -29.8, 1.1, 28),   (5.5, 0.0, -27.0, 1.25, -38), (4.7, 0.0, -25.4, 1.05, 15),
+        (-3.9, 0.0, -30.1, 1.15, 10),  (3.9, 0.0, -30.1, 1.15, -12),
+    ]
+    for sx, sy, sz, size, ang in gold_bags:
+        bag = [
+            Loft([(a * size, 0, 0, b * size) for a, b in ((0, .24), (.12, .32), (.3, .29), (.42, .13), (.47, .085), (.57, .16))], 0.0, "rope"),
+            Loft([(.43 * size, 0, 0, .105 * size), (.475 * size, 0, 0, .105 * size)], -.15, "mud"),
+            Loft([(.52 * size, 0, 0, .12 * size), (.58 * size, 0, 0, .11 * size)], .12, "gold"),
+        ]
+        h.put(bag, (sx, sy, sz), facing(ang) @ LAID)
+
+    # --- Monumental stone gatehouse facade at z = +24 facing +Z into the forest clearing ---
+    h.wall((-5.4, 24.5), (5.4, 24.5), 0, 8.8, [(5.4, 4.0, 0.0, 4.0, "door")], seed=770, solid=False, thick=.65)
+    h.put([Board(box(-2.3, 2.3, 4.0, 4.35), 24.0, 25.25, .08, stamp="darchcap", stone="block")])
+    for sx in (-1, 1):
+        cx = sx * 3.9
+        h.put([Board(box(cx - 1.7, cx + 1.7, 0.0, 9.6), 23.75, 25.35, stamp="dgatetower", stone=ROCK, swatch=("rock", 12, 11.5, 2.0 + sx, 0.0)),
+               Board(box(cx - 1.85, cx + 1.85, 8.9, 9.2), 23.65, 25.5, .08, stamp="dstring", stone="stack"),
+               Board(box(cx - 1.8, cx + 1.8, 9.55, 9.85), 23.7, 25.45, .1, stamp="dcoping", stone="block")])
+        for mx in (-1.15, 0.0, 1.15):
+            h.put([Board(box(cx + mx - .38, cx + mx + .38, 9.85, 10.6), 24.85, 25.35, .06, stamp="dmerlon", stone="stack")])
+    h.put([Board(box(-2.2, 2.2, 8.45, 8.75), 23.75, 25.35, .08, stamp="dmidcoping", stone="stack")]
+        + [Board(box(mx - .4, mx + .4, 8.75, 9.45), 24.8, 25.28, .06, stamp="dmidmerlon", stone="stack") for mx in (-1.3, 0.0, 1.3)])
+    for x in (-2.9, 2.9):
+        cage, flame = lantern(x, 3.1, 25.36)
+        h.put(cage, turn=STANDING)
+        flames.append((flame, [], STANDING, np.zeros(3)))
+    lights.append((0.0, 4.2, 26.8, 2.2, 12.0))
+    for sx in (-1, 1):
+        a, b = (-12.0, -5.4) if sx < 0 else (5.4, 12.0)
+        h.wall((a, 24.4), (b, 24.4), 0, 4.6, seed=780 + sx, solid=False, thick=.55)
+        h.put([Board(box(a, b, 4.55, 4.82), 23.75, 25.1, .08, stamp="dcurtcap", stone="stack")]
+            + [Board(box(x - .42, x + .42, 4.82, 5.55), 24.5, 25.0, .06, stamp="dcurtmerlon", stone="stack") for x in np.linspace(a + .7, b - .7, 4)])
+
+    h.scene("dungeon_hall", lights, DUNGEON)
+    dungeon_hall.flames = flames
+    return h.parts
+
+
+def dungeon_glow():
+    """The glowing flames of the dungeon lanterns."""
+    if not hasattr(dungeon_hall, "flames"):
+        dungeon_hall()
+    return dungeon_hall.flames
+
+
+def portcullis():
+    """A heavy forged iron portcullis grate, 4 m wide and 4.15 m tall, with spiked bottom tips."""
+    boards = [
+        Board(box(-2.06, 2.06, 3.92, 4.18), -.09, .09, .06, stamp="ptop", stone="dark iron"),
+        Board(box(-2.06, -1.9, .18, 4.0), -.08, .08, .04, stamp="pframe", stone="dark iron"),
+        Board(box(1.9, 2.06, .18, 4.0), -.08, .08, .04, stamp="pframe", stone="dark iron"),
+    ]
+    xs = np.linspace(-1.62, 1.62, 7)
+    ys = [0.42, 1.25, 2.1, 2.95, 3.72]
+    for x in xs:
+        boards.append(Board(box(x - .055, x + .055, .28, 3.98), -.055, .055, .04, stamp="pbar", stone="dark iron"))
+        # Forged iron spike tip at the bottom of every vertical bar.
+        boards.append(Board([(x - .06, .28), (x + .06, .28), (x + .008, .0), (x - .008, .0)], -.05, .05, .02, stamp="pspike", stone="iron"))
+    for y in ys:
+        boards.append(Board(box(-1.98, 1.98, y - .055, y + .055), -.075, .075, .04, stamp="pcross", stone="dark iron"))
+        for x in xs:
+            boards.append(Board(box(x - .075, x + .075, y - .075, y + .075), -.095, .095, .08, stamp="privet", stone="iron"))
+    return [(boards, [], STANDING, HERE)]
 
 
 if __name__ == "__main__":
@@ -1699,13 +1938,16 @@ if __name__ == "__main__":
     LOBBY.mkdir(exist_ok=True)
     DRESSING.mkdir(exist_ok=True)
     VAULT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, "dressing_room", "vault", *CHESTS]:
+    DUNGEON.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
+        elif name in DUNGEON_MODELS:
+            build(name, globals()[name](), False, DUNGEON, DUNGEON_MODELS[name])
         elif name == "dressing_room":
             build(name, dressing_room(), False, DRESSING, 2048)
         elif name == "vault":

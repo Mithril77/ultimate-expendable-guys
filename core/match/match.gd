@@ -94,25 +94,42 @@ func _physics_process(delta: float) -> void:
 		state.time_left -= delta
 		state.next_deal -= delta
 		state.hold_left = maxf(state.hold_left - delta, 0.0)
+		state.runner_pick_left = maxf(state.runner_pick_left - delta, 0.0)
 		return
 	var before := state.phase
 	if state.tick(delta, Registry.props):
 		_dirty = true
-		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER and state.winner() != 0:
-			_receive_chest.rpc_id(state.winner(), WIN_CHEST)
+		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
+			for id in state.winners():
+				_receive_chest.rpc_id(id, WIN_CHEST)
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
 			set_map(state.next_map) # Not every mode has a pick phase before it.
-			_respawn_everyone(Player.Form.ALIVE, state.hold_left)
+			if state.rules.builder_vs_runners:
+				_respawn_bvr_fight()
+			else:
+				_respawn_everyone(Player.Form.ALIVE, state.hold_left)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
-			_respawn_everyone(Player.Form.GHOST)
+			if state.rules.builder_vs_runners:
+				var builder := get_player(state.builder_id)
+				if builder:
+					builder.respawn(map.builder_spawn_transform(), Player.Form.GHOST)
+			else:
+				_respawn_everyone(Player.Form.GHOST)
 		elif before != state.phase and state.phase == MatchState.Phase.LOBBY:
 			set_map(LOBBY_MAP)
 			_forget_fight()
 			_arriving.assign(state.players.keys())
 		elif before != state.phase and state.phase == MatchState.Phase.PICK:
 			set_map(state.next_map)
-			for player: Player in player_holder.get_children():
-				player.stop()
+			if state.rules.builder_vs_runners:
+				var builder := get_player(state.builder_id)
+				if builder:
+					builder.stop()
+				if state.placement_round == 1:
+					_respawn_runners()
+			else:
+				for player: Player in player_holder.get_children():
+					player.stop()
 	for id: int in state.living_ids():
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
@@ -1289,6 +1306,31 @@ func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 		spawns.assign(range(ids.size()).map(func(i: int) -> Transform3D: return spawns[(first + i * spawns.size() / ids.size()) % spawns.size()]))
 	for i in ids.size():
 		get_player(ids[i]).respawn(spawns[i % spawns.size()], form, hold_seconds)
+
+
+func _respawn_runners() -> void:
+	_forget_fight()
+	var spawns := map.spawn_transforms()
+	spawns.shuffle()
+	var runners := state.runner_ids()
+	for i in runners.size():
+		var player := get_player(runners[i])
+		if player:
+			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE)
+
+
+func _respawn_bvr_fight() -> void:
+	_forget_fight()
+	var builder := get_player(state.builder_id)
+	if builder:
+		builder.respawn(map.builder_spawn_transform(), Player.Form.ALIVE)
+	var spawns := map.spawn_transforms()
+	spawns.shuffle()
+	var runners := state.runner_ids()
+	for i in runners.size():
+		var player := get_player(runners[i])
+		if player and player.form != Player.Form.ALIVE:
+			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE)
 
 
 ## Plays a sound for everyone, for things only the server notices.

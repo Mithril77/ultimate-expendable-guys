@@ -29,7 +29,9 @@ func _process(_delta: float) -> void:
 		var height := smoothstep(0.0, _ambience_map.high_at, camera.global_position.y)
 		_ambience.volume_linear = sqrt(1.0 - height)
 		_high_ambience.volume_linear = sqrt(height)
-	var can_pick := state.can_pick()
+	var local_id := multiplayer.get_unique_id()
+	var runner := state.is_runner(local_id)
+	var can_pick: bool = state.can_pick_runner() and not game.local_player_data().get("picked_item", true) if runner else state.can_pick()
 	if can_pick and not _could_pick:
 		Sfx.play_flat(&"tray_ready")
 	_could_pick = can_pick
@@ -37,8 +39,13 @@ func _process(_delta: float) -> void:
 	if _holding and not holding and state.phase == MatchState.Phase.FIGHT:
 		Sfx.play_flat(&"fight_start")
 	_holding = holding
-	var clock := ceili(state.hold_left if holding else state.time_left)
-	if clock != _clock and clock > 0 and clock <= COUNTDOWN and (state.phase in TIMED or state.is_starting()) and (can_pick or state.phase != MatchState.Phase.PICK):
+	var ticking_runner_gear := runner and state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE] and can_pick
+	var active_timer := state.hold_left if holding else state.runner_pick_left if ticking_runner_gear else state.time_left
+	var clock := ceili(active_timer)
+	var should_tick := (state.phase in TIMED or state.is_starting()) and (can_pick or state.phase != MatchState.Phase.PICK)
+	if runner and state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE]:
+		should_tick = ticking_runner_gear
+	if clock != _clock and clock > 0 and clock <= COUNTDOWN and should_tick:
 		Sfx.play_flat(&"countdown")
 	_clock = clock
 
@@ -66,16 +73,16 @@ func _compare() -> void:
 func _announce(state: MatchState) -> void:
 	match state.phase:
 		MatchState.Phase.PLACE:
-			Sfx.play_flat(&"place_start")
-			Sfx.play_flat(&"ghost")
+			if not state.rules.builder_vs_runners or state.is_builder(multiplayer.get_unique_id()):
+				Sfx.play_flat(&"place_start")
+				Sfx.play_flat(&"ghost")
 		MatchState.Phase.FIGHT:
 			if state.hold_left <= 0.0:
 				Sfx.play_flat(&"fight_start")
 		MatchState.Phase.SCORE:
 			Sfx.play_flat(&"round_over")
 		MatchState.Phase.MATCH_OVER:
-			var best: int = state.players.values().map(func(player: Dictionary) -> int: return player.score).max()
-			Sfx.play_flat(&"victory" if game.local_player_data().get("score", -1) == best else &"match_over")
+			Sfx.play_flat(&"victory" if multiplayer.get_unique_id() in state.winners() else &"match_over")
 
 
 func _compare_player(id: int, was: Dictionary, now: Dictionary) -> void:

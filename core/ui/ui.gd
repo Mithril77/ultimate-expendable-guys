@@ -182,7 +182,7 @@ func _lobby_spot() -> StringName:
 ## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_terminal or _dressing or _looting)
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_terminal or _dressing or _looting or $PropTray.is_open())
 
 
 func _prompt_for(player: Player) -> String:
@@ -289,7 +289,8 @@ func _process(delta: float) -> void:
 		_looting = false
 		if _dressing:
 			_leave_wardrobe()
-	var fighting: bool = me.get("alive", false) and not me.finished and not in_lobby
+	var tray_open: bool = $PropTray.is_open()
+	var fighting: bool = me.get("alive", false) and not me.finished and not in_lobby and not tray_open
 	var in_body := _in_body()
 	if in_body != _was_in_body:
 		_was_in_body = in_body
@@ -318,8 +319,9 @@ func _process(delta: float) -> void:
 	_health.visible = not shown.is_empty()
 	$Statuses.visible = fighting
 	_slots.visible = fighting
-	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
-	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(multiplayer.get_unique_id()))
+	var local_id := multiplayer.get_unique_id()
+	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
+	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
 	_crosshair.visible = in_body and not watching
 	if not online:
 		return
@@ -335,17 +337,27 @@ func _process(delta: float) -> void:
 		if held_for > 0.0:
 			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
 		else:
-			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
+			_prompt.text = _prompt_for(game.get_player(local_id))
 	if _health.visible:
 		_health.follow(shown.health, state.rules.max_health)
 	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
-	for player: Dictionary in state.players.values():
-		if in_lobby:
-			lines.append(player.name + ("  (ready)" if state.called and player.ready else ""))
-			continue
-		lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
+	if not in_lobby and state.rules.builder_vs_runners:
+		lines.append("Runners  %d / %d" % [state.team_score, state.win_goal()])
+		lines.append("Round  %d / %d" % [state.round_number, state.rules.rounds])
+		if state.players.has(state.builder_id):
+			var builder: Dictionary = state.players[state.builder_id]
+			lines.append("%s (Builder)%s" % [builder.name, "  (out)" if state.phase == MatchState.Phase.FIGHT and not builder.alive else ""])
+		for id: int in state.runner_ids():
+			var runner: Dictionary = state.players[id]
+			lines.append("%s%s" % [runner.name, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if runner.finished else "" if runner.alive else "  (out)"])
+	else:
+		for player: Dictionary in state.players.values():
+			if in_lobby:
+				lines.append(player.name + ("  (ready)" if state.called and player.ready else ""))
+				continue
+			lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
 
 
@@ -358,9 +370,12 @@ func _darken(darkness: float, delta: float) -> void:
 
 func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
-	var round_name := "Round %d" % state.round_number
-	if state.rules.placement_rounds > 1:
-		round_name += ", prop %d of %d" % [state.placement_round, state.rules.placement_rounds]
+	var local_id := multiplayer.get_unique_id()
+	var is_bvr := state.rules.builder_vs_runners
+	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr else "Round %d" % state.round_number
+	var limit := state.placement_limit()
+	if limit > 1 and (not is_bvr or state.is_builder(local_id)):
+		round_name += ", prop %d of %d" % [state.placement_round, limit]
 	match state.phase:
 		MatchState.Phase.LOBBY:
 			var next := "%s, %s" % [Registry.maps[state.next_map].display_name, Registry.modes[game.mode_id].display_name]
@@ -373,10 +388,14 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
 			return "%s\n%s" % [next, "Use the laptop to start the match" if multiplayer.is_server() else "Waiting for the host to start"]
 		MatchState.Phase.PICK:
+			if is_bvr and state.is_runner(local_id):
+				return _runner_build_headline(state, me, round_name)
 			if not state.can_pick():
 				return round_name
 			return "%s: %s  %d" % [round_name, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
+			if is_bvr and state.is_runner(local_id):
+				return _runner_build_headline(state, me, round_name)
 			if me.placed:
 				return "%s: waiting for others  %d" % [round_name, clock]
 			var def: PropDef = Registry.props[me.prop]
@@ -393,12 +412,26 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			if state.hold_left > 0.0:
+				if is_bvr:
+					var goal := "Stop the runners!" if state.is_builder(local_id) else "Reach the finish!"
+					return "%s\nGate opens in %d" % [goal, ceili(state.hold_left)]
 				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
 				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
 				return "%s\nNext item in %d" % [goal, ceili(maxf(state.next_deal, 0.0))]
-			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
+			if is_bvr and state.is_builder(local_id):
+				return ("Stop the runners!  %d" if me.alive else "You're out!  %d") % clock
+			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective or is_bvr else "Fight!  %d") % clock
 		MatchState.Phase.SCORE:
 			return "Round over!" if game.new_hat == &"" else "Round over!  The %s is yours to keep!" % Registry.cosmetics[game.new_hat].display_name
 	return ""
+
+
+func _runner_build_headline(state: MatchState, me: Dictionary, round_name: String) -> String:
+	if not me.picked_item and not state.runner_offers.is_empty():
+		if not state.can_pick_runner():
+			return round_name
+		return "%s: grab a weapon or potion!  %d" % [round_name, ceili(maxf(state.runner_pick_left, 0.0))]
+	var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
+	return "%s: %s is building (prop %d of %d)" % [round_name, builder_name, state.placement_round, state.placement_limit()]

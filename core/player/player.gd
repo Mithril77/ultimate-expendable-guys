@@ -264,7 +264,7 @@ func apply_data(data: Dictionary) -> void:
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
-	name_label.text = data.name
+	name_label.text = "%s (Builder)" % data.name if _match.state.is_builder(player_id) else data.name
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 

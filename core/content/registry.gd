@@ -30,7 +30,8 @@ func _ready() -> void:
 
 ## The ids of the maps a match in this mode can be played on.
 func playable_maps(mode: StringName) -> Array[StringName]:
-	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing)
+	return maps.keys().filter(func(id: StringName) -> bool:
+		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == modes[mode].builder_vs_runners)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever
