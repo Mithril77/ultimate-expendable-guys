@@ -199,6 +199,9 @@ func _physics_process(delta: float) -> void:
 	var body := get_parent() as Pig
 	if body == null:
 		return
+	if _doll.held_still(not body.visible, body.global_position):
+		_led = Vector3.ZERO
+		return
 	var speed := body.speed()
 	var change := speed - _led
 	var was := _led.length()

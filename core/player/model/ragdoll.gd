@@ -62,6 +62,7 @@ var _simulator: PhysicalBoneSimulator3D
 var _half_turns := HalfTurns.new()
 var _lost: Array[PhysicalBone3D] = [] ## Parts of limbs that were cut off. They lie wherever they land.
 var _was_carried := false
+var _was_inside := false
 var _has_hit := false ## Whether it touched anything since it was last thrown.
 var _joined: Array[Array] = [] ## [part, the part it hangs from, share of a turn between them that goes to the first]
 var _fall_speed := 0.0
@@ -72,6 +73,9 @@ var _events_seen := 0 ## and how many events had happened to them.
 func _physics_process(delta: float) -> void:
 	_stiffen(delta)
 	if follow == null:
+		return
+	if held_still(follow.is_inside(), follow.global_position + Vector3.UP * 0.9):
+		_led = Vector3.ZERO
 		return
 	var carrier := follow.carrier()
 	var change := follow.velocity - _led
@@ -98,6 +102,22 @@ func _physics_process(delta: float) -> void:
 		hang_on(carrier.global_transform.translated(Vector3.DOWN * low), carrier.velocity, delta)
 	else:
 		keep_with(follow.loose_body(), follow.global_position + Vector3.UP * MIDDLE, follow.velocity, delta)
+
+
+## While something has swallowed it, keeps it there without any speed, so that it comes out with none of its own.
+## Returns whether that is so.
+func held_still(inside: bool, at: Vector3) -> bool:
+	if inside or _was_inside: # Once more when it is let out, because that is somewhere else.
+		var move := at - _middle()
+		for part in _attached():
+			var body := part.get_rid()
+			var now: Transform3D = PhysicsServer3D.body_get_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM)
+			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, now.translated(move))
+			part.linear_velocity = Vector3.ZERO
+			part.angular_velocity = Vector3.ZERO
+			_touch(part, not inside)
+	_was_inside = inside
+	return inside
 
 
 static func is_sprung(change: Vector3, velocity: Vector3) -> bool:

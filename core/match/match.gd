@@ -743,6 +743,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 		loose.come_loose()
 	loose.position = at
 	loose.linear_velocity = speed
+	loose.angular_velocity = Vector3.ZERO
 	loose.sleeping = false
 	loose.is_settled = false
 	loose.show()
