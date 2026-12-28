@@ -13,6 +13,8 @@ const TOUCH_GAP := 0.05
 const TOUCH_WIDTH := 0.15
 ## They also have to meet along at least this much. The low corner of a ramp turned sideways is 0.46.
 const TOUCH_LENGTH := 0.6
+## How far something that flies may graze the map.
+const BRUSH := 0.12
 ## Roughly how far apart `samples` are.
 const SAMPLE_GAP := 0.4
 
@@ -30,7 +32,7 @@ static func solid_boxes(root: Node3D) -> Array[AABB]:
 	return boxes
 
 
-## The exact form of every solid shape in a scene, relative to its root, as {box, planes facing out}.
+## The exact form of every solid shape in a scene, relative to its root, as {box, planes facing out, points}.
 static func solids(root: Node3D) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
@@ -44,7 +46,7 @@ static func solids(root: Node3D) -> Array[Dictionary]:
 			points = shape.shape.points
 		points = _place_in(root, shape) * points
 		if not points.is_empty():
-			found.append({box = _box_round(points), planes = _hull(points)})
+			found.append({box = _box_round(points), planes = _hull(points), points = points})
 	return found
 
 
@@ -126,6 +128,42 @@ static func touch(some: Array[Dictionary], some_at: Transform3D, others: Array[D
 			if shared[shared.max_axis_index()] > TOUCH_LENGTH and int(shared.x > TOUCH_WIDTH) + int(shared.y > TOUCH_WIDTH) + int(shared.z > TOUCH_WIDTH) >= 2:
 				return true
 	return false
+
+
+## Everything a solid passes through on its way from `at` to `way` further on, as {box, planes}.
+static func swept(solid: Dictionary, at: Transform3D, way: Vector3) -> Dictionary:
+	var points: PackedVector3Array = at * (solid.points as PackedVector3Array)
+	var sides: Array = solid.planes.map(func(plane: Plane) -> Plane: return at * plane)
+	var normals: Array[Vector3] = []
+	normals.assign(sides.map(func(plane: Plane) -> Vector3: return plane.normal))
+	# The sides of the path itself run along the edges.
+	for i in sides.size():
+		for j in range(i + 1, sides.size()):
+			var edge: Vector3 = sides[i].normal.cross(sides[j].normal)
+			var shared := Array(points).filter(func(point: Vector3) -> bool: return sides[i].has_point(point, 0.001) and sides[j].has_point(point, 0.001))
+			var normal := edge.cross(way).normalized()
+			if shared.size() > 1 and normal != Vector3.ZERO:
+				normals.append_array([normal, -normal])
+	points.append_array(Transform3D(Basis.IDENTITY, way) * points)
+	var planes: Array[Plane] = []
+	for normal in normals:
+		var far := -INF
+		for point in points:
+			far = maxf(far, normal.dot(point))
+		var plane := Plane(normal, far)
+		if not planes.any(plane.is_equal_approx) and planes.all(func(other: Plane) -> bool: return not other.normal.is_equal_approx(normal)):
+			planes.append(plane)
+	return {box = _box_round(points), planes = planes}
+
+
+## True if something swept, moved by `by`, goes more than a little way into any of the solids.
+static func cuts(path: Dictionary, by: Vector3, some: Array[Dictionary]) -> bool:
+	var box: AABB = Transform3D(Basis.IDENTITY, by) * (path.box as AABB).grow(-BRUSH)
+	var sides: Array[Plane] = []
+	for plane: Plane in path.planes:
+		sides.append(Plane(plane.normal, plane.d + plane.normal.dot(by) - BRUSH))
+	return some.any(func(solid: Dictionary) -> bool:
+		return box.intersects(solid.box) and not Geometry3D.compute_convex_mesh_points(sides + (solid.planes as Array[Plane])).is_empty())
 
 
 static func _pushed_out(plane: Plane) -> Plane:

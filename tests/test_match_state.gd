@@ -823,6 +823,35 @@ func test_cannons_tilt() -> void:
 	map.free()
 
 
+func test_flying_platforms_land_on_tiles() -> void:
+	var def: PropDef = Registry.props[&"magic_platform"]
+	var far := def.flies
+	check_equal([def.flight(0), def.flight(12), def.flight(1), def.flight(4), def.flight(16), def.flight(8)],
+		[Vector3i(0, 0, -far), Vector3i(-far, 0, -far), Vector3i(-far, 0, 0), Vector3i(0, far, -far), Vector3i(-far, far, -far), Vector3i(0, far, 0)])
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	var start := Vector3i(-4, 2, 4)
+	check(state.can_place(def, start, 0, map), "in mid-air")
+	state.props.append({uid = 950, id = &"wall", cell = start + Vector3i(0, 0, -2), rot = 0, owner = 1, health = 1})
+	check(state.can_place(def, start, 0, map), "through placed things")
+	state.props.append({uid = 951, id = &"floor", cell = start + def.flight(0) * 2, rot = 0, owner = 1, health = 1})
+	check(not state.can_place(def, start, 0, map), "the other end is taken")
+	state.props.clear()
+	state.props.append({uid = 952, id = &"magic_platform", cell = start, rot = 0, owner = 1, health = 1})
+	check(not state.can_place(Registry.props[&"magic_floor"], start + def.flight(0) * 2, 0, map), "it keeps its other end free")
+	state.props.clear()
+	var block := AABB(Vector3(-7.5, 4.5, 1.0), Vector3(1, 1, 1))
+	var planes: Array[Plane] = [Plane(Vector3.RIGHT, block.end.x), Plane(Vector3.LEFT, -block.position.x), Plane(Vector3.UP, block.end.y),
+		Plane(Vector3.DOWN, -block.position.y), Plane(Vector3.BACK, block.end.z), Plane(Vector3.FORWARD, -block.position.z)]
+	map.solids().append({box = block, planes = planes})
+	check(state.can_place(def, start, 0, map), "over part of the map")
+	block.position.y = 3.7
+	map.solids()[-1] = {box = block, planes = [planes[0], planes[1], Plane(Vector3.UP, block.end.y), Plane(Vector3.DOWN, -block.position.y), planes[4], planes[5]] as Array[Plane]}
+	check(not state.can_place(def, start, 0, map), "not through the map")
+	map.free()
+
+
 func test_the_princess_is_saved_only_once() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

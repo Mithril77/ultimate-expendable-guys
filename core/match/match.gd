@@ -1099,7 +1099,7 @@ func _sync_props() -> void:
 	for node in prop_holder.get_children():
 		if not wanted.has(str(node.name)):
 			if broken.has(str(node.name)):
-				debris.shatter(node.get_meta(&"def"), node.transform)
+				debris.shatter(node.get_meta(&"def"), node.now_at() if node is FlyingPlatform else node.transform)
 				Sfx.play("break_" + node.get_meta(&"def").sound_material, node.position)
 				if node.get_meta(&"def").weak_spot.has_volume():
 					Sfx.play(&"balloon_pop", node.position + Vector3.UP * 2.0)

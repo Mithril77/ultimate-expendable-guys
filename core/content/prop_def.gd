@@ -44,6 +44,9 @@ const WEAK_SPOT := &"weak_spot"
 ## fit its cells either way.
 @export var half_turns := false
 @export var tilt_pivot := Vector3.ZERO
+## A floor that flies to and fro between two tiles this many tiles apart, straight or diagonally, see FlyingPlatform. Its `rot` is
+## like that of `aims`, but tilts its path: level, 45 degrees up or straight up. Both ends are kept free of other floors.
+@export var flies := 0
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
 ## An item that lies on top of this at the start of each round, from content/items.
@@ -68,6 +71,7 @@ var _boxes: Array[AABB] = []
 var _boxes_found := false
 var _solids: Array[Dictionary] = []
 var _samples := PackedVector3Array()
+var _paths: Dictionary[int, Dictionary] = {}
 
 
 ## Whether pictures of it are about the whole prop, and not just the item it brings.
@@ -77,12 +81,33 @@ func is_the_point() -> bool:
 
 ## How many different `rot` this has.
 func turns() -> int:
-	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if aims else 8 if half_turns else 4
+	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if tilts() else 8 if half_turns else 4
 
 
 ## Whether it turns by 45 degrees instead of 90. The second half of its `rot` are the ones in between.
 func turns_halfway() -> bool:
-	return aims or half_turns
+	return tilts() or half_turns
+
+
+func tilts() -> bool:
+	return aims or flies > 0
+
+
+## From where this is placed to the other end of its flight, in tiles.
+func flight(rot: int) -> Vector3i:
+	var turned := posmod(rot, turns())
+	var tilted := turned / 4 % TILTS.size()
+	if flies == 0 or tilted == 2:
+		return Vector3i.UP * flies
+	var ahead := Vector3i(Vector3.FORWARD.rotated(Vector3.UP, (turned % 4 * 2 + turned / (turns() / 2)) * PI / 4.0).round())
+	return (ahead + Vector3i.UP * tilted) * flies
+
+
+## Whether it can fly from one end to the other without going through the map.
+func has_clear_path(cell: Vector3i, rot: int, map_solids: Array[Dictionary]) -> bool:
+	if not _paths.has(rot):
+		_paths[rot] = FlatSurfaces.swept(solids()[0], transform_at(Vector3i.ZERO, rot), Vector3(flight(rot)) * Grid.TILE)
+	return not FlatSurfaces.cuts(_paths[rot], transform_at(cell, rot).origin - transform_at(Vector3i.ZERO, rot).origin, map_solids)
 
 
 ## Tilts the barrel of its scene, or of a preview of that, to go with `rot`.
@@ -188,6 +213,8 @@ func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	if fills_tile:
 		covered = Grid.occupied_cells(Vector3i.ONE * 2, Grid.cell_to_tile(cell) * 2, 0)
 	var result: Array[Vector3i] = []
+	if flies > 0:
+		covered.append(cell + flight(rot) * 2)
 	for used in covered:
 		result.append_array(Grid.small_cells(used))
 	return result
@@ -197,4 +224,7 @@ func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 func floor_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	if is_slab:
 		return Grid.occupied_cells(size, cell, rot)
-	return Grid.occupied_cells(Vector3i(2, 1, 2), Grid.cell_to_tile(cell) * 2, 0)
+	var cells := Grid.occupied_cells(Vector3i(2, 1, 2), Grid.cell_to_tile(cell) * 2, 0)
+	if flies > 0:
+		cells.append_array(Grid.occupied_cells(Vector3i(2, 1, 2), (Grid.cell_to_tile(cell) + flight(rot)) * 2, 0))
+	return cells

@@ -9,7 +9,7 @@ const REACH := 6.0
 
 var _rot := 0
 var _half := 0 ## 1 for another 45 degrees, for cannons and turrets.
-var _tilt := 0 ## For cannons. See PropDef.TILTS.
+var _tilt := 0 ## For cannons, and the paths of flying platforms. See PropDef.
 var _cell := Vector3i.ZERO
 var _side := 0 ## For props that go on walls and ceilings too. See Grid.SIDES.
 var _ghost: Node3D
@@ -34,6 +34,8 @@ func _process(_delta: float) -> void:
 	var rot := _placed_rot()
 	_ghost.transform = def.transform_at(_cell, rot)
 	def.tilt(_ghost, rot)
+	if _ghost is FlyingPlatform:
+		_ghost.show_path(Vector3(def.flight(rot)) * Grid.TILE)
 	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
 
 
@@ -46,7 +48,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _half == 0 or not Registry.props[_ghost_id].turns_halfway():
 			_rot = (_rot + 1) % 4
 		Sfx.play_flat(&"rotate")
-	elif event.is_action_pressed(&"tilt_prop") and Registry.props[_ghost_id].aims:
+	elif event.is_action_pressed(&"tilt_prop") and Registry.props[_ghost_id].tilts():
 		_tilt = (_tilt + 1) % PropDef.TILTS.size()
 		Sfx.play_flat(&"rotate")
 	elif event.is_action_pressed(&"fire"):
@@ -58,6 +60,9 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Walls start out facing the player, on the far side of the tile. Ramps start out rising away, and long things pointing away.
 func _placed_rot() -> int:
 	var def: PropDef = Registry.props[_ghost_id]
+	if def.flies > 0: # Starts out flying away from the player, by 45 degrees.
+		var eighths := posmod(_rot * 2 + _half + roundi(game.get_player(multiplayer.get_unique_id()).input.yaw / (PI / 4.0)), 8)
+		return eighths / 2 + _tilt * 4 + eighths % 2 * def.turns() / 2
 	if not def.is_wall and not def.fills_tile and not def.is_long():
 		return _side + _rot + (_half * def.turns() / 2 if def.turns_halfway() else 0) + (_tilt * 4 if def.aims else 0)
 	var player := game.get_player(multiplayer.get_unique_id())

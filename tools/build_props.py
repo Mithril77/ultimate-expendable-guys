@@ -942,11 +942,11 @@ RUNES = ["10010 10100 11001 10010 11100 10000 10000", "11000 10100 10010 10010 1
     "00010 00100 01000 10000 01000 00100 00010", "10001 10001 11001 10101 10011 10001 10001", "10001 11011 10101 11011 10001 10001 10001",
     "10000 11000 10100 11000 10100 11000 10000", "10000 11000 10100 10010 10000 10000 10000", "10001 01010 01010 00100 01010 01010 10001"]
 RUNE_GLOW = ["2f8fb5", "5cc8dd"]
+GREEN_GLOW = ["3a9c3c", "78e05c"]
 
 
-def magic_floor():
-    """Magic Floor: a thick slab in a border of big blocks, level with other floors on top, with a ring of runes cut into it,
-    above and below. Their glow is a picture of its own."""
+def rune_ring(glow):
+    """Paints a ring of runes cut into a floor, above and below."""
     cell, n = .045, 90
     spots = (np.arange(n) + .5 - n / 2) * cell
     x, y = np.meshgrid(spots, spots)
@@ -967,8 +967,16 @@ def magic_floor():
         i, j = [np.clip((at[..., axis] / cell + n / 2).astype(int), 0, n - 1) for axis in (2, 0)]
         flat = abs(at[..., 1]) > .075
         image[edge[i, j] & flat] = rgb(STONE[1])
-        for tone, code in enumerate(RUNE_GLOW):
+        for tone, code in enumerate(glow):
             image[cut[i, j] & (worn[i, j] != tone) & flat] = rgb(code)
+
+    return runes
+
+
+def magic_floor():
+    """Magic Floor: a thick slab in a border of big blocks, level with other floors on top, with a ring of runes cut into it,
+    above and below. Their glow is a picture of its own."""
+    runes = rune_ring(RUNE_GLOW)
 
     flags = Masonry(np.random.default_rng(28), (-1.9, 1.9), (-1.9, 1.9), (.85, 1.1), (.9, 1.4))
     square = lambda x, y, wide, tall: [(x - wide, y - tall), (x + wide, y - tall), (x + wide, y + tall), (x - wide, y + tall)]
@@ -983,6 +991,27 @@ def magic_floor():
         for t in (-2, 2):
             boards.append(Board(square(side, t, half + .02, half + .02), -.46, .16, .06, stamp="big corner", spin=4, stone="block"))
     return [(boards, [], LAID, HERE)], False
+
+
+def magic_platform():
+    """Magic Flying Platform: an eight-sided Magic Floor, with green runes."""
+    flags = Masonry(np.random.default_rng(31), (-1.9, 1.9), (-1.9, 1.9), (.85, 1.1), (.9, 1.4))
+    runes = rune_ring(GREEN_GLOW)
+    far, half = 1.88, 21 / DENSITY
+    side = far * np.tan(np.pi / 8)
+    parts = [([Board([(-a, y), (a, y), (b, top), (-b, top)], -.36, .088, stone=flags, decal=runes)
+        for a, y, b, top in ((side, -far, far, -side), (far, -side, far, side), (far, side, side, far))], [], LAID, HERE)]
+    middle = 2.0 - half + .05
+    long = middle * np.tan(np.pi / 8)
+    square = lambda x, y, wide, tall: [(x - wide, y - tall), (x + wide, y - tall), (x + wide, y + tall), (x - wide, y + tall)]
+    for k in range(8):
+        blocks = []
+        for way, board in ((np.pi * k / 4, Board(square(0, middle, long, half), *((-.4, .13) if k % 2 else (-.43, .145)), 0, stamp=f"side {k % 2}", spin=2, stone="block")),
+                (np.pi * (k + .5) / 4, Board(square(0, middle / np.cos(np.pi / 8) - .03, half + .02, half + .02), -.46, .16, .06, stamp="big corner", spin=4, stone="block"))):
+            turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+            blocks.append(([board], [], turn @ LAID, HERE))
+        parts += blocks
+    return parts, False
 
 
 def balloon_rope():
@@ -1172,7 +1201,7 @@ def pig_cannon():
 def rune_glow(name, folder):
     """Only the runes of a prop, on black, for its material's emission."""
     image = np.array(Image.open(PROPS / f"{folder}/{name}.png").convert("RGB"))
-    lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW], 0)
+    lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW + GREEN_GLOW], 0)
     Image.fromarray(image * lit[..., None]).save(PROPS / f"{folder}/{name}_glow.png")
 
 
@@ -2173,14 +2202,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
-        if name in ("magic_floor", "magic_cannon_barrel"):
+        if name in ("magic_floor", "magic_platform", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))
         if name == "saw_blade":
             half_blades()

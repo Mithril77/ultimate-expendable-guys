@@ -23,6 +23,8 @@ func test_props_fit_their_footprint() -> void:
 			for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
 				if shape.is_in_group(FlatSurfaces.BULK): # A thick floor hangs down as far as it is solid, but no wider.
 					room = room.expand(Vector3(0, shape.position.y - (shape.shape as BoxShape3D).size.y / 2.0 - 0.1, 0))
+		if def.flies > 0:
+			room = room.expand(Vector3.DOWN * 0.5)
 		if def.is_slab:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size.x, 0, def.size.z) * Grid.CELL).grow(0.2)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

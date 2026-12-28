@@ -185,6 +185,7 @@ func setup(id: int, game: Match) -> void:
 
 func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
+	platform_floor_layers = 0 # See _ride().
 	_probe.radius = 0.36
 	_probe.height = 1.6
 	_low_probe.radius = _probe.radius
@@ -488,6 +489,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 			look_pitch = input.pitch
 		jump_held = input.jump
 		return
+	var ride := null if form == Form.GHOST else _ride(tick)
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		_step_stuck(delta, tick)
 		jump_held = input.jump
@@ -507,7 +509,68 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_mantle(tick)
 	else:
 		_step_body(delta, tick, knocked)
+	_change_rides(ride, tick)
 	jump_held = input.jump
+
+
+## Moves along with a flying platform during this tick, or gets shoved by one. Returns the one being ridden.
+## They have already moved when this is called, and where they are depends only on the tick.
+func _ride(tick: int) -> FlyingPlatform:
+	var ridden: FlyingPlatform = null
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		var step := platform.step(tick)
+		if stance == Stance.MANTLE:
+			if platform.carries(mantle_to, tick):
+				mantle_from += step
+				mantle_to += step
+				fall_top += step.y
+				ridden = platform
+			continue
+		var riding := _is_on(platform, tick)
+		if riding or _is_inside_of(platform):
+			add_collision_exception_with(platform.body)
+			collision_mask = SOLID_MASK # Whoever else is on it moves along too.
+			var hit := move_and_collide(step)
+			if hit:
+				move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+			_fit_collision(tick)
+			fall_top += step.y
+		# Anyone it would squash against something passes through it instead.
+		if not _is_inside_of(platform):
+			remove_collision_exception_with(platform.body)
+			if riding:
+				ridden = platform
+	return ridden
+
+
+func _is_on(platform: FlyingPlatform, tick: int) -> bool:
+	return velocity.y < 1.0 and platform.carries(global_position, tick)
+
+
+func _is_inside_of(platform: FlyingPlatform) -> bool:
+	if not platform.is_near(global_position):
+		return false
+	var query := _probe_at(global_position, stance != Stance.STAND)
+	query.collision_mask = platform.body.collision_layer
+	return get_world_3d().direct_space_state.intersect_shape(query).any(func(hit: Dictionary) -> bool: return hit.collider == platform.body)
+
+
+## Speed is relative to the platform while on one, so jumping off keeps its momentum.
+func _change_rides(ridden: FlyingPlatform, tick: int) -> void:
+	if stance == Stance.MANTLE:
+		return
+	var now: FlyingPlatform = null
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		if _is_on(platform, tick + 1):
+			now = platform
+	if now == ridden:
+		return
+	if ridden:
+		var speed := ridden.step(tick) / NetworkTime.ticktime
+		velocity += Vector3(speed.x, maxf(speed.y, 0.0), speed.z)
+	if now:
+		var speed := now.step(tick) / NetworkTime.ticktime
+		velocity -= Vector3(speed.x, 0.0, speed.z)
 
 
 ## Counting them in synced state makes replays apply each one exactly once. Returns true if one was a knock.
