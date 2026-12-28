@@ -25,7 +25,11 @@ extends Resource
 @export var fuse_seconds := 0.0
 ## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
 @export var is_grenade := false
-@export var blast: BlastDef ## For bombs and grenades.
+@export var blast: BlastDef ## For bombs, grenades and C4.
+## C4: left click throws its brick, which sticks to what it hits, and leaves this item in hand. Right click blows it up, thrown or not.
+@export var trigger := &""
+## What is left of C4 in the hand. In MatchState its `fired` is the uid of the brick it sets off.
+@export var is_trigger := false
 ## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
 @export var is_body := false
 
@@ -68,6 +72,15 @@ func attack(is_heavy: bool) -> AttackDef:
 ## Whether left click throws it.
 func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
+
+
+func is_c4() -> bool:
+	return trigger != &"" or is_trigger
+
+
+## Whether using it leaves this other item in the hand.
+func turns_into(other: StringName) -> bool:
+	return other != &"" and other in [spent, trigger]
 
 
 ## Whether left click uses up one of its shots.

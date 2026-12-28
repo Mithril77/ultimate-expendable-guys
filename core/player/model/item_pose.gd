@@ -10,7 +10,7 @@ const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), V
 const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
 const ON_BELT := Transform3D(Basis.IDENTITY, Vector3(0.12, -0.1, 0.17)) ## Grenades, also on the chest bone.
 const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives and darts, point down.
-const ON_BELT_FLAT := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0.12, -0.1, 0.17)) ## Slingshots, fork up.
+const ON_BELT_FLAT := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0.12, -0.1, 0.17)) ## Slingshots, fork up, and C4.
 const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
 const PIG_IN_ARMS := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0, -0.32, -0.56)) ## The same, but sideways.
 const BLEND_RATE := 14.0
@@ -97,6 +97,13 @@ const SLING := {
 	0.6: {turn = 38.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.05, 0.0, -1.0), item = Vector3(0.0, 0.95, -0.3), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.3), left_fore = Vector3(0.4, 0.8, -0.1), draw = 1.0},
 	1.0: SLING_HOLD,
 }
+## Holds it out and squeezes.
+const PRESS := {
+	0.0: HOLD,
+	0.35: {turn = 5.0, arm = Vector3(0.3, -0.55, -0.75), fore = Vector3(0.0, 0.5, -0.85), item = Vector3(0.1, 1.0, -0.15)},
+	0.6: {turn = 5.0, arm = Vector3(0.3, -0.6, -0.7), fore = Vector3(0.0, 0.42, -0.9), item = Vector3(0.1, 1.0, -0.3)},
+	1.0: HOLD,
+}
 const SPIN_START := 0.42
 const SPIN_END := 0.74
 ## Tips it up to the mouth, holds it there and puts it down.
@@ -124,7 +131,7 @@ const SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, drink = DRINK}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -136,7 +143,7 @@ const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 ## Null when unarmed.
 var item: ItemDef:
 	set(value):
-		var just_shot := item != null and value != null and item.spent == value.id
+		var just_shot := item != null and value != null and item.turns_into(value.id)
 		item = value
 		if value and not just_shot: # A throw goes on after the item has left the hands.
 			_time = INF
@@ -160,7 +167,7 @@ func _init() -> void:
 
 
 static func on_back(stowed: ItemDef) -> Transform3D:
-	return ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade else ON_BELT_FLAT if stowed.is_slingshot else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
+	return ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
 
 
 func start(attack: AttackDef) -> void:

@@ -42,6 +42,9 @@ const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
+const BRICK_HALF := 0.03 ## Half as thick as C4 is.
+const BRICK_ON_SKIN := 0.17 ## How far from the middle of whoever it is stuck to C4 sits.
+const BRICK_FEEL := 0.25 ## How far from its middle C4 finds what it touches.
 const STUCK_DEPTH := 0.12 ## How far from there an arrow or a dart ends up.
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
@@ -358,6 +361,15 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	elif state.shoot(id):
 		_dirty = true
 		shoot_arrow(player.shot_from(aside), id, true, held.id if held.is_dart or held.stone else &"")
+	elif held and held.is_c4():
+		_dirty = true
+		if heavy:
+			var blast := state.blow_up(id)
+			if not blast.is_empty():
+				_explode(blast)
+		else:
+			var from := player.shot_from(aside)
+			state.throw_brick(id, from.origin, player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED), player.rotation.y)
 	elif attack.throw_speed > 0.0:
 		var from := player.shot_from(aside)
 		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, attack.throw_speed), player.rotation.y + PI / 2.0): # Edge first.
@@ -757,7 +769,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	state.items[index].erase("inside")
 	state.items[index].erase("loaded")
 	state.items[index].at = at
-	loose.freeze = false
+	loose.come_unstuck()
 	if loose is Pig:
 		loose.come_loose()
 	loose.position = at
@@ -769,7 +781,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 	if loose is Pig and speed != Vector3.ZERO:
 		hurt_pig(loose.pig, loose, at, 0, true)
 	var def: ItemDef = Registry.items[state.items[index].id]
-	if speed != Vector3.ZERO and not def.is_grenade:
+	if speed != Vector3.ZERO and not def.is_grenade and not state.items[index].has("armed"):
 		_thrown[uid] = [by, def.light if def.is_hat else def.heavy if def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
 	_dirty = true
 
@@ -920,7 +932,14 @@ func _track_loose_items() -> void:
 	var moved := {}
 	for item: Dictionary in state.items.duplicate():
 		var hat := item_holder.get_node_or_null(str(item.uid)) as LooseItem
-		if hat == null or hat.is_settled or item.has("loaded"):
+		if hat == null or item.has("loaded"):
+			continue
+		var rested := hat.is_settled
+		if item.has("armed") and not item.has("inside"):
+			hat.follow()
+			if not hat.is_stuck and not _stick_brick(item, hat):
+				hat.can_sleep = false # It never lies loose.
+		if rested and hat.is_settled:
 			continue
 		if _thrown.has(item.uid) and _hit_with_thrown(item.uid, hat) and item.has("thrown"):
 			_detonate(item.uid)
@@ -928,7 +947,7 @@ func _track_loose_items() -> void:
 		item.at = hat.position
 		item.turn = hat.quaternion
 		moved[item.uid] = [item.at, item.turn]
-		if hat.sleeping:
+		if hat.sleeping or hat.is_settled:
 			hat.is_settled = true
 			_dirty = true # Reliable, in case the last update got lost.
 		if item.at.y < map.kill_height:
@@ -938,6 +957,49 @@ func _track_loose_items() -> void:
 			_dirty = true
 	if not moved.is_empty() and Engine.get_physics_frames() % 2 == 0:
 		_move_loose_items.rpc(moved)
+
+
+## Sticks thrown C4 to whatever is in its way: anyone but its thrower, a pig or something solid. Returns true if it did.
+func _stick_brick(item: Dictionary, brick: LooseItem) -> bool:
+	var from: Vector3 = item.at
+	for id: int in state.living_ids():
+		var target := get_player(id)
+		if target == null or id == item.by or target.is_inside():
+			continue
+		var feet := target.global_position
+		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
+		var near := Geometry3D.get_closest_points_between_segments(from, brick.position, feet + Vector3.UP * 0.4, feet + Vector3.UP * top)
+		if near[0].distance_to(near[1]) < ARROW_REACH:
+			_stick_brick_to(target, near[1], near[1].direction_to(near[0]), BRICK_ON_SKIN, brick)
+			return true
+	for found in _pigs():
+		var near := _pass_pig(found, from, brick.position)
+		if found.holder == 0 and found.body and near[0].distance_to(near[1]) < ARROW_REACH:
+			_stick_brick_to(found.body, near[1], near[1].direction_to(near[0]), BRICK_ON_SKIN, brick)
+			return true
+	var ways: Array[Vector3] = [brick.position + brick.linear_velocity * get_physics_process_delta_time() * 1.5 - from]
+	if brick.get_contact_count() > 0: # Its middle may have missed what its edge hit.
+		from = brick.position
+		for side: Vector3 in [Vector3.DOWN, Vector3.UP, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			ways.append(side * BRICK_FEEL)
+	for way in ways:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way, Player.SOLID_MASK))
+		if hit.is_empty():
+			continue
+		if hit.collider.get_parent().is_in_group(&"swallows"):
+			hit.collider.get_parent().take_item(brick)
+			return false
+		_stick_brick_to(hit.collider, hit.position, hit.normal, BRICK_HALF, brick)
+		return true
+	return false
+
+
+## Flat against a surface, `gap` from it.
+func _stick_brick_to(holder: Node3D, at: Vector3, out: Vector3, gap: float, brick: LooseItem) -> void:
+	out = out.normalized() if out.length() > 0.01 else Vector3.UP
+	var up := (Vector3.UP if absf(out.y) < 0.9 else Vector3.FORWARD).slide(out).normalized()
+	brick.stick_to(holder, Transform3D(Basis(out, up, out.cross(up)), at + out * gap))
+	hear(&"c4_stick", brick.position)
 
 
 ## Drops items whose prop broke, once the physics engine knows it is gone.

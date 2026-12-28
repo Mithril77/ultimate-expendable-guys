@@ -32,7 +32,7 @@ var next_map := &""
 var called := false
 ## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, ready, back}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
-## slots: the two items they carry, &"" for none. fired: how many shots each of them has used. active: the slot in hand. An empty hand is "unarmed".
+## slots: the two items they carry, &"" for none. fired: how many shots each of them has used, or the uid of the brick that a C4 trigger sets off. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest or princess in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
@@ -51,6 +51,7 @@ var props: Array = []
 ## Chests also have {from}: uid of the prop they came from.
 ## Used crossbows also have {fired}: how many shots are gone.
 ## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
+## Thrown C4 also has {armed, by}: who threw it. Nobody can pick that up.
 ## Pigs also have {pig}, as in players.
 ## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
 ## Awake pigs, and everything that has been let go of or knocked off its prop, also have {turn, push}: at is their middle, and Match keeps
@@ -628,9 +629,9 @@ func rest_pig(pig: Dictionary, delta: float) -> bool:
 	return pig.out == 0.0
 
 
-## Whether an item is a thrown grenade about to go off. Nobody can pick those up.
+## Whether an item is a thrown grenade about to go off, or thrown C4. Nobody can pick those up.
 func is_live_grenade(item: Dictionary) -> bool:
-	return item.has("fuse") and Registry.items[item.id].is_grenade
+	return item.has("armed") or item.has("fuse") and Registry.items[item.id].is_grenade
 
 
 ## Throws the hat, chest, bomb, grenade or pig in hand. `at` is where it starts. Pigs are knocked out by it.
@@ -647,6 +648,39 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	elif items[-1].has("fuse"):
 		items[-1].thrown = true
 	return true
+
+
+## Throws the brick of the C4 in hand, which leaves its trigger there.
+func throw_brick(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or held.trigger == &"":
+		return false
+	var player: Dictionary = players[player_id]
+	_let_go(player, player.active, at, yaw, push)
+	items[-1].merge({armed = true, by = player_id})
+	player.slots[player.active] = held.trigger
+	player.fired[player.active] = items[-1].uid
+	return true
+
+
+## Sets off the C4 in hand, or the brick that the trigger in hand belongs to, and uses it up. Returns {id, by} with either {at}
+## or {holder}, or nothing if the brick is gone.
+func blow_up(player_id: int) -> Dictionary:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or not held.is_c4():
+		return {}
+	var player: Dictionary = players[player_id]
+	var brick: int = player.fired[player.active]
+	player.slots[player.active] = &""
+	player.fired[player.active] = 0
+	if not held.is_trigger:
+		return {id = held.id, by = player_id, holder = player_id}
+	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == brick)
+	if index < 0:
+		return {}
+	var blast := {id = items[index].id, by = player_id, at = items[index].at}
+	items.remove_at(index)
+	return blast
 
 
 ## Uses up a shot of what a player has in hand. Returns true if it had one.

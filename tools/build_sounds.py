@@ -363,6 +363,14 @@ def _(i): return Mix(0.4).put(thump(0.14, near(120), 130, 36), 0, 0.9).put(knock
 @sound("slingshot_land", 0.45, 2)
 def _(i): return Mix(0.4).put(knock("stone", near(620), 0.12), 0, 1).put(knock("stone", near(760), 0.1), 0.09, 0.35).done()
 
+@sound("c4_press", 0.45)
+def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
+
+@sound("c4_stick", 0.55, 2)
+def _(i):
+    """A heavy lump of putty slapped on, and a beep to say it is armed."""
+    return Mix(0.5).put(thump(0.14, near(95), 80, 36), 0, 1).put(burst(0.09, 300, 2200, 50), 0, 0.9).put(np.sin(2 * np.pi * 1500 * tt(0.08)) * np.exp(-tt(0.08) * 14), 0.16, 0.35).done()
+
 @sound("throw_knife", 0.4)
 def _(i): return Mix(0.4).put(whoosh(0.18, 700, 6000), 0, 1).put(cloth(0.1), 0, 0.3).done()
 

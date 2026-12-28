@@ -96,7 +96,7 @@ func _compare_player(id: int, was: Dictionary, now: Dictionary) -> void:
 
 func _just_shot(was: Dictionary, now: Dictionary) -> bool:
 	var held: ItemDef = Registry.items.get(was.slots[was.active])
-	return held != null and held.spent != &"" and held.spent == now.slots[was.active]
+	return held != null and held.turns_into(now.slots[was.active])
 
 
 func _count(slots: Array) -> int:

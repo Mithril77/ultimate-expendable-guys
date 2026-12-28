@@ -14,6 +14,11 @@ const HEAVY_BOUNCE := 0.45 ## Share of their speed that chests, bombs and grenad
 var is_settled := false
 
 var _goal := Transform3D.IDENTITY
+## Server only: what it is stuck to, the bone if that is a player, and where on there.
+var _holder: Node3D
+var _bone := -1
+var _place := Transform3D.IDENTITY
+var is_stuck := false
 
 
 ## `item` is an entry of MatchState.items.
@@ -65,6 +70,44 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 
 func _ready() -> void:
 	set_process(freeze) # Only here: entering the tree switches it back on.
+
+
+## Server only. From now on it goes wherever `holder` does, see follow().
+func stick_to(holder: Node3D, spot: Transform3D) -> void:
+	is_stuck = true
+	freeze = true
+	transform = spot
+	_holder = holder
+	_bone = -1
+	if holder is Player:
+		var bones: Dictionary[int, Transform3D] = holder.bones()
+		for bone in bones:
+			if _bone < 0 or bones[bone].origin.distance_to(spot.origin) < bones[_bone].origin.distance_to(spot.origin):
+				_bone = bone
+	_place = _held_at().affine_inverse() * spot
+
+
+func come_unstuck() -> void:
+	is_stuck = false
+	is_settled = false
+	freeze = false
+	sleeping = false
+
+
+## Server only, every tick. It is settled for as long as what it is stuck to keeps still, and falls if that is gone.
+func follow() -> void:
+	if not is_stuck:
+		return
+	if not is_instance_valid(_holder) or not _holder.is_inside_tree() or _holder.is_queued_for_deletion():
+		come_unstuck()
+		return
+	var now := (_held_at() * _place).orthonormalized()
+	is_settled = now.is_equal_approx(transform)
+	transform = now
+
+
+func _held_at() -> Transform3D:
+	return (_holder as Player).bones().get(_bone, _holder.global_transform) if _holder is Player else _holder.global_transform
 
 
 func glide_to(at: Vector3, turn: Quaternion) -> void:

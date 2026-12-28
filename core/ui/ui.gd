@@ -192,6 +192,10 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
+	if held and held.trigger != &"":
+		lines.append("Left click  Throw")
+	if held and held.is_c4():
+		lines.append("Right click  Blow it up")
 	if held and not held.drinks.is_empty():
 		lines.append("Left click  Drink")
 	var item := game.item_in_reach(player)

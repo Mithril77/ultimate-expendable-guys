@@ -757,6 +757,22 @@ func test_grenades_are_lit_by_the_throw() -> void:
 	check_equal(state.players[1].slots, [&"", &""])
 
 
+func test_c4_goes_off_in_the_hand_or_by_its_trigger() -> void:
+	var state := _fighter_with([&"c4", &""])
+	check_equal(state.blow_up(1), {id = &"c4", by = 1, holder = 1})
+	check_equal(state.players[1].slots, [&"", &""])
+	state = _fighter_with([&"c4", &""])
+	check(state.throw_brick(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal(state.players[1].slots, [&"c4_trigger", &""])
+	check(not state.throw_brick(1, Vector3.UP, Vector3.FORWARD), "only one brick")
+	check(not state.pick_up(1, state.items[-1].uid, Vector3.ZERO), "nobody can pick it up")
+	state.drop_held(1, Vector3.ZERO)
+	check(state.pick_up(1, state.items[-1].uid, Vector3.ZERO), "the trigger still can be")
+	check_equal(state.blow_up(1), {id = &"c4", by = 1, at = Vector3.UP})
+	check_equal(state.players[1].slots, [&"", &""])
+	check(state.items.all(func(item: Dictionary) -> bool: return item.id != &"c4"), "gone")
+
+
 func test_pigs_are_carried_thrown_and_scored() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

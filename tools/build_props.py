@@ -1764,6 +1764,34 @@ def spent_crossbow():
     return crossbow(False)
 
 
+def c4():
+    """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
+    front = (1, 0, 0)
+    parts = [limb((-.006, -.055, 0), (-.006, .165, 0), .062, .024, .1, "olive", front)]
+    for y in (-.025, .125):
+        parts.append(limb((-.006, y, 0), (-.006, y + .022, 0), .065, .027, 0, "black", front))
+    parts += [
+        limb((.018, .02, 0), (.018, .095, 0), .036, .012, .1, "black", front),
+        limb((.024, .055, -.008), (.024, .083, -.008), .02, .008, .1, "steel", front),
+        limb((.027, .03, .018), (.027, .042, .018), .006, .007, .2, "red", front),
+        limb((.022, .09, .022), (.022, .135, .045), .005, .005, .1, "red", front),
+        limb((.022, .09, .006), (.022, .14, -.02), .005, .005, .1, "rope", front),
+        limb((.018, .09, -.028), (.018, .215, -.028), .004, .004, 0, "steel", front),
+    ]
+    return parts, False, PROPS.parent / "items/c4", 256
+
+
+def c4_trigger():
+    """The trigger left in the hand once the C4 is thrown, its button on top."""
+    front = (1, 0, 0)
+    return [
+        limb((0, -.075, 0), (0, .075, 0), (.018, .022), .017, .05, "black", front),
+        limb((0, .07, 0), (0, .088, 0), .026, .021, 0, "steel", front),
+        limb((0, .085, .008), (0, .106, .008), .011, .011, .1, "red", front),
+        limb((0, .085, -.018), (0, .19, -.018), .004, .004, .1, "steel", front),
+    ], False, PROPS.parent / "items/c4_trigger", 256
+
+
 def slingshot():
     """The Slingshot item, a forked branch pointing up +Y with its grip at the origin, shooting towards +X."""
     parts = [
@@ -2218,7 +2246,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "slingshot", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
