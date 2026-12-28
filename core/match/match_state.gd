@@ -181,6 +181,18 @@ func revive(delta: float) -> Array[int]:
 	return revived
 
 
+## Whether everyone in the lobby is ready, so that `time_left` counts down to the match. Anyone who joins stops it.
+func is_starting() -> bool:
+	return phase == Phase.LOBBY and called and can_start() and players.values().all(func(player: Dictionary) -> bool: return player.ready)
+
+
+## How dark the screen is after a fight, from 0 to 1. The scores come up once it is 1.
+func darkness() -> float:
+	if phase == Phase.SCORE:
+		return 1.0 - clampf((time_left - rules.score_seconds) / maxf(rules.fade_seconds, 0.01), 0.0, 1.0)
+	return 1.0 if phase == Phase.MATCH_OVER else 0.0
+
+
 func can_start() -> bool:
 	return phase in [Phase.LOBBY, Phase.MATCH_OVER] and players.size() >= rules.min_players
 
@@ -202,7 +214,15 @@ func start_match(prop_defs: Dictionary) -> bool:
 ## Advances timers. Returns true when something changed that clients must hear about.
 func tick(delta: float, prop_defs: Dictionary) -> bool:
 	if phase == Phase.LOBBY:
-		return called and players.values().all(func(p: Dictionary) -> bool: return p.ready) and start_match(prop_defs)
+		if not is_starting():
+			var was_starting := time_left > 0.0
+			time_left = 0.0
+			return was_starting
+		if time_left <= 0.0:
+			time_left = maxf(rules.start_seconds, 0.01)
+			return true
+		time_left -= delta
+		return time_left <= 0.0 and start_match(prop_defs)
 	time_left -= delta
 	if players.size() < rules.min_players:
 		open_lobby()
@@ -222,7 +242,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 		Phase.FIGHT:
 			if time_left <= 0.0 or objective.is_fight_over(self):
 				objective.award_points(self)
-				_set_phase(Phase.SCORE, rules.score_seconds)
+				_set_phase(Phase.SCORE, rules.fade_seconds + rules.score_seconds)
 				return true
 		Phase.SCORE:
 			if time_left <= 0.0:

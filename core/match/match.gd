@@ -211,6 +211,7 @@ func request_start(wanted := true, at_once := false) -> void:
 		_dirty = true
 		for id: int in state.players if at_once else {}:
 			state.set_ready(id)
+			state.time_left = 0.01 # No countdown.
 
 
 ## Puts on what was chosen at the wardrobe.
@@ -1212,7 +1213,7 @@ func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) ->
 			set_mode(mode)
 		set_map(map_name)
 		state.from_dict(data)
-	if state.phase != MatchState.Phase.FIGHT:
+	if state.phase not in [MatchState.Phase.FIGHT, MatchState.Phase.SCORE]:
 		new_hat = &""
 	_sync_players()
 	_sync_props()

@@ -128,7 +128,7 @@ func test_round_runs_until_everyone_finishes_or_dies() -> void:
 
 func test_only_someone_elses_hat_is_stolen() -> void:
 	var state := _to_fight(2)
-	state.players[1].outfit.hat = &"bucket"
+	state.players[1].outfit = OUTFIT.merged({hat = &"bucket"}, true)
 	state.players[1].hat = &"bucket"
 	check_equal(state.stolen_hat(1), &"")
 	state.players[1].hat = &"pot"
@@ -150,7 +150,7 @@ func test_finish_scoring() -> void:
 	check_equal(state.players[1].score, state.rules.finish_points + state.rules.kill_points)
 	check_equal(state.players[2].score, state.rules.finish_points + state.rules.first_points)
 	check_equal(state.players[3].score, 0)
-	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 1.0, Registry.props)
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 1.0, Registry.props)
 	state.tick(state.rules.place_seconds + 1.0, Registry.props)
 	for id in [1, 2, 3]:
@@ -174,7 +174,7 @@ func test_match_ends_once_someone_has_enough_points() -> void:
 	state.damage(2, 999)
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.SCORE)
-	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.MATCH_OVER)
 
 
@@ -942,8 +942,24 @@ func test_match_starts_once_everyone_is_ready() -> void:
 	state.call_match(1)
 	state.set_ready(2)
 	state.remove_player(3)
+	check(state.tick(0.1, Registry.props) and state.is_starting(), "the countdown starts")
+	state.tick(state.rules.start_seconds - 1.0, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+	state.add_player(3, "P3", OUTFIT)
+	check(state.tick(0.1, Registry.props) and state.time_left == 0.0, "someone new stops it")
+	state.set_ready(3)
 	state.tick(0.1, Registry.props)
+	state.tick(state.rules.start_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PICK)
+
+
+func test_the_screen_goes_dark_before_the_scores() -> void:
+	var state := _to_fight(2)
+	state.damage(2, 999)
+	state.tick(0.1, Registry.props)
+	check(state.phase == Phase.SCORE and state.darkness() == 0.0, "still light")
+	state.tick(state.rules.fade_seconds, Registry.props)
+	check(state.phase == Phase.SCORE and state.darkness() == 1.0, "dark")
 
 
 func test_falling_out_of_the_lobby_is_not_for_long() -> void:
@@ -961,7 +977,7 @@ func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
 	state.award(1, &"kill", state.rules.win_score)
 	state.damage(2, 999)
 	state.tick(0.1, Registry.props)
-	state.tick(state.rules.score_seconds + 1.0, Registry.props)
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.MATCH_OVER)
 	state.tick(state.rules.over_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.LOBBY)

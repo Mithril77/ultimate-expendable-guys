@@ -22,6 +22,10 @@ extends Resource
 @export var place_seconds := 45.0
 @export var fight_seconds := 60.0
 @export var score_seconds := 8.0
+## Once everyone in the lobby is ready.
+@export var start_seconds := 5.0
+## From the end of the fight until the scores come up, while the screen goes dark.
+@export var fade_seconds := 2.0
 ## How long the final scores show before everyone is back in the lobby.
 @export var over_seconds := 12.0
 @export var max_health := 100

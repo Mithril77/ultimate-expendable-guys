@@ -58,7 +58,7 @@ func _ready() -> void:
 
 ## Call every frame. Opens while the match shows scores, and rolls up again after.
 func follow(state: MatchState, online: bool) -> void:
-	var wanted := online and state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	var wanted := online and state.darkness() >= 1.0
 	if wanted and not _wanted:
 		_read(state)
 		_open = 0.0

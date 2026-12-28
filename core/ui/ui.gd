@@ -7,6 +7,10 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 @export var slot_style: StyleBox
 @export var active_slot_style: StyleBox
 
+const CLEAR_SECONDS := 0.6 ## For the dark after a round to go away.
+
+var _dark := ColorRect.new()
+
 @onready var _stage: Control = $Stage
 @onready var _menu: Control = $Menu
 @onready var _name: LineEdit = $Menu/Box/Name
@@ -29,6 +33,11 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 
 
 func _ready() -> void:
+	_dark.color = Color(0, 0, 0, 0)
+	_dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_dark)
+	_dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	move_child(_dark, _scroll.get_index()) # Over everything but the scores and the menus.
 	if not Session.options.has("name"):
 		var file := ConfigFile.new()
 		file.load(NAME_FILE)
@@ -232,7 +241,7 @@ var _looting := false
 var _was_in_body := false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var state := game.state
 	var me := game.local_player_data()
 	var online := not me.is_empty()
@@ -247,7 +256,8 @@ func _process(_delta: float) -> void:
 	if in_body != _was_in_body:
 		_was_in_body = in_body
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if in_body and not _esc_menu.visible else Input.MOUSE_MODE_VISIBLE
-	var scoring := state.phase in [MatchState.Phase.SCORE, MatchState.Phase.MATCH_OVER]
+	var scoring := state.darkness() >= 1.0
+	_darken(state.darkness() if online else 0.0, delta if online else INF)
 	_stage.visible = not online or _dressing or _looting
 	_menu.visible = not online and not _dressing and not _looting
 	_wardrobe.visible = _dressing
@@ -294,6 +304,13 @@ func _process(_delta: float) -> void:
 	_scores.text = "\n".join(lines)
 
 
+## Goes dark as fast as the match says, and clears up again by itself. The headline stays readable.
+func _darken(darkness: float, delta: float) -> void:
+	_dark.color.a = maxf(darkness, move_toward(_dark.color.a, 0.0, delta / CLEAR_SECONDS))
+	_dark.visible = _dark.color.a > 0.0
+	_top.z_index = 1 if _dark.visible else 0
+
+
 func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
 	var round_name := "Round %d" % state.round_number
@@ -304,6 +321,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			var next := "%s, %s" % [Registry.maps[state.next_map].display_name, Registry.modes[game.mode_id].display_name]
 			if state.called:
 				var left: int = state.players.values().filter(func(player: Dictionary) -> bool: return not player.ready).size()
+				if state.is_starting():
+					return "%s\nStarting in %d" % [next, clock]
 				return "%s\n%s" % [next, "Press the red button on the wall to ready up!" if not me.ready else "Waiting for %d more to ready up" % left]
 			if state.players.size() < state.rules.min_players:
 				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
@@ -329,4 +348,6 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
+		MatchState.Phase.SCORE:
+			return "Round over!" if game.new_hat == &"" else "Round over!  The %s is yours to keep!" % Registry.cosmetics[game.new_hat].display_name
 	return ""

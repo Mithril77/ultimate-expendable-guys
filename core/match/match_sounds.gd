@@ -33,7 +33,7 @@ func _process(_delta: float) -> void:
 		Sfx.play_flat(&"tray_ready")
 	_could_pick = can_pick
 	var clock := ceili(state.time_left)
-	if clock != _clock and clock > 0 and clock <= COUNTDOWN and state.phase in TIMED and (can_pick or state.phase != MatchState.Phase.PICK):
+	if clock != _clock and clock > 0 and clock <= COUNTDOWN and (state.phase in TIMED or state.is_starting()) and (can_pick or state.phase != MatchState.Phase.PICK):
 		Sfx.play_flat(&"countdown")
 	_clock = clock
 

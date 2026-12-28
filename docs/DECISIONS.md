@@ -99,7 +99,7 @@
 | Does the map reset between rounds | No, props pile up until the match ends |
 | Rarity chances | 60% common, 30% uncommon, 10% rare, then any prop of that rarity alike |
 | Winning the match | First to 25 points, checked after each round; most points wins if several get there. There is no limit on rounds for now |
-| Rounds and timers | 8 s for scores, 2 s for the tray to settle, 15 s to pick, 45 s to place, 5 minutes to fight |
+| Rounds and timers | 5 s from everyone being ready to the match, 2 s for the screen to go dark after a round, 8 s for scores, 2 s for the tray to settle, 15 s to pick, 45 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
 | Pickup rules | E picks up the nearest item within 2 m. With both slots full it replaces the one in hand, which drops. F drops what is in hand, or puts down a body |
 | Aiming throws | Everything thrown leaves exactly towards the crosshair, and then falls. Running or jumping doesn't throw it off: only speed in the direction of the throw is added. Heavy things start lower down, so they head for whatever is under the crosshair |
