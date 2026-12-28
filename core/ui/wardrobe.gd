@@ -26,6 +26,7 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 ## Slot -> [its choice, its swatches]
 var _rows: Dictionary[StringName, Array] = {}
 var _beard: Control ## Its whole section. Only for the male.
+var _hide_under: CheckBox
 
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
 
@@ -54,6 +55,7 @@ func _select_body(female: bool) -> void:
 func _refresh() -> void:
 	(($Body/Female if _outfit.female else $Body/Male) as Button).set_pressed_no_signal(true)
 	_beard.visible = not _outfit.female
+	_hide_under.set_pressed_no_signal(_outfit.hide_under)
 	stage.dress(_outfit)
 	for slot in Outfit.SLOTS:
 		_choose(slot, _outfit[slot])
@@ -110,10 +112,28 @@ func _add_section(slot: StringName, page: Container) -> void:
 
 	swatches.visible = slot not in NO_COLORS
 
+	if slot == &"under":
+		var hide_under := CheckBox.new()
+		hide_under.text = "Hide under clothes"
+		hide_under.toggled.connect(_set_hide_under)
+		var center := HBoxContainer.new()
+		center.alignment = BoxContainer.ALIGNMENT_CENTER
+		center.add_child(hide_under)
+		section.add_child(center)
+		_hide_under = hide_under
+
 	page.add_child(section)
 	_rows[slot] = [choice, swatches]
 	if slot == &"beard":
 		_beard = section
+
+
+func _set_hide_under(hide: bool) -> void:
+	_outfit.hide_under = hide
+	for cover: StringName in [&"upper", &"lower"]:
+		stage.model.put_on(cover, _outfit[cover])
+	stage.model.set_hide_under(hide)
+	Outfit.save(_outfit)
 
 
 ## What is worn in this slot, without its colour.

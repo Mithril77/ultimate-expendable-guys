@@ -5,8 +5,8 @@ extends RefCounted
 ## of its own, from its own set of cosmetics and the shared hats, and skin, eye and hair colours.
 
 const SLOTS: Array[StringName] = [&"hat", &"upper", &"lower", &"under", &"hair_color", &"hair", &"beard", &"face", &"eyes", &"skin"]
-const DEFAULT := {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
-const DEFAULT_FEMALE := {female = true, hat = &"", upper = &"", lower = &"", under = &"female/thrall", hair_color = &"hair_brown", hair = &"female/shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
+const DEFAULT := {female = false, hide_under = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
+const DEFAULT_FEMALE := {female = true, hide_under = false, hat = &"", upper = &"", lower = &"", under = &"female/thrall", hair_color = &"hair_brown", hair = &"female/shaved", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"}
 ## Slots that can't be left empty, and what goes there instead.
 const FALLBACK := {under = &"thrall", hair_color = &"hair_brown", hair = &"bald", eyes = &"eyes", skin = &"skin"}
 const FALLBACK_FEMALE := {under = &"female/thrall", hair_color = &"hair_brown", hair = &"female/shaved", eyes = &"eyes", skin = &"skin"}
@@ -39,7 +39,8 @@ static func colors(base: StringName) -> Array[StringName]:
 ## Leaves out anything that doesn't exist or is in the wrong slot or for the other body.
 static func cleaned(outfit: Dictionary) -> Dictionary:
 	var female: bool = outfit.get("female") is bool and outfit.female
-	var result := {female = female}
+	var hide_under: bool = outfit.get("hide_under") is bool and outfit.hide_under
+	var result := {female = female, hide_under = hide_under}
 	for slot in SLOTS:
 		var id := StringName(str(outfit.get(slot, "")))
 		var def: CosmeticDef = Registry.cosmetics.get(id)
@@ -64,7 +65,7 @@ static func load_saved() -> Dictionary:
 ## What they last wore on this body. Only what is owned.
 static func load_body(female: bool) -> Dictionary:
 	var file := _load()
-	var outfit := {female = female}
+	var outfit := {female = female, hide_under = file.get_value(_section(female), "hide_under", false)}
 	for slot in SLOTS:
 		outfit[slot] = file.get_value(_section(female), slot, (DEFAULT_FEMALE if female else DEFAULT)[slot])
 	if not file.has_section_key(_section(female), "hair_color"):
@@ -92,6 +93,7 @@ static func _split_hair_color(outfit: Dictionary) -> void:
 static func save(outfit: Dictionary) -> void:
 	var file := _load()
 	file.set_value("body", "female", outfit.female)
+	file.set_value(_section(outfit.female), "hide_under", outfit.get("hide_under", false))
 	for slot in SLOTS:
 		file.set_value(_section(outfit.female), slot, outfit[slot])
 	file.save(FILE)

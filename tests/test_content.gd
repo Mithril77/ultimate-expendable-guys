@@ -80,8 +80,9 @@ func test_cosmetics_fit_the_body() -> void:
 	for slot in Outfit.SLOTS:
 		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &""), Outfit.DEFAULT_FEMALE[slot], Outfit.FALLBACK_FEMALE.get(slot, &"")]:
 			check(id == &"" or Registry.cosmetics[id].starter, "%s: worn from the start, so it must be a starter" % id)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hide_under = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hide_under = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hide_under = true}).hide_under, true)
 	var old := {hair = &"female/bob.2", beard = &"stubble.1"} # From before hair colours were a choice of their own.
 	Outfit._split_hair_color(old)
 	check_equal(old, {hair = &"female/bob", beard = &"stubble", hair_color = &"hair_blond"})

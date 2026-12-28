@@ -6,11 +6,18 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_2.png" id="color_2"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_3.png" id="color_3"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_2_upper.png" id="color_2_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/bikini/bikini_3_upper.png" id="color_3_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Bikini"
 slot = &"under"
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper"), ExtResource("color_3_upper")])
 swatches = Array[Color]([Color(0.118, 0.118, 0.157, 1), Color(0.627, 0.118, 0.157, 1), Color(0.118, 0.592, 0.627, 1), Color(0.937, 0.729, 0.227, 1)])

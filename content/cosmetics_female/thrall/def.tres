@@ -5,6 +5,10 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/thrall/thrall_1.png" id="color_1"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/thrall/thrall_2.png" id="color_2"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/thrall/thrall_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/thrall/thrall_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/thrall/thrall_2_upper.png" id="color_2_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Thrall"
@@ -12,5 +16,7 @@ slot = &"under"
 starter = true
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper")])
 swatches = Array[Color]([Color(0.690, 0.647, 0.600, 1), Color(0.776, 0.737, 0.620, 1), Color(0.365, 0.275, 0.212, 1)])

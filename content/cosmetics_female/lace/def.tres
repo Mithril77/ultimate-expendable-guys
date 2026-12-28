@@ -5,6 +5,10 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/lace/lace_1.png" id="color_1"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/lace/lace_2.png" id="color_2"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/lace/lace_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/lace/lace_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/lace/lace_2_upper.png" id="color_2_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Lace"
@@ -12,5 +16,7 @@ slot = &"under"
 rarity = 1
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper")])
 swatches = Array[Color]([Color(0.898, 0.890, 0.894, 1), Color(0.125, 0.125, 0.153, 1), Color(0.627, 0.118, 0.157, 1)])

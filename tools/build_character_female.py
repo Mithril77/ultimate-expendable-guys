@@ -913,6 +913,8 @@ def paint(p, n, soft, cloth):
     spot = lambda x, y, height, size: np.linalg.norm(at - [x, y, height], axis=1) < size
     blood = spot(base.KNEE[0], .045, .53, .022) | spot(WRIST.x + .034, WRIST.y + .026, WRIST.z - .077, .020) | spot(0, .100, 1.638 - DOWN, .012) 
     blood = blood[:, None] * .22 + (here & (np.hypot(side - .056, (head - 1.640) * 1.5) < .015))[:, None] * .12  # Cheeks.
+    nipple = front & (np.hypot(side - .067, z - 1.246) < .012)
+    blood = np.where(nipple[:, None], .36, blood)
     result = skin * (1 - blood) + BLOOD * blood
 
     # Nothing is worn on the arms, but they hang close to the hips.

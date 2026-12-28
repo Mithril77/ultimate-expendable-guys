@@ -41,6 +41,7 @@ var _skeleton: Skeleton3D
 var _worn: Dictionary[StringName, CosmeticDef] = {} ## By slot.
 var _holders: Dictionary[StringName, Node3D] = {}
 var _buzz_cut: Node3D ## Stands in for thick hair under a hat that covers everything.
+var _hide_under := false
 var _ghost := false
 var _air_time := 0.0
 var _last_rise := 0.0
@@ -104,6 +105,37 @@ func wear(cosmetic: CosmeticDef) -> void:
 	elif cosmetic.slot == &"eyes":
 		skin.set_shader_parameter(&"iris", cosmetic.swatch)
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
+	if cosmetic.slot in [&"under", &"upper", &"lower"]:
+		_update_under()
+
+
+## Whether undergarments are hidden under equipped upper or lower clothes.
+func set_hide_under(hide: bool) -> void:
+	if _hide_under == hide:
+		return
+	_hide_under = hide
+	_update_under()
+
+
+func _update_under() -> void:
+	var under: CosmeticDef = _worn.get(&"under")
+	var lower_tex: Texture2D = (under.texture if under.texture else under.skin) if under else null
+	var upper_tex: Texture2D = (under.texture_upper if under.texture_upper else under.skin_upper) if under else null
+	var hide_upper := _hide_under and _worn.has(&"upper")
+	var hide_lower := _hide_under and _worn.has(&"lower")
+	for part: NodePath in [^"Body", ^"Torso", ^"Legs"]:
+		var mesh: MeshInstance3D = _skeleton.get_node(part)
+		var hidden_mesh := hide_lower if part == ^"Legs" else hide_upper
+		for surface in mesh.mesh.get_surface_count():
+			if not mesh.get_surface_override_material(surface):
+				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
+			var mat := mesh.get_surface_override_material(surface) as ShaderMaterial
+			if upper_tex == null:
+				mat.set_shader_parameter(&"under", null if hidden_mesh else lower_tex)
+				mat.set_shader_parameter(&"under_upper", null)
+			else:
+				mat.set_shader_parameter(&"under", null if hide_lower else lower_tex)
+				mat.set_shader_parameter(&"under_upper", null if hide_upper else upper_tex)
 
 
 ## Makes room for the hat. Only thick hair has the shape for it.
@@ -140,6 +172,8 @@ func take_off(slot: StringName) -> void:
 		if slot == &"face":
 			for parameter: StringName in [&"paint", &"lid", &"dyed_brow", &"drawn_brows"]:
 				(_head().get_surface_override_material(0) as ShaderMaterial).set_shader_parameter(parameter, null)
+		if slot in [&"under", &"upper", &"lower"]:
+			_update_under()
 
 
 ## `id` is a cosmetic, or &"" for nothing.

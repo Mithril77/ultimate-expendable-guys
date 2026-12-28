@@ -6,11 +6,18 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_2.png" id="color_2"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_3.png" id="color_3"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_2_upper.png" id="color_2_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/underwear/underwear_3_upper.png" id="color_3_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Underwear"
 slot = &"under"
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper"), ExtResource("color_3_upper")])
 swatches = Array[Color]([Color(0.420, 0.165, 0.212, 1), Color(0.137, 0.129, 0.157, 1), Color(0.769, 0.733, 0.675, 1), Color(0.149, 0.290, 0.235, 1)])

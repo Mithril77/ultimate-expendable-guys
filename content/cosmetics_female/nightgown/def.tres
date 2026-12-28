@@ -5,6 +5,10 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/nightgown/nightgown_1.png" id="color_1"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/nightgown/nightgown_2.png" id="color_2"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/nightgown/nightgown_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/nightgown/nightgown_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/nightgown/nightgown_2_upper.png" id="color_2_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Nightgown"
@@ -13,5 +17,7 @@ rarity = 1
 archived = true
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper")])
 swatches = Array[Color]([Color(0.953, 0.914, 0.796, 1), Color(0.647, 0.588, 0.729, 1), Color(0.949, 0.784, 0.831, 1)])

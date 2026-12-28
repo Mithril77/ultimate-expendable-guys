@@ -239,6 +239,7 @@ func eye_height() -> float:
 func apply_data(data: Dictionary) -> void:
 	# Before a ragdoll copies what he is wearing.
 	visual.set_body(data.outfit.female)
+	visual.set_hide_under(data.outfit.get("hide_under", false))
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
 	if alive and data.health < _health:

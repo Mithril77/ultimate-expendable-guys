@@ -26,6 +26,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, hair colours, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.
+@export var skin_upper: Texture2D ## Optional upper half for split undergarments, hidden when an upper item is worn with hide_under.
 @export var her_skin: Texture2D ## Only for skin colours: the same for the female.
 @export var on_skin := false ## Only for thin hair: its textures are see-through where the skin shows.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
@@ -38,6 +39,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.
 @export var colors: Array[Texture2D] = [] ## Other textures it comes in. The Registry adds each as a cosmetic of its own.
+@export var colors_upper: Array[Texture2D] = [] ## Matching upper halves for `colors` on split undergarments.
 @export var swatches: Array[Color] = [] ## What to show when choosing a colour: the model's own first, then one per texture. A hair colour's is also for the eyebrows. Hair has none, unless it is see-through, which means no eyebrows.
 
 @export var tones: Array[Color] = [] ## Only for hair colours: four, dark to light.
@@ -46,6 +48,7 @@ var female := false ## Which body it is for. Set by the Registry.
 var id := &"" ## The folder name, after "female/" for hers, then ".1" and so on for its other colours. Set by the Registry.
 var base := &"" ## The same without the colour.
 var texture: Texture2D ## Null for the model's own.
+var texture_upper: Texture2D ## Null for the model's own.
 var swatch := Color.BLACK
 
 static var _dyed: Dictionary[String, Texture2D] = {} ## Hair and beards in every colour seen so far.
@@ -178,12 +181,16 @@ func _lay_on_skin(model: Node3D, skeleton: Skeleton3D) -> void:
 func _paint_body(skeleton: Skeleton3D, on_female: bool) -> void:
 	var layer := &"albedo" if slot == &"skin" else &"under"
 	var own := her_skin if slot == &"skin" and on_female else texture if texture else skin
+	var upper := texture_upper if texture_upper else skin_upper
 	for part: NodePath in [^"Body", ^"Torso", ^"Legs"]:
 		var mesh: MeshInstance3D = skeleton.get_node(part)
 		for surface in mesh.mesh.get_surface_count():
 			if not mesh.get_surface_override_material(surface): # An own copy, or everyone would change.
 				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
-			mesh.get_surface_override_material(surface).set_shader_parameter(layer, own)
+			var mat := mesh.get_surface_override_material(surface) as ShaderMaterial
+			mat.set_shader_parameter(layer, own)
+			if slot == &"under":
+				mat.set_shader_parameter(&"under_upper", upper)
 	if slot == &"skin": # Also for the eyelids, and hair that is already on.
 		skeleton.set_meta(&"skin_tone", swatch)
 		for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):

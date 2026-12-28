@@ -46,6 +46,7 @@ func _add_colors(def: CosmeticDef) -> void:
 		variant.female = def.female # Not exported, so not copied.
 		variant.swatch = def.swatches[i + 1]
 		variant.texture = def.colors[i] if i < def.colors.size() else null
+		variant.texture_upper = def.colors_upper[i] if i < def.colors_upper.size() else null
 		cosmetics[variant.id] = variant
 		if items.has(def.id):
 			var item: ItemDef = items[def.id].duplicate()
