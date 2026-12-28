@@ -747,10 +747,10 @@ def suave_cut():
 
 
 def swept_undercut():
-    """Tightly tapered sides and nape under a windswept, layered top with spiky back tufts and loose front tendrils."""
-    half, under, _ = buzz_cut(.008)
+    """Tightly tapered sides and nape under longer, flowing swept-back layers with curved brow tendrils and a feathered back overhang."""
+    half, under, _ = buzz_cut(.0075)
     half = [Vector(p) for p in half]
-    for corner, towards, share in ((14, 4, .45), (15, 5, .20)):
+    for corner, towards, share in ((14, 4, .48), (15, 5, .22)):
         step = (half[towards] - half[corner]) * share
         half[corner] += step
         half[corner + len(half) - 27] += step
@@ -761,21 +761,21 @@ def swept_undercut():
     skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
 
     across = [0, .15, .3, .5, .7, .85, 1]
-    front = [(.080, .036, 1.750), (.068, .068, 1.758), (.042, .096, 1.766), (0, .105, 1.764), (-.042, .096, 1.766), (-.068, .068, 1.756), (-.080, .034, 1.746)]
-    top = [(.088, -.006, 1.766), (.066, .008, 1.795), (.034, .012, 1.810), (0, .014, 1.813), (-.036, .012, 1.808), (-.068, .006, 1.790), (-.088, -.008, 1.760)]
-    back = [(.082, -.058, 1.730), (.062, -.088, 1.716), (.036, -.104, 1.704), (0, -.108, 1.700), (-.036, -.104, 1.704), (-.062, -.088, 1.716), (-.082, -.058, 1.728)]
-    LOCKS, STEPS = 12, [0, .06, .15, .28, .42, .57, .72, .86, 1]
+    front = [(.082, .036, 1.752), (.072, .072, 1.764), (.046, .106, 1.776), (0, .118, 1.778), (-.046, .106, 1.776), (-.072, .072, 1.762), (-.082, .034, 1.748)]
+    top = [(.090, -.008, 1.772), (.070, .006, 1.806), (.038, .012, 1.824), (0, .016, 1.829), (-.040, .012, 1.822), (-.072, .006, 1.802), (-.090, -.010, 1.766)]
+    back = [(.084, -.062, 1.734), (.066, -.096, 1.720), (.040, -.116, 1.708), (0, -.122, 1.704), (-.040, -.116, 1.708), (-.066, -.096, 1.720), (-.084, -.062, 1.732)]
+    LOCKS, STEPS = 14, [0, .05, .13, .24, .37, .51, .65, .79, .91, 1]
 
     def spot(c, r, sink=False):
-        ridge = .008 * (1 if round(c * LOCKS) % 2 else -1) * min(1, r * 8) * (1 - .45 * r)
+        wave = .006 * math.sin(c * LOCKS * 1.15) * min(1, r * 7) * (1 - .35 * r)
         a, b, d = (np.array([np.interp(c, across, [p[k] for p in line]) for k in range(3)]) for line in (front, top, back))
         way = (1 - r) * (1 - 2 * r) * a + 4 * r * (1 - r) * b + r * (2 * r - 1) * d - np.array(middle)
-        way[0] += .007 * math.sin(math.pi * c) * math.sin(r * 7.5 + c * 3.0)
+        way[0] += .008 * math.sin(math.pi * c) * math.sin(r * 6.5 + c * 2.5)
         way = Vector(way).normalized()
-        thick = np.interp(c, [0, .1, .28, .5, .72, .9, 1], [.012, .024, .038, .046, .040, .026, .012])
-        thick *= np.interp(r, [0, .12, .30, .54, .78, 1], [.38, 1.02, 1.12, 1.0, .82, .32])
-        lift = .010 * math.sin(math.pi * c) * max(0.0, 1.0 - r * 2.8)
-        return middle + way * ((skull.ray_cast(middle, way)[3] or .09) + (-.004 if sink else max(thick + ridge + lift, .009)))
+        thick = np.interp(c, [0, .1, .26, .5, .74, .9, 1], [.014, .030, .042, .042, .042, .030, .014])
+        thick *= np.interp(r, [0, .10, .28, .52, .76, .92, 1], [.42, 1.02, 1.08, 1.04, .92, .68, .30])
+        lift = .009 * math.sin(math.pi * c) * max(0.0, 1.0 - r * 2.4)
+        return middle + way * ((skull.ray_cast(middle, way)[3] or .09) + (-.004 if sink else max(thick + wave + lift, .009)))
 
     points, rows = [], []
     for j in range(-1, len(STEPS) + 1):
@@ -796,7 +796,8 @@ def swept_undercut():
     if (q[1] - q[0]).cross(q[2] - q[0]).dot(q[0] - middle) < 0:
         polygons = [tuple(reversed(f)) for f in polygons]
 
-    def spike(path, out):
+    # Curved, flowing swept ribbons so the silhouette reads long and windswept instead of thorny.
+    def ribbon(path, out):
         centres = [Vector(row[:3]) / 1000 for row in path]
         rings = []
         for i, (at, (_, _, _, w, d)) in enumerate(zip(centres, path)):
@@ -804,60 +805,63 @@ def swept_undercut():
             across_v = along.cross(Vector(out)).normalized()
             face = across_v.cross(along)
             rings.append([at + (across_v * (u * w) + face * (v * d)) / 1000
-                          for u, v in ((-1, 0), (0, 1), (1, 0), (0, -0.7))])
-        rows_s = [[points.append(p) or len(points) - 1 for p in ring] for ring in rings]
-        for hi, lo in zip(rows_s, rows_s[1:]):
-            for k in range(4):
-                nk = (k + 1) % 4
+                          for u, v in ((-1, 0), (-.35, .92), (.35, .92), (1, 0), (0, -0.7))])
+        rows_r = [[points.append(p) or len(points) - 1 for p in ring] for ring in rings]
+        for hi, lo in zip(rows_r, rows_r[1:]):
+            for k in range(5):
+                nk = (k + 1) % 5
                 polygons.append((hi[k], hi[nk], lo[nk], lo[k]))
-        polygons.append(tuple(rows_s[-1]))
+        polygons.append(tuple(rows_r[-1]))
 
-    # Fuller swept-back crown tufts kicking cleanly upward and back from inside the main top mass.
-    for x, y, z, dx, dy, dz, w in (
-        (0, 48, 1800, 2, -62, 34, 24),
-        (28, 34, 1794, 14, -64, 30, 22),
-        (-28, 36, 1794, -14, -62, 28, 22),
-        (50, 12, 1778, 18, -56, 22, 18),
-        (-50, 14, 1778, -18, -54, 20, 18),
-        (0, -10, 1794, 0, -76, 18, 26),
-        (32, -16, 1784, 12, -74, 14, 22),
-        (-32, -16, 1784, -12, -72, 12, 22),
-    ):
-        spike([(x, y, z, w, w * .62), (x + dx * .55, y + dy * .55, z + dz * .55, w * .72, w * .45),
-               (x + dx, y + dy, z + dz, 1, 1)], (0, 0, 1))
+    # Long flowing crown waves sweeping high off the forehead and arching back past the crown.
+    ribbon([(6, 94, 1776, 20, 10), (10, 68, 1808, 28, 12), (8, 16, 1822, 30, 12),
+            (2, -46, 1818, 24, 10), (-4, -92, 1804, 1, 1)], (0, 0, 1))
+    ribbon([(28, 84, 1774, 18, 10), (38, 52, 1806, 25, 12), (40, 0, 1818, 26, 12),
+            (32, -56, 1806, 20, 10), (22, -98, 1790, 1, 1)], (.25, 0, 1))
+    ribbon([(-24, 86, 1776, 19, 10), (-34, 54, 1808, 25, 12), (-38, 2, 1820, 26, 12),
+            (-30, -56, 1806, 20, 10), (-20, -100, 1790, 1, 1)], (-.25, 0, 1))
+    ribbon([(54, 58, 1766, 13, 8), (66, 22, 1788, 19, 10), (66, -28, 1788, 19, 10),
+            (54, -76, 1772, 13, 8), (42, -108, 1756, 1, 1)], (.55, 0, .9))
+    ribbon([(-54, 60, 1766, 13, 8), (-66, 24, 1788, 19, 10), (-66, -28, 1788, 19, 10),
+            (-54, -76, 1772, 13, 8), (-42, -108, 1756, 1, 1)], (-.55, 0, .9))
 
-    # Broad, low-profile swept-back occipital tufts layered smoothly down from the crown.
-    for x, y, z, dx, dy, dz, w in (
-        (0, -52, 1756, 0, -68, -6, 28),
-        (32, -48, 1752, 12, -64, -8, 24),
-        (-32, -48, 1752, -12, -64, -8, 24),
-        (54, -38, 1742, 16, -54, -8, 20),
-        (-54, -38, 1742, -16, -54, -8, 20),
-    ):
-        spike([(x, y, z, w, w * .58), (x + dx * .55, y + dy * .55, z + dz * .55, w * .68, w * .40),
-               (x + dx, y + dy, z + dz, 1, 1)], (0, 0, 1))
+    # Feathered overhanging back layers sweeping back off the crown above the tapered nape.
+    ribbon([(0, -34, 1798, 22, 12), (0, -86, 1780, 26, 14), (0, -124, 1750, 20, 11),
+            (0, -142, 1722, 1, 1)], (0, 0, 1))
+    ribbon([(30, -36, 1790, 19, 11), (36, -84, 1770, 22, 12), (34, -120, 1740, 17, 10),
+            (28, -136, 1714, 1, 1)], (.3, 0, 1))
+    ribbon([(-30, -36, 1790, 19, 11), (-36, -84, 1770, 22, 12), (-34, -120, 1740, 17, 10),
+            (-28, -136, 1714, 1, 1)], (-.3, 0, 1))
+    ribbon([(58, -32, 1766, 16, 10), (68, -74, 1748, 18, 10), (62, -104, 1724, 12, 7),
+            (52, -118, 1704, 1, 1)], (.6, 0, .8))
+    ribbon([(-58, -32, 1766, 16, 10), (-68, -74, 1748, 18, 10), (-62, -104, 1724, 12, 7),
+            (-52, -118, 1704, 1, 1)], (-.6, 0, .8))
 
-    # Loose brow tendrils dipping over the forehead/temples.
-    spike([(22, 92, 1770, 13, 8), (34, 114, 1750, 9, 6), (40, 120, 1724, 1, 1)], (0, 1, 0))
-    spike([(-14, 96, 1772, 15, 9), (-26, 118, 1754, 10, 7), (-34, 124, 1728, 1, 1)], (0, 1, 0))
-    spike([(-44, 78, 1764, 11, 7), (-58, 94, 1744, 8, 5), (-62, 98, 1720, 1, 1)], (-0.5, 1, 0))
+    # Longer curved brow/temple tendrils framing the forehead like the reference.
+    ribbon([(20, 102, 1780, 14, 9), (32, 128, 1762, 12, 7), (38, 134, 1732, 8, 5),
+            (36, 126, 1706, 1, 1)], (.2, 1, 0))
+    ribbon([(-16, 104, 1784, 16, 10), (-26, 132, 1768, 13, 8), (-34, 138, 1738, 9, 5),
+            (-36, 130, 1710, 1, 1)], (-.2, 1, 0))
+    ribbon([(-46, 84, 1770, 12, 8), (-60, 108, 1752, 10, 6), (-66, 114, 1726, 6, 4),
+            (-64, 106, 1704, 1, 1)], (-.5, 1, 0))
 
     def paint(p, n, soft, is_top):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
-        # Swept-back flowing strands on top and spikes, matching the wavy sculpted style.
-        bend = (y - .01) * 28 + .45 * np.sin(x * 36)
-        across_t = (x - .007 * np.sin(bend)) * 165
-        strand = np.cos(across_t + .55 * np.sin(across_t * .58 + z * 24))
-        fine = np.sin(1.85 * across_t + y * 26)
-        brush = .52 * strand + .32 * fine
-        light = n[:, 2] * .85 + n[:, 1] * .35 - soft[:, 1] * .15
-        top_tone = 1 + (brush + .62 * light > .62).astype(int) - ((light < -.12) | (brush < -.92))
-        top_tone += (z > 1.778) & (brush > .42) & (n[:, 2] > .25)
-        # Tightly tapered buzzed sides and nape, fading darker near the neck/ear line.
+        # Flowing swept-back strands matching the wavy sculpted style of Cascading Waves / Long Straight.
+        bend = (y - .01) * 26 + .5 * np.sin(x * 32)
+        drift = .010 * np.sin(bend + z * 18)
+        across_t = (x - drift) * 158 + .55 * np.sin(x * 64 + y * 28)
+        strand = np.cos(across_t)
+        fine = np.sin(1.85 * across_t + y * 24)
+        brush = .48 * strand + .32 * fine + .28 * np.cos(bend + across_t * .20)
+        light = n[:, 2] * .80 + n[:, 1] * .32 - soft[:, 1] * .20
+        top_tone = 1 + (brush + .58 * light > .56).astype(int) - ((light < -.12) | (brush < -.93))
+        top_tone += (z > 1.790) & (brush > .36) & (n[:, 2] > .20)
+        # Tightly tapered buzzed sides and nape, fading darker underneath the overhanging back.
         comb = np.floor((z + .32 * y) * DENSITY / 2)
         run = np.floor((y + .04 * np.sin(comb * 7)) * DENSITY / 5)
         chance = np.modf(np.abs(np.sin((comb + run * 17) * 12.9898 + 11 * 78.233) * 43758.5453))[0]
-        sides = 1 - (z < 1.688) - (z < 1.662) + ((chance > .78) & (z > 1.70))
+        sides = 1 - (z < 1.692) - (z < 1.664) + ((chance > .78) & (z > 1.704))
         return dye(HAIR, np.clip(np.where(is_top, top_tone, sides), 0, 3))
 
     every = base + points
