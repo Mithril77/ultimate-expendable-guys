@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://core/content/ambient_sound.gd" id="ambient"]
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/farm/field.gd" id="field"]
 [ext_resource type="Shader" path="res://content/maps/farm/ground.gdshader" id="ground"]
@@ -282,3 +283,17 @@ directional_shadow_max_distance = 110.0
 
 [node name="Sky" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
+
+[node name="Creak1" type="Node3D" parent="."]
+position = Vector3(-4, 5, -23)
+script = ExtResource("ambient")
+sound = &"creak_loop"
+full_volume_range = 4.0
+hearing_range = 20.0
+
+[node name="Creak2" type="Node3D" parent="."]
+position = Vector3(4, 7, -18)
+script = ExtResource("ambient")
+sound = &"creak_loop"
+full_volume_range = 4.0
+hearing_range = 20.0

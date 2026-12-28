@@ -7,5 +7,5 @@
 script = ExtResource("script")
 display_name = "Lobby"
 scene = ExtResource("scene")
-ambience = &"wind_loop"
+ambience = &"muffled_wind_loop"
 is_lobby = true

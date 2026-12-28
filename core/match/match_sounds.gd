@@ -10,8 +10,9 @@ var _phase := MatchState.Phase.LOBBY
 var _players: Dictionary = {} ## A copy of MatchState.players as it was.
 var _clock := 0
 var _could_pick := false
-var _ambience: Node
-var _ambience_name := &""
+var _ambience: AudioStreamPlayer
+var _high_ambience: AudioStreamPlayer
+var _ambience_map: MapDef
 
 
 func _ready() -> void:
@@ -21,7 +22,12 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var state := game.state
-	_set_ambience(Registry.maps[game.map_id].ambience if Session.is_online() and not state.players.is_empty() else &"")
+	_set_ambience(Registry.maps[game.map_id] if Session.is_online() and not state.players.is_empty() else null)
+	var camera := get_viewport().get_camera_3d()
+	if _high_ambience and camera:
+		var height := smoothstep(0.0, _ambience_map.high_at, camera.global_position.y)
+		_ambience.volume_linear = sqrt(1.0 - height)
+		_high_ambience.volume_linear = sqrt(height)
 	var can_pick := state.can_pick()
 	if can_pick and not _could_pick:
 		Sfx.play_flat(&"tray_ready")
@@ -100,15 +106,15 @@ func _count(slots: Array) -> int:
 	return slots.size() - slots.count(&"")
 
 
-func _set_ambience(sound: StringName) -> void:
-	if sound == _ambience_name:
+func _set_ambience(map: MapDef) -> void:
+	if map == _ambience_map:
 		return
-	_ambience_name = sound
-	if _ambience:
-		_ambience.queue_free()
-		_ambience = null
-	if sound != &"":
-		_ambience = Sfx.loop(sound, self)
+	_ambience_map = map
+	for old: AudioStreamPlayer in [_ambience, _high_ambience]:
+		if old:
+			old.queue_free()
+	_ambience = Sfx.loop(map.ambience, self) if map and map.ambience != &"" else null
+	_high_ambience = Sfx.loop(map.high_ambience, self) if map and map.high_ambience != &"" else null
 
 
 func _on_session_ended(reason: String) -> void:

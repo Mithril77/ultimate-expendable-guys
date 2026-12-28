@@ -540,6 +540,75 @@ def _(i):
     gusts = lambda k, p: 1 + 0.45 * np.sin(2 * np.pi * n * k / 12 + p) + 0.25 * np.sin(2 * np.pi * n * (2 * k + 1) / 12 + 2 * p)
     return looped(12.0, lambda f: peak(f, 260, 0.9)) * gusts(1, 0) + 0.35 * looped(12.0, lambda f: peak(f, 750, 0.25)) * gusts(2, 1.5) ** 2
 
+def scattered(x, d, puts):
+    """Lays short sounds over a loop, carrying any that run past its end over to its start."""
+    for at, y in puts:
+        np.add.at(x, (int(at * SR) + np.arange(len(y))) % int(SR * d), y)
+    return x
+
+def breeze(d, middle, width):
+    n = tt(d)
+    return looped(d, lambda f: peak(f, middle, width)) * (1 + 0.4 * np.sin(2 * np.pi * n * 2 / d) + 0.25 * np.sin(2 * np.pi * n * 5 / d + 2))
+
+@sound("muffled_wind_loop", 0.1)
+def _(i): return breeze(16.0, 190, 0.8)
+
+def bird(kind):
+    """A short phrase of whistles, far off."""
+    x = Mix(2.6)
+    base, at = rg.uniform(2700, 4200), 0.0
+    for k in range(rg.integers(2, 5) if kind else rg.integers(5, 10)):
+        d = rg.uniform(0.12, 0.2) if kind else rg.uniform(0.045, 0.075)
+        t = tt(d) / d
+        f = base * (rg.uniform(0.85, 1.15) + (rg.uniform(-0.2, 0.2) * t if kind else 0.25 * (1 - t) ** 2))
+        x.put(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t) ** 1.5, at, 0.5, 0.35)
+        at += d + (rg.uniform(0.05, 0.12) if kind else 0.05)
+    x = x.dry + 0.6 * fftconvolve(x.wet, np.random.default_rng(9).normal(size=SR) * np.exp(-tt(1.0) * 7) / 60)[:len(x.dry)]
+    return x * np.minimum(1, tt(2.6)[::-1] / 0.2)
+
+@sound("meadow_loop", 0.12)
+def _(i):
+    d = 30.0
+    n = tt(d)
+    x = 0.32 * breeze(d, 420, 1.1)
+    chirr = np.maximum(0, np.sin(2 * np.pi * 17 * n)) ** 2 * np.maximum(0, np.sin(2 * np.pi * n * 4 / d + 1)) ** 2
+    x += 0.16 * looped(d, lambda f: peak(f, 5200, 0.12)) * chirr
+    return scattered(x, d, [((k + rg.uniform(0.1, 0.8)) * d / 9, bird(k % 3 == 0) * rg.uniform(0.7, 2.2)) for k in range(9)])
+
+@sound("creak_loop", 0.3)
+def _(i):
+    """Old timbers shifting, now and then."""
+    def creak():
+        d = rg.uniform(0.6, 1.1)
+        t = tt(d) / d
+        ticks = np.diff(np.floor(np.cumsum(rg.uniform(22, 34) + 45 * np.sin(np.pi * t) ** 2) / SR), prepend=0)
+        return fftconvolve(ticks * rg.uniform(0.6, 1, len(ticks)), modes(0.12, [(near(310), 1, 45), (near(690), 0.7, 60), (near(1250), 0.35, 90)]))[:len(t)] * np.sin(np.pi * t)
+    return scattered(np.zeros(int(SR * 25.0)), 25.0, [(at, creak() * rg.uniform(0.5, 1)) for at in (2.0, 10.5, 11.8, 19.0)])
+
+@sound("flag_loop", 0.2)
+def _(i):
+    """Cloth snapping in the wind."""
+    d, at, puts = 14.0, 0.0, []
+    while at < d - 0.2:
+        gust = 0.55 + 0.45 * np.sin(2 * np.pi * at * 3 / d)
+        flap = rg.uniform(0.12, 0.22)
+        puts.append((at, (filt(noise(flap), [180, 1500], "band") + 0.35 * cloth(flap)[:int(SR * flap)]) * np.sin(np.pi * tt(flap) / flap) ** 3 * gust * rg.uniform(0.5, 1)))
+        at += rg.uniform(0.14, 0.26) / (0.5 + gust * 0.6)
+    return scattered(np.zeros(int(SR * d)), d, puts)
+
+@sound("crackle_loop", 0.22)
+def _(i):
+    """A small flame close by."""
+    x = 0.05 * breeze(14.0, 260, 0.9)
+    return scattered(x, 14.0, [(rg.uniform(0, 14), burst(0.05, 500, 3800, rg.uniform(120, 280)) * rg.uniform(0.2, 1) ** 2) for _ in range(75)])
+
+@sound("hum_loop", 0.07)
+def _(i):
+    """Machinery behind the walls, and the air it moves."""
+    n = tt(12.0)
+    hum = sum(a * np.sin(2 * np.pi * f * n + p) * (1 + 0.2 * np.sin(2 * np.pi * n * k / 12 + p)) for f, a, p, k in ((60, 1, 0, 1), (120, 0.8, 1, 2), (120.25, 0.4, 2, 1), (180, 0.35, 3, 3), (240, 0.2, 4, 2)))
+    return hum + 0.35 * looped(12.0, lambda f: peak(f, 480, 0.9))
+
 @sound("torch_loop", 0.05)
 def _(i):
     x = looped(12.0, lambda f: peak(f, 220, 0.9))

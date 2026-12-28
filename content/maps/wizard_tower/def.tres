@@ -7,4 +7,6 @@
 script = ExtResource("script")
 display_name = "Wizard Tower"
 scene = ExtResource("scene")
-ambience = &"wind_loop"
+ambience = &"meadow_loop"
+high_ambience = &"wind_loop"
+high_at = 45.0

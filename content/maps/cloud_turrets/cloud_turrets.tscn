@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://core/content/ambient_sound.gd" id="ambient"]
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
@@ -1059,3 +1060,31 @@ directional_shadow_max_distance = 110.0
 
 [node name="Sky" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
+
+[node name="Flap1" type="Node3D" parent="StartTurret"]
+position = Vector3(4.278, 3, 4.278)
+script = ExtResource("ambient")
+sound = &"flag_loop"
+full_volume_range = 3.0
+hearing_range = 25.0
+
+[node name="Flap2" type="Node3D" parent="StartTurret"]
+position = Vector3(-4.278, 3, 4.278)
+script = ExtResource("ambient")
+sound = &"flag_loop"
+full_volume_range = 3.0
+hearing_range = 25.0
+
+[node name="Flap1" type="Node3D" parent="FinishTurret"]
+position = Vector3(4.278, 3, 4.278)
+script = ExtResource("ambient")
+sound = &"flag_loop"
+full_volume_range = 3.0
+hearing_range = 25.0
+
+[node name="Flap2" type="Node3D" parent="FinishTurret"]
+position = Vector3(-4.278, 3, 4.278)
+script = ExtResource("ambient")
+sound = &"flag_loop"
+full_volume_range = 3.0
+hearing_range = 25.0
