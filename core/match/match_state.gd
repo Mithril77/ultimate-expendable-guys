@@ -815,16 +815,10 @@ func give_item(player_id: int, id: StringName, spot: Vector3) -> void:
 	_loosen(items[-1], Vector3.ZERO)
 
 
-## A prop to place, or the weapon or potion itself if that is what the prop is for. Never one that is only good for bringing to a finish.
+## A prop to place, or the weapon or potion itself if that is what the prop is for.
 func _random_item(prop_defs: Dictionary) -> StringName:
-	while true:
-		var def: PropDef = prop_defs[_random_prop(prop_defs)]
-		var item: ItemDef = Registry.items.get(def.item)
-		if item == null:
-			return def.carried_id()
-		if not item.is_loot and not item.is_person:
-			return def.carried_id() if def.is_the_point() or item.in_arms else def.item
-	return &""
+	var def: PropDef = prop_defs[_random_prop(prop_defs)]
+	return def.carried_id() if def.is_the_point() or Registry.items[def.item].in_arms else def.item
 
 
 ## Brings a slot into the player's hands. What they held goes on their back, or

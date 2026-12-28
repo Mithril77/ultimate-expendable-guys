@@ -195,9 +195,10 @@ func _prompt_for(player: Player) -> String:
 		return ""
 	var lines := PackedStringArray()
 	var held := game.state.held_item(player.player_id)
-	if held and held.is_loot:
+	var has_finish := game.map.has_node(^"Finish")
+	if held and held.is_loot and has_finish:
 		lines.append("Carry it to the finish!")
-	if held and held.animal_health > 0 and game.state.players[player.player_id].pig.health > 0:
+	if held and held.animal_health > 0 and has_finish and game.state.players[player.player_id].pig.health > 0:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
