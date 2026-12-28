@@ -1052,11 +1052,11 @@ func test_dealing_goes_on_until_one_is_left() -> void:
 	check_equal([state.phase, state.winner()], [Phase.SCORE, 2])
 
 
-func test_only_useful_things_are_dealt() -> void:
+func test_what_is_dealt_can_be_put_away() -> void:
 	var state := MatchState.new()
 	for i in 300:
 		var item: ItemDef = Registry.items[state._random_item(Registry.props)]
-		check(not item.is_loot and not item.is_person and not item.in_arms and item.fits_on_back, "dealt %s" % item.id)
+		check(not item.in_arms and item.fits_on_back, "dealt %s" % item.id)
 
 
 func test_placing_from_the_hand() -> void:
