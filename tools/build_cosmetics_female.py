@@ -431,9 +431,7 @@ def swinging(owner, spots, hinges):
     return dangles
 
 
-def half_up():
-    """Swept back off the face into a twist from temple to temple, with long loose curls down the back.
-    The curls are five locks of two lengths, each hinged at its top so that it swings: see half_up.tscn."""
+def loose_hair():
     columns = [90, 74, 60, 48, 36, 20, 2, -18, -42, -66, -90]
     ends = [1.627, 1.625, 1.611, 1.592, 1.568, 1.526, 1.492, 1.446, 1.452, 1.424, 1.436]
     locks = []
@@ -445,7 +443,120 @@ def half_up():
             locks.append([(90, .032), (62, .027), (angle(.45), .020 + wave), (angle(.72), .0125 + wave * .5), (angle(.90), .0055), (low, .0024), (low - 1, -.006)])  # It grows out of the skin as a wedge. The edge itself lies just above, as the skin folds differently on each side.
         else:
             locks.append([(90, .032), (62, .031), (34, .030 + wave), (8, .025 - wave * 2), (HANG + (1.560 + end) / 2, .031 + wave * 3), (HANG + end, .032 - wave * 2.5), (HANG + end + .012, .004)])
-    points, polygons = sheet(columns, locks)
+    return sheet(columns, locks)
+
+
+def cascading_waves():
+    """Parted curtains, a pair of loose spirals over the shoulders and five waves down to the waist."""
+    points, polygons = loose_hair()
+    # A narrow part and a little lift on either side of it.
+    for p in points:
+        if p.z > 1.60:
+            p.z += min(1, (p.z - 1.60) / .055) * float(np.interp(p.x, (0, .026, .066), (-.008, .009, .004)))
+
+    # Ribbons in millimetres. The broad face rolls away from the part and flicks out at the temple.
+    def sweep(path, out):
+        centres = [Vector(row[:3]) / 1000 for row in path]
+        rings = []
+        for i, (at, (_, _, _, w, d)) in enumerate(zip(centres, path)):
+            along = (centres[min(i + 1, len(path) - 1)] - centres[max(i - 1, 0)]).normalized()
+            across = along.cross(Vector(out)).normalized()
+            face = across.cross(along)
+            rings.append([at + (across * (u * w) + face * (v * d)) / 1000
+                          for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
+        tube(points, polygons, rings, cap=True)
+
+    sweep([(10, 10, 1677, 7, 5), (34, 29, 1681, 22, 11), (65, 36, 1659, 29, 14),
+           (88, 32, 1622, 32, 15), (100, 14, 1582, 26, 12), (106, -10, 1557, 19, 10),
+           (99, -38, 1532, 11, 6), (85, -65, 1521, 1, 1)], (.6, 1, .55))
+    sweep([(9, 38, 1653, 5, 5), (18, 63, 1655, 15, 12), (35, 81, 1632, 23, 13),
+           (60, 77, 1600, 24, 13), (86, 62, 1578, 20, 11), (105, 39, 1563, 14, 8),
+           (110, 20, 1544, 8, 5), (104, 8, 1529, 1, 1)], (.34, 1, .55))
+    sweep([(16, 56, 1645, 5, 4), (19, 80, 1626, 9, 7), (31, 88, 1605, 11, 6),
+           (49, 84, 1591, 9, 5), (61, 73, 1575, 1, 1)], (0, 1, .4))
+    sweep([(74, 49, 1595, 5, 4), (96, 47, 1584, 7, 4), (113, 39, 1576, 5, 3),
+           (127, 27, 1560, 3, 2), (128, 17, 1547, .6, .5)], (.4, 1, .3))
+    # A curl behind the ear bridges the crown and the moving hair.
+    sweep([(72, -46, 1604, 9, 7), (95, -58, 1568, 23, 13), (100, -67, 1521, 29, 19),
+           (92, -76, 1488, 24, 16), (96, -92, 1452, 22, 14), (110, -103, 1418, 9, 6),
+           (110, -112, 1394, 1, 1)], (1, -.3, .1))
+
+    loose, owner, spots, hinges = [False] * len(polygons), {}, [], {}
+
+    def fall(part, rows):
+        # Each row is the centre and two radii. Only half of the central wave is needed.
+        rings = []
+        for i, (x, y, z, width, depth) in enumerate(rows):
+            # Roll the section around the upturned tip so it doesn't fold back through itself.
+            tilt = 0
+            if part[0] and i >= len(rows) - 4:
+                dx, _, dz = Vector(rows[min(i + 1, len(rows) - 1)][:3]) - Vector(rows[i - 1][:3])
+                tilt = math.atan2(dx, -dz)
+            across = Vector((math.cos(tilt), 0, math.sin(tilt))) * width
+            angles = (90, 45, 0, -45, -90) if not part[0] else range(0, 360, 60)
+            rings.append([(Vector((x, y + depth * math.sin(math.radians(a)), z)) + across * math.cos(math.radians(a))) / 1000 for a in angles])
+        hinges.setdefault(part, Vector(rows[0][:3]) / 1000)
+        middles = tube(points, polygons, rings, cap=True)
+        owner.update({len(spots) + i: part for i in range(len(middles))})
+        spots.extend(middles)
+        loose.extend([True] * len(middles))
+
+    # Overlap each hinge on the inward bend so the joint stays buried as the ends swing.
+    fall((0, False), [(0, -119, 1500, 37, 26), (0, -140, 1450, 57, 37), (0, -164, 1388, 60, 38),
+                      (0, -158, 1337, 51, 38), (0, -145, 1285, 46, 34), (0, -151, 1256, 38, 27)])
+    fall((0, True), [(0, -146, 1298, 43, 29), (0, -159, 1249, 54, 36), (0, -174, 1196, 60, 39),
+                     (0, -164, 1144, 50, 32), (0, -134, 1098, 38, 27), (0, -125, 1052, 23, 19),
+                     (0, -142, 1018, 13, 11), (0, -166, 1004, 1, 1)])
+    fall((1, False), [(47, -108, 1500, 29, 20), (61, -127, 1454, 43, 35), (80, -145, 1405, 50, 40),
+                      (72, -149, 1356, 48, 42), (46, -139, 1308, 46, 39), (39, -139, 1270, 37, 32)])
+    fall((1, True), [(47, -138, 1310, 41, 35), (43, -142, 1266, 49, 39), (68, -158, 1225, 52, 42),
+                     (85, -164, 1175, 48, 38), (70, -154, 1126, 41, 34), (41, -148, 1085, 33, 28),
+                     (36, -158, 1052, 20, 19), (53, -175, 1028, 12, 11), (76, -181, 1027, 1, 1)])
+    fall((2, False), [(73, -80, 1484, 19, 16), (93, -93, 1445, 34, 32), (115, -103, 1401, 38, 34),
+                      (120, -116, 1355, 43, 37), (102, -119, 1317, 41, 37), (88, -114, 1277, 35, 28)])
+    fall((2, True), [(99, -117, 1321, 31, 27), (91, -118, 1280, 39, 35), (107, -125, 1239, 46, 38),
+                     (134, -132, 1194, 40, 36), (130, -126, 1153, 32, 30), (109, -118, 1119, 24, 23),
+                     (106, -119, 1087, 15, 13), (124, -133, 1072, 8, 7), (143, -141, 1086, 1, 1)])
+    # The shoulder locks sweep forwards over the collar, turn in, then curl out again.
+    fall((3, False), [(84, -26, 1536, 14, 12), (96, -17, 1495, 28, 22), (104, -3, 1450, 35, 27),
+                      (109, 20, 1410, 37, 28), (104, 47, 1376, 35, 27), (84, 75, 1356, 30, 25),
+                      (72, 97, 1335, 26, 22), (79, 118, 1314, 24, 20), (102, 131, 1294, 24, 18),
+                      (111, 139, 1272, 19, 15), (103, 144, 1251, 13, 11), (84, 145, 1246, 8, 7), (70, 145, 1260, 1, 1)])
+    fall((3, False), [(90, -3, 1477, 11, 9), (105, 18, 1424, 20, 17), (92, 52, 1382, 21, 17),
+                      (66, 81, 1362, 15, 13), (53, 105, 1342, 10, 8), (54, 118, 1322, 6, 5), (66, 130, 1311, 1, 1)])
+
+    def paint(p, n, soft, swings):
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        nx = n[:, 0] * np.sign(p[:, 0])
+        turn = np.arctan2(y - MIDDLE.y, x)
+        # The curtains fan out over the brow. Carry the highlights round to the sides.
+        front = (y > .012) & (z > 1.525)
+        comb = np.where(front, x + .82 * (z - 1.60), .105 * turn + .013 * np.sin(32 * z))
+        ridge = np.cos(comb * 134 + .9 * np.sin(comb * 55))
+        light = nx * np.cos(turn) + n[:, 1] * np.sin(turn) + .7 * n[:, 2]
+        tone = 1 + (ridge + .6 * light > .58).astype(int) - ((ridge < -.95) | (light < .1))
+        tone += (np.abs(z - 1.636 + 3 * x * x) < .016) & (light > .5) & (ridge > -.25)
+        tone -= (x < .009) & (y > -.03) & (z > 1.608)
+        # Lengthwise ribbons shine at the crests and go dark on the inside of each wave.
+        chest = y > -.048
+        phase = np.where(chest, (z - 1.276) * 46, (z - 1.178) * 29)
+        # Widen the middle lock on its outward bends without mirroring stripes along its centre.
+        width = .052 + .008 * np.cos(phase)
+        back = p[:, 0] / width + .12 * np.sin(z * 25)
+        flow = np.where(chest, (x - .019 * np.cos(phase)) * 130, back * 6.5)
+        streak = np.cos(flow + .55 * np.sin(flow * .61))
+        facing = np.where(chest, n[:, 1], -n[:, 1]) + .38 * nx
+        falling = 1 + (streak + facing > .91).astype(int) - ((facing < -.10) | (streak < -.96))
+        falling += (np.cos(phase + .65 * np.sin(flow)) > .7) & (facing > .55) & (streak > -.34)
+        return cosmetics.dye(cosmetics.HAIR, np.where(swings, falling, tone))
+
+    return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
+
+
+def half_up():
+    """Swept back off the face into a twist from temple to temple, with long loose curls down the back.
+    The curls are five locks of two lengths, each hinged at its top so that it swings: see half_up.tscn."""
+    points, polygons = loose_hair()
     loose, owner, spots = [False] * len(polygons), {}, []
 
     def add(rings, part=None, cap=False):
@@ -3629,7 +3740,7 @@ def crimson_greaves():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids", "high_ponytail", "high_bun", "pixie", *CLOTHES]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "cascading_waves", "braided_bun", "viking_braids", "high_ponytail", "high_bun", "pixie", *CLOTHES]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         if name in CLOTHES:
             body.verts = female.verts
