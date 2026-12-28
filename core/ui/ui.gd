@@ -308,11 +308,17 @@ func _process(delta: float) -> void:
 	_code.visible = _top.visible and in_lobby
 	_code.text = "Room code: " + Session.lobby_code if Session.lobby_code != "" else "No room code: not on Steam"
 	_top.position.y = 92.0 if _code.visible else 16.0
-	_health.visible = fighting
+	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
+	var watched: Dictionary = {}
+	if watching:
+		var local := game.get_player(multiplayer.get_unique_id())
+		if is_instance_valid(local.camera_rig.watched) and local.camera_rig.watched != local:
+			watched = state.players.get(local.camera_rig.watched.player_id, {})
+	var shown: Dictionary = me if fighting else watched if watched.get("alive", false) and not watched.finished and not in_lobby else {}
+	_health.visible = not shown.is_empty()
 	$Statuses.visible = fighting
 	_slots.visible = fighting
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE
-	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(multiplayer.get_unique_id()))
 	_crosshair.visible = in_body and not watching
 	if not online:
@@ -330,7 +336,8 @@ func _process(delta: float) -> void:
 			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
 		else:
 			_prompt.text = _prompt_for(game.get_player(multiplayer.get_unique_id()))
-	_health.follow(me.health, state.rules.max_health)
+	if _health.visible:
+		_health.follow(shown.health, state.rules.max_health)
 	$Statuses.follow(me.statuses)
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
