@@ -11,6 +11,7 @@ func hurt(body: Node3D, game: Match) -> void:
 	if body is Pig:
 		game.hurt_pig(body.pig, body, body.position, DAMAGE, false, MatchState.Death.BURNED)
 	else:
+		game.hurt_held_bomb(body.player_id, Match.ARROW_PROP_DAMAGE, get_meta(&"placed_by", 0))
 		game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.BURNED)
 	game.give_status(body, &"burning", get_meta(&"placed_by", 0))
 

@@ -1149,4 +1149,13 @@ func test_bomb_barrels_blow_up_when_destroyed() -> void:
 	state._begin_pick(Registry.props)
 	state._begin_fight()
 	check_equal(state.items[0].health, bomb_def.health)
+	# Taking damage while carried keeps hurting it and blows it up in hand at 0.
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up fresh bomb")
+	blasts.clear()
+	check(state.damage_held_bomb(1, 20, 2, blasts) and blasts.is_empty(), "chip carried bomb")
+	check_equal(state.players[1].bomb.health, bomb_def.health - 20)
+	check(state.damage_held_bomb(1, bomb_def.health, 2, blasts), "detonate carried bomb")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"bomb", 2, 1])
+	check(state.players[1].bomb.is_empty() and state.players[1].slots[0] == &"", "cleared from hand")
 	map.free()

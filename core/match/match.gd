@@ -620,12 +620,16 @@ func _hittable() -> Array:
 
 
 ## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
-func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> bool:
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1) -> bool:
 	var push := direction * attack.knockback
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
 		get_player(id).knock_back(push)
 		return false
+	var bomb_hit := bomb_damage if bomb_damage >= 0 else roundi(attack.damage * attack.prop_damage_scale)
+	if hurt_held_bomb(id, bomb_hit, by) and not state.players[id].alive:
+		hear(attack.sound_name() + "_hit", get_player(id).global_position + Vector3.UP)
+		return true
 	if not damage(id, attack.damage, push, by, attack.death):
 		return false
 	var target := get_player(id)
@@ -707,6 +711,17 @@ func _hurt_item(uid: int, amount: int, by := 0, at := Vector3.INF) -> bool:
 	return true
 
 
+## Server only. Hurts a bomb barrel a player is holding, detonating it in their hands at 0 health.
+func hurt_held_bomb(player_id: int, amount: int, by := 0) -> bool:
+	var blasts: Array[Dictionary] = []
+	if not multiplayer.is_server() or not state.damage_held_bomb(player_id, amount, by, blasts):
+		return false
+	_dirty = true
+	for blast in blasts:
+		_explode(blast)
+	return true
+
+
 ## Whatever a Wrecking Ball at `at` touches on its way along `heading`. `spared` is who it hit lately -> the tick until when.
 func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary) -> void:
 	var push_from := func(middle: Vector3) -> Vector3:
@@ -719,7 +734,7 @@ func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, sp
 		var high := target.global_position + Vector3.UP * (0.3 if target.is_limp() else target.eye_height() - 0.1)
 		if Geometry3D.get_closest_point_to_segment(at, low, high).distance_to(at) < WreckingBall.RADIUS + 0.35:
 			spared[id] = NetworkTime.tick + WreckingBall.SPARED_TICKS
-			_strike(id, attack, push_from.call(low), by, attack.knockout_chance)
+			_strike(id, attack, push_from.call(low), by, attack.knockout_chance, FATAL)
 	for found in _pigs():
 		var key := str(found.body.name) if found.body else ""
 		if found.body and not found.body.freeze and spared.get(key, 0) <= NetworkTime.tick \
@@ -845,14 +860,18 @@ func _explode(first: Dictionary) -> void:
 		_show_blast.rpc(at, size.reach, deadly)
 		var broken := _broken_prop_rids()
 		var pigs := _pigs() # Before whoever holds one dies and drops it.
+		var chain: Array[Dictionary] = []
 		for player: Player in player_holder.get_children():
 			var middle := player.global_position + Vector3.UP * (0.9 if player.form == Player.Form.ALIVE else 0.3)
-			var strength := 1.0 - middle.distance_to(at) / size.reach
+			var distance := middle.distance_to(at)
+			var strength := 1.0 - distance / size.reach
 			if strength <= 0.0 or not player.form in [Player.Form.ALIVE, Player.Form.DEAD]:
 				continue
 			var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, middle, Player.SOLID_MASK, broken)
 			if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
 				continue
+			var close := maxf(1.0 - distance / size.close_reach, 0.0)
+			state.damage_held_bomb(player.player_id, ceili(size.prop_damage * strength + size.close_prop_damage * close), blast.by, chain)
 			var push := (at.direction_to(middle) * size.push + Vector3.UP * size.lift) * strength
 			if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED) or player.form == Player.Form.DEAD:
 				var alive: bool = state.players[player.player_id].alive
@@ -873,7 +892,6 @@ func _explode(first: Dictionary) -> void:
 				for item: Dictionary in state.items:
 					if is_same(item.get("pig"), found.pig):
 						item.push = push
-		var chain: Array[Dictionary] = []
 		for placed: Dictionary in state.props:
 			if placed.health <= 0:
 				continue
@@ -1059,7 +1077,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			near = _pass_dead(target, from, to)
 		if near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
-			strike = _strike.bind(id, arrow.attack, direction, arrow.by, arrow.attack.knockout_chance)
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, arrow.attack.knockout_chance, arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE)
 			struck = target
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():

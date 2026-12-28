@@ -45,3 +45,20 @@ func _draw() -> void:
 		var corner := (camera.unproject_position(middle) - BAR / 2.0).round()
 		draw_rect(Rect2(corner, BAR).grow(2.0), BACK)
 		draw_rect(Rect2(corner, Vector2(BAR.x * health / def.health, BAR.y)), FILL)
+	for id: int in game.state.players:
+		var other: Dictionary = game.state.players[id]
+		if not other.alive or other.bomb.is_empty():
+			continue
+		var held := game.state.held_item(id)
+		var health: int = other.bomb.get("health", 0)
+		if held == null or held.health <= 0 or health <= 0 or health >= held.health:
+			continue
+		var holder := game.get_player(id)
+		if holder == null:
+			continue
+		var middle := holder.global_position + Vector3.UP * 1.15 + holder.global_basis * Vector3.FORWARD * 0.46
+		if id != multiplayer.get_unique_id() and body.distance_to(middle) > RANGE + MatchState.BOMB_RADIUS or camera.is_position_behind(middle):
+			continue
+		var corner := (camera.unproject_position(middle) - BAR / 2.0).round()
+		draw_rect(Rect2(corner, BAR).grow(2.0), BACK)
+		draw_rect(Rect2(corner, Vector2(BAR.x * health / held.health, BAR.y)), FILL)

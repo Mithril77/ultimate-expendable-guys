@@ -493,6 +493,29 @@ func damage_item(uid: int, amount: int, by := 0, at := Vector3.INF, blasts: Arra
 	return true
 
 
+## Hurts the bomb barrel a player is holding. Returns true if it took damage.
+## If it breaks, removes it from their hand and appends {id, by, holder} to `blasts`.
+func damage_held_bomb(player_id: int, amount: int, by := 0, blasts: Array[Dictionary] = []) -> bool:
+	if phase != Phase.FIGHT or amount <= 0 or not players.has(player_id):
+		return false
+	var player: Dictionary = players[player_id]
+	var held := held_item(player_id)
+	if not player.alive or player.finished or held == null or held.health <= 0 or player.bomb.is_empty():
+		return false
+	var health: int = player.bomb.get("health", held.health)
+	if health <= 0:
+		return false
+	health = maxi(0, health - amount)
+	player.bomb.health = health
+	if health == 0:
+		var bomber: int = by if by != 0 else player.bomb.get("by", player_id)
+		player.bomb = {}
+		player.slots[player.active] = &""
+		if held.blast:
+			blasts.append({id = held.id, by = bomber, holder = player_id})
+	return true
+
+
 func _open_cages() -> void:
 	for item: Dictionary in items:
 		if item.has("pig") and item.pig.has("caged") and not props.any(func(placed: Dictionary) -> bool: return placed.uid == item.from and placed.health > 0):
