@@ -6,11 +6,16 @@
 [ext_resource type="PackedScene" path="res://core/ui/prop_tray.tscn" id="tray"]
 [ext_resource type="Script" path="res://core/ui/prop_icon.gd" id="prop_icon"]
 [ext_resource type="Script" path="res://core/ui/prop_health.gd" id="prop_health"]
+[ext_resource type="Script" path="res://core/ui/status_bar.gd" id="status_bar"]
 [ext_resource type="Script" path="res://core/ui/score_scroll.gd" id="score_scroll"]
 [ext_resource type="PackedScene" path="res://core/ui/menu_stage.tscn" id="stage"]
 [ext_resource type="Theme" path="res://core/ui/theme/menu_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
 [ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
+[ext_resource type="Script" path="res://core/ui/hit_marker.gd" id="hit_marker"]
+[ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
+[ext_resource type="Script" path="res://core/ui/health_bar.gd" id="health_bar"]
+[ext_resource type="Texture2D" path="res://core/ui/theme/health_frame.png" id="health_frame"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -46,6 +51,30 @@ active_slot_style = SubResource("slot_active")
 [node name="PropTray" parent="." instance=ExtResource("tray")]
 visible = false
 
+[node name="PropPicker" type="PanelContainer" parent="."]
+visible = false
+texture_filter = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -420.0
+offset_top = 88.0
+offset_right = 420.0
+offset_bottom = -32.0
+grow_horizontal = 2
+theme = ExtResource("theme")
+script = ExtResource("prop_picker")
+
+[node name="Scroll" type="ScrollContainer" parent="PropPicker"]
+horizontal_scroll_mode = 0
+
+[node name="Grid" type="GridContainer" parent="PropPicker/Scroll"]
+size_flags_horizontal = 6
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 5
+
 [node name="PropHealth" type="Control" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
@@ -63,22 +92,60 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
 
+[node name="Code" type="Label" parent="."]
+visible = false
+texture_filter = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 10.0
+offset_bottom = 90.0
+theme = ExtResource("theme")
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 14
+theme_override_font_sizes/font_size = 72
+horizontal_alignment = 1
+
 [node name="Scores" type="Label" parent="."]
 offset_left = 16.0
 offset_top = 16.0
 theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 
-[node name="Health" type="Label" parent="."]
+[node name="Health" type="TextureRect" parent="."]
+texture_filter = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -56.0
+offset_top = -58.0
+offset_right = 274.0
 offset_bottom = -16.0
-theme_override_constants/outline_size = 8
+mouse_filter = 2
+theme = ExtResource("theme")
+texture = ExtResource("health_frame")
+script = ExtResource("health_bar")
+
+[node name="Number" type="Label" parent="Health"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_font_sizes/font_size = 28
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Statuses" type="HBoxContainer" parent="."]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -100.0
+offset_bottom = -64.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("status_bar")
 
 [node name="Crosshair" type="Label" parent="."]
 anchors_preset = 8
@@ -90,10 +157,22 @@ offset_left = -20.0
 offset_top = -20.0
 offset_right = 20.0
 offset_bottom = 20.0
+modulate = Color(1, 1, 1, 0.6)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(1, 1, 1, 0)
+theme_override_colors/font_shadow_color = Color(1, 1, 1, 0)
+theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 24
 text = "+"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="HitMarker" type="Control" parent="Crosshair"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("hit_marker")
 
 [node name="Slots" type="HBoxContainer" parent="."]
 anchors_preset = 7
@@ -199,20 +278,6 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_font_sizes/font_size = 20
 horizontal_alignment = 1
 
-[node name="Start" type="Button" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -120.0
-offset_top = -84.0
-offset_right = 120.0
-offset_bottom = -36.0
-texture_filter = 1
-theme = ExtResource("theme")
-text = "Start match"
-
 [node name="Leave" type="Button" parent="."]
 anchors_preset = 2
 anchor_top = 1.0
@@ -267,6 +332,11 @@ text = "Loot Chests"
 custom_minimum_size = Vector2(0, 48)
 text = "Host game"
 
+[node name="Steam" type="CheckBox" parent="Menu/Box"]
+custom_minimum_size = Vector2(0, 40)
+button_pressed = true
+text = "Play over Steam"
+
 [node name="JoinRow" type="HBoxContainer" parent="Menu/Box"]
 theme_override_constants/separation = 12
 
@@ -284,7 +354,7 @@ text = "Join game"
 theme_override_constants/outline_size = 6
 theme_override_colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
 
-[node name="Modes" type="Control" parent="."]
+[node name="Terminal" type="Control" parent="."]
 visible = false
 texture_filter = 1
 anchors_preset = 15
@@ -293,52 +363,67 @@ anchor_bottom = 1.0
 mouse_filter = 2
 theme = ExtResource("theme")
 
-[node name="Panel" type="PanelContainer" parent="Modes"]
-anchors_preset = 4
+[node name="Panel" type="PanelContainer" parent="Terminal"]
+anchors_preset = 8
+anchor_left = 0.5
 anchor_top = 0.5
+anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = 72.0
-offset_right = 512.0
+offset_left = -220.0
+offset_right = 220.0
+grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Box" type="VBoxContainer" parent="Modes/Panel"]
+[node name="Box" type="VBoxContainer" parent="Terminal/Panel"]
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Modes/Panel/Box"]
+[node name="Title" type="Label" parent="Terminal/Panel/Box"]
 theme_type_variation = &"TitleLabel"
 text = "Game settings"
 horizontal_alignment = 1
 
-[node name="Map" type="HBoxContainer" parent="Modes/Panel/Box"]
+[node name="Map" type="HBoxContainer" parent="Terminal/Panel/Box"]
 
-[node name="Previous" type="Button" parent="Modes/Panel/Box/Map"]
+[node name="Previous" type="Button" parent="Terminal/Panel/Box/Map"]
 custom_minimum_size = Vector2(48, 48)
 theme_type_variation = &"SmallButton"
 text = "<"
 
-[node name="Name" type="Label" parent="Modes/Panel/Box/Map"]
+[node name="Name" type="Label" parent="Terminal/Panel/Box/Map"]
 size_flags_horizontal = 3
 horizontal_alignment = 1
 
-[node name="Next" type="Button" parent="Modes/Panel/Box/Map"]
+[node name="Next" type="Button" parent="Terminal/Panel/Box/Map"]
 custom_minimum_size = Vector2(48, 48)
 theme_type_variation = &"SmallButton"
 text = ">"
 
-[node name="Steam" type="CheckBox" parent="Modes/Panel/Box"]
-custom_minimum_size = Vector2(0, 48)
-button_pressed = true
-text = "Play over Steam"
+[node name="Mode" type="HBoxContainer" parent="Terminal/Panel/Box"]
 
-[node name="List" type="VBoxContainer" parent="Modes/Panel/Box"]
-theme_override_constants/separation = 12
+[node name="Previous" type="Button" parent="Terminal/Panel/Box/Mode"]
+custom_minimum_size = Vector2(48, 48)
+theme_type_variation = &"SmallButton"
+text = "<"
 
-[node name="Gap" type="Control" parent="Modes/Panel/Box"]
+[node name="Name" type="Label" parent="Terminal/Panel/Box/Mode"]
+size_flags_horizontal = 3
+horizontal_alignment = 1
+
+[node name="Next" type="Button" parent="Terminal/Panel/Box/Mode"]
+custom_minimum_size = Vector2(48, 48)
+theme_type_variation = &"SmallButton"
+text = ">"
+
+[node name="Gap" type="Control" parent="Terminal/Panel/Box"]
 custom_minimum_size = Vector2(0, 12)
 
-[node name="Back" type="Button" parent="Modes/Panel/Box"]
+[node name="Start" type="Button" parent="Terminal/Panel/Box"]
 custom_minimum_size = Vector2(0, 48)
-text = "Back"
+text = "Start"
+
+[node name="Back" type="Button" parent="Terminal/Panel/Box"]
+custom_minimum_size = Vector2(0, 48)
+text = "Close"
 
 [node name="Wardrobe" parent="." node_paths=PackedStringArray("stage") instance=ExtResource("wardrobe")]
 visible = false

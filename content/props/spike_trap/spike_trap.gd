@@ -23,6 +23,7 @@ func hurt(body: Node3D, game: Match) -> void:
 		is_hit = game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0))
 	if is_hit:
 		game.hear(&"spike", body.global_position)
+		game.splash(body.global_position + Vector3.UP * (0.0 if body is Pig else 0.7))
 
 
 func set_off() -> void:

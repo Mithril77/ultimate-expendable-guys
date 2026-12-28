@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hunter_eyes/hunter_eyes.png" id="skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hunter Eyes"
+slot = &"face"
+bone = &""
+skin = ExtResource("skin")
+lid = Color(0.353, 0.220, 0.165, 1)
+swatches = Array[Color]([Color(0.227, 0.125, 0.098, 1)])

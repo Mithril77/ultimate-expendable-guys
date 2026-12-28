@@ -1,5 +1,7 @@
 // The character's surface. Bending a joint turns the corners of a polygon by different amounts, which
 // would smear light across it. Where that happens, use the direction the polygon really faces.
+render_mode diffuse_toon, specular_disabled; // Toon: the roughness is how soft the edge of the shade is.
+uniform float outline_mark = 0.05; // The roughness. Highlight changes it to outline whoever wears this.
 uniform sampler2D albedo : source_color, filter_nearest_mipmap;
 uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments, or thin hair: goes over the skin.
 uniform bool on_skin = false; // For thin hair: there is only skin_tone under it, no albedo.
@@ -9,6 +11,7 @@ uniform sampler2D face : filter_nearest_mipmap, hint_default_black;
 // The eyes when closed or dead: red is painted over with skin, green is the lashes of closed eyes, blue the Xs.
 uniform sampler2D marks : filter_nearest_mipmap, hint_default_black;
 uniform sampler2D paint : source_color, filter_nearest_mipmap, hint_default_transparent; // Makeup, scars and the like, over the skin and the open eyes.
+uniform vec3 painted_brow : source_color = vec3(0.353, 0.176, 0.071); // Never set. 5a2d12: eyebrows that a face draws in this colour take on that of the hair.
 uniform vec4 dyed_brow : source_color = vec4(0.0); // Goes over the colour of the eyebrows.
 uniform bool drawn_brows = false; // The paint has eyebrows of its own.
 uniform int eyes = 0; // 0 open, 1 closed, 2 dead.
@@ -33,7 +36,12 @@ void fragment() {
 	vec3 body = mix(on_skin ? skin_tone : texture(albedo, UV).rgb, worn.rgb, worn.a);
 	ALBEDO = body * (1.0 - part.r - part.g) + part.r * iris + part.g * iris_shade;
 	vec4 makeup = texture(paint, UV);
-	ALBEDO = mix(ALBEDO, distance(makeup.rgb, PAINTED_SKIN) < 0.02 ? skin_tone : makeup.rgb, makeup.a);
+	if (distance(makeup.rgb, PAINTED_SKIN) < 0.02) {
+		makeup.rgb = skin_tone;
+	} else if (distance(makeup.rgb, painted_brow) < 0.012) {
+		makeup.rgb = mix(skin_tone, brow.rgb, brow.a);
+	}
+	ALBEDO = mix(ALBEDO, makeup.rgb, makeup.a);
 	if (eyes > 0) {
 		vec3 mark = texture(marks, UV).rgb;
 		ALBEDO = mix(ALBEDO, mix(skin_tone, lid.rgb, lid.a), mark.r);
@@ -42,7 +50,8 @@ void fragment() {
 	if (!drawn_brows) {
 		ALBEDO = mix(ALBEDO, mix(mix(skin_tone, brow.rgb, brow.a), dyed_brow.rgb, dyed_brow.a), UV2.x);
 	}
-	ROUGHNESS = 1.0;
+	ROUGHNESS = outline_mark;
+	SPECULAR = 0.0;
 	if (length(fwidth(NORMAL)) > BENT * length(fwidth(VERTEX))) {
 		vec3 facing = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 		NORMAL = facing * sign(dot(facing, VIEW));

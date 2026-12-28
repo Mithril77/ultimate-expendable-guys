@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/sleepless/sleepless.png" id="skin"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Sleepless"
+slot = &"face"
+bone = &""
+skin = ExtResource("skin")
+swatches = Array[Color]([Color(0.431, 0.071, 0.086, 1)])

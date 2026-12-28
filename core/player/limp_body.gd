@@ -1,11 +1,11 @@
 class_name LimpBody
 extends RigidBody3D
 ## Server only: what a knocked out or dead player really is, a loose capsule that tumbles like any other
-## item. The player goes wherever it goes, see Player._follow_body(). Their ragdoll is only for show.
+## item. The player goes wherever it goes, see Player._follow_body(). Once their ragdoll has hit something, it pulls this along, so that both end up in the same place.
 
 const RADIUS := 0.28
 const LENGTH := 1.7
-const BOUNCE := 0.45 ## Share of its speed that it keeps when it hits something.
+const BOUNCE := 0.15 ## Share of its speed that it keeps when it hits something.
 const TOPPLE := 7.0 ## The fastest it starts turning over, in radians per second.
 const MASS := 60.0
 const REST_SPEED := 2.0 ## Slower than this on the ground, it stops rolling,

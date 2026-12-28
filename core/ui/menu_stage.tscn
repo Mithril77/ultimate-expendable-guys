@@ -11,6 +11,57 @@
 [ext_resource type="PackedScene" path="res://content/props/stone_half_wall/stone_half_wall.tscn" id="stone_half_wall"]
 [ext_resource type="PackedScene" path="res://content/props/stone_wall/stone_wall.tscn" id="stone_wall"]
 [ext_resource type="PackedScene" path="res://content/props/wall/wall.tscn" id="wall"]
+[ext_resource type="ArrayMesh" path="res://core/ui/dressing_room/dressing_room.obj" id="room"]
+[ext_resource type="Texture2D" path="res://core/ui/dressing_room/dressing_room.png" id="room_png"]
+[ext_resource type="ArrayMesh" path="res://core/ui/vault/vault.obj" id="vault"]
+[ext_resource type="Texture2D" path="res://core/ui/vault/vault.png" id="vault_png"]
+[ext_resource type="Script" path="res://core/ui/chest_show.gd" id="show"]
+[ext_resource type="Shader" path="res://core/ui/vault_rays.gdshader" id="rays"]
+[ext_resource type="PackedScene" path="res://content/items/common_loot_chest/common_loot_chest.tscn" id="common_chest"]
+[ext_resource type="PackedScene" path="res://content/items/loot_chest/loot_chest.tscn" id="chest"]
+
+[sub_resource type="StandardMaterial3D" id="room_mat"]
+albedo_texture = ExtResource("room_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="vault_mat"]
+albedo_texture = ExtResource("vault_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="body_mat"]
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="lid_mat"]
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="fill_mat"]
+shading_mode = 0
+
+[sub_resource type="PlaneMesh" id="fill"]
+material = SubResource("fill_mat")
+size = Vector2(0.7, 0.41)
+
+[sub_resource type="ShaderMaterial" id="rays_mat"]
+shader = ExtResource("rays")
+
+[sub_resource type="QuadMesh" id="rays_mesh"]
+material = SubResource("rays_mat")
+size = Vector2(3.4, 3.4)
+
+[sub_resource type="StandardMaterial3D" id="spark_mat"]
+shading_mode = 0
+
+[sub_resource type="BoxMesh" id="spark"]
+material = SubResource("spark_mat")
+size = Vector3(0.022, 0.022, 0.022)
+
+[sub_resource type="Curve" id="shrink"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
 
 [sub_resource type="ProceduralSkyMaterial" id="dusk"]
 sky_top_color = Color(0.09, 0.1, 0.17, 1)
@@ -74,6 +125,88 @@ fov = 35.0
 script = ExtResource("model")
 
 [node name="Model" parent="View/Character" instance=ExtResource("character")]
+
+[node name="Room" type="MeshInstance3D" parent="View"]
+visible = false
+mesh = ExtResource("room")
+surface_material_override/0 = SubResource("room_mat")
+
+[node name="Light" type="OmniLight3D" parent="View/Room"]
+position = Vector3(1.0, 2.2, 1.7)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 0.7
+omni_range = 4.0
+
+[node name="Vault" type="MeshInstance3D" parent="View"]
+visible = false
+mesh = ExtResource("vault")
+surface_material_override/0 = SubResource("vault_mat")
+
+[node name="Light" type="OmniLight3D" parent="View/Vault"]
+position = Vector3(1.95, 2.1, 1.5)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 0.8
+omni_range = 4.0
+
+[node name="Light2" type="OmniLight3D" parent="View/Vault"]
+position = Vector3(-1.95, 2.1, 1.5)
+light_color = Color(1, 0.72, 0.45, 1)
+light_energy = 0.8
+omni_range = 4.0
+
+[node name="Chest1" parent="View/Vault" instance=ExtResource("common_chest")]
+position = Vector3(-2.85, 0.72, 1.6)
+rotation_degrees = Vector3(0, 165, 0)
+
+[node name="Chest2" parent="View/Vault" instance=ExtResource("chest")]
+position = Vector3(2.8, 0.58, 0.55)
+rotation_degrees = Vector3(0, 210, 0)
+
+[node name="Chest" type="Node3D" parent="View"]
+visible = false
+transform = Transform3D(-1.5, 0, 0, 0, 1.5, 0, 0, 0, -1.5, 0, 0, 0)
+script = ExtResource("show")
+
+[node name="Body" type="MeshInstance3D" parent="View/Chest"]
+material_override = SubResource("body_mat")
+
+[node name="Lid" type="MeshInstance3D" parent="View/Chest"]
+position = Vector3(0, 0.324, -0.235)
+material_override = SubResource("lid_mat")
+
+[node name="Fill" type="MeshInstance3D" parent="View/Chest"]
+visible = false
+position = Vector3(0, 0.3, 0)
+cast_shadow = 0
+mesh = SubResource("fill")
+
+[node name="Light" type="OmniLight3D" parent="View/Chest"]
+position = Vector3(0, 0.75, -0.45)
+light_energy = 0.0
+omni_range = 3.5
+
+[node name="Rays" type="MeshInstance3D" parent="View/Chest"]
+visible = false
+position = Vector3(0, 0.85, -0.7)
+cast_shadow = 0
+mesh = SubResource("rays_mesh")
+
+[node name="Sparks" type="CPUParticles3D" parent="View/Chest"]
+position = Vector3(0, 0.35, 0)
+emitting = false
+amount = 60
+lifetime = 1.4
+one_shot = true
+explosiveness = 0.85
+mesh = SubResource("spark")
+emission_shape = 3
+emission_box_extents = Vector3(0.3, 0.02, 0.15)
+direction = Vector3(0, 1, 0)
+spread = 38.0
+gravity = Vector3(0, -3.5, 0)
+initial_velocity_min = 1.8
+initial_velocity_max = 4.0
+scale_amount_curve = SubResource("shrink")
 
 [node name="Set" type="Node3D" parent="View"]
 

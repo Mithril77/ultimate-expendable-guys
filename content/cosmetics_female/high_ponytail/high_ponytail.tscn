@@ -1,0 +1,30 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/high_ponytail/high_ponytail.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="HighPonytail" instance=ExtResource("model")]
+
+[node name="curl_root" parent="high_ponytail" index="0"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-75, 4)
+side_limits = Vector2(-22, 22)
+drag = 2.8
+wind = 1.0
+
+[node name="curl" parent="high_ponytail/curl_root" index="0"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 6)
+side_limits = Vector2(-30, 30)
+drag = 3.4
+wind = 1.2
+clear_of = &"chest"
+
+[node name="curl_end" parent="high_ponytail/curl_root/curl" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-88, 8)
+side_limits = Vector2(-28, 28)
+drag = 4.8
+wind = 1.6
+clear_of = &"chest"

@@ -9,5 +9,10 @@ extends Resource
 @export var sound_material := &"stone"
 ## A looping sound from content/sounds heard all over the map, or none.
 @export var ambience := &""
+## Another one that takes over from it with height, fully so at `high_at` metres. For tall maps.
+@export var high_ambience := &""
+@export var high_at := 40.0
+## Where players wait between matches, rather than a map to play on.
+@export var is_lobby := false
 
 var id := &""

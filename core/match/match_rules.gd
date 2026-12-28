@@ -12,14 +12,22 @@ extends Resource
 @export var placement_rounds := 1
 ## Props on offer beyond one per player.
 @export var spare_offers := 2
+## For testing: everyone picks from a list of every prop, instead of a few dealt at random.
+@export var pick_any := false
 ## Relative chance of each PropDef.Rarity, common first.
-@export var rarity_chances: Array[float] = [70.0, 30.0]
+@export var rarity_chances: Array[float] = [60.0, 30.0, 10.0]
 ## How long the props tumble into the tray before anyone may pick.
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
 @export var place_seconds := 45.0
 @export var fight_seconds := 60.0
 @export var score_seconds := 8.0
+## Once everyone in the lobby is ready.
+@export var start_seconds := 5.0
+## From the end of the fight until the scores come up, while the screen goes dark.
+@export var fade_seconds := 2.0
+## How long the final scores show before everyone is back in the lobby.
+@export var over_seconds := 12.0
 @export var max_health := 100
 @export var win_points := 1
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.
@@ -29,7 +37,8 @@ extends Resource
 @export var post_mortem_points := 2
 @export var kill_points := 1
 ## For finishing with a living pig in your arms, even if everyone makes it.
-@export var pig_points := 1
+@export var pig_points := 2
+@export var princess_points := 5 ## The same for the Princess, who can only be saved once.
 @export var knockout_seconds := 2.5
 ## Landing after a fall of this many metres or more may knock the player out.
 @export var fall_knockout_height := 8.0

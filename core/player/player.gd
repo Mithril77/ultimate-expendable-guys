@@ -40,6 +40,10 @@ const WALL_REACH := 0.75 ## From the middle of the body.
 const LONG_AGO := -100000 ## A tick, for things that haven't happened.
 const FLOOR_SNAP := 0.4 ## Keeps slides on the ground down slopes.
 
+const TANGLE_MASK := 0b10000 ## Areas that slow players down, like barbed wire.
+const TANGLE_SPEED := 2.0 ## The fastest anyone gets through them,
+const TANGLE_BRAKE := 90.0 ## and how quickly they slow down to that.
+
 const CROUCH_SPEED := 3.2
 const SLIDE_MIN_SPEED := 4.5 ## Crouching at this speed or faster slides instead.
 const SLIDE_START_SPEED := 10.8
@@ -74,6 +78,8 @@ const MANTLE_EXIT_SHARE := 0.75 ## Of the running or sprinting speed, if still h
 const PUT_DOWN_DISTANCE := 0.85 ## Just clear of the carrier.
 const TOSS_SPEED := 13.0
 const TOSS_HEIGHT := 0.9
+const TOSS_AIM_RANGE := 30.0 ## Metres along the crosshair's line that heavy throws look for something to aim at.
+const TOSS_AIM_NEAREST := 2.0 ## Closer than this, they just go the way the player looks.
 
 ## Knockback lifts people off the floor, or friction would stop them at once.
 const KNOCK_LIFT := 2.0
@@ -85,7 +91,7 @@ const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction t
 const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
 const BOUNCE_MIN_FALL := 3.0
 const LIMP_BOUNCE_SPEED := 12.2 ## The same height for bodies, who fall more slowly.
-const LIMP_REBOUND := 0.45 ## Share of their speed that bodies keep off any other floor or wall,
+const LIMP_REBOUND := 0.15 ## Share of their speed that bodies keep off any other floor or wall,
 const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
@@ -126,6 +132,11 @@ var out_until := 0 ## The tick a knocked out player comes round.
 var carrying := 0 ## Whose body is on this player's shoulder, CHEST, BOMB, or 0.
 var carried_by := 0
 var stuck_until := 0 ## The tick a trap lets go of the player.
+var speed_scale := 1.0 ## From a status, until `quick_until`.
+var quick_until := 0
+var air_jump_until := 0 ## While a status lets the player jump again in the air.
+var air_jumped := false ## Since the feet last touched the ground.
+var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -136,7 +147,7 @@ var _spawn_form := Form.NONE
 var _spawn_tick := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
-var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), at, carrying and carried_by.
+var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), quick and air_jump (in ticks), speed_scale, at, carrying and carried_by.
 var _seen_spawns := 0
 var _body: LimpBody ## Server only: there while knocked out or dead, unless carried.
 var _body_events := 0 ## How many of the `_events` it has felt.
@@ -144,6 +155,7 @@ var _body_track: Dictionary[int, Array] = {} ## Tick -> where it was and how fas
 var _body_spot := Vector3.ZERO ## The last place it was with room to get up.
 var _ragdoll: Ragdoll
 var _limp: Ragdoll ## While knocked out.
+var _looks := StatusLooks.new()
 
 @onready var input: PlayerInput = $Input
 @onready var visual: CharacterModel = $Visual
@@ -173,6 +185,7 @@ func setup(id: int, game: Match) -> void:
 
 func _ready() -> void:
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
+	platform_floor_layers = 0 # See _ride().
 	_probe.radius = 0.36
 	_probe.height = 1.6
 	_low_probe.radius = _probe.radius
@@ -181,6 +194,7 @@ func _ready() -> void:
 	camera_rig.setup(self)
 	visual.setup(self)
 	add_child(PlayerSounds.new())
+	add_child(_looks)
 
 
 func is_local() -> bool:
@@ -242,6 +256,7 @@ func apply_data(data: Dictionary) -> void:
 			var fell := global_position.y < _match.map.kill_height + 1.0
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
+	_looks.follow(data.statuses)
 	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
@@ -271,6 +286,37 @@ func is_knocked_out() -> bool:
 ## Dead or at the finish: the player only watches from now on.
 func is_spectating() -> bool:
 	return form in [Form.DEAD, Form.FINISHED]
+
+
+func is_inside(tick := NetworkTime.tick) -> bool:
+	return form in [Form.ALIVE, Form.DEAD] and tick < inside_until
+
+
+## Not while on someone's shoulder: those go wherever their carrier goes.
+func can_be_swallowed() -> bool:
+	return is_settled() and form in [Form.ALIVE, Form.DEAD] and carried_by == 0 and not is_inside()
+
+
+## Server only. Hides the player at `at` until leave_inside(), or for `seconds` if that never comes.
+func go_inside(at: Vector3, seconds: float) -> void:
+	add_event({at = at, inside = _to_ticks(seconds), stuck = 0})
+
+
+## Server only. Puts the player's feet at `at`, flying at `speed` and knocked out for `out_seconds`.
+func leave_inside(at: Vector3, speed: Vector3, out_seconds := 0.0) -> void:
+	add_event({at = at, velocity = speed, inside = 0, out = _to_ticks(out_seconds)})
+
+
+## Server only. Starts whatever a status does to movement.
+func boost(status: StatusDef) -> void:
+	if status.speed_scale != 1.0:
+		add_event({speed_scale = status.speed_scale, quick = _to_ticks(status.seconds)})
+	if status.double_jump:
+		add_event({air_jump = _to_ticks(status.seconds)})
+
+
+func fits_at(feet: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_shape(_probe_at(feet, true), 1).is_empty()
 
 
 ## True for a body that someone could pick up.
@@ -311,19 +357,32 @@ func stop(as_form := Form.NONE) -> void:
 	_stop_tick = NetworkTime.tick + 1
 
 
-## Where something this player lets go of ends up: on the floor below them.
-func drop_spot() -> Vector3:
-	var floor_hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 50.0)
-	return global_position if floor_hit.is_empty() else floor_hit.position
+## Bone -> where it is in the world, limp or not.
+func bones() -> Dictionary[int, Transform3D]:
+	var limp := _ragdoll if _ragdoll else _limp
+	return limp.bone_transforms() if limp else visual.bones()
 
 
-## Where something this player throws starts: in front of the eyes, unless a wall is.
-func throw_spot(aim: Vector3) -> Vector3:
-	var eyes := global_position + Vector3.UP * eye_height()
-	return eyes + aim * 0.6 if _ray(eyes, eyes + aim).is_empty() else eyes
+## What lies there in place of a limp player, or null.
+func limp_model() -> Ragdoll:
+	return _ragdoll if _ragdoll else _limp
 
 
-## Where an arrow this player shoots starts: on the line of the crosshair, which in third person
+## Whether their body shows on this machine.
+func is_seen() -> bool:
+	return visual.visible or _ragdoll != null or _limp != null
+
+
+## How fast they are really going, along with any platform they are riding.
+func travel() -> Vector3:
+	var speed := velocity
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		if _is_on(platform, NetworkTime.tick):
+			speed += platform.step(NetworkTime.tick) / NetworkTime.ticktime
+	return speed
+
+
+## Where an arrow, hat or grenade from this player starts: on the line of the crosshair, which in third person
 ## runs `aside` metres to the right of the eyes.
 func shot_from(aside: float) -> Transform3D:
 	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0))
@@ -336,9 +395,22 @@ func shot_from(aside: float) -> Transform3D:
 	return Transform3D(aim, start)
 
 
-## How fast something heavy leaves this player's arms: straight along the aim.
-func toss_velocity() -> Vector3:
-	return velocity + Basis.from_euler(Vector3(look_pitch, rotation.y, 0)) * Vector3.FORWARD * TOSS_SPEED
+## How fast something this player throws starts out: exactly along `aim`, or running and jumping would throw it off.
+## Moving that way already only makes it faster.
+func throw_velocity(aim: Vector3, speed: float) -> Vector3:
+	return aim * (speed + maxf(velocity.dot(aim), 0.0))
+
+
+## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
+## whatever is under the crosshair.
+func toss_direction(spot: Vector3, aside: float) -> Vector3:
+	var line := shot_from(aside)
+	var far := line.origin - line.basis.z * TOSS_AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return spot.direction_to(far)
+	return spot.direction_to(hit.position) if line.origin.distance_to(hit.position) > TOSS_AIM_NEAREST else -line.basis.z
 
 
 ## False if there is a wall between this player's chest and a point.
@@ -394,6 +466,10 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		events_taken = _events.size()
 		out_until = 0
 		stuck_until = 0
+		inside_until = 0
+		quick_until = 0
+		air_jump_until = 0
+		air_jumped = false
 		carrying = 0
 		carried_by = 0
 		return
@@ -403,10 +479,20 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		velocity = Vector3.ZERO
 		return
 	var knocked := form != Form.GHOST and _take_events(tick)
-	_fit_collision()
+	_fit_collision(tick)
 	if carried_by != 0:
 		_step_carried()
 		return
+	if is_inside(tick):
+		velocity = Vector3.ZERO
+		fall_top = global_position.y
+		jump_tick = LONG_AGO
+		if form == Form.ALIVE:
+			rotation.y = input.yaw
+			look_pitch = input.pitch
+		jump_held = input.jump
+		return
+	var ride := null if form == Form.GHOST else _ride(tick)
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		_step_stuck(delta, tick)
 		jump_held = input.jump
@@ -426,7 +512,68 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_mantle(tick)
 	else:
 		_step_body(delta, tick, knocked)
+	_change_rides(ride, tick)
 	jump_held = input.jump
+
+
+## Moves along with a flying platform during this tick, or gets shoved by one. Returns the one being ridden.
+## They have already moved when this is called, and where they are depends only on the tick.
+func _ride(tick: int) -> FlyingPlatform:
+	var ridden: FlyingPlatform = null
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		var step := platform.step(tick)
+		if stance == Stance.MANTLE:
+			if platform.carries(mantle_to, tick):
+				mantle_from += step
+				mantle_to += step
+				fall_top += step.y
+				ridden = platform
+			continue
+		var riding := _is_on(platform, tick)
+		if riding or _is_inside_of(platform):
+			add_collision_exception_with(platform.body)
+			collision_mask = SOLID_MASK # Whoever else is on it moves along too.
+			var hit := move_and_collide(step)
+			if hit:
+				move_and_collide(hit.get_remainder().slide(hit.get_normal()))
+			_fit_collision(tick)
+			fall_top += step.y
+		# Anyone it would squash against something passes through it instead.
+		if not _is_inside_of(platform):
+			remove_collision_exception_with(platform.body)
+			if riding:
+				ridden = platform
+	return ridden
+
+
+func _is_on(platform: FlyingPlatform, tick: int) -> bool:
+	return velocity.y < 1.0 and platform.carries(global_position, tick)
+
+
+func _is_inside_of(platform: FlyingPlatform) -> bool:
+	if not platform.is_near(global_position):
+		return false
+	var query := _probe_at(global_position, stance != Stance.STAND)
+	query.collision_mask = platform.body.collision_layer
+	return get_world_3d().direct_space_state.intersect_shape(query).any(func(hit: Dictionary) -> bool: return hit.collider == platform.body)
+
+
+## Speed is relative to the platform while on one, so jumping off keeps its momentum.
+func _change_rides(ridden: FlyingPlatform, tick: int) -> void:
+	if stance == Stance.MANTLE:
+		return
+	var now: FlyingPlatform = null
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		if _is_on(platform, tick + 1):
+			now = platform
+	if now == ridden:
+		return
+	if ridden:
+		var speed := ridden.step(tick) / NetworkTime.ticktime
+		velocity += Vector3(speed.x, maxf(speed.y, 0.0), speed.z)
+	if now:
+		var speed := now.step(tick) / NetworkTime.ticktime
+		velocity -= Vector3(speed.x, 0.0, speed.z)
 
 
 ## Counting them in synced state makes replays apply each one exactly once. Returns true if one was a knock.
@@ -448,6 +595,13 @@ func _take_events(tick: int) -> bool:
 			out_until = event.tick + event.out
 		if event.has("stuck"):
 			stuck_until = event.tick + event.stuck
+		if event.has("inside"):
+			inside_until = event.tick + event.inside
+		if event.has("quick"):
+			speed_scale = event.speed_scale
+			quick_until = event.tick + event.quick
+		if event.has("air_jump"):
+			air_jump_until = event.tick + event.air_jump
 	return knocked
 
 
@@ -572,9 +726,13 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var grounded := is_on_floor() and not knocked and velocity.y < SPRINGING
 	var grip := _grip() if grounded else 1.0
 	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
-	var fastest := _top_speed()
+	var fastest := _top_speed() * (speed_scale if tick < quick_until else 1.0)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
+
+	if _is_tangled():
+		fastest = minf(fastest, TANGLE_SPEED)
+		flat = flat.move_toward(flat.limit_length(TANGLE_SPEED), TANGLE_BRAKE * delta)
 
 	if grounded and _falls_unconscious(tick):
 		_step_limp(delta, tick, false)
@@ -590,6 +748,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	if is_on_floor() and not knocked: # Bouncy pads count too.
 		wall_jumped = false
+		air_jumped = false
 
 	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
 	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
@@ -600,12 +759,16 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		ground_tick = LONG_AGO
 	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
 		return
-	elif not grounded and jump_wanted and not wall_jumped and carrying == 0 and not _is_landing():
-		var away := _wall_beside()
+	elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
+		var away := Vector3.ZERO if wall_jumped else _wall_beside()
 		if away != Vector3.ZERO:
 			flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
 			rise = WALL_JUMP_SPEED
 			wall_jumped = true
+			jump_tick = LONG_AGO
+		elif tick < air_jump_until and not air_jumped:
+			rise = JUMP_SPEED
+			air_jumped = true
 			jump_tick = LONG_AGO
 
 	var low := grounded and input.descend
@@ -679,6 +842,14 @@ func _carry_share() -> float:
 
 
 ## Sprinting only works forwards, straight or diagonally.
+func _is_tangled() -> bool:
+	var query := _probe_at(global_position, stance != Stance.STAND)
+	query.collision_mask = TANGLE_MASK
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 func _top_speed() -> float:
 	return (SPRINT_SPEED if input.sprint and input.movement.z < -0.3 else SPEED) * _carry_share()
 
@@ -839,9 +1010,9 @@ func _has_headroom() -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(_probe_at(global_position), 1).is_empty()
 
 
-## The dead and the carried don't get in anyone's way.
-func _fit_collision() -> void:
-	var solid := form == Form.ALIVE and carried_by == 0
+## The dead, the carried and the swallowed don't get in anyone's way.
+func _fit_collision(tick := NetworkTime.tick) -> void:
+	var solid := form == Form.ALIVE and carried_by == 0 and not is_inside(tick)
 	collision_layer = 2 if solid else 0
 	collision_mask = 7 if solid else SOLID_MASK
 
@@ -882,13 +1053,14 @@ func _after_tick_loop() -> void:
 	_fit_shape()
 	_fit_collision()
 	if _body:
-		if carried_by != 0 or is_stuck() or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
+		if carried_by != 0 or is_stuck() or is_inside() or form != Form.DEAD and (form != Form.ALIVE or NetworkTime.tick >= out_until):
 			_body.queue_free()
 			_body = null
 		elif not _body_track.has(NetworkTime.tick): # Even if this player's input is late.
 			_note_body(NetworkTime.tick)
 	var ghost := form == Form.GHOST
 	visual.set_ghost(ghost)
+	var hidden := is_inside() or carrier() != null and carrier().is_inside()
 	var out := is_knocked_out()
 	if out and _limp == null:
 		_limp = visual.drop_ragdoll(true)
@@ -901,8 +1073,13 @@ func _after_tick_loop() -> void:
 		_limp.queue_free()
 		_limp = null
 	# The ragdoll takes over the moment you die, even if `form` hasn't caught up.
-	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not (is_local() and camera_rig.is_inside_head())
-	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not is_local()
+	visual.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and alive) and not out and not hidden and not (is_local() and camera_rig.is_inside_head())
+	_looks.visible = not hidden
+	_looks.position.y = 0.4 if out else 0.9 if stance == Stance.STAND else 0.65
+	for body: Ragdoll in [_limp, _ragdoll]:
+		if body:
+			body.visible = not hidden
+	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not hidden and not is_local()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()

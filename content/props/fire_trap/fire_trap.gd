@@ -12,6 +12,7 @@ func hurt(body: Node3D, game: Match) -> void:
 		game.hurt_pig(body.pig, body, body.position, DAMAGE, false, MatchState.Death.BURNED)
 	else:
 		game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.BURNED)
+	game.give_status(body, &"burning", get_meta(&"placed_by", 0))
 
 
 func set_off() -> void:

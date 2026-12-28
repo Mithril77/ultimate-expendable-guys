@@ -10,7 +10,6 @@
 script = ExtResource("script")
 display_name = "Bikini"
 slot = &"under"
-archived = true
 bone = &""
 skin = ExtResource("skin")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])

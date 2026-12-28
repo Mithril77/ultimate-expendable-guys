@@ -1,4 +1,4 @@
-"""Builds the models of the Cloud Turrets and Farm maps into content/maps: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
@@ -6,8 +6,9 @@ Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floo
 import sys
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Masonry, arch, build, level
+from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Loft, Masonry, arch, build, level
 
 OUT = PROPS.parent / "maps/cloud_turrets"
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
@@ -728,14 +729,992 @@ def trunk():
     return [(limb(0, 4.5, .28), [], STANDING, HERE), (limb(0, 2, .13), [], lean(.8), np.array([0, 2.4, 0])), (limb(0, 2, .13), [], facing(70) @ lean(-.8), np.array([0, 2.8, 0]))]
 
 
+# --- Wizard Tower ----------------------------------------------------------------------
+TOWER = PROPS.parent / "maps/wizard_tower"
+PLAIN.update({"royal": ["120e24", "1c1638", "29204f", "382c68", "493a80", "5c4c96", "7767ae", "9a8cc8"],
+    "gold": ["3a230d", "5c3a13", "81551b", "a87425", "c99433", "e0b04a", "f0ca6e", "fbe5a3"],
+    "glow": ["a8500f", "cc6d18", "e88c28", "fba83c", "ffc057", "ffd47a", "ffe6a3", "fff6d2"],
+    "brew": ["1f5a2a", "2c7a35", "3c9a40", "55b84c", "78d05c", "9ce472", "c2f293", "e6fbc4"],
+    "bloom_white": ["8d8a99", "a9a6b4", "c3c0cc", "d6d4dd", "e6e4ea", "f1f0f4", "f8f7fa", "ffffff"],
+    "bloom_violet": ["3a2257", "4c2f70", "603d8a", "754ea2", "8b63b8", "a17bca", "b996da", "d2b6e8"],
+    "bloom_gold": ["7a4a0c", "9a6412", "ba801a", "d49b25", "e8b436", "f4c952", "fadb7a", "ffeeb0"]})
+TOWER_MODELS = {"tower": 4096, "tower_glow": 512, "spire": 4096, "bloom_white": 256, "bloom_violet": 256, "bloom_gold": 256}
+TOP = 60  # How high the deck is: fifteen tiles.
+EAVE = 64.6
+HEAD = 52  # From here up it is a tile wider all round, on a flare that starts a tile lower.
+ROOM = 28  # The floor of the room halfway up, two tiles high, with a doorway in the front and one in the back.
+TOWER_ROCK = Masonry(np.random.default_rng(301), (-.6, 12.6), (0, 8.4), (.3, .45), (.45, .95))
+# The platforms, in the order they are climbed: side, where they start and stop along it going round, and height.
+# Sides count round from the door's. The straight ones, which are even, are two tiles wide and stand on gridlines.
+# The odd ones cut a corner off a tile, and a platform there fills what is left of it. Each is 8 m above the last, which
+# nobody can jump, so every one of them needs something placed on the way, such as a floor on the straight wall between.
+# The two at the room's doorways are level: the way up leads in at the back and out at the front.
+STEPS = [(0, 0, 2, 4), (1, 0, 0, 12), (3, 0, 0, 20), (4, 2, 6, ROOM), (0, 2, 6, ROOM), (7, 0, 0, 36), (5, 0, 0, 44), (4, 0, 2, HEAD)]
+
+
+def tower_side(k, y=0):
+    """How far one of the tower's eight sides is from its middle at a height, and half its length."""
+    if y >= HEAD:
+        return (16 / 2 ** .5, 32 ** .5) if k % 2 else (12.0, 4.0)
+    return (12 / 2 ** .5, 8 ** .5) if k % 2 else (8.0, 4.0)
+
+
+def tower_ring(y, wide=8):
+    """The corners of the tower at a height, going round from the front's left one."""
+    return [np.array([x, y, z], float) for x, z in ((-4, wide), (4, wide), (wide, 4), (wide, -4), (4, -wide), (-4, -wide), (-wide, -4), (-wide, 4))]
+
+
+def flat_frame(a, b, d):
+    """A turn whose x runs from a to b, with y towards d."""
+    across = (b - a) / np.linalg.norm(b - a)
+    up = d - a - ((d - a) @ across) * across
+    up /= np.linalg.norm(up)
+    return np.stack([across, up, np.cross(across, up)], 1)
+
+
+def flagstones(h, y, wide):
+    """The floor of the tower at a height, cut from one painting. Laid out seen from above, with y pointing to -Z."""
+    flags = Masonry(np.random.default_rng(65), (-.3, 8.3), (-.3, 8.3), (.45, .72), (.5, 1.05))
+    w = wide
+    for outline in (box(-4, 4, -4, 4), box(-w, -4, -4, 4), box(4, w, -4, 4), box(-4, 4, 4, w), box(-4, 4, -w, -4), [(4, 4), (w, 4), (4.01, w), (4, w)],
+            [(-w, 4), (-4, 4), (-4, w), (-4.01, w)], [(4, -w), (4.01, -w), (w, -4), (4, -4)], [(-4.01, -w), (-4, -w), (-4, -4), (-w, -4)]):
+        h.put([Board(outline, -.1, .1, keep=(0,), stone=flags, swatch=("deckflags", 8, 8, *-np.min(outline, 0)))], (0, y, 0), LAID)
+
+
+def ceiling(rim, size):
+    """Planks overhead between these corners, on beams from the middle out to them. `size` is of their painting."""
+    parts, y = [], np.array([0, rim[0][1], 0])
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        wide, out = np.linalg.norm(b - a), (a + b) / 2 - y
+        deep = np.linalg.norm(out)
+        turn = np.stack([(a - b) / wide, -out / deep, [0, -1, 0]], 1)
+        parts.append(([Board([(-wide / 2, 0), (wide / 2, 0), (.01, deep), (-.01, deep)], -.05, 0, -.12, keep=(0,), stamp="planks", swatch=("ceiling", *size, size[0] / 2, 0))], [], turn, (a + b) / 2))
+        far = np.linalg.norm(a - y)
+        parts.append(([Board(box(0, far - .1, -.3, 0), -.13, .13, -.05, stamp="rafter", keep=(0, 1, 2, 3))], [], facing(np.degrees(np.arctan2(-a[2], a[0]))), y))
+    return parts
+
+
+def star(x, y, size, back, front, stone="gold"):
+    """A five-pointed star, out of a kite for each point."""
+    at = lambda i, r: (x + r * np.sin(i * np.pi / 5), y + r * np.cos(i * np.pi / 5))
+    return [Board([(x, y), at(i + 1, size * .45), at(i, size), at(i - 1, size * .45)], back, front, .12 * (i % 4 == 0), stamp=f"star{size}{i}", stone=stone) for i in range(0, 10, 2)]
+
+
+def lantern(x, y, wall):
+    """An iron lantern on a bracket, as its boards and its light's."""
+    z = wall + .34
+    cage = [Board(box(x - .03, x + .03, y + .42, y + .48), wall - .05, z + .06, stamp="bracket", stone="iron"), Board(box(x - .015, x + .015, y + .3, y + .42), z - .015, z + .015, stamp="hook", stone="iron"),
+        Board(box(x - .15, x + .15, y + .24, y + .3), z - .15, z + .15, stamp="lid", stone="iron"), Board(box(x - .13, x + .13, y - .18, y - .13), z - .13, z + .13, stamp="tray", stone="iron")]
+    cage += [Board(box(x + a - .02, x + a + .02, y - .13, y + .24), z + b - .02, z + b + .02, stamp="cage", stone="iron") for a in (-.11, .11) for b in (-.11, .11)]
+    return cage, [Board(box(x - .08, x + .08, y - .13, y + .2), z - .08, z + .08, stamp="flame", stone="glow")]
+
+
+def lit_window(x, y, wide, tall, wall):
+    """A tall arched window with light behind it, its foot at (x, y), as its boards and its light's."""
+    l, r, spring = x - wide / 2, x + wide / 2, y + tall - wide * .62
+    hole = (l, r, y, y + tall)
+    inner, outer = arch(hole, spring, 0, 6), arch(hole, spring, .24, 6)
+    panes = [Board(box(l, r, y, spring), wall - .05, wall + .02, keep=(0,), stamp="pane", stone="glow")]
+    panes += [Board([(a, spring), (b, spring), (b, q + .01), (a, p + .01)], wall - .05, wall + .02, .1, keep=(0,), stamp=f"pane{i}", stone="glow") for i, ((a, p), (b, q)) in enumerate(zip(inner, inner[1:]))]
+    boards = [Board([inner[i], inner[i + 1], outer[i + 1], outer[i]], wall - .05, wall + .1, .1 * (i % 2) + .06, stamp=f"voussoir{i}", stone="block") for i in range(6)]
+    rows = np.linspace(y, spring, max(2, round((spring - y) / .4)) + 1)
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        far = .2 if i % 2 else .32
+        boards += [Board(box(*e, a, b), wall - .05, wall + .1, .06, stamp=f"jamb{i % 2}", stone="block") for e in ((l - far, l), (r, r + far))]
+    boards.append(Board(box(l - .38, r + .38, y - .18, y), wall - .05, wall + .17, .12, stamp="windowsill", stone="block"))
+    boards.append(Board(box(x - .035, x + .035, y, y + tall - .03), wall, wall + .06, stamp="mullion", stone="iron"))
+    boards += [Board(box(l, r, v - .025, v + .025), wall, wall + .055, stamp="lead", stone="iron") for v in np.arange(y + .45, spring + .1, .45)]
+    return boards, panes
+
+
+def step_corners(k, start, stop, y):
+    """The outline of a platform, as (x, z) on the map."""
+    wall, half = tower_side(k, y)
+    points = [(-half, wall), (half, wall), (0, wall + half)] if k % 2 else [(start - 4, wall), (stop - 4, wall), (stop - 4, wall + 2), (start - 4, wall + 2)]
+    return [(facing(k * 45) @ np.array([x, 0, z]))[[0, 2]] for x, z in points]
+
+
+def platform(h, k, start, stop, y):
+    """A small platform of planks on two braces. Straight ones lie along the wall, 2 m deep."""
+    (wall, half), turn, up = tower_side(k, y), facing(k * 45), np.array([0, y, 0])
+    deep, rng = half if k % 2 else 2, np.random.default_rng(y * 10 + k)
+    left, right = (-half, half) if k % 2 else (start - 4, stop - 4)
+    rows = np.linspace(0, deep, 7 if k % 2 else 6)
+    boards = []
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        cut = (a, b) if k % 2 else (0, 0)  # Corner ones come to a point.
+        low, high = [np.array([left + c, right - c]) + (0 if k % 2 else rng.uniform(-.05, .05, 2)) for c in cut]
+        boards.append(Board([(high[0], -wall - b), (high[1] + .01, -wall - b), (low[1], -wall - a), (low[0], -wall - a)], -.06, .1 - .012 * (i % 3), .06 * (i * 2 % 4) - .1))
+    h.put(boards, up, turn @ LAID)
+    braces = (-1.15, 1.15) if k % 2 else (left + .35, right - .35)
+    for x in braces:
+        reach = deep - (abs(x) if k % 2 else 0) - .12
+        beam = [Board(box(wall - .1, wall + reach, -.27, -.05), -.1, .1, -.06, stamp=f"beam{reach:.1f}"),
+            Board([(wall - .05, -1.65), (wall + .12, -1.65), (wall + reach - .1, -.27), (wall + reach - .32, -.27)], -.075, .075, -.02),
+            Board(box(wall - .1, wall + .1, -1.85, -.27), -.13, .13, -.12, stamp="wallpost")]
+        if y >= HEAD:  # There is no wall under this one, so it hangs from iron stays.
+            beam[1:] = [Board([(wall - .05, 1.8), (wall + reach - .12, .05), (wall + reach - .05, .05), (wall - .05, 1.87)], -.03, .03, stone="iron"), Board(box(wall - .05, wall + .08, 1.65, 2), -.12, .12, stamp="stay", stone="iron")]
+        h.put(beam, up + turn @ np.array([x, 0, 0]), turn @ facing(-90))
+    corners = step_corners(k, start, stop, y)
+    if k % 2:
+        h.hull([(x, y + v, z) for x, z in corners for v in (-.1, .1)])
+        (x0, z0) = np.sign(corners[2]) * 6  # The whole square of the grid in it, which things can stand on.
+        x1, z1 = np.sign(corners[2]) * 8
+    else:
+        x0, z0 = np.min(corners, 0)
+        x1, z1 = np.max(corners, 0)
+    h.slab(min(x0, x1), max(x0, x1), y - .1, y + .1, min(z0, z1), max(z0, z1))
+
+
+def bookcase(h, x, y, wall, turn, rng, half=1.1, rows=5, bare=()):
+    """A full bookcase with its back to a wall inside the tower. `wall` is how far that is from the middle. `bare` rows get no books."""
+    z, top = -wall, .1 + .6 * rows
+    boards = [Board(box(-half, half, 0, top), z, z + .06, -.2, stamp="caseback", keep=(0,))]
+    boards += [Board(box(a - .05, a + .05, 0, top), z, z + .46, -.05, stamp="caseside") for a in (.05 - half, half - .05)] + [Board(box(-half - .06, half + .06, top, top + .12), z, z + .52, .06, stamp="casetop")]
+    for i in range(rows):
+        boards.append(Board(box(.1 - half, half - .1, .08 + .6 * i, .14 + .6 * i), z, z + .44, stamp="shelf"))
+        at = .12 - half if i not in bare else half
+        while at < half - .3:
+            wide, tall = rng.choice([.07, .09, .12]), rng.choice([.32, .38, .44])
+            stuff = rng.choice(["royal", "barn", "shutter", "blade", "gold"])
+            if rng.random() < .88:
+                boards.append(Board(box(at, at + wide - .008, .14 + .6 * i, .14 + .6 * i + tall), z + .1, z + .36 + rng.choice([0, .04]), stamp=f"book{stuff}{wide}{tall}", keep=(0, 2, 3, 4, 5), stone=str(stuff)))
+            at += wide
+    place = turn @ np.array([x, 0, 0]) + [0, y, 0]
+    h.put(boards, place, turn)
+    h.hull([turn @ np.array([a, b, c]) + place for a in (-half, half) for b in (0, top + .1) for c in (z, z + .46)])
+
+
+def magic_circle(image, p):
+    """Paints a star in two rings on the floor of the tower's room."""
+    x, z = np.floor(p[..., 0] / .05) * .05 + .025, np.floor(p[..., 2] / .05) * .05 + .025
+    far = np.hypot(x, z)
+    on = (abs(far - 2.3) < .06) | (abs(far - 1.85) < .04)
+    tips = [(1.85 * np.sin(i * np.pi * .4), -1.85 * np.cos(i * np.pi * .4)) for i in range(5)]
+    for i in range(5):
+        (a, b), (c, d) = tips[i], tips[(i + 2) % 5]
+        t = np.clip(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2), 0, 1)
+        on |= np.hypot(x - a - t * (c - a), z - b - t * (d - b)) < .04
+    worn = np.sin(np.floor(x * 7) * 12.9 + np.floor(z * 7) * 78.2) * 43758.5 % 1
+    for low, code in ((0, "9a8cc8"), (.45, "7767ae"), (.9, "5c4c96")):
+        image[on & (worn >= low)] = [int(code[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def tower():
+    """A wizard's tower, 60 m up to its deck, with a room halfway and a wider head. Its straight walls stand on gridlines, two
+    tiles wide, joined by slanted ones that cut the corner off a tile. The scene's collision and the glowing parts come from
+    here too: see tower_glow()."""
+    h, light = House(), House()
+    rng = np.random.default_rng(302)
+    taken = lambda k, x0, x1, y0, y1: any(k == s and (s % 2 or x0 < b - 3.8 and x1 > a - 4.2) and y0 < y + .3 and y1 > y - 2 for s, a, b, y in STEPS)
+    gate = (-1.2, 1.2, 0, 3.2)  # The room's doorways.
+    inner, outer = arch(gate, 2.1, 0, 8), arch(gate, 2.1, .36, 8)
+    low_ring, high_ring = tower_ring(HEAD - 4), tower_ring(HEAD, 12)
+    for k in range(8):
+        turn = facing(k * 45)
+        for i in range(TOP // 4):
+            y = 4 * i
+            (wall, half), inside = tower_side(k, y), y in (ROOM, ROOM + 4)
+            swatch = dict(stone=TOWER_ROCK, swatch=("towerrock", 12, 8.4, half + rng.uniform(0, 12 - 2 * half), rng.choice([0, 4.3])))
+            if y == HEAD - 4:  # The flare, on ribs.
+                a, b, d = low_ring[k], low_ring[(k + 1) % 8], high_ring[k]
+                way = flat_frame(a, b, d)
+                shape = [((p - a) @ way)[:2] - [half, 0] for p in (a, b, high_ring[(k + 1) % 8], d)]
+                top_half = tower_side(k, HEAD)[1]
+                swatch["swatch"] = ("towerrock", 12, 8.4, 6, rng.uniform(0, 2))
+                h.put([Board(shape, -.3, 0, -.08, keep=(0,), **swatch)], a + way @ np.array([half, 0, 0]), way)
+                out = tower_side(k, HEAD)[0]
+                for x in ((-1.9, 0, 1.9) if k % 2 else (-3, -1, 1, 3)):
+                    h.put([Board([(wall - .1, -.9), (wall + .22, -.9), (out + .05, 3.75), (out - .5, 3.75)], -.17, .17, .1, stamp=f"rib{k % 2}", stone="stack"),
+                        Board(box(wall - .1, wall + .3, -1.15, -.88), -.22, .22, .14, stamp="ribfoot", stone="block")], turn @ np.array([x, 0, 0]) + [0, y, 0], turn @ facing(-90))
+                h.put([Board(box(-half - .06, half + .06, -.16, .1), wall - .3, wall + .08, .08, stamp="courseFalse", keep=(0, 2, 4), stone="stack")], (0, y, 0), turn)
+                continue
+            back = wall - (.5 if inside else .3)
+            if y == ROOM and k in (0, 4):
+                x0, x1, _, tall = gate
+                boards = [Board(box(*x, 0, 4), back, wall, keep=(0, 1), **swatch) for x in ((-half, x0), (x1, half))] + [Board(box(x0, x1, tall, 4), back, wall, keep=(0, 1), **swatch)]
+                for j, ((a, p), (b, q)) in enumerate(zip(inner, inner[1:])):
+                    boards.append(Board([(a, p), (b, q), (b, tall + .01), (a, tall + .01)], back, wall, keep=(0, 1), **swatch))
+                    boards.append(Board([inner[j], inner[j + 1], outer[j + 1], outer[j]], back - .1, wall + .12, .12 * (j % 2) + .04, stamp=f"gatearch{j}", stone="block"))
+                boards += [Board(box(*x, a, a + .42), back - .1, wall + .12, .1 * (j % 2), stamp=f"gatejamb{j % 2}{x[1] - x[0]:.2f}", stone="block") for j, a in enumerate(np.arange(0, 2.05, .42))
+                    for x in ((x0 - (.36 if j % 2 else .5), x0), (x1, x1 + (.36 if j % 2 else .5)))]
+            else:
+                boards = [Board(box(-half, half, 0, 4), back, wall, keep=(0, 1) if inside else (0,), **swatch)]
+            if i:  # A course on every gridline, and a heavier one every third.
+                big = y == HEAD or i % 3 == 0
+                boards.append(Board(box(-half - .06, half + .06, -.16 - .1 * big, .1), wall - .3, wall + .08 + .08 * big, .08, stamp=f"course{big}", keep=(0, 2, 4), stone="stack"))
+                if big and y < HEAD:
+                    boards += [Board(box(x - .14, x + .14, -.5, -.26), wall - .2, wall + .12, stamp="dentil", stone="block") for x in np.linspace(-half + .5, half - .5, round(half * 2))]
+            if k % 2 == 0 and i and not (y == ROOM and k in (0, 4)):  # The seam between the two tiles.
+                boards.append(Board(box(-.2, .2, .1, 3.84), wall - .2, wall + .05, -.03, stamp="seam", keep=(0, 3, 5), stone="stack"))
+            h.put(boards, (0, y, 0), turn)
+            for x in ((-2, 2) if k % 2 == 0 else (0,)):
+                spot = k * 3 // 2 + (x > 0)
+                in_room = y == ROOM and k in (2, 6)  # These can be seen from inside as well.
+                if y == ROOM and k in (0, 4) or k % 2 and y == TOP - 4:
+                    continue
+                if in_room or i and (spot + i * 2) % 5 == 0 and not taken(k, x - .9, x + .9, y + .7, y + 3.6):
+                    frame, panes = lit_window(x, .85, 1.0, 2.3, wall)
+                    h.put(frame, (0, y, 0), turn)
+                    light.put(panes, (0, y, 0), turn)
+                if in_room:
+                    frame, panes = lit_window(x, .85, 1.0, 2.3, .5 - wall)
+                    h.put(frame, (0, y, 0), facing(k * 45 + 180))
+                    light.put(panes, (0, y, 0), facing(k * 45 + 180))
+        # A foot of bigger stones, and the lip of the deck on corbels.
+        wall, half = tower_side(k)
+        spans = [(-half, -1.75), (1.75, half)] if k == 0 else [(-half, half)]
+        for a, b in spans:
+            h.put([Board(box(a - .07, b + .07, 0, .75), wall - .2, wall + .14, -.05, keep=(0, 2, 3, 4, 5), stone=masonry(303, half + .2, .75)),
+                Board(box(a - .07, b + .07, .75, .92), wall - .2, wall + .18, .1, keep=(0, 2, 3, 4, 5), stone="stack")], HERE, turn)
+        wall, half = tower_side(k, TOP)
+        lip = [Board(box(-half - .13, half + .13, -.55, .1), wall - .6, wall + .3, .04, stamp="lip", keep=(0, 2, 4), stone="stack")]
+        for x in np.linspace(-half + .35, half - .35, round(half * 2.4)):
+            lip.append(Board(box(x - .16, x + .16, -.95, -.55), wall - .2, wall + .24, .06, stamp="corbel", stone="block"))
+        h.put(lip, (0, TOP, 0), turn)
+        # The deck's wall. Each straight side has one tile of it open.
+        a, b = (-half + .25, half - .25) if k % 2 else (-half + .25, 0)
+        h.put([Board(box(a, b, .05, .85), wall - .42, wall - .04, stamp="parapet", keep=(0, 1, 3, 5), stone="stack"), Board(box(a, b, .82, .96), wall - .48, wall + .02, .1, stamp="coping", stone="stack")]
+            + [Board(box(x - .4, x + .4, .96, 1.55), wall - .4, wall - .06, .02, stamp="merlon", stone="block") for x in ((-4.2, -2.1, 0, 2.1, 4.2) if k % 2 else (-2.6, -1))], (0, TOP, 0), turn, True)
+        # Posts on the corners, up to the roof, and quoins all the way below them.
+        for wide, levels in ((8, range(0, HEAD - 4, 4)), (12, range(HEAD, TOP, 4))):
+            foot = tower_ring(0, wide)[(k + 1) % 8]
+            far = np.linalg.norm(foot)
+            corner = facing(np.degrees(np.arctan2(foot[0], foot[2])))
+            for y in levels:
+                h.put([Board(box(-.3, .3, 0, 4), -.3, .3, .07, stamp=f"quoin{(y // 4 + k) % 3}", keep=(0, 1, 3, 5), stone="stack")], foot * (1 - .25 / far) + [0, y, 0], corner)
+        post = foot * (1 - .5 / far) + [0, TOP, 0]
+        h.put([Board(box(-.27, .27, .05, EAVE - TOP), -.27, .27, stamp="deckpost", keep=(0, 1, 3, 5), stone="stack")], post, corner, True)
+        h.put([Board(box(-.36, .36, *v), -.36, .36, .1, stamp=f"postring{v[0]}", stone="block") for v in ((.05, .4), (EAVE - TOP - .5, EAVE - TOP - .2))], post, corner)
+        if k % 2:  # A banner on each slanted side, just under the deck.
+            h.put([Board(box(-.85, .85, -.05, .05), wall, wall + .2, stamp="pole"), Board([(-.72, -4.3), (0, -3.8), (0, 0), (-.72, 0)], wall + .08, wall + .12, stamp="clothl", stone="royal"),
+                Board([(0, -3.8), (.72, -4.3), (.72, 0), (0, 0)], wall + .08, wall + .12, stamp="clothr", stone="royal"), Board(box(-.72, .72, -.3, -.2), wall + .1, wall + .135, stamp="trim", stone="gold"), *star(0, -1.6, .5, wall + .1, wall + .14)], (0, 58.6, 0), turn)
+
+    # The door at the foot: shut, under an arch, with a lantern either side.
+    hole = (-1.25, 1.25, 0, 3.1)
+    inner, outer = arch(hole, 1.9, 0, 10), arch(hole, 1.9, .42, 10)
+    top = lambda x: float(np.interp(x, inner[:, 0], inner[:, 1]))
+    seams = np.linspace(-1.25, 1.25, 9)
+    door = [Board([(a, .04), (b, .04), (b, top(b)), (a, top(a))], 7.9, 8.05 + .01 * (i % 2), [-.08, .02, -.03, .06][i % 4]) for i, (a, b) in enumerate(zip(seams, seams[1:]))]
+    door += [Board(box(*x, y, y + .13), 8, 8.09, stamp="strap", stone="iron") for y in (.5, 1.75) for x in ((-1.25, -.12), (.12, 1.25))]
+    door += [Board(box(x - .05, x + .05, 1.05, 1.3), 8, 8.13, .1, stamp="handle", stone="iron") for x in (-.2, .2)]
+    door += [Board([inner[i], inner[i + 1], outer[i + 1], outer[i]], 7.8, 8.16, .12 * (i % 2) + .04, stamp=f"doorarch{i}", stone="block") for i in range(10)]
+    door += [Board(box(*x, a, a + .475), 7.8, 8.16, .1 * (i % 2), stamp=f"doorjamb{i % 2}", stone="block") for i, a in enumerate(np.arange(0, 1.8, .475)) for x in ((-1.72, -1.25), (1.25, 1.72))]
+    door.append(Board(box(-1.75, 1.75, 0, .05), 7.9, 9.0, .1, stone="block"))
+    h.put(door)
+    lamps = [(0, x, y) for x in (-2, 2) for y in (2.3, ROOM + 2.3)] + [(4, x, ROOM + 2.3) for x in (-2, 2)]
+    lamps += [(k, 1.7 if k % 2 else (start + stop) / 2 - 4, y + 2.7) for k, start, stop, y in STEPS if y not in (4, ROOM)]
+    for k, x, y in lamps:
+        cage, flame = lantern(x, 0, tower_side(k, y)[0])
+        h.put(cage, (0, y, 0), facing(k * 45))
+        light.put(flame, (0, y, 0), facing(k * 45))
+    for step in STEPS:
+        platform(h, *step)
+
+    # The room: bookcases along the slanted walls, a table, a cauldron, and a circle on the floor.
+    flagstones(h, ROOM, 8)
+    h.put([Board(box(-2.5, 2.5, -2.5, 2.5), 0, .108, stone=Masonry(np.random.default_rng(66), (-2.6, 2.6), (-2.6, 2.6), (.8, 1), (.9, 1.3)), keep=(0,), decal=magic_circle)], (0, ROOM, 0), LAID)
+    h.parts += ceiling(tower_ring(ROOM + 7.9), (8.2, 8.6))
+    for k in (1, 3, 5, 7):
+        for x in (-1.15, 1.15):
+            bookcase(h, x, ROOM + .1, tower_side(k)[0] - .5, facing(k * 45 + 180), rng)
+    h.table(-5.5, ROOM + .1, .5)  # Lined up with three spaces of the 1 m grid.
+    h.put([Board(box(-.2, .2, 0, .06), -.15, .15, stamp="tome", stone="royal"), Board(box(-.17, .17, .06, .09), -.13, .13, stamp="page", stone="rope")], (-6.3, ROOM + 1.06, .4))
+    for x in (-5.4, -4.6):
+        h.put([Board(box(-.04, .04, 0, .22), -.04, .04, .1, stamp="candle", stone="rope")], (x, ROOM + 1.06, .7))
+        light.put([Board(box(-.025, .025, .22, .32), -.025, .025, stamp="wick", stone="glow")], (x, ROOM + 1.06, .7))
+    pot = np.array([5.5, ROOM + .1, 0])
+    h.parts.append(([Loft([(v, 0, 0, w) for v, w in ((.12, .3), (.3, .62), (.62, .74), (.92, .62), (1.0, .7), (1.08, .7))], .05, "black")], [], LAID, pot))
+    for a in (30, 150, 270):
+        h.put([Board(box(-.05, .05, 0, .35), .38, .5, stamp="potfoot", stone="iron")], pot, facing(a))
+    light.put([Board([(-.62, -.26), (.62, -.26), (.62, .26), (-.62, .26)], 1.0, 1.085, stamp="brew", keep=(0,), stone="brew"), Board([(-.26, -.62), (.26, -.62), (.26, .62), (-.26, .62)], 1.0, 1.087, stamp="brew2", keep=(0,), stone="brew"),
+        Board(box(-.45, .45, -.45, .45), 1.0, 1.089, stamp="brew3", keep=(0,), stone="brew")], pot, LAID)
+    h.hull([pot + [w * np.cos(a), v, w * np.sin(a)] for a in np.arange(8) * np.pi / 4 for v, w in ((0, .5), (1.08, .7))])
+
+    # Collision: solid below the room, walls round it, and solid above it. Things can only go on what is made of boxes.
+    flagstones(h, TOP, 12)
+    for low, high, wide in ((0, ROOM + .1, 8), (ROOM + 7.9, HEAD, 8), (HEAD, TOP + .1, 12)):
+        h.hull([p for y in (low, high) for p in tower_ring(y, wide)])
+        for x in range(4, wide + 1, 2):
+            h.slab(-x, x, low, high, x - wide - 4, wide + 4 - x)
+    h.hull(low_ring + high_ring)
+    low, high = ROOM, ROOM + 8
+    for side in (-1, 1):
+        z0, z1 = sorted((side * 7.5, side * 8))
+        h.slab(z0, z1, low, high, -4, 4)
+        for x0, x1, y0 in ((-4, -1.2, low), (1.2, 4, low), (-1.2, 1.2, low + 3.2)):
+            h.slab(x0, x1, y0, high, z0, z1)
+    for k in (1, 3, 5, 7):
+        wall, half = tower_side(k)
+        h.hull([facing(k * 45) @ np.array([x, y, z]) for x in (-half, half) for y in (low, high) for z in (wall - .5, wall)])
+    h.scene("tower", [(0, 2.6, 9.6, 1.2, 7), (0, ROOM + 5, 0, 2.2, 13), (0, 63.6, 0, 1.8, 18)], TOWER)
+    tower_glow.parts = light.parts
+    return h.parts
+
+
+def tower_glow():
+    """The windows and lanterns of the tower, a model of their own so that their material can glow."""
+    if not hasattr(tower_glow, "parts"):
+        tower()
+    return tower_glow.parts
+
+
+# Its rings from the eaves up: height, and how far out its corners are.
+ROOF = [(EAVE - .35, 16.2), (66.6, 12.9), (93, .1)]
+
+
+def spire():
+    """The tower's roof: a tall point of purple shingles with wide eaves, open below over the deck."""
+    parts = []
+    ring = lambda y, size: [p * [size / 160 ** .5, 1, size / 160 ** .5] for p in tower_ring(y, 12)]
+    ramp = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in PLAIN["royal"]])
+
+    def shingled(foot, across, up, seed):
+        def paint(image, p):
+            a, b = (p - foot) @ across, (p - foot) @ up
+            row = np.floor(b / .42)
+            into, side = b / .42 - row, a / .46 + row * .5
+            tab = np.floor(side)
+            edge = abs(side - tab - .5) * 2
+            tone = image.mean(-1) / 45 + .9 + 2.2 * (np.sin(row * 12.99 + tab * 78.23 + seed) * 43758.5453 % 1)
+            tone -= 2.2 * (into > .86) + 1.6 * (edge > .92) + 1.6 * (into + .35 * edge ** 2 < .2) - .8 * ((into > .22) & (into < .32))
+            image[:] = ramp[np.clip(tone, 0, 7).astype(int)]
+        return paint
+
+    for j, (low, high) in enumerate(zip(ROOF, ROOF[1:])):
+        count = round(np.hypot(high[0] - low[0], high[1] - low[1]) / 1.26)
+        for i in range(count):  # Bands that overlap the one above.
+            (y0, r0), (y1, r1) = [[p + (q - p) * t for p, q in zip(low, high)] for t in (i / count, (i + 1) / count)]
+            foot, head = ring(y0 - .05, r0 + min(.16, r0 * .12)), ring(y1, r1)
+            for k in range(8):
+                a, b, c, d = foot[k], foot[(k + 1) % 8], head[(k + 1) % 8], head[k]
+                turn = flat_frame(a, b, d)
+                parts.append(([Board([((p - a) @ turn)[:2] for p in (a, b, c, d)], -.12, 0, -.05, stamp=f"band{j}.{i}.{k % 2}", keep=(0, 2), stone="royal", decal=shingled(a, turn[:, 0], turn[:, 1], j * 50 + i * 9 + k))], [], turn, a))
+    parts += ceiling(ring(EAVE - .38, 16.33), (14.8, 15.6))
+    h = House()  # Its collision, for spire.tscn.
+    for low, high in zip(ROOF, ROOF[1:]):
+        h.hull(ring(*low) + ring(*high))
+    h.scene("spire", [], TOWER)
+    return parts
+
+
+def bloom(seed, stone):
+    """A few flowers on their stalks."""
+    rng, parts = np.random.default_rng(seed), tufts(seed, 5, .22, .3, "blade", False)
+    for i in range(4):
+        x, z, high = *rng.uniform(-.25, .25, 2), rng.uniform(.28, .46)
+        parts.append(([Board(box(-.012, .012, 0, high), -.012, .012, -.1, stamp="stem", stone="blade")], [], facing(rng.uniform(0, 90)), np.array([x, 0, z])))
+        petals = [Board(box(*b), -.02, .02, .05, stamp="petal", stone=stone) for b in ((-.08, .08, -.03, .03), (-.03, .03, -.08, .08))]
+        parts.append((petals + [Board(box(-.025, .025, -.025, .025), .0, .035, stamp="eye", stone="gold")], [], facing(rng.uniform(0, 360)) @ LAID, np.array([x, high, z])))
+    return parts
+
+
+bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (lambda: bloom(312, "bloom_violet")), (lambda: bloom(313, "bloom_gold"))
+
+
+# --- Lobby -----------------------------------------------------------------------------
+LOBBY = PROPS.parent / "maps/lobby"
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512}
+PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
+    "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
+    "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
+    "trash": ["08090b", "101215", "191c20", "23272c", "2f343a", "3e444b", "535a62", "6e767f"],
+    "card": ["2e2013", "48331e", "644829", "7f5e37", "987346", "ad8757", "c09b6b", "d3b286"],
+    "crisps": ["5a2a06", "8a430a", "b55f10", "d87c1a", "ec962a", "f6ae46", "fbc66e", "fddf9f"]})
+
+
+def room():
+    """The lobby: one big eight-sided room high up in a tower, with barred windows and a balcony on -Z. The laptop's desk is on
+    the side to the right of that and the ready button on the left. What moves or lights up on those two is in lobby.tscn.
+    Also writes room.tscn, with the matching collision."""
+    h, far, high = House(), 9.0, 8
+    half = far * np.tan(np.pi / 8)
+    rim = [facing(k * 45) @ np.array([-half, 0, far]) for k in range(8)]
+    for low, top in ((-1, .1), (high, high + .5)):
+        h.hull([(x, y, z) for x, _, z in rim for y in (low, top)])
+
+    # Each quarter of the floor is cut from the same painting.
+    flags = Masonry(np.random.default_rng(65), (-.3, 9.5), (-.3, 9.5), (.45, .72), (.5, 1.05))
+    e, r = half, far
+    for sx in (1, -1):
+        for sy in (1, -1):
+            for outline in ([(0, 0), (e, 0), (e, r), (0, r)], [(e, 0), (r, 0), (r, e), (e, e)], [(e, e), (r, e), (e + .01, r), (e, r)]):
+                points = [(x * sx, y * sy) for x, y in outline]
+                points = points if sx * sy > 0 else points[1::-1] + points[:1:-1]
+                shift = [0 if s > 0 else 9.1 for s in (sx, sy)]
+                for y in (0, high + .3):  # The upper one is the roof, which keeps the sun out.
+                    h.put([Board(points, -.1, .1, keep=(0,), stone=flags, swatch=("roomflags", 9.2, 9.2, *shift))], (0, y, 0), LAID)
+    h.put([Board(box(-1.3, 1.3, -6, 8.7), .05, .115, keep=(0, 2, 4), stone="red")] + [Board(box(x - .05, x + .05, -6, 8.7), .05, .125, keep=(0,), stone="gold", stamp="hem") for x in (-1.15, 1.15)], turn=LAID)
+    h.parts += [(boards, nails, turn, np.array(at, float)) for boards, nails, turn, at in ceiling([p + [0, high, 0] for p in rim], (7.6, 9.1))]
+
+    windows = [(c, 1.2, 1.7, 4.1, "window") for c in (half - 1.9, half + 1.9)]
+    flames = []
+    for k in range(8):
+        turn, inward = facing(k * 45), facing(k * 45 + 180)
+        a, b = [turn @ np.array([x, 0, far]) for x in (-half, half)]
+        h.wall((a[0], a[2]), (b[0], b[2]), 0, high, [(half, 3, 0, 4, "door")] if k == 4 else [] if k in (3, 5) else windows, seed=40 + k)
+        for y in (-11.5, -23):
+            h.put([Board(box(-half - .09, half + .09, y, y + 11.5), far - .3, far + .2, keep=(0,), stone=ROCK, swatch=("rock", 12, 11.5, half + .1 + .5 * k, -y))], turn=turn)
+        h.put([Board(box(-half - .2, half + .2, high - .1, high + .9), far - .1, far + .5, stamp="crown", stone="stack")]
+            + [Board(box(x - .5, x + .5, high + .9, high + 1.8), far, far + .45, stamp="crownmerlon", stone="stack") for x in (-2.7, -.9, .9, 2.7)], turn=turn)
+        for x in (-2.2, 2.2) if k in (3, 4, 5) else (0,):
+            cage, flame = lantern(x, 3, .2 - far)
+            h.put(cage, turn=inward)
+            flames.append((flame, [], inward, np.zeros(3)))
+        for x in (-3, 3) if k in (3, 4, 5) else ():
+            h.put([Board(box(x - .42, x + .42, 4.4, 7.2), .2 - far, .26 - far, stone="red", stamp="banner"), Board(box(x - .52, x + .52, 7.2, 7.3), .2 - far, .32 - far, stamp="bannerpole")], turn=inward)
+
+    # The balcony, with a wall low enough to jump.
+    out, wide = far + 4, 3.4
+    h.put([Board(box(-wide, wide, far, out), -.4, .1, keep=(0, 1), stone=flags, swatch=("roomflags", 9.2, 9.2, wide, -far))], turn=LAID)
+    h.slab(-wide, wide, -.4, .1, -out, .2 - far)
+    back = facing(180)
+    h.put([Board(box(-wide - .1, wide + .1, -.45, .04), out - .02, out + .1, stamp="lip", stone="stack")], turn=back)
+    for side in (-1, 1):
+        h.put([Board(box(far, out + .1, -.45, .04), wide - .02, wide + .1, stamp="sidelip", stone="stack")], turn=facing(90 * side))
+    h.put([Board(box(-wide, wide, .1, .95), out - .34, out - .04, stamp="balustrade", stone="stack"), Board(box(-wide - .04, wide + .04, .95, 1.07), out - .4, out + .02, .1, stamp="railcap", stone="block")], turn=back, solid=True)
+    for x in (-wide + .19, wide - .19):
+        h.put([Board(box(-(out - .34), -(far + .2), .1, .95), -.15, .15, stamp="balustrade2", stone="stack"), Board(box(-(out - .36), -(far + .2), .95, 1.07), -.21, .21, .1, stamp="railcap2", stone="block")], (x, 0, 0), facing(-90), True)
+        h.put([Board(box(-.27, .27, .1, 1.35), -.27, .27, stamp="balconypost", stone="stack"), Board(box(-.33, .33, 1.35, 1.48), -.33, .33, .12, stamp="balconycap", stone="block")], (x, 0, .19 - out), solid=True)
+    for x in (-2.6, 0, 2.6):  # What holds it up.
+        for i, deep in enumerate((3.2, 2.1, 1.1)):
+            h.put([Board(box(-(far + deep), -far, -.9 - .5 * i, -.4 - .5 * i), -.22, .22, .05 * i, stamp=f"corbel{i}", stone="block")], (x, 0, 0), facing(-90))
+
+    # The desk with the laptop.
+    turn, z = facing(135), 7.7
+    h.put([Board(box(-1.1, 1.1, .9, 1.0), z - .45, z + .45, .05)] + [Board(box(x - .07, x + .07, .1, .9), z + b - .07, z + b + .07, stamp="deskleg") for x in (-.95, .95) for b in (-.33, .33)], turn=turn, solid=True)
+    h.put([Board(box(-.32, .32, 1, 1.035), z - .28, z + .16, stone="dark iron"), Board(box(-.27, .27, 1.035, 1.045), z - .12, z + .12, stone="black")], turn=turn)
+    lean = np.radians(14)
+    h.put([Board(box(-.32, .32, 0, .44), 0, .03, stone="dark iron")], turn @ np.array([0, 1.03, z + .14]), turn @ np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]]))
+
+    # The plate and sign of the ready button.
+    h.put([Board(box(-.32, .32, 1.33, 1.97), .15 - far, .3 - far, stone="iron"), Board(box(-.85, .85, 2.2, 2.7), .15 - far, .28 - far, .05)], turn=facing(45))
+
+    h.table(-4.2, .1, 4)
+    h.scene("room", [(3.9, 3.4, -5.2, 1.7, 9.0), (-3.9, 3.4, -5.2, 1.7, 9.0), (5.2, 3.4, 4.6, 1.7, 9.0), (-5.2, 3.4, 4.6, 1.7, 9.0)], LOBBY)
+    room.flames = flames
+    return h.parts
+
+
+def room_glow():
+    """The flames of its lanterns, a model of their own so that their material can glow."""
+    if not hasattr(room, "flames"):
+        room()
+    return room.flames
+
+
+def poster(name):
+    """The picture of an imaginary band's poster, in two or three flat colours: 1 m wide and 1.375 m tall."""
+    w, h = 128, 176
+    paper, ink, spot = {"GOOSEFIST": ("e8b436", "17120f", "f4ead0"), "SIR MILDEW": ("17243d", "e6dcc0", "58b39a"), "VOID CASSEROLE": ("4b2a6e", "120c1c", "f08a3c"),
+        "RAT TRIBUNAL": ("151212", "d9482b", "efe3c8"), "WIZARD TAX": ("ddd2b4", "b3262b", "1c1a22")}[name]
+    paper, ink, spot = ("#" + c for c in (paper, ink, spot))
+    image = Image.new("RGB", (w, h), paper)
+    d = ImageDraw.Draw(image)
+    d.fontmode = "1"
+    dot = lambda x, y, r, c: d.ellipse((x - r, y - r, x + r, y + r), c)
+    ray = lambda x, y, a, b, r0, r1, c: d.polygon([(x + r * np.cos(t), y + r * np.sin(t)) for t, r in ((a, r0), (a, r1), (b, r1), (b, r0))], c)
+    if name == "GOOSEFIST":
+        dot(64, 72, 50, spot)
+        d.ellipse((26, 76, 98, 124), ink)  # Body, tail, neck, head and bill.
+        d.polygon([(92, 92), (116, 72), (98, 112)], ink)
+        d.polygon([(30, 100), (34, 44), (50, 40), (54, 92)], ink)
+        dot(44, 40, 13, ink)
+        d.polygon([(34, 36), (10, 42), (34, 50)], ink)
+        dot(41, 37, 3, spot)
+        d.polygon([(50, 90), (88, 86), (72, 112)], paper)
+    elif name == "SIR MILDEW":
+        dot(64, 62, 46, ink)
+        dot(82, 52, 40, paper)
+        for x, y, r in ((40, 122, 20), (82, 114, 28), (108, 128, 14)):
+            d.rectangle((x - r // 4, y - 2, x + r // 4, 142), ink)
+            d.pieslice((x - r, y - r, x + r, y + r), 180, 360, spot)
+            dot(x - r // 3, y - r // 2, r // 7 + 1, ink)
+            dot(x + r // 3, y - r // 3, r // 7 + 1, ink)
+    elif name == "VOID CASSEROLE":
+        for i in range(12):
+            ray(64, 74, i * np.pi / 6, i * np.pi / 6 + .22, 0, 120, spot)
+        dot(64, 74, 46, ink)
+        d.polygon([(26, 74), (64, 50), (102, 74), (64, 98)], spot)
+        dot(64, 74, 16, ink)
+        dot(64, 74, 6, paper)
+        d.rectangle((0, 134, w, h), paper)
+    elif name == "RAT TRIBUNAL":
+        for x in (24, 64, 104):
+            y = 84 if x == 64 else 98
+            d.polygon([(x - 20, 140), (x - 13, y), (x + 13, y), (x + 20, 140)], ink)
+            for a in (-11, 11):
+                dot(x + a, y - 15, 8, ink)
+            d.polygon([(x - 14, y - 12), (x + 14, y - 12), (x, y + 16)], ink)
+            for a in (-5, 5):
+                dot(x + a, y - 6, 2, spot)
+        d.polygon([(46, 56), (46, 36), (55, 46), (64, 32), (73, 46), (82, 36), (82, 56)], spot)
+    else:
+        d.polygon([(64, 10), (98, 78), (30, 78)], ink)
+        d.ellipse((14, 70, 114, 90), ink)
+        d.polygon([(38, 90), (90, 90), (64, 138)], spot)
+        for x in (52, 76):
+            dot(x, 96, 4, paper)
+        dot(66, 48, 10, paper)
+        d.rectangle((65, 40, 67, 56), ink)
+    size, face = 46, PROPS.parents[1] / "core/ui/theme/fonts" / "jersey_15.ttf"
+    while d.textlength(name, font=ImageFont.truetype(face, size)) > w - 12:
+        size -= 1
+    d.text((64, 158), name, spot if name != "WIZARD TAX" else ink, ImageFont.truetype(face, size), "mm")
+    if name == "GOOSEFIST":
+        d.text((64, 158), name, ink, ImageFont.truetype(face, size), "mm")
+    return np.array(image)
+
+
+def decor():
+    """What furnishes the lobby, half medieval and half modern. Also writes decor.tscn, with the collision of the big things."""
+    h, rng, flames = House(), np.random.default_rng(77), []
+    inward = lambda k: facing(k * 45 + 180)
+    spot = lambda k, x, y, z: inward(k) @ np.array([x, 0, z]) + [0, y, 0]  # On side k, with z = -8.8 at its wall.
+    tube = lambda rings, stone, tone=0.0, wide=1.0: Loft([(z, 0, 0, r) for z, r in rings], tone, stone, wide=wide)
+
+    def rounds(at, turn, *tubes):
+        h.put(tubes, at, turn @ LAID)
+
+    def skull(at, yaw, size=1.25):
+        turn = facing(yaw)
+        rounds(at, turn, Loft([(z * size, 0, y * size, r * size) for z, y, r in ((0, -.02, .05), (.05, -.025, .062), (.075, .0, .085), (.12, .01, .1), (.17, .015, .095), (.21, .02, .055))], 0, "bone", wide=.92))
+        holes = [box(a * .044 - .02, a * .044 + .02, .095, .135) for a in (-1, 1)] + [box(-.01, .01, .07, .09)] + [box(a - .003, a + .003, .01, .045) for a in (-.018, 0, .018)]
+        h.put([Board(np.array(o) * size, 0, z * size, stone="black", stamp="socket") for o, z in zip(holes, (.092, .092, .09, .076, .076, .076))], at, turn)
+
+    def candles(at, count, spread=.13):
+        for i in range(count):
+            a, tall, wide = i * 2.4, rng.uniform(.1, .32), rng.uniform(.028, .045)
+            foot = np.array(at) + np.array([np.cos(a), 0, np.sin(a)]) * spread * (i > 0)
+            rounds(foot, facing(rng.uniform(0, 90)), tube([(0, wide * 1.7), (.015, wide * 1.4), (.02, wide), (tall, wide)], "bone", .08), tube([(tall, .005), (tall + .03, .005)], "black"))
+            flames.append(([tube([(0, .008), (.025, .02), (.05, .013), (.085, .002)], "glow", .1)], [], LAID, foot + [0, tall + .012, 0]))
+
+    def potion(at, kind, stone, size=1.0):
+        glass = [[(0, .05), (.03, .085), (.09, .092), (.14, .06), (.17, .028), (.24, .026), (.25, .034), (.265, .034)], [(0, .05), (.17, .052), (.2, .024), (.27, .022), (.28, .03), (.295, .03)], [(0, .085), (.02, .09), (.16, .03), (.23, .026), (.24, .034), (.255, .034)]][kind]
+        body = tube([(z * size, r * size) for z, r in glass], stone, .05)
+        if stone in ("brew", "glow"):
+            flames.append(([body], [], facing(20) @ LAID, np.array(at, float)))
+        else:
+            rounds(at, facing(20), body)
+        top = glass[-1][0] * size
+        rounds(at, facing(20), tube([(top - .01, .02 * size), (top + .035, .024 * size)], "rope", -.1))
+
+    def can(at, stone, yaw=0, tipped=False):
+        turn = facing(yaw) @ (LAID if tipped else STANDING)
+        rounds(np.array(at) + [0, .05 if tipped else 0, 0], turn, tube([(0, .04), (.012, .05)], "steel"), tube([(.012, .05), (.15, .05)], stone, .05), tube([(.06, .0525), (.095, .0525)], "white", .1), tube([(.15, .05), (.168, .04)], "steel", .1))
+
+    def bag(at, stone, yaw=0, flat=True):
+        turn = facing(yaw) @ (LAID if flat else STANDING)
+        at = np.array(at) + [0, .07 if flat else 0, 0]
+        for way in (STANDING, np.diag([1., -1., -1.])):  # Puffed up in the middle, flat at both ends.
+            h.put([Board(box(-.16, .16, 0, .17), -.07, .07, .03, .36, stone=stone, stamp=f"bag{stone}"), Board(box(-.17, .17, .165, .205), -.014, .014, .22, stone=stone, stamp=f"crimp{stone}")], np.array(at) + turn @ np.array([0, .19, 0]), turn @ way)
+        h.put([Board([(-.09, .19), (0, .1), (.09, .19), (0, .28)], .03, .074, .1, stone="white", stamp="crest"), Board(box(-.035, .035, .165, .215), .03, .08, stone="soda red", stamp="crestdot")], at, turn)
+
+    def couch(at, yaw, wide):
+        w, n, part = wide / 2, round((wide - .5) / .85), []
+        part += [Board(box(-w + .05, w - .05, .08, .3), -.45, .42, -.12, stone="sofa", stamp="couchbase"), Board(box(-w + .1, w - .1, .3, .92), -.48, -.24, -.02, stone="sofa", stamp="couchback")]
+        part += [Board(box(a - .13, a + .13, .08, .66), -.48, .46, .04, stone="sofa", stamp="coucharm") for a in (.13 - w, w - .13)]
+        edges = np.linspace(.26 - w, w - .26, n + 1)
+        part += [Board(box(a + .008, b - .008, .3, .47), -.26, .45, .08, stone="sofa", stamp="cushion") for a, b in zip(edges, edges[1:])]
+        h.put(part, at, facing(yaw), True)
+        h.put([Board(box(a + .02, b - .02, .5, .97), -.26, -.12, .05, stone="sofa", stamp="backcushion") for a, b in zip(edges, edges[1:])]
+            + [Board(box(x - .05, x + .05, 0, .08), z - .05, z + .05, stamp="couchfoot") for x in (.15 - w, w - .15) for z in (-.35, .35)], at, facing(yaw))
+        for x, stone, lean in ((.5 - w, "gold", 14), (w - .5, "soda red", -12)):
+            a = np.radians(lean)
+            h.put([Board(box(-.2, .2, 0, .4), -.06, .06, stone=stone, stamp=f"pillow{stone}")], np.array(at) + facing(yaw) @ np.array([x, .48, -.03]), facing(yaw) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+
+    # Bookcases between the windows of three sides, with a shelf each for other things.
+    for k in (0, 1, 7):
+        bookcase(h, 0, .1, 8.78, inward(k), rng, .86, 4, (2,))
+        shelf, top = lambda x: spot(k, x, .1 + 1.34, -8.52), lambda x: spot(k, x, .1 + 2.62, -8.52)
+        skull(shelf((-.45, .1, .5)[k % 3]), k * 45 + 180 + 12, 1.15)
+        for i, x in enumerate(x for x in (-.6, -.35, -.1, .15, .4, .62) if abs(x - (-.45, .1, .5)[k % 3]) > .2):
+            potion(shelf(x), (i + k) % 3, ("potion", "brew", "balloon", "ice", "gold")[(i * 2 + k) % 5])
+        candles(top(-.55), 3, .1)
+        if k != 1:
+            skull(top(.55), k * 45 + 165)
+        else:
+            can(top(.5), "ice")
+            can(top(.63), "soda red")
+
+    # The alchemist's bench, and a cauldron beside it.
+    h.put([Board(box(-1.35, 1.35, .86, .96), -8.72, -7.86, stamp="benchtop"), Board(box(-1.2, 1.2, .3, .37), -8.65, -7.95, -.1, stamp="benchshelf")]
+        + [Board(box(x - .07, x + .07, 0, .86), z - .07, z + .07, stamp="deskleg") for x in (-1.22, 1.22) for z in (-8.6, -7.98)], (0, .1, 0), inward(6), True)
+    for i, (x, z) in enumerate(((-1.2, -8.5), (-.95, -8.55), (-.7, -8.5), (-.45, -8.56), (-1.05, -8.25), (-.72, -8.22), (.95, -8.55), (1.17, -8.45))):
+        potion(spot(6, x, 1.06, z), i % 3, ("brew", "potion", "gold", "ice", "balloon", "brew", "potion", "brew")[i], 1.15)
+    for x in (-.9, -.3, .1, .7):
+        potion(spot(6, x, .47, -8.4), 1 if x < 0 else 2, "balloon" if x < 0 else "potion", 1.3)
+    h.put([Board(box(-.26 if a < 0 else 0, 0 if a < 0 else .26, -.19, .19), 0, .035, .1, stone="bone", stamp="page") for a in (-1, 1)] + [Board(box(-.28, .28, -.21, .21), -.005, .01, stone="barn", stamp="cover")], spot(6, .1, 1.065, -8.2), inward(6) @ facing(8) @ LAID)
+    skull(spot(6, .55, 1.06, -8.45), 90 - 15)
+    candles(spot(6, .15, 1.06, -8.55), 3, .12)
+    can(spot(6, .95, 1.06, -8.12), "brew")
+    pot = spot(6, 2.35, .1, -7.95)
+    rounds(pot, STANDING, tube([(.1, .2), (.2, .36), (.4, .42), (.6, .36), (.66, .34), (.7, .4), (.74, .4)], "cast iron", .05))
+    h.put([Board(box(x - .04, x + .04, 0, .22), z - .04, z + .04, stone="iron", stamp="potfoot") for x, z in ((-.2, -.15), (.2, -.15), (0, .22))], pot)
+    flames.append(([tube([(.74, .35), (.755, .35)], "brew", .08), *(Loft([(.75, x, y, r), (.75 + r * .7, x, y, r * .6)], .15, "brew") for x, y, r in ((.1, .12, .07), (-.14, .02, .05), (.03, -.18, .06)))], [], LAID, pot))
+    h.hull([pot + [x, y, z] for x in (-.36, .36) for y in (0, .72) for z in (-.36, .36)])
+
+    # The television on its console, and the couches round it.
+    h.put([Board(box(-1.3, 1.3, .06, .48), -8.72, -8.22, .1, stone="enamel", stamp="console"), Board(box(-1.24, 1.24, 0, .06), -8.66, -8.28, stone="black", stamp="consolefoot")], (0, .1, 0), inward(2), True)
+    h.put([Board(box(a, a + .8, .11, .43), -8.3, -8.2, -.05, stone="enamel", stamp="drawer") for a in (-1.24, -.4, .44)] + [Board(box(a + .3, a + .5, .36, .385), -8.3, -8.185, stone="black", stamp="pull") for a in (-1.24, -.4, .44)], (0, .1, 0), inward(2))
+    h.put([Board(box(-.86, .86, .58, 1.55), -8.56, -8.5, .05, stone="black", stamp="tv")], (0, .1, 0), inward(2), True)
+    h.put([Board(box(-.83, .83, .625, 1.52), -8.52, -8.495, -.12, stone="dark iron", stamp="tvscreen"), Board(box(-.3, .3, .48, .5), -8.64, -8.42, stone="black", stamp="tvfoot"), Board(box(-.05, .05, .48, .6), -8.58, -8.52, stone="black", stamp="tvneck"),
+        Board(box(.62, .98, .48, .55), -8.45, -8.25, stone="black", stamp="gamebox"), Board(box(.66, .7, .505, .52), -8.3, -8.245, stone="soda red", stamp="gamelight")], (0, .1, 0), inward(2))
+    candles(spot(2, -1.1, .58, -8.45), 3, .1)
+    skull(spot(2, 1.12, .58, -8.42), -70)
+    h.put([Board(box(4.3, 8, -1.95, 2.05), .05, .108, keep=(0,), stone="royal", stamp="rug")] + [Board(o, .05, .114, keep=(0,), stone="gold", stamp="rughem") for o in framed(4.5, 7.8, -1.75, 1.85, .07)], turn=LAID)
+    couch((4.45, .1, 0), 90, 2.7)
+    couch((6.5, .1, 2.75), 180, 2.0)
+    h.put([Board(box(-.42, .42, .36, .43), -.72, .72, .05, stamp="coffeetop")] + [Board(box(x - .03, x + .03, 0, .36), z - .03, z + .03, stone="black", stamp="coffeeleg") for x in (-.36, .36) for z in (-.64, .64)], (6.3, .1, 0), solid=True)
+    can((6.1, .53, -.35), "soda red"), can((6.02, .53, -.2), "ice"), can((6.5, .53, .5), "brew", 65, True)
+    bag((6.42, .53, -.35), "crisps", 65), bag((6.15, .53, .55), "royal", -30)
+    candles((6.38, .53, .12), 4, .12)
+
+    # The long table, the laptop's desk and the floor.
+    skull((-4.7, 1.06, 4.1), 150), candles((-4.2, 1.06, 4.0), 5, .15)
+    can((-3.4, 1.06, 3.75), "soda red"), can((-3.3, 1.06, 4.1), "crisps"), can((-5.3, 1.06, 4.25), "ice", 20, True)
+    bag((-3.75, 1.06, 4.3), "soda red", 160), bag((-5.35, 1.06, 3.75), "crisps", 200)
+    potion((-4.95, 1.06, 3.8), 0, "potion", 1.2), potion((-3.05, 1.06, 4.0), 1, "brew", 1.2)
+    desk = lambda x, z: facing(135) @ np.array([x, 0, z]) + [0, 1, 0]
+    can(desk(-.62, 7.75), "brew"), can(desk(-.78, 7.9), "soda red"), bag(desk(.72, 7.55), "crisps", 350), candles(desk(.8, 8), 2, .1), skull(desk(-.85, 7.45), 330, 1.1)
+    can((5.2, .1, -1.75), "ice", 40, True), can((-2.2, .1, 5.3), "soda red", 110, True), can((7.5, .1, 4.3), "crisps"), bag((5.0, .1, 1.95), "blade", 130), bag((-6.9, .1, 1.8), "crisps", 30)
+    for x, z, n in ((-6.9, -3.0, 5), (6.6, -3.1, 4), (-2.3, 7.7, 6), (2.5, 7.8, 5), (-7.0, 3.1, 4)):
+        candles((x, .1, z), n, .2)
+    skull((-6.95, .1, -2.45), 100), skull((2.0, .1, 8.0), 195)
+
+    # Candle stands on both sides of the way to the balcony.
+    for x in (-1.95, 1.95):
+        at = (x, .1, -7.3)
+        h.put([Board(box(-.03, .03, .04, 1.4), -.03, .03, stone="iron", stamp="standpole"), Board(box(-.2, .2, 0, .05), -.2, .2, stone="iron", stamp="standfoot")], at, solid=True)
+        h.put([Board(box(-.36, .36, 1.2, 1.24), -.02, .02, stone="iron", stamp="standarm")] + [Board(box(a - .02, a + .02, 1.2, 1.36), -.02, .02, stone="iron", stamp="standtip") for a in (-.34, .34)] + [Board(box(a - .07, a + .07, y, y + .025), -.07, .07, stone="iron", stamp="standcup") for a, y in ((-.34, 1.35), (0, 1.4), (.34, 1.35))], at)
+        for a, y in ((-.34, 1.375), (0, 1.425), (.34, 1.375)):
+            candles((x + a, .1 + y, -7.3), 1)
+
+    # Posters on the two sides without windows.
+    for name, k, x, y, lean in (("GOOSEFIST", 5, -1.38, 2.35, 2), ("SIR MILDEW", 5, 1.38, 2.3, -2.5), ("RAT TRIBUNAL", 3, -1.32, 3.0, -2), ("VOID CASSEROLE", 3, 0, 3.15, 1.5), ("WIZARD TAX", 3, 1.32, 2.95, 3)):
+        a, picture = np.radians(lean), poster(name)
+        turn, at = inward(k) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), spot(k, x, y, -8.8)
+
+        def show(image, where, turn=turn, at=at, picture=picture):
+            local = (where - at) @ turn
+            image[:] = picture[np.clip(((.6875 - local[..., 1]) * 128).astype(int), 0, 175), np.clip(((local[..., 0] + .5) * 128).astype(int), 0, 127)]
+        h.put([Board(box(-.5, .5, -.6875, .6875), 0, .015, keep=(0,), stone="bone", stamp=name, decal=show)] + [Board(box(b - .035, b + .035, c - .035, c + .035), 0, .02, keep=(0,), stone="enamel", stamp="tape", tone=.1) for b in (-.47, .47) for c in (-.66, .66)], at, turn)
+
+    # Junk piled up against the walls. A corner is named by the side before it, and has its walls behind it at z = -9.5.
+    corner = lambda j: facing(j * 45 + 202.5)
+
+    def set_down(boards, frame, x, y, z, yaw=0, solid=True):
+        turn = frame @ facing(yaw)
+        at = frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+        h.put(boards, at, turn, solid)
+        return turn, at
+
+    def crate(frame, x, y, z, size=.8, yaw=0):
+        a = size / 2
+        set_down([Board(box(-a + .03, a - .03, .03, size - .03), -a + .03, a - .03, -.14, stamp=f"cratebody{size}")], frame, x, y, z, yaw)
+        for side in range(4):
+            rail = [Board(box(-a, a, v, v + .11), a - .05, a + .005, .04, stamp=f"craterail{size}") for v in (0, size - .11)] + [Board(box(b, b + .1, .1, size - .1), a - .05, a, .0, stamp=f"cratepost{size}") for b in (-a, a - .1)]
+            c = size - .22
+            rail.append(Board([(-c / 2, .11), (-c / 2 + .13, .11), (c / 2, size - .11), (c / 2 - .13, size - .11)], a - .05, a - .008, .08, stamp=f"cratebrace{size}"))
+            h.put(rail, frame @ np.array([x, 0, z]) + [0, .1 + y, 0], frame @ facing(yaw + 90 * side))
+
+    def carton(frame, x, y, z, wide=.6, tall=.45, deep=.45, yaw=0, open_=False):
+        w, d = wide / 2, deep / 2
+        turn, at = set_down([Board(box(-w, w, 0, tall), -d, d, stone="card", stamp=f"carton{wide}{tall}{deep}")], frame, x, y, z, yaw)
+        h.put([Board(box(-.04, .04, tall - .12, tall + .004), -d - .004, d + .004, .15, stone="bone", stamp=f"tape{tall}")] if not open_ else [Board(box(-w + .02, w - .02, tall - .01, tall + .003), -d + .02, d - .02, -.5, stone="card", stamp="inside")], at, turn)
+        if open_:
+            for side, (half, reach) in enumerate(((w, d), (d, w), (w, d), (d, w))):
+                a = np.radians(35 + 12 * (side % 3))
+                h.put([Board(box(-half, half, 0, .2), -.008, .008, .06, stone="card", stamp=f"flap{half}")], at + turn @ facing(90 * side) @ np.array([0, tall, reach]), turn @ facing(90 * side) @ np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]))
+
+    def trash(frame, x, y, z, size=1.0, yaw=0):
+        at, turn = frame @ np.array([x, 0, z]) + [0, .1 + y, 0], frame @ facing(yaw)
+        rings = [(0, 0, 0, .26), (.07, 0, 0, .35), (.24, .02, .01, .37), (.4, .01, .02, .27), (.5, 0, .01, .1), (.54, 0, 0, .05), (.6, .015, 0, .09), (.66, .03, 0, .1)]
+        rounds(at, turn, Loft([(a * size, b * size, c * size, q * size) for a, b, c, q in rings], .06, "trash"), Loft([(.52 * size, 0, 0, .062 * size), (.555 * size, 0, 0, .062 * size)], 0, "soda red"))
+        h.hull([turn @ np.array([a, b, c]) * size + at for a in (-.27, .27) for b in (0, .45) for c in (-.27, .27)])
+
+    def cask(frame, x, y, z):
+        at = frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+        h.put([Loft([(a, 0, 0, b) for a, b in ((0, .3), (.2, .355), (.45, .375), (.7, .355), (.9, .3))], -.04, None), Loft([(.87, 0, 0, .255), (.905, 0, 0, .255)], -.15, None)], at, frame @ LAID)
+        h.put([Loft([(a, 0, 0, b + .012), (a + .06, 0, 0, b + .02 * c + .012)], 0, "dark iron") for a, b, c in ((.03, .31, .7), (.27, .362, .3), (.57, .372, -.3), (.81, .326, -.7))], at, frame @ LAID)
+        h.hull([frame @ np.array([a, b, c]) + at for a in (-.3, .3) for b in (0, .9) for c in (-.3, .3)])
+
+    def speaker(frame, x, y, z, tall=1.1, yaw=0):
+        cones = [(.3, .2), (.74, .15), (.97, .06)] if tall > 1 else [(.32, .23)]
+        turn, at = set_down([Board(box(-.29, .29, 0, tall), -.24, .22, .04, stone="black", stamp=f"speaker{tall}")], frame, x, y, z, yaw)
+        for v, q in cones:
+            h.put([Loft([(.2, 0, v, q), (.238, 0, v, q)], .1, "dark iron"), Loft([(.225, 0, v, q * .84), (.242, 0, v, q * .84)], -.1, "black"), Loft([(.235, 0, v, q * .36), (.255, 0, v, q * .28)], .2, "dark iron")], at, turn)
+
+    def books(frame, x, y, z, count, yaw=0):
+        for i in range(count):
+            stone, a = ("royal", "barn", "shutter", "blade", "gold")[(i * 3 + count) % 5], rng.uniform(-14, 14)
+            set_down([Board(box(-.17, .17, 0, .062), -.12, .12, stone=stone, stamp=f"flatbook{stone}"), Board(box(-.155, .175, .012, .05), -.11, .125, .05, stone="bone", stamp="pages")], frame, x + rng.uniform(-.02, .02), y + .064 * i, z, yaw + a, False)
+
+    def pizza(frame, x, y, z, count):
+        for i in range(count):
+            set_down([Board(box(-.24, .24, 0, .05), -.24, .24, .04 * (i % 2), stone="card", stamp=f"pizza{i % 2}"), Board(box(-.12, .12, .045, .053), -.12, .12, stone="soda red", stamp="pizzamark")], frame, x + rng.uniform(-.03, .03), y + .052 * i, z, rng.uniform(-20, 20), False)
+
+    on = lambda frame, x, y, z: frame @ np.array([x, 0, z]) + [0, .1 + y, 0]
+
+    c = corner(0)  # Crates.
+    crate(c, -.1, 0, -8.75, .85, 6), crate(c, .95, 0, -8.35, .75, -20), crate(c, .1, .85, -8.8, .62, -14), crate(c, -1.0, 0, -8.4, .62, 28), trash(c, .35, 0, -7.9, .85)
+    skull(on(c, .1, 1.47, -8.75), 200), can(on(c, 1.05, .75, -8.3), "ice"), can(on(c, .9, .75, -8.2), "soda red"), candles(on(c, -1.0, .62, -8.4), 3, .1)
+    c = corner(7)  # Trash.
+    trash(c, -.35, 0, -8.7, 1.15), trash(c, .5, 0, -8.6, 1.05, 40), trash(c, .05, 0, -7.95, .95, 80), trash(c, .1, .46, -8.55, .9, 20), trash(c, -1.15, 0, -8.2, 1, 10)
+    pizza(c, 1.15, 0, -8.05, 5), can(on(c, 1.2, .26, -8.05), "brew"), bag(on(c, .75, 0, -7.6), "royal", 200), can(on(c, -.6, 0, -7.6), "crisps", 30, True)
+    c = corner(1)  # Casks behind the lamp.
+    cask(c, -.35, 0, -8.7), cask(c, .5, 0, -8.6), cask(c, .08, .9, -8.75), carton(c, 1.2, 0, -8.15, .62, .5, .5, -25, True), books(c, -1.1, 0, -8.2, 7), candles(on(c, .55, .9, -8.5), 3, .1)
+    c = corner(2)  # Cartons.
+    carton(c, -.15, 0, -8.75, .8, .6, .6, 8), carton(c, .75, 0, -8.45, .7, .55, .55, -20), carton(c, .1, .6, -8.7, .62, .45, .48, -12, True), carton(c, -1.0, 0, -8.3, .6, .4, .5, 30), carton(c, .85, .55, -8.4, .45, .3, .35, 5)
+    trash(c, .2, 0, -7.95, .8), books(c, -1.0, .4, -8.3, 4, 20), skull(on(c, .85, .85, -8.4), 270)
+    c = corner(3)  # The loot chests, which are items in lobby.tscn, on crates with spilled coins.
+    crate(c, -.75, 0, -8.5, .7, 14), crate(c, .72, 0, -8.5, .62, -16), trash(c, 1.35, 0, -8.1, .75)
+    set_down([Board(box(-.6, .6, 0, .16), -.36, .36, stamp="chestbase")], c, 0, 0, -8.35)
+    for i in range(34):
+        a, q = rng.uniform(0, 6.3), rng.uniform(.45, .95) * (1 if i % 3 else .8)
+        set_down([Board(box(-.035, .035, 0, .014), -.035, .035, .1 * (i % 3), stone="gold", stamp=f"coin{i % 3}")], c, q * np.cos(a) * 1.1, 0, -7.95 + abs(np.sin(a)) * q * .7, rng.uniform(0, 90), False)
+    set_down([Board(box(-.95, .95, 1.75, 2.2), -.05, .05, .05, stamp="chestsign")] + [Board(box(x - .05, x + .05, 0, 2.3), -.09, -.02, stamp="signpost") for x in (-.8, .8)], c, 0, 0, -9.0, 0, False)
+    c = corner(4)  # The wardrobe, with one door open.
+    set_down([Board(box(-.75, .75, .08, 2.25), -.32, -.27, -.3, stamp="wardrobeback")] + [Board(box(x - .04, x + .04, 0, 2.25), -.32, .3, stamp="wardrobeside") for x in (-.73, 0, .73)]
+        + [Board(box(-.8, .8, a, b), -.35, .36, .06, stamp=f"wardrobe{a}") for a, b in ((.04, .14), (2.25, 2.33))], c, 0, 0, -8.8)
+    set_down([Board(box(-.8, .8, 2.33, 2.72), .2, .27, .05, stamp="wardrobesign"), Board(box(.04, .7, .14, 2.25), .28, .33, .1, stamp="wardrobedoor"), Board(box(.12, .62, .4, 2.1), .32, .345, .1, stone="ice", stamp="mirror"), Board(box(.05, .09, 1.05, 1.25), .33, .37, stone="gold", stamp="doorpull")]
+        + [Board(o, .32, .36, .0, stone="gold", stamp="mirrorframe") for o in framed(.12, .62, .4, 2.1, .04)] + [Board(box(-.7, 0, 1.95, 1.98), -.02, .02, stone="iron", stamp="rail")], c, 0, 0, -8.8, 0, False)
+    for i, (x, stone, long) in enumerate(((-.62, "soda red", .85), (-.5, "shutter", 1.1), (-.38, "bone", .75), (-.26, "royal", 1.2), (-.14, "gold", .8))):
+        set_down([Board([(-.2, 1.88 - long), (.2, 1.88 - long), (.13, 1.88), (-.13, 1.88)], -.035, .035, stone=stone, stamp=f"clothes{stone}"), Board(box(-.012, .012, 1.88, 1.97), -.012, .012, stone="iron", stamp="hook")], c, x, 0, -8.8, 90, False)
+    set_down([Board(box(-.68, 0, .14, 2.25), -.02, .03, .1, stamp="wardrobedoor2"), Board(box(-.62, -.58, 1.05, 1.25), .03, .07, stone="gold", stamp="doorpull")], c, -.75, 0, -8.5, 68, False)
+    h.put([Board(box(x - .06, x + .06, 0, .1), -.14, .12, stone="barn", stamp="boot") for x in (-.09, .09)] , on(c, -.38, .14, -8.7), c)
+    crate(c, 1.3, 0, -8.1, .62, -18), can(on(c, 1.3, .62, -8.1), "ice")
+    c = corner(5)
+    trash(c, -.2, 0, -8.7, 1), trash(c, .55, 0, -8.55, 1.1, 30), books(c, -.75, 0, -8.35, 6)
+    c = corner(6)
+    crate(c, -.35, 0, -8.6, .8, 10), crate(c, .65, 0, -8.5, .7, -16), carton(c, -.3, .8, -8.6, .6, .4, .45, -10, True), books(c, .65, .7, -8.5, 5), trash(c, 1.3, 0, -8.05, .8), cask(c, -1.2, 0, -8.15), potion(on(c, -1.15, .9, -8.1), 0, "brew", 1.3)
+
+    # More along the walls: speakers round the television, a band's corner by the ready button and a fridge.
+    for x in (-1.72, 1.72):
+        speaker(inward(2), x, 0, -8.5, 1.1, -8 if x > 0 else 8)
+    skull(spot(2, -1.72, 1.2, -8.5), -90)
+    f = inward(5)
+    speaker(f, 1.75, 0, -8.5), speaker(f, -1.57, .66, -8.5, .62, 5)
+    turn, at = set_down([Board(box(-.36, .36, 0, .62), -.2, .18, .02, stone="trash", stamp="amp")], f, -1.55, 0, -8.5, 8)
+    h.put([Board(box(-.32, .32, .04, .46), .17, .19, .0, stone="card", stamp="ampcloth"), Board(box(-.32, .32, .49, .58), .17, .19, .0, stone="gold", stamp="amppanel")] + [Board(box(x - .017, x + .017, .518, .552), .18, .21, stone="black", stamp="knob") for x in np.linspace(-.25, .25, 6)] + [Board(box(-.1, .1, .62, .66), -.02, .02, stone="black", stamp="amphandle")], at, turn)
+    lean = np.radians(16)
+    h.put([Board([(-.17, 0), (.15, 0), (.12, .24), (-.12, .24)], -.03, .03, stone="soda red", stamp="guitar"), Board([(-.11, .22), (.11, .22), (.2, .42), (-.15, .39)], -.03, .03, stone="soda red", stamp="guitarhorns"), Board(box(-.07, .07, .08, .3), .025, .036, stone="white", stamp="pickguard"),
+        Board(box(-.026, .026, .2, 1.0), .0, .042, stone="barn", stamp="neck"), Board([(-.035, 1.0), (.035, 1.0), (.06, 1.16), (-.03, 1.16)], .0, .03, stone="black", stamp="headstock"), Board(box(-.05, .05, .1, .13), .036, .046, stone="steel", stamp="bridge")],
+        on(f, -.95, .02, -8.35), f @ facing(-6) @ np.array([[1, 0, 0], [0, np.cos(lean), np.sin(lean)], [0, -np.sin(lean), np.cos(lean)]]))
+    f = inward(7)
+    turn, at = set_down([Board(box(-.34, .34, .03, 1.12), -.32, .28, .12, stone="enamel", stamp="fridge")], f, 1.45, 0, -8.42)
+    h.put([Board(box(-.335, .335, .78, 1.1), .28, .33, .16, stone="enamel", stamp="freezer"), Board(box(-.335, .335, .06, .755), .28, .33, .16, stone="enamel", stamp="fridgedoor")] + [Board(box(.24, .27, a, b), .33, .365, stone="steel", stamp="handle") for a, b in ((.82, .98), (.48, .72))]
+        + [Board(box(a, a + w, b, b + t), .325, .336, stone=k, stamp=f"sticker{k}") for a, b, w, t, k in ((-.24, .9, .1, .1, "soda red"), (-.1, .84, .08, .06, "gold"), (-.22, .55, .13, .16, "bone"), (-.02, .38, .09, .09, "royal"))], at, turn)
+    pizza(f, 1.42, 1.12, -8.42, 3), can(on(f, 1.4, 1.28, -8.4), "soda red"), can(on(f, 1.54, 1.28, -8.45), "ice")
+    crate(f, -1.45, 0, -8.42, .62, 9), books(f, -1.45, .62, -8.42, 5)
+    f = inward(0)
+    carton(f, 1.4, 0, -8.45, .6, .4, .5, 10), pizza(f, 1.4, .4, -8.45, 4), books(f, -1.25, 0, -8.5, 9), books(f, -1.6, 0, -8.42, 5)
+    f = inward(1)
+    carton(f, -1.45, 0, -8.42, .65, .5, .5, -8, True), cask(f, 1.4, 0, -8.42)
+    for x, lean, turn_ in ((-.1, 12, 10), (.08, -9, 60), (0, 4, 120)):  # Swords in the cask.
+        a = np.radians(lean)
+        h.put([Board(box(-.028, .028, .1, .75), -.008, .008, stone="steel", stamp="blade_"), Board(box(-.12, .12, .75, .79), -.02, .02, stone="gold", stamp="guard"), Board(box(-.018, .018, .79, .95), -.018, .018, stone="barn", stamp="hilt"), Board(box(-.03, .03, .95, 1.0), -.03, .03, stone="gold", stamp="pommel")],
+            on(f, x + 1.4, .62, -8.42), f @ facing(turn_) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+    f = inward(3)
+    pizza(f, 1.6, 0, -8.4, 6), carton(f, -1.65, 0, -8.42, .6, .45, .5, 12), trash(f, -2.2, 0, -8.25, .8)
+    crate(inward(6), -1.85, 0, -8.42, .62, -7), potion(spot(6, -1.75, .72, -8.4), 0, "balloon", 1.3), potion(spot(6, -2.0, .72, -8.45), 2, "gold", 1.2)
+
+    # Beanbags, and a lamp by the couch.
+    for x, z, stone in ((5.75, -2.45, "soda red"), (-2.6, 1.1, "gold")):
+        rounds((x, .1, z), facing(25), Loft([(0, 0, 0, .4), (.1, 0, 0, .5), (.28, 0, .03, .48), (.42, 0, .1, .36), (.56, 0, .2, .2), (.62, 0, .23, .08)], 0, stone))
+        h.hull([(x + a, y, z + b) for a in (-.36, .36) for y in (.1, .4) for b in (-.36, .36)])
+    lamp = np.array([7.85, .1, 2.9])
+    rounds(lamp, STANDING, tube([(0, .17), (.03, .15)], "black"), tube([(.02, .018), (1.5, .018)], "black"))
+    flames.append(([tube([(1.42, .24), (1.75, .15)], "glow", -.1)], [], LAID, lamp))
+    h.hull([lamp + [a, y, b] for a in (-.12, .12) for y in (0, 1.6) for b in (-.12, .12)])
+
+    # Strings of little lights right round the room.
+    for k in range(8):
+        half, turn = 8.6 * np.tan(np.pi / 8), inward(k)
+        xs = np.linspace(-half, half, 25)
+        ys = 5.25 - .55 * (1 - (2 * (np.mod((xs + half) / half, 1.0001)) - 1) ** 2)
+        for i, (x, y) in enumerate(zip(xs, ys)):
+            if i:
+                a, b = np.array([xs[i - 1], ys[i - 1]]), np.array([x, y])
+                h.put([Board([a + [0, -.009], b + [0, -.009], b + [0, .009], a + [0, .009]], -.009, .009, stone="black", stamp="wire", keep=(0, 1, 2, 4))], turn @ np.array([0, 0, -8.6]), turn)
+            if i % 2:
+                flames.append(([Board(box(-.028, .028, -.085, -.01), -.028, .028, .15, stone="glow", stamp="bulb")], [], turn, turn @ np.array([x, y, -8.6])))
+
+    h.scene("decor", [], LOBBY)
+    decor.flames = flames
+    return h.parts
+
+
+def decor_glow():
+    """The flames and the potions that shine."""
+    if not hasattr(decor, "flames"):
+        decor()
+    return decor.flames
+
+
+# --- Character screen ------------------------------------------------------------------
+DRESSING = PROPS.parents[1] / "core/ui/dressing_room"
+VAULT = PROPS.parents[1] / "core/ui/vault"
+
+
+def cabin(east, west, north=2.2, south=-5.2):
+    """An empty room of planks, open towards -Z, as its parts and ways to add to them and to make a board."""
+    rng, parts, high = np.random.default_rng(41), [], 2.85
+    put = lambda boards, at=HERE, turn=STANDING: parts.append((boards, [], turn, np.array(at, float)))
+    wood = lambda outline, back, front, kind, tone=0.0, **more: Board(outline, back, front, tone, stamp=kind, **more)
+
+    # Walls of upright planks, with a skirting, a rail and a plate, and a post in each corner.
+    walls = ((facing(180), ((east + west) / 2, 0, north), east - west), (facing(-90), (east, 0, (north + south) / 2), north - south), (facing(90), (west, 0, (north + south) / 2), north - south))
+    for turn, at, long in walls:
+        x, i = -long / 2, 0
+        while x < long / 2 - .01:
+            wide = min(rng.choice([.2, .24, .28]), long / 2 - x)
+            put([wood(box(x + .004, x + wide - .004, 0, high), -.06, rng.choice([0, .008, .014]), f"wallplank{i % 4}{wide:.2f}", (-.12, -.05, -.16, -.08)[i % 4], keep=(0, 3, 5))], at, turn)
+            x, i = x + wide, i + 1
+        put([wood(box(-long / 2, long / 2, a, b), 0, c, f"trim{a}", .02, keep=(0, 2, 4)) for a, b, c in ((0, .16, .045), (.98, 1.07, .05), (high - .16, high, .07))], at, turn)
+    for x in (east, west):
+        put([wood(box(-.09, .09, 0, high), -.09, .09, "cornerpost", -.02)], (x, 0, north))
+    rows = np.linspace(west, east, 23)
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):  # Floorboards run towards the camera.
+        cut = south + 2 + 1.7 * (i * 5 % 3)
+        put([wood(box(a + .003, b - .003, p, q), -.05, -.004 * ((i + j) % 3), f"floor{(i * 2 + j) % 4}", .05 * ((i + 2 * j) % 3) - .06, keep=(0,)) for j, (p, q) in enumerate(((-north, -cut), (-cut, -south)))], turn=LAID)
+    put([wood(box(west, east, south, north), 0, .03, "roofing", -.2, keep=(0,))], (0, high + .03, 0), LAID.T)
+    for z in (-3.4, -1.6, .2, 1.7):
+        put([wood(box(west, east, high - .18, high + .02), -.08, .08, "beam", 0)], (0, 0, z))
+    return parts, put, wood
+
+
+def dressing_room():
+    """The little wooden room behind the character screen. The character stands at the origin facing -Z, where it is open for the camera."""
+    east, north = 1.95, 2.2
+    parts, put, wood = cabin(east, -4.4)
+    back, side = facing(180), facing(-90)
+    wall = lambda x, y, z=0: (x, y, north - .02 - z)
+    # A tall mirror on its stand.
+    put([wood(o, 0, .05, "mirrorframe", .08) for o in framed(-.3, .3, .3, 1.78, .06)] + [Board(box(-.3, .3, .3, 1.78), 0, .025, .05, stone="steel", keep=(0,))]
+        + [wood(box(x - .04, x + .04, 0, 1.9), -.05, .03, "mirrorpost") for x in (-.42, .42)] + [wood(box(x - .05, x + .05, 0, .06), -.2, .22, "mirrorfoot") for x in (-.42, .42)], wall(-.55, 0, .35), back @ facing(-14))
+    # Pegs with things to wear, over a trunk with more of them.
+    put([wood(box(-.62, .62, 1.86, 1.98), 0, .04, "pegrail", .06)] + [wood(box(x - .015, x + .015, 1.88, 1.91), .03, .14, "peg", .1) for x in (-.48, -.16, .16, .48)], wall(1.28, 0), back)
+    for x, stone, long, wide in ((-.46, "green", .95, .17), (-.13, "padding", .7, .15), (.2, "royal", 1.05, .17)):
+        put([Board([(x - wide, 1.88 - long), (x + wide, 1.88 - long), (x + .05, 1.89), (x - .05, 1.89)], .05, .12, stone=stone), Board([(x - wide * .55, 1.9 - long), (x + wide * .3, 1.9 - long), (x + .03, 1.86), (x - .03, 1.86)], .1, .15, .12, stone=stone)], wall(1.28, 0), back)
+    put([Board(box(.4, .56, 1.5, 1.88), .06, .1, stone="barn"), Board(box(.43, .53, 1.46, 1.52), .05, .12, stone="gold")], wall(1.28, 0), back)
+    put([wood(box(-.45, .45, .03, .4), -.27, .27, "trunk", -.03), wood(box(-.47, .47, .38, .46), -.29, .29, "trunklid", .05)] + [Board(box(x - .035, x + .035, .02, .47), -.3, .3, stone="iron", stamp="band") for x in (-.32, .32)] + [Board(box(-.05, .05, .27, .38), .28, .31, stone="gold")], (1.3, 0, 1.72), facing(172))
+    put([Board(box(-.17, .17, .46 + a, .51 + a), -.13, .13, stone=stone) for a, stone in ((0, "rope"), (.05, "shutter"), (.1, "barn"))], (1.45, 0, 1.75), facing(160))
+    # A shelf on the side wall, with candles, a book and a potted plant, and boots below.
+    at = (east - .02, 0, .5)
+    put([wood(box(-.7, .7, 1.42, 1.47), 0, .24, "shelf", .05)] + [wood([(x - .02, 1.22), (x + .02, 1.22), (x + .02, 1.42), (x - .02, 1.42)], 0, .18, "bracket") for x in (-.55, .55)], at, side)
+    for x, tall in ((-.5, .2), (-.38, .13), (.55, .17)):
+        put([Board(box(x - .028, x + .028, 1.47, 1.47 + tall), .09, .146, .1, stone="bone", stamp=f"candle{tall}"), Board(box(x - .05, x + .05, 1.47, 1.482), .068, .168, stone="bone", stamp="wax"), Board([(x - .014, 1.48 + tall), (x + .014, 1.48 + tall), (x + .003, 1.56 + tall), (x - .003, 1.56 + tall)], .105, .131, .2, stone="glow", stamp="flame")], at, side)
+    put([Board(box(x, x + .05, 1.47, 1.47 + t), .04, .2, stone=stone) for x, t, stone in ((-.16, .27, "royal"), (-.105, .24, "barn"), (-.05, .28, "gold"), (.005, .23, "blade"))] + [Board([(.2, 1.47), (.34, 1.47), (.37, 1.61), (.17, 1.61)], .05, .19, stone="clay")]
+        + [Board([(.265 + a, 1.6), (.285 + a, 1.6), (.29 + b, 1.86 - abs(b) * .6), (.26 + b, 1.8 - abs(b) * .6)], .1 + c, .115 + c, .1, stone="blade") for a, b, c in ((0, 0, 0), (.01, .13, .02), (-.01, -.14, -.01), (.0, .06, -.04), (0, -.06, .05))], at, side)
+    for x in (.3, .46):
+        put([Board(box(x - .055, x + .055, 0, .3), .08, .2, stone="barn", stamp="shaft"), Board(box(x - .06, x + .06, 0, .1), .2, .36, stone="barn", stamp="toe")], at, side)
+    cage, flame = lantern(0, 2.32, 0)
+    put(cage + flame, wall(1.0, 0), back)
+    put([Board(box(-1.0, .95, -.85, .95), 0, .012, keep=(0,), stone="padding"), Board(box(-.86, .81, -.71, .81), 0, .017, .1, keep=(0,), stone="rope"), Board(box(-.8, .75, -.65, .75), 0, .021, -.05, keep=(0,), stone="padding")], turn=LAID)
+    return parts
+
+
+def vault():
+    """The wooden room behind the loot chests: a store for treasure, with the middle left free for the chest that is opened."""
+    side_, north, rng = 3.4, 2.2, np.random.default_rng(43)
+    parts, put, wood = cabin(side_, -side_)
+    back = facing(180)
+    tube = lambda rings, stone, tone=0.0: Loft([(z, 0, 0, r) for z, r in rings], tone, stone)
+
+    def crate(x, y, z, size, yaw):
+        a = size / 2
+        put([wood(box(-a + .03, a - .03, .02, size - .02), -a + .03, a - .03, f"cratebody{size}", -.14)], (x, y, z), facing(yaw))
+        for turn in range(4):
+            c = size - .2
+            put([wood(box(-a, a, v, v + .1), a - .05, a + .005, f"craterail{size}", .05) for v in (0, size - .1)] + [wood(box(b, b + .09, .1, size - .1), a - .05, a, f"cratepost{size}") for b in (-a, a - .09)]
+                + [wood([(-c / 2, .1), (-c / 2 + .12, .1), (c / 2, size - .1), (c / 2 - .12, size - .1)], a - .05, a - .008, f"cratebrace{size}", .08)], (x, y, z), facing(yaw + 90 * turn))
+
+    def cask(x, y, z):
+        put([tube([(0, .27), (.18, .32), (.4, .34), (.62, .32), (.8, .27)], None, -.04), *(tube([(a, b), (a + .055, b + .005)], "dark iron") for a, b in ((.03, .29), (.24, .337), (.5, .342), (.72, .297)))], (x, y, z), LAID)
+
+    def coins(x, z, count, spread):
+        put([tube([(0, spread * .75), (.05, spread * .5), (.1, spread * .2)], "gold")], (x, 0, z), LAID)
+        for i in range(count):
+            a, r = rng.uniform(0, 6.3), spread * rng.uniform(.3, 1.4)
+            put([Board(box(-.035, .035, 0, .014), -.035, .035, .1 * (i % 3), stone="gold", stamp=f"coin{i % 3}")], (x + r * np.cos(a), max(0, .1 - r * .13 / spread), z + r * np.sin(a)), facing(rng.uniform(0, 90)))
+
+    # Shelves on both sides, with loot on them.
+    for s in (-1, 1):
+        for y in (1.2, 1.78):
+            put([wood(box(-.62, .62, y - .05, y), 0, .3, "shelf", .05)] + [wood([(x - .02, y - .22), (x + .02, y - .22), (x + .02, y - .05), (x - .02, y - .05)], 0, .22, "bracket") for x in (-.5, .5)], (2.62 * s, 0, north - .02), back)
+        things = ["idol", "books", "goblet", "bars", "flask", "goblet"] if s > 0 else ["bars", "flask", "goblet", "books", "idol", "flask"]
+        for i, thing in enumerate(things):
+            x, y, z = 2.62 * s + (-.38, 0, .38)[i % 3], (1.78, 1.2)[i // 3], north - .17
+            if thing == "idol":
+                put([Board(box(-.1, .1, 0, .06), -.08, .08, stone="gold"), Board(box(-.07, .07, .06, .24), -.05, .05, .1, stone="gold"), Board(box(-.09, .09, .24, .38), -.07, .07, stone="gold")] + [Board(box(a - .018, a + .018, .29, .33), .06, .075, stone="black", stamp="idoleye") for a in (-.04, .04)], (x, y, z), back)
+            elif thing == "books":
+                put([Board(box(a, a + .055, 0, t), -.09, .08, stone=stone) for a, t, stone in ((-.13, .27, "royal"), (-.07, .23, "barn"), (-.01, .29, "shutter"), (.05, .24, "blade"))], (x, y, z), back)
+            elif thing == "goblet":
+                put([tube([(0, .055), (.015, .05), (.03, .015), (.1, .015), (.13, .055), (.23, .07)], "gold" if i % 2 else "steel", .05)], (x, y, z), LAID)
+            elif thing == "bars":
+                put([Board([(a - .075, b), (a + .075, b), (a + .055, b + .06), (a - .055, b + .06)], -.1, .1, .05 * (j % 2), stone="gold", stamp=f"ingot{j % 2}") for j, (a, b) in enumerate(((-.08, 0), (.08, 0), (0, .06)))], (x, y, z), back)
+            else:
+                put([tube([(0, .05), (.03, .08), (.09, .088), (.14, .055), (.17, .027), (.23, .025)], "balloon" if i % 2 else "potion", .05), tube([(.22, .019), (.265, .023)], "rope")], (x, y, z), LAID)
+    # Shields and swords between them.
+    for x, stone, y in ((-1.35, "royal", 1.7), (1.35, "green", 1.7), (0, "red", 1.95)):
+        r = .36 if x else .42
+        for lean in (-1, 1):
+            a = np.radians(38 * lean)
+            put([Board(box(-.028, .028, -.62, .3), .0, .015, .1, stone="steel", stamp="blade_"), Board(box(-.12, .12, .3, .34), -.0, .035, stone="gold", stamp="guard"), Board(box(-.018, .018, .34, .5), .0, .03, stone="barn", stamp="hilt")], (x, y, north - .03), back @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]))
+        put([tube([(.03, r), (.06, r)], "dark iron", .1), tube([(.05, r * .88), (.085, r * .8)], "gold" if not x else "steel"), tube([(.08, r * .74), (.1, r * .66)], {"royal": "royal", "green": "blade", "red": "soda red"}[stone]), tube([(.09, r * .26), (.15, r * .12)], "gold")], (x, y, north - .02), back)
+    # Crates, casks, sacks and spilled gold down the sides.
+    crate(2.75, 0, 1.55, .8, 8), crate(2.9, .8, 1.6, .55, -14), crate(-2.85, 0, 1.6, .72, -10), cask(-2.05, 0, 1.75), cask(2.0, 0, 1.75), cask(-2.75, 0, .75), crate(2.85, 0, .55, .58, 24)
+    for x, z, size in ((-2.2, .95, 1), (2.25, .95, .9), (-2.8, .72, .7)):
+        put([Loft([(a * size, 0, 0, b * size) for a, b in ((0, .2), (.1, .26), (.27, .24), (.38, .11), (.42, .07), (.5, .13))], 0, "rope")], (x, .8 if size == .7 else 0, z), facing(20) @ LAID)
+    coins(-1.75, .75, 22, .32), coins(1.7, .6, 26, .36), coins(2.3, .1, 12, .22), coins(-2.4, .1, 14, .24)
+    for x in (-1.95, 1.95):
+        cage, flame = lantern(0, 2.3, 0)
+        put(cage + flame, (x, 0, north - .02), back)
+    put([Board(box(-1.25, 1.25, -.95, 1.0), 0, .012, keep=(0,), stone="blade", stamp="rug"), Board(box(-1.12, 1.12, -.82, .87), 0, .017, .1, keep=(0,), stone="gold"), Board(box(-1.07, 1.07, -.77, .82), 0, .021, -.05, keep=(0,), stone="blade")], turn=LAID)
+    return parts
+
+
+def split_chest(name):
+    """A loot chest in two, for opening: what stands still, and its lid with the hinge at the origin. Its lock faces +Z."""
+    import build_props
+    parts, body, lid = getattr(build_props, f"{name}_item")()[0], [], []
+    for i, (boards, nails, turn, at) in enumerate(parts):
+        middle = np.mean([turn @ v + at for b in boards for face, _ in b.faces for v in face], 0)
+        if 5 <= i < 11 or i > 11 and middle[1] > .34 and middle[2] < .26:
+            lid.append((boards, nails, turn, np.array(at, float) - HINGE))
+        else:
+            body.append((boards, nails, turn, at))
+    return body, lid
+
+
+HINGE = np.array([0, .324, -.235])
+CHESTS = ["common_loot_chest", "loot_chest", "rare_loot_chest"]
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS]:
+    TOWER.mkdir(exist_ok=True)
+    LOBBY.mkdir(exist_ok=True)
+    DRESSING.mkdir(exist_ok=True)
+    VAULT.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
+        elif name in TOWER_MODELS:
+            build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
+        elif name == "dressing_room":
+            build(name, dressing_room(), False, DRESSING, 2048)
+        elif name == "vault":
+            build(name, vault(), False, VAULT, 2048)
+        elif name in CHESTS:
+            for half, parts in zip(("body", "lid"), split_chest(name)):
+                build(f"{name}_{half}", parts, False, VAULT, 512)
+        elif name in LOBBY_MODELS:
+            build(name, globals()[name](), False, LOBBY, LOBBY_MODELS[name])
         else:
             parts = flag(name[5:]) if name.startswith("flag_") else globals()[name]()
             build(name, parts, False, OUT, 1024 if name.startswith("flag_") else 4096 if name == "keep" else 2048)

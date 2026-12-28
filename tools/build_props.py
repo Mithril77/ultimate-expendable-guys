@@ -20,6 +20,8 @@ WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b
 IRON = ["120f10", "2b2728", "8d8783"]
 RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
+OLD_STONE = ["0d0d0f", "17181a", "222326", "2d2e32", "3a3b3f", "48494d", "58595d", "6a6b6f"]
+OLD_MOSS = ["10170d", "1a2614", "26361b", "354a23", "47602c", "5b7536", "728a43", "8ca056"]
 STEEL = ["16161a", "25272c", "383b41", "4d5157", "656a70", "81868b", "a0a4a8", "c0c3c6"]
 RUSTY = ["18110f", "271a16", "38241c", "4a2f23", "5d3b2a", "704935", "836050", "9c8072"]
 CLOTH = {"green": ["0c1a12", "12291b", "193a25", "214c30", "2b5f3c", "397349", "4e8a5b", "6ba274"],
@@ -33,6 +35,17 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
     "rope": CREAM, "steel": STEEL, "ember": ["5a1a0e", "8a2a12", "b8341a", "d9521c", "f0701e", "f88f2c", "ffb43c", "ffe9a0"],
     "pig": ["3a1d1c", "5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2", "f0c8ba"],
     "mud": ["1a110c", "2a1c13", "3b281b", "4c3524", "5e432e", "70523a", "846448", "9a7a5b"]}
+PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
+PLAIN["cast iron"] = ["060607", "0b0b0c", "111112", "18181a", "202022", "2a2a2c", "373739", "4c4c4e"]
+PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
+PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
+PLAIN["red potion"] = ["220a0c", "3a0f12", "551619", "731d20", "932629", "ad3835", "c55a50", "da8a7a"]
+PLAIN["green potion"] = ["0e1c0c", "183013", "24481b", "326225", "427d30", "579840", "78b45c", "a2d088"]
+PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d33", "e4ba5a", "f2d58c"]
+PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
+PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
+PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
+RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
@@ -45,12 +58,14 @@ class Board:
     share one painted texture, on all four sides. `spin` makes that texture look the same after a
     half turn (2) or quarter turn (4), for boards that land in the same spot as a neighbour's.
     `stone` makes it masonry: a Masonry to cut its front and back from, "stack" for a pile of single
-    blocks, or "block" for one stone. "iron" makes it metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
+    blocks, or "block" for one stone. "iron" makes it metal, "rusty" old metal, "green" or "red" banner cloth, "rotten" old wood, and a name from PLAIN that.
     `decal` paints on top of it: a function that gets the picture and where each pixel is in the finished prop.
     `swatch` is (name, width, height, x, y): the front and back are cut from one shared painting of that size in metres,
     starting x and y into it, so big walls and roofs don't each need their own.
     `keep` lists the faces to build: front, back, then the outline's sides from the bottom round.
+    Set `old` on stone to make it darker and overgrown, with bigger blocks in its stacks.
     """
+    old = False
 
     def __init__(self, outline, back, front, tone=0.0, taper=0.0, stamp="", spin=1, keep=range(6), stone=None, decal=None, swatch=None):
         self.outline = np.array(outline, float)
@@ -208,6 +223,83 @@ class Masonry:
         return stone, left, right, b - self.rows[row], self.rows[row + 1] - b
 
 
+def grow_moss(rng, cracks, patches, hang):
+    """Cushions of moss as rows of (x, y, radius, tone), in metres. Each patch starts in a crack, creeps
+    along the ones near it, swells over the stone in between and, on a wall, trails down."""
+    tufts = []
+    for _ in range(rng.poisson(patches) if len(cracks) else 0):
+        root, reach, tone = cracks[rng.integers(len(cracks))], rng.uniform(.16, .5), rng.choice([3, 3, 4])
+        near = cracks[np.hypot(*(cracks - root).T) < reach]
+        for x, y in near[rng.integers(0, len(near), int(40 * reach))]:
+            close = 1 - np.hypot(x - root[0], y - root[1]) / reach
+            tufts.append((x, y, .03 + .065 * close * rng.uniform(.6, 1.2), tone))
+            if hang and rng.random() < .3:
+                size, sway = .03 + .025 * close, rng.uniform(-.2, .2)
+                for step in np.arange(0, rng.uniform(.06, .12 + .2 * close), .018):
+                    tufts.append((x + sway * step, y - step, max(size - step * .08, .016), tone))
+        for x, y in root + rng.normal(0, reach * .2, (int(16 * reach), 2)) * [1.3, .8]:
+            tufts.append((x, y, rng.uniform(.05, .095), tone))
+    return np.array(tufts).reshape(-1, 4)
+
+
+def paint_moss(image, middles, sizes, tones, shade, chunk=4):
+    """Paints tufts as angular clumps in flat tones and big square pixels, lit from the upper left, with a
+    shadow on the stone below."""
+    h, w = image.shape[:2]
+    across, up = np.meshgrid(np.arange(w // chunk + 1) + .5, np.arange(h // chunk + 1) + .5)
+    moss = np.full(across.shape, -1)
+    corners = lambda x, y: np.maximum(np.maximum(abs(x), abs(y)), .72 * (abs(x) + abs(y)))  # An eight-sided distance.
+    for i in np.argsort(middles[:, 1]):  # The upper ones overlap those below, like shingles.
+        (x, y), size = middles[i] / chunk, sizes[i] / chunk
+        if -size < x < w / chunk + size and -size < y < h / chunk + size:
+            inside = corners(across - x, up - y) < size
+            level = tones[i] - (corners(across - x + 1, up - y - 1) >= size).astype(int)
+            level += corners(across - x + size * .35, up - y - size * .4) < size * .45
+            moss[inside] = level[inside]
+    grown = moss >= 0
+    shadow = np.zeros_like(grown)
+    shadow[:-1] = grown[1:]
+    shadow &= ~grown
+    moss, grown, shadow = [layer.repeat(chunk, 0).repeat(chunk, 1)[:h, :w] for layer in (moss, grown, shadow)]
+    image[shadow] = shade[shadow]
+    image[grown] = np.array([rgb(c) for c in OLD_MOSS])[moss[grown]]
+
+
+class Fieldstone(Masonry):
+    """Masonry of angular, uneven stones, roughly in rows."""
+
+    def __init__(self, rng, x, y, rows, lengths):
+        super().__init__(rng, x, y, rows, lengths)
+        self.middles = np.array([((a + b) / 2 + rng.uniform(-.2, .2) * (b - a), (low + high) / 2 + rng.uniform(-.3, .3) * (high - low))
+            for low, high, joints in zip(self.rows, self.rows[1:], self.joints) for a, b in zip(joints, joints[1:])])
+
+    def tufts(self, front, hang):
+        """The moss on one side. Always the same, so that it carries on from board to board."""
+        rng = np.random.default_rng([len(self.middles), int(front), int(self.rows[-2] * 1000)])
+        low, high = self.middles.min(0), self.middles.max(0)
+        spots = rng.uniform(low, high, (9000, 2))
+        _, left, right, below, above = self.find(*spots.T)
+        cracks = spots[(above < .05) | (np.minimum(np.minimum(left, right), below) < .015)]  # Mostly on ledges.
+        return grow_moss(rng, cracks, np.prod(high - low) * .75, hang)
+
+    def find(self, a, b):
+        # Every point belongs to the nearest middle, counting height for more so that stones lie flat.
+        squash = np.array([1, 1.7])
+        away = np.stack([(a - x) ** 2 + (squash[1] * (b - y)) ** 2 for x, y in self.middles])
+        stone = away.argmin(0)
+        nearest, sides = away.min(0), np.full((4, *a.shape), 9.)
+        for i, middle in enumerate(self.middles):
+            way = middle - self.middles[stone]
+            steep = np.hypot(way[..., 0], way[..., 1] * squash[1] ** 2)
+            gap = (away[i] - nearest) / np.maximum(2 * steep, 1e-6)
+            level = abs(way[..., 0]) > abs(way[..., 1]) * squash[1] ** 2
+            side = np.where(level, way[..., 0] > 0, 2 + (way[..., 1] > 0))
+            for k in range(4):
+                here = (side == k) & (stone != i)
+                sides[k][here] = np.minimum(sides[k], gap)[here]
+        return stone, *sides
+
+
 def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground):
     """Paints one face of stonework, in the same few flat tones as the wood."""
     w, h = size
@@ -230,7 +322,7 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
                 dim = np.minimum(dim, depth)
         if masonry == "stack":
             along = corners @ v
-            masonry = Masonry(rng, (-50, 50), (along.min(), along.max()), (.3, .44), (90, 91))
+            masonry = Masonry(rng, (-50, 50), (along.min(), along.max()), (.5, .7) if board.old else (.3, .44), (90, 91))
     if isinstance(masonry, Masonry) and (not sheer or board.stone == "stack"):
         a, b = (world @ u, world @ v) if sheer else (world[..., 0], world[..., 1])
         stone, left, right, low, high = masonry.find(a, b)
@@ -266,15 +358,26 @@ def paint_stone(rng, corners, normal, u, v, origin, size, board, sawn, boards, n
     tone[joint] = .2
     tone -= shadows(world, normal, board, boards)
     index = lambda: np.clip(tone * len(STONE), 0, len(STONE) - 1).astype(int)
-    image = np.array([rgb(c) for c in STONE])[index()]
+    palette = np.array([rgb(c) for c in (OLD_STONE if board.old else STONE)])
+    image = palette[index()]
     if ground:
         # Damp near the ground, with moss creeping out of the joints.
         height = np.kron(rng.uniform(.2, .5, w // 7 + 1), np.ones(7))[:w]
         tone -= np.clip(height - ground(world), 0, .5) * .4
-        image = np.array([rgb(c) for c in STONE])[index()]
+        image = palette[index()]
         patch = np.kron(rng.random((h // 12 + 1, w // 12 + 1)), np.ones((12, 12)))[:h, :w]
-        moss = (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
+        moss = (not board.old) & (np.minimum(lit, dim) < 5 + 5 * ragged) & (patch > .45 + ground(world) * .7)
         image[moss] = np.array([rgb(c) for c in MOSS])[index()][moss]
+    if board.old:
+        hang = bool(ground) and v[1] > .7
+        if isinstance(board.stone, Fieldstone) and not sheer:  # The same growth on every board cut from these stones.
+            tufts = board.stone.tufts(normal[2] > 0, hang)
+            middles = np.stack([(tufts[:, :2] - origin[:2]) @ way[:2] for way in (u, v)], 1)
+        else:
+            y, x = np.nonzero(joint | (lit < 3))
+            tufts = grow_moss(rng, np.stack([x - PAD, y - PAD], 1) / DENSITY, w * h / DENSITY ** 2 * (1.6 if normal[1] > .5 else .8), hang)
+            middles = tufts[:, :2]
+        paint_moss(image, middles * DENSITY + PAD, tufts[:, 2] * DENSITY, tufts[:, 3], palette[np.maximum(index() - 2, 0)])
     return spun(image, board.spin)
 
 
@@ -292,7 +395,8 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
         near = (a - world) @ out * DENSITY < 2.5
         tone[near] += .125 if (a - centre) @ out > 0 and (out @ [-1, 1, 0] > 0) else -.125
     up = Y / h
-    tone[up > .8] += .125  # Sharpened tips stay bright.
+    if board.stone == "iron":
+        tone[up > .8] += .125  # Sharpened tips stay bright.
     ragged = np.repeat(rng.uniform(-.06, .06, w // 3 + 1), 3)[:w]
     rust = (up < .1 + ragged) & board.upright
     for _ in range(rng.poisson(w * h / 4500)):
@@ -301,9 +405,19 @@ def paint_iron(rng, corners, normal, u, v, origin, size, board, sawn, boards, na
     for _ in range(rng.poisson(w * h / 1500)):
         x, y = rng.integers(0, w), rng.integers(0, h)
         tone[y:y + rng.integers(2, 6), x:x + rng.integers(2, 5)] -= .125
+    old = board.stone == "rusty"
+    if old:  # Eaten away in big ragged patches, with darker pits, and streaks that ran down from them.
+        tone -= .125
+        for _ in range(rng.poisson(w * h / 1300)):
+            x, y, wide, tall = rng.integers(0, w), rng.integers(0, h), rng.uniform(3, 8), rng.uniform(5, 13)
+            rust |= ((X - x) / wide) ** 2 + ((Y - y) / tall) ** 2 < rng.uniform(.5, 1.1, (h, w))
+        for _ in range(rng.poisson(w * h / 900)):
+            x, y = rng.integers(0, w), rng.integers(0, h)
+            tone[y:y + rng.integers(2, 7), x:x + rng.integers(1, 4)] -= .125
+        rust = rust[::3, ::3].repeat(3, 0).repeat(3, 1)[:h, :w]  # As coarse as the hammer marks.
     index = np.clip(tone * len(STEEL), 0, len(STEEL) - 1).astype(int)
     image = np.array([rgb(c) for c in STEEL])[index]
-    image[rust] = np.array([rgb(c) for c in RUSTY])[index][rust]
+    image[rust] = np.array([rgb(c) for c in (RUST if old else RUSTY)])[index][rust]
     return image
 
 
@@ -400,7 +514,7 @@ def build(name, parts, muddy=True, folder=None, SHEET=SHEET):
                 # Shared textures come out the same in every prop, so a wall's post matches a door's.
                 brush = np.random.default_rng(zlib.crc32(" ".join(map(str, key)).encode())) if board.stamp else rng
                 ground = (lambda p: (p @ turn.T + offset)[..., 1]) if muddy and abs((turn @ normal)[1]) < .5 else None
-                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_plain if isinstance(board.stone, str) and board.stone in PLAIN else paint_iron if board.stone == "iron" else paint_stone if board.stone and board.stone != "rotten" else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
+                stamps[key] = len(islands), (paint_cloth if board.stone in CLOTH else paint_plain if isinstance(board.stone, str) and board.stone in PLAIN else paint_iron if board.stone in ("iron", "rusty") else paint_stone if board.stone and board.stone != "rotten" else paint)(brush, corners, normal, u, v, origin, size, board, sawn, boards, nails, ground)
                 if board.decal:
                     X, Y = np.meshgrid(np.arange(size[0]) + .5 - PAD, np.arange(size[1]) + .5 - PAD)
                     board.decal(stamps[key][1], (origin + (X[..., None] * u + Y[..., None] * v) / DENSITY) @ turn.T + offset)
@@ -707,13 +821,24 @@ def arch(hole, spring, gap, steps=7):
     return np.stack([(x0 + x1) / 2 + ((x1 - x0) / 2 + gap) * np.cos(turn), spring + (y1 - spring + gap) * np.sin(turn)], 1)
 
 
-def stonework(seed, height=4.0, foot=.175, hole=None, spring=0):
+OLD_BLOCKS = (.42, .74), (.55, 1.35)  # The heights and lengths of Old Stone's big blocks.
+
+
+def aged(boards):
+    """Turns stone into Old Stone."""
+    for board in boards:
+        board.old = True
+    return boards
+
+
+def stonework(seed, height=4.0, foot=.175, hole=None, spring=0, old=False):
     """A wall of uneven stones between two pillars, on a footing. `hole` is an opening (x0, x1, y0, y1)
     whose arch starts at `spring`. Overhangs, tapers and stacks like the wooden walls, but is a little
     thicker, so stone covers wood where the two meet."""
     rng = np.random.default_rng(seed)
-    stones = Masonry(rng, (-2.2, 2.2), (.34, height + .4), (.24, .36), (.34, .72))
-    footing = Masonry(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
+    kind = Fieldstone if old else Masonry
+    stones = kind(rng, (-2.2, 2.2), (.34, height + .4), *(OLD_BLOCKS if old else ((.24, .36), (.34, .72))))
+    footing = kind(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
     thick = dict(taper=.004, stone=stones)
     square = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
     boards = []
@@ -737,7 +862,7 @@ def stonework(seed, height=4.0, foot=.175, hole=None, spring=0):
                 boards.append(Board([(a, c), (b, d), (b, y1 + g + .001), (a, y1 + g + .001)], -.1, .1, **thick))
         # Dressed stones round the opening: jambs, a ring with a keystone, and a sill.
         for side, x in ((-1, x0), (1, x1)):
-            edges = np.linspace(y0, spring, round((spring - y0) / .33) + 1)
+            edges = np.linspace(y0, spring, round((spring - y0) / (.5 if old else .33)) + 1)
             for i, (a, b) in enumerate(zip(edges, edges[1:])):
                 far = x + side * (.2 if i % 2 else .32)
                 boards.append(Board(square(min(x, far), max(x, far), a, b), -.135, .135, rng.choice([0, .125]), stone="block"))
@@ -752,7 +877,7 @@ def stonework(seed, height=4.0, foot=.175, hole=None, spring=0):
         boards.append(Board(square(-2, 2, 0, top), -.1, .1, **thick))
 
     # A few stones stand proud of the rest.
-    for side in (-1, 1):
+    for side in () if old else (-1, 1):
         for i in rng.permutation(len(stones.rows) - 2)[:8]:
             j = rng.integers(1, len(stones.joints[i]) - 2)
             (a, b), (c, d) = stones.joints[i][j:j + 2] + [.015, -.015], stones.rows[i:i + 2] + [.015, -.015]
@@ -773,7 +898,7 @@ def stonework(seed, height=4.0, foot=.175, hole=None, spring=0):
             -foot, foot, 0, .02 / 4.12, "pillar", stone="stack"))
         boards.append(Board([(x - .195, 0), (x + .195, 0), (x + .19, .36), (x - .19, .36)],
             -.195, .195, -.06, .005 / .36, "base", stone="block"))
-    return [(boards, [], STANDING, HERE)],
+    return [(aged(boards) if old else boards, [], STANDING, HERE)],
 
 
 def stone_wall():
@@ -794,14 +919,14 @@ def stone_door():
     return stonework(24, hole=(-.75, .75, 0, 2.7), spring=2.0)
 
 
-def stone_floor(wide=2, seed=25, at=HERE):
+def stone_floor(wide=2, seed=25, at=HERE, old=False):
     """Stone Floor: uneven flagstones inside a border like the Wood Floor's, slightly larger to cover it."""
     rng = np.random.default_rng(seed)
-    flags = Masonry(rng, (.1 - wide, wide - .1), (-1.9, 1.9), (.45, .72), (.5, 1.05))
+    flags = (Fieldstone if old else Masonry)(rng, (.1 - wide, wide - .1), (-1.9, 1.9), *(((.6, 1.1), (.6, 1.5)) if old else ((.45, .72), (.5, 1.05))))
     square = lambda x, y, r: [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)]
     x, y = wide - .12, 1.88
     boards = [Board([(-x, -y), (x, -y), (x, y), (-x, y)], -.08, .088, stone=flags)]
-    for i in range(len(flags.joints)):  # One raised flag in most rows.
+    for i in range(0 if old else len(flags.joints)):  # One raised flag in most rows.
         j = rng.integers(0, len(flags.joints[i]) - 1)
         (a, b), (c, d) = flags.joints[i][j:j + 2] + [.015, -.015], flags.rows[i:i + 2] + [.015, -.015]
         if a > .2 - wide and b < wide - .2:
@@ -814,12 +939,321 @@ def stone_floor(wide=2, seed=25, at=HERE):
             boards.append(Board(outline, -.11, 30 / DENSITY - .11, 0, stamp="border", spin=2, stone="stack"))
         for t in (-2, 2):
             boards.append(Board(square(s, t, half), -.115, 34 / DENSITY - .115, .06, stamp="cornerstone", spin=4, stone="block"))
-    return [(boards, [], LAID, at)], False
+    return [(aged(boards) if old else boards, [], LAID, at)], False
+
+
+RUNES = ["10010 10100 11001 10010 11100 10000 10000", "11000 10100 10010 10010 10010 10010 10010", "11100 10010 10010 11100 10100 10010 10010",
+    "00010 00100 01000 10000 01000 00100 00010", "10001 10001 11001 10101 10011 10001 10001", "10001 11011 10101 11011 10001 10001 10001",
+    "10000 11000 10100 11000 10100 11000 10000", "10000 11000 10100 10010 10000 10000 10000", "10001 01010 01010 00100 01010 01010 10001"]
+RUNE_GLOW = ["2f8fb5", "5cc8dd"]
+GREEN_GLOW = ["3a9c3c", "78e05c"]
+
+
+def rune_ring(glow):
+    """Paints a ring of runes cut into a floor, above and below."""
+    cell, n = .045, 90
+    spots = (np.arange(n) + .5 - n / 2) * cell
+    x, y = np.meshgrid(spots, spots)
+    far = np.hypot(x, y)
+    cut = (abs(far - .72) < .045) | (abs(far - 1.62) < .045)
+    for i, rune in enumerate(RUNES):
+        shape = np.array([[c == "1" for c in row] for row in rune.split()])
+        big = 3 if i == 8 else 2  # The last one goes in the middle.
+        shape = shape.repeat(big, 0).repeat(big, 1)
+        way, out = np.pi * (i + .5) / 4, 0 if i == 8 else 1.18
+        left, top = [int(round(n / 2 + out * f / cell - size / 2)) for f, size in ((np.sin(way), shape.shape[1]), (-np.cos(way), shape.shape[0]))]
+        cut[top:top + shape.shape[0], left:left + shape.shape[1]] |= shape
+    rng = np.random.default_rng(27)
+    worn = rng.random((n, n)) < .3
+    edge = (np.roll(cut, 1, 0) | np.roll(cut, 1, 1) | np.roll(cut, -1, 0) | np.roll(cut, -1, 1)) & ~cut
+
+    def runes(image, at):
+        i, j = [np.clip((at[..., axis] / cell + n / 2).astype(int), 0, n - 1) for axis in (2, 0)]
+        flat = abs(at[..., 1]) > .075
+        image[edge[i, j] & flat] = rgb(STONE[1])
+        for tone, code in enumerate(glow):
+            image[cut[i, j] & (worn[i, j] != tone) & flat] = rgb(code)
+
+    return runes
+
+
+def magic_floor():
+    """Magic Floor: a thick slab in a border of big blocks, level with other floors on top, with a ring of runes cut into it,
+    above and below. Their glow is a picture of its own."""
+    runes = rune_ring(RUNE_GLOW)
+
+    flags = Masonry(np.random.default_rng(28), (-1.9, 1.9), (-1.9, 1.9), (.85, 1.1), (.9, 1.4))
+    square = lambda x, y, wide, tall: [(x - wide, y - tall), (x + wide, y - tall), (x + wide, y + tall), (x - wide, y + tall)]
+    boards = [Board(square(0, 0, 1.88, 1.88), -.36, .088, stone=flags, decal=runes)]
+    # The blocks look the same from either end, for the next floor's in the same spot.
+    half, long = 21 / DENSITY, 3.66 / 6
+    for side in (-2, 2):
+        for i in (-1, 0, 1):
+            low, high = (-.4, .13) if i else (-.43, .145)
+            boards.append(Board(square(i * 2 * long, side, long, half), low, high, 0, stamp=f"block {abs(i)}", spin=2, stone="block"))
+            boards.append(Board(square(side, i * 2 * long, half, long), low, high, 0, stamp=f"block {abs(i)}", spin=2, stone="block"))
+        for t in (-2, 2):
+            boards.append(Board(square(side, t, half + .02, half + .02), -.46, .16, .06, stamp="big corner", spin=4, stone="block"))
+    return [(boards, [], LAID, HERE)], False
+
+
+def magic_platform():
+    """Magic Flying Platform: an eight-sided Magic Floor, with green runes."""
+    flags = Masonry(np.random.default_rng(31), (-1.9, 1.9), (-1.9, 1.9), (.85, 1.1), (.9, 1.4))
+    runes = rune_ring(GREEN_GLOW)
+    far, half = 1.88, 21 / DENSITY
+    side = far * np.tan(np.pi / 8)
+    parts = [([Board([(-a, y), (a, y), (b, top), (-b, top)], -.36, .088, stone=flags, decal=runes)
+        for a, y, b, top in ((side, -far, far, -side), (far, -side, far, side), (far, side, side, far))], [], LAID, HERE)]
+    middle = 2.0 - half + .05
+    long = middle * np.tan(np.pi / 8)
+    square = lambda x, y, wide, tall: [(x - wide, y - tall), (x + wide, y - tall), (x + wide, y + tall), (x - wide, y + tall)]
+    for k in range(8):
+        blocks = []
+        for way, board in ((np.pi * k / 4, Board(square(0, middle, long, half), *((-.4, .13) if k % 2 else (-.43, .145)), 0, stamp=f"side {k % 2}", spin=2, stone="block")),
+                (np.pi * (k + .5) / 4, Board(square(0, middle / np.cos(np.pi / 8) - .03, half + .02, half + .02), -.46, .16, .06, stamp="big corner", spin=4, stone="block"))):
+            turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+            blocks.append(([board], [], turn @ LAID, HERE))
+        parts += blocks
+    return parts, False
+
+
+def balloon_rope():
+    """What stands on the Balloon Floor: an iron eye on a plate, with a rope tied to it."""
+    parts = [limb((0, .09, 0), (0, .125, 0), .17, .17, -.1, "iron", stamp="plate")]
+    for x, z in ((-.12, -.12), (.12, -.12), (.12, .12), (-.12, .12)):
+        parts.append(limb((x, .12, z), (x, .145, z), .022, .022, .15, "iron", stamp="bolt"))
+    turn = lambda k: np.array([.1 * np.sin(np.pi * k / 4), .245 - .1 * np.cos(np.pi * k / 4), 0])
+    parts += [limb(turn(k), turn(k + 1), .026, .026, .05, "iron", stamp="eye") for k in range(8)]
+    for y in (.325, .37):  # The knot.
+        parts.append(limb((0, y - .02, 0), (0, y + .025, 0), .05 if y < .35 else .036, .045, -.05, "rope"))
+    parts.append(limb((0, .36, 0), (0, 3.43, 0), .018, .018, 0, "rope"))  # Pulled dead straight.
+    parts.append(limb((0, 3.37, 0), (0, 3.43, 0), .034, .034, -.05, "rope"))
+    return parts, False, PROPS / "balloon_floor", 256
+
+
+def balloon():
+    """The balloon over it, big and faded red, down to its knot: panels of cloth sewn together, with a few patches on.
+    Drawn at a smaller size and then blown up, more so in height."""
+    big, tall, foot = 1.19, 1.52, 3.55
+    # Which way each patch faces, in degrees, its height, its size, and its colours.
+    patches = [(103, 4.62, .56, .5, "8a6d42", "75592f"), (52, 5.18, .42, .46, "5d6660", "4c5550"), (148, 5.3, .4, .36, "6f5340", "5c4232"),
+        (212, 4.8, .5, .56, "5d6660", "4c5550"), (272, 5.1, .54, .44, "8a6d42", "75592f"), (318, 4.55, .42, .5, "6f5340", "5c4232")]
+    thread, dark = rgb("cdbb93"), rgb(PLAIN["balloon"][1])
+    chunk = .032
+    speckle = np.random.default_rng(91).random((256, 256)) < .16
+
+    def sewn(image, at):
+        far = np.hypot(at[..., 0], at[..., 2])
+        turn = np.degrees(np.arctan2(at[..., 2], at[..., 0])) % 360
+        up = np.floor(at[..., 1] / chunk)
+        # Seams between the panels, with stitches across them.
+        off = np.round(np.radians((turn % 45) - 22.5) * far / chunk)
+        image[off == 0] = dark
+        image[(abs(off) <= 2) & (up % 5 == 0) & (far > .3)] = thread
+        for way, high, wide, height, light, shade in patches:
+            x = np.round(np.radians((turn - way + 180) % 360 - 180) * far / chunk)
+            y = up - np.floor(high / chunk)
+            half, top = round(wide / 2 / chunk), round(height / 2 / chunk)
+            on = (abs(x) <= half) & (abs(y) <= top)
+            image[(abs(x) <= half + 1) & (abs(y) <= top + 1) & ~on] = dark
+            image[on] = rgb(light)
+            image[on & (speckle[(up % 256).astype(int), (x % 256).astype(int)] | (y == -top) | (x == half))] = rgb(shade)
+            # Stitches over its edges.
+            image[(abs(abs(x) - half) <= 1) & (abs(y) < top) & (y % 4 == 0)] = thread
+            image[(abs(abs(y) - top) <= 1) & (abs(x) < half) & (x % 4 == 0)] = thread
+
+    rings = [(1.94, .07), (2.02, .2), (2.2, .46), (2.45, .68), (2.75, .8), (3.05, .78), (3.3, .62), (3.48, .36), (3.55, .12)]
+    parts = [([Loft([(y, 0, 0, r) for y, r in [(foot + (y - 1.94) * tall, r * big) for y, r in rings]], .05, "balloon", sewn)], [], LAID, HERE)]
+    parts.append(([Loft([(3.39, 0, 0, .13), (3.46, 0, 0, .06), (3.56, 0, 0, .08)], -.1, "balloon")], [], LAID, HERE))
+    return parts, False, PROPS / "balloon_floor"
+
+
+FRONT = ["111 110 111 101 111", "100 101 101 111 010", "110 110 101 111 010", "100 101 101 111 010", "100 101 111 101 010"]
+
+
+def claymore():
+    """The Claymore's mine: three plates bent round towards whoever comes (-Z), so that nobody mistakes the front."""
+    def words(image, at):
+        rows = np.array([[c == "1" for c in row.replace(" ", "0")] for row in FRONT])
+        x, y = np.floor(-at[..., 0] / .03 + 9.5).astype(int), np.floor((.49 - at[..., 1]) / .03).astype(int)
+        on = (x >= 0) & (x < 19) & (y >= 0) & (y < 5) & (at[..., 2] < -.0)
+        on &= rows[np.clip(y, 0, 4), np.clip(x, 0, 18)]
+        image[on] = rgb(PLAIN["olive"][7])
+
+    parts = []
+    for s in (-1, 0, 1):
+        x, z, ahead = s * .25, .055 * abs(s) - .02, (s * np.sin(np.radians(25)), 0, -np.cos(np.radians(25 * s)))
+        parts.append(limb((x, .22, z), (x, .62, z), .137, .07, 0, "olive", ahead, decal=words))
+        for y in (.2, .6):  # Rims.
+            parts.append(limb((x, y, z), (x, y + .045, z), .146, .082, -.12, "olive", ahead, stamp="rim"))
+    for x in (-.13, .13):  # Detonators.
+        parts.append(limb((x, .64, 0), (x, .73, 0), .026, .026, 0, "iron", stamp="cap"))
+    parts.append(limb((-.13, .715, 0), (.13, .715, 0), .012, .012, .1, "rope"))
+    return parts, False, PROPS / "claymore", 256
+
+
+def claymore_legs():
+    """What the Claymore stands on, and all that is left of it once it has gone off."""
+    parts = [limb((-.3, .2, .03), (.3, .2, .03), .03, .03, -.1, "iron")]
+    for x in (-.22, .22):
+        for z in (-.2, .24):
+            parts.append(limb((x, .22, .03), (x * 1.25, 0, z), (.022, .012), .014, 0, "iron", (1, 0, 0), stamp="leg"))
+    return parts, False, PROPS / "claymore", 256
+
+
+DAGAZ = "1000001 1100011 1010101 1001001 1010101 1100011 1000001"
+
+
+LEAN = np.array([[1, 0, 0], [0, -.5 ** .5, .5 ** .5], [0, -.5 ** .5, -.5 ** .5]])  # Cannons are built 45 degrees up and forwards (-Z). Their own z runs out of the mouth.
+
+
+def short_barrel(pivot, stone, wide, bands, paint):
+    """A short fat barrel for a cannon. wide: how wide, next to the Magic Cannon's. bands: (where along it, radius)."""
+    tube = lambda rings, tone: ([Loft([(z, 0, 0, r * wide) for z, r in rings], tone, stone, paint)], [], LEAN, pivot)
+    parts = [tube([(-.60, .16), (-.55, .33), (-.46, .43), (-.05, .43), (.10, .40), (.50, .39)], 0)]
+    for z, r in bands:
+        parts.append(tube([(z - .05, r - .03), (z - .03, r), (z + .03, r), (z + .05, r - .03)], .1))
+    parts.append(tube([(-.76, .05), (-.72, .09), (-.67, .09), (-.58, .05)], .05))  # The knob.
+    for k in range(8):  # The lip round its mouth, which leaves the end sunk in.
+        a, b = [np.array([.41 * wide * np.cos(t) / np.cos(np.pi / 8), .41 * wide * np.sin(t) / np.cos(np.pi / 8), .55]) for t in np.radians([45 * k - 22.5, 45 * k + 22.5])]
+        out = (a + b) / 2 * [1, 1, 0]
+        boards, nails, turn, at = limb(a, b, .085, .05 * wide, .12, stone, out / np.linalg.norm(out), stamp="lip")
+        parts.append((boards, nails, LEAN @ turn, LEAN @ at + pivot))
+    return parts
+
+
+def magic_cannon_barrel():
+    """The Magic Cannon: a black cast iron barrel with a ring of glowing runes carved round it. Keep it in step with the scene's
+    collision and muzzle."""
+    pivot, cell = np.array([0, 1, 0]), .044
+    ring = [DAGAZ] + [RUNES[i] for i in (4, 0, 8, 2, 6, 5, 7)]  # Clockwise from its back, one on each side.
+
+    def carved(image, at):
+        x, y, z = np.moveaxis((at - pivot) @ LEAN, -1, 0)
+        facing = np.round(np.arctan2(x, -y) / (np.pi / 4)).astype(int) % 8
+        for k, rune in enumerate(ring):
+            glyph = np.pad(np.array([[c == "1" for c in row] for row in rune.split()]), 1)
+            edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
+            tall, broad = glyph.shape
+            across = x * np.cos(np.pi * k / 4) + y * np.sin(np.pi * k / 4)
+            i, j = np.floor(across / cell + broad / 2).astype(int), np.floor((.02 - z) / cell).astype(int)
+            on = (facing == k) & (np.hypot(x, y) > .3) & (i >= 0) & (i < broad) & (j >= 0) & (j < tall)
+            i, j = np.clip(i, 0, broad - 1), np.clip(j, 0, tall - 1)
+            image[on & edge[j, i]] = rgb(PLAIN["cast iron"][0])
+            image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
+        image[(z > .49) & (np.hypot(x, y) < .37)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
+
+    return short_barrel(pivot, "cast iron", 1.0, ((-.44, .455), (.08, .435)), carved), False, PROPS / "magic_cannon"
+
+
+def pig_cannon_barrel():
+    """The Pig Cannon's iron barrel, just wide enough for a pig. Keep it in step with the scene's collision and muzzle, and with
+    item_at in its def.tres."""
+    pivot, wide = np.array([0, .95, 0]), .81
+
+    def dark(image, at):
+        x, y, z = np.moveaxis((at - pivot) @ LEAN, -1, 0)
+        image[(z > .49) & (np.hypot(x, y) < .37 * wide)] = rgb(PLAIN["cast iron"][0])  # Down the barrel.
+
+    parts = short_barrel(pivot, "dark iron", wide, ((-.36, .455), (.02, .445)), dark)
+    parts.append(limb((-.62, .95, 0), (.62, .95, 0), .075, .075, .05, "iron", stamp="trunnion"))
+    return parts, False, PROPS / "pig_cannon"
+
+
+def octagon(high):
+    """The base of props that turn by 45 degrees: spaced planks in a frame, `high` at its top. Looks the same after every such turn."""
+    parts = []
+    far = .90  # From the middle to each side.
+    half = far * np.tan(np.pi / 8)
+    wide = lambda z: far - max(abs(z) - half, 0)
+    planks, nails, cuts = [], [], (-far, -.64, -half, -.125, .125, half, .64, far)
+    for i, (a, b) in enumerate(zip(cuts, cuts[1:])):
+        a, b = a + .025 * (i > 0), b - .025 * (i < 6)  # Gaps between them.
+        top = high - .025 + .008 * (i % 2)
+        planks.append(Board([(-wide(a), a), (wide(a), a), (wide(b), b), (-wide(b), b)], high - .15, top, (-.05, .07, -.1, .03, .1, -.04, .06)[i]))
+        z = (a + b) / 2
+        nails += [(np.array([x * (wide(z) - .08), z, top]), np.array([0, 0, 1])) for x in (-1, 1)]
+    parts.append((planks, nails, LAID, HERE))
+    for k in range(8):  # The beams round it.
+        way = np.pi * k / 4
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        inner, outer = (far - .03) * np.tan(np.pi / 8), (far + .07) * np.tan(np.pi / 8)
+        beam = Board([(-outer, 0), (outer, 0), (outer, high), (-outer, high)], far - .03, far + .07, (-.1, .02)[k % 2])
+        parts.append(([beam], [(np.array([x, high / 2, far + .07]), np.array([0, 0, 1])) for x in (-.24, .24)], turn, HERE))
+    return parts
+
+
+def pig_cannon():
+    """The Pig Cannon's wooden carriage: a frame of boards on either side, on an octagon."""
+    parts = []
+    side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for s in (-1, 1):
+        def board(outline, inner, outer, tone, nails):
+            low, high = sorted((s * inner, s * outer))
+            parts.append(([Board(outline, low, high, tone)], [(np.array([z, y, high if s > 0 else low]), np.array([0, 0, s])) for z, y in nails], side, HERE))
+
+        for way, tone in ((-1, -.05), (1, .04)):  # Two legs, leaning together.
+            foot, top = sorted((way * .64, way * .46)), sorted((way * .23, way * .06))
+            board([(foot[0], .24), (foot[1], .24), (top[1], .95), (top[0], .95)], .43, .53, tone, [])
+        board([(-.60, .36), (.60, .36), (.57, .50), (-.57, .50)], .51, .58, .07, [(-.47, .43), (.47, .43)])
+        board([(-.42, .62), (.42, .62), (.39, .74), (-.39, .74)], .51, .58, -.08, [(-.30, .68), (.30, .68)])
+        board([(-.27, .85), (.27, .85), (.23, 1.08), (-.23, 1.08)], .42, .59, .03, [(-.17, .96), (.17, .96)])
+    return parts + octagon(.27), False
+
+
+def rune_glow(name, folder):
+    """Only the runes of a prop, on black, for its material's emission."""
+    image = np.array(Image.open(PROPS / f"{folder}/{name}.png").convert("RGB"))
+    lit = np.any([(image == rgb(code)).all(-1) for code in RUNE_GLOW + GREEN_GLOW], 0)
+    Image.fromarray(image * lit[..., None]).save(PROPS / f"{folder}/{name}_glow.png")
 
 
 def stone_narrow_floor():
     """Narrow Stone Floor: half a Stone Floor, laid out like the Narrow Wood Floor."""
     return stone_floor(1, 26, np.array([0, 0, 1]))
+
+
+def old_stone_wall():
+    return stonework(81, old=True)
+
+
+def old_stone_door():
+    """The Stone Door's opening. Keep it in step with the scene's collision."""
+    return stonework(82, hole=(-.75, .75, 0, 2.7), spring=2.0, old=True)
+
+
+def old_stone_floor():
+    return stone_floor(2, 83, old=True)
+
+
+def old_stone_broken_wall():
+    """Broken Old Stone Wall: crumbled along a diagonal, from the top of its left pillar to a stump on the right.
+
+    The scene has a collision box for the footing and for each row of blocks. Keep them in step.
+    """
+    rng = np.random.default_rng(84)
+    stones = Fieldstone(rng, (-2.2, 2.2), (.34, 4.02), *OLD_BLOCKS)
+    footing = Fieldstone(rng, (-2.2, 2.2), (0, .34), (.34, .35), (.5, .9))
+    boards, ends = [Board([(-2, 0), (2, 0), (2, .34), (-2, .34)], -.13, .13, -.06, stone=footing)], [2]
+    for joints, low, high in zip(stones.joints, stones.rows, stones.rows[1:]):
+        x = 2.35 - (low + high) / 2 + rng.uniform(-.12, .12)
+        joint = joints[np.argmin(abs(joints - x))]
+        ends.append(min(joint if abs(joint - x) < .25 else x, ends[-1] - .1))  # Whole blocks where it can, or else snapped ones.
+    for low, high, below, x, above in zip(stones.rows, stones.rows[1:], ends, ends[1:], ends[2:] + [-1.8]):
+        # Level under the next row, so no light shows between them, and worn down where it is bare.
+        for outline in ([(-2, low), (above, low), (above, high), (-2, high)],
+                [(above, low), (x + rng.uniform(0, .14), low), (x - rng.uniform(.02, .2), high - rng.uniform(.06, .24)), (above, high)]):
+            boards.append(Board(outline, -.1, .1, taper=.004, stone=stones, keep=(0, 1, 3, 4)))
+        if below - x > .56:  # A loose lump on the step below.
+            size, at = rng.uniform(.09, .15), rng.uniform(x + .16, below - .38)
+            boards.append(Board([(at - size, low - .16), (at + size, low - .16), (at + size * .6, low + size * .8), (at - size * .8, low + size)],
+                -.085, .08, rng.choice([-.1, .05]), stone="block"))
+    for x, tall, slip in ((-2, 4.12, 0), (2, .8, .2)):
+        head = .175 - .02 * tall / 4.12
+        boards.append(Board([(x - .175, 0), (x + .175, 0), (x + head, tall), (x - head, tall - slip)], -.175, .175, 0, .02 / 4.12, stone="stack"))
+        boards.append(Board([(x - .195, 0), (x + .195, 0), (x + .19, .36), (x - .19, .36)], -.195, .195, -.06, .005 / .36, "base", stone="block"))
+    return [(aged(boards), [], STANDING, HERE)],
 
 
 def rubble():
@@ -938,6 +1372,25 @@ def spike_trap():
     return [(base, [], LAID, HERE)], False
 
 
+def spinning_blade():
+    """The Spinning Blade's pillar: eight-sided stone, 0.6 m wide and 2 m tall, with a slit all round its middle between two iron lips."""
+    tube = lambda rings, tone, stone: ([Loft([(y, 0, 0, r) for y, r in rings], tone, stone)], [], LAID, HERE)
+    parts = [tube([(low, .3), (low + .44, .3)], tone, "block") for low, tone in ((0, -.05), (.44, .08), (1.12, .04), (1.56, -.06))]
+    parts += [tube([(low, .33), (low + .08, .33)], 0, "iron") for low in (.86, 1.06)]
+    parts += [tube([(0, .36), (.12, .36), (.16, .3)], 0, "block"), tube([(1.84, .3), (1.88, .36), (2, .36)], 0, "block")]  # Its foot and head.
+    return parts + [tube([(.93, .22), (1.07, .22)], 0, "black")], False
+
+
+def spinning_blade_edge():
+    """Its blade, 4 m long from the middle of the pillar, lying flat and pointing to -Z, sharpened on the side it turns to."""
+    parts = [([
+        Board([(-.12, .1), (.16, .1), (.16, 3.6), (-.12, 3.9)], -.022, .022, -.05, stone="steel"),
+        Board([(-.2, .1), (-.11, .1), (-.11, 3.89), (-.2, 4)], -.011, .011, .3, stone="steel"),
+        Board([(.05, .1), (.1, .1), (.1, 3.45), (.05, 3.5)], -.028, .028, -.2, stone="steel"),
+    ], [], LAID, HERE)]
+    return parts, False, PROPS / "spinning_blade"
+
+
 def spike_trap_points():
     """The points of the Spike Trap."""
     return iron_points(np.random.default_rng(44), 0), False, PROPS / "spike_trap", 512
@@ -1007,25 +1460,55 @@ def common_loot_chest_item():
     return parts, muddy, PROPS.parent / "items/common_loot_chest"
 
 
-def loot_chest_item(wood=None):
+def rare_loot_chest_item():
+    """The Rare Loot Chest: the same chest made of steel plates, bound and edged in riveted dark iron."""
+    parts, muddy, _ = loot_chest_item("steel", "dark iron")
+    trim = []
+    for s in (-1, 1):
+        for t in (-1, 1):  # Corner posts.
+            x, z = s * .372, t * .222
+            trim.append(limb((x, .0, z), (x, .324, z), .03, .03, -.05, "dark iron", stamp="post"))
+        trim.append(limb((-.4, .324, s * .232), (.4, .324, s * .232), .022, .022, .08, "dark iron", stamp="rim"))
+        trim.append(limb((s * .385, .324, -.23), (s * .385, .324, .23), .022, .02, .08, "dark iron", (0, 1, 0), stamp="side rim"))
+        trim.append(limb((-.36, .03, s * .232), (.36, .03, s * .232), .022, .014, 0, "dark iron", stamp="base"))
+        # Bands round both ends of the lid.
+        for i in range(5):
+            u, v = [np.radians(18 + 36 * k) for k in (i - .5, i + .5)]
+            r = .247
+            trim.append(limb((s * .375, .324 + r * np.sin(u), r * np.cos(u)), (s * .375, .324 + r * np.sin(v), r * np.cos(v)), .026, .012, .05, "dark iron",
+                (0, np.sin((u + v) / 2), np.cos((u + v) / 2)), stamp="hoop"))
+        trim.append(limb((s * .39, .15, -.09), (s * .39, .15, .09), .022, .025, .1, "dark iron", (1, 0, 0), stamp="handle"))
+        for x in (-.25, .25):  # Studs on the straps.
+            for y in (.09, .23):
+                trim.append(limb((x, y - .017, s * .245), (x, y + .017, s * .245), .017, .013, .15, "steel", stamp="stud"))
+    trim.append(limb((0, .215, .262), (0, .39, .262), .078, .012, .02, "dark iron"))  # The lock, and its keyhole.
+    trim.append(limb((0, .3, .27), (0, .33, .27), .015, .006, -.5, "black"))
+    trim.append(limb((0, .262, .27), (0, .305, .27), (.013, .007), .006, -.5, "black"))
+    for x in (-.058, .058):
+        for y in (.235, .37):
+            trim.append(limb((x, y - .01, .27), (x, y + .01, .27), .01, .01, .2, "steel", stamp="rivet"))
+    return parts + trim, muddy, PROPS.parent / "items/rare_loot_chest"
+
+
+def loot_chest_item(wood=None, metal="iron"):
     """The Loot Chest itself: planks under a round lid, bound in iron. 0.8 m wide, standing on its origin."""
     rng = np.random.default_rng(62)
-    straps = (-.25,) if wood else (-.25, .25)
+    straps = (-.25,) if wood == "rotten" else (-.25, .25)
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     parts = []
     for turn, half, front in ((STANDING, .38, .23), (quarter @ quarter, .38, .23), (quarter, .2, .37), (quarter.T, .2, .37)):
         boards = [Board(level(-half, half, y, y, .054), front - .03, front, rng.uniform(-.1, .06), stone=wood) for y in (.054, .162, .27)]
         if half > .3:
-            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone="iron") for x in straps]
-        if turn is STANDING and not wood:
-            boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone="iron"))
+            boards += [Board([(x - .04, 0), (x + .04, 0), (x + .04, .324), (x - .04, .324)], front - .03, front + .014, -.12, stone=metal) for x in straps]
+        if turn is STANDING and wood != "rotten":
+            boards.append(Board([(-.065, .23), (.065, .23), (.065, .38), (-.065, .38)], front, front + .035, .06, stone=metal))
         parts.append((boards, [], turn, HERE))
     parts.append(([Board(level(-.36, .36, 0, 0, .2), 0, .02, -.15, stone=wood)], [], LAID, HERE))
     lid = np.array([0, .324, 0])
     for angle in np.radians([18, 54, 90, 126, 162]):  # Slats round the lid, front to back.
         c, s = np.cos(angle), np.sin(angle)
         slat = [Board(level(-.39, .39, 0, 0, .0765), .205, .235, rng.uniform(-.06, .1), stone=wood)]
-        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone="iron") for x in straps]
+        slat += [Board([(x - .04, -.08), (x + .04, -.08), (x + .04, .08), (x - .04, .08)], .205, .249, -.08, stone=metal) for x in straps]
         parts.append((slat, [], np.array([[1, 0, 0], [0, c, s], [0, -s, c]]), lid))
     ends = [[(-.236, 0), (.236, 0), (.191, .139), (-.191, .139)], [(-.191, .139), (.191, .139), (.073, .225), (-.073, .225)]]
     parts.append(([Board(outline, -.37, .37, -.12, keep=(0, 1), stone=wood) for outline in ends], [], quarter, lid))
@@ -1120,15 +1603,10 @@ def pyro_turret():
             parts.append(limb(base + along * d0 + out * r0, base + along * d1 + out * r1, (r0 * wide, r1 * wide), thick, tone, stone, out, **more))
 
     for s in (-1, 1):
-        parts.append(limb((s * .56, .07, .92), (s * .56, .07, -.72), .11, .07, -.08, None, up))
         for z, top in ((-.52, -.3), (.1, -.14)):
             parts.append(limb((s * .56, .12, z), (s * .07, .98, top), .06, .05, .02, None, (0, 0, 1)))
-    for z in (.8, .25, -.52):
-        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
-    for x, tone in ((-.24, .05), (0, -.07), (.24, .02)):
-        parts.append(limb((x, .24, .92), (x, .24, .13), .115, .025, tone, None, up))
     # The tank: a foot ring, rounded ends, a red band, and a collar round the valve.
-    ring(tank, .22, .26, .22, .36, .015, -.1, "enamel", stamp="foot")
+    ring(tank, .22, .24, .22, .36, .015, -.1, "enamel", stamp="foot")
     for n, (r0, d0, r1, d1) in enumerate(((.21, .32, .3, .42), (.3, .42, .3, 1.12), (.3, 1.12, .23, 1.25), (.23, 1.25, .05, 1.32))):
         ring(tank, r0, d0, r1, d1, .015, (-.12, 0, .08, .14)[n], "enamel", stamp="tank%d" % n)
     ring(tank, .306, .7, .306, .84, .015, .05, "red", stamp="band")
@@ -1149,7 +1627,7 @@ def pyro_turret():
         for k in range(6):
             z = -.1 - .11 * k - .055 * (n % 2)
             parts.append(limb(out * .129 + [0, high, z + .028], out * .129 + [0, high, z - .028], .027, .002, 0, "black", out, keep=(0,), stamp="hole"))
-    return parts, False
+    return parts + octagon(.27), False
 
 
 def arrow_parts(tip=HERE):
@@ -1180,6 +1658,129 @@ def shortsword():
     return parts, False, PROPS.parent / "items/shortsword", 256
 
 
+def throwing_knife():
+    """The Throwing Knife item, pointing up +Y with its grip at the origin and its edges towards x: one flat leaf of steel, wrapped with cord."""
+    parts = [
+        limb((0, .055, 0), (0, .15, 0), (.017, .034), .008, .2, "steel"),  # The blade.
+        limb((0, .15, 0), (0, .27, 0), (.034, .002), .008, .2, "steel"),
+        limb((0, .055, 0), (0, .2, 0), (.007, .004), .0095, -.1, "steel"),
+        limb((0, -.05, 0), (0, .06, 0), .015, .012, -.1, "rope"),
+        limb((0, -.09, 0), (0, -.045, 0), (.024, .018), .009, -.05, "steel"),
+    ]
+    return parts, False, PROPS.parent / "items/throwing_knife", 256
+
+
+def dart():
+    """One of the Darts, pointing up +Y with its grip at the origin."""
+    parts = [
+        limb((0, .06, 0), (0, .16, 0), (.009, .001), .007, .1, "steel"),
+        limb((0, -.045, 0), (0, .065, 0), .015, .015, .1, None),
+        limb((0, -.15, 0), (0, -.04, 0), .006, .006, -.1, None),
+    ]
+    parts += [limb((0, -.155, 0), (0, -.065, 0), (.042, .012), .004, .1, "red", way, stamp="feather") for way in ((0, 0, 1), (1, 0, 0))]
+    return parts, False, PROPS.parent / "items/darts", 256
+
+
+def dartboard():
+    """The Dartboard: a round of planks, 1 m across, with an iron hoop and a painted target on top."""
+    n = 16
+    corner = lambda i, r: (r * np.cos(np.pi * (2 * i + 1) / n), r * np.sin(np.pi * (2 * i + 1) / n))
+
+    def target(image, at):
+        far = np.hypot(at[..., 0], at[..., 2])
+        slice_ = np.floor(np.degrees(np.arctan2(at[..., 0], -at[..., 2])) / 30 + .5).astype(int) % 2
+        shade = (np.floor(at[..., 0] * 9) % 2 == 0).astype(int)  # The planks show through the paint.
+        tones = lambda name, k: np.array([rgb(PLAIN[name][k]), rgb(PLAIN[name][k - 1])])[shade]
+        dark, light = tones("black", 5), tones("rope", 5)
+        red, green = (np.array([rgb(a), rgb(b)])[shade] for a, b in (("8a2f2a", "7c2925"), ("3f5a35", "384f2f")))
+        paint = np.where((slice_ == 0)[..., None], dark, light)
+        paint = np.where((((far > .335) & (far < .385)) | ((far > .19) & (far < .235)))[..., None], np.where((slice_ == 0)[..., None], red, green), paint)
+        paint = np.where((far < .088)[..., None], green, paint)
+        paint = np.where((far < .044)[..., None], red, paint)
+        on = (at[..., 1] > .085) & (far < .385)
+        image[on] = paint[on]
+
+    parts = []
+    for i in range(0, n, 2):
+        rim = [corner(i + k, .455) for k in range(3)]
+        parts.append(([Board([(0, 0), *rim], 0, .09, (-.06, .03, -.02, .05)[i // 2 % 4], keep=(0,), decal=target)], [], LAID, HERE))
+    for i in range(n):  # The hoop.
+        way = 2 * np.pi * (i + 1) / n
+        half = lambda r: r * np.tan(np.pi / n)
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        parts.append(([Board([(-half(.485), 0), (half(.485), 0), (half(.485), .1), (-half(.485), .1)], .445, .485, (-.05, .05)[i % 2], stone="iron", keep=(0, 1, 4))], [], turn, HERE))
+    return parts, False
+
+
+def sledgehammer():
+    """The Sledgehammer item, pointing up +Y with its grip at the origin and the faces of its head towards x."""
+    parts = [
+        limb((0, -.3, 0), (0, .66, 0), .019, .016, -.04, None),
+        limb((0, -.32, 0), (0, -.27, 0), .024, .021, -.1, "iron"),
+        limb((0, .47, 0), (0, .53, 0), .024, .021, -.1, "iron"),  # A collar under the head.
+        limb((-.1, .6, 0), (.1, .6, 0), .058, .058, -.12, "steel"),
+    ]
+    for s in (-1, 1):  # Wider faces, bevelled at the end.
+        parts.append(limb((s * .1, .6, 0), (s * .155, .6, 0), .07, .07, .02, "steel"))
+        parts.append(limb((s * .155, .6, 0), (s * .175, .6, 0), (.07, .052), .06, .14, "steel"))
+    return parts, False, PROPS.parent / "items/sledgehammer", 256
+
+
+def greatsword():
+    """The Greatsword item, pointing up +Y with its grip at the origin and its edges towards x."""
+    parts = [
+        limb((0, .2, 0), (0, 1.08, 0), (.058, .046), .011, .2, "steel"),  # The blade.
+        limb((0, 1.08, 0), (0, 1.27, 0), (.046, .003), .011, .2, "steel"),
+        limb((0, .2, 0), (0, .95, 0), (.016, .009), .0135, -.12, "steel"),
+        limb((0, .1, 0), (0, .2, 0), .03, .015, -.05, "steel"),
+        limb((-.17, .1, 0), (.17, .1, 0), .02, .022, -.12, "iron"),  # The guard, with turned-up ends.
+        limb((0, -.29, 0), (0, .09, 0), .02, .017, -.12, None),
+        limb((0, -.11, 0), (0, -.085, 0), .024, .021, -.1, "iron"),
+        limb((0, -.345, 0), (0, -.285, 0), (.024, .036), .026, -.08, "iron"),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((s * .16, .1, 0), (s * .2, .145, 0), (.018, .012), .018, -.05, "iron"))
+        parts.append(limb((s * .025, .2, 0), (s * .075, .235, 0), (.016, .004), .011, 0, "steel"))
+    return parts, False, PROPS.parent / "items/greatsword"
+
+
+def mystery_potion(name="mystery_potion", liquid="potion", sign="01110 10001 00001 00110 00100 00000 00100"):
+    """The Mystery Potion item: a corked flask of murky violet, pointing up +Y with its grip at the middle of the glass."""
+    def murk(image, at):
+        x, y, z = np.floor(at[..., 0] / .0115), np.floor(at[..., 1] / .0115), at[..., 2]
+        mark = np.array([[c == "1" for c in row] for row in sign.split()])
+        i, j = (np.where(z > 0, x, -1 - x) + 2).astype(int), (2 - y).astype(int)
+        on = (abs(z) > .03) & (i >= 0) & (i < 5) & (j >= 0) & (j < 7)
+        on &= mark[np.clip(j, 0, 6), np.clip(i, 0, 4)]
+        image[at[..., 1] > .048] = rgb(PLAIN["glass"][5])
+        image[on] = rgb(CREAM[6])
+
+    parts = [([Loft([(-.075, 0, 0, .05), (-.06, 0, 0, .072), (-.02, 0, 0, .084), (.02, 0, 0, .076), (.055, 0, 0, .045), (.075, 0, 0, .026), (.12, 0, 0, .024)], 0, liquid, murk)], [], LAID, HERE)]
+    parts.append(([Loft([(.112, 0, 0, .033), (.128, 0, 0, .033)], .1, "glass")], [], LAID, HERE))
+    parts.append(limb((0, .12, 0), (0, .165, 0), (.019, .023), .02, .1, None))
+    return parts, False, PROPS.parent / f"items/{name}", 256
+
+
+def health_potion():
+    """The same flask, but red and with a cross on it."""
+    return mystery_potion("health_potion", "red potion", "00000 00100 00100 11111 00100 00100 00000")
+
+
+def poison_potion():
+    """The same flask, but green and with a skull on it."""
+    return mystery_potion("poison_potion", "green potion", "01110 11111 10101 11111 01110 01010 00000")
+
+
+def speed_potion():
+    """The same flask, but yellow and with a lightning bolt on it."""
+    return mystery_potion("speed_potion", "gold potion", "00011 00110 01100 11111 00110 01100 11000")
+
+
+def ironskin_potion():
+    """The same flask, but steel grey and with a shield on it."""
+    return mystery_potion("ironskin_potion", "steel potion", "11111 11011 10001 11011 11111 01110 00100")
+
+
 def crossbow(loaded=True):
     """The Crossbow item, shooting towards +Y with its top towards +X and its handle on the origin."""
     top, front = (1, 0, 0), (0, 1, 0)
@@ -1206,13 +1807,55 @@ def spent_crossbow():
     return crossbow(False)
 
 
+def c4():
+    """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
+    front = (1, 0, 0)
+    parts = [limb((-.006, -.055, 0), (-.006, .165, 0), .062, .024, .1, "olive", front)]
+    for y in (-.025, .125):
+        parts.append(limb((-.006, y, 0), (-.006, y + .022, 0), .065, .027, 0, "black", front))
+    parts += [
+        limb((.018, .02, 0), (.018, .095, 0), .036, .012, .1, "black", front),
+        limb((.024, .055, -.008), (.024, .083, -.008), .02, .008, .1, "steel", front),
+        limb((.027, .03, .018), (.027, .042, .018), .006, .007, .2, "red", front),
+        limb((.022, .09, .022), (.022, .135, .045), .005, .005, .1, "red", front),
+        limb((.022, .09, .006), (.022, .14, -.02), .005, .005, .1, "rope", front),
+        limb((.018, .09, -.028), (.018, .215, -.028), .004, .004, 0, "steel", front),
+    ]
+    return parts, False, PROPS.parent / "items/c4", 256
+
+
+def c4_trigger():
+    """The trigger left in the hand once the C4 is thrown, its button on top."""
+    front = (1, 0, 0)
+    return [
+        limb((0, -.075, 0), (0, .075, 0), (.018, .022), .017, .05, "black", front),
+        limb((0, .07, 0), (0, .088, 0), .026, .021, 0, "steel", front),
+        limb((0, .085, .008), (0, .106, .008), .011, .011, .1, "red", front),
+        limb((0, .085, -.018), (0, .19, -.018), .004, .004, .1, "steel", front),
+    ], False, PROPS.parent / "items/c4_trigger", 256
+
+
+def slingshot():
+    """The Slingshot item, a forked branch pointing up +Y with its grip at the origin, shooting towards +X."""
+    parts = [
+        limb((0, -.09, 0), (0, .075, 0), (.016, .019), .017, -.03, None),
+        limb((0, -.05, 0), (0, .045, 0), .021, .021, .05, "rope"),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((0, .06, 0), (0, .13, s * .066), (.018, .015), .015, .03, None, (1, 0, 0)))
+        parts.append(limb((0, .12, s * .064), (0, .215, s * .08), (.015, .013), .014, .06, None, (1, 0, 0)))
+        parts.append(limb((0, .185, s * .076), (0, .2, s * .078), .018, .019, 0, "red", (1, 0, 0)))
+        parts.append(limb((0, .193, s * .077), (-.09, .15, s * .02), .007, .004, 0, "red", (0, 1, 0)))
+    parts.append(limb((-.09, .15, -.026), (-.09, .15, .026), .017, .005, -.05, "rope", (-1, 0, 0)))  # The pouch.
+    return parts, False, PROPS.parent / "items/slingshot", 256
+
+
 def autocrossbow():
     """Autocrossbow: a steel crossbow on a low wooden stand, with cogs on its side.
     2 m square, 0.9 m tall, and it shoots towards -Z from 0.8 m up, low enough to hit a pig."""
     up, ahead = (0, 1, 0), (0, 0, -1)
     parts = []
     for s in (-1, 1):
-        parts.append(limb((s * .56, .07, .9), (s * .56, .07, -.72), .11, .07, -.08, None, up))
         parts.append(limb((s * .56, .12, .62), (s * .16, .6, .4), .07, .06, .02, None, (0, 0, 1)))
         parts.append(limb((s * .56, .12, -.52), (s * .16, .6, -.3), .07, .06, .02, None, (0, 0, 1)))
         parts.append(limb((s * .075, .725, .88), (s * .075, .725, -.78), .035, .035, .08, None, up))  # The groove.
@@ -1221,8 +1864,6 @@ def autocrossbow():
         parts.append(limb((0, .62, -.74), (s * .5, .64, -.68), (.085, .075), .03, .05, "iron", ahead))
         parts.append(limb((s * .49, .64, -.683), (s * .93, .66, -.42), (.075, .04), .025, .1, "iron", ahead))
         parts.append(limb((s * .9, .67, -.42), (0, .74, .2), .012, .012, .1, "rope", up))
-    for z in (.62, -.52):
-        parts.append(limb((-.72, .17, z), (.72, .17, z), .1, .05, -.02, None, up))
     parts.append(limb((0, .605, .92), (0, .605, -.78), .14, .085, 0, None, up))  # The stock.
     # Two meshing cogs on the right, and a crank on the left.
     side = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
@@ -1237,7 +1878,7 @@ def autocrossbow():
     parts.append(limb((-.12, .55, .42), (-.34, .55, .42), .03, .03, -.1, "iron", up))
     parts.append(limb((-.33, .52, .42), (-.33, .87, .56), .035, .02, 0, "iron", (-1, 0, 0)))
     parts.append(limb((-.33, .84, .55), (-.56, .84, .55), .035, .035, .1, None, up))
-    return parts, False
+    return parts + octagon(.2), False
 
 
 def saw():
@@ -1366,6 +2007,68 @@ def bomb():
     return parts, False, PROPS.parent / "items/bomb"
 
 
+def wrecking_ball():
+    """What the Wrecking Ball hangs from: a floating block of stone with a glowing rune on every side, and an iron eye under it."""
+    glyph = np.array([[c == "1" for c in row] for row in RUNES[8].split()])
+    glyph = np.pad(glyph, 1)
+    edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
+    tall, broad = glyph.shape
+    cell = .075
+
+    def carved(image, at):
+        side = np.where(abs(at[..., 0]) > .40, at[..., 2], at[..., 0])
+        i, j = np.floor(side / cell + broad / 2).astype(int), np.floor((1 - at[..., 1]) / cell + tall / 2).astype(int)
+        on = (abs(at[..., 1] - 1) < .41) & (i >= 0) & (i < broad) & (j >= 0) & (j < tall)
+        i, j = np.clip(i, 0, broad - 1), np.clip(j, 0, tall - 1)
+        image[on & edge[j, i]] = rgb(STONE[1])
+        image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
+
+    parts = [([Board([(-.42, -.42), (.42, -.42), (.42, .42), (-.42, .42)], .58, 1.42, 0, stone="block", decal=carved)], [], LAID, HERE)]
+    for y in (.56, 1.38):  # Iron round its top and bottom.
+        parts.append(limb((0, y, 0), (0, y + .06, 0), .45, .45, 0, "iron"))
+    turn = lambda k: np.array([0, .46 - .1 * np.cos(np.pi * k / 4), .1 * np.sin(np.pi * k / 4)])
+    parts += [limb(turn(k), turn(k + 1), .03, .03, .05, "iron", (1, 0, 0), stamp="eye") for k in range(8)]
+    return parts, False
+
+
+def wrecking_ball_swing():
+    """The ball and its chain, hanging from the origin. Keep it in step with core/content/wrecking_ball.gd."""
+    middle = -5.0
+    high = np.radians([-90, -66, -42, -20, 20, 42, 66, 90])
+    ball = [(middle + np.sin(a) * .97, 0, 0, max(np.cos(a) * .95, .12)) for a in high]
+    parts = [([Loft(ball, .1, "dark iron")], [], LAID, HERE)]
+    parts.append(([Loft([(middle + z, 0, 0, r) for z, r in ((-.17, .9), (-.13, .96), (.13, .96), (.17, .9))], -.12, "dark iron")], [], LAID, HERE))
+    for k in range(8):  # Studs round the belt.
+        way = np.array([np.sin(np.pi * k / 4), 0, np.cos(np.pi * k / 4)])
+        parts.append(limb(way * .93 + [0, middle, 0], way * 1.0 + [0, middle, 0], .06, .06, .1, "iron", (0, 1, 0), stamp="stud"))
+    parts.append(([Loft([(middle + .9, 0, 0, .2), (middle + 1.02, 0, 0, .16)], -.05, "dark iron")], [], LAID, HERE))
+    outline = [(-.1, -.13), (-.1, .13), (0, .23), (.1, .13), (.1, -.13), (0, -.23)]
+    for i in range(11):
+        y = -.13 - .375 * i
+        for (a, b), (c, d) in zip(outline, outline[1:] + outline[:1]):
+            ends = [np.array([p, y + q, 0] if i % 2 == 0 else [0, y + q, p]) for p, q in ((a, b), (c, d))]
+            parts.append(limb(*ends, .035, .035, .05 * (i % 2), "iron", (0, 0, 1) if i % 2 == 0 else (1, 0, 0), stamp=f"link {i % 2}"))
+    return parts, False, PROPS / "wrecking_ball"
+
+
+def grenade():
+    """The Frag Grenade item: an iron egg cut into squares, with its middle on the origin, and a short fuse on top."""
+    def grooves(image, at):
+        turn = np.degrees(np.arctan2(at[..., 2], at[..., 0])) % 45
+        across = np.min([abs(at[..., 1] - y) for y in (-.045, -.003, .039)], 0) < .007
+        image[(abs(turn - 22.5) < 5) | across] = rgb(PLAIN["olive"][1])
+
+    rings, bands = [], [(-.085, .046, .062), (-.045, .068, .076), (-.003, .078, .074), (.039, .07, .056)]
+    for y, low, high in bands:
+        rings += [(y, 0, 0, low - .007), (y + .006, 0, 0, low), (y + .034, 0, 0, high), (y + .04, 0, 0, high - .009)]
+    parts = [([Loft(rings, 0, "olive", grooves)], [], LAID, HERE)]
+    parts.append(limb((0, .07, 0), (0, .1, 0), .032, .032, -.1, "iron"))
+    parts.append(limb((0, .1, 0), (0, .115, 0), .02, .02, .05, "iron"))
+    parts.append(limb((0, .11, 0), (.012, .15, 0), .008, .008, .1, "rope"))
+    parts.append(limb((.011, .147, 0), (.036, .175, 0), .008, .008, .1, "rope"))
+    return parts, False, PROPS.parent / "items/grenade", 256
+
+
 class Loft(Board):
     """A closed eight-sided tube along z, for rounder things. `rings` are (z, x, y, radius), back to front."""
     CORNERS = [(.42, -1), (1, -.42), (1, .42), (.42, 1), (-.42, 1), (-1, .42), (-1, -.42), (-.42, -1)]
@@ -1439,6 +2142,36 @@ def pig():
     blobs = [([(0, -.08, .05, .84), (.065, -.08, .05, .77)], .0), ([(0, .42, -.42, .55), (.052, .42, -.42, .49)], -.08), ([(0, -.5, .5, .46), (.05, -.5, .5, .4)], .05),
         ([(.02, -.05, .02, .5), (.076, -.05, .02, .47)], -.22), ([(.02, .5, .45, .24), (.09, .5, .45, .17)], .08), ([(.02, -.6, -.35, .2), (.095, -.6, -.35, .13)], -.04)]
     return [([Loft(rings, tone, "mud")], [], LAID, HERE) for rings, tone in blobs], False
+
+
+def princess():
+    """The Princess's cage: rusty iron bars round a red carpet, flat on top and held shut by a padlock. 2 m square and 2.4 m tall.
+    Keep it in step with the scene's collision."""
+    metal = "rusty"
+    parts = [([Board(level(x - .3, x + .3, .055, .055, .035), -.92, .92, tone, stone=metal)], [], np.eye(3), HERE) for x, tone in ((-.62, -.05), (0, .06), (.62, -.12))]
+    parts += [([Board(level(-.94, .94, .032, .032, .06), z - .06, z + .06, -.2, stone=metal)], [], np.eye(3), HERE) for z in (-.84, .84)]
+    parts.append(([Board(level(-.60, .60, .080, .080, .022), -.78, .78, .05, stone="red")], [], np.eye(3), HERE))
+    for x in (-.87, .87):
+        for z in (-.87, .87):
+            parts.append(limb((x, .05, z), (x, 2.36, z), .06, .06, -.06, metal, ahead=(0, 0, z), stamp="post"))
+    for k in range(4):  # The sides, each with two rails and five bars that nobody measured.
+        way = np.pi * k / 2
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        out = turn @ [0, 0, 1]
+        for y, tone in ((.17, -.10), (2.32, .06)):
+            parts.append(limb(turn @ [-.93, y, .90], turn @ [.93, y, .90], .065, .035, tone, metal, ahead=out, stamp="rail%s" % (y > 1)))
+        parts.append(limb(turn @ [-.93, 1.19, .925], turn @ [.93, 1.19, .925], .05, .02, .04, metal, ahead=out, stamp="band"))
+        for n, x in enumerate((-.58, -.29, 0, .29, .58)):
+            lean = .03 * ((n * 3 + k) % 3 - 1)
+            parts.append(limb(turn @ [x, .12, .87], turn @ [x + lean, 2.32, .87], .027, .027, .06 * ((n + k) % 3 - 1), metal, ahead=out, stamp="bar%d" % (n % 3)))
+    for n, x in enumerate((-.58, -.29, 0, .29, .58)):  # The top.
+        parts.append(limb((x, 2.33, -.88), (x, 2.33, .88), .027, .027, .06 * (n % 3 - 1), metal, ahead=(0, 1, 0), stamp="bar%d" % (n % 3)))
+    parts.append(limb((-.88, 2.365, 0), (.88, 2.365, 0), .05, .02, .04, metal, ahead=(0, 1, 0), stamp="band_top"))
+    parts.append(limb((.145, 1.02, -.985), (.145, 1.22, -.985), .085, .035, .05, "iron", ahead=(0, 0, -1), stamp="lock"))
+    for s in (-1, 1):
+        parts.append(limb((.145 + s * .05, 1.21, -.985), (.145 + s * .05, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle"))
+    parts.append(limb((.08, 1.33, -.985), (.21, 1.33, -.985), .014, .014, .1, "iron", ahead=(0, 0, -1), stamp="shackle_top"))
+    return parts, False
 
 
 def testing_block():
@@ -1599,12 +2332,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "pig", "pig_body", "pig_head", "pig_leg", "start_banner", "finish_banner", "dice_tray"]:
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
+        if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
+            rune_glow(name, name.removesuffix("_barrel"))
         if name == "saw_blade":
             half_blades()

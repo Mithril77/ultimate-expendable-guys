@@ -11,3 +11,4 @@ is_small = true
 small_size = Vector3i(1, 1, 8)
 rarity = 1
 health = 2500
+is_danger = true

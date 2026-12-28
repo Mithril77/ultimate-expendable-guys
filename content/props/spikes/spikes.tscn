@@ -36,6 +36,7 @@ collision_mask = 2
 script = ExtResource("hazard")
 damage = 1000
 min_fall_speed = 10.0
+impales = true
 
 [node name="Shape" type="CollisionShape3D" parent="Points"]
 shape = SubResource("points")

@@ -1,6 +1,6 @@
 extends Control
-## Where players open the loot chests they carried to the finish. The character on the menu
-## stage tries on whatever comes out.
+## Where players open the loot chests they carried to the finish. The menu makes way for a chest that opens on the
+## stage, and comes back once they have claimed what was in it.
 
 signal closed
 
@@ -9,7 +9,9 @@ signal closed
 ## Chest id -> [its label, its button]
 var _rows: Dictionary[StringName, Array] = {}
 
-@onready var _found: Label = $Panel/Box/Found
+const TURN_SPEED := 0.01 ## Radians per pixel dragged.
+
+@onready var _prize: Control = $Prize
 
 
 func _ready() -> void:
@@ -17,14 +19,16 @@ func _ready() -> void:
 		if item.is_loot:
 			_add_chest(item)
 	$Panel/Box/Back.pressed.connect(closed.emit)
+	$Prize/Claim.pressed.connect(_show)
 	visibility_changed.connect(_show)
+	stage.chest_show.revealed.connect(_prize.show)
 
 
 ## Every kind of chest has a prop with the same name.
 func _add_chest(item: ItemDef) -> void:
 	var column := VBoxContainer.new()
 	var icon := PropIcon.new()
-	icon.custom_minimum_size = Vector2(230, 180)
+	icon.custom_minimum_size = Vector2(215, 170)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var title := Label.new()
 	title.text = item.display_name
@@ -44,14 +48,11 @@ func _add_chest(item: ItemDef) -> void:
 
 
 func _show() -> void:
-	stage.look(&"body" if visible else &"menu")
-	_found.text = ""
-	_dress()
-	_refresh()
-
-
-func _dress() -> void:
+	stage.look(&"loot" if visible else &"menu")
+	$Panel.show()
+	_prize.hide()
 	stage.dress(Outfit.load_saved())
+	_refresh()
 
 
 func _refresh() -> void:
@@ -66,14 +67,27 @@ func _open_one(chest: StringName) -> void:
 	var id := Collection.open_chest(chest)
 	if id == &"":
 		return
-	Sfx.play_flat(&"chest_open")
 	var def: CosmeticDef = Registry.cosmetics[id]
 	var is_new := Outfit.colors(def.base).size() == 1
-	_found.text = def.display_name if is_new else "%s (new color)" % def.display_name
-	_found.modulate = PropDef.RARITY_COLORS[def.rarity]
-	_dress()
-	if def.slot == &"under": # Or it could not be seen.
-		stage.model.take_off(&"upper")
-		stage.model.take_off(&"lower")
-	stage.model.put_on(def.slot, id)
-	_refresh()
+	$Prize/Found.text = def.display_name if is_new else "%s (new color)" % def.display_name
+	$Prize/Found.modulate = PropDef.RARITY_COLORS[def.rarity]
+	$Panel.hide()
+	stage.dress(_wearing_only(def))
+	stage.open_chest(chest, def)
+
+
+## Their own head and skin, and nothing else but the basic undergarments and this.
+func _wearing_only(def: CosmeticDef) -> Dictionary:
+	var own := Outfit.load_saved()
+	var outfit := {female = own.female}
+	for slot: StringName in [&"hair", &"hair_color", &"beard", &"eyes", &"skin"]:
+		outfit[slot] = own[slot]
+	outfit = Outfit.cleaned(outfit)
+	outfit[def.slot] = def.id
+	return outfit
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _prize.visible and event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		stage.chest_show.turning = false
+		stage.model.rotation.y += event.relative.x * TURN_SPEED

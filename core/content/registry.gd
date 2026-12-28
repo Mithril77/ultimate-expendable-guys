@@ -7,6 +7,7 @@ var items: Dictionary[StringName, Resource] = {}
 var maps: Dictionary[StringName, Resource] = {}
 var modes: Dictionary[StringName, Resource] = {}
 var cosmetics: Dictionary[StringName, Resource] = {}
+var statuses: Dictionary[StringName, Resource] = {}
 
 
 func _ready() -> void:
@@ -14,6 +15,7 @@ func _ready() -> void:
 	items = _scan("res://content/items/")
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
+	statuses = _scan("res://content/statuses/")
 	cosmetics = _scan("res://content/cosmetics/")
 	var hers := _scan("res://content/cosmetics_female/", "female/")
 	for id in hers:
@@ -21,6 +23,11 @@ func _ready() -> void:
 		cosmetics[id] = hers[id]
 	for def: CosmeticDef in cosmetics.values():
 		_add_colors(def)
+
+
+## The ids of the maps a match can be played on.
+func playable_maps() -> Array[StringName]:
+	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever

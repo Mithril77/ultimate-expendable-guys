@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/sledgehammer/sledgehammer.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/sledgehammer/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="swing"]
+script = ExtResource("attack")
+move = &"hammer_swing"
+sound = &"heavy_swing"
+damage = 30
+prop_damage_scale = 3.0
+reach = 2.4
+arc_degrees = 120.0
+hit_delay = 0.6
+duration = 1.5
+cooldown = 1.8
+knockback = 9.0
+knockout_chance = 0.35
+
+[sub_resource type="Resource" id="heavy"]
+script = ExtResource("attack")
+move = &"slam"
+sound = &"heavy_swing"
+damage = 75
+prop_damage_scale = 3.0
+reach = 2.4
+arc_degrees = 50.0
+hit_delay = 1.2
+duration = 2.4
+knockback = 13.0
+knockout_chance = 0.75
+
+[resource]
+script = ExtResource("script")
+display_name = "Sledgehammer"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+light = SubResource("swing")
+heavy = SubResource("heavy")

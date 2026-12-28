@@ -9,8 +9,7 @@ extends Resource
 @export var icon: Texture2D
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
-## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
-## nobody has it, it tumbles around as a LooseItem.
+## Worn on the head as the cosmetic with the same id. `light` is how it is thrown.
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
@@ -18,15 +17,32 @@ extends Resource
 @export var in_arms := false
 ## A chest. Whoever brings it to the finish keeps it, to open in the menu.
 @export var is_loot := false
+## A potion: left click drinks it, which uses it up and gives one of these at random, from content/statuses.
+## Right click throws it, and where it breaks it gives that to everyone in the splash.
+@export var drinks: Array[StringName] = []
+@export var liquid := Color.WHITE ## The colour of a potion's splash.
 ## Relative chance of each PropDef.Rarity coming out of a chest, common first.
-@export var loot_chances: Array[float] = [70.0, 30.0]
+@export var loot_chances: Array[float] = [70.0, 30.0, 0.0]
 ## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
 @export var fuse_seconds := 0.0
+## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
+@export var is_grenade := false
+@export var blast: BlastDef ## For bombs, grenades and C4.
+## C4: left click throws its brick, which sticks to what it hits, and leaves this item in hand. Right click blows it up, thrown or not.
+@export var trigger := &""
+## What is left of C4 in the hand. In MatchState its `fired` is the uid of the brick it sets off.
+@export var is_trigger := false
 ## Stands for whoever a player has over their shoulder, so that bodies follow the same rules as chests. No scene.
 @export var is_body := false
 
 ## If above 0 this is an animal with that much health: awake, it wanders around by itself. Its scene uses pig_model.gd.
 @export var animal_health := 0
+## The Princess: an animal that stands, keeps away from danger and hardly wanders, and goes over the shoulder like a body.
+## Once someone brings her to the finish alive, her prop is empty for good. Its scene uses princess_model.gd.
+@export var is_person := false
+@export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
+@export var complaint := &"" ## What it says when someone picks it up awake, if anything.
+@export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
 
 @export var light: AttackDef ## Left click.
 @export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
@@ -36,6 +52,16 @@ extends Resource
 ## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone.
 @export var spent := &""
 @export var shots := 1
+## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
+## They start each round stuck in their board.
+@export var is_dart := false
+## Loaded or empty: worn flat on the belt.
+@export var is_slingshot := false
+## A slingshot's stone. If set, it shoots these instead of arrows, which fall like darts but are gone once they hit something.
+@export var stone: PackedScene
+
+const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
+const DART_DEPTH := 0.03
 
 ## Folder name, filled in by Registry.
 var id := &""
@@ -47,16 +73,58 @@ func attack(is_heavy: bool) -> AttackDef:
 
 ## Whether left click throws it.
 func is_thrown() -> bool:
-	return is_hat or in_arms or is_body
+	return is_hat or is_grenade or in_arms or is_body
 
 
-## A model of this lying flat, or standing if it is held in both arms, with its middle on `at`.
-func lay_out(at: Vector3, yaw: float) -> Node3D:
+func is_c4() -> bool:
+	return trigger != &"" or is_trigger
+
+
+## Whether using it leaves this other item in the hand.
+func turns_into(other: StringName) -> bool:
+	return other != &"" and other in [spent, trigger]
+
+
+## Whether left click uses up one of its shots.
+func shoots() -> bool:
+	return spent != &"" or is_dart
+
+
+## Whether right click throws it, as it does a knife.
+func is_thrown_heavily() -> bool:
+	return heavy != null and heavy.throw_speed > 0.0
+
+
+## One dart, flying towards -Z with its tip at the origin, or a stone.
+func dart_model() -> Node3D:
+	if stone:
+		return stone.instantiate()
+	var model: Node3D = scene.instantiate()
+	var tip := (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb().end.y
+	model.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.BACK * tip)
+	return model
+
+
+## A model of this lying flat, or standing if it is a potion or held in both arms, with its middle on `at`.
+## Darts stick in what is there instead, which can be a wall: `side` is a `rot` from Grid.SIDES, and `fired` how many are gone.
+func lay_out(at: Vector3, yaw: float, side := 0, fired := 0) -> Node3D:
+	if is_dart:
+		var bunch := Node3D.new()
+		bunch.transform = Transform3D(Grid.side_transform(Vector3i.ZERO, side).basis * Basis(Vector3.UP, yaw), at)
+		for i in shots - fired:
+			var dart := dart_model()
+			var tilt := Basis(Vector3.UP, i * 2.0) * Basis(Vector3.RIGHT, -PI / 2.0 + 0.16)
+			dart.transform = Transform3D(tilt, DART_SPOTS[i] + Vector3.DOWN * DART_DEPTH) * dart.transform
+			bunch.add_child(dart)
+		return bunch
 	var model: Node3D = scene.instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
+	if not drinks.is_empty():
+		model.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.DOWN * box.position.y)
+		return model
 	var lying := Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI / 2.0)
 	var height := box.size.x
 	if not is_aimed and box.size.z < box.size.x: # A blade lies on its flat side, not its edge.

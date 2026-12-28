@@ -50,7 +50,7 @@ func setup(for_match: Match) -> void:
 
 
 func _refresh() -> void:
-	var picking := game.state.phase == MatchState.Phase.PICK
+	var picking := game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
 	if picking and not _open:
 		_deal()
 	elif not picking and _open:
@@ -104,7 +104,7 @@ func _animate(to_scale: Vector2, to_alpha: float, trans: Tween.TransitionType, e
 
 func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var model := PropModel.create(def)
-	if def.item != &"":
+	if not def.is_the_point():
 		# Just the item, without the prop it lies on.
 		model.free()
 		model = Node3D.new()

@@ -10,3 +10,5 @@ scene = ExtResource("scene")
 needs_floor = true
 rarity = 1
 health = 1500
+is_danger = true
+half_turns = true

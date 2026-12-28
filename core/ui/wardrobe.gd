@@ -6,13 +6,17 @@ extends Control
 
 signal closed
 
-const SLOT_NAMES: Dictionary[StringName, String] = {skin = "Skin Color", eyes = "Eye Color", hair = "Hair", beard = "Beard", face = "Face", hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments"}
-const LOOKS: Array[StringName] = [&"skin", &"eyes", &"hair", &"beard", &"face"]
+const SLOT_NAMES: Dictionary[StringName, String] = {skin = "Skin Color", eyes = "Eye Color", hair_color = "Hair Color", hair = "Hair", beard = "Beard", face = "Face", hat = "Hat", upper = "Upper", lower = "Lower", under = "Undergarments"}
+const LOOKS: Array[StringName] = [&"skin", &"eyes", &"hair_color", &"hair", &"beard", &"face"]
 const CLOTHES: Array[StringName] = [&"hat", &"upper", &"lower", &"under"]
-const ONLY_COLORS: Array[StringName] = [&"skin", &"eyes"]
+const ONLY_COLORS: Array[StringName] = [&"skin", &"eyes", &"hair_color"]
+const NO_COLORS: Array[StringName] = [&"hair", &"beard"] ## They take the hair colour.
 const SWATCH := Vector2(44, 24)
 const NOTHING := Color(0.2, 0.18, 0.18)
 const CROSS := Color(0.8, 0.16, 0.13)
+const LIST_ROW := 36.0
+const LIST_HEIGHT := 380.0
+const LIST_MARGIN := 8.0 ## To the edge of the screen.
 const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 @onready var _outfit: Dictionary = Outfit.load_saved() # Once the Registry is filled.
@@ -80,12 +84,10 @@ func _add_section(slot: StringName, page: Container) -> void:
 	back.theme_type_variation = &"SmallButton"
 	back.custom_minimum_size = Vector2(48, 48)
 	back.pressed.connect(_step.bind(slot, -1))
-	var choice := MenuButton.new()
-	choice.flat = false
+	var choice := Button.new()
 	choice.theme_type_variation = &"SmallButton"
 	choice.custom_minimum_size = Vector2(300, 48)
-	choice.about_to_popup.connect(_list.bind(slot))
-	choice.get_popup().index_pressed.connect(func(index: int) -> void: _pick(slot, Outfit.options(slot, _outfit.female)[index]))
+	choice.pressed.connect(_list.bind(slot))
 	var next := Button.new()
 	next.text = ">"
 	next.theme_type_variation = &"SmallButton"
@@ -106,6 +108,8 @@ func _add_section(slot: StringName, page: Container) -> void:
 	swatches.add_theme_constant_override(&"v_separation", 10)
 	section.add_child(swatches)
 
+	swatches.visible = slot not in NO_COLORS
+
 	page.add_child(section)
 	_rows[slot] = [choice, swatches]
 	if slot == &"beard":
@@ -122,13 +126,51 @@ func _step(slot: StringName, by: int) -> void:
 	_pick(slot, options[posmod(options.find(_worn_base(slot)) + by, options.size())])
 
 
-## Fills the dropdown with everything owned for this slot.
+## Drops down a list of everything owned for this slot.
 func _list(slot: StringName) -> void:
-	var popup: PopupMenu = _rows[slot][0].get_popup()
-	popup.clear()
+	var choice: Button = _rows[slot][0]
+	var popup := PopupPanel.new()
+	popup.add_theme_stylebox_override(&"panel", get_theme_stylebox(&"panel", &"PopupMenu"))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_theme_constant_override(&"separation", 0)
+	scroll.add_child(names)
+	popup.add_child(scroll)
+	var lit := get_theme_stylebox(&"hover", &"PopupMenu")
+	var worn: Button
 	for base in Outfit.options(slot, _outfit.female):
-		popup.add_radio_check_item(Registry.cosmetics[base].display_name if base != &"" else "None")
-		popup.set_item_checked(-1, base == _worn_base(slot))
+		var item := Button.new()
+		item.text = Registry.cosmetics[base].display_name if base != &"" else "None"
+		item.custom_minimum_size.y = LIST_ROW
+		_tint(item, base)
+		for state: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+			item.add_theme_stylebox_override(state, lit if state == &"hover" or base == _worn_base(slot) and state != &"focus" else StyleBoxEmpty.new())
+		item.pressed.connect(func() -> void:
+			popup.hide()
+			_pick(slot, base))
+		names.add_child(item)
+		if base == _worn_base(slot):
+			worn = item
+	add_child(popup)
+	popup.popup_hide.connect(popup.queue_free)
+	# Under the choice if there is room for a few names, or else above it.
+	var spot := choice.get_global_rect()
+	var room := get_viewport_rect().size.y - spot.end.y - LIST_MARGIN
+	var is_below := room >= LIST_ROW * 6.0
+	var tall := minf(names.get_child_count() * LIST_ROW + 24.0, minf(LIST_HEIGHT, room if is_below else spot.position.y - LIST_MARGIN))
+	popup.popup(Rect2i(spot.position, Vector2(spot.size.x, tall)))
+	popup.position = Vector2(spot.get_center().x - popup.size.x / 2.0, spot.end.y if is_below else spot.position.y - tall)
+	await get_tree().process_frame
+	if is_instance_valid(worn):
+		scroll.ensure_control_visible(worn)
+
+
+## Colours a name by its rarity.
+func _tint(button: Button, id: StringName) -> void:
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
+		button.add_theme_color_override(state, PropDef.RARITY_COLORS[Registry.cosmetics[id].rarity] if id != &"" else Color.WHITE)
 
 
 ## Puts on something else, in the same colour if they own it in that.
@@ -139,12 +181,11 @@ func _pick(slot: StringName, base: StringName) -> void:
 
 
 func _choose(slot: StringName, id: StringName) -> void:
-	var choice: MenuButton = _rows[slot][0]
+	var choice: Button = _rows[slot][0]
 	var swatches: Container = _rows[slot][1]
 	var def: CosmeticDef = Registry.cosmetics.get(id)
 	choice.text = def.display_name if def else "None"
-	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
-		choice.add_theme_color_override(state, PropDef.RARITY_COLORS[def.rarity] if def else Color.WHITE)
+	_tint(choice, id)
 	for swatch in swatches.get_children():
 		swatches.remove_child(swatch)
 		swatch.queue_free()

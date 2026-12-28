@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/flying_platform.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/props/magic_platform/magic_platform.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/magic_platform/magic_platform.png" id="texture"]
+[ext_resource type="Texture2D" path="res://content/props/magic_platform/magic_platform_glow.png" id="glow"]
+
+[sub_resource type="ConvexPolygonShape3D" id="shape"]
+points = PackedVector3Array(2.0000, -0.4, 0.8284, 2.0000, 0.1, 0.8284, 0.8284, -0.4, 2.0000, 0.8284, 0.1, 2.0000, -0.8284, -0.4, 2.0000, -0.8284, 0.1, 2.0000, -2.0000, -0.4, 0.8284, -2.0000, 0.1, 0.8284, -2.0000, -0.4, -0.8284, -2.0000, 0.1, -0.8284, -0.8284, -0.4, -2.0000, -0.8284, 0.1, -2.0000, 0.8284, -0.4, -2.0000, 0.8284, 0.1, -2.0000, 2.0000, -0.4, -0.8284, 2.0000, 0.1, -0.8284)
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+emission_enabled = true
+emission_energy_multiplier = 0.8
+emission_texture = ExtResource("glow")
+
+[node name="MagicPlatformProp" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+shape = SubResource("shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("floor_mat")

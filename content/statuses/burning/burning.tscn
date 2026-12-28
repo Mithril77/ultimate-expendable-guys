@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="flame"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="SphereMesh" id="puff"]
+material = SubResource("flame")
+radius = 0.11
+height = 0.22
+radial_segments = 6
+rings = 3
+
+[sub_resource type="Curve" id="size"]
+_data = [Vector2(0, 0.45), 0.0, 0.0, 0, 0, Vector2(0.45, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.15), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="heat"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25, 0.55, 0.85)
+colors = PackedColorArray(1, 0.914, 0.627, 1, 1, 0.706, 0.235, 1, 0.941, 0.439, 0.118, 1, 0.722, 0.204, 0.102, 1)
+
+[node name="Burning" type="Node3D"]
+
+[node name="Flames" type="CPUParticles3D" parent="."]
+amount = 46
+lifetime = 0.55
+randomness = 0.4
+cast_shadow = 0
+mesh = SubResource("puff")
+emission_shape = 3
+emission_box_extents = Vector3(0.24, 0.55, 0.2)
+direction = Vector3(0, 1, 0)
+spread = 12.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.8
+initial_velocity_max = 1.7
+scale_amount_min = 0.5
+scale_amount_max = 1.2
+scale_amount_curve = SubResource("size")
+color_ramp = SubResource("heat")
+
+[node name="Lamp" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.706, 0.235, 1)
+light_energy = 1.6
+omni_range = 4.0

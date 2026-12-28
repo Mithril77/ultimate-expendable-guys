@@ -4,6 +4,10 @@
 [ext_resource type="PackedScene" path="res://content/items/bomb/bomb.tscn" id="scene"]
 [ext_resource type="Texture2D" path="res://content/items/bomb/icon.png" id="icon"]
 [ext_resource type="Resource" path="res://core/player/two_hand_throw.tres" id="throw"]
+[ext_resource type="Script" path="res://core/content/blast_def.gd" id="blast"]
+
+[sub_resource type="Resource" id="big"]
+script = ExtResource("blast")
 
 [resource]
 script = ExtResource("script")
@@ -13,4 +17,5 @@ icon = ExtResource("icon")
 fits_on_back = false
 in_arms = true
 fuse_seconds = 5.0
+blast = SubResource("big")
 light = ExtResource("throw")

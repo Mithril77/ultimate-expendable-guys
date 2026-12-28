@@ -5,16 +5,23 @@ extends SkeletonModifier3D
 ## out by the legs. Only for looks: every computer works it out for itself, and nothing in the match may depend on it.
 
 const TELEPORT := 1.0 ## Metres in one frame that are no real movement.
-const PULL: Array[float] = [0.0, 80.0, 45.0, 30.0] ## Back to how the cloth was cut, by how far down the strip.
-const REACH: Array[float] = [0.0, 0.11, 0.26, 0.42] ## Metres it may swing away from that. Legs can push it further.
+const PULL: Array[float] = [0.0, 110.0, 80.0, 60.0] ## Back to how the cloth was cut, by how far down the strip.
+const REACH: Array[float] = [0.0, 0.09, 0.21, 0.36] ## Metres it may swing away from that. Legs can push it further.
 const AIR := 0.85 ## How hard the air holds it back, per second.
-const SETTLE := 4.0 ## How fast it stops swinging, per second.
-const GRAVITY := 9.8
+const SETTLE := 14.0 ## How fast it stops swinging, per second. Heavy cloth: it follows, but hardly swings back.
+const KICKED := 0.8 ## The most speed that a push from a leg leaves it with, in m/s.
+const FOLLOW := 14.0 ## How fast it lies down on a leg that comes up under it, or slides off, per second.
+const WOVEN := 0.5 ## How much of its swing each strip of a skirt takes over from the ones beside it,
+const WEAVES := 2 ## this many times over.
+const OPENS := 22.0 ## How fast a skirt gives way to a leg, per second,
+const FALLS := 7.0 ## and how slowly it sinks back. In between steps it stays open, instead of flapping.
+const GRAVITY := 24.0 ## More than it should be, so that stiff cloth still sinks to the ground around someone lying down.
 const LEG := 0.075 ## Radius of the thigh. The skin is this far from the bone or less.
 const HIS_LEG := 0.11 ## The same for the male, in his pants.
 const ROOM := 0.02 ## Between leg and cloth.
 const LAID := 0.12 ## Metres that a leg has to push before the cloth lies on it instead of hanging.
 const SHORT := 0.3 ## Metres. A skirt no longer than this starts at the crease of a raised leg, or all of it would end up behind the leg.
+const KNEE := 0.55 ## Metres. A skirt no longer than this shows bare legs.
 const GROUND := 0.03
 
 
@@ -28,6 +35,8 @@ class Strip:
 	var at: Array[Vector3] = [] ## In the world, like the rest.
 	var speed: Array[Vector3] = []
 	var home: Array[Vector3] = [] ## Where it would hang if it were stiff.
+	var lift: Array[Vector3] = [] ## How far the legs hold it up from hanging straight, as seen from the hips.
+	var shown: Array[Vector3] = [] ## Where it is drawn, as seen from the hips.
 
 
 var on_feet := true ## The ground is where the model starts. For ragdolls it is just under the lowest part of the legs.
@@ -123,10 +132,15 @@ func _process_modification_with_delta(delta: float) -> void:
 	for strip in _strips:
 		var held := world * _from_rest(strip.holder)
 		_swing(strip, held, step)
+	for repeat in WEAVES:
+		_weave(step)
+	for strip in _strips:
+		var held := world * _from_rest(strip.holder)
+		var at := _ease(strip, held, step)
 		for i in strip.bones.size() - 1:
 			var was := held.basis * (strip.rest[i + 1] - strip.rest[i])
-			var turned := Basis(Quaternion(was.normalized(), (strip.at[i + 1] - strip.at[i]).normalized())) * held.basis
-			var now := Transform3D(turned, strip.at[i] - turned * strip.rest[i])
+			var turned := Basis(Quaternion(was.normalized(), (at[i + 1] - at[i]).normalized())) * held.basis
+			var now := Transform3D(turned, at[i] - turned * strip.rest[i])
 			skeleton.set_bone_global_pose(strip.bones[i], world.affine_inverse() * now * skeleton.get_bone_global_rest(strip.bones[i]))
 
 
@@ -138,6 +152,12 @@ func _swing(strip: Strip, held: Transform3D, step: float) -> void:
 	var home: Array[Vector3] = []
 	for i in strip.rest.size():
 		home.append(_lift(strip, i, held))
+	if strip.lift.size() != home.size():
+		strip.lift.assign(home.map(func(_point: Vector3) -> Vector3: return Vector3.ZERO))
+	for i in home.size():
+		var down := held * strip.rest[i]
+		strip.lift[i] = strip.lift[i].lerp(held.basis.inverse() * (home[i] - down), 1.0 - exp(-FOLLOW * step))
+		home[i] = down + held.basis * strip.lift[i]
 	if strip.at.is_empty() or home[0].distance_to(strip.home[0]) > TELEPORT:
 		strip.at = home.duplicate()
 		strip.speed.assign(home.map(func(_point: Vector3) -> Vector3: return Vector3.ZERO))
@@ -160,8 +180,43 @@ func _swing(strip: Strip, held: Transform3D, step: float) -> void:
 			strip.at[i] = strip.at[i - 1] + along.normalized() * strip.rest[i].distance_to(strip.rest[i - 1])
 	if step > 0.0:
 		for i in home.size():
-			strip.speed[i] = (strip.at[i] - before[i]) / step
+			var carried := (home[i] - strip.home[i]) / step
+			strip.speed[i] = carried + ((strip.at[i] - before[i]) / step - carried).limit_length(KICKED)
 	strip.home = home
+
+
+## Where to draw a strip: heavy cloth takes a moment to get to where it is pushed.
+func _ease(strip: Strip, held: Transform3D, step: float) -> Array[Vector3]:
+	if not strip.is_skirt:
+		return strip.at
+	var is_short := strip.rest[0].y - strip.rest[-1].y < KNEE
+	var fresh := strip.shown.size() != strip.at.size()
+	var drawn: Array[Vector3] = [strip.at[0]]
+	for i in strip.at.size():
+		var goal := held.affine_inverse() * strip.at[i]
+		if fresh:
+			strip.shown.append(goal)
+		var opens := (goal - strip.shown[i]).dot(strip.out) > 0.0
+		strip.shown[i] = strip.shown[i].lerp(goal, 1.0 - exp(-(OPENS if opens else FALLS) * step))
+		if i > 0:
+			if is_short: # Or bare legs would come through.
+				strip.shown[i] = held.affine_inverse() * _keep_out(strip, i, held, held * strip.shown[i])
+			drawn.append(drawn[i - 1] + (held * strip.shown[i] - drawn[i - 1]).normalized() * strip.rest[i].distance_to(strip.rest[i - 1]))
+	return drawn
+
+
+## Evens out how far the strips of a skirt have swung, because it is one piece of cloth.
+func _weave(step: float) -> void:
+	var skirt := _strips.filter(func(strip: Strip) -> bool: return strip.is_skirt)
+	if skirt.size() < 3 or step <= 0.0:
+		return
+	var swung := skirt.map(func(strip: Strip) -> Array: return range(strip.at.size()).map(func(i: int) -> Vector3: return strip.at[i] - strip.home[i]))
+	for k in skirt.size():
+		var strip: Strip = skirt[k]
+		for i in range(1, strip.at.size()):
+			var beside: Vector3 = (swung[k - 1][i] + swung[(k + 1) % skirt.size()][i]) / 2.0
+			var at: Vector3 = strip.at[i] + (beside - (swung[k][i] as Vector3)) * WOVEN
+			strip.at[i] = strip.at[i - 1] + (at - strip.at[i - 1]).normalized() * strip.rest[i].distance_to(strip.rest[i - 1])
 
 
 ## Where a spot hangs if it doesn't swing: straight down, or lying on the leg that is raised the furthest under it.

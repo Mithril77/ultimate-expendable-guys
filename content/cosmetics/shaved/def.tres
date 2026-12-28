@@ -2,8 +2,6 @@
 
 [ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/cosmetics/shaved/shaved.glb" id="scene"]
-[ext_resource type="Texture2D" path="res://content/cosmetics/shaved/shaved_1.png" id="color_1"]
-[ext_resource type="Texture2D" path="res://content/cosmetics/shaved/shaved_2.png" id="color_2"]
 
 [resource]
 script = ExtResource("script")
@@ -13,5 +11,3 @@ starter = true
 bone = &"head"
 scene = ExtResource("scene")
 on_skin = true
-colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
-swatches = Array[Color]([Color(0.298, 0.208, 0.153, 1), Color(0.157, 0.125, 0.114, 1), Color(0.435, 0.353, 0.251, 1)])

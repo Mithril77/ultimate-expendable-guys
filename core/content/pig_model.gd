@@ -59,6 +59,11 @@ func show_pig(pig: Dictionary) -> void:
 		_stars = null
 
 
+## In a barrel only its head shows.
+func tuck_in(tucked: bool) -> void:
+	$Legs.visible = not tucked
+
+
 func _process(delta: float) -> void:
 	var step := (global_position - _was_at) * Vector3(1, 0, 1) if _was_at.is_finite() else Vector3.ZERO
 	_was_at = global_position

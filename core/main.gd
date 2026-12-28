@@ -18,7 +18,7 @@ func _ready() -> void:
 
 func _try_autostart() -> void:
 	if game.state.phase == MatchState.Phase.LOBBY and game.state.players.size() >= int(Session.options.autostart):
-		game.request_start()
+		game.request_start(true, true)
 
 
 ## Prints the final result for tools/smoke_test.py to compare across machines.
@@ -46,7 +46,7 @@ func _take_screenshots() -> void:
 	while true:
 		await get_tree().create_timer(1.0).timeout
 		var phase := game.state.phase
-		if not seen.has(phase):
+		if not seen.has(phase) and (phase != MatchState.Phase.SCORE or game.state.darkness() >= 1.0):
 			seen[phase] = true
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("%s/%s.png" % [Session.options.shots, MatchState.Phase.keys()[phase].to_lower()])

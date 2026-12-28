@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://vca5gl6hjrbc"
+path="res://.godot/imported/old_stone_door.obj-323d9e443e56cee8738bf32891d8d941.mesh"
+
+[deps]
+
+files=["res://.godot/imported/old_stone_door.obj-323d9e443e56cee8738bf32891d8d941.mesh"]
+
+source_file="res://content/props/old_stone_door/old_stone_door.obj"
+dest_files=["res://.godot/imported/old_stone_door.obj-323d9e443e56cee8738bf32891d8d941.mesh", "res://.godot/imported/old_stone_door.obj-323d9e443e56cee8738bf32891d8d941.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

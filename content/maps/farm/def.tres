@@ -8,4 +8,4 @@ script = ExtResource("script")
 display_name = "Farm"
 scene = ExtResource("scene")
 sound_material = &"wood"
-ambience = &"wind_loop"
+ambience = &"meadow_loop"

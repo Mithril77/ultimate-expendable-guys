@@ -20,15 +20,24 @@ func test_props_fit_their_footprint() -> void:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3.ONE * Grid.TILE).grow(0.2)
 		if def.is_floor:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.TILE, Vector3(1, 0, 1) * Grid.TILE).grow(0.2)
+			for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
+				if shape.is_in_group(FlatSurfaces.BULK): # A thick floor hangs down as far as it is solid, but no wider.
+					room = room.expand(Vector3(0, shape.position.y - (shape.shape as BoxShape3D).size.y / 2.0 - 0.1, 0))
+		if def.flies > 0:
+			room = room.expand(Vector3.DOWN * 0.5)
 		if def.is_slab:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size.x, 0, def.size.z) * Grid.CELL).grow(0.2)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if def.swings and mesh.get_parent().name == "Swing" or mesh.name.begins_with("LongBlade"): # They reach out of it.
+				continue
 			var box := mesh.get_aabb()
 			var node: Node = mesh
 			while node != root:
 				if node is Node3D:
 					box = node.transform * box
 				node = node.get_parent()
+			if def.weak_spot.has_volume(): # A balloon, its rope and what it is tied to.
+				room = room.merge(AABB(Vector3(def.weak_spot.position.x, 0, def.weak_spot.position.z), Vector3(def.weak_spot.size.x, def.weak_spot.end.y, def.weak_spot.size.z)).grow(0.05))
 			check(room.encloses(box), "%s: %s sticks out of its footprint" % [def.id, mesh.name])
 		root.free()
 
@@ -53,11 +62,13 @@ func test_cosmetics_fit_the_body() -> void:
 			check(CosmeticDef.fit_together(hair, null, CosmeticDef.HairFit.SQUEEZED), "%s: hair needs an under_hat shape" % def.id)
 			hair.free()
 		check(def.colors.is_empty() or def.swatches.size() == def.colors.size() + 1, "%s: needs a swatch per colour" % def.id)
+		check((def.tones.size() == 4) == (def.slot == &"hair_color") and (def.slot == &"hair_color" or def.tones.is_empty()), "%s: hair colours need four tones, and nothing else has any" % def.id)
+		check(def.slot not in [&"hair", &"beard"] or def.colors.is_empty(), "%s: hair takes the hair colour, so it has no colours of its own" % def.id)
 		for part in def.hides:
 			check(skeleton.has_node(NodePath(part)), "%s: the body has no part called %s" % [def.id, part])
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check_equal(def.female, def.id.begins_with("female/"))
-		check(def.shared == (def.slot in [&"hat", &"skin", &"eyes"]) and not (def.shared and def.female), "%s: hats, skin and eye colours have to be shared, and nothing else can be" % def.id)
+		check(def.shared == (def.slot in [&"hat", &"skin", &"eyes", &"hair_color"]) and not (def.shared and def.female), "%s: hats, and skin, eye and hair colours have to be shared, and nothing else can be" % def.id)
 	for item: ItemDef in Registry.items.values():
 		if item.is_hat:
 			check(Registry.cosmetics.has(item.id) and Registry.cosmetics[item.id].slot == &"hat", "%s: no hat to wear with this name" % item.id)
@@ -69,8 +80,11 @@ func test_cosmetics_fit_the_body() -> void:
 	for slot in Outfit.SLOTS:
 		for id: StringName in [Outfit.DEFAULT[slot], Outfit.FALLBACK.get(slot, &""), Outfit.DEFAULT_FEMALE[slot], Outfit.FALLBACK_FEMALE.get(slot, &"")]:
 			check(id == &"" or Registry.cosmetics[id].starter, "%s: worn from the start, so it must be a starter" % id)
-	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
-	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"bucket.1", upper = &"linen_shirt.9"}), {female = false, hat = &"bucket.1", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	check_equal(Outfit.cleaned({hat = &"buzz_cut", hair = 5}), {female = false, hat = &"", upper = &"", lower = &"", under = &"thrall", hair_color = &"hair_brown", hair = &"bald", beard = &"", face = &"", eyes = &"eyes", skin = &"skin"})
+	var old := {hair = &"female/bob.2", beard = &"stubble.1"} # From before hair colours were a choice of their own.
+	Outfit._split_hair_color(old)
+	check_equal(old, {hair = &"female/bob", beard = &"stubble", hair_color = &"hair_blond"})
 	for body in bodies:
 		body.free()
 
@@ -90,3 +104,33 @@ func test_textures_stay_uncompressed() -> void:
 			if settings.get_value("remap", "importer", "") == "texture":
 				check(settings.get_value("params", "compress/mode") != 2 and settings.get_value("params", "detect_3d/compress_to") == 0,
 					"%s: set compress/mode=0 and detect_3d/compress_to=0 in its .import" % file)
+
+
+## The match calls this on every loose animal when a fight starts.
+func test_pig_and_princess_can_be_untucked() -> void:
+	for id: StringName in [&"pig", &"princess"]:
+		var model: PigModel = Registry.items[id].scene.instantiate()
+		model.tuck_in(false)
+		check(not model.has_node(^"Legs") or model.get_node(^"Legs").visible, "%s hides its legs" % id)
+		model.free()
+
+
+## A cut princess in someone's arms has wounds like this, with a material over the whole mesh and none of its own.
+func test_ghosts_can_carry_meshes_without_a_material() -> void:
+	var model := CharacterModel.new()
+	model._skeleton = Skeleton3D.new()
+	var wounds := MeshInstance3D.new()
+	wounds.mesh = BoxMesh.new()
+	wounds.material_override = StandardMaterial3D.new()
+	model._skeleton.add_child(wounds)
+	var next := MeshInstance3D.new()
+	next.mesh = BoxMesh.new()
+	next.mesh.material = StandardMaterial3D.new()
+	model._skeleton.add_child(next)
+	model.set_ghost(true)
+	var faded := next.get_surface_override_material(0) as BaseMaterial3D
+	check(faded != null and faded.albedo_color.a < 1.0, "what comes after the wounds fades too")
+	model._skeleton.free()
+	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
+		modifier.free()
+	model.free()

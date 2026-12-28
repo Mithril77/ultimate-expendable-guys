@@ -94,8 +94,13 @@ func wear(cosmetic: CosmeticDef) -> void:
 	set_ghost(_ghost)
 	_fit_hair()
 	var skin: ShaderMaterial = _head().get_surface_override_material(0)
-	if cosmetic.slot == &"hair":
-		skin.set_shader_parameter(&"brow", cosmetic.swatch)
+	if cosmetic.slot in [&"hair", &"hair_color"] and _worn.has(&"hair_color"): # The eyebrows match, unless this hair comes without any.
+		var has_brows: bool = not _worn.has(&"hair") or _worn[&"hair"].swatch.a > 0.0
+		skin.set_shader_parameter(&"brow", _worn[&"hair_color"].swatch if has_brows else Color.TRANSPARENT)
+	if cosmetic.slot == &"hair_color":
+		for slot: StringName in [&"hair", &"beard"]:
+			if _worn.has(slot):
+				wear(_worn[slot])
 	elif cosmetic.slot == &"eyes":
 		skin.set_shader_parameter(&"iris", cosmetic.swatch)
 		skin.set_shader_parameter(&"iris_shade", cosmetic.swatch * IRIS_SHADE)
@@ -116,7 +121,7 @@ func _fit_hair() -> void:
 	var hair: CosmeticDef = _worn[&"hair"]
 	_holders[&"hair"].visible = not is_thick or fit != CosmeticDef.HairFit.BUZZED
 	if not _holders[&"hair"].visible and not hair.bald_under_helmet:
-		_buzz_cut = Registry.cosmetics[StringName(hair.id.replace(hair.base, "female/shaved" if hair.female else "buzz_cut"))].attach(_skeleton)
+		_buzz_cut = Registry.cosmetics[&"female/shaved" if hair.female else &"buzz_cut"].attach(_skeleton)
 		set_ghost(_ghost)
 
 
@@ -155,11 +160,11 @@ func carry(held: ItemDef, stowed: ItemDef) -> void:
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
-	_arm.item = null if held and held.is_body else held
+	_arm.item = null if held and (held.is_body or held.is_person) else held
 	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held))
 	if stowed:
-		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.ON_BACK_AIMED if stowed.is_aimed else ItemPose.ON_BACK))
+		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed)))
 
 
 ## Shows the bomb in their arms burning, with this many seconds to go.
@@ -175,6 +180,8 @@ func hold_pig(pig: Dictionary) -> void:
 		var model := holder.get_child(0) as PigModel
 		if model:
 			model.held = true
+			if model is PrincessModel:
+				model.carrier = _player
 			model.show_pig(pig)
 
 
@@ -210,6 +217,15 @@ func is_attacking() -> bool:
 	return _arm.is_attacking()
 
 
+## Bone -> where it is in the world, for the ones a ragdoll has too.
+func bones() -> Dictionary[int, Transform3D]:
+	var found: Dictionary[int, Transform3D] = {}
+	for bone in _skeleton.get_bone_count():
+		if _skeleton.get_bone_name(bone).trim_suffix("_l").trim_suffix("_r") in Ragdoll.PARTS:
+			found[bone] = _skeleton.global_transform * _skeleton.get_bone_global_pose(bone)
+	return found
+
+
 ## Fades the body and everything on it.
 func set_ghost(ghost: bool) -> void:
 	_ghost = ghost
@@ -217,7 +233,10 @@ func set_ghost(ghost: bool) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			# An own copy, so one player turning into a ghost doesn't fade everyone.
 			if not mesh.get_surface_override_material(surface):
-				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
+				var shared := mesh.mesh.surface_get_material(surface)
+				if shared == null: # Like the wounds of a princess in their arms, which have one material over it all.
+					continue
+				mesh.set_surface_override_material(surface, shared.duplicate())
 			if mesh.get_surface_override_material(surface) is ShaderMaterial: # The skin.
 				mesh.get_surface_override_material(surface).shader = SKIN_GHOST if ghost else SKIN
 				continue
@@ -240,17 +259,17 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 		if _held and not _held.is_body:
 			ragdoll.loose.append(_hold(body, _held))
 		if _stowed:
-			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.ON_BACK_AIMED if _stowed.is_aimed else ItemPose.ON_BACK))
+			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed)))
 	return ragdoll
 
 
 ## Stands up from where a ragdoll lies.
 func get_up(ragdoll: Ragdoll) -> void:
-	_get_up.start(ragdoll)
+	_get_up.start(ragdoll.bone_transforms())
 
 
 func _process(delta: float) -> void:
-	_arm.carrying = _player.carrying > 0
+	_arm.carrying = _player.carrying > 0 or _held != null and _held.is_person
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_half_turns.active = _get_up.active

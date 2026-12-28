@@ -8,6 +8,9 @@ const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
 const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(-0.036, 0.08, 0))
 const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
+const ON_BELT := Transform3D(Basis.IDENTITY, Vector3(0.12, -0.1, 0.17)) ## Grenades and potions, also on the chest bone.
+const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives and darts, point down.
+const ON_BELT_FLAT := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0.12, -0.1, 0.17)) ## Slingshots, fork up, and C4.
 const IN_ARMS := Transform3D(Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD), Vector3(0, -0.3, -0.46)) ## On the chest bone, in both arms.
 const PIG_IN_ARMS := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0, -0.32, -0.56)) ## The same, but sideways.
 const BLEND_RATE := 14.0
@@ -44,6 +47,72 @@ const HEAVY_SWING := {
 	0.8: {turn = 65.0, arm = Vector3(-0.1, -0.35, -0.9), fore = Vector3(-0.85, 0.1, -0.5), item = Vector3(-0.75, 0.2, 0.6)},
 	1.0: HOLD,
 }
+## `two` is how much the left hand reaches for the handle, below the right one. `face` is where the item's +X points, so that
+## the hammer's head leads.
+const HAMMER_HOLD := {turn = 0.0, arm = HOLD.arm, fore = HOLD.fore, item = HOLD.item, face = Vector3(0.0, 0.0, -1.0)}
+const HAMMER_SWING := {
+	0.0: HAMMER_HOLD,
+	0.17: {turn = -50.0, arm = Vector3(0.6, -0.75, 0.3), fore = Vector3(0.35, 0.35, -0.6), item = Vector3(0.75, 0.6, 0.5), face = Vector3(0.5, 0.0, -0.75), two = 1.0},
+	0.31: {turn = -60.0, arm = Vector3(0.65, -0.7, 0.4), fore = Vector3(0.45, 0.35, -0.5), item = Vector3(0.75, 0.45, 0.7), face = Vector3(0.7, 0.0, -0.75), two = 1.0},
+	0.4: {turn = 0.0, arm = Vector3(0.3, -0.6, -0.6), fore = Vector3(-0.1, 0.1, -1.0), item = Vector3(0.3, 0.0, -0.95), face = Vector3(-0.95, 0.0, -0.3), two = 1.0},
+	0.5: {turn = 50.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.7, 0.05, -0.65), item = Vector3(-0.95, 0.05, -0.2), face = Vector3(-0.2, 0.0, 0.95), two = 1.0},
+	0.68: {turn = 55.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.75, 0.1, -0.55), item = Vector3(-0.9, 0.2, 0.2), face = Vector3(0.2, 0.0, 0.9), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+## Heaved up over the head, held there, and brought down in front.
+const SLAM := {
+	0.0: HAMMER_HOLD,
+	0.22: {turn = -15.0, arm = Vector3(0.35, 0.5, -0.75), fore = Vector3(-0.3, 0.9, -0.1), item = Vector3(0.0, 0.8, 0.6), face = Vector3(0.0, 0.6, -0.8), two = 1.0},
+	0.43: {turn = -20.0, arm = Vector3(0.35, 0.85, -0.4), fore = Vector3(-0.35, 0.8, 0.3), item = Vector3(0.0, 0.2, 1.0), face = Vector3(0.0, 1.0, -0.2), two = 1.0},
+	0.465: {turn = -5.0, arm = Vector3(0.2, 0.3, -0.9), fore = Vector3(-0.3, 0.5, -0.8), item = Vector3(0.0, 0.9, -0.5), face = Vector3(0.0, -0.5, -0.9), two = 1.0},
+	0.5: {turn = 10.0, arm = Vector3(0.1, -0.7, -0.7), fore = Vector3(-0.3, -0.35, -0.9), item = Vector3(0.0, -0.45, -0.9), face = Vector3(0.0, -0.9, 0.45), two = 1.0},
+	0.7: {turn = 10.0, arm = Vector3(0.1, -0.75, -0.65), fore = Vector3(-0.3, -0.4, -0.85), item = Vector3(0.0, -0.5, -0.85), face = Vector3(0.0, -0.85, 0.5), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+## Wound up like a hammer swing, then the whole body turns once, SPIN_START to SPIN_END, with the blade held out.
+const SPIN := {
+	0.0: HAMMER_HOLD,
+	0.2: {turn = -50.0, arm = Vector3(0.6, -0.75, 0.3), fore = Vector3(0.35, 0.2, -0.6), item = Vector3(0.8, 0.25, 0.5), face = Vector3(0.5, 0.0, -0.75), two = 1.0},
+	0.42: {turn = -65.0, arm = Vector3(0.65, -0.75, 0.4), fore = Vector3(0.45, 0.1, -0.5), item = Vector3(0.75, 0.05, 0.75), face = Vector3(0.7, 0.0, -0.75), two = 1.0},
+	0.52: {turn = 0.0, arm = Vector3(0.3, -0.6, -0.6), fore = Vector3(-0.1, 0.05, -1.0), item = Vector3(0.2, 0.0, -1.0), face = Vector3(-1.0, 0.0, -0.2), two = 1.0},
+	0.74: {turn = 20.0, arm = Vector3(0.2, -0.6, -0.7), fore = Vector3(-0.3, 0.05, -0.95), item = Vector3(-0.3, 0.0, -0.95), face = Vector3(-0.95, 0.0, 0.3), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+## Back over the shoulder, held there, and thrown. It leaves the hand just as the arm is straight.
+const THROW_KNIFE := {
+	0.0: HOLD,
+	0.25: {turn = -45.0, arm = Vector3(0.75, 0.25, 0.6), fore = Vector3(0.0, 1.0, 0.25), item = Vector3(0.0, 0.45, 0.9)},
+	0.46: {turn = -55.0, arm = Vector3(0.7, 0.3, 0.75), fore = Vector3(0.0, 0.9, 0.5), item = Vector3(0.0, 0.2, 1.0)},
+	0.56: {turn = 15.0, arm = Vector3(0.3, 0.15, -0.95), fore = Vector3(0.0, 0.2, -1.0), item = Vector3(0.0, 0.7, -0.7)},
+	0.72: {turn = 40.0, arm = Vector3(-0.05, -0.45, -0.9), fore = Vector3(-0.35, -0.4, -0.85), item = Vector3(-0.2, -0.3, -0.95)},
+	1.0: HOLD,
+}
+## Held out in front while the left hand draws the band back to the cheek, and lets go halfway. `draw` is how much the left arm does.
+const SLING_HOLD := {turn = 0.0, arm = HOLD.arm, fore = HOLD.fore, item = HOLD.item, face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.2, -0.6, -0.8), left_fore = Vector3(0.5, 0.3, -0.8)}
+const SLING := {
+	0.0: SLING_HOLD,
+	0.22: {turn = 15.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.1, 0.12, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.1, -0.35, -0.95), left_fore = Vector3(0.6, 0.35, -0.75), draw = 1.0},
+	0.42: {turn = 40.0, arm = Vector3(0.1, -0.05, -1.0), fore = Vector3(-0.05, 0.1, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.1), left_fore = Vector3(0.85, 0.35, -0.45), draw = 1.0},
+	0.5: {turn = 42.0, arm = Vector3(0.1, -0.05, -1.0), fore = Vector3(-0.05, 0.1, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.15), left_fore = Vector3(0.85, 0.35, -0.4), draw = 1.0},
+	0.6: {turn = 38.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.05, 0.0, -1.0), item = Vector3(0.0, 0.95, -0.3), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.3), left_fore = Vector3(0.4, 0.8, -0.1), draw = 1.0},
+	1.0: SLING_HOLD,
+}
+## Holds it out and squeezes.
+const PRESS := {
+	0.0: HOLD,
+	0.35: {turn = 5.0, arm = Vector3(0.3, -0.55, -0.75), fore = Vector3(0.0, 0.5, -0.85), item = Vector3(0.1, 1.0, -0.15)},
+	0.6: {turn = 5.0, arm = Vector3(0.3, -0.6, -0.7), fore = Vector3(0.0, 0.42, -0.9), item = Vector3(0.1, 1.0, -0.3)},
+	1.0: HOLD,
+}
+const SPIN_START := 0.42
+const SPIN_END := 0.74
+## Tips it up to the mouth, holds it there and puts it down.
+const DRINK := {
+	0.0: HOLD,
+	0.3: {turn = 0.0, arm = Vector3(0.3, -0.25, -0.9), fore = Vector3(-0.45, 0.75, 0.35), item = Vector3(-0.15, 0.25, 0.95)},
+	0.75: {turn = 0.0, arm = Vector3(0.3, -0.15, -0.9), fore = Vector3(-0.45, 0.75, 0.35), item = Vector3(-0.15, -0.15, 1.0)},
+	1.0: HOLD,
+}
 ## `both` is how much the left arm mirrors the right one.
 const SHOVE := {
 	0.0: GUARD,
@@ -62,18 +131,19 @@ const SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
 const WRAP := {fingers = 50.0, tips = 56.0, thumb = 40.0, thumb_out = 34.0} ## Round the handle of an item.
+const LOWER_GRIP := 0.2 ## Metres down the handle from the right hand to the left one.
 const COMBO_TIME := 1.5 ## Seconds from one punch to the next for it to come from the other hand.
 const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 
 ## Null when unarmed.
 var item: ItemDef:
 	set(value):
-		var just_shot := item != null and value != null and item.spent == value.id
+		var just_shot := item != null and value != null and item.turns_into(value.id)
 		item = value
 		if value and not just_shot: # A throw goes on after the item has left the hands.
 			_time = INF
@@ -94,6 +164,10 @@ var _time := INF ## Seconds into the attack.
 
 func _init() -> void:
 	influence = 0.0
+
+
+static func on_back(stowed: ItemDef) -> Transform3D:
+	return ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade or not stowed.drinks.is_empty() else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
 
 
 func start(attack: AttackDef) -> void:
@@ -120,6 +194,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var level := facing
 	if aimed:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
+	if is_attacking() and _attack.move == &"spin":
+		var spin := Basis(Vector3.UP, TAU * smoothstep(SPIN_START, SPIN_END, _time / _attack.duration))
+		var root := get_skeleton().get_parentless_bones()[0]
+		get_skeleton().set_bone_global_pose(root, Transform3D(spin) * get_skeleton().get_bone_global_pose(root))
+		facing = spin * facing
 	var is_left := _is_left and item == null
 	var turn: float = -pose.turn if is_left else pose.turn
 	var skeleton := get_skeleton()
@@ -147,17 +226,39 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
 		_pose_fingers(skeleton, "_l", FLAT, pose.both)
-	if aimed:
-		_pose_arm(skeleton, "_l", pose.left_arm, pose.left_fore, 1.0, false)
-		_pose_fingers(skeleton, "_l", WRAP, 1.0)
+	var draw: float = 1.0 if aimed else 0.0 if carrying else pose.get("draw", 0.0)
+	if draw > 0.0:
+		_pose_arm(skeleton, "_l", pose.left_arm, pose.left_fore, draw, false)
+		_pose_fingers(skeleton, "_l", WRAP, draw)
 	if item and not in_arms:
 		# The fist closes round the item, so the item's direction decides the hand's.
 		var up: Vector3 = (facing * pose.item).normalized()
 		var ahead := skeleton.get_bone_global_pose(skeleton.find_bone("forearm_r")).basis.y.slide(up).normalized()
 		if aimed:
 			ahead = (facing * Vector3.FORWARD).slide(up).normalized()
+		elif pose.has("face"):
+			ahead = (facing * pose.face).slide(up).normalized()
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
+		if pose.get("two", 0.0) > 0.0 and not carrying:
+			_reach_handle(skeleton, up, pose.two)
 	facing = level
+
+
+## Brings the left hand to the handle of what the right one holds, which points `up`.
+func _reach_handle(skeleton: Skeleton3D, up: Vector3, weight: float) -> void:
+	var at := func(bone: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+	var shoulder: Vector3 = at.call("upper_arm_l")
+	var upper: float = shoulder.distance_to(at.call("forearm_l"))
+	var lower: float = at.call("forearm_l").distance_to(at.call("hand_l"))
+	var grip: Vector3 = skeleton.get_bone_global_pose(skeleton.find_bone("hand_r")) * GRIP.origin - up * LOWER_GRIP
+	var gap := grip - shoulder
+	var reach := clampf(gap.length() - GRIP.origin.y, absf(upper - lower) + 0.01, upper + lower - 0.01) # The wrist stops short of it.
+	var way := gap.normalized()
+	var along := (upper * upper - lower * lower + reach * reach) / (2.0 * reach)
+	var out := (facing * Vector3(-0.6, -1.0, 0.0)).slide(way).normalized() # Where the elbow goes.
+	var elbow := way * along + out * sqrt(maxf(upper * upper - along * along, 0.0))
+	_pose_arm(skeleton, "_l", facing.inverse() * elbow, facing.inverse() * (way * reach - elbow), weight, false)
+	_pose_fingers(skeleton, "_l", WRAP, weight)
 
 
 ## Points one arm. `weight` is how far to go there from the playing animation. `palm_out` turns
@@ -213,8 +314,8 @@ func _pose_at(moves: Dictionary, share: float) -> Dictionary:
 	var from: Dictionary = moves[times[next - 1]]
 	var to: Dictionary = moves[times[next]]
 	var weight := smoothstep(times[next - 1], times[next], share)
-	var pose := {turn = lerpf(from.turn, to.turn, weight), both = lerpf(from.get("both", 0.0), to.get("both", 0.0), weight)}
-	for part: String in ["arm", "fore", "item", "left_arm", "left_fore"]:
+	var pose := {turn = lerpf(from.turn, to.turn, weight), both = lerpf(from.get("both", 0.0), to.get("both", 0.0), weight), two = lerpf(from.get("two", 0.0), to.get("two", 0.0), weight), draw = lerpf(from.get("draw", 0.0), to.get("draw", 0.0), weight)}
+	for part: String in ["arm", "fore", "item", "face", "left_arm", "left_fore"]:
 		if from.has(part):
 			pose[part] = from[part].normalized().slerp(to[part].normalized(), weight)
 	return pose

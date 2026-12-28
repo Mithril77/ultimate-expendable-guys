@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/items/grenade/grenade.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/items/grenade/grenade.png" id="texture"]
+[ext_resource type="Script" path="res://core/content/bomb_fuse.gd" id="fuse"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="Grenade" type="Node3D"]
+script = ExtResource("fuse")
+tip = Vector3(0.036, 0.175, 0)
+spark_size = 0.045
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

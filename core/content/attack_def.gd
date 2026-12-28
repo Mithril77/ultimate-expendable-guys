@@ -6,6 +6,10 @@ extends Resource
 ## Its sound, from content/sounds, and with "_hit" added for when it lands. The same as `move` if left empty.
 @export var sound := &""
 @export var damage := 35
+## How many times that it does to placed props.
+@export var prop_damage_scale := 1.0
+## If set, it lets go of the item at this speed, in metres per second, and whoever that hits first takes the damage.
+@export var throw_speed := 0.0
 ## How far it hits, in metres between the middles of both players.
 @export var reach := 2.4
 ## The whole arc, centred on where the player faces.
@@ -22,6 +26,9 @@ extends Resource
 @export var knockout_chance := 0.0
 ## The same for a thrown hat that hits the head.
 @export var head_knockout_chance := 0.0
+## What a hit may give, from content/statuses, and the chance of that from 0 to 1.
+@export var status := &""
+@export var status_chance := 1.0
 ## How people die if it kills them.
 @export var death := MatchState.Death.NORMAL
 

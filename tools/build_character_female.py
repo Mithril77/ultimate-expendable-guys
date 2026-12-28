@@ -16,12 +16,13 @@ from paint_character import BLOOD, DENSITY, FACE_COLORS, SKIN, SKIN_TONE, eye_ma
 
 base.OUT = base.OUT.with_name("character_female.glb")
 points, verts = base.points, base.verts
+base.HIS = [v.copy() for v in verts], list(base.faces), list(base.weights)  # His body, for the hats that are made for it.
 
 # --- Shape ---------------------------------------------------------------------------
 # Measured from a reference: long legs under a short torso, a high narrow waist, and hips as wide as the shoulders.
 # The leg joints stay at the height of his, so every step still lands. She is shorter from the hips up.
 DOWN = 16 / DENSITY  # How far the head comes down, in whole pixels.
-HEAD_BACK = .026  # After moving her head, update TO_HER_HEAD in cosmetic_def.gd and OFF in build_cosmetics_female.py, or hats sit wrong.
+HEAD_BACK = .026  # After moving her head, update TO_HER_HEAD in cosmetic_def.gd and HAT_AT in build_cosmetics_female.py, or hats sit wrong.
 HEAD = .93  # Its size next to his. Hair and hats need the same scale.
 HAND = .72
 OLD = {name: Vector(getattr(base, name)) for name in ("SHOULDER", "ELBOW", "WRIST")}
@@ -571,7 +572,7 @@ def lace(result, p, n, soft, cloth):
     lined = cup | briefs
     worn = lined | band | belt
     edge = (belt & (z > top - pixel)) | (band & ahead & (z < 1.172 - scallop + pixel))
-    cover = np.where(edge, .95, np.where(lined[:, None], (.54, .66, .80), (.16, .52, .92))[np.arange(len(p)), thread])
+    cover = np.where(edge, .95, np.where(lined[:, None], (.82, .88, .95), (.16, .52, .92))[np.arange(len(p)), thread])
     ribbons, threads = garment_pick(LACE, 3 + .8 * soft[:, 2]), garment_pick(LACE, 2.6 + .8 * soft[:, 2])
     result = np.where(worn[:, None], np.round(result * (1 - cover[:, None]) + threads * cover[:, None]).astype(int), result)
     result = np.where(trim[:, None], ribbons, result)

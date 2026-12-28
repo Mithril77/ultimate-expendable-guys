@@ -7,6 +7,7 @@ const LIMBS: Array[Array] = [["upper_arm", "forearm"], ["thigh", "shin"]]
 const MOST_LIMBS := 3
 const FLESH := Color(0.5, 0.07, 0.07)
 const BLOOD := Color(0.62, 0.05, 0.05)
+const SPLASH := 40
 const DROP_SIZE := 0.035
 
 
@@ -147,6 +148,15 @@ static func _spray(skeleton: Skeleton3D, bone: int, where: Transform3D, amount: 
 	var drops := blood(amount)
 	drops.transform = where
 	holder.add_child(drops)
+	drops.emitting = true
+
+
+## Blood flying up from a spot in the world.
+static func splash(parent: Node, at: Vector3, amount := SPLASH) -> void:
+	var drops := blood(amount)
+	parent.add_child(drops)
+	drops.global_position = at
+	drops.finished.connect(drops.queue_free)
 	drops.emitting = true
 
 

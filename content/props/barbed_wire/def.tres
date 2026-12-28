@@ -12,3 +12,4 @@ small_size = Vector3i(1, 1, 2)
 needs_floor = true
 sound_material = &"metal"
 health = 1000
+is_danger = true

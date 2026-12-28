@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/floor/floor.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/floor/floor.png" id="texture"]
+[ext_resource type="ArrayMesh" path="res://content/props/balloon_floor/balloon_rope.obj" id="rope_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/balloon_floor/balloon_rope.png" id="rope_texture"]
+[ext_resource type="ArrayMesh" path="res://content/props/balloon_floor/balloon.obj" id="balloon_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/balloon_floor/balloon.png" id="balloon_texture"]
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(4, 0.2, 4)
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="rope_mat"]
+albedo_texture = ExtResource("rope_texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="balloon_mat"]
+albedo_texture = ExtResource("balloon_texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="CapsuleShape3D" id="balloon_shape"]
+radius = 0.95
+height = 2.2
+
+[node name="BalloonFloorProp" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("floor_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="Rope" type="MeshInstance3D" parent="."]
+mesh = ExtResource("rope_mesh")
+surface_material_override/0 = SubResource("rope_mat")
+
+[node name="Balloon" type="StaticBody3D" parent="." groups=["weak_spot"]]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Balloon"]
+position = Vector3(0, 4.9, 0)
+shape = SubResource("balloon_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Balloon"]
+mesh = ExtResource("balloon_mesh")
+surface_material_override/0 = SubResource("balloon_mat")

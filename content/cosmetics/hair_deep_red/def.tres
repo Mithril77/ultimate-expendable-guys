@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Deep Red Hair"
+slot = &"hair_color"
+rarity = 1
+shared = true
+tones = Array[Color]([Color(0.122, 0.020, 0.031, 1), Color(0.220, 0.039, 0.055, 1), Color(0.325, 0.063, 0.086, 1), Color(0.451, 0.106, 0.125, 1)])
+swatches = Array[Color]([Color(0.325, 0.063, 0.086, 1)])

@@ -1,7 +1,6 @@
 class_name Trap
 extends Node3D
-## Goes off when something living is in its `Plate`, whether that is just the plate or all the room over it, and for a second catches whatever is in its `Harm`.
-## Both are Area3Ds. The server decides when, and who gets hurt.
+## Goes off when something living is in its `Harm`, an Area3D, and for a second catches whatever is in there. The server decides when, and who gets hurt.
 
 const ACTIVE_TIME := 1.0
 
@@ -55,7 +54,7 @@ func set_off() -> void:
 
 
 func _is_triggered(game: Match) -> bool:
-	return $Plate.get_overlapping_bodies().any(_is_living.bind(game))
+	return _harm.get_overlapping_bodies().any(_is_living.bind(game))
 
 
 ## Whatever else happens on the server when it goes off.

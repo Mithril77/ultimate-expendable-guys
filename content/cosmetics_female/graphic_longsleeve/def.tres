@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/graphic_longsleeve/graphic_longsleeve_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Graphic Long Sleeve"
+slot = &"upper"
+bone = &""
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.498, 0.455, 0.380, 1), Color(0.176, 0.176, 0.200, 1), Color(0.373, 0.204, 0.239, 1)])

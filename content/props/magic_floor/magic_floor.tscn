@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/magic_floor/magic_floor.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/magic_floor/magic_floor.png" id="texture"]
+[ext_resource type="Texture2D" path="res://content/props/magic_floor/magic_floor_glow.png" id="glow"]
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(4, 0.2, 4)
+
+[sub_resource type="BoxShape3D" id="bulk_shape"]
+size = Vector3(4, 0.5, 4)
+
+[sub_resource type="StandardMaterial3D" id="floor_mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+emission_enabled = true
+emission_energy_multiplier = 0.8
+emission_texture = ExtResource("glow")
+
+[node name="MagicFloorProp" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Floor" groups=["rules_only"]]
+shape = SubResource("floor_shape")
+
+[node name="Bulk" type="CollisionShape3D" parent="Floor" groups=["bulk"]]
+position = Vector3(0, -0.15, 0)
+shape = SubResource("bulk_shape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("floor_mat")

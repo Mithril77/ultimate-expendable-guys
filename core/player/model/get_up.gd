@@ -8,8 +8,9 @@ var _from: Dictionary[int, Transform3D] = {} ## Bone -> where it lay, in the wor
 var _time := INF
 
 
-func start(ragdoll: Ragdoll) -> void:
-	_from = ragdoll.bone_transforms()
+## `lying`: Ragdoll.bone_transforms().
+func start(lying: Dictionary[int, Transform3D]) -> void:
+	_from = lying
 	_from.sort() # Parents come before the bones that hang from them.
 	_time = 0.0
 

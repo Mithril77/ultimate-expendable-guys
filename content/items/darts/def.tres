@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/darts/darts.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/darts/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="throw"]
+script = ExtResource("attack")
+move = &"throw_knife"
+sound = &"throw_knife"
+damage = 10
+hit_delay = 0.27
+duration = 0.5
+knockback = 1.0
+status = &"bleeding"
+status_chance = 0.05
+
+[resource]
+script = ExtResource("script")
+display_name = "Darts"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+light = SubResource("throw")
+shots = 3
+is_dart = true

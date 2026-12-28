@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/knight_greaves/knight_greaves.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Knight's Greaves & Sabatons"
+slot = &"lower"
+rarity = 2
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
+swatches = Array[Color]([Color(0.196, 0.275, 0.408, 1)])

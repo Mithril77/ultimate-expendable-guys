@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/pig_cannon/pig_cannon.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Pig Cannon"
+scene = ExtResource("scene")
+needs_floor = true
+item = &"pig"
+item_at = Vector3(0, 1.155, -0.29)
+in_barrel = true
+rarity = 1
+health = 2000
+aims = true
+tilt_pivot = Vector3(0, 0.95, 0)

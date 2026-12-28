@@ -62,15 +62,15 @@ static func outward(rot: int) -> Vector3i:
 	return SIDES[posmod(rot, SIDES.size() * 4) / 4]
 
 
-## Where the scene of a prop goes that can be on any side of its cell.
-static func side_transform(cell: Vector3i, rot: int) -> Transform3D:
+## Where the scene of a prop goes that can be on any side of its cell. `step` is the size of that: CELL or SMALL.
+static func side_transform(cell: Vector3i, rot: int, step := CELL) -> Transform3D:
 	var out := Vector3(outward(rot))
 	var turned := Basis.IDENTITY
 	if out == Vector3.DOWN:
 		turned = Basis(Vector3.RIGHT, PI)
 	elif out != Vector3.UP:
 		turned = Basis(Vector3.UP.cross(out), PI / 2.0)
-	return Transform3D(turned * rotation_basis(rot), (Vector3(cell) + Vector3.ONE / 2.0) * CELL - out * CELL / 2.0)
+	return Transform3D(turned * rotation_basis(rot), (Vector3(cell) + Vector3.ONE / 2.0 - out / 2.0) * step)
 
 
 ## The gridline segment a wall covers, as (x, y, z, axis) in tiles. Unrotated, a wall stands
