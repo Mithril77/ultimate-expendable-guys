@@ -585,6 +585,103 @@ def cascading_waves():
     return points, polygons, paint, loose, None, fitted, swinging(owner, spots, hinges)
 
 
+def long_straight():
+    """Plain, mostly straight center-parted hair just longer than shoulder length."""
+    points, polygons = loose_hair()
+    crown = len(points)
+    for p in points:
+        if p.z > 1.60:
+            p.z += min(1, (p.z - 1.60) / .055) * float(np.interp(p.x, (0, .025, .065), (-.007, .007, .003)))
+
+    def sweep(path, out):
+        centres = [Vector(row[:3]) / 1000 for row in path]
+        rings = []
+        for i, (at, (_, _, _, w, d)) in enumerate(zip(centres, path)):
+            along = (centres[min(i + 1, len(path) - 1)] - centres[max(i - 1, 0)]).normalized()
+            across = along.cross(Vector(out)).normalized()
+            face = across.cross(along)
+            rings.append([at + (across * (u * w) + face * (v * d)) / 1000
+                          for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
+        tube(points, polygons, rings, cap=True)
+
+    # Smooth center-parted front curtains falling past the cheeks to collarbone length.
+    sweep([(9, 12, 1676, 6, 4), (32, 30, 1678, 18, 9), (60, 38, 1656, 23, 11),
+           (80, 38, 1618, 25, 11), (90, 32, 1568, 22, 10), (92, 38, 1506, 17, 9),
+           (88, 48, 1440, 13, 7), (82, 56, 1380, 8, 5), (76, 62, 1340, 1, 1)], (.55, 1, .45))
+    # Shorter face-framing layer beside the cheek.
+    sweep([(9, 38, 1653, 5, 4), (20, 62, 1650, 13, 9), (38, 76, 1626, 17, 10),
+           (58, 74, 1592, 16, 9), (74, 64, 1550, 12, 7), (78, 60, 1500, 7, 5),
+           (74, 62, 1455, 1, 1)], (.32, 1, .45))
+    # Bridge behind the ear into the back/shoulder locks.
+    ear_bridge = len(points)
+    sweep([(72, -46, 1604, 8, 6), (92, -56, 1568, 20, 11), (96, -66, 1522, 23, 13),
+           (92, -74, 1480, 18, 11), (90, -80, 1440, 8, 5), (88, -84, 1410, 1, 1)], (1, -.3, .1))
+
+    loose, owner, spots, hinges = [False] * len(polygons), {}, [], {}
+
+    def fall(part, rows):
+        rings = []
+        for x, y, z, width, depth in rows:
+            angles = (90, 45, 0, -45, -90) if not part[0] else range(0, 360, 60)
+            rings.append([Vector((x + width * math.cos(math.radians(a)),
+                                  y + depth * math.sin(math.radians(a)), z)) / 1000 for a in angles])
+        hinges.setdefault(part, Vector(rows[0][:3]) / 1000)
+        middles = tube(points, polygons, rings, cap=True)
+        owner.update({len(spots) + i: part for i in range(len(middles))})
+        spots.extend(middles)
+        loose.extend([True] * len(middles))
+
+    # Straight back and shoulder-draping locks ending just past the shoulders.
+    fall((0, False), [(0, -119, 1500, 38, 24), (0, -130, 1450, 52, 30), (0, -134, 1395, 54, 29),
+                      (0, -131, 1345, 44, 22), (0, -126, 1308, 18, 10), (0, -123, 1295, 1, 1)])
+    fall((1, False), [(46, -108, 1500, 29, 19), (56, -120, 1452, 40, 27), (60, -126, 1398, 42, 27),
+                      (56, -124, 1348, 34, 21), (52, -118, 1315, 14, 9), (49, -115, 1302, 1, 1)])
+    fall((2, False), [(74, -80, 1490, 20, 15), (90, -88, 1446, 31, 24), (96, -94, 1396, 33, 24),
+                      (94, -92, 1350, 26, 19), (88, -86, 1322, 11, 8), (85, -83, 1310, 1, 1)])
+    # Front shoulder-draping lock resting cleanly over the collarbone.
+    fall((3, False), [(84, -26, 1534, 15, 12), (96, -8, 1492, 25, 19), (104, 18, 1446, 29, 22),
+                      (104, 46, 1400, 27, 20), (96, 70, 1364, 21, 16), (86, 86, 1336, 11, 9),
+                      (80, 92, 1322, 1, 1)])
+
+    def paint(p, n, soft, swings):
+        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        nx = n[:, 0] * np.sign(p[:, 0])
+        turn = np.arctan2(y - MIDDLE.y, x)
+        front = (y > .012) & (z > 1.525)
+        comb = np.where(front, x + .70 * (z - 1.60), .105 * turn + .004 * np.sin(24 * z))
+        ridge = np.cos(comb * 145 + .45 * np.sin(comb * 60))
+        light = nx * np.cos(turn) + n[:, 1] * np.sin(turn) + .7 * n[:, 2]
+        tone = 1 + (ridge + .6 * light > .60).astype(int) - ((ridge < -.94) | (light < .08))
+        tone += (np.abs(z - 1.635 + 2.8 * x * x) < .016) & (light > .5) & (ridge > -.25)
+        tone -= (x < .009) & (y > -.03) & (z > 1.608)
+
+        # Straight vertical strands down the back and over the shoulders.
+        side = p[:, 0]
+        across = np.where(swings, side, .116 * np.arctan2(side, MIDDLE.y - y))
+        strand = across * 165 + .4 * np.sin(across * 70 + z * 12)
+        fine = np.sin(1.8 * strand + z * 10)
+        brush = .52 * np.cos(strand) + .34 * fine
+        b_light = -soft[:, 1] + 4 * side * soft[:, 0] + .5 * soft[:, 2]
+        back = 1 + (brush + .45 * b_light > .52).astype(int) - ((b_light < -.12) | (brush < -.95))
+        back += (brush > .76) & (b_light > .5)
+
+        behind = y < -.040
+        inside = swings & np.where(behind, (n[:, 1] > -.12) | (b_light < -.12), n[:, 1] < .15)
+        shadow = (brush > -.2).astype(int)
+        front_sw = 1 + (brush + .55 * (n[:, 1] + .35 * nx) > .62).astype(int) - ((n[:, 1] < -.10) | (brush < -.95))
+        outer = np.where(behind, back, np.where(swings, front_sw, tone))
+        return cosmetics.dye(cosmetics.HAIR, np.where(inside, shadow, outer))
+
+    fitted = under_hat(points, polygons, {})
+    for i, p in enumerate(points[:crown]):
+        if p.x > .108 and 1.50 < p.z < 1.54:
+            fitted[i].x += .005
+    for i in range(ear_bridge, ear_bridge + 5):
+        fitted[i] = Vector((.084, -.050, 1.563)) + (points[i] - Vector((.072, -.046, 1.604))) * .5
+        fitted[i + 5] = Vector((.092, -.055, 1.542)) + (points[i + 5] - Vector((.092, -.056, 1.568))) * .7
+    return points, polygons, paint, loose, None, fitted, swinging(owner, spots, hinges)
+
+
 def half_up():
     """Swept back off the face into a twist from temple to temple, with long loose curls down the back.
     The curls are five locks of two lengths, each hinged at its top so that it swings: see half_up.tscn."""
@@ -3772,7 +3869,7 @@ def crimson_greaves():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "cascading_waves", "braided_bun", "viking_braids", "high_ponytail", "high_bun", "pixie", *CLOTHES]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "cascading_waves", "long_straight", "braided_bun", "viking_braids", "high_ponytail", "high_bun", "pixie", *CLOTHES]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         if name in CLOTHES:
             body.verts = female.verts
