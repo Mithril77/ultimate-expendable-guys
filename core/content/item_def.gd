@@ -9,8 +9,7 @@ extends Resource
 @export var icon: Texture2D
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
-## Worn on the head as the cosmetic with the same id. `light` is how it is thrown. When
-## nobody has it, it tumbles around as a LooseItem.
+## Worn on the head as the cosmetic with the same id. `light` is how it is thrown.
 @export var is_hat := false
 ## What a hat sounds like when it lands: wood, metal or cloth.
 @export var sound_material := &"wood"
@@ -48,7 +47,7 @@ extends Resource
 @export var spent := &""
 @export var shots := 1
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
-## While nobody has them, they stick in whatever they lie on.
+## They start each round stuck in their board.
 @export var is_dart := false
 ## Loaded or empty: worn flat on the belt.
 @export var is_slingshot := false
@@ -79,11 +78,6 @@ func shoots() -> bool:
 ## Whether right click throws it, as it does a knife.
 func is_thrown_heavily() -> bool:
 	return heavy != null and heavy.throw_speed > 0.0
-
-
-## Whether it is a LooseItem that tumbles around, once someone has let go of it.
-func tumbles() -> bool:
-	return is_thrown() or is_thrown_heavily()
 
 
 ## One dart, flying towards -Z with its tip at the origin, or a stone.

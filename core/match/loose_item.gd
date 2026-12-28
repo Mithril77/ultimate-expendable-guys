@@ -1,6 +1,6 @@
 class_name LooseItem
 extends RigidBody3D
-## A hat, chest, lit bomb, grenade, knife or pig nobody has, tumbling around. Only the server simulates it; clients glide to
+## Anything someone has let go of or knocked off its prop, and pigs, tumbling around. Only the server simulates it; clients glide to
 ## wherever the server says it is. Its origin is its middle.
 
 signal landed ## Server only: it bumped into something, hard enough to hear.
@@ -35,6 +35,11 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 	var in_model := model.transform * mesh.transform
 	var middle := in_model * mesh.get_aabb().get_center()
 	model.position -= middle
+	if def.is_dart: # However many are left, side by side.
+		for i in range(1, def.shots - item.get("fired", 0)):
+			var another: MeshInstance3D = mesh.duplicate()
+			another.position.x += i * 0.04
+			model.add_child(another)
 	loose.add_child(model)
 	loose.transform = Transform3D(Basis(item.turn), item.at)
 	loose._goal = loose.transform

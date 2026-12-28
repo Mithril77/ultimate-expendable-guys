@@ -341,7 +341,7 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 	check(state.items.is_empty(), "nothing dropped while a slot was free")
 	state = _fighter_with([&"bat", &"bat"])
 	state.pick_up(1, 900, Vector3.ONE)
-	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE])
+	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3(1, 2, 1)])
 
 
 func test_a_crossbow_has_four_shots() -> void:
@@ -402,6 +402,7 @@ func test_dropping_what_is_in_hand() -> void:
 	var state := _fighter_with([&"bat", &""])
 	check(state.drop_held(1, Vector3.ZERO), "drop it")
 	check_equal([state.players[1].slots, state.items[-1].id], [[&"", &""], &"bat"])
+	check(state.items[-1].has("turn"), "it tumbles")
 	check(not state.drop_held(1, Vector3.ZERO), "nothing left to drop")
 
 
@@ -470,7 +471,7 @@ func test_the_dead_drop_everything_and_killers_score() -> void:
 	state.items.clear()
 	state.damage(1, state.rules.max_health, 2)
 	state.drop_all(1, Vector3.ONE)
-	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3.ONE, Vector3.ONE])
+	check_equal(state.items.map(func(item: Dictionary) -> Vector3: return item.at), [Vector3(1, 2, 1), Vector3(1, 2, 1)])
 	check_equal(state.players[1].slots, [&"", &""])
 	check_equal(state.players[2].kills, 1)
 	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "someone else takes one")

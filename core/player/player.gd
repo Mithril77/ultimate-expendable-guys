@@ -373,10 +373,13 @@ func is_seen() -> bool:
 	return visual.visible or _ragdoll != null or _limp != null
 
 
-## Where something this player lets go of ends up: on the floor below them.
-func drop_spot() -> Vector3:
-	var floor_hit := _ray(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 50.0)
-	return global_position if floor_hit.is_empty() else floor_hit.position
+## How fast they are really going, along with any platform they are riding.
+func travel() -> Vector3:
+	var speed := velocity
+	for platform: FlyingPlatform in get_tree().get_nodes_in_group(FlyingPlatform.GROUP):
+		if _is_on(platform, NetworkTime.tick):
+			speed += platform.step(NetworkTime.tick) / NetworkTime.ticktime
+	return speed
 
 
 ## Where an arrow, hat or grenade from this player starts: on the line of the crosshair, which in third person

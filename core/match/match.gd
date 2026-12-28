@@ -22,6 +22,8 @@ const LAG_SLACK := 0.1
 const FATAL := 100000 ## Damage that nothing can soften enough to live through.
 const HAT_THROW_SPEED := 16.0
 const GRENADE_THROW_SPEED := 20.0
+const MOST_DROP_SPEED := 12.0
+const STILL_LYING := 0.3 ## An item with ground no further below than this still has something to lie on.
 ## Where a worn hat's middle is, above the eyes.
 const HAT_HEIGHT := 0.28
 const HEAVY_HIT := preload("res://core/player/heavy_hit.tres") ## Being hit by a chest, bomb, pig or body.
@@ -289,7 +291,9 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_swap(slot: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if _is_able(id) and state.swap_to(id, slot, get_player(id).drop_spot(), get_player(id).rotation.y):
+	var last := state.last_uid()
+	if _is_able(id) and state.swap_to(id, slot, get_player(id).global_position, get_player(id).rotation.y):
+		_let_fall(id, last)
 		_dirty = true
 
 
@@ -307,7 +311,9 @@ func _server_pick_up() -> void:
 		prop_holder.get_node(str(loaded.loaded)).fire(id)
 		return
 	var item := item_in_reach(get_player(id))
-	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).drop_spot(), get_player(id).rotation.y):
+	var last := state.last_uid()
+	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).global_position, get_player(id).rotation.y):
+		_let_fall(id, last)
 		_dirty = true
 		var def: ItemDef = Registry.items[item.id]
 		if def.complaint != &"" and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE:
@@ -320,9 +326,11 @@ func _server_drop() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
 		return
+	var last := state.last_uid()
 	if state.is_carrying_body(id) and _carrying.has(id):
 		_put_down(id, get_player(id).put_down_spot())
-	elif state.drop_held(id, get_player(id).drop_spot(), get_player(id).rotation.y):
+	elif state.drop_held(id, get_player(id).global_position, get_player(id).rotation.y):
+		_let_fall(id, last)
 		_dirty = true
 
 
@@ -377,11 +385,20 @@ func _server_attack(heavy: bool, aside: float) -> void:
 				hear(held.cry, spot)
 
 
+## Everything a player has let go of since the item `last` starts out as fast as they are going.
+func _let_fall(id: int, last: int) -> void:
+	for item: Dictionary in state.items:
+		if item.uid > last:
+			item.push = get_player(id).travel().limit_length(MOST_DROP_SPEED)
+
+
 func _carry(id: int, body: int) -> void:
 	if body not in _carrying.values():
 		if _carrying.has(id):
 			_put_down(id, get_player(id).put_down_spot())
-		state.carry_body(id, get_player(id).drop_spot(), get_player(id).rotation.y)
+		var last := state.last_uid()
+		state.carry_body(id, get_player(id).global_position, get_player(id).rotation.y)
+		_let_fall(id, last)
 		_dirty = true
 		_carrying[id] = body
 		_thrown.erase(-body)
@@ -412,7 +429,9 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 		_dirty = true
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
-			state.drop_all(player_id, player.drop_spot(), player.rotation.y)
+			var last := state.last_uid()
+			state.drop_all(player_id, player.global_position, player.rotation.y)
+			_let_fall(player_id, last)
 			var head := player.global_position + Vector3.UP * (player.eye_height() + HAT_HEIGHT)
 			var fling := (push * HAT_FLING).limit_length(HAT_FLING_LIMIT) + Vector3.UP * HAT_FLING_LIFT
 			fling += Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * HAT_FLING_SIDE
@@ -938,19 +957,17 @@ func _settle_items() -> void:
 				hat.sleeping = false
 			continue
 		if Registry.items[item.id].in_arms:
-			state.loosen_chest(item)
+			state.loosen(item)
 			continue
 		if state.is_on_prop(item): # Maybe on a wall.
 			continue
-		item.erase("on")
-		item.erase("side")
 		var from: Vector3 = item.at + Vector3.UP * 0.1
 		var ground := get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 100.0, Player.SOLID_MASK))
-		if ground.is_empty():
-			state.items.erase(item)
-		else:
-			item.at = ground.position
+			PhysicsRayQueryParameters3D.create(from, item.at + Vector3.DOWN * STILL_LYING, Player.SOLID_MASK))
+		if ground.is_empty() or item.has("on"):
+			item.erase("on")
+			item.erase("side")
+			state.loosen(item)
 	_dirty = true
 
 

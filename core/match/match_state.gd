@@ -7,6 +7,7 @@ extends RefCounted
 const UNARMED := preload("res://core/player/unarmed.tres")
 const LOOSE_DROP_HEIGHT := 1.0
 const CHEST_MIDDLE := 0.22 ## Above its bottom, and about a bomb's.
+const LAID_MIDDLE := 0.15 ## Of a weapon that lies on something.
 const PIG_MIDDLE := 0.36 ## Above its feet.
 const BODY := &"body" ## In the slot of someone carrying a body. Match knows whose.
 ## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
@@ -52,7 +53,7 @@ var props: Array = []
 ## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
 ## Pigs also have {pig}, as in players.
 ## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
-## Hats, grenades that have been let go of, awake pigs, and chests and bombs that have been moved, also have {turn, push}: at is their middle, and Match keeps
+## Awake pigs, and everything that has been let go of or knocked off its prop, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
 var items: Array = []
 ## Server only. 0 until someone finishes this round.
@@ -635,7 +636,7 @@ func is_live_grenade(item: Dictionary) -> bool:
 ## Throws the hat, chest, bomb, grenade or pig in hand. `at` is where it starts. Pigs are knocked out by it.
 func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	var held := held_item(player_id)
-	if not can_act(player_id) or held == null or not held.tumbles() or held.is_body:
+	if not can_act(player_id) or held == null or not (held.is_thrown() or held.is_thrown_heavily()) or held.is_body:
 		return false
 	var player: Dictionary = players[player_id]
 	if not player.pig.is_empty():
@@ -772,10 +773,9 @@ func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	_drop(player, player.active, spot, yaw)
 
 
-## Hats and chests tumble, so they start above the floor.
+## Falls from about the height of their hands.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
-	var def: ItemDef = Registry.items[player.slots[slot]]
-	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT if def.tumbles() else spot, yaw)
+	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT, yaw)
 
 
 ## Match puts bodies down itself, once it sees that they are no longer in hand.
@@ -789,8 +789,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 	_add_item(id, at, yaw)
 	if fired > 0:
 		items[-1].fired = fired
-	if Registry.items[id].tumbles():
-		_loosen(items[-1], push)
+	_loosen(items[-1], push)
 	if Registry.items[id].is_loot or Registry.items[id].is_person:
 		items[-1].from = player.chest_from
 	if not player.bomb.is_empty() and Registry.items[id].fuse_seconds > 0.0 and not Registry.items[id].is_grenade:
@@ -801,8 +800,12 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 		player.pig = {}
 
 
-## Knocks a chest or bomb off whatever it stood on, or lets a pig walk off.
-func loosen_chest(item: Dictionary) -> void:
+## Knocks an item off whatever it lay on, or lets a pig walk off.
+func loosen(item: Dictionary) -> void:
+	if not Registry.items[item.id].in_arms:
+		item.at += Vector3.UP * LAID_MIDDLE
+		_loosen(item, Vector3.ZERO)
+		return
 	item.at += Vector3.UP * (PIG_MIDDLE if item.has("pig") else CHEST_MIDDLE)
 	item.yaw += PI / 4.0 # They stand at an angle to their prop, see ItemDef.lay_out().
 	_loosen(item, Vector3.ZERO)
@@ -810,6 +813,9 @@ func loosen_chest(item: Dictionary) -> void:
 
 func _loosen(item: Dictionary, push: Vector3) -> void:
 	item.turn = Quaternion(Vector3.UP, item.yaw)
+	var def: ItemDef = Registry.items[item.id]
+	if push == Vector3.ZERO and not def.is_thrown() and def.drinks.is_empty(): # Weapons fall flat, or they could end up standing.
+		item.turn *= Quaternion(Vector3.BACK, PI * 0.4)
 	item.push = push
 
 
@@ -830,6 +836,11 @@ func _lay_out_item(placed: Dictionary) -> void:
 			placed.look = randi()
 		items[-1].pig.look = placed.look
 		items[-1].pig.caged = true # Until her cage is smashed. Nobody can take her before that, and only explosions hurt her.
+
+
+## The newest item's, or that of the newest prop.
+func last_uid() -> int:
+	return _next_uid - 1
 
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
@@ -941,7 +952,7 @@ func _begin_fight() -> void:
 		player.alive = true
 	for item: Dictionary in items:
 		if item.has("pig") and not item.has("loaded"):
-			loosen_chest(item)
+			loosen(item)
 	_set_phase(Phase.FIGHT, rules.fight_seconds)
 
 
