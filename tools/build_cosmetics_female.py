@@ -64,6 +64,12 @@ cosmetics.COLORS |= {
     "athletic_shorts": ("SHORTS", [["2f3033", "434549", "585a5f", "6a6d72", "777a7f", "878a8f"] + ["0f0f11", "1c1c1f"] + ["0f0f11", "1a1a1d", "27272b", "35353a", "c4bfb3"] + ["6f6b62", "a39e92", "bcb7ab"],
                                    ["220c11", "35141a", "491f26", "5a2a32", "693640", "7b4550"] + ["8f8570", "c0b59c"] + WHITE_SHOES]),  # Grey with black, wine with cream.
 }
+# The cropped star hoodie: cloth (dark to light), star print, cord aglet.
+cosmetics.STAR_HOODIE = ["6f6b64", "8f8a81", "aca79d", "c4bfb6", "d6d2ca", "e5e2dc"] + ["0e0e10", "1b1b1f"] + ["1d1d21"]
+cosmetics.COLORS |= {
+    "star_hoodie": ("STAR_HOODIE", [["0c0c0e", "151518", "1d1d21", "26262b", "2f2f36", "3b3b43"] + ["b8b3a8", "d6d2c8"] + ["c4bfb6"],
+                                    ["3c3e42", "53565b", "6b6e74", "82858b", "94979d", "a7aab0"] + ["0e0e10", "1b1b1f"] + ["1d1d21"]]),  # Black with pale star, ash grey with black star.
+}
 # The ranger set: linen, then the cloth, then leather, brass, and the shorts under the skirt.
 BRASS = ["5d4119", "94692a", "bf9348"]
 cosmetics.RANGER = ["48433a", "676052", "867d6c", "9f9684", "b3aa97", "c3bba8"] + ["111a11", "1d2a1b", "2a3b26", "364a31", "42583b", "506848"] + ["170e0a", "2b1a12", "40281c", "553626", "6d4934"] + BRASS + ["141416", "212124"]
@@ -91,7 +97,7 @@ cosmetics.COLORS |= {
         ["9e9b96", "b5b2ac", "c9c6c0", "d8d5cf", "e4e2dc", "efede8"] + ["09080a", "020203"] + TANK_SILVER + ["060608"],  # White tank with black bat print and black fishnet.
     ]),
 }
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -2868,6 +2874,169 @@ blade5 blade6 low6 low5
         colour = np.select([stuff == RIB, stuff == LINING, stuff == BRA, stuff == CORD], [rib, inside, top, np.where((np.abs(n[:, 0]) > .6) | (z < 1.176), 2, 5)], tone)
         colour = np.where(((stuff == HOOD) | (stuff == RIB)) & zipped, 10 + (np.mod(rows, 2) == 0), colour)
         return cosmetics.dye(cosmetics.HOODIE, colour)
+
+    return cloth.result(paint)
+
+
+def star_hoodie():
+    """A closed-front boxy cropped hoodie with a big five-pointed star on the chest, draped hood, drawstrings, and wide baggy sleeves."""
+    cloth = Cloth()
+    HOOD, RIB, LINING, CORD = range(4)
+    skin = lambda name: female.verts[body.points[name]]
+    held = lambda name: body.weights[body.points[name]]
+    chest = {"chest": 1}
+    low = {"chest": .85, "spine": .15}
+
+    # The torso, closed across the front centre, hanging boxy and open at the cropped hem.
+    rows = {"top": (1.316, ((0, .102), (.052, .112), (.085, .118), (.123, .092)), chest),
+            "bust": (1.262, ((0, .137), (.058, .140), (.094, .140), (.136, .103)), chest),
+            "low": (1.200, ((0, .135), (.062, .136), (.098, .132), (.137, .083), (.137, -.008), (.122, -.077), (.076, -.119), (0, -.112)), low),
+            "slack": (1.148, ((0, .132), (.063, .133), (.100, .128), (.138, .079), (.142, -.008), (.126, -.075), (.078, -.113), (0, -.104)), {"spine": .55, "chest": .45}),
+            "hem": (1.106, ((0, .133), (.063, .134), (.101, .129), (.139, .080), (.144, -.008), (.128, -.075), (.080, -.113), (0, -.104)), {"spine": .75, "chest": .25})}
+    for name, (z, spots, weight) in rows.items():
+        for i, (x, y) in enumerate(spots):
+            cloth.add(f"{name}{i}", (x, y, z), weight)
+    for name, at, weight in (("back6", (.079, -.131, 1.322), {"chest": .85, "clavicle": .15}), ("back7", (0, -.124, 1.318), chest), ("blade6", (.077, -.129, 1.262), {"chest": .9, "clavicle": .1}), ("blade7", (0, -.120, 1.262), chest)):
+        cloth.add(name, at, weight)
+    for name, out in {"arm0q": (.006, .012, .010), "arm0r": (.006, 0, .013), "arm0s": (.006, -.010, .014), "arm0t": (.003, -.017, .009), "arm1p": (.010, .040, .006), "arm1q": (.016, .026, .010),
+                      "arm1r": (.024, 0, .010), "arm1s": (.018, -.017, .009), "arm1t": (.009, -.023, .001), "arm2p": (.016, .026, -.003), "arm2t": (.010, -.023, -.003), "arm2v": (.009, 0, -.016)}.items():
+        cloth.add(name, skin(name) + Vector(out), held(name))
+    collar = [((0, .060, 1.338), chest), ((.048, .066, 1.352), chest), ((.076, .050, 1.392), chest), ((.090, .004, 1.418), held("clav2")), ((.088, -.050, 1.430), held("trap0")), ((.064, -.102, 1.424), {"chest": .85, "clavicle": .15}), ((0, -.119, 1.406), chest)]
+    for i, (at, weight) in enumerate(collar):
+        cloth.add(f"neck{i}", at, weight)
+    core = (.06, -.020, 1.27)
+    shell = """
+neck0 neck1 top1 top0
+neck1 neck2 top2 top1
+neck2 arm1p top3 top2
+neck2 neck3 arm0q arm1p
+neck3 neck4 arm0r arm0q
+neck4 arm0s arm0r
+neck4 neck5 arm0t arm0s
+neck5 back6 arm0t
+neck5 neck6 back7 back6
+arm0t back6 arm1t
+arm1t back6 blade6 arm2t
+back6 back7 blade7 blade6
+top0 top1 bust1 bust0
+top1 top2 bust2 bust1
+top2 top3 bust3 bust2
+top3 arm1p arm2p bust3
+bust0 bust1 low1 low0
+bust1 bust2 low2 low1
+bust2 bust3 low3 low2
+bust3 arm2p low4 low3
+arm2p arm2v low4
+arm2v arm2t low5 low4
+arm2t blade6 low6 low5
+blade6 blade7 low7 low6
+""".strip().splitlines() + [f"{high}{i} {high}{i + 1} {down}{i + 1} {down}{i}" for high, down in (("low", "slack"), ("slack", "hem")) for i in range(7)]
+    for line in shell:
+        cloth.face(line, HOOD, core if cloth.points[line.split()[0]].z > 1.21 else (.02, -.010, cloth.points[line.split()[-1]].z))
+    cloth.clear(HOOD, 1.11, 1.40, .011, arms=False)
+
+    # Turned-in lining at the cropped bottom hem so it reads thick instead of paper-thin.
+    for i in range(8):
+        at = cloth.points[f"hem{i}"]
+        inwards = (Vector((0 if at.x == 0 else at.x * .6, -.010, at.z)) - at).normalized() * .007
+        cloth.add(f"hem{i}_in", at + inwards + Vector((0, 0, .004)), cloth.weights[f"hem{i}"])
+        cloth.add(f"hem{i}_up", at + inwards + Vector((0, 0, .034)), cloth.weights[f"hem{i}"])
+    for i in range(7):
+        cloth.face(f"hem{i} hem{i + 1} hem{i + 1}_in hem{i}_in", HOOD, (0, 0, 2))
+        cloth.face(f"hem{i}_in hem{i + 1}_in hem{i + 1}_up hem{i}_up", LINING, (0, -.010, 1.12), True)
+
+    # The neck lining, and the relaxed hood draped wide behind her neck and shoulders.
+    up, out, drop = (.006, .012, .022, .030, .032, .032, .030), (.006, .011, .020, .030, .038, .044, .050), (.005, .011, .020, .032, .050, .086, .106)
+    for i, (at, weight) in enumerate(collar):
+        at = Vector(at)
+        way = Vector((at.x, (at.y + .045) * (1.0 if i > 1 else .65), 0)).normalized()
+        cloth.add(f"neck{i}_in", at - way * .005 - Vector((0, 0, .008)), weight)
+        for name, by, z in (("inner", -.003, .005), ("stand", out[i] * .30, up[i]), ("roll", out[i] * .85, up[i] * .72), ("belly", out[i] * 1.12, -drop[i] * .45), ("bottom", out[i] * .55, -drop[i]), ("under", .002, -drop[i] * .75)):
+            cloth.add(f"{name}{i}", at + way * by + Vector((0, 0, z)), weight)
+    hood = ["inner", "stand", "roll", "belly", "bottom", "under"]
+    for i in range(6):
+        middle = sum((cloth.points[f"{name}{k}"] for name in hood for k in (i, i + 1)), Vector()) / 12
+        for a, b in zip(hood, hood[1:]):
+            cloth.face(f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}", LINING if a == "inner" else HOOD, middle)
+        cloth.face(f"neck{i} neck{i + 1} neck{i + 1}_in neck{i}_in", LINING, (0, -.045, 1.2))
+
+    # Two thin drawstrings hanging from the front neck over the upper points of the star.
+    chest_z = (1.148, 1.200, 1.262, 1.316)
+    chest_y = [cloth.points[f"{n}0"].lerp(cloth.points[f"{n}1"], .62).y for n in ("slack", "low", "bust", "top")]
+    path = ((.034, 1.338, chest), (.035, 1.312, chest), (.036, 1.264, chest), (.036, 1.224, chest), (.036, 1.198, low))
+    for i, (x, z, weight) in enumerate(path):
+        y = max(.076 if i == 0 else .0, float(np.interp(z, chest_z, chest_y)) + .009)
+        for end, by in (("a", -.0036), ("b", .0036)):
+            wide = by * (1.2 if i == len(path) - 1 else 1)
+            cloth.add(f"cord{i}{end}", (x + wide, y + .003, z), weight)
+            cloth.add(f"cord{i}{end}_in", (x + wide, y - .005, z), weight)
+    for i in range(len(path) - 1):
+        middle = sum((cloth.points[f"cord{k}{end}{side}"] for k in (i, i + 1) for end in "ab" for side in ("", "_in")), Vector()) / 8
+        cloth.face(f"cord{i}a cord{i}b cord{i + 1}b cord{i + 1}a", CORD, middle)
+        for end in "ab":
+            cloth.face(f"cord{i}{end} cord{i}{end}_in cord{i + 1}{end}_in cord{i + 1}{end}", CORD, middle)
+
+    # The sleeves: relaxed and gathered slightly over fitted ribbed cuffs.
+    letters = "pqrstv"
+
+    def ring(name, source, by, towards=None, t=0.0, weight=None, sag=0.0):
+        at = {k: skin(source + k).lerp(skin((towards or source) + k), t) for k in letters}
+        middle = sum(at.values(), Vector()) / 6
+        for k, p in at.items():
+            if name + k not in cloth.points:
+                way = (p - middle).normalized()
+                cloth.add(name + k, p + way * (by * (1 if by < .014 else .85 + .25 * way.x)) - Vector((0, 0, sag * max(0, way.x))), weight or held(source + k))
+        return middle
+
+    HAND = {"forearm": .6, "hand": .4}
+    rings = {"arm2": ("arm2", .034), "arm3": ("arm3", .039), "arm4": ("arm4", .043), "arm5": ("arm5", .046), "full": ("arm5", .050, "arm6", .42, body.FORE), "sag": ("arm5", .048, "arm6", .74, body.FORE, .010),
+             "tie": ("arm5", .013, "arm6", .84, body.FORE), "cuff": ("arm6", .011, "palm", .10, HAND), "wrist": ("arm6", .003, "palm", .02, HAND)}
+    middles = [sum((skin("arm1" + k) for k in "pqrst"), Vector()) / 5] + [ring(name, *spec) for name, spec in rings.items()]
+    for line in ("arm1p arm1q arm0q", "arm0q arm1q arm1r arm0r", "arm0r arm1r arm1s arm0s", "arm0s arm1s arm1t arm0t"):
+        cloth.face(line, HOOD, middles[0] - Vector((.02, 0, .03)))
+    for a, b in zip("pqrs", "qrst"):
+        cloth.face(f"arm1{a} arm1{b} arm2{b} arm2{a}", HOOD, middles[1])
+    names = list(rings)
+    for i, (high, down) in enumerate(zip(names, names[1:]), 1):
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            cloth.face(f"{high}{a} {high}{b} {down}{b} {down}{a}", {"cuff": RIB, "wrist": LINING}.get(down, HOOD), (middles[i] + middles[i + 1]) / 2, down == "wrist")
+    cloth.mirror()
+    tie = middles[-3]
+
+    def in_star(x, z, cx, cz, outer, inner):
+        angles = np.linspace(math.pi / 2, math.pi / 2 + 2 * math.pi, 11)[:-1]
+        radii = np.where(np.arange(10) % 2 == 0, outer, inner)
+        vx, vz = cx + radii * np.cos(angles), cz + radii * np.sin(angles)
+        inside = np.zeros(len(x), dtype=bool)
+        for i in range(10):
+            j = (i - 1) % 10
+            xi, zi, xj, zj = vx[i], vz[i], vx[j], vz[j]
+            inside ^= ((zi > z) != (zj > z)) & (x < (xj - xi) * (z - zi) / (zj - zi + 1e-12) + xi)
+        return inside
+
+    def paint(p, n, stuff):
+        x, side, forward, z = p[:, 0], np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5) for v in (side, forward, z))
+        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        sleeve = side > np.interp(z, (1.10, 1.20, 1.26, 1.33), (.146, .148, .146, .137))
+        near = lambda a, b: np.hypot(side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / math.dist(a, b)**2, 0, 1)) * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1]))
+        tone = 4 + (n[:, 2] > .5) - (n[:, 2] < -.30)
+        # Soft fabric drape creases across the boxy torso and sleeves.
+        for a, b in (((.138, 1.240), (.112, 1.216)), ((.134, 1.190), (.106, 1.158)), ((.092, 1.162), (.096, 1.118)), ((.120, 1.156), (.124, 1.118))):
+            tone = np.where((np.abs(n[:, 1]) > .3) & ~sleeve & (near(a, b) < .0045), 3, tone)
+        tone = np.where((z < 1.116) & ~sleeve & (stuff == HOOD), 3, tone)
+        for high, slant in ((1.190, .4), (1.120, -.35), (1.060, .35), (1.006, -.30), (.956, .30)):
+            tone = np.where(sleeve & (np.abs(z - high - slant * (side - .18) - .25 * (forward + .04)) < .0042), 3, tone)
+        tone = np.where((np.abs(z - 1.268) < .0042) & (side > .152), 3, tone)
+        tone = np.where((z < tie.z + .018) & sleeve, 3, tone)
+        # Bold 5-pointed star centered on the chest front.
+        star = (stuff == HOOD) & ~sleeve & (n[:, 1] > .25) & (forward > .08) & in_star(x, z, 0.0, 1.224, .086, .033)
+        tone = np.where(star, np.where(n[:, 2] < -.30, 6, 7), tone)
+        rib = np.where(np.mod(round_, 2) == 0, 4, 2)
+        inside = 1 + (np.mod(rows, 9) == 0)
+        cord = np.where(z < 1.212, 8, np.where(np.abs(n[:, 0]) > .55, 2, 5))
+        colour = np.select([stuff == RIB, stuff == LINING, stuff == CORD], [rib, inside, cord], tone)
+        return cosmetics.dye(cosmetics.STAR_HOODIE, colour)
 
     return cloth.result(paint)
 

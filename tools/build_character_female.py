@@ -484,7 +484,7 @@ def one_piece(result, p, n, soft, cloth):
     neck = np.where(ahead, 1.262 + .080 * (side / .066) ** 2.6, 1.150 + .130 * (side / .073) ** 2.4)
     out = np.where(forward > .005, np.interp(z, (1.285, 1.345), (.130, .086)), np.interp(z, (1.235, 1.300), (.124, .078)))
     out = np.where(z < 1.250, np.interp(z, (.900, .966, 1.050, 1.160, 1.250), (.185, .172, .142, .130, .128)), out)
-    leg = np.where(ahead, .862 + np.maximum(side - .020, 0) * .98, .854 + np.maximum(side - .018, 0) * .45 + np.maximum(side - .090, 0) * 1.15)
+    leg = np.where(ahead, .862 + np.maximum(side - .016, 0) * 2.38, .854 + np.maximum(side - .016, 0) * .80 + np.maximum(side - .062, 0) * 2.98)
     worn = (z > leg) & (z < neck) & (z < np.where(ahead, 1.346, 1.300)) & (side < out)
     worn &= (side < .09) | (z < 1.0) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
     straps = (np.abs(side - .070) < .0075) & (z > np.where(ahead, 1.325, 1.220)) & (z < 1.43)
