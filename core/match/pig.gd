@@ -54,6 +54,7 @@ var _next_stroll := randf_range(STROLL_EVERY.x, STROLL_EVERY.y)
 var _home := Vector3.INF
 var _since_fall := 0.0
 var _last_rise := 0.0
+var _spikes: HazardArea ## Server only: what it is stuck on, dead.
 var _fall_top := -INF
 
 
@@ -198,6 +199,7 @@ func is_still() -> bool:
 func knock(push: Vector3) -> void:
 	is_settled = false
 	sleeping = false
+	_spikes = null
 	var limp := _mood != PigModel.Mood.AWAKE
 	if limp:
 		push.y *= Player.LIMP_LIFT
@@ -241,6 +243,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var slower := exp(-LimpBody.REST_DAMP * state.step)
 		speed *= Vector3(slower, 1.0, slower)
 		state.angular_velocity *= slower
+	if _mood == PigModel.Mood.DEAD and _spikes == null and speed.y < -Ragdoll.IMPALED_AT:
+		_spikes = HazardArea.spikes_at(state.get_space_state(), state.transform.origin)
+		if _spikes:
+			var game: Match = get_tree().get_first_node_in_group(&"match")
+			game.splash.call_deferred(state.transform.origin)
+	if is_instance_valid(_spikes):
+		speed = -state.total_gravity * state.step # Held up.
+		state.angular_velocity = Vector3.ZERO
 	if stuck > 0.0:
 		stuck -= state.step
 		speed = Vector3(0, minf(speed.y, 0.0), 0)

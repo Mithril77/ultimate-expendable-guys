@@ -1061,6 +1061,11 @@ func set_off(uid: int) -> void:
 	_set_off.rpc(uid)
 
 
+## Server only. Everyone sees blood spray up from here.
+func splash(at: Vector3) -> void:
+	_splash.rpc(at)
+
+
 # --- Messages from the server ----------------------------------------------
 
 @rpc("authority", "call_local", "reliable")
@@ -1073,6 +1078,11 @@ func _set_off(uid: int) -> void:
 func _show_hit() -> void:
 	Sfx.play_flat(&"hit_marker")
 	hit_landed.emit()
+
+
+@rpc("authority", "call_local", "unreliable")
+func _splash(at: Vector3) -> void:
+	Dismember.splash(self, at)
 
 
 @rpc("authority", "call_local", "unreliable")

@@ -37,7 +37,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 
 ## Physics layers
 
-1 `world`, 2 `players`, 3 `props`, 4 `animals`
+1 `world`, 2 `players`, 3 `props`, 4 `animals`, 5 `tangles`, 6 `ragdolls`, 7 `impalers`
 
 ## Command-line options
 

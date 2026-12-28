@@ -32,6 +32,8 @@ const FAR := 1.0
 const LOST := 2.5 ## So far from the real body, it comes to that, and not the other way round.
 const HELD_UP := 0.5 ## Further from the ragdoll than this, the real body is stuck behind an edge and gets lifted over it.
 const STOPPED := 2.0 ## Being this much slower or faster than the real body means that it hit something.
+const PIN_RATE := 20.0 ## How firmly spikes hold what is stuck on them, per second.
+const IMPALED_AT := 1.0 ## The least speed to get stuck at, in m/s.
 const CATCH_UP := 3.0 ## Extra speed per metre that it lies from where they really are.
 const TOPPLE := 0.35 ## How much harder throws hit per metre above the hips, and softer below.
 const SPRUNG := 6.0 ## Suddenly going up this fast means a bouncy pad. Slower is only the real body bumping along.
@@ -66,6 +68,8 @@ var _was_inside := false
 var _has_hit := false ## Whether it touched anything since it was last thrown.
 var _joined: Array[Array] = [] ## [part, the part it hangs from, share of a turn between them that goes to the first]
 var _fall_speed := 0.0
+var _pins: Dictionary[PhysicalBone3D, Array] = {} ## Parts of the torso stuck on spikes -> [the spikes, where].
+var _among: Dictionary[PhysicalBone3D, bool] = {} ## The ones that were that deep in spikes already.
 var _led := Vector3.ZERO ## The player's speed a moment ago,
 var _events_seen := 0 ## and how many events had happened to them.
 
@@ -76,6 +80,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if held_still(follow.is_inside(), follow.global_position + Vector3.UP * 0.9):
 		_led = Vector3.ZERO
+		_pins.clear()
 		return
 	var carrier := follow.carrier()
 	var change := follow.velocity - _led
@@ -99,9 +104,34 @@ func _physics_process(delta: float) -> void:
 		_fall_speed = 0.0
 	if carrier:
 		var low := Player.EYE_HEIGHT - carrier.eye_height()
+		_pins.clear()
 		hang_on(carrier.global_transform.translated(Vector3.DOWN * low), carrier.velocity, delta)
 	else:
 		keep_with(follow.loose_body(), follow.global_position + Vector3.UP * MIDDLE, follow.velocity, delta)
+		if not follow.alive:
+			_impale()
+
+
+## The dead get stuck on spikes that they come down on, until something throws them off or someone picks them up.
+func _impale() -> void:
+	var away := follow.global_position - _middle()
+	if follow.loose_body() == null and Vector2(away.x, away.z).length() > FAR: # They are really somewhere else.
+		_pins.clear()
+	var space := get_world_3d().direct_space_state
+	for part: PhysicalBone3D in [_part(^"hips"), _part(^"spine"), _part(^"chest")]:
+		var spikes := HazardArea.spikes_at(space, part.global_position)
+		if spikes and not _among.get(part, false) and part.linear_velocity.y < -IMPALED_AT:
+			if _pins.is_empty():
+				Dismember.splash(get_parent(), part.global_position)
+			_pins[part] = [spikes, part.global_position]
+		_among[part] = spikes != null
+		if not _pins.has(part):
+			continue
+		if not is_instance_valid(_pins[part][0]): # They broke.
+			_pins.erase(part)
+			continue
+		part.linear_velocity = (_pins[part][1] - part.global_position) * PIN_RATE
+		part.angular_velocity = Vector3.ZERO
 
 
 ## While something has swallowed it, keeps it there without any speed, so that it comes out with none of its own.
@@ -190,6 +220,7 @@ func speed() -> Vector3:
 ## Changes the speed of the whole body, the upper half most, to topple it.
 func knock(change: Vector3) -> void:
 	_has_hit = false
+	_pins.clear()
 	var middle: float = _simulator.get_node(^"hips").global_position.y
 	for part in _attached():
 		part.linear_velocity += change * (1.0 + TOPPLE * clampf(part.global_position.y - middle, -1.0, 1.0))
