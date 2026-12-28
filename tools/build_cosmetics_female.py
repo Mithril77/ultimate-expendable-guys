@@ -557,7 +557,19 @@ def cascading_waves():
         light = -soft[:, 1] + 4 * side * soft[:, 0] + .5 * soft[:, 2]
         back = 1 + (brush + .44 * light > .50).astype(int) - ((light < -.12) | (brush < -.96))
         back += (brush > .77) & (light > .5)
-        return cosmetics.dye(cosmetics.HAIR, np.where(y < -.048, back, np.where(swings, curl, tone)))
+        # Carry the strands around the sides and underneath the moving locks. Keep the
+        # deepest shade between strands, with just a few lighter tips on the exposed bends.
+        behind = y < -.048
+        inside = swings & np.where(behind, (n[:, 1] > -.12) | (light < -.12), n[:, 1] < .18)
+        # Measure across each curl relative to its path as it comes over the shoulder.
+        shoulder = np.interp(z, (1.25, 1.31, 1.36, 1.41, 1.50), (.145, .118, .070, .020, -.017))
+        edge = y + .117 + .012 * np.cos(bend)
+        under = np.where(behind, strand * .75 + 148 * edge, flow * .76 - 154 * (y - shoulder))
+        wave = np.where(behind, bend, phase)
+        glint = .63 * np.cos(under + .7 * np.sin(wave)) + .37 * np.sin(1.7 * under + wave)
+        shadow = (glint > -.16).astype(int) + (glint > .52)
+        outer = np.where(behind, back, np.where(swings, curl, tone))
+        return cosmetics.dye(cosmetics.HAIR, np.where(inside, shadow, outer))
 
     return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
 
