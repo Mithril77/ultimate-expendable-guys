@@ -27,6 +27,8 @@ var player_name := "Player"
 var options: Dictionary[String, String] = {}
 ## What friends type to join. Empty unless this game runs over Steam.
 var lobby_code := ""
+## Why Steam can't be used, in Steam's own words.
+var steam_problem := ""
 
 ## The add-on's Steam singleton, or null when Steam can't be used.
 var _steam: Object
@@ -56,6 +58,13 @@ func has_steam() -> bool:
 	return _steam != null
 
 
+## Looks for Steam again, in case it was started after the game.
+func find_steam() -> bool:
+	if _steam == null:
+		_start_steam()
+	return has_steam()
+
+
 func is_online() -> bool:
 	var peer := multiplayer.multiplayer_peer
 	return peer != null and not peer is OfflineMultiplayerPeer \
@@ -80,7 +89,7 @@ func host_on_steam(max_players: int) -> void:
 func join(address: String) -> Error:
 	var code := address.strip_edges().to_upper()
 	if is_code(code):
-		if not has_steam():
+		if not find_steam():
 			return ERR_UNAVAILABLE
 		_steam.call(&"addRequestLobbyListStringFilter", "game", STEAM_GAME, _COMPARE_EQUAL)
 		_steam.call(&"addRequestLobbyListStringFilter", "code", code, _COMPARE_EQUAL)
@@ -126,10 +135,12 @@ static func make_code() -> String:
 func _start_steam() -> void:
 	if DisplayServer.get_name() == "headless" or not Engine.has_singleton(&"Steam") \
 			or not ClassDB.can_instantiate(&"SteamMultiplayerPeer"):
+		steam_problem = "The Steam files next to the game are missing"
 		return
 	var steam := Engine.get_singleton(&"Steam")
 	var result: Dictionary = steam.call(&"steamInitEx", STEAM_APP_ID, false)
 	if result.status != 0:
+		steam_problem = result.verbal
 		print("Steam is off: ", result.verbal)
 		return
 	_steam = steam

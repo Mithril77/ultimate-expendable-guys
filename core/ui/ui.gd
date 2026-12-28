@@ -15,7 +15,7 @@ var _dark := ColorRect.new()
 @onready var _menu: Control = $Menu
 @onready var _name: LineEdit = $Menu/Box/Name
 @onready var _address: LineEdit = $Menu/Box/JoinRow/Address
-@onready var _status: Label = $Menu/Box/Status
+@onready var _status: Label = $Menu/Status
 @onready var _terminal: Control = $Terminal
 @onready var _wardrobe: Control = $Wardrobe
 @onready var _loot: Control = $LootScreen
@@ -46,7 +46,6 @@ func _ready() -> void:
 			Session.player_name = last.left(_name.max_length)
 	_name.text = Session.player_name
 	_name.text_changed.connect(_save_name)
-	$Menu/Box/Steam.visible = Session.has_steam()
 	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(_leave_wardrobe)
 	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
@@ -75,6 +74,7 @@ func _ready() -> void:
 		_status.text = reason
 		_close_screens())
 	if Session.options.has("host"):
+		$Menu/Box/Steam.button_pressed = Session.has_steam()
 		_host()
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
@@ -105,7 +105,10 @@ func _step_mode(by: int) -> void:
 
 func _host() -> void:
 	Session.player_name = _name.text
-	if $Menu/Box/Steam.visible and $Menu/Box/Steam.button_pressed:
+	if $Menu/Box/Steam.button_pressed:
+		if not Session.find_steam():
+			_status.text = "No room code without Steam. Start Steam and press Host again.\n(%s)" % Session.steam_problem
+			return
 		_status.text = "Opening a Steam lobby..."
 		Session.host_on_steam(game.state.rules.max_players)
 		return
@@ -302,8 +305,8 @@ func _process(delta: float) -> void:
 	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
 	_top.visible = online and not scoring and not _stage.visible
 	_scores.visible = _top.visible
-	_code.visible = _top.visible and in_lobby and Session.lobby_code != ""
-	_code.text = "Room code: " + Session.lobby_code
+	_code.visible = _top.visible and in_lobby
+	_code.text = "Room code: " + Session.lobby_code if Session.lobby_code != "" else "No room code: not on Steam"
 	_top.position.y = 92.0 if _code.visible else 16.0
 	_health.visible = fighting
 	$Statuses.visible = fighting
