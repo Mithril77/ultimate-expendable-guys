@@ -119,7 +119,7 @@
 | Spike trap | Kills outright. The spikes stay up 1 s, and can go off again 1.5 s later |
 | Magic Cannon | Holds things for 1 s and shoots them at 35 m/s, or 20 for players and pigs, which knocks them out for the usual 2.5 s. Leaves them alone for 0.5 s after. 3000 health |
 | Pig Cannon | Fires at 20 m/s, about 35 m. Can be fired from 2.4 m away. Leaves the pig it fired alone for 1 s. 2000 health |
-| Claymore | The blast is a 70 degree cone, 6 m long, and it goes off at anyone in the first 3 m of that: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
+| Claymore | The blast is a pyramid that opens 70 degrees, 6 m long and cut off at floor level, and it goes off at anyone in the first 3 m of that: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
 | Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw |
 | Mystery Potion | Takes 0.9 s to work |

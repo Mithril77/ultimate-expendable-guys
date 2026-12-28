@@ -5,7 +5,7 @@ const DAMAGE := 200
 const PROP_DAMAGE := 2000
 const REACH := 6.0
 const SENSOR_REACH := REACH / 2.0
-const TIP := 0.5 ## The cone's point is this far behind the mine.
+const TIP := 0.5 ## The pyramid's point is this far behind the mine.
 const FADE := 8.0 ## Damage would fade to nothing this far out, so at REACH a quarter is left.
 const HALF_ANGLE := deg_to_rad(35.0)
 const PUSH := 22.0
@@ -38,19 +38,25 @@ func _reaches(body: Node3D) -> bool:
 	return _since <= 0.0 and _is_ahead(body, REACH) and _sees(body, true)
 
 
-## Whether it is in the cone that opens in front of the mine and ends `reach` ahead.
+## Whether it is in the pyramid that opens in front of the mine and ends `reach` ahead, cut off at the mine's floor.
 func _is_ahead(body: Node3D, reach: float) -> bool:
-	var way := to_local(_middle(body)) - Vector3(0, _muzzle.position.y, TIP)
-	return -way.z <= reach + TIP and Vector2(way.x, way.y).length() <= -way.z * tan(HALF_ANGLE)
+	var at := to_local(_middle(body))
+	var half := (TIP - at.z) * tan(HALF_ANGLE)
+	return at.z >= -reach and absf(at.x) <= half and at.y >= 0.0 and at.y <= _muzzle.position.y + half
 
 
-## The blast and, inside it, where it goes off, from the muzzle on. To show while placing it.
-func zones() -> Array[CylinderMesh]:
-	var start: float = -$Muzzle.position.z
-	var cones: Array[CylinderMesh] = []
-	for reach: float in [REACH, SENSOR_REACH]:
-		cones.append(PropModel.cone((start + TIP) * tan(HALF_ANGLE), (reach + TIP) * tan(HALF_ANGLE), reach - start))
-	return cones
+## Where it goes off, from the muzzle on. To show while placing it.
+func zone_mesh() -> Mesh:
+	var corners: Array[Vector3] = []
+	for z: float in [$Muzzle.position.z, -SENSOR_REACH]:
+		var half := (TIP - z) * tan(HALF_ANGLE)
+		for y: float in [0.03, $Muzzle.position.y + half]: # Just clear of the floor, or it would flicker.
+			corners.append_array([Vector3(-half, y, z), Vector3(half, y, z)])
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: int in [0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5]:
+		tool.add_vertex(corners[corner])
+	return tool.commit()
 
 
 func hurt(body: Node3D, game: Match) -> void:
@@ -71,12 +77,12 @@ func hurt(body: Node3D, game: Match) -> void:
 		hurt(carried, game)
 
 
-## Whatever pieces stand in the way, each once. Only the upper half of the cone, or it would always break its own floor.
+## Whatever pieces stand in the way, each once. Never aims down, or it would always break its own floor.
 func _go_off(game: Match) -> void:
 	var hit := {}
-	for ring in range(0, 4):
-		for turn in range(0, 11):
-			var way := Vector3(REACH * tan(HALF_ANGLE * ring / 3.0), 0, -REACH).rotated(Vector3.BACK, PI * turn / 10.0)
+	for x in range(-3, 4):
+		for y in range(0, 4):
+			var way := Vector3(tan(HALF_ANGLE * x / 3.0), tan(HALF_ANGLE * y / 3.0), -1.0) * REACH
 			var found := _ray(_muzzle.global_position + global_basis * way)
 			if not found.is_empty() and _share(found.position) > hit.get(found.collider, 0.0):
 				hit[found.collider] = _share(found.position)
