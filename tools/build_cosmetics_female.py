@@ -604,14 +604,14 @@ def long_straight():
                           for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
         tube(points, polygons, rings, cap=True)
 
-    # Smooth center-parted front curtains falling past the cheeks to collarbone length.
-    sweep([(9, 12, 1676, 6, 4), (32, 30, 1678, 18, 9), (60, 38, 1656, 23, 11),
-           (80, 38, 1618, 25, 11), (90, 32, 1568, 22, 10), (92, 38, 1506, 17, 9),
-           (88, 48, 1440, 13, 7), (82, 56, 1380, 8, 5), (76, 62, 1340, 1, 1)], (.55, 1, .45))
-    # Shorter face-framing layer beside the cheek.
-    sweep([(9, 38, 1653, 5, 4), (20, 62, 1650, 13, 9), (38, 76, 1626, 17, 10),
-           (58, 74, 1592, 16, 9), (74, 64, 1550, 12, 7), (78, 60, 1500, 7, 5),
-           (74, 62, 1455, 1, 1)], (.32, 1, .45))
+    # Smooth center-parted front curtains flowing naturally past the cheek and collarbone.
+    sweep([(9, 12, 1676, 6, 4), (32, 30, 1678, 19, 9), (60, 38, 1656, 24, 11),
+           (80, 36, 1618, 26, 11), (90, 26, 1568, 23, 10), (92, 26, 1506, 19, 9),
+           (88, 34, 1440, 15, 8), (82, 42, 1380, 10, 6), (76, 48, 1340, 1, 1)], (.55, 1, .45))
+    # Softer face-framing wisp beside the cheek.
+    sweep([(9, 38, 1653, 5, 4), (20, 60, 1650, 12, 8), (38, 72, 1626, 15, 9),
+           (58, 68, 1592, 14, 8), (74, 54, 1550, 11, 6), (80, 46, 1498, 7, 5),
+           (76, 44, 1450, 1, 1)], (.32, 1, .45))
     # Bridge behind the ear into the back/shoulder locks.
     ear_bridge = len(points)
     sweep([(72, -46, 1604, 8, 6), (92, -56, 1568, 20, 11), (96, -66, 1522, 23, 13),
@@ -638,37 +638,41 @@ def long_straight():
                       (56, -124, 1348, 34, 21), (52, -118, 1315, 14, 9), (49, -115, 1302, 1, 1)])
     fall((2, False), [(74, -80, 1490, 20, 15), (90, -88, 1446, 31, 24), (96, -94, 1396, 33, 24),
                       (94, -92, 1350, 26, 19), (88, -86, 1322, 11, 8), (85, -83, 1310, 1, 1)])
-    # Front shoulder-draping lock resting cleanly over the collarbone.
-    fall((3, False), [(84, -26, 1534, 15, 12), (96, -8, 1492, 25, 19), (104, 18, 1446, 29, 22),
-                      (104, 46, 1400, 27, 20), (96, 70, 1364, 21, 16), (86, 86, 1336, 11, 9),
-                      (80, 92, 1322, 1, 1)])
+    # Shoulder lock stays continuous with the side/front hair instead of splitting forward.
+    fall((3, False), [(84, -28, 1534, 15, 12), (96, -16, 1492, 25, 19), (102, 2, 1446, 28, 22),
+                      (100, 20, 1400, 26, 20), (92, 36, 1362, 20, 15), (84, 46, 1332, 11, 9),
+                      (78, 52, 1316, 1, 1)])
 
     def paint(p, n, soft, swings):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         nx = n[:, 0] * np.sign(p[:, 0])
         turn = np.arctan2(y - MIDDLE.y, x)
         front = (y > .012) & (z > 1.525)
-        comb = np.where(front, x + .70 * (z - 1.60), .105 * turn + .004 * np.sin(24 * z))
-        ridge = np.cos(comb * 145 + .45 * np.sin(comb * 60))
+        comb = np.where(front, x + .65 * (z - 1.60), .105 * turn)
+        flow = comb + .005 * np.sin(z * 23 + comb * 41) + .003 * np.sin(z * 47 - comb * 73)
+        ridge = .55 * np.cos(flow * 138) + .30 * np.sin(flow * 247 + z * 19) + .20 * np.cos(flow * 83 - z * 13)
         light = nx * np.cos(turn) + n[:, 1] * np.sin(turn) + .7 * n[:, 2]
-        tone = 1 + (ridge + .6 * light > .60).astype(int) - ((ridge < -.94) | (light < .08))
-        tone += (np.abs(z - 1.635 + 2.8 * x * x) < .016) & (light > .5) & (ridge > -.25)
+        tone = 1 + (ridge + .55 * light > .66).astype(int) - ((ridge < -.90) | (light < .06))
+        tone += (np.abs(z - 1.635 + 2.8 * x * x + .006 * np.sin(x * 90)) < .016) & (light > .52) & (ridge > -.20)
         tone -= (x < .009) & (y > -.03) & (z > 1.608)
 
-        # Straight vertical strands down the back and over the shoulders.
+        # Flowy, slightly messy strands without hard section stripes.
         side = p[:, 0]
         across = np.where(swings, side, .116 * np.arctan2(side, MIDDLE.y - y))
-        strand = across * 165 + .4 * np.sin(across * 70 + z * 12)
-        fine = np.sin(1.8 * strand + z * 10)
-        brush = .52 * np.cos(strand) + .34 * fine
-        b_light = -soft[:, 1] + 4 * side * soft[:, 0] + .5 * soft[:, 2]
-        back = 1 + (brush + .45 * b_light > .52).astype(int) - ((b_light < -.12) | (brush < -.95))
-        back += (brush > .76) & (b_light > .5)
+        drift = .011 * np.sin(z * 19 + across * 29) + .005 * np.sin(z * 37 - across * 53)
+        u = across - drift
+        strand = .46 * np.cos(u * 148 + .7 * np.sin(z * 14 + u * 31))
+        fine = .34 * np.sin(u * 265 + z * 17) + .24 * np.cos(u * 92 - z * 23)
+        wisp = .55 + .45 * np.sin(z * 21 + across * 47)
+        brush = strand + fine * wisp
+        b_light = -soft[:, 1] + 3.5 * side * soft[:, 0] + .5 * soft[:, 2]
+        back = 1 + (brush + .48 * b_light > .58).astype(int) - ((b_light < -.14) | (brush < -.92))
+        back += (brush > .78) & (b_light > .52)
 
         behind = y < -.040
-        inside = swings & np.where(behind, (n[:, 1] > -.12) | (b_light < -.12), n[:, 1] < .15)
-        shadow = (brush > -.2).astype(int)
-        front_sw = 1 + (brush + .55 * (n[:, 1] + .35 * nx) > .62).astype(int) - ((n[:, 1] < -.10) | (brush < -.95))
+        inside = swings & np.where(behind, (n[:, 1] > -.14) | (b_light < -.14), n[:, 1] < .14)
+        shadow = (brush > -.25).astype(int)
+        front_sw = 1 + (brush + .55 * (n[:, 1] + .35 * nx) > .64).astype(int) - ((n[:, 1] < -.12) | (brush < -.92))
         outer = np.where(behind, back, np.where(swings, front_sw, tone))
         return cosmetics.dye(cosmetics.HAIR, np.where(inside, shadow, outer))
 
