@@ -47,6 +47,8 @@ const WEAK_SPOT := &"weak_spot"
 ## A floor that flies to and fro between two tiles this many tiles apart, straight or diagonally, see FlyingPlatform. Its `rot` is
 ## like that of `aims`, but tilts its path: level, 45 degrees up or straight up. Both ends are kept free of other floors.
 @export var flies := 0
+## A ball swings below it, see WreckingBall. Its whole arc has to be clear of the map, the start and the finish.
+@export var swings := false
 ## How many of it a player gets to place each time they pick it.
 @export var placements := 1
 ## An item that lies on top of this at the start of each round, from content/items.

@@ -1988,6 +1988,50 @@ def bomb():
     return parts, False, PROPS.parent / "items/bomb"
 
 
+def wrecking_ball():
+    """What the Wrecking Ball hangs from: a floating block of stone with a glowing rune on every side, and an iron eye under it."""
+    glyph = np.array([[c == "1" for c in row] for row in RUNES[8].split()])
+    glyph = np.pad(glyph, 1)
+    edge = np.any([np.roll(glyph, step, axis) for axis in (0, 1) for step in (-1, 1)], 0) & ~glyph
+    tall, broad = glyph.shape
+    cell = .075
+
+    def carved(image, at):
+        side = np.where(abs(at[..., 0]) > .40, at[..., 2], at[..., 0])
+        i, j = np.floor(side / cell + broad / 2).astype(int), np.floor((1 - at[..., 1]) / cell + tall / 2).astype(int)
+        on = (abs(at[..., 1] - 1) < .41) & (i >= 0) & (i < broad) & (j >= 0) & (j < tall)
+        i, j = np.clip(i, 0, broad - 1), np.clip(j, 0, tall - 1)
+        image[on & edge[j, i]] = rgb(STONE[1])
+        image[on & glyph[j, i]] = rgb(RUNE_GLOW[1])
+
+    parts = [([Board([(-.42, -.42), (.42, -.42), (.42, .42), (-.42, .42)], .58, 1.42, 0, stone="block", decal=carved)], [], LAID, HERE)]
+    for y in (.56, 1.38):  # Iron round its top and bottom.
+        parts.append(limb((0, y, 0), (0, y + .06, 0), .45, .45, 0, "iron"))
+    turn = lambda k: np.array([0, .46 - .1 * np.cos(np.pi * k / 4), .1 * np.sin(np.pi * k / 4)])
+    parts += [limb(turn(k), turn(k + 1), .03, .03, .05, "iron", (1, 0, 0), stamp="eye") for k in range(8)]
+    return parts, False
+
+
+def wrecking_ball_swing():
+    """The ball and its chain, hanging from the origin. Keep it in step with core/content/wrecking_ball.gd."""
+    middle = -5.0
+    high = np.radians([-90, -66, -42, -20, 20, 42, 66, 90])
+    ball = [(middle + np.sin(a) * .97, 0, 0, max(np.cos(a) * .95, .12)) for a in high]
+    parts = [([Loft(ball, .1, "dark iron")], [], LAID, HERE)]
+    parts.append(([Loft([(middle + z, 0, 0, r) for z, r in ((-.17, .9), (-.13, .96), (.13, .96), (.17, .9))], -.12, "dark iron")], [], LAID, HERE))
+    for k in range(8):  # Studs round the belt.
+        way = np.array([np.sin(np.pi * k / 4), 0, np.cos(np.pi * k / 4)])
+        parts.append(limb(way * .93 + [0, middle, 0], way * 1.0 + [0, middle, 0], .06, .06, .1, "iron", (0, 1, 0), stamp="stud"))
+    parts.append(([Loft([(middle + .9, 0, 0, .2), (middle + 1.02, 0, 0, .16)], -.05, "dark iron")], [], LAID, HERE))
+    outline = [(-.1, -.13), (-.1, .13), (0, .23), (.1, .13), (.1, -.13), (0, -.23)]
+    for i in range(11):
+        y = -.13 - .375 * i
+        for (a, b), (c, d) in zip(outline, outline[1:] + outline[:1]):
+            ends = [np.array([p, y + q, 0] if i % 2 == 0 else [0, y + q, p]) for p, q in ((a, b), (c, d))]
+            parts.append(limb(*ends, .035, .035, .05 * (i % 2), "iron", (0, 0, 1) if i % 2 == 0 else (1, 0, 0), stamp=f"link {i % 2}"))
+    return parts, False, PROPS / "wrecking_ball"
+
+
 def grenade():
     """The Frag Grenade item: an iron egg cut into squares, with its middle on the origin, and a short fuse on top."""
     def grooves(image, at):
@@ -2269,14 +2313,14 @@ if __name__ == "__main__":
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
-            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
+            "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
                 (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
         build(name, *globals()[name]())
-        if name in ("magic_floor", "magic_platform", "magic_cannon_barrel"):
+        if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))
         if name == "saw_blade":
             half_blades()

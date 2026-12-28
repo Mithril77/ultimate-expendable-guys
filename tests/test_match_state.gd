@@ -888,6 +888,18 @@ func test_flying_platforms_land_on_tiles() -> void:
 	map.free()
 
 
+func test_wrecking_balls_need_room_to_swing() -> void:
+	var def: PropDef = Registry.props[&"wrecking_ball"]
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	check(state.can_place(def, Vector3i(3, 3, 3), 4, map), "in mid-air")
+	check(not state.can_place(def, Vector3i(3, 1, 3), 0, map), "it would hit the ground")
+	state.props.append({uid = 950, id = &"wall", cell = Vector3i(3, 0, 3), rot = 0, owner = 1, health = 1})
+	check(state.can_place(def, Vector3i(3, 3, 3), 0, map), "placed things may be in its way")
+	map.free()
+
+
 func test_the_princess_is_saved_only_once() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

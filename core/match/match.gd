@@ -646,13 +646,40 @@ func _pass_dead(body: Player, from: Vector3, to: Vector3) -> PackedVector3Array:
 	return best
 
 
+## Whatever a Wrecking Ball at `at` touches on its way along `heading`. `spared` is who it hit lately -> the tick until when.
+func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary) -> void:
+	var push_from := func(middle: Vector3) -> Vector3:
+		return (heading.normalized() + ((middle - at) * Vector3(1, 0, 1)).normalized()).normalized()
+	for id: int in _hittable():
+		var target := get_player(id)
+		if target == null or target.carried_by != 0 or target.is_inside() or spared.get(id, 0) > NetworkTime.tick:
+			continue
+		var low := target.global_position + Vector3.UP * 0.3
+		var high := target.global_position + Vector3.UP * (0.3 if target.is_limp() else target.eye_height() - 0.1)
+		if Geometry3D.get_closest_point_to_segment(at, low, high).distance_to(at) < WreckingBall.RADIUS + 0.35:
+			spared[id] = NetworkTime.tick + WreckingBall.SPARED_TICKS
+			_strike(id, attack, push_from.call(low), by, attack.knockout_chance)
+	for found in _pigs():
+		var key := str(found.body.name) if found.body else ""
+		if found.body and not found.body.freeze and spared.get(key, 0) <= NetworkTime.tick \
+				and _pass_pig(found, at, at + Vector3.UP * 0.01)[1].distance_to(at) < WreckingBall.RADIUS + 0.35:
+			spared[key] = NetworkTime.tick + WreckingBall.SPARED_TICKS
+			_strike_pig(found, attack, push_from.call(found.at), attack.knockout_chance)
+
+
+## Breaks the prop that a body is part of at once.
+func smash_prop(part: Node) -> void:
+	if _hurt_prop(part, FATAL):
+		_dirty = true
+
+
 ## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, and players about to blow up or on fire.
 func dangers() -> Array[AABB]:
 	var found: Array[AABB] = []
 	for placed: Dictionary in state.props:
 		var def: PropDef = Registry.props[placed.id]
 		if def.is_danger and placed.health > 0:
-			found.append_array(def.bounds_at(placed.cell, placed.rot))
+			found.append_array([def.transform_at(placed.cell, placed.rot) * WreckingBall.room()] if def.swings else def.bounds_at(placed.cell, placed.rot))
 	for item: Dictionary in state.items:
 		if item.has("fuse"):
 			found.append(AABB(item.at, Vector3.ZERO))

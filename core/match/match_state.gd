@@ -331,6 +331,8 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		samples = Transform3D(Basis.IDENTITY, Vector3(def.outward(rot)) * FlatSurfaces.TOLERANCE) * samples
 	if FlatSurfaces.share_inside(samples, map.solids()) > MAX_INSIDE:
 		return false
+	if def.swings and not WreckingBall.has_room(def.transform_at(cell, rot), map):
+		return false
 	if def.flies > 0 and not def.has_clear_path(cell, posmod(rot, def.turns()), map.solids()):
 		return false
 	return on_floor(def, cell, rot, map) if def.needs_floor else is_held(def, cell, rot, map)
