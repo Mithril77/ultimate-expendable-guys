@@ -32,5 +32,6 @@ scene = ExtResource("scene")
 icon = ExtResource("icon")
 trigger = &"c4_trigger"
 blast = SubResource("charge")
+health = 25
 light = SubResource("throw")
 heavy = ExtResource("press")

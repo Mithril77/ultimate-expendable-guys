@@ -9,6 +9,7 @@ const LOOSE_DROP_HEIGHT := 1.0
 const CHEST_MIDDLE := 0.22 ## Above its bottom, and about a bomb's.
 const BOMB_MIDDLE := 0.43 ## Middle of a standing bomb barrel above its bottom.
 const BOMB_RADIUS := 0.35
+const SMALL_ITEM_RADIUS := 0.25
 const LAID_MIDDLE := 0.15 ## Of a weapon that lies on something.
 const PIG_MIDDLE := 0.36 ## Above its feet.
 const BODY := &"body" ## In the slot of someone carrying a body. Match knows whose.
@@ -488,7 +489,7 @@ func damage_item(uid: int, amount: int, by := 0, at := Vector3.INF, blasts: Arra
 		items.remove_at(index)
 		var def: ItemDef = Registry.items[item.id]
 		if def.blast:
-			var spot: Vector3 = at if at.is_finite() else item.at + (Vector3.ZERO if item.has("turn") else Vector3.UP * BOMB_MIDDLE)
+			var spot: Vector3 = at if at.is_finite() else item.at + (Vector3.ZERO if item.has("turn") else Vector3.UP * (BOMB_MIDDLE if def.in_arms else LAID_MIDDLE))
 			blasts.append({id = item.id, by = by if by != 0 else item.get("by", item.get("owner", 0)), at = spot})
 	return true
 

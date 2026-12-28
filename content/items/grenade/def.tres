@@ -33,4 +33,5 @@ sound_material = &"metal"
 fuse_seconds = 2.0
 is_grenade = true
 blast = SubResource("frag")
+health = 25
 light = SubResource("throw")

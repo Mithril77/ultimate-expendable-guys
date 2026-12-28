@@ -515,7 +515,7 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 				_confirm_hit(attacker_id)
 	var hit_item := false
 	for found in _destructible_items():
-		if attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.BOMB_MIDDLE) and attacker.can_reach(found.at):
+		if attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * found.middle) and attacker.can_reach(found.at):
 			if _hurt_item(found.uid, roundi(attack.damage * attack.prop_damage_scale), attacker_id, found.at):
 				hit_item = true
 				_dirty = true
@@ -686,7 +686,7 @@ func _pass_dead(body: Player, from: Vector3, to: Vector3) -> PackedVector3Array:
 	return best
 
 
-## Every destructible item lying around (not inside a cannon), as {uid, id, node, at}.
+## Every destructible item lying around (not inside a cannon), as {uid, id, node, at, middle, radius, tall}.
 func _destructible_items() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for item: Dictionary in state.items:
@@ -695,8 +695,11 @@ func _destructible_items() -> Array[Dictionary]:
 		var node := item_holder.get_node_or_null(str(item.uid)) as Node3D
 		if node == null:
 			continue
-		var at := node.position if node is LooseItem else node.position + Vector3.UP * MatchState.BOMB_MIDDLE
-		found.append({uid = item.uid, id = item.id, node = node, at = at})
+		var def: ItemDef = Registry.items[item.id]
+		var middle := MatchState.BOMB_MIDDLE if def.in_arms else MatchState.LAID_MIDDLE
+		var at := node.position if node is LooseItem else node.position + Vector3.UP * middle
+		var radius := MatchState.BOMB_RADIUS if def.in_arms else MatchState.SMALL_ITEM_RADIUS
+		found.append({uid = item.uid, id = item.id, node = node, at = at, middle = middle, radius = radius, tall = def.in_arms})
 	return found
 
 
@@ -742,7 +745,7 @@ func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, sp
 			spared[key] = NetworkTime.tick + WreckingBall.SPARED_TICKS
 			_strike_pig(found, attack, push_from.call(found.at), attack.knockout_chance)
 	for found in _destructible_items():
-		if found.at.distance_to(at) < WreckingBall.RADIUS + MatchState.BOMB_RADIUS and _hurt_item(found.uid, FATAL, by, found.at):
+		if found.at.distance_to(at) < WreckingBall.RADIUS + found.radius and _hurt_item(found.uid, FATAL, by, found.at):
 			_dirty = true
 
 
@@ -906,7 +909,7 @@ func _explode(first: Dictionary) -> void:
 				var close := maxf(1.0 - gap / size.close_reach, 0.0)
 				state.damage_prop(placed.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close), blast.by, chain)
 		for found in _destructible_items():
-			var gap := maxf(at.distance_to(found.at) - MatchState.BOMB_RADIUS, 0.0)
+			var gap := maxf(at.distance_to(found.at) - found.radius, 0.0)
 			if gap >= size.reach:
 				continue
 			var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK, broken)
@@ -1088,8 +1091,8 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			struck = found.body
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _destructible_items():
-		var near := Geometry3D.get_closest_points_between_segments(from, to, found.at + Vector3.DOWN * 0.2, found.at + Vector3.UP * 0.2)
-		if near[0].distance_to(near[1]) < MatchState.BOMB_RADIUS and from.distance_to(near[0]) < nearest:
+		var near := Geometry3D.get_closest_points_between_segments(from, to, found.at + Vector3.DOWN * 0.2, found.at + Vector3.UP * 0.2) if found.tall else PackedVector3Array([Geometry3D.get_closest_point_to_segment(found.at, from, to), found.at])
+		if near[0].distance_to(near[1]) < found.radius and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
 			var dmg := arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE
 			strike = func() -> bool:

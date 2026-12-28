@@ -1159,3 +1159,40 @@ func test_bomb_barrels_blow_up_when_destroyed() -> void:
 	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"bomb", 2, 1])
 	check(state.players[1].bomb.is_empty() and state.players[1].slots[0] == &"", "cleared from hand")
 	map.free()
+
+
+func test_grenades_and_c4_blow_up_when_destroyed_unless_held() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"grenade_crate"
+	state.players[2].prop = &"c4_crate"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place grenade crate")
+	check(state.place_prop(2, Vector3i(2, 0, 0), 0, map), "place c4 crate")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	var grenade_def: ItemDef = Registry.items[&"grenade"]
+	var c4_def: ItemDef = Registry.items[&"c4"]
+	check(grenade_def.health > 0 and c4_def.health > 0, "grenade and c4 have health")
+	# Blowing up a grenade lying on its crate works.
+	var blasts: Array[Dictionary] = []
+	check(state.damage_item(state.items[0].uid, grenade_def.health, 2, Vector3.INF, blasts), "breaks laid grenade")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"grenade", 2])
+	# Held C4 cannot be damaged while carried, but a thrown C4 brick can be destroyed and detonated.
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up c4")
+	blasts.clear()
+	check(not state.damage_held_bomb(1, 999, 2, blasts) and blasts.is_empty(), "held c4 is not damaged")
+	check(state.throw_brick(1, Vector3(1, 1, 1), Vector3.FORWARD * 5.0), "throw c4 brick")
+	check(state.damage_item(state.items[0].uid, 10, 2, Vector3.INF, blasts) and blasts.is_empty(), "chip thrown c4")
+	check(state.damage_item(state.items[0].uid, c4_def.health, 2, Vector3(2, 1, 0), blasts), "destroys thrown c4")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"c4", 2])
+	check(state.blow_up(1).is_empty(), "trigger does nothing after brick is destroyed")
+	# Thrown live grenade can also be destroyed mid-fuse, while held grenade cannot.
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up grenade")
+	blasts.clear()
+	check(not state.damage_held_bomb(1, 999, 2, blasts) and blasts.is_empty(), "held grenade is not damaged")
+	check(state.throw_item(1, Vector3(1, 1, 1), Vector3.FORWARD * 5.0), "throw grenade")
+	check(state.damage_item(state.items[-1].uid, grenade_def.health, 2, Vector3(3, 1, 0), blasts), "destroys thrown grenade")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"grenade", 2])
+	map.free()
