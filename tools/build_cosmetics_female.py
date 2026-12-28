@@ -604,14 +604,14 @@ def long_straight():
                           for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
         tube(points, polygons, rings, cap=True)
 
-    # Airy center-parted curtains sweeping outward off the forehead to fill the sides of the head.
+    # Airy center-parted curtains sweeping outward off the forehead, then drifting forward in front of the shoulder.
     sweep([(10, 14, 1676, 6, 4), (36, 30, 1676, 20, 10), (66, 32, 1650, 26, 12),
-           (88, 22, 1608, 28, 13), (98, 6, 1556, 28, 13), (100, -10, 1498, 25, 12),
-           (96, -20, 1442, 21, 11), (90, -24, 1396, 13, 8), (84, -26, 1362, 1, 1)], (.55, 1, .45))
+           (88, 22, 1608, 28, 13), (98, 12, 1556, 28, 13), (100, 18, 1498, 26, 12),
+           (96, 28, 1442, 22, 11), (90, 38, 1396, 15, 9), (84, 44, 1352, 1, 1)], (.55, 1, .45))
     # Subtle outer face-framing sweep keeping brows, eyes, and cheeks completely open.
     sweep([(14, 42, 1652, 5, 4), (30, 62, 1644, 13, 8), (52, 62, 1614, 16, 9),
-           (70, 48, 1574, 17, 9), (80, 32, 1528, 15, 8), (82, 16, 1478, 12, 7),
-           (78, 4, 1432, 7, 5), (72, -4, 1398, 1, 1)], (.38, 1, .42))
+           (70, 48, 1574, 17, 9), (80, 32, 1528, 15, 8), (82, 22, 1478, 12, 7),
+           (78, 18, 1432, 7, 5), (72, 16, 1396, 1, 1)], (.38, 1, .42))
     # Full bridge behind the cheek/ear so the side of the head reads seamlessly into the back drape.
     ear_bridge = len(points)
     sweep([(74, -18, 1614, 11, 8), (94, -30, 1568, 28, 16), (100, -40, 1516, 32, 18),
@@ -642,6 +642,9 @@ def long_straight():
     fall((3, False), [(88, -40, 1524, 20, 15), (102, -48, 1484, 30, 21), (108, -54, 1438, 33, 23),
                       (105, -56, 1392, 30, 21), (98, -54, 1354, 22, 16), (90, -50, 1326, 11, 8),
                       (85, -46, 1314, 1, 1)])
+    # Additional section draping smoothly forward over the front of the shoulder.
+    fall((3, False), [(90, -10, 1520, 18, 13), (100, 14, 1474, 26, 18), (102, 38, 1424, 28, 19),
+                      (96, 56, 1378, 23, 16), (88, 66, 1342, 14, 10), (82, 70, 1318, 1, 1)])
 
     def paint(p, n, soft, swings):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
