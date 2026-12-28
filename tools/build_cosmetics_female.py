@@ -73,7 +73,25 @@ cosmetics.COLORS |= {name: ("RANGER", [["48433a", "676052", "867d6c", "9f9684", 
 CRIMSON = ["1f0709", "390e11", "561619", "701f21", "862b2a", "9b3d38"]
 CRIMSON_LINEN = ["57534c", "7d7870", "a09b91", "b9b4a9", "cac5ba"]
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee"]  # Laid out on her finished body instead of the upright one.
+# Chained denim cutoffs: dark leather/denim (0-5), matte rubber sole (6-8), lace tights (9-10), hardware (11-13).
+LACED_HARDWARE = ["4c515a", "8c919b", "cfd3d8"]
+cosmetics.LACED_SHORTS = ["070709", "0d0d10", "151519", "202026", "2e2e36", "43434e"] + ["040406", "09090c", "121217"] + ["040305", "010102"] + LACED_HARDWARE
+# Fishnet tank: ribbed tank (0-5), fishnet/cuffs (6-7), chain hardware (8-10), bat print (11).
+TANK_SILVER = ["4c515a", "8e939d", "d2d6db"]
+cosmetics.FISHNET_TANK = ["26090e", "380e16", "4b141d", "5c1a25", "6d222e", "822c39"] + ["09080a", "020203"] + TANK_SILVER + ["020203"]
+cosmetics.ON_SKIN = (*cosmetics.ON_SKIN, "laced_shorts", "fishnet_tank")
+cosmetics.COLORS |= {
+    "laced_shorts": ("LACED_SHORTS", [
+        ["1c0a0e", "2c1117", "3e1921", "51222b", "662d38", "7e3c48"] + ["090607", "120c0e", "1c1316"] + ["060304", "020102"] + ["63461d", "a47a32", "d9b162"],  # Oxblood denim/leather with brass hardware.
+        ["1a1c20", "25282e", "333740", "444954", "575d6b", "6e7585"] + ["0a0b0d", "131519", "1e2126"] + ["050507", "010102"] + LACED_HARDWARE,  # Slate grey denim/leather with silver hardware.
+    ]),
+    "fishnet_tank": ("FISHNET_TANK", [
+        ["0c0c0f", "131317", "1b1b21", "24242c", "2e2e38", "3c3c48"] + ["09080a", "020203"] + TANK_SILVER + ["6b707c"],  # Black tank with silver-grey bat print and black fishnet.
+        ["1e2026", "2a2d35", "373b45", "454a56", "555b69", "6a7182"] + ["09080a", "020203"] + ["63461d", "a47a32", "d9b162"] + ["020203"],  # Slate tank with brass chains.
+        ["9e9b96", "b5b2ac", "c9c6c0", "d8d5cf", "e4e2dc", "efede8"] + ["09080a", "020203"] + TANK_SILVER + ["060608"],  # White tank with black bat print and black fishnet.
+    ]),
+}
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -3874,6 +3892,628 @@ def crimson_greaves():
         return result
 
     return cloth.result(paint)
+
+
+def laced_shorts():
+    """Washed black denim cutoff shorts with a double-row grommet belt, layered silver chains and cross charms, dark sheer floral lace tights, and chunky platform multi-buckle boots."""
+    THICK = .0035
+    called = {i: name for name, i in body.points.items()}
+    wanted = {f"navel_edge{i}" for i in range(14)} | {f"navel{i}" for i in range(7)} | {f"smooth_edge{i}" for i in range(14, 21)}
+    chosen = [tuple(f) for f in body.faces if all(called[v] in wanted or called[v].startswith(("band", "side", "groin", "seat", "fork", "top")) or called[v] in ["hem" + k for k in "abcdefg"] for v in f)]
+    edge = []
+
+    def reshape(points, weights):
+        for name, at in points.items():  # Smooth over hollows so denim hugs tightly.
+            if at.x == 0 and at.y < -.05 and at.z > .875 and at.z < 1.00:
+                at.y = min(at.y, -.108 if at.z < .985 else -.094)
+        for name, y in (("seat0i", -.113), ("seat1i", -.115), ("seat2i", -.111), ("seat3i", -.102), ("groin0", .105), ("fork0", .082), ("fork1", .084)):
+            points[name].y = y
+        # Micro cutoff hem: sits right under the crotch (fork3=0.862) and angles up toward the outer hips.
+        ends = {"a": (.858, .852), "b": (.880, .876), "c": (.896, .892), "d": (.878, .874), "e": (.854, .848), "f": (.848, .842), "g": (.850, .846)}
+        for i, (k, (middle, end)) in enumerate(ends.items()):
+            top, smooth, hem = points["top" + k], points[f"smooth_edge{14 + i}"], points["hem" + k]
+            wide = Vector((hem.x - .080, hem.y, 0)).normalized() * (.001 if k in "fg" else .003)
+            top.z = {"c": .902}.get(k, top.z)
+            for at, z, by in ((smooth, middle, .5), (hem, end, 1)):
+                at.x, at.y = (top.x + hem.x) / 2 + wide.x * by, (top.y + hem.y) / 2 + wide.y * by
+                at.x, at.z = max(at.x, .003), z
+        # Behind, hang more from hips than thighs so raising a leg doesn't pull the hem under.
+        for names, share in ((("seat2i", "seat2s", "seat2d", "seat2h"), .28), (("seat3i", "seat3s", "seat3d", "seat3h"), .34), (("seat4i", "seat4s", "seat4d"), .36), (("tope", "topd"), .38),
+                             (("smooth_edge17", "smooth_edge18"), .40), (("hemd", "heme"), .42), (("topf", "smooth_edge19", "hemf"), .60)):
+            for name in names:
+                weights[name] = {"hips": 1 - share, "thigh": share}
+        edge.extend(tuple(points["hem" + k]) for k in ends)
+
+    points, polygons, weights = second_skin(chosen, THICK, reshape, .890, "side1")
+    edge.append(edge[0])
+
+    cloth = Cloth()
+    TIGHTS, BOOT, SOLE, STRAP, BUCKLE, CHAIN = range(6)
+
+    # Sheer tights underneath from above the boot cuff up into the shorts.
+    stockings(cloth, TIGHTS, .355)
+
+    # Raised 3D front double-prong rectangular belt buckle, tilted slightly to match her belly contour.
+    bx, bz0, bz1, by0, by1 = .029, 1.012, 1.062, .103, .098
+    for tag, d in (("f", .008), ("b", 0.0)):
+        cloth.add(f"bk0{tag}", (0.0, by0 + d, bz0), {"hips": 1})
+        cloth.add(f"bk1{tag}", (bx, by0 + d, bz0), {"hips": 1})
+        cloth.add(f"bk2{tag}", (bx, by1 + d, bz1), {"hips": 1})
+        cloth.add(f"bk3{tag}", (0.0, by1 + d, bz1), {"hips": 1})
+    cloth.face("bk0f bk1f bk2f bk3f", BUCKLE, (0, 0, 1.037))
+    cloth.face("bk1f bk1b bk2b bk2f", BUCKLE, (0, .100, 1.037))
+    cloth.face("bk2f bk2b bk3b bk3f", BUCKLE, (.015, .100, 1.026))
+    cloth.face("bk0f bk0b bk1b bk1f", BUCKLE, (.015, .100, 1.050))
+
+    # Chunky mid-calf platform boots with wide shaft & thick lug sole.
+    shaft = {
+        "ankle": (.118, ((.070, .048), (.086, -.016), (.073, -.072), (.046, -.081), (.020, -.072), (.005, -.020), (.024, .050)), body.FOOT),
+        "low": (.172, ((.068, .026), (.084, -.024), (.070, -.068), (.045, -.074), (.021, -.068), (.006, -.028), (.028, .028)), body.SHIN),
+        "mid": (.272, ((.076, .020), (.096, -.033), (.080, -.082), (.048, -.090), (.020, -.082), (.002, -.042), (.030, .026)), body.SHIN),
+        "calf": (.368, ((.086, .018), (.108, -.040), (.087, -.098), (.052, -.107), (.020, -.099), (.001, -.044), (.031, .028)), body.SHIN),
+        "fold": (.396, ((.090, .022), (.113, -.040), (.091, -.102), (.052, -.112), (.018, -.103), (.001, -.044), (.029, .032)), body.SHIN),
+        "rim": (.388, ((.075, .000), (.093, -.041), (.076, -.086), (.052, -.093), (.030, -.088), (.006, -.044), (.035, .010)), body.SHIN),
+    }
+    shoe(cloth, shaft, BOOT, SOLE, thick=.044, lift=.022)
+
+    # Three proud 3D buckle straps wrapping the boot shaft.
+    def ring_at(z):
+        if z <= .172:
+            t = (z - .118) / (.172 - .118)
+            a, b = shaft["ankle"][1], shaft["low"][1]
+        elif z <= .272:
+            t = (z - .172) / (.272 - .172)
+            a, b = shaft["low"][1], shaft["mid"][1]
+        else:
+            t = (z - .272) / (.368 - .272)
+            a, b = shaft["mid"][1], shaft["calf"][1]
+        return [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(a, b)]
+
+    for si, (zc, half) in enumerate(((.148, .014), (.236, .015), (.334, .016))):
+        held = body.FOOT if zc < .16 else body.SHIN
+        center = Vector((.048, -.032, zc))
+        for tag, z, out in (("in0", zc - half, 0.0), ("out0", zc - half, .0065), ("out1", zc + half, .0065), ("in1", zc + half, 0.0)):
+            for i, (rx, ry) in enumerate(ring_at(z)):
+                way = Vector((rx - center.x, ry - center.y, 0)).normalized()
+                cloth.add(f"st{si}_{tag}{i}", (max(.001, rx + way.x * out), ry + way.y * out, z), held)
+        for i in range(7):
+            k = (i + 1) % 7
+            cloth.face(f"st{si}_in0{i} st{si}_in0{k} st{si}_out0{k} st{si}_out0{i}", STRAP, center + Vector((0, 0, .08)))
+            cloth.face(f"st{si}_out0{i} st{si}_out0{k} st{si}_out1{k} st{si}_out1{i}", STRAP, center)
+            cloth.face(f"st{si}_out1{i} st{si}_out1{k} st{si}_in1{k} st{si}_in1{i}", STRAP, center + Vector((0, 0, -.08)))
+
+    cloth.clear(BOOT, .04, .385, .004)
+    order = {name: len(points) + k for k, name in enumerate(cloth.points)}
+    points += cloth.points.values()
+    weights += [{bone.removesuffix("_r"): w for bone, w in held.items()} for held in cloth.weights.values()]
+    polygons += [tuple(order[name] for name in f) for f in cloth.polygons]
+
+    # Mirror the symmetrical shorts, tights, belt buckle, and boots manually so we can add asymmetric chains & cross charms.
+    mirrored = []
+    for i, p in enumerate(list(points)):
+        x, y, z = p
+        if abs(x) < 1e-5:
+            mirrored.append(i)
+        else:
+            mirrored.append(len(points))
+            points.append(Vector((-x, y, z)))
+            weights.append({(b[:-2] if b.endswith("_r") else b + "_r" if b in ("thigh", "shin", "foot", "toe") else b): w for b, w in weights[i].items()})
+    polygons += [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
+
+    # Helper to add asymmetric 3D metallic chain strips & cross charms in front of the shorts.
+    chain_pts = []  # Sample points along chain ribbons so paint() always colors them bright hardware.
+    cross_boxes = []  # (cx, cy, cz, arm_w, h) for hanging cross charms.
+
+    def add_chain(tag, path, width=.0048, depth=.0045):
+        n = len(points)
+        for i, (cx, cy, cz) in enumerate(path):
+            chain_pts.append((cx, cy, cz))
+            held = {"hips": 1.0} if cz > .89 else {"hips": .72, "thigh" if cx >= 0 else "thigh_r": .28}
+            # Perpendicular in XZ for ribbon width.
+            if i < len(path) - 1:
+                dx, dz = path[i + 1][0] - cx, path[i + 1][2] - cz
+            else:
+                dx, dz = cx - path[i - 1][0], cz - path[i - 1][2]
+            ln = max(math.hypot(dx, dz), 1e-5)
+            nx, nz = -dz / ln * width, dx / ln * width
+            points.extend([
+                Vector((cx - nx, cy + depth, cz - nz)),
+                Vector((cx + nx, cy + depth, cz + nz)),
+                Vector((cx + nx, cy, cz + nz)),
+                Vector((cx - nx, cy, cz - nz)),
+            ])
+            weights.extend([held] * 4)
+        for i in range(len(path) - 1):
+            a, b = n + i * 4, n + (i + 1) * 4
+            polygons.extend([
+                (a, a + 1, b + 1, b),
+                (a + 2, a + 3, b + 3, b + 2),
+                (a + 1, a + 2, b + 2, b + 1),
+                (a + 3, a, b, b + 3),
+            ])
+
+    def add_cross(cx, cy, cz, wide=.013, tall=.030, bar_z=.006):
+        """Small 3D hanging gothic cross charm facing +Y."""
+        cross_boxes.append((cx, cy, cz, wide, tall))
+        held = {"hips": .70, "thigh" if cx >= 0 else "thigh_r": .30}
+        def box(x0, x1, z0, z1, y0, y1):
+            b = len(points)
+            points.extend([
+                Vector((x0, y1, z0)), Vector((x1, y1, z0)), Vector((x1, y1, z1)), Vector((x0, y1, z1)),
+                Vector((x0, y0, z0)), Vector((x1, y0, z0)), Vector((x1, y0, z1)), Vector((x0, y0, z1)),
+            ])
+            weights.extend([held] * 8)
+            polygons.extend([
+                (b, b + 1, b + 2, b + 3),
+                (b + 5, b + 4, b + 7, b + 6),
+                (b + 1, b + 5, b + 6, b + 2),
+                (b + 4, b, b + 3, b + 7),
+                (b + 3, b + 2, b + 6, b + 7),
+                (b + 4, b + 5, b + 1, b),
+            ])
+        hw, ht = .0038, tall * .5
+        box(cx - hw, cx + hw, cz - ht, cz + ht, cy, cy + .005)
+        box(cx - wide, cx + wide, cz + bar_z - .0038, cz + bar_z + .0038, cy, cy + .005)
+
+    # Upper draped chain from left hip belt loop across the front to the right hip belt loop.
+    upper_chain = [
+        (-.074, .088, 1.012), (-.050, .112, .974), (-.018, .122, .950),
+        (.024, .121, .952), (.064, .108, .976), (.092, .082, 1.010),
+    ]
+    add_chain("upper", upper_chain)
+    # Lower asymmetric swag chain draped across the viewer's left (character's right thigh, +X).
+    lower_chain = [
+        (.098, .072, 1.008), (.100, .106, .940), (.082, .120, .886),
+        (.050, .124, .862), (.020, .124, .878), (-.008, .123, .944),
+    ]
+    add_chain("lower", lower_chain)
+    # Vertical straight hanging chain drops on both sides of the hips/thighs.
+    add_chain("drop_r", [(-.068, .092, 1.010), (-.076, .112, .936), (-.080, .112, .850), (-.081, .108, .766)], width=.0042)
+    add_chain("drop_l", [(.120, .048, 1.008), (.136, .054, .934), (.144, .052, .850), (.146, .048, .770)], width=.0042)
+    # Three hanging gothic cross charms matching the reference layout.
+    add_cross(.056, .122, .932, wide=.010, tall=.026, bar_z=.004)  # Small cross on upper chain.
+    add_cross(.014, .124, .846, wide=.013, tall=.032, bar_z=.005)  # Ornate cross on lower swag.
+    add_cross(.084, .122, .860, wide=.012, tall=.028, bar_z=.005)  # Second cross on lower swag.
+
+    # Sample chain segments densely for crisp hardware painting without bleeding onto denim.
+    chain_samples = []
+    for path in (upper_chain, lower_chain, [(-.068, .092, 1.010), (-.076, .112, .936), (-.080, .112, .850), (-.081, .108, .766)], [(.120, .048, 1.008), (.136, .054, .934), (.144, .052, .850), (.146, .048, .770)]):
+        for a, b in zip(path, path[1:]):
+            va, vb = np.array(a), np.array(b)
+            for t in np.linspace(0, 1, 9):
+                chain_samples.append(va + (vb - va) * t)
+    chain_samples = np.array(chain_samples)
+
+    def paint(p, n, soft, _):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5) for v in (side, forward, z))
+        front, back = n[:, 1] > .35, n[:, 1] < -.35
+        round_ = np.where(front | back, column, deep)
+        shade = (n[:, 2] > .42).astype(int) - (n[:, 2] < -.35).astype(int)
+        near = lambda a, b: np.hypot(
+            side - a[0] - (t := np.clip(((side - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / max(math.dist(a, b) ** 2, 1e-8), 0, 1)) * (b[0] - a[0]),
+            z - a[1] - t * (b[1] - a[1]),
+        )
+        chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+
+        # --- Washed black distressed denim cutoff shorts ---
+        thigh_ang = np.arctan2(forward + .004, side - .078)
+        hem_cut = .842 + .050 * np.clip(np.cos(thigh_ang), 0.0, 1.0) ** 1.15
+        # Subtle denim twill/washed mottling (brighter faded patches down the front thighs & seat).
+        wash = chance(np.floor(column / 2), np.floor(rows / 2))
+        denim = 2 + shade + (wash > .62).astype(int) - cosmetics.threads(column, deep, rows)
+        fade_zone = (front | back) & (z > .875) & (z < .982) & (side > .028) & (side < .108)
+        denim = np.where(fade_zone & (wash > .45), denim + 1, denim)
+        # Front fly seam & curved scoop pockets + tiny rivets.
+        denim = np.where(front & (side < .0045) & (z > .842) & (z < 1.012), 1, denim)
+        pocket_f = front & (z > .930) & (z < 1.010) & (near((.032, 1.005), (.106, .954)) < .0048)
+        denim = np.where(pocket_f, 0, denim)
+        rivet_f = front & (np.hypot(side - .098, z - .958) < .0050)
+        # Back patch pockets with stitched border.
+        bp_edge = back & (
+            (near((.026, .982), (.098, .982)) < .0045)
+            | (near((.026, .982), (.028, .908)) < .0045)
+            | (near((.098, .982), (.094, .908)) < .0045)
+            | (near((.028, .908), (.061, .890)) < .0045)
+            | (near((.094, .908), (.061, .890)) < .0045)
+        )
+        denim = np.where(bp_edge, 0, denim)
+        # Raw frayed cutoff hem band with light distressed threads.
+        fray = (z >= hem_cut) & (z < hem_cut + .015 + .008 * chance(round_, 7))
+        denim = np.where(fray, np.where(np.mod(round_, 2) == 0, 5, 3), denim)
+        # Inside of shorts stays matte dark.
+        inner = (n[:, 0] * (side - .075) * np.sign(p[:, 0] + 1e-9) + n[:, 1] * forward < 0) & (z < .885) & (n[:, 2] > -.6)
+        denim = np.where(inner, 0, denim)
+
+        # Wide black leather double-row grommet belt (contoured high waist: z = 1.010 .. 1.064) + loops + double-prong buckle.
+        belt = (z >= 1.010) & (z <= 1.068)
+        denim = np.where(belt, 1 + (z > 1.054) - (np.abs(z - 1.011) < .0045), denim)
+        angle = np.arctan2(forward, side)
+        loop_hit = belt & (np.abs(np.mod(angle + .52, 1.04) - .52) < .042)
+        denim = np.where(loop_hit, 3, denim)
+        # Two neat horizontal rows of crisp round silver grommets along the belt.
+        grommet_row = (np.abs(z - 1.026) < .0042) | (np.abs(z - 1.048) < .0042)
+        grommet_belt = belt & grommet_row & (np.abs(np.mod(angle + .13, .26) - .13) < .042) & ~loop_hit & ~(front & (side < .036))
+        # Double-prong rectangular silver buckle at center front.
+        buckle_frame = front & (side < .029) & (z >= 1.012) & (z <= 1.062) & ((side > .021) | (z < 1.020) | (z > 1.054))
+        buckle_prongs = front & (side < .013) & (side > .003) & (z >= 1.020) & (z <= 1.054) & ((np.abs(z - 1.028) < .0038) | (np.abs(z - 1.046) < .0038) | (side < .007))
+        buckle = buckle_frame | buckle_prongs
+
+        # Detect pixels belonging to the 3D draped chains or cross charms.
+        on_chain = np.zeros(len(p), dtype=bool)
+        if len(p):
+            dists = np.linalg.norm(p[:, None, :] - chain_samples[None, :, :], axis=2).min(axis=1)
+            on_chain = (dists < .0105) & ((forward > .04) | (side > .114))
+        on_cross = np.zeros(len(p), dtype=bool)
+        for cx, cy, cz, cw, ch in cross_boxes:
+            on_cross |= (np.abs(p[:, 0] - cx) < cw + .004) & (np.abs(p[:, 2] - cz) < ch * .5 + .004) & (p[:, 1] > cy - .004)
+        hardware_3d = (on_chain | on_cross) & ~belt
+        link_alt = np.mod(np.floor((p[:, 0] + p[:, 2]) * cosmetics.DENSITY * 1.1), 2) == 0
+
+        shorts_rgb = cosmetics.dye(cosmetics.LACED_SHORTS, np.clip(denim, 0, 5))
+        silver_hi = (n[:, 2] > .15).astype(int)
+        shorts_rgb = np.where((grommet_belt | rivet_f)[:, None], cosmetics.dye(cosmetics.LACED_SHORTS, 11 + silver_hi), shorts_rgb)
+        shorts_rgb = np.where(buckle[:, None], cosmetics.dye(cosmetics.LACED_SHORTS, 11 + (z > 1.037).astype(int) + (side > .022).astype(int)), shorts_rgb)
+        shorts_rgb = np.where(hardware_3d[:, None], cosmetics.dye(cosmetics.LACED_SHORTS, np.where(link_alt | on_cross, 12 + silver_hi, 11)), shorts_rgb)
+
+        # --- Chunky platform multi-buckle boots ---
+        boot_t = 2 + shade
+        boot_t = np.where((n[:, 1] > .45) & (z > .055) & (z < .375) & (np.abs(side - .048) < .014), boot_t + 1, boot_t)
+        boot_t = np.where((z > .160) & (z < .205) & (np.mod(rows, 2) == 0) & (side > .022), boot_t - 1, boot_t)
+        boot_t = np.where((z > .372) & (np.abs(n[:, 2]) < .8), 4, boot_t)
+        back_zip = (n[:, 1] < -.55) & (np.abs(side - .048) < .0042) & (z > .060) & (z < .388)
+        tongue_strip = (n[:, 1] > .45) & (np.abs(side - .048) < .012) & (z > .085) & (z < .370)
+        boot_t = np.where(tongue_strip, 1, boot_t)
+        tongue_eyelet = tongue_strip & (np.abs(np.abs(side - .048) - .008) < .0038) & (np.mod(rows, 4) == 0)
+        strap_band = (np.abs(z - .148) < .015) | (np.abs(z - .236) < .016) | (np.abs(z - .334) < .017)
+        strap_mid = (np.abs(z - .148) < .0045) | (np.abs(z - .236) < .0045) | (np.abs(z - .334) < .0045)
+        boot_t = np.where(strap_band, np.where(strap_mid, 3, 1), boot_t)
+        boot_buckle = strap_band & (n[:, 1] > .18) & (side > .058) & (side < .078) & (strap_mid | (side > .072) | (side < .063))
+        strap_grommet = strap_mid & (n[:, 1] > .3) & (side > .030) & (side < .052) & (np.abs(side - .041) < .0042)
+        boot_rgb = cosmetics.dye(cosmetics.LACED_SHORTS, np.clip(boot_t, 0, 5))
+        lug = np.where(np.mod(np.where(np.abs(n[:, 0]) > .5, deep, column), 2) == 0, 6, 7)
+        lug = np.where(z > .034, 8, lug)
+        boot_rgb = np.where((z < .046)[:, None], cosmetics.dye(cosmetics.LACED_SHORTS, lug), boot_rgb)
+        boot_rgb = np.where((boot_buckle | tongue_eyelet | strap_grommet | back_zip)[:, None], cosmetics.dye(cosmetics.LACED_SHORTS, 11 + silver_hi), boot_rgb)
+
+        # --- Dark sheer black floral lace tights (reads almost black, slight skin tint showing through) ---
+        leg_ang = np.arctan2(forward + .008, side - .052)
+        u = leg_ang * .078
+        v = z
+        mesh = (np.abs(np.mod((u + v) * 80.0, 1.0) - .5) < .09) | (np.abs(np.mod((u - v) * 80.0, 1.0) - .5) < .09)
+        cell_u, cell_v = .082, .088
+        row_i = np.floor(v / cell_v)
+        lu = np.mod(u + np.mod(row_i, 2) * (cell_u * .5), cell_u) - cell_u * .5
+        lv = np.mod(v, cell_v) - cell_v * .5
+        dist = np.hypot(lu, lv)
+        theta = np.arctan2(lv, lu)
+        petal_r = .023 + .0075 * np.cos(theta * 5.0)
+        petal_ring = (dist < petal_r) & (dist > petal_r - .0095)
+        flower_core = dist < .0072
+        lattice = (np.abs(np.mod((u / cell_u + v / cell_v), 1.0) - .5) < .070) | (np.abs(np.mod((u / cell_u - v / cell_v), 1.0) - .5) < .070)
+
+        alpha = np.full(len(p), .78)
+        alpha = np.where(mesh, .86, alpha)
+        alpha = np.where(lattice, .92, alpha)
+        alpha = np.where(petal_ring, .98, alpha)
+        alpha = np.where(flower_core, 1.0, alpha)
+        skin_rgb = np.array(cosmetics.rgb(cosmetics.SKIN[2]), dtype=float)
+        lace_rgb = cosmetics.dye(cosmetics.LACED_SHORTS, np.where(petal_ring | flower_core, 10, 9)).astype(float)
+        tights_rgb = np.round(skin_rgb * (1.0 - alpha[:, None]) + lace_rgb * alpha[:, None]).astype(np.uint8)
+
+        is_boot = z < .398
+        on_tights = (z >= .355) & (z < hem_cut) & ~hardware_3d & ~belt & ~buckle
+        result = np.where(is_boot[:, None], boot_rgb, np.where(on_tights[:, None], tights_rgb, shorts_rgb))
+        return result
+
+    return points, polygons, paint, [False] * len(polygons), weights, None, None, None, False
+
+
+def fishnet_tank():
+    """Skintight cropped ribbed tank top with a gothic bat graphic over a sheer black long-sleeve fishnet shirt extending onto the hands, plus full layered chain necklaces."""
+    THICK = .003
+    parts = ("clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm", "palm")
+    called = {i: name for name, i in body.points.items()}
+    chosen = [tuple(f) for f in body.faces if all(called[v].startswith(parts) for v in f)]
+    collar, ends = [], {}
+
+    def reshape(points, weights):
+        def move(name, to, t):
+            points[name] = points[name].lerp(points[to], t)
+            both = {**weights[name], **weights[to]}
+            weights[name] = {bone: w for bone in both if (w := weights[name].get(bone, 0) * (1 - t) + weights[to].get(bone, 0) * t) > .001}
+
+        move("clav2", "arm0q", .30)
+        for name in ("trap0", "trap1", "arm0q", "arm0r", "arm0s", "arm0t", "arm1q", "arm1r", "arm1s", "arm1t", "arm2q", "arm2r", "arm2s", "arm2t"):
+            points[name] += (points[name] - Vector((.120, -.045, min(points[name].z, 1.320)))).normalized() * (.003 if name.startswith("trap") else .006)
+        wrist = {k: points["arm6" + k].copy() for k in "pqrstv"}
+        # Extend sleeves down over the backs of the hands to the knuckles, like fingerless mesh sleeves.
+        for ring, t, by in (("arm6", 0, .0025), ("palm", .98, .0035)):
+            for k in "pqrstv":
+                points[ring + k] = points[ring + k].lerp(wrist[k], 1 - t)
+            core = sum((points[ring + k] for k in "pqrstv"), Vector()) / 6
+            for k in "pqrstv":
+                points[ring + k] += (points[ring + k] - core).normalized() * by
+        for k in "pqrstv":
+            weights["palm" + k] = {"forearm": .15, "hand": .85}
+        for name in list(points):
+            if name.startswith(("sternum", "pec", "under", "rib", "waist", "bust")) or name in ("clav0", "clav1"):
+                del points[name], weights[name]
+        rows = {
+            "neck": ({"chest": 1}, ((0, .101, 1.282), (.011, .108, 1.303), (.050, .104, 1.314), (.090, .068, 1.336))),
+            "bust": ({"chest": 1}, ((0, .1240, 1.262), (.036, .1262, 1.262), (.080, .1272, 1.262), (.1275, .0930, 1.262))),
+            "low": ({"chest": .85, "spine": .15}, ((0, .113, 1.205), (.036, .115, 1.205), (.078, .112, 1.205), (.116, .068, 1.205), (.119, -.010, 1.205), (.109, -.070, 1.205), (.068, -.106, 1.205), (0, -.098, 1.205))),
+            "rib": ({"spine": .6, "chest": .4}, ((0, .099, 1.150), (.036, .099, 1.150), (.066, .092, 1.150), (.096, .048, 1.150), (.100, -.009, 1.150), (.090, -.046, 1.150), (.054, -.070, 1.150), (0, -.062, 1.150))),
+            "waist": ({"spine": 1}, ((0, .097, 1.100), (.030, .096, 1.100), (.056, .090, 1.100), (.084, .048, 1.100), (.091, -.006, 1.100), (.082, -.038, 1.100), (.048, -.057, 1.100), (0, -.050, 1.100))),
+            "hem": ({"spine": .65, "hips": .35}, ((0, .106, 1.045), (.040, .106, 1.045), (.077, .099, 1.045), (.113, .054, 1.045), (.121, -.006, 1.045), (.109, -.053, 1.045), (.063, -.083, 1.045), (0, -.073, 1.045))),
+        }
+        for row, (weight, spots) in rows.items():
+            for i, at in enumerate(spots):
+                points[f"{row}{i}"], weights[f"{row}{i}"] = Vector(at), weight
+        panel = Cloth()
+        panel.points = points
+        for line in """
+neck0 neck1 bust1 bust0
+neck1 neck2 bust1
+neck2 bust2 bust1
+neck2 neck3 bust2
+neck3 bust3 bust2
+neck3 clav2 arm1p
+neck3 arm1p bust3
+arm1p arm2p bust3
+bust0 bust1 low1 low0
+bust1 bust2 low2 low1
+bust2 bust3 low3 low2
+bust3 arm2p low4 low3
+arm2p arm2v low4
+arm2v arm2t low5 low4
+arm2t blade2 low6 low5
+blade2 blade3 low7 low6
+""".strip().splitlines() + [f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}" for high, low in (("low", "rib"), ("rib", "waist"), ("waist", "hem")) for i in range(7)]:
+            panel.face(line, 0, (.01, -.010, 1.25) if "bust" in line or "arm" in line or "blade" in line else (0, -.004, points[line.split()[-1]].z))
+        panel.clear(0, 1.050, 1.33, THICK, arms=False)
+        collar.extend(tuple(points[n]) for n in ("neck0", "neck1", "neck2", "neck3", "clav2", "trap0", "trap1", "blade0", "blade1"))
+        ends["wrist"], ends["cuff"] = (np.mean([points[ring + k] for k in "pqrstv"], 0) for ring in ("arm6", "palm"))
+        ends["elbow"] = np.mean([points["arm4" + k] for k in "pqrstv"], 0)
+        both = [f"arm1{a} arm1{b} arm2{b} arm2{a}" for a, b in zip("pqrs", "qrst")] + [f"arm2{a} arm2{b} arm3{b} arm3{a}" for a, b in zip("pqrstv", "qrstvp")]
+        for line in both:
+            high = line[:4]
+            panel.face(line, 0, sum((points[high + k] for k in "pqrst"), Vector()) / 5 - Vector((0, 0, .03)))
+            q = panel.polygons.pop()
+            size = lambda f: points[f[0]].cross(points[f[1]]).dot(points[f[2]])
+            panel.polygons += min(((q[0], q[1], q[2]), (q[0], q[2], q[3])), ((q[1], q[2], q[3]), (q[1], q[3], q[0])), key=lambda pair: sum(map(size, pair)))
+        return [tuple(f) for f in panel.polygons]
+
+    points, polygons, weights = second_skin(chosen, THICK, reshape, 1.30)
+    reach = float(np.linalg.norm(ends["cuff"] - ends["elbow"]))
+    down = (ends["cuff"] - ends["elbow"]) / reach
+
+    # Build full 360-degree layered 3D chain necklaces centered around her real neck (y ≈ -0.048).
+    # Right half only (x >= 0); mirrored cleanly to both sides by cosmetics.build().
+    chain_arr = []
+
+    def add_necklace(path, radius=.0034):
+        pts_v = [Vector(pt) for pt in path]
+        for a, b in zip(pts_v, pts_v[1:]):
+            for t in np.linspace(0, 1, 9):
+                chain_arr.append(tuple(a.lerp(b, t)))
+        n = len(points)
+        held = {"chest": 1.0}
+        rings = []
+        for i, c in enumerate(pts_v):
+            if i == 0:
+                tang = (pts_v[1] - c).normalized()
+            elif i == len(pts_v) - 1:
+                tang = (c - pts_v[i - 1]).normalized()
+            else:
+                tang = (pts_v[i + 1] - pts_v[i - 1]).normalized()
+            # Build a stable 3D frame so the chain stays full thickness on front, side, AND back.
+            out = Vector((c.x, c.y + .048, 0.0))
+            if out.length < 1e-4:
+                out = Vector((0.0, 1.0, 0.0))
+            else:
+                out.normalize()
+            u = tang.cross(out)
+            if u.length < 1e-4:
+                u = tang.cross(Vector((0.0, 0.0, 1.0)))
+            u.normalize()
+            v = u.cross(tang).normalized()
+            ring_i = []
+            for d_u, d_v in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                pos = c + (u * d_u + v * d_v) * radius
+                if (i == 0 or i == len(pts_v) - 1) and abs(c.x) < 1e-4:
+                    pos.x = max(0.0, pos.x)
+                ring_i.append(len(points))
+                points.append(pos)
+                weights.append(held)
+            rings.append(ring_i)
+        for r0, r1 in zip(rings, rings[1:]):
+            for k in range(4):
+                k2 = (k + 1) % 4
+                polygons.append((r0[k], r0[k2], r1[k2], r1[k]))
+
+    # 1. Snug O-ring chain choker wrapping 360° around her throat (front -> side -> back).
+    choker = [
+        (0.0, -.001, 1.422), (.022, -.007, 1.425), (.038, -.023, 1.432),
+        (.044, -.047, 1.440), (.038, -.072, 1.445), (.022, -.087, 1.447), (0.0, -.091, 1.447),
+    ]
+    add_necklace(choker, radius=.0034)
+    # Front silver O-ring medallion hanging directly off the front of the choker.
+    ring_pts = [(.011 * math.sin(a), .003 + .001 * math.cos(a), 1.411 + .011 * math.cos(a)) for a in np.linspace(0, math.pi, 8)]
+    add_necklace(ring_pts, radius=.0028)
+    # 2. Chunky collarbone chain wrapping 360° around the base of her neck.
+    collar_chain = [
+        (0.0, .038, 1.356), (.028, .032, 1.364), (.051, .009, 1.380),
+        (.064, -.026, 1.398), (.063, -.062, 1.414), (.049, -.095, 1.419),
+        (.026, -.110, 1.415), (0.0, -.113, 1.413),
+    ]
+    add_necklace(collar_chain, radius=.0042)
+    # 3. Longer thin chain draping down over the upper chest (outside neckline/bust) and looping around the back.
+    drop_chain = [
+        (0.0, .112, 1.298), (.014, .106, 1.318), (.034, .086, 1.344),
+        (.054, .042, 1.374), (.066, -.018, 1.396), (.064, -.064, 1.414),
+        (.049, -.098, 1.420), (.025, -.112, 1.416), (0.0, -.115, 1.414),
+    ]
+    add_necklace(drop_chain, radius=.0028)
+    chain_arr = np.array(chain_arr)
+
+    # Build smooth outward-facing 3D shoulder strap ribbons (right half; mirrored automatically)
+    # measured +5..6 mm proud of the real female Body shoulder surface from front bust over top to back.
+    strap_nodes = [
+        ((0.056, 0.098, 1.318), (0.088, 0.090, 1.310), {"chest": 1.0}),
+        ((0.058, 0.065, 1.342), (0.088, 0.065, 1.335), {"chest": 0.90, "clavicle": 0.10}),
+        ((0.058, 0.032, 1.376), (0.088, 0.032, 1.367), {"chest": 0.80, "clavicle": 0.20}),
+        ((0.058, 0.000, 1.397), (0.088, 0.000, 1.391), {"chest": 0.65, "clavicle": 0.35}),
+        ((0.060, -0.030, 1.413), (0.092, -0.030, 1.407), {"chest": 0.50, "clavicle": 0.50}),
+        ((0.062, -0.060, 1.426), (0.096, -0.060, 1.417), {"chest": 0.50, "clavicle": 0.50}),
+        ((0.060, -0.088, 1.414), (0.092, -0.088, 1.406), {"chest": 0.60, "clavicle": 0.40}),
+        ((0.056, -0.112, 1.377), (0.086, -0.112, 1.369), {"chest": 0.75, "clavicle": 0.25}),
+        ((0.054, -0.120, 1.342), (0.084, -0.120, 1.342), {"chest": 0.90, "clavicle": 0.10}),
+    ]
+    strap_samples = []
+    strap_rows = []
+    for (p_in, p_out, held) in strap_nodes:
+        vin, vout = Vector(p_in), Vector(p_out)
+        mid = (vin + vout) * 0.5
+        out_n = (mid - Vector((0.0, -0.03, 1.25))).normalized()
+        top_in, top_out = vin + out_n * .003, vout + out_n * .003
+        bot_in, bot_out = vin - out_n * .006, vout - out_n * .006
+        base_i = len(points)
+        points.extend([top_in, top_out, bot_out, bot_in])
+        weights.extend([held] * 4)
+        strap_rows.append(base_i)
+    for (a_in, a_out, _), (b_in, b_out, _) in zip(strap_nodes, strap_nodes[1:]):
+        va_i, vb_i = Vector(a_in), Vector(b_in)
+        va_o, vb_o = Vector(a_out), Vector(b_out)
+        for t in np.linspace(0, 1, 5):
+            qi, qo = va_i.lerp(vb_i, t), va_o.lerp(vb_o, t)
+            strap_samples.extend([tuple(qi), tuple((qi + qo) * .5), tuple(qo)])
+    for r0, r1 in zip(strap_rows, strap_rows[1:]):
+        # Outward-facing winding: r0->r1 goes front->back (-Y), r0->r0+1 goes inner->outer (+X),
+        # so (-Y) x (+X) = +Z (outward top face!).
+        polygons.extend([
+            (r0, r1, r1 + 1, r0 + 1),          # Top face (+Z / outward)
+            (r0 + 1, r1 + 1, r1 + 2, r0 + 2),  # Outer side edge (+X)
+            (r0, r0 + 3, r1 + 3, r1),          # Inner side edge (-X)
+        ])
+    strap_arr = np.array(strap_samples)
+
+    def paint(p, n, soft, _):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5).astype(int) for v in (side, forward, z))
+        front, back = n[:, 1] > .3, n[:, 1] < -.3
+        sym_p = np.stack([side, forward, z], axis=1)
+        # Keep the top of the shoulder (z >= 1.36) in torso territory so straps stay distinct from sleeves.
+        sleeve = side > np.interp(z, (1.10, 1.21, 1.26, 1.34, 1.375, 1.415), (.115, .123, .131, .124, .126, .138))
+        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        shade = (n[:, 2] > .55).astype(int) - (n[:, 2] < -.35).astype(int)
+        hash_n = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+
+        # Detect pixels belonging to the smooth outward-facing 3D shoulder strap ribbons (symmetric across both sides).
+        strap_d = np.linalg.norm(sym_p[:, None, :] - strap_arr[None, :, :], axis=2).min(axis=1) if len(p) else np.full(len(p), 9.0)
+        on_strap_3d = (strap_d < .014) & (z > 1.308) & (side > .048) & (side < .106)
+
+        # Tank top silhouette: scooped front neckline, slightly higher back neckline, smooth sweeping curved armhole.
+        scoop_front = 1.278 + .095 * np.clip((side - .015) / .062, 0.0, 1.0) ** 1.5
+        scoop_back = 1.328 + .056 * np.clip((side - .020) / .058, 0.0, 1.0) ** 1.5
+        neck_cut = np.where(front, scoop_front, scoop_back)
+        is_tank = ((~sleeve) & (z >= 1.062) & (z < neck_cut)) | on_strap_3d
+        # Smooth concave curve along the side of the breast up into the outer edge of the shoulder strap (no 90° corner).
+        t_arm = np.clip((z - 1.205) / .145, 0.0, 1.0)
+        arm_edge_f = np.interp(t_arm, (0.0, .28, .58, .85, 1.0), (.128, .118, .106, .093, .088))
+        arm_edge_b = np.interp(t_arm, (0.0, .35, .70, 1.0), (.128, .114, .098, .086))
+        arm_edge = np.where(forward >= -0.02, arm_edge_f, arm_edge_b)
+        armhole = ~sleeve & ~on_strap_3d & (z > 1.205) & (side > arm_edge)
+        is_tank &= ~armhole
+
+        # --- Skintight ribbed tank top ---
+        rib = np.mod(round_, 2) == 0
+        tank_t = 3 + shade - rib.astype(int)
+        arm_trim = ~on_strap_3d & (z > 1.205) & (np.abs(side - arm_edge) < .0065)
+        trim = ((z < 1.072) & (z >= 1.062)) | (~on_strap_3d & (np.abs(z - neck_cut) < .0065)) | arm_trim | (on_strap_3d & (np.abs(side - .074) > .013))
+        tank_t = np.where(trim, 1, tank_t)
+        tank_rgb = cosmetics.dye(cosmetics.FISHNET_TANK, np.clip(tank_t, 0, 5))
+
+        # --- Large, ornate, rough distressed gothic bat graphic across the entire bust (matches reference) ---
+        # Sweeps wide across both breasts and curves UP toward the shoulder straps.
+        u_b, v_b = side, z
+        # Upper arched wing crest rising sharply up toward the straps at side ~ .09-.115.
+        w_top = 1.264 + .056 * np.clip((u_b - .022) / .078, 0.0, 1.0) ** 1.35 + .006 * np.sin(u_b * 90.0)
+        # Rough jagged/scalloped lower wing boundary with ragged dripping threads.
+        scallop = .016 * np.abs(np.sin((u_b - .015) * 48.0)) - .010 * (u_b > .072)
+        drip = .018 * (hash_n(column, 13.0) > .62) * (hash_n(column * 3.0, 7.0))
+        w_bot = 1.202 + .034 * np.clip((u_b - .025) / .082, 0.0, 1.0) ** 1.25 - scallop - drip
+        in_wing = (u_b > .018) & (u_b < .118) & (v_b <= w_top) & (v_b >= w_bot)
+        # Ornate bone-vein ribs & distressed tattered etching holes inside the wings.
+        rib_ray = np.abs(np.sin(np.arctan2(v_b - 1.275, u_b - .022) * 14.0)) < .26
+        vein_arc = np.abs(np.sin(np.hypot((u_b - .024) * 1.1, v_b - 1.265) * 160.0)) < .24
+        wing_border = (np.abs(v_b - w_top) < .010) | (np.abs(v_b - w_bot) < .009)
+        grit = hash_n(column * 1.7 + rows * 0.3, rows * 1.9 + column * 0.7)
+        wing_ink = in_wing & (wing_border | rib_ray | vein_arc | (grit > .44))
+        # Rough distressed holes near the middle of each wing so it looks screen-printed & messy.
+        wing_ink &= ~(in_wing & ~wing_border & ~rib_ray & (grit < .24))
+
+        # Ornate rough gothic bat head/body right at center bust (bigger, furrier, fierce eyes/brow cutout).
+        head_r = np.hypot(u_b / .034, (v_b - 1.236) / .030)
+        ear_l = (u_b > .010) & (u_b < .027) & (v_b > 1.250) & (v_b < 1.280 - np.abs(u_b - .019) * 2.2)
+        in_head = (head_r < 1.05 + .18 * (grit - .5)) | ear_l
+        # Rough dripping bottom fur edge under the bat body.
+        fur_drip = (u_b < .030) & (v_b < 1.214) & (v_b > 1.186 - .014 * (hash_n(column, 29.0) > .55))
+        head_ink = (in_head | fur_drip) & (grit > .18)
+        # Cut out menacing glowing/bare eyes, brow line, and snarl slits so the face reads rough & ornate.
+        eye_cut = (np.hypot((u_b - .013) / .0065, (v_b - 1.242) / .0048) < 1.0)
+        fang_cut = (u_b < .015) & (np.abs(v_b - 1.224) < .0042) & (np.mod(column, 2) == 0)
+        head_ink &= ~(eye_cut | fang_cut)
+
+        # Tiny stray splatter / distressed dots around the wingtips & below the bat.
+        splatter = (u_b < .116) & (v_b > 1.178) & (v_b < 1.320) & (v_b > w_bot - .020) & (v_b < w_top + .008) & (hash_n(column + 5.0, rows + 11.0) > .93)
+        bat_hit = front & is_tank & (wing_ink | head_ink | splatter) & (z < neck_cut - .005)
+        tank_rgb = np.where(bat_hit[:, None], cosmetics.dye(cosmetics.FISHNET_TANK, 11), tank_rgb)
+
+        # --- Irregular twisted black fishnet sleeves & underlayer (bunches into darker overlapping patches like ref) ---
+        # Subtle organic twist/warp on the mesh coordinates + gathered dark fold areas.
+        warp_u = np.round(np.sin(z * 28.0 + forward * 34.0 + side * 22.0) * 0.7).astype(int)
+        warp_v = np.round(np.cos(z * 24.0 - forward * 29.0 + side * 19.0) * 0.7).astype(int)
+        net = np.mod((round_ + warp_u) + (rows + warp_v), 2) == 0
+        # Organic multi-frequency bunching/folding field creating darker dense twisted bands across the arms.
+        twist = (
+            np.sin(z * 19.0 + forward * 26.0 + side * 14.0)
+            + .65 * np.sin(z * 41.0 - forward * 33.0 + side * 21.0)
+            + .35 * np.cos(z * 67.0 + forward * 47.0)
+        )
+        # Solid black cuff band right at the wrist/palm edge.
+        reach_p = np.sum((p - ends["elbow"]) * down, axis=1)
+        is_cuff = sleeve & (reach_p > reach - .018)
+        # Small irregular stretched/frayed openings on outer upper arm (like the ref).
+        fray_gap = sleeve & (np.abs(n[:, 0]) > .45) & (z > 1.242) & (z < 1.276) & (np.abs(forward + .018) < .014) & (hash_n(column, rows) > .35)
+        # One darkest bunched crease right inside each elbow; other random twisted spots are noticeably softer.
+        elbow_in = np.array(ends["elbow"]) + np.array([-.006, .018, 0.0])
+        elbow_d = np.linalg.norm(sym_p - elbow_in, axis=1)
+        inner_elbow = sleeve & (elbow_d < .042) & (n[:, 1] > -.10)
+        soft_bunch = twist > .60
+        hole_alpha = np.where(soft_bunch, .64, np.where(twist > .10, .52, .40))
+        hole_alpha = np.where(inner_elbow, np.where(elbow_d < .026, .94, .78), hole_alpha)
+        fish_alpha = np.where(net, .97, hole_alpha)
+        fish_alpha = np.where(fray_gap, .16, fish_alpha)
+        fish_alpha = np.where(is_cuff, 1.0, fish_alpha)
+        skin_rgb = np.array(cosmetics.rgb(cosmetics.SKIN[2]), dtype=float)
+        fish_rgb = cosmetics.dye(cosmetics.FISHNET_TANK, np.where(is_cuff | inner_elbow, 6, 7)).astype(float)
+        net_rgb = np.round(skin_rgb * (1.0 - fish_alpha[:, None]) + fish_rgb * fish_alpha[:, None]).astype(np.uint8)
+
+        # --- Full 360-degree layered chain necklaces (symmetric match using abs(x) so both halves match!) ---
+        on_chain = np.zeros(len(p), dtype=bool)
+        if len(p):
+            dists = np.linalg.norm(sym_p[:, None, :] - chain_arr[None, :, :], axis=2).min(axis=1)
+            on_chain = dists < .0068
+        link_alt = np.mod(np.floor((side + forward + z) * cosmetics.DENSITY * 1.1), 2) == 0
+        silver_hi = (n[:, 2] > .15).astype(int)
+        chain_rgb = cosmetics.dye(cosmetics.FISHNET_TANK, np.where(link_alt, 9 + silver_hi, 8))
+
+        result = np.where(is_tank[:, None], tank_rgb, net_rgb)
+        result = np.where(on_chain[:, None], chain_rgb, result)
+        return result
+
+    return points, polygons, paint, None, weights
 
 
 if __name__ == "__main__":

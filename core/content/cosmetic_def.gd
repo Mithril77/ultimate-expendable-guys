@@ -225,6 +225,12 @@ func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
 		var painted: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
 		var material := ShaderMaterial.new() # Keeps bent polygons flat, like the body's.
 		material.shader = SKIN
-		material.set_shader_parameter(&"albedo", texture if texture else painted.albedo_texture)
+		if on_skin:
+			material.set_shader_parameter(&"under", texture if texture else painted.albedo_texture)
+			material.set_shader_parameter(&"on_skin", true)
+			if skeleton.has_meta(&"skin_tone"):
+				material.set_shader_parameter(&"skin_tone", skeleton.get_meta(&"skin_tone"))
+		else:
+			material.set_shader_parameter(&"albedo", texture if texture else painted.albedo_texture)
 		mesh.set_surface_override_material(surface, material)
 	return mesh

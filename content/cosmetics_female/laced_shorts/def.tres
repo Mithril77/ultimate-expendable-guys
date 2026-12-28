@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/laced_shorts/laced_shorts.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/laced_shorts/laced_shorts_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/laced_shorts/laced_shorts_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Chained Cutoffs & Platform Boots"
+slot = &"lower"
+rarity = 1
+bone = &""
+on_skin = true
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.098, 0.098, 0.114, 1), Color(0.318, 0.133, 0.169, 1), Color(0.255, 0.275, 0.310, 1)])
