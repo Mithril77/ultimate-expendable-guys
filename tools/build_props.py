@@ -1373,18 +1373,20 @@ def spike_trap():
 
 
 def spinning_blade():
-    """The Spinning Blade's pillar: stone, 1 m square and 2 m tall, with a slit all round its middle between two iron lips."""
-    block = lambda low, high: ([Board([(-.5, low), (.5, low), (.5, high), (-.5, high)], -.5, .5, stone="stack")], [], STANDING, HERE)
-    plate = lambda low, high, half, tone, stone: limb((0, low, 0), (0, high, 0), half, half, tone, stone)
-    return [block(0, .88), block(1.12, 2), plate(.86, .94, .53, 0, "iron"), plate(1.06, 1.14, .53, 0, "iron"), plate(.93, 1.07, .38, 0, "black")], False
+    """The Spinning Blade's pillar: eight-sided stone, 0.6 m wide and 2 m tall, with a slit all round its middle between two iron lips."""
+    tube = lambda rings, tone, stone: ([Loft([(y, 0, 0, r) for y, r in rings], tone, stone)], [], LAID, HERE)
+    parts = [tube([(low, .3), (low + .44, .3)], tone, "block") for low, tone in ((0, -.05), (.44, .08), (1.12, .04), (1.56, -.06))]
+    parts += [tube([(low, .33), (low + .08, .33)], 0, "iron") for low in (.86, 1.06)]
+    parts += [tube([(0, .36), (.12, .36), (.16, .3)], 0, "block"), tube([(1.84, .3), (1.88, .36), (2, .36)], 0, "block")]  # Its foot and head.
+    return parts + [tube([(.93, .22), (1.07, .22)], 0, "black")], False
 
 
 def spinning_blade_edge():
-    """Its blade, 3 m long from the middle of the pillar, lying flat and pointing to -Z, sharpened on the side it turns to."""
+    """Its blade, 4 m long from the middle of the pillar, lying flat and pointing to -Z, sharpened on the side it turns to."""
     parts = [([
-        Board([(-.12, .1), (.16, .1), (.16, 2.6), (-.12, 2.9)], -.022, .022, -.05, stone="steel"),
-        Board([(-.2, .1), (-.11, .1), (-.11, 2.89), (-.2, 3)], -.011, .011, .3, stone="steel"),
-        Board([(.05, .1), (.1, .1), (.1, 2.45), (.05, 2.5)], -.028, .028, -.2, stone="steel"),
+        Board([(-.12, .1), (.16, .1), (.16, 3.6), (-.12, 3.9)], -.022, .022, -.05, stone="steel"),
+        Board([(-.2, .1), (-.11, .1), (-.11, 3.89), (-.2, 4)], -.011, .011, .3, stone="steel"),
+        Board([(.05, .1), (.1, .1), (.1, 3.45), (.05, 3.5)], -.028, .028, -.2, stone="steel"),
     ], [], LAID, HERE)]
     return parts, False, PROPS / "spinning_blade"
 

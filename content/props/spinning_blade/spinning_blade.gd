@@ -2,7 +2,7 @@ extends Node3D
 ## Turns the blade, worked out from the clock so that it is in the same place on every machine.
 
 const TURN_TIME := 1.5 ## Seconds.
-const REACH := 3.0
+const REACH := 4.0
 const HEIGHT := 1.0
 
 var _turns := -1
