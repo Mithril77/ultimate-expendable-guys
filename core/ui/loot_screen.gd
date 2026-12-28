@@ -68,8 +68,7 @@ func _open_one(chest: StringName) -> void:
 	if id == &"":
 		return
 	var def: CosmeticDef = Registry.cosmetics[id]
-	var is_new := Outfit.colors(def.base).size() == 1
-	$Prize/Found.text = def.display_name if is_new else "%s (new color)" % def.display_name
+	$Prize/Found.text = def.display_name
 	$Prize/Found.modulate = PropDef.RARITY_COLORS[def.rarity]
 	$Panel.hide()
 	stage.dress(_wearing_only(def))

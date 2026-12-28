@@ -1,8 +1,8 @@
 class_name Collection
 extends RefCounted
 ## The cosmetics this player owns, the starters and whatever they have unlocked since, and
-## the loot chests they have yet to open. Saved on their machine. Every colour is
-## unlocked separately.
+## the loot chests they have yet to open. Saved on their machine. All colours of a
+## cosmetic are unlocked together.
 
 const FILE := "user://collection.cfg"
 
@@ -10,12 +10,12 @@ const FILE := "user://collection.cfg"
 static func owns(id: StringName) -> bool:
 	var def: CosmeticDef = Registry.cosmetics[id]
 	var file := _load()
-	# "unlocked" is from when a piece came in all its colours at once. Those stay owned.
 	var owned: Array = file.get_value("collection", "owned", [])
-	# Hair was unlocked in one colour at a time, before those became a choice of their own. Any of them will do.
-	if def.slot in [&"hair", &"beard"] and owned.any(func(old: StringName) -> bool: return str(old).begins_with(id + ".")):
+	# "unlocked" is from an earlier format. Any colour owned from before unlocks the whole group too.
+	if def.starter or def.base in file.get_value("collection", "unlocked", []):
 		return true
-	return def.starter or id in owned or def.base in file.get_value("collection", "unlocked", [])
+	var base_name := String(def.base)
+	return owned.any(func(entry: StringName) -> bool: return String(entry).get_slice(".", 0) == base_name)
 
 
 ## For the body they have selected. Leaves out what is archived.
@@ -23,7 +23,7 @@ static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	var female := Outfit.female_selected()
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.suits(female) and not def.archived and not owns(def.id):
+		if def.id == def.base and def.suits(female) and not def.archived and not owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -55,8 +55,9 @@ static func add_chest(id: StringName) -> void:
 static func unlock(id: StringName) -> bool:
 	if owns(id):
 		return false
+	var base: StringName = Registry.cosmetics[id].base
 	var file := _load()
-	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [id])
+	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [base])
 	file.save(FILE)
 	return true
 
