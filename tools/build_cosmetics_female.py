@@ -604,18 +604,18 @@ def long_straight():
                           for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
         tube(points, polygons, rings, cap=True)
 
-    # Smooth center-parted front curtains sweeping gently past the cheek and tucking into the side hair.
-    sweep([(9, 12, 1676, 6, 4), (32, 30, 1678, 19, 9), (60, 38, 1656, 24, 11),
-           (82, 34, 1618, 26, 11), (94, 18, 1568, 24, 10), (96, -8, 1516, 20, 10),
-           (92, -34, 1470, 14, 8), (86, -54, 1435, 1, 1)], (.55, 1, .45))
-    # Thin face-framing wisp beside the cheek.
-    sweep([(9, 38, 1653, 5, 4), (20, 60, 1650, 12, 8), (38, 72, 1626, 14, 9),
-           (58, 66, 1592, 13, 8), (74, 48, 1552, 10, 6), (82, 24, 1506, 6, 4),
-           (82, 6, 1468, 1, 1)], (.32, 1, .45))
-    # Bridge behind the ear into the back/side drape.
+    # Center-parted front curtains draping down both sides of the face past the jaw.
+    sweep([(9, 14, 1676, 6, 4), (30, 34, 1677, 19, 9), (56, 46, 1654, 24, 11),
+           (74, 48, 1614, 26, 12), (82, 42, 1564, 26, 12), (84, 34, 1506, 23, 11),
+           (82, 26, 1446, 19, 10), (78, 18, 1396, 12, 7), (74, 12, 1362, 1, 1)], (.55, 1, .45))
+    # Inner face-framing layer hugging closer beside the cheek and jaw.
+    sweep([(9, 40, 1652, 5, 4), (18, 66, 1648, 13, 8), (34, 80, 1622, 16, 9),
+           (52, 80, 1584, 17, 9), (62, 72, 1538, 14, 8), (66, 60, 1486, 11, 7),
+           (64, 48, 1438, 7, 5), (60, 40, 1404, 1, 1)], (.32, 1, .45))
+    # Bridge behind the cheek/ear so the side view stays filled with no gap.
     ear_bridge = len(points)
-    sweep([(72, -46, 1604, 8, 6), (92, -56, 1568, 21, 11), (98, -64, 1522, 25, 14),
-           (96, -70, 1480, 22, 13), (94, -74, 1440, 12, 7), (90, -78, 1405, 1, 1)], (1, -.3, .1))
+    sweep([(70, -18, 1612, 10, 8), (88, -28, 1568, 26, 15), (94, -36, 1516, 30, 17),
+           (94, -42, 1468, 27, 16), (92, -46, 1424, 18, 11), (88, -50, 1392, 1, 1)], (1, -.2, .1))
 
     loose, owner, spots, hinges = [False] * len(polygons), {}, [], {}
 
@@ -671,8 +671,8 @@ def long_straight():
         if p.x > .108 and 1.50 < p.z < 1.54:
             fitted[i].x += .005
     for i in range(ear_bridge, ear_bridge + 5):
-        fitted[i] = Vector((.084, -.050, 1.563)) + (points[i] - Vector((.072, -.046, 1.604))) * .5
-        fitted[i + 5] = Vector((.092, -.055, 1.542)) + (points[i + 5] - Vector((.092, -.056, 1.568))) * .7
+        fitted[i] = Vector((.082, -.024, 1.563)) + (points[i] - Vector((.070, -.018, 1.612))) * .5
+        fitted[i + 5] = Vector((.090, -.030, 1.542)) + (points[i + 5] - Vector((.088, -.028, 1.568))) * .7
     return points, polygons, paint, loose, None, fitted, swinging(owner, spots, hinges)
 
 
