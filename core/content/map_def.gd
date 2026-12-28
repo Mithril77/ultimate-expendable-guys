@@ -14,5 +14,7 @@ extends Resource
 @export var high_at := 40.0
 ## Where players wait between matches, rather than a map to play on.
 @export var is_lobby := false
+## For the modes that have this set too: everyone starts in a place of their own, and there is no finish.
+@export var last_standing := false
 
 var id := &""

@@ -257,13 +257,22 @@ func apply_data(data: Dictionary) -> void:
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	_looks.follow(data.statuses)
-	visual.carry(Registry.items.get(data.slots[data.active]), Registry.items.get(data.slots[1 - data.active]))
+	visual.carry(Registry.items.get(data.slots[data.active]), _on_back(data))
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
 	name_label.text = data.name
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
+
+
+## The first item in their other slots that shows there. Props are small enough to put away.
+func _on_back(data: Dictionary) -> ItemDef:
+	for i: int in data.slots.size():
+		var item: ItemDef = Registry.items.get(data.slots[i])
+		if i != data.active and item and item.places == &"":
+			return item
+	return null
 
 
 ## Server only. Takes effect on the next simulated tick.

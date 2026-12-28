@@ -1,11 +1,15 @@
 class_name ItemDef
 extends Resource
-## Something players carry in one of their two slots. Lives at content/items/<id>/def.tres
+## Something players carry in one of their slots. Lives at content/items/<id>/def.tres
 ##
 ## The scene's origin is where the hand grips it, and the item points up +Y.
 
 @export var display_name := ""
-@export var scene: PackedScene
+@export var scene: PackedScene:
+	get:
+		if scene == null and places != &"": # Not before somebody has one.
+			scene = PropModel.miniature(Registry.props[places])
+		return scene
 @export var icon: Texture2D
 ## Too big otherwise: swapping away from it drops it.
 @export var fits_on_back := true
@@ -65,6 +69,18 @@ const DART_DEPTH := 0.03
 
 ## Folder name, filled in by Registry.
 var id := &""
+## The prop that left click puts up, for those that are carried like an item. Its scene is a small copy of that.
+var places := &""
+
+
+## A prop as something to carry around. In MatchState its `fired` is how many of its placements are gone.
+static func for_prop(def: PropDef) -> ItemDef:
+	var item := ItemDef.new()
+	item.places = def.id
+	item.id = def.carried_id()
+	item.display_name = def.display_name
+	item.sound_material = def.sound_material
+	return item
 
 
 func attack(is_heavy: bool) -> AttackDef:

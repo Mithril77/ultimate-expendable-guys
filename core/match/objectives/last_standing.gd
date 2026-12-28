@@ -1,10 +1,10 @@
 class_name LastStandingObjective
 extends Objective
-## Ends when one player is left. Nobody scores if time runs out.
+## Ends when one player is left, or none if they were alone from the start. Nobody scores if time runs out.
 
 
 func is_fight_over(state: MatchState) -> bool:
-	return state.living_ids().size() <= 1
+	return state.living_ids().size() <= (1 if state.fighters > 1 else 0)
 
 
 func award_points(state: MatchState) -> void:

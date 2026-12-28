@@ -1,5 +1,5 @@
 extends Node3D
-## Lets the local player place their prop, and owns the overhead camera used
+## Lets the local player place their prop, as a ghost or from their hand, and owns the overhead camera used
 ## whenever they have no body. The green/red preview is only a hint; the server makes the real decision.
 
 ## How far in front of the character props are placed, in metres.
@@ -24,10 +24,11 @@ func _process(_delta: float) -> void:
 	_camera.current = player == null or player.form == Player.Form.NONE
 	var placing: bool = game.state.phase == MatchState.Phase.PLACE and not data.is_empty() and not data.placed \
 		and player != null and player.form == Player.Form.GHOST
-	_set_ghost(data.prop if placing else &"")
-	if not placing:
+	var held := _held()
+	_set_ghost(data.prop if placing else held.places if held else &"")
+	if _ghost == null:
 		return
-	var def: PropDef = Registry.props[data.prop]
+	var def: PropDef = Registry.props[_ghost_id]
 	var aim: Vector3 = player.camera_rig.reach_point(REACH)
 	_cell = def.cell_at(aim)
 	_side = _nearest_side(def, aim) if def.on_any_side else 0
@@ -36,7 +37,7 @@ func _process(_delta: float) -> void:
 	def.tilt(_ghost, rot)
 	if _ghost is FlyingPlatform:
 		_ghost.show_path(Vector3(def.flight(rot)) * Grid.TILE)
-	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if game.state.can_place(def, _cell, rot, game.map) else Color(1, 0.2, 0.2, 0.5))
+	_tint(_ghost, Color(0.2, 1, 0.3, 0.5) if _is_allowed() else Color(1, 0.2, 0.2, 0.5))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -52,9 +53,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		_tilt = (_tilt + 1) % PropDef.TILTS.size()
 		Sfx.play_flat(&"rotate")
 	elif event.is_action_pressed(&"fire"):
-		if not game.state.can_place(Registry.props[_ghost_id], _cell, _placed_rot(), game.map):
+		if not _is_allowed():
 			Sfx.play_flat(&"denied")
 		game.request_place(_cell, _placed_rot())
+
+
+## The prop in the local player's hand while they are alive, or null.
+func _held() -> ItemDef:
+	var id := multiplayer.get_unique_id()
+	var player := game.get_player(id)
+	if player == null or not game.state.can_act(id) or player.is_knocked_out() or player.is_inside():
+		return null
+	var held := game.state.held_item(id)
+	return held if held and held.places != &"" else null
+
+
+func _is_allowed() -> bool:
+	var held := _held()
+	return game.state.can_place(Registry.props[_ghost_id], _cell, _placed_rot(), game.map) and (held == null or game.is_free_of_players(held, _cell, _placed_rot()))
 
 
 ## Walls start out facing the player, on the far side of the tile. Ramps start out rising away, and long things pointing away.

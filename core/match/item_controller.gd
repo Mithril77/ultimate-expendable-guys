@@ -52,13 +52,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_wear()
 	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
 		_attack(id, event.is_action_pressed(&"alt_fire"))
-	elif event.is_action_pressed(&"slot_1"):
-		game.request_swap(0)
-	elif event.is_action_pressed(&"slot_2"):
-		game.request_swap(1)
-	elif event.is_action_pressed(&"swap_item"):
-		game.request_swap(1 - game.state.players[id].active)
+	elif event.is_action_pressed(&"swap_item"): # The mouse wheel.
+		var step := -1 if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		game.request_swap(posmod(game.state.players[id].active + step, game.state.players[id].slots.size()))
 	elif event.is_action_pressed(&"pick_up"):
 		game.request_pick_up()
 	elif event.is_action_pressed(&"drop_item"):
 		game.request_drop()
+	else:
+		for i: int in game.state.players[id].slots.size():
+			if event.is_action_pressed("slot_%d" % (i + 1)):
+				game.request_swap(i)

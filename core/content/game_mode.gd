@@ -6,5 +6,7 @@ extends Resource
 @export var rules: MatchRules
 ## A script extending Objective: decides when a fight ends and who scores.
 @export var objective: Script
+## Played on the maps that have this set too, and only on those.
+@export var last_standing := false
 
 var id := &""

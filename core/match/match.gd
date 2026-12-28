@@ -92,6 +92,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not multiplayer.is_server():
 		state.time_left -= delta
+		state.next_deal -= delta
 		return
 	var before := state.phase
 	if state.tick(delta, Registry.props):
@@ -99,6 +100,7 @@ func _physics_process(delta: float) -> void:
 		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER and state.winner() != 0:
 			_receive_chest.rpc_id(state.winner(), WIN_CHEST)
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
+			set_map(state.next_map) # Not every mode has a pick phase before it.
 			_respawn_everyone(Player.Form.ALIVE)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			_respawn_everyone(Player.Form.GHOST)
@@ -131,6 +133,11 @@ func _physics_process(delta: float) -> void:
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
 	_run_statuses(delta)
+	var spots := {}
+	for player: Player in player_holder.get_children():
+		spots[player.player_id] = player.global_position
+	if state.hand_out(delta, Registry.props, spots):
+		_dirty = true
 	_settle_items()
 	_check_carriers()
 	for id in state.revive(delta):
@@ -192,7 +199,7 @@ func local_player_data() -> Dictionary:
 
 ## These three are for the host only. Settings are fixed while everyone gets ready.
 func choose_map(id: StringName) -> void:
-	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and id in Registry.playable_maps():
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and id in Registry.playable_maps(mode_id):
 		state.next_map = id
 		_dirty = true
 
@@ -202,6 +209,8 @@ func choose_mode(id: StringName) -> void:
 		mode_id = id
 		state.rules = _rules_of(id)
 		state.objective = Registry.modes[id].objective.new()
+		if state.next_map not in Registry.playable_maps(id):
+			state.next_map = Registry.playable_maps(id)[0]
 		_dirty = true
 
 
@@ -290,7 +299,10 @@ func _server_pick(index: int) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_place(cell: Vector3i, rot: int) -> void:
-	if multiplayer.is_server() and state.place_prop(multiplayer.get_remote_sender_id(), cell, rot, map):
+	var id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and state.place_prop(id, cell, rot, map):
+		_dirty = true
+	elif _is_able(id) and is_free_of_players(state.held_item(id), cell, rot) and state.place_held(id, cell, rot, map):
 		_dirty = true
 
 
@@ -433,6 +445,17 @@ func _server_give_up() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and state.can_act(id):
 		damage(id, FATAL)
+
+
+## Whether the prop that this item places would not go through anyone alive there.
+func is_free_of_players(held: ItemDef, cell: Vector3i, rot: int) -> bool:
+	if held == null or held.places == &"":
+		return false
+	var def: PropDef = Registry.props[held.places]
+	var size := Vector3(0.4, 1.3, 0.4)
+	var body: Array[Dictionary] = [{box = AABB(-size / 2.0, size), planes = Geometry3D.build_box_planes(size / 2.0)}]
+	return player_holder.get_children().all(func(player: Player) -> bool:
+		return not player.alive or not FlatSurfaces.touch(def.solids(), def.transform_at(cell, rot), body, Transform3D(Basis.IDENTITY, player.global_position + Vector3.UP * 0.95)))
 
 
 # --- Server-only game actions ----------------------------------------------
@@ -1134,10 +1157,14 @@ func _respawn_everyone(form: Player.Form) -> void:
 	_forget_fight()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
-	var index := 0
-	for id: int in state.players:
-		get_player(id).respawn(spawns[index % spawns.size()], form)
-		index += 1
+	var ids := state.players.keys()
+	if Registry.modes[mode_id].last_standing: # Spread evenly round the ring instead.
+		spawns = map.spawn_transforms()
+		ids.shuffle()
+		var first := randi() % spawns.size()
+		spawns.assign(range(ids.size()).map(func(i: int) -> Transform3D: return spawns[(first + i * spawns.size() / ids.size()) % spawns.size()]))
+	for i in ids.size():
+		get_player(ids[i]).respawn(spawns[i % spawns.size()], form)
 
 
 ## Plays a sound for everyone, for things only the server notices.
@@ -1436,6 +1463,8 @@ func sound_material_of(collider: Node) -> StringName:
 
 
 func _on_session_started() -> void:
+	if multiplayer.is_server() and Session.options.has("mode"):
+		choose_mode(StringName(Session.options.mode))
 	_server_register.rpc_id(1, Session.player_name, Outfit.load_saved())
 
 

@@ -27,12 +27,14 @@ func _process(delta: float) -> void:
 	if look_again:
 		_next_look = LOOK_EVERY
 	var wanted := _usable()
+	var still: Dictionary[Node, Level] = {} # Typed dictionaries can't erase what has been freed.
 	for node: Variant in _marked.keys():
-		if not is_instance_valid(node):
-			_marked.erase(node)
-		elif not wanted.has(node):
-			mark(node, Level.NONE)
-			_marked.erase(node)
+		if is_instance_valid(node):
+			if wanted.has(node):
+				still[node] = _marked[node]
+			else:
+				mark(node, Level.NONE)
+	_marked = still
 	for node in wanted:
 		if look_again or _marked.get(node, Level.NONE) != wanted[node]:
 			mark(node, wanted[node])
