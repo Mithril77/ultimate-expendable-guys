@@ -107,7 +107,11 @@ func _go_off(game: Match) -> void:
 				hit[found.collider] = _share(found.position)
 	for part: Node in hit:
 		if part.get_parent() != self:
-			game.hit_prop_with_arrow(part, ceili(PROP_DAMAGE * hit[part]))
+			game.hit_prop_with_arrow(part, ceili(PROP_DAMAGE * hit[part]), get_meta(&"placed_by", 0))
+
+
+func is_spent() -> bool:
+	return _is_spent
 
 
 func set_off() -> void:

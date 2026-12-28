@@ -19,7 +19,7 @@ func _is_triggered(_game: Match) -> bool:
 func _go_off(game: Match) -> void:
 	var hit := _ahead()
 	if not hit.is_empty():
-		game.hit_prop_with_arrow(hit.collider) # Wears it down just as much.
+		game.hit_prop_with_arrow(hit.collider, Match.ARROW_PROP_DAMAGE, get_meta(&"placed_by", 0)) # Wears it down just as much.
 
 
 ## Not through walls.

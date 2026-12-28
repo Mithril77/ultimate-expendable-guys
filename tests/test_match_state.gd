@@ -1088,3 +1088,35 @@ func test_props_can_be_carried() -> void:
 		var size: Vector3 = (model.get_child(0) as MeshInstance3D).get_aabb().size
 		check(size[size.max_axis_index()] < 0.4 and size.length() > 0.2, "%s: carried at %s" % [id, size])
 		model.free()
+
+
+func test_explosive_props_blow_up_when_destroyed() -> void:
+	var state := _match_with(3)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"claymore"
+	state.players[2].prop = &"magic_floor"
+	state.players[3].prop = &"pyro_turret"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place claymore")
+	check(state.place_prop(2, Vector3i(4, 2, 4), 0, map), "place floor")
+	check(state.place_prop(3, Vector3i(4, 2, 4), 0, map), "place pyro turret on floor")
+	var claymore: PropDef = Registry.props[&"claymore"]
+	var turret: PropDef = Registry.props[&"pyro_turret"]
+	check(claymore.blast != null and claymore.health <= 100, "claymore is low health and explosive")
+	check(turret.blast != null and turret.health <= 100, "pyro turret is low health and explosive")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	var blasts: Array[Dictionary] = []
+	check(state.damage_prop(state.props[0].uid, 10, 2, blasts) and blasts.is_empty(), "chip damage doesn't explode")
+	check(state.damage_prop(state.props[0].uid, claymore.health, 2, blasts), "breaks claymore")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].prop, blasts[0].by], [&"claymore", 2])
+	check(blasts[0].at.is_equal_approx(claymore.center_at(state.props[0].cell, state.props[0].rot)), "blast at claymore center")
+	blasts.clear()
+	check(not state.damage_prop(state.props[0].uid, 10, 2, blasts) and blasts.is_empty(), "no second blast")
+	# Breaking the floor holding the pyro turret collapses and detonates it too, crediting its owner when by == 0.
+	check(state.damage_prop(state.props[1].uid, 99999, 0, blasts), "breaks supporting floor")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].prop, blasts[0].by], [&"pyro_turret", 3])
+	state._begin_pick(Registry.props)
+	check_equal([state.props[0].health, state.props[2].health], [claymore.health, turret.health])
+	map.free()

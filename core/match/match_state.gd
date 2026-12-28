@@ -457,14 +457,20 @@ func _join_up(placed: Dictionary, map: MapRoot) -> void:
 
 
 ## Returns true if the prop took damage. Breaking one also breaks everything it was holding up.
-func damage_prop(uid: int, amount: int) -> bool:
+## Appends {prop, uid, by, at} to `blasts` for each newly broken prop that explodes.
+func damage_prop(uid: int, amount: int, by := 0, blasts: Array[Dictionary] = []) -> bool:
 	var index := props.find_custom(func(placed: Dictionary) -> bool: return placed.uid == uid)
 	if phase != Phase.FIGHT or index < 0 or amount <= 0 or props[index].health <= 0:
 		return false
 	props[index].health = maxi(0, props[index].health - amount)
 	if props[index].health == 0:
-		_collapse()
+		var broken: Array[Dictionary] = [props[index]]
+		broken.append_array(_collapse())
 		_open_cages()
+		for placed in broken:
+			var def: PropDef = Registry.props[placed.id]
+			if def.blast:
+				blasts.append({prop = placed.id, uid = placed.uid, by = by if by != 0 else placed.owner, at = def.center_at(placed.cell, placed.rot)})
 	return true
 
 
@@ -474,8 +480,8 @@ func _open_cages() -> void:
 			item.pig.erase("caged")
 
 
-## Breaks every prop no longer joined, through others, to one that stands by itself.
-func _collapse() -> void:
+## Breaks every prop no longer joined, through others, to one that stands by itself. Returns the ones that just fell.
+func _collapse() -> Array[Dictionary]:
 	var whole := {}
 	for placed: Dictionary in props:
 		if placed.health > 0:
@@ -487,9 +493,12 @@ func _collapse() -> void:
 		if whole.has(uid) and not held.has(uid):
 			held[uid] = true
 			next.append_array(_joined[uid])
+	var fallen: Array[Dictionary] = []
 	for placed: Dictionary in props:
-		if not held.has(placed.uid):
+		if placed.health > 0 and not held.has(placed.uid):
 			placed.health = 0
+			fallen.append(placed)
+	return fallen
 
 
 ## Marks a player as having reached the finish. They are safe for the rest of the round.

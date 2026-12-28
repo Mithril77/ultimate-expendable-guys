@@ -53,6 +53,11 @@ func set_off() -> void:
 	pass
 
 
+## Whether this trap has already used up its charge this round.
+func is_spent() -> bool:
+	return false
+
+
 func _is_triggered(game: Match) -> bool:
 	return _harm.get_overlapping_bodies().any(_is_living.bind(game))
 

@@ -113,4 +113,4 @@ func _physics_process(delta: float) -> void:
 		_stay_in(hit.collider, hit.collider.global_transform)
 		Sfx.play(&"slingshot_land" if dart and dart.stone else &"arrow_land", position)
 		if multiplayer.is_server():
-			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE)
+			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE, by)

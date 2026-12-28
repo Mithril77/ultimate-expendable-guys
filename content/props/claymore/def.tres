@@ -2,6 +2,17 @@
 
 [ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/props/claymore/claymore.tscn" id="scene"]
+[ext_resource type="Script" path="res://core/content/blast_def.gd" id="blast"]
+
+[sub_resource type="Resource" id="boom"]
+script = ExtResource("blast")
+damage = 140
+push = 20.0
+lift = 7.0
+reach = 6.0
+prop_damage = 400
+close_prop_damage = 600
+close_reach = 3.0
 
 [resource]
 script = ExtResource("script")
@@ -10,6 +21,7 @@ scene = ExtResource("scene")
 is_small = true
 needs_floor = true
 rarity = 2
-health = 1000
+health = 50
+blast = SubResource("boom")
 sound_material = &"metal"
 is_danger = true

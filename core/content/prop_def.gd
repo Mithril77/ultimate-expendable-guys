@@ -58,6 +58,8 @@ const WEAK_SPOT := &"weak_spot"
 @export var in_barrel := false
 ## How much damage it takes before it breaks. It is whole again the next round.
 @export var health := 1500
+## If set, breaking this prop sets off an explosion here.
+@export var blast: BlastDef
 ## What it sounds like when touched: wood, stone or metal.
 @export var sound_material := &"wood"
 ## How often its tier comes up is `rarity_chances` in the mode's rules.
@@ -171,6 +173,17 @@ func bounds_at(cell: Vector3i, rot: int) -> Array[AABB]:
 	for solid in solids():
 		placed.append(transform_at(cell, rot) * solid.box)
 	return placed
+
+
+## The middle of its solid parts once placed.
+func center_at(cell: Vector3i, rot: int) -> Vector3:
+	var parts := bounds_at(cell, rot)
+	if parts.is_empty():
+		return transform_at(cell, rot).origin
+	var box := parts[0]
+	for part in parts:
+		box = box.merge(part)
+	return box.get_center()
 
 
 ## Points spread through it once placed, for working out how much of it is inside the map.
