@@ -12,7 +12,7 @@ const PUSH := 22.0
 const LIFT := 6.0
 
 var _is_spent := false
-var _lasers: Array[Laser] = [] ## Along the corners of where it goes off, until it does.
+var _lasers: Array[Laser] = [] ## Along the bottom corners of where it goes off, until it does.
 
 @onready var _muzzle: Marker3D = $Muzzle
 
@@ -69,7 +69,7 @@ func _corners(z: float) -> Array[Vector3]:
 func _aim_lasers() -> void:
 	var from := _corners(0.0)
 	var to := _corners(-SENSOR_REACH)
-	for i in from.size():
+	for i in 2: # Only the bottom ones.
 		if _lasers.size() <= i:
 			_lasers.append(Laser.new())
 			add_child(_lasers[i])
