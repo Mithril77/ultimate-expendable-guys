@@ -537,18 +537,27 @@ def cascading_waves():
         tone = 1 + (ridge + .6 * light > .58).astype(int) - ((ridge < -.95) | (light < .1))
         tone += (np.abs(z - 1.636 + 3 * x * x) < .016) & (light > .5) & (ridge > -.25)
         tone -= (x < .009) & (y > -.03) & (z > 1.608)
-        # Lengthwise ribbons shine at the crests and go dark on the inside of each wave.
-        chest = y > -.048
-        phase = np.where(chest, (z - 1.276) * 46, (z - 1.178) * 29)
-        # Widen the middle lock on its outward bends without mirroring stripes along its centre.
-        width = .052 + .008 * np.cos(phase)
-        back = p[:, 0] / width + .12 * np.sin(z * 25)
-        flow = np.where(chest, (x - .019 * np.cos(phase)) * 130, back * 6.5)
+        # Keep the short curls over the shoulders bright on their outward bends.
+        phase = (z - 1.276) * 46
+        flow = (x - .019 * np.cos(phase)) * 130
         streak = np.cos(flow + .55 * np.sin(flow * .61))
-        facing = np.where(chest, n[:, 1], -n[:, 1]) + .38 * nx
-        falling = 1 + (streak + facing > .91).astype(int) - ((facing < -.10) | (streak < -.96))
-        falling += (np.cos(phase + .65 * np.sin(flow)) > .7) & (facing > .55) & (streak > -.34)
-        return cosmetics.dye(cosmetics.HAIR, np.where(swings, falling, tone))
+        facing = n[:, 1] + .38 * nx
+        curl = 1 + (streak + facing > .91).astype(int) - ((facing < -.10) | (streak < -.96))
+        curl += (np.cos(phase + .65 * np.sin(flow)) > .7) & (facing > .55) & (streak > -.34)
+
+        # Sweep across the joins between the moving locks. Stagger the bends on either side
+        # and let the smaller strands fade in and out, so no stripe runs the full length.
+        side = p[:, 0]
+        bend = (z - 1.18) * 29 + .65 * np.sin(side * 26 + .6)
+        drift = .016 * np.sin(bend + side * 11) + .007 * np.sin(z * 46 - side * 19)
+        across = np.where(swings, side, .116 * np.arctan2(side, MIDDLE.y - y))
+        strand = (across - drift) * 153 + .65 * np.sin(across * 67 + z * 34)
+        fine = np.sin(1.83 * strand + z * 23)
+        brush = .45 * np.cos(strand) + .32 * fine + .38 * np.cos(bend + strand * .22)
+        light = -soft[:, 1] + 4 * side * soft[:, 0] + .5 * soft[:, 2]
+        back = 1 + (brush + .44 * light > .50).astype(int) - ((light < -.12) | (brush < -.96))
+        back += (brush > .77) & (light > .5)
+        return cosmetics.dye(cosmetics.HAIR, np.where(y < -.048, back, np.where(swings, curl, tone)))
 
     return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
 
