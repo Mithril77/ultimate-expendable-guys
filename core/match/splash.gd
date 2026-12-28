@@ -1,38 +1,21 @@
 class_name Splash
 extends Node3D
-## A potion breaking: drops of it flying about, a mist that fills the range it works in, and bits of glass. Only for show; Match gives
+## A potion breaking: lots of little drops flying about as far as it works, and bits of glass. Only for show; Match gives
 ## the statuses. Set the colour before adding it.
 
-const REACH := 2.5
+const REACH := 1.0 ## From the nearest part of a body.
 const GLASS := Color("bccbc6")
-const TIME := 0.7
+const TIME := 0.6
 
 var color := Color.WHITE
 
 
 func _ready() -> void:
 	Sfx.play(&"potion_splash", position)
-	_add_bits(70, 0.055, color, 3.0, 6.5)
-	_add_bits(30, 0.09, color.lightened(0.3), 1.5, 4.5)
-	_add_bits(12, 0.04, GLASS, 2.0, 5.0)
-	var mist := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radial_segments = 24
-	ball.rings = 11
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paint.albedo_color = Color(color, 0.2)
-	ball.material = paint
-	mist.mesh = ball
-	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mist.scale = Vector3.ONE * 0.2
-	add_child(mist)
-	var tween := create_tween().set_parallel()
-	tween.tween_property(mist, ^"scale", Vector3.ONE * REACH * 2.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(paint, ^"albedo_color:a", 0.0, 0.5).set_delay(0.15)
-	tween.tween_callback(queue_free).set_delay(TIME + 0.2)
+	_add_bits(150, 0.022, color, 0.8, 3.2)
+	_add_bits(80, 0.03, color.lightened(0.3), 0.5, 2.6)
+	_add_bits(14, 0.02, GLASS, 1.0, 3.0)
+	get_tree().create_timer(TIME + 0.2).timeout.connect(queue_free)
 
 
 func _add_bits(count: int, size: float, tint: Color, slowest: float, fastest: float) -> void:

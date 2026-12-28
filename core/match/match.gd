@@ -860,7 +860,9 @@ func _break_potion(potion: Dictionary) -> void:
 	var caught: Dictionary[Node3D, Vector3] = {}
 	for id: int in state.living_ids():
 		if get_player(id) and not get_player(id).is_inside():
-			caught[get_player(id)] = get_player(id).global_position + Vector3.UP * (0.3 if get_player(id).is_limp() else 0.9)
+			var feet := get_player(id).global_position
+			var top := 0.4 if get_player(id).is_limp() else get_player(id).eye_height()
+			caught[get_player(id)] = Geometry3D.get_closest_point_to_segment(at, feet + Vector3.UP * 0.3, feet + Vector3.UP * top)
 	for found in _pigs():
 		if found.holder == 0 and found.body: # A caged princess can't get any.
 			caught[found.body] = found.at

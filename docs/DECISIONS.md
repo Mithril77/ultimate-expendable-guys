@@ -131,7 +131,7 @@
 | Claymore | The blast is a pyramid that opens 70 degrees, 6 m long and cut off at floor level, and it goes off at anyone in the first 3 m of that: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
 | Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw |
-| Potions | Drinking one takes 0.9 s to work. Thrown at 18 m/s, and the splash reaches 2.5 m |
+| Potions | Drinking one takes 0.9 s to work. Thrown at 18 m/s, and the splash reaches 1 m, to the nearest part of a body |
 | Explosive | Flashes red, and after 5 s blows up like a bomb and dies, whatever their health |
 | Poisoned | 3 damage a second for 15 s |
 | Healing | 5 health a second for 10 s, up to full |
