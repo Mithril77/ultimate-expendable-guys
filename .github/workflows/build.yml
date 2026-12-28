@@ -57,3 +57,11 @@ jobs:
           gh release view windows-latest > /dev/null 2>&1 || gh release create windows-latest --prerelease --title "Windows build" --notes "$notes"
           gh release upload windows-latest build/UltimateExpendableGuys-Windows.zip --clobber
           gh release edit windows-latest --title "Windows build $VERSION" --notes "$notes"
+      - name: Publish on itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::warning::No BUTLER_API_KEY secret, so itch.io was skipped"; exit 0; fi
+          curl -sSLf -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d "$RUNNER_TEMP/butler" && chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" push "build/UltimateExpendableGuys-$VERSION" vertedev/ultimate-expendable-guys:windows --userversion "$VERSION"
