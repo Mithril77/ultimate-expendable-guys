@@ -12,6 +12,7 @@ const PUSH := 22.0
 const LIFT := 6.0
 
 var _is_spent := false
+var _lasers: Array[Laser] = [] ## Along the corners of where it goes off, until it does.
 
 @onready var _muzzle: Marker3D = $Muzzle
 
@@ -21,6 +22,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	_aim_lasers()
 	if not _is_spent:
 		return
 	var game: Match = get_tree().get_first_node_in_group(&"match")
@@ -47,16 +49,33 @@ func _is_ahead(body: Node3D, reach: float) -> bool:
 
 ## Where it goes off, from the muzzle on. To show while placing it.
 func zone_mesh() -> Mesh:
-	var corners: Array[Vector3] = []
-	for z: float in [$Muzzle.position.z, -SENSOR_REACH]:
-		var half := (TIP - z) * tan(HALF_ANGLE)
-		for y: float in [0.03, $Muzzle.position.y + half]: # Just clear of the floor, or it would flicker.
-			corners.append_array([Vector3(-half, y, z), Vector3(half, y, z)])
+	var corners := _corners($Muzzle.position.z) + _corners(-SENSOR_REACH)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for corner: int in [0, 1, 3, 0, 3, 2, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 3, 7, 1, 7, 5]:
 		tool.add_vertex(corners[corner])
 	return tool.commit()
+
+
+## Of the pyramid, at `z`.
+func _corners(z: float) -> Array[Vector3]:
+	var half := (TIP - z) * tan(HALF_ANGLE)
+	var low := 0.03 # Just clear of the floor, or it would flicker.
+	var high: float = $Muzzle.position.y + half
+	return [Vector3(-half, low, z), Vector3(half, low, z), Vector3(-half, high, z), Vector3(half, high, z)]
+
+
+## Not in previews, which don't run this.
+func _aim_lasers() -> void:
+	var from := _corners(0.0)
+	var to := _corners(-SENSOR_REACH)
+	for i in from.size():
+		if _lasers.size() <= i:
+			_lasers.append(Laser.new())
+			add_child(_lasers[i])
+		_lasers[i].visible = not _is_spent
+		if not _is_spent:
+			_lasers[i].aim(to_global(from[i]), to_global(to[i]))
 
 
 func hurt(body: Node3D, game: Match) -> void:
