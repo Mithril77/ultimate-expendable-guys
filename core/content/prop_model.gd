@@ -1,6 +1,7 @@
 class_name PropModel
 ## A prop's looks without its workings, for previews, icons and the dice tray.
 
+const HINT := &"hint" ## What add_hints() adds, which keeps its own colour.
 
 ## Includes the item lying on it, if any. Nothing in it collides or runs.
 static func create(def: PropDef) -> Node3D:
@@ -20,6 +21,58 @@ static func create(def: PropDef) -> Node3D:
 		body.collision_layer = 0
 		body.collision_mask = 0
 	return root
+
+
+## For placing it: a see-through red zone where it senses or hurts people, or else a red arrow where it shoots.
+static func add_hints(root: Node3D) -> void:
+	var has_zone := false
+	for area in root.get_children():
+		if not area is Area3D or area.name == &"Harm" and root.has_node(^"Plate"):
+			continue
+		has_zone = true
+		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
+			_add_hint(shape, _zone_mesh(shape.shape), 0.22, Vector3.ZERO)
+	var muzzle := root.get_node_or_null(^"Muzzle")
+	if muzzle and not has_zone:
+		_add_hint(muzzle, _cone(0.05, 0.05, 0.8), 0.9, Vector3.FORWARD * 0.5)
+		_add_hint(muzzle, _cone(0.17, 0.0, 0.35), 0.9, Vector3.FORWARD * 1.075)
+
+
+static func _add_hint(parent: Node, mesh: Mesh, alpha: float, at: Vector3) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1, 0.08, 0.05, alpha)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED # So that it also shows from inside.
+	var hint := MeshInstance3D.new()
+	hint.mesh = mesh
+	hint.material_override = material
+	hint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hint.position = at
+	if mesh is CylinderMesh:
+		hint.rotation.x = -PI / 2.0 # Its top toward -Z.
+	hint.add_to_group(HINT)
+	parent.add_child(hint)
+
+
+## Zones are boxes, or cones that open toward -Z with the points of the narrow end first, like the Pyro Turret's.
+static func _zone_mesh(shape: Shape3D) -> Mesh:
+	if shape is ConvexPolygonShape3D:
+		var near: Vector3 = shape.points[0]
+		var far: Vector3 = shape.points[-1]
+		return _cone(Vector2(near.x, near.y).length(), Vector2(far.x, far.y).length(), near.z - far.z)
+	var box := BoxMesh.new()
+	box.size = (shape as BoxShape3D).size
+	return box
+
+
+static func _cone(near: float, far: float, length: float) -> CylinderMesh:
+	var cone := CylinderMesh.new()
+	cone.bottom_radius = near
+	cone.top_radius = far
+	cone.height = length
+	cone.radial_segments = 16
+	return cone
 
 
 ## Every mesh in a model, with where it sits relative to the root.

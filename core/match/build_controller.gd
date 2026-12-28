@@ -83,6 +83,7 @@ func _set_ghost(prop_id: StringName) -> void:
 		_ghost = null
 	if prop_id != &"":
 		_ghost = PropModel.create(Registry.props[prop_id])
+		PropModel.add_hints(_ghost)
 		add_child(_ghost)
 
 
@@ -91,4 +92,5 @@ func _tint(root: Node, color: Color) -> void:
 	material.albedo_color = color
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = material
+		if not mesh.is_in_group(PropModel.HINT):
+			mesh.material_override = material
