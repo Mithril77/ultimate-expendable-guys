@@ -103,13 +103,13 @@ surface_material_override/0 = SubResource("glow_mat")
 [node name="Spire" parent="." instance=ExtResource("spire")]
 
 [node name="Start" parent="." instance=ExtResource("start")]
-position = Vector3(0, 0, 16)
+position = Vector3(2, 0, 14)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
 position = Vector3(0, 60.1, 0)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
-position = Vector3(0, 0.05, 16)
+position = Vector3(2, 0.05, 14)
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
 position = Vector3(1.293, 0, 0.536)

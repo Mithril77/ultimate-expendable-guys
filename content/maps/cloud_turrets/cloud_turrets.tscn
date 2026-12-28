@@ -597,7 +597,7 @@ position = Vector3(0, 0, 2)
 position = Vector3(0, 0, -2)
 
 [node name="WestPillar" type="StaticBody3D" parent="."]
-position = Vector3(-10, -2, 10)
+position = Vector3(-10, 0, 10)
 collision_layer = 1
 collision_mask = 0
 
@@ -616,7 +616,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="WestPillar" instance=ExtResource("paving")]
 
 [node name="EastPillar" type="StaticBody3D" parent="."]
-position = Vector3(14, -2, -14)
+position = Vector3(14, 0, -14)
 collision_layer = 1
 collision_mask = 0
 
@@ -666,7 +666,7 @@ position = Vector3(0, 0, 2)
 position = Vector3(0, 0, -2)
 
 [node name="Pillar3" type="StaticBody3D" parent="."]
-position = Vector3(14, 2, -2)
+position = Vector3(14, 4, -2)
 collision_layer = 1
 collision_mask = 0
 
@@ -685,7 +685,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar3" instance=ExtResource("paving")]
 
 [node name="Pillar4" type="StaticBody3D" parent="."]
-position = Vector3(-14, 2, 2)
+position = Vector3(-14, 4, 2)
 collision_layer = 1
 collision_mask = 0
 
@@ -704,7 +704,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar4" instance=ExtResource("paving")]
 
 [node name="Pillar5" type="StaticBody3D" parent="."]
-position = Vector3(-6, -2, -34)
+position = Vector3(-6, 0, -34)
 collision_layer = 1
 collision_mask = 0
 
@@ -723,7 +723,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar5" instance=ExtResource("paving")]
 
 [node name="Pillar6" type="StaticBody3D" parent="."]
-position = Vector3(10, 2, -42)
+position = Vector3(10, 4, -42)
 collision_layer = 1
 collision_mask = 0
 
@@ -742,7 +742,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar6" instance=ExtResource("paving")]
 
 [node name="Pillar7" type="StaticBody3D" parent="."]
-position = Vector3(14, -2, -54)
+position = Vector3(14, 0, -54)
 collision_layer = 1
 collision_mask = 0
 
@@ -761,7 +761,7 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar7" instance=ExtResource("paving")]
 
 [node name="Pillar8" type="StaticBody3D" parent="."]
-position = Vector3(-14, -2, -54)
+position = Vector3(-14, 0, -54)
 collision_layer = 1
 collision_mask = 0
 
@@ -780,10 +780,10 @@ shape = SubResource("ledge")
 [node name="Paving" parent="Pillar8" instance=ExtResource("paving")]
 
 [node name="Keep" parent="." instance=ExtResource("keep")]
-position = Vector3(-10, 0, -16)
+position = Vector3(-10, 0, -14)
 
 [node name="KeepStubSouth" type="StaticBody3D" parent="."]
-position = Vector3(-10, 0, -8)
+position = Vector3(-10, 0, -6)
 rotation_degrees = Vector3(0, 0, 0)
 collision_layer = 1
 collision_mask = 0
@@ -799,7 +799,7 @@ shape = SubResource("stub_arch")
 [node name="Paving" parent="KeepStubSouth" instance=ExtResource("paving")]
 
 [node name="KeepStubEast" type="StaticBody3D" parent="."]
-position = Vector3(-2, 0, -16)
+position = Vector3(-2, 0, -14)
 rotation_degrees = Vector3(0, 90, 0)
 collision_layer = 1
 collision_mask = 0
@@ -815,7 +815,7 @@ shape = SubResource("stub_arch")
 [node name="Paving" parent="KeepStubEast" instance=ExtResource("paving")]
 
 [node name="KeepStubNorth" type="StaticBody3D" parent="."]
-position = Vector3(-10, 0, -24)
+position = Vector3(-10, 0, -22)
 rotation_degrees = Vector3(0, 180, 0)
 collision_layer = 1
 collision_mask = 0

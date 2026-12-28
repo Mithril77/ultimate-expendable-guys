@@ -88,4 +88,4 @@ func _is_open(at: Vector3) -> bool:
 	var x := absf(at.x)
 	var z := absf(at.z)
 	return maxf(x, z) < MEADOW and (maxf(x, z) > 9.6 or x + z > 14.3) and not (x < PATH and at.z > 0.0) \
-			and Vector2(at.x, at.z - 16.0).length() > 2.3
+			and Vector2(at.x - 2.0, at.z - 14.0).length() > 2.3

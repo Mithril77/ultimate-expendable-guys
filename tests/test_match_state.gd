@@ -539,7 +539,7 @@ func test_the_dead_finish_for_fewer_points() -> void:
 func test_cloud_turrets_can_be_bridged() -> void:
 	var state := MatchState.new()
 	var map: MapRoot = Registry.maps[&"cloud_turrets"].scene.instantiate()
-	for z in [-10, -4, 2, 8]: # Both ends of each gap, four tiles wide.
+	for z in [-8, -4, 2, 8]: # Beside the keep's stub, then against the piers and the start.
 		check(state.can_place(Registry.props[&"floor"], Vector3i(0, 0, z), 0, map), "floor in the gap at %d" % z)
 	check(state.can_place(Registry.props[&"rubble"], Vector3i(1, 0, 21), 0, map), "rubble on the bridge")
 	check(not state.can_place(Registry.props[&"rubble"], Vector3i(1, 0, 9), 0, map), "rubble on thin air")
@@ -554,6 +554,15 @@ func test_cloud_turrets_can_be_bridged() -> void:
 	# Beside the pier, a ramp has to meet it with its low end.
 	for rot in 4:
 		check_equal(state.can_place(Registry.props[&"ramp"], Vector3i(0, 0, 2), rot, map), rot == 2)
+	map.free()
+
+
+func test_cloud_turrets_decks_are_on_the_tile_grid() -> void:
+	var map: Node3D = Registry.maps[&"cloud_turrets"].scene.instantiate()
+	for paving: Node3D in map.find_children("Paving*", "", true, false):
+		var at: Vector3 = (paving.get_parent() as Node3D).transform * paving.position
+		var tile := Vector3((floorf(at.x / 4.0) + 0.5) * 4.0, roundf(at.y / 4.0) * 4.0, (floorf(at.z / 4.0) + 0.5) * 4.0)
+		check(at.is_equal_approx(tile), "%s is off the grid at %s" % [paving.get_parent().name, at])
 	map.free()
 
 
