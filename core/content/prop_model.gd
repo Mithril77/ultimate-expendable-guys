@@ -23,24 +23,27 @@ static func create(def: PropDef) -> Node3D:
 	return root
 
 
-## For placing it: a see-through red zone where it senses or hurts people, or else a red arrow where it shoots.
+## For placing it: a see-through red zone where it goes off and hurts people, or else a red arrow where it shoots.
 static func add_hints(root: Node3D) -> void:
+	if root.has_method(&"zone_mesh"): # Its area is only a rough box around the real zone.
+		_add_hint(root, root.zone_mesh(), Vector3.ZERO)
+		return
 	var has_zone := false
 	for area in root.get_children():
-		if not area is Area3D or area.name == &"Harm" and root.has_node(^"Plate"):
+		if not area is Area3D:
 			continue
 		has_zone = true
 		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
-			_add_hint(shape, _zone_mesh(shape.shape), 0.22, Vector3.ZERO)
+			_add_hint(shape, _zone_mesh(shape.shape), Vector3.ZERO)
 	var muzzle := root.get_node_or_null(^"Muzzle")
 	if muzzle and not has_zone:
-		_add_hint(muzzle, _cone(0.05, 0.05, 0.8), 0.9, Vector3.FORWARD * 0.5)
-		_add_hint(muzzle, _cone(0.17, 0.0, 0.35), 0.9, Vector3.FORWARD * 1.075)
+		_add_hint(muzzle, _cone(0.05, 0.05, 0.8), Vector3.FORWARD * 0.5)
+		_add_hint(muzzle, _cone(0.17, 0.0, 0.35), Vector3.FORWARD * 1.075)
 
 
-static func _add_hint(parent: Node, mesh: Mesh, alpha: float, at: Vector3) -> void:
+static func _add_hint(parent: Node, mesh: Mesh, at: Vector3) -> void:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1, 0.08, 0.05, alpha)
+	material.albedo_color = Color(1, 0.08, 0.05, 0.22)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED # So that it also shows from inside.

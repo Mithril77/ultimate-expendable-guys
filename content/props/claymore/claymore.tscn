@@ -9,9 +9,6 @@
 [sub_resource type="BoxShape3D" id="body"]
 size = Vector3(0.76, 0.7, 0.3)
 
-[sub_resource type="BoxShape3D" id="plate"]
-size = Vector3(1.4, 1.8, 2.5)
-
 [sub_resource type="BoxShape3D" id="harm"]
 size = Vector3(8.5, 4, 6)
 
@@ -71,14 +68,6 @@ surface_material_override/0 = SubResource("legs_mat")
 
 [node name="Muzzle" type="Marker3D" parent="."]
 position = Vector3(0, 0.45, -0.2)
-
-[node name="Plate" type="Area3D" parent="."]
-position = Vector3(0, 0.9, -1.45)
-collision_layer = 0
-collision_mask = 10
-
-[node name="Shape" type="CollisionShape3D" parent="Plate"]
-shape = SubResource("plate")
 
 [node name="Harm" type="Area3D" parent="."]
 position = Vector3(0, 1.5, -3)

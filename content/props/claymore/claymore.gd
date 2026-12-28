@@ -1,5 +1,5 @@
 extends Trap
-## Blows up at the first living thing in front of it (-Z), all at once and only forwards. Spent until the next round.
+## Blows up at the first living thing within its blast, in front of it (-Z), all at once and only forwards. Spent until the next round.
 
 const DAMAGE := 200
 const PROP_DAMAGE := 2000
@@ -28,15 +28,38 @@ func _process(_delta: float) -> void:
 
 
 func _is_triggered(game: Match) -> bool:
-	return $Plate.get_overlapping_bodies().any(func(body: Node3D) -> bool: return _is_living(body, game) and _sees(body))
+	return _harm.get_overlapping_bodies().any(func(body: Node3D) -> bool: return _is_living(body, game) and _is_ahead(body) and _sees(body))
 
 
 ## Only in the instant it goes off, and not behind it, to its sides or through walls.
 func _reaches(body: Node3D) -> bool:
-	if _since > 0.0:
-		return false
+	return _since <= 0.0 and _is_ahead(body) and _sees(body, true)
+
+
+func _is_ahead(body: Node3D) -> bool:
 	var way := to_local(_middle(body))
-	return Vector2(way.x, way.z).length() <= REACH and absf(Vector2(-way.z + 0.5, way.x).angle()) <= HALF_ANGLE and _sees(body, true)
+	return Vector2(way.x, way.z).length() <= REACH and absf(Vector2(-way.z + 0.5, way.x).angle()) <= HALF_ANGLE
+
+
+## The fan that _is_ahead() allows, as high as `Harm`, to show while placing it.
+func zone_mesh() -> Mesh:
+	var outline: Array[Vector3] = [Vector3(-0.7 * tan(HALF_ANGLE), 0, -0.2)]
+	for i in range(-8, 9):
+		var angle := HALF_ANGLE * i / 8.0
+		var length := 0.5 * cos(angle) + sqrt(REACH * REACH - pow(0.5 * sin(angle), 2.0))
+		outline.append(Vector3(length * sin(angle), 0, 0.5 - length * cos(angle)))
+	outline.append(outline[0] * Vector3(-1, 1, 1))
+	var low := Vector3.UP * 0.03
+	var high := Vector3.UP * 3.5
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		for point: Vector3 in [a + low, b + low, b + high, a + low, b + high, a + high,
+				outline[0] + low, a + low, b + low, outline[0] + high, a + high, b + high]:
+			tool.add_vertex(point)
+	return tool.commit()
 
 
 func hurt(body: Node3D, game: Match) -> void:
