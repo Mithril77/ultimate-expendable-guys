@@ -631,10 +631,7 @@ def braided_bun():
     return points, polygons, paint, second
 
 
-def high_ponytail():
-    """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The tail
-    swings from the tie in three parts: see high_ponytail.tscn. Under a hat the first of those, the arch, becomes a low ponytail that comes out below
-    the rim, and holds still."""
+def pulled_back():
     columns = [90, 74, 60, 50, 42, 36, 30, 22, 5, -12, -32, -56, -90]
     ends = [1.618, 1.615, 1.603, 1.587, 1.562, 1.546, 1.550, 1.580, 1.581, 1.568, 1.512, 1.486, 1.482]  # Down the temples to a point in front of the ears, and over them.
     locks = []
@@ -646,7 +643,139 @@ def high_ponytail():
             locks.append([(90, .022), (62, .019), (angle(.38), .018 + wave), (angle(.68), .013 + wave), (angle(.88), .0060), (low, .0024), (low - 1, -.006)])
         else:
             locks.append([(90, .022), (62, .022), (34, .021 + wave), (4, .018 + wave), (HANG + 1.535, .014), (HANG + end + .010, .005), (HANG + end, -.003)])
-    points, polygons = sheet(columns, locks, 0)
+    return sheet(columns, locks, 0)
+
+
+def high_bun():
+    """A high twist with a side-swept fringe and loose, curved pieces beside the cheeks."""
+    points, polygons = pulled_back()
+    # Complete the cap here so the fringe can cross the centre line.
+    mirror = {}
+    for i, p in enumerate(points[:]):
+        mirror[i] = i if p.x == 0 else len(points)
+        if mirror[i] != i:
+            points.append(Vector((-p.x, p.y, p.z)))
+    polygons += [tuple(mirror[i] for i in reversed(f)) for f in polygons]
+    cap = len(polygons)
+
+    # Each lock has a broad, slightly ridged face and a narrow underside. Measurements in mm.
+    def lock(path, out):
+        centres = [Vector(row[:3]) / 1000 for row in path]
+        rings = []
+        for i, (at, (_, _, _, width, depth)) in enumerate(zip(centres, path)):
+            along = (centres[min(i + 1, len(path) - 1)] - centres[max(i - 1, 0)]).normalized()
+            across = along.cross(Vector(out)).normalized()
+            face = across.cross(along)
+            rings.append([at + (across * (u * width) + face * (v * depth)) / 1000
+                          for u, v in ((-1, 0), (-.33, 1), (.58, .76), (1, 0), (0, -1))])
+        tube(points, polygons, rings, cap=True)
+
+    # Long temple pieces turn in towards the neck, then kick out at the ends.
+    for s in (-1, 1):
+        def side(path):
+            lock([(x * s, y, z, w, d) for x, y, z, w, d in path], (.72 * s, .75, .25))
+        side([(45, 18, 1661, 9, 6), (69, 29, 1635, 19, 10), (83, 33, 1594, 22, 10),
+              (86, 35, 1554, 19, 9), (81, 36, 1506, 16, 8), (69, 37, 1464, 12, 6),
+              (59, 43, 1433, 7, 4), (54 + s * 4, 55, 1405 + s * 8, .6, .5)])
+        side([(67, 11, 1624, 8, 5), (89, 10, 1592, 10, 6), (96, 4, 1563, 6, 4),
+              (92, 2, 1530, 4, 3), (81, 11, 1508, .6, .5)])
+        side([(60, 42, 1611, 6, 4), (77, 55, 1571, 6, 4), (81, 57, 1531, 4, 3),
+              (76, 56, 1494, 3, 2), (64, 60, 1468, .6, .5)])
+        # A few hairs pulled free behind the ears.
+        lock([(s * 76, -73, 1580, 4, 3), (s * 78, -81, 1545, 6, 4), (s * 68, -91, 1508, 4, 3),
+              (s * 60, -89, 1482, 2, 2), (s * 63, -79, 1461, .5, .4)], (s * .8, -.6, 0))
+
+    # A short fan on one side of the part, a much longer sweep across the brow on the other.
+    front = (0, 1, .65)
+    lock([(26, 22, 1662, 8, 5), (47, 46, 1651, 18, 10), (63, 60, 1626, 20, 11),
+          (70, 63, 1594, 17, 9), (69, 64, 1567, 11, 6), (59, 65, 1541, .6, .5)], front)
+    lock([(29, 32, 1654, 6, 5), (33, 63, 1649, 15, 9), (40, 78, 1618, 19, 11),
+          (42, 78, 1590, 15, 8), (38, 78, 1572, .6, .5)], front)
+    lock([(32, 21, 1662, 7, 5), (8, 40, 1670, 24, 10), (-27, 55, 1656, 27, 12),
+          (-56, 59, 1631, 25, 12), (-73, 54, 1595, 18, 10), (-75, 53, 1558, 10, 6),
+          (-65, 56, 1526, .6, .5)], front)
+    lock([(32, 30, 1655, 5, 4), (10, 62, 1658, 19, 10), (-13, 80, 1638, 25, 12),
+          (-34, 79, 1606, 22, 10), (-49, 72, 1582, 13, 7), (-61, 64, 1563, .6, .5)], front)
+    lock([(27, 36, 1654, 5, 4), (21, 74, 1643, 16, 10), (13, 90, 1617, 21, 10),
+          (5, 93, 1585, 17, 8), (-4, 93, 1563, 10, 6), (-14, 89, 1547, .6, .5)], front)
+    lock([(27, 70, 1643, 5, 4), (25, 88, 1618, 8, 6), (22, 94, 1590, 6, 4),
+          (15, 90, 1564, .5, .4)], front)
+    fringe = len(polygons)
+
+    # Twist the flutes round the bun, tucking the ends into a small hollow on top.
+    axis = Vector((0, -.63, .78)).normalized()
+    forward = Vector((0, axis.z, -axis.y))
+    centre = Vector((0, -.111, 1.684))
+    # Only the hair lying on the skull needs fitting. The bun hides completely inside it.
+    fitted = under_hat(points, polygons, {})
+    first = len(points)
+    rings = []
+    for h, r, twist in ((-61, 29, 0), (-37, 45, .2), (-11, 55, .48), (14, 55, .82),
+                        (34, 45, 1.2), (46, 26, 1.65), (40, 6, 2.1)):
+        ring = []
+        for i in range(20):
+            a = i * math.tau / 20 + twist
+            radial = Vector((math.cos(a), 0, 0)) + forward * (.92 * math.sin(a))
+            ring.append(centre + (radial * (r * (1 if i % 2 else .91)) + axis * (h + 3 * math.sin(3 * a))) / 1000)
+        rings.append(ring)
+    tube(points, polygons, rings[:-1])
+    # The last ring dips back inside. Wind it from the outer rim into the hollow.
+    rim, inner = len(points) - len(rings[-2]), len(points)
+    points.extend(rings[-1])
+    for i in range(len(rings[-1])):
+        j = (i + 1) % len(rings[-1])
+        polygons.append((rim + i, rim + j, inner + j, inner + i))
+    polygons.append(tuple(range(inner, len(points))))
+    # A tapered coil winds once around the base.
+    rings = []
+    for i in range(21):
+        a = i * math.tau / 18
+        radial = Vector((math.cos(a), 0, 0)) + forward * math.sin(a)
+        at = centre + radial * (.038 + .011 * math.sin(math.pi * i / 20)) + axis * (-.048 + .0015 * i)
+        rings.append([at + radial * x + axis * y for x, y in ((-.008, 0), (0, .011), (.007, .006), (.008, -.005), (0, -.010))])
+    tube(points, polygons, rings, cap=True)
+    fitted.extend(MIDDLE + (p - centre) * .3 for p in points[first:])
+
+    def paint(p, n, soft, loose):
+        x, y, z = p.T
+        local = p - np.array(centre)
+        height = local @ np.array(axis)
+        along = local @ np.array(forward)
+        # Like the ponytail, gather locks from the nape and temples towards the tie.
+        pull = np.arctan2(x, along)
+        comb = 12 * pull + 1.2 * np.sin(5 * pull) + 9 * height
+        ridge = np.cos(comb) + .35 * np.cos(3 * comb + .7)
+        tone = 1 + (ridge > .15).astype(int) - ((ridge < -.86) & (height < -.105))
+        tone += (np.abs(height + .095 + .010 * np.sin(5 * pull)) < .016) & (ridge > -.45)
+        tone -= (height > -.060) | (soft[:, 2] < -.38)
+
+        # Follow the twist of the ten raised folds. Shade the tucked centre and the coil separately.
+        bun = (height > -.054) & (x * x + along * along < .060 ** 2)
+        angle = np.arctan2(along / .92, x)
+        turn = np.interp(height, (-.037, -.011, .014, .034, .046), (.20, .48, .82, 1.20, 1.65))
+        fold = -np.cos(10 * (angle - turn))
+        wound = 1 + (fold > -.12).astype(int) + ((height > .004) & (height < .033) & (fold > .34))
+        wound -= (height < -.012) | (x * x + along * along < .014 ** 2)
+        wound = np.where(height < -.027, 1 + (n @ np.array(axis) > .18).astype(int), wound)
+        tone = np.where(bun, wound, tone)
+
+        # Keep a narrow gleam on the raised face of each bang, with darker edges between locks.
+        facing = n[:, 1] + 8 * x * n[:, 0] + .45 * n[:, 2]
+        arch = z - 1.625 + 2.8 * x * x + .005 * np.sin(114 * x)
+        fringe_tone = 1 + (facing > .84).astype(int) - (facing < .20)
+        fringe_tone += (np.abs(arch) < .012) & (facing > .62)
+        fringe_tone -= (z < 1.482) | ((arch > .032) & (facing < .8))
+        tone = np.where(loose, fringe_tone, tone)
+        return cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
+
+    return points, polygons, paint, [cap <= i < fringe for i in range(len(polygons))], None, fitted, None, None, False
+
+
+def high_ponytail():
+    """Pulled back smooth to a high ponytail with a lock wound round it, and two thin strands left out beside the face. The tail
+    swings from the tie in three parts: see high_ponytail.tscn. Under a hat the first of those, the arch, becomes a low ponytail that comes out below
+    the rim, and holds still."""
+    points, polygons = pulled_back()
     loose, owner, spots = [False] * len(polygons), {}, []
 
     def add(rings, part=None, cap=False):
@@ -3500,7 +3629,7 @@ def crimson_greaves():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids", "high_ponytail", "pixie", *CLOTHES]:
+    for name in sys.argv[1:] or ["shaved", "bob", "half_up", "braided_bun", "viking_braids", "high_ponytail", "high_bun", "pixie", *CLOTHES]:
         (cosmetics.COSMETICS / name).mkdir(parents=True, exist_ok=True)
         if name in CLOTHES:
             body.verts = female.verts
@@ -3513,7 +3642,8 @@ if __name__ == "__main__":
         rest += [None] * (3 - len(rest))
         if name != "shaved":  # Too thin to need it.
             hatted = getattr(globals()[name], "hatted", {})  # Where its function has a place of its own for a point.
-            rest[2] = [p + PLACE for p in under_hat([Vector(p) for p in points], polygons, hatted)]
+            fitted = rest[2] or under_hat([Vector(p) for p in points], polygons, hatted)
+            rest[2] = [p + PLACE for p in fitted]
         moved = lambda *args, paint=paint: paint(args[0] - np.array(PLACE), *args[1:])
         if len(rest) > 3 and rest[3]:
             rest[3] = [(part, lambda here, belongs=belongs: belongs(here - PLACE), at + PLACE, *more) for part, belongs, at, *more in rest[3]]
