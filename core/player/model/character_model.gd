@@ -243,7 +243,7 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 func attack(heavy: bool) -> void:
 	var move := (_held if _held else MatchState.UNARMED).attack(heavy)
 	_arm.start(move)
-	if move: # There is no heavy one for everything.
+	if move and move.move != &"sling": # Slingshot plays when the stone actually fires.
 		Sfx.play_later(move.sound_name(), _player, move.hit_delay - WHOOSH_TIME)
 
 

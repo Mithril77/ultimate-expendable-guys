@@ -394,17 +394,44 @@ func travel() -> Vector3:
 	return speed
 
 
-## Where an arrow, hat or grenade from this player starts: on the line of the crosshair, which in third person
-## runs `aside` metres to the right of the eyes.
-func shot_from(aside: float) -> Transform3D:
-	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0))
+const MUZZLE_SIDE := 0.28 ## Right-hand projectile spawn offset from the centre line.
+const MUZZLE_DROP := 0.15 ## Below eye height, matching the held weapon.
+const SHOT_AIM_RANGE := 80.0
+const SHOT_AIM_NEAREST := 2.0 ## Closer than this, fire straight ahead instead of bending sideways.
+const MAX_SHOT_BEND := deg_to_rad(15.0) ## Most a close crosshair hit can steer a shot off forward.
+
+
+## The crosshair's ray starting at this player's eye plane (never behind them at the camera).
+func _crosshair_line(aside: float) -> Transform3D:
+	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0.0))
 	var eyes := global_position + Vector3.UP * eye_height()
 	var start := eyes + aim.x * clampf(aside, 0.0, camera_rig.SHOULDER)
 	if not _ray(eyes, start).is_empty():
 		start = eyes
-	if _ray(start, start - aim.z).is_empty():
-		start -= aim.z * 0.6
 	return Transform3D(aim, start)
+
+
+## Where a bolt, stone, dart, knife, hat or grenade leaves this player: from the hand/weapon,
+## steered onto whatever is under the crosshair within a tight forward cone.
+func shot_from(aside: float) -> Transform3D:
+	var line := _crosshair_line(aside)
+	var eyes := global_position + Vector3.UP * eye_height()
+	var muzzle := eyes + line.basis.x * minf(clampf(aside, 0.0, camera_rig.SHOULDER), MUZZLE_SIDE) - line.basis.y * MUZZLE_DROP
+	if not _ray(eyes, muzzle).is_empty():
+		muzzle = eyes
+	var forward := -line.basis.z
+	var far := line.origin + forward * SHOT_AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var dir := forward
+	if hit.is_empty():
+		dir = muzzle.direction_to(far)
+	elif line.origin.distance_to(hit.position) >= SHOT_AIM_NEAREST:
+		dir = muzzle.direction_to(hit.position)
+	var bend := forward.angle_to(dir)
+	if bend > MAX_SHOT_BEND:
+		dir = forward.slerp(dir, MAX_SHOT_BEND / bend).normalized()
+	return Transform3D(Basis.looking_at(dir, line.basis.y), muzzle)
 
 
 ## How fast something this player throws starts out: exactly along `aim`, or running and jumping would throw it off.
@@ -416,7 +443,7 @@ func throw_velocity(aim: Vector3, speed: float) -> Vector3:
 ## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
 ## whatever is under the crosshair.
 func toss_direction(spot: Vector3, aside: float) -> Vector3:
-	var line := shot_from(aside)
+	var line := _crosshair_line(aside)
 	var far := line.origin - line.basis.z * TOSS_AIM_RANGE
 	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -447,16 +474,12 @@ func melee_from(reach: float, aside: float, level := false) -> Transform3D:
 	var chest := global_position + Vector3.UP * chest_height()
 	if level:
 		return Transform3D(Basis(Vector3.UP, rotation.y), chest)
-	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0.0))
-	var eyes := global_position + Vector3.UP * eye_height()
-	var start := eyes + aim.x * clampf(aside, 0.0, camera_rig.SHOULDER)
-	if not _ray(eyes, start).is_empty():
-		start = eyes
-	var far := start - aim.z * (reach + 1.0)
-	var query := PhysicsRayQueryParameters3D.create(start, far, SOLID_MASK | collision_layer, [get_rid()])
+	var line := _crosshair_line(aside)
+	var far := line.origin - line.basis.z * (reach + 1.0)
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var focus := start - aim.z * reach
-	if not hit.is_empty() and start.distance_to(hit.position) >= MELEE_AIM_MIN:
+	var focus := line.origin - line.basis.z * reach
+	if not hit.is_empty() and line.origin.distance_to(hit.position) >= MELEE_AIM_MIN:
 		focus = hit.position
 	var to_focus := focus - chest
 	if to_focus.length_squared() < 0.001:

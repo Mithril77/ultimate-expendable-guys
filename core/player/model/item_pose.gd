@@ -132,7 +132,7 @@ const SHOOT := {
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
 const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
-const PITCHED_MOVES: Array[StringName] = [&"swing", &"heavy_swing", &"punch", &"shove", &"hammer_swing", &"slam"]
+const PITCHED_MOVES: Array[StringName] = [&"swing", &"heavy_swing", &"punch", &"shove", &"hammer_swing", &"slam", &"sling", &"throw_knife"]
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}

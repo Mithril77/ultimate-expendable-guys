@@ -4,11 +4,12 @@ extends Node3D
 ## Its origin is its tip, and it flies towards -Z.
 
 const MODEL := preload("res://content/props/autocrossbow/arrow.tscn")
-const SPEED := 25.0
+const SPEED := 60.0
 const LIFETIME := 4.0
 const STUCK_TIME := 1.0 ## How long it stays in whatever it hit, if a prop shot it. A player's stays for the round.
 
 const DART_SPEED := 22.0
+const SLINGSHOT_SPEED := 48.0
 const DART_FALL := 9.8
 const ARROW_DEPTH := 0.08 ## How far past the middle of a bone an arrow's gets.
 const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
@@ -32,7 +33,8 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 	arrow.dart = Registry.items.get(kind)
 	arrow.attack = arrow.dart.light if arrow.dart else Match.ARROW_HIT
 	arrow.add_child(arrow.dart.dart_model() if arrow.dart else MODEL.instantiate())
-	arrow._velocity = -from.basis.z * (DART_SPEED if arrow.dart else SPEED)
+	var speed := SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else SPEED
+	arrow._velocity = -from.basis.z * speed
 	arrow.transform = from
 	arrow.by = shot_by
 	arrow.by_hand = shot_by_hand
@@ -43,6 +45,8 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 func _ready() -> void:
 	if not by_hand: # Whoever shot it makes the sound, without waiting for the server.
 		Sfx.play(&"arrow", position)
+	elif dart and dart.stone: # Slingshot snaps when the stone leaves, not on click.
+		Sfx.play(&"slingshot", position)
 
 
 ## Every machine does this for itself, so it follows what it is stuck in wherever that is here.
