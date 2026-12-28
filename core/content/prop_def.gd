@@ -208,6 +208,11 @@ func weak_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 
 ## Every small cell this covers. Walls and floors only take up one side of theirs.
 func small_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
+	if is_small and on_any_side and small_size.y > 1: # Its height goes away from the wall.
+		var stacked: Array[Vector3i] = []
+		for up in small_size.y:
+			stacked.append_array(Grid.occupied_cells(Vector3i(small_size.x, 1, small_size.z), cell + outward(rot) * up, 0))
+		return stacked
 	if is_small:
 		# Nothing may be built on top of an item. What is stuck in something on a wall fits in the same cell.
 		return Grid.occupied_cells(small_size + (Vector3i.UP if item != &"" and not on_any_side else Vector3i.ZERO), cell, rot)

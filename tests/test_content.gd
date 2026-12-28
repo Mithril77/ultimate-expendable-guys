@@ -28,7 +28,7 @@ func test_props_fit_their_footprint() -> void:
 		if def.is_slab:
 			room = AABB(Vector3(-0.5, 0, -0.5) * Grid.CELL, Vector3(def.size.x, 0, def.size.z) * Grid.CELL).grow(0.2)
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			if def.swings and mesh.get_parent().name == "Swing" or mesh.name == "Sword": # They reach out of it.
+			if def.swings and mesh.get_parent().name == "Swing" or mesh.name == "LongBlade": # They reach out of it.
 				continue
 			var box := mesh.get_aabb()
 			var node: Node = mesh

@@ -900,6 +900,13 @@ func test_wrecking_balls_need_room_to_swing() -> void:
 	map.free()
 
 
+func test_tall_things_on_walls_stick_out_from_them() -> void:
+	var def: PropDef = Registry.props[&"spinning_blade"]
+	check_equal(def.small_cells(Vector3i(5, 5, 5), 0), [Vector3i(5, 5, 5), Vector3i(5, 6, 5)] as Array[Vector3i])
+	check_equal(def.small_cells(Vector3i(5, 5, 5), 4), [Vector3i(5, 5, 5), Vector3i(5, 4, 5)] as Array[Vector3i])
+	check_equal(def.small_cells(Vector3i(5, 5, 5), 8), [Vector3i(5, 5, 5), Vector3i(6, 5, 5)] as Array[Vector3i])
+
+
 func test_the_princess_is_saved_only_once() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

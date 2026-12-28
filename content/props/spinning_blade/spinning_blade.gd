@@ -1,8 +1,8 @@
 extends Node3D
-## Turns the sword, worked out from the clock so that it is in the same place on every machine.
+## Turns the blade, worked out from the clock so that it is in the same place on every machine.
 
 const TURN_TIME := 1.5 ## Seconds.
-const REACH := 1.7
+const REACH := 3.0
 const HEIGHT := 1.0
 
 var _turns := -1
@@ -18,7 +18,7 @@ func _physics_process(_delta: float) -> void:
 		Sfx.play(&"slash", _spin.global_position)
 
 
-## For the preview: everywhere the sword reaches.
+## For the preview: everywhere the blade reaches.
 func zone_mesh() -> Mesh:
 	var disc := SurfaceTool.new()
 	var flat := CylinderMesh.new()
