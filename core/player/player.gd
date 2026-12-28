@@ -145,6 +145,7 @@ var _spawn_target := 0
 var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
 var _spawn_tick := 0
+var _spawn_stuck := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
 var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), quick and air_jump (in ticks), speed_scale, at, carrying and carried_by.
@@ -277,10 +278,11 @@ func _on_back(data: Dictionary) -> ItemDef:
 
 
 ## Server only. Takes effect on the next simulated tick.
-func respawn(where: Transform3D, as_form: Form) -> void:
+func respawn(where: Transform3D, as_form: Form, hold_seconds := 0.0) -> void:
 	_spawn_transform = where
 	_spawn_form = as_form
 	_spawn_tick = NetworkTime.tick + 1
+	_spawn_stuck = _to_ticks(hold_seconds)
 	_stop_tick = NEVER
 	_spawn_target += 1
 
@@ -475,7 +477,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		fall_top = global_position.y
 		events_taken = _events.size()
 		out_until = 0
-		stuck_until = 0
+		stuck_until = _spawn_tick + _spawn_stuck if _spawn_stuck > 0 else 0
 		inside_until = 0
 		quick_until = 0
 		air_jump_until = 0

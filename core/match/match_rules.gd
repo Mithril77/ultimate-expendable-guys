@@ -21,6 +21,8 @@ extends Resource
 @export var pick_seconds := 15.0
 @export var place_seconds := 45.0
 @export var fight_seconds := 60.0 ## 0 is no limit.
+## Seconds everyone is held on their starting spot when a fight begins, before they can move or act.
+@export var countdown_seconds := 0.0
 ## If set, there is no picking and placing: every fight starts at once on an empty map, and this often everyone still
 ## alive gets a random item or a prop to place.
 @export var deal_seconds := 0.0

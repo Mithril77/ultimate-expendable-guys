@@ -385,6 +385,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pig and all!  %d") % clock
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
+			if state.hold_left > 0.0:
+				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
+				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
 				return "%s\nNext item in %d" % [goal, ceili(maxf(state.next_deal, 0.0))]

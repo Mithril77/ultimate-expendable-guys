@@ -59,6 +59,8 @@ var props: Array = []
 var items: Array = []
 ## Seconds until everyone is dealt another item, in modes that do.
 var next_deal := 0.0
+## Seconds left before players may move or act at the start of a fight.
+var hold_left := 0.0
 ## Server only: how many players this fight began with.
 var fighters := 0
 ## Server only. 0 until someone finishes this round.
@@ -234,10 +236,13 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 			return true
 		time_left -= delta
 		return time_left <= 0.0 and start_match(prop_defs)
-	time_left -= delta
 	if players.size() < rules.min_players:
 		open_lobby()
 		return true
+	if phase == Phase.FIGHT and hold_left > 0.0:
+		hold_left = maxf(hold_left - delta, 0.0)
+		return hold_left <= 0.0
+	time_left -= delta
 	match phase:
 		Phase.PICK:
 			if time_left <= 0.0 or players.keys().all(_is_done_picking):
@@ -546,7 +551,7 @@ func _empty_prop(uid: int) -> void:
 
 ## Whether a player may use, swap and pick up items.
 func can_act(player_id: int) -> bool:
-	return phase == Phase.FIGHT and players.has(player_id) and players[player_id].alive and not players[player_id].finished
+	return phase == Phase.FIGHT and hold_left <= 0.0 and players.has(player_id) and players[player_id].alive and not players[player_id].finished
 
 
 ## What a player has in hand, or null when unarmed.
@@ -792,7 +797,7 @@ func drop_all(player_id: int, spot: Vector3, yaw := 0.0) -> void:
 ## Counts down to the next deal, in modes that have them, and hands everyone alive something random. Those with their hands
 ## full find it at their feet: `spots` is where each player is. Returns true if it did.
 func hand_out(delta: float, prop_defs: Dictionary, spots: Dictionary) -> bool:
-	if phase != Phase.FIGHT or rules.deal_seconds <= 0.0:
+	if phase != Phase.FIGHT or rules.deal_seconds <= 0.0 or hold_left > 0.0:
 		return false
 	next_deal -= delta
 	if next_deal > 0.0:
@@ -1002,7 +1007,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 
 func to_dict() -> Dictionary:
 	return {
-		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, next_map = next_map, called = called,
+		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, called = called,
 		players = players.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
@@ -1014,6 +1019,7 @@ func from_dict(data: Dictionary) -> void:
 	placement_round = data.placement_round
 	time_left = data.time_left
 	next_deal = data.next_deal
+	hold_left = data.hold_left
 	next_map = data.next_map
 	called = data.called
 	players = data.players
@@ -1100,6 +1106,7 @@ func _begin_fight() -> void:
 func _set_phase(next: Phase, seconds: float) -> void:
 	phase = next
 	time_left = seconds
+	hold_left = rules.countdown_seconds if next == Phase.FIGHT else 0.0
 
 
 ## Rolls for a tier first, then for a prop within it.

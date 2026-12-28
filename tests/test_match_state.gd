@@ -1039,6 +1039,11 @@ func test_dealing_goes_on_until_one_is_left() -> void:
 		state.add_player(id, "P%d" % id, OUTFIT)
 	state.start_match(Registry.props)
 	check_equal([state.phase, state.players[1].slots.size()], [Phase.FIGHT, 4])
+	check_equal(state.hold_left, 5.0)
+	check(not state.can_act(1), "frozen during countdown")
+	check(not state.hand_out(0.0, Registry.props, {}), "no item during countdown")
+	check(state.tick(state.rules.countdown_seconds, Registry.props), "countdown ends")
+	check(state.can_act(1), "free after countdown")
 	for i in 4:
 		check(state.hand_out(state.rules.deal_seconds if i > 0 else 0.0, Registry.props, {}), "deal %d" % i)
 	check(not state.hand_out(0.1, Registry.props, {}), "not yet")

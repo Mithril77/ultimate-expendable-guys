@@ -93,6 +93,7 @@ func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		state.time_left -= delta
 		state.next_deal -= delta
+		state.hold_left = maxf(state.hold_left - delta, 0.0)
 		return
 	var before := state.phase
 	if state.tick(delta, Registry.props):
@@ -101,7 +102,7 @@ func _physics_process(delta: float) -> void:
 			_receive_chest.rpc_id(state.winner(), WIN_CHEST)
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
 			set_map(state.next_map) # Not every mode has a pick phase before it.
-			_respawn_everyone(Player.Form.ALIVE)
+			_respawn_everyone(Player.Form.ALIVE, state.hold_left)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			_respawn_everyone(Player.Form.GHOST)
 		elif before != state.phase and state.phase == MatchState.Phase.LOBBY:
@@ -1153,7 +1154,7 @@ func _forget_fight() -> void:
 	_hauling.clear()
 
 
-func _respawn_everyone(form: Player.Form) -> void:
+func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 	_forget_fight()
 	var spawns := map.spawn_transforms()
 	spawns.shuffle()
@@ -1164,7 +1165,7 @@ func _respawn_everyone(form: Player.Form) -> void:
 		var first := randi() % spawns.size()
 		spawns.assign(range(ids.size()).map(func(i: int) -> Transform3D: return spawns[(first + i * spawns.size() / ids.size()) % spawns.size()]))
 	for i in ids.size():
-		get_player(ids[i]).respawn(spawns[i % spawns.size()], form)
+		get_player(ids[i]).respawn(spawns[i % spawns.size()], form, hold_seconds)
 
 
 ## Plays a sound for everyone, for things only the server notices.

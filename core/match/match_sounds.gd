@@ -10,6 +10,7 @@ var _phase := MatchState.Phase.LOBBY
 var _players: Dictionary = {} ## A copy of MatchState.players as it was.
 var _clock := 0
 var _could_pick := false
+var _holding := false
 var _ambience: AudioStreamPlayer
 var _high_ambience: AudioStreamPlayer
 var _ambience_map: MapDef
@@ -32,7 +33,11 @@ func _process(_delta: float) -> void:
 	if can_pick and not _could_pick:
 		Sfx.play_flat(&"tray_ready")
 	_could_pick = can_pick
-	var clock := ceili(state.time_left)
+	var holding := state.phase == MatchState.Phase.FIGHT and state.hold_left > 0.0
+	if _holding and not holding and state.phase == MatchState.Phase.FIGHT:
+		Sfx.play_flat(&"fight_start")
+	_holding = holding
+	var clock := ceili(state.hold_left if holding else state.time_left)
 	if clock != _clock and clock > 0 and clock <= COUNTDOWN and (state.phase in TIMED or state.is_starting()) and (can_pick or state.phase != MatchState.Phase.PICK):
 		Sfx.play_flat(&"countdown")
 	_clock = clock
@@ -64,7 +69,8 @@ func _announce(state: MatchState) -> void:
 			Sfx.play_flat(&"place_start")
 			Sfx.play_flat(&"ghost")
 		MatchState.Phase.FIGHT:
-			Sfx.play_flat(&"fight_start")
+			if state.hold_left <= 0.0:
+				Sfx.play_flat(&"fight_start")
 		MatchState.Phase.SCORE:
 			Sfx.play_flat(&"round_over")
 		MatchState.Phase.MATCH_OVER:
