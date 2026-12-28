@@ -1372,6 +1372,36 @@ def spike_trap():
     return [(base, [], LAID, HERE)], False
 
 
+def spinning_blade():
+    """What the Spinning Blade turns on: an iron post, bolted to planks in an iron frame. Thick enough to show on the planks of a wall."""
+    rng = np.random.default_rng(47)
+    seams = lanes(rng, -.56, .56, 4, .1)
+    base = [Board([(a, -.56), (b, -.56), (b, .56), (a, .56)], 0, rng.uniform(.17, .18), rng.uniform(-.15, 0)) for a, b in zip(seams, seams[1:])]
+    base += [Board(level(-.65, .65, y, y, .05), 0, .2, -.04, stone="iron") for y in (-.6, .6)]
+    base += [Board([(x - .05, -.55), (x + .05, -.55), (x + .05, .55), (x - .05, .55)], 0, .2, -.04, stone="iron") for x in (-.6, .6)]
+    post = [Loft([(.17, 0, 0, .2), (.23, 0, 0, .2), (.27, 0, 0, .09), (.88, 0, 0, .075), (.9, 0, 0, .11), (.95, 0, 0, .11)], 0, "dark iron")]
+    parts = [(base + post, [], LAID, HERE)]
+    for x, z in ((-.13, -.13), (.13, -.13), (.13, .13), (-.13, .13)):
+        parts.append(limb((x * 1.9, .17, z * 1.9), (x * 1.9, .205, z * 1.9), .03, .03, .15, "iron", stamp="bolt"))
+    return parts, False
+
+
+def spinning_blade_sword():
+    """Its sword, 2 m long and lying flat, pointing to -Z. It turns round the origin, which is in its grip."""
+    up = (0, 1, 0)
+    at = lambda far, x=0: (x, 0, -far)
+    parts = [
+        limb(at(.26), at(1.42), (.13, .1), .022, .2, "steel", up),  # The blade.
+        limb(at(1.42), at(1.7), (.1, .004), .022, .2, "steel", up),
+        limb(at(.26), at(1.25), (.034, .02), .028, -.12, "steel", up),
+        limb(at(.2, -.3), at(.2, .3), .045, .05, -.12, "iron", up),  # The guard.
+        limb(at(-.22), at(.17), .042, .038, -.12, None, up),
+        limb(at(-.3), at(-.21), (.05, .075), .055, -.08, "iron", up),
+        ([Loft([(-.05, 0, 0, .1), (.06, 0, 0, .1), (.09, 0, 0, .05)], .1, "dark iron")], [], LAID, HERE),  # The cap of the post.
+    ]
+    return parts, False, PROPS / "spinning_blade"
+
+
 def spike_trap_points():
     """The points of the Spike Trap."""
     return iron_points(np.random.default_rng(44), 0), False, PROPS / "spike_trap", 512
@@ -2314,7 +2344,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_sword", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
