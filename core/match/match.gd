@@ -60,6 +60,8 @@ var _dirty := false
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
 var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
+## Server only: active melee swings during their hit window, peer id -> swing state.
+var _swings: Dictionary[int, Dictionary] = {}
 ## Server only: whatever has been thrown and is still in flight, uid -> [who threw it, its AttackDef, when, where it was]. Bodies have minus the player's id.
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
@@ -147,6 +149,7 @@ func _physics_process(delta: float) -> void:
 				_hit_with_thrown(uid, body)
 			else:
 				_thrown.erase(uid)
+	_run_swings(delta)
 	_tend_pigs(delta)
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
@@ -409,7 +412,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, from.origin]
 			_dirty = true
 	elif held == null or not held.is_thrown():
-		_hit_in_arc(id, attack)
+		_begin_swing(id, attack, heavy, aside)
 	elif held.is_hat or held.is_grenade:
 		var from := player.shot_from(aside)
 		var push := player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED)
@@ -517,41 +520,80 @@ func _is_able(id: int) -> bool:
 	return multiplayer.is_server() and state.can_act(id) and get_player(id) != null and not get_player(id).is_knocked_out() and not get_player(id).is_inside() and NetworkTime.tick >= _busy_until.get(id, 0)
 
 
-func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
-	var attacker := get_player(attacker_id)
-	for id: int in _hittable():
-		var target := get_player(id)
-		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
+func _begin_swing(attacker_id: int, attack: AttackDef, heavy: bool, aside: float) -> void:
+	var swing := {
+		attack = attack,
+		heavy = heavy,
+		aside = aside,
+		left = attack.hit_window,
+		hit_players = {},
+		hit_pigs = [],
+		hit_items = {},
+		hit_prop = false,
+	}
+	_swings[attacker_id] = swing
+	_step_swing(attacker_id, swing)
+	if swing.left <= 0.0:
+		_swings.erase(attacker_id)
+
+
+func _run_swings(delta: float) -> void:
+	for id: int in _swings.keys():
+		var swing: Dictionary = _swings[id]
+		var attacker := get_player(id)
+		if attacker == null or not state.can_act(id) or attacker.is_knocked_out() or attacker.is_inside() or state.attack_of(id, swing.heavy) != swing.attack:
+			_swings.erase(id)
 			continue
-		if attacker.can_reach(target.global_position + Vector3.UP * (0.4 if target.form == Player.Form.DEAD else 1.1)):
+		_step_swing(id, swing)
+		swing.left -= delta
+		if swing.left <= 0.0:
+			_swings.erase(id)
+
+
+func _step_swing(attacker_id: int, swing: Dictionary) -> void:
+	var attacker := get_player(attacker_id)
+	var attack: AttackDef = swing.attack
+	var from := attacker.melee_from(attack.reach, swing.aside, attack.arc_degrees >= 360.0)
+	for id: int in _hittable():
+		if swing.hit_players.has(id):
+			continue
+		var target := get_player(id)
+		if id == attacker_id or target == null or not attack.reaches(from, target.global_position, Player.BODY_RADIUS, target.body_height()):
+			continue
+		var aim_y := 0.4 if target.form == Player.Form.DEAD or target.is_knocked_out() else target.body_height() * 0.6
+		if attacker.can_reach(target.global_position + Vector3.UP * aim_y):
+			swing.hit_players[id] = true
 			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance):
 				_confirm_hit(attacker_id)
 	for found in _pigs():
-		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
+		if swing.hit_pigs.any(func(hit_pig: Dictionary) -> bool: return is_same(hit_pig, found.pig)):
+			continue
+		if found.holder != attacker_id and attack.reaches(from, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE * 2.0) and attacker.can_reach(found.at):
+			swing.hit_pigs.append(found.pig)
 			if _strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance):
 				_confirm_hit(attacker_id)
-	var hit_item := false
 	for found in _destructible_items():
-		if attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * found.middle) and attacker.can_reach(found.at):
+		if swing.hit_items.has(found.uid):
+			continue
+		if attack.reaches(from, found.at + Vector3.DOWN * found.middle, found.middle, found.middle * 2.0) and attacker.can_reach(found.at):
+			swing.hit_items[found.uid] = true
 			if _hurt_item(found.uid, roundi(attack.damage * attack.prop_damage_scale), attacker_id, found.at):
-				hit_item = true
 				_dirty = true
 				hear("hit_" + Registry.items[found.id].sound_material, found.at)
-	if not hit_item:
-		var part := _prop_in_reach(attacker, attack.reach)
+	if not swing.hit_prop and swing.hit_items.is_empty():
+		var part := _prop_in_reach(attacker, from, attack.reach)
 		if _hurt_prop(part, roundi(attack.damage * attack.prop_damage_scale), attacker_id):
+			swing.hit_prop = true
 			_dirty = true
-			var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
-			hear("hit_" + sound_material_of(_prop_of(part)), attacker.global_position + Vector3.UP + ahead)
+			var ahead := -from.basis.z * attack.reach * 0.6
+			hear("hit_" + sound_material_of(_prop_of(part)), from.origin + ahead)
 
 
 ## The body of the placed prop a swing hits, or null: the one being looked at, else whatever is in front of the legs.
-func _prop_in_reach(player: Player, reach: float) -> Node:
-	var eyes := player.global_position + Vector3.UP * player.eye_height()
+func _prop_in_reach(player: Player, from: Transform3D, reach: float) -> Node:
 	var low := player.global_position + Vector3.UP * LOW_HIT_HEIGHT
 	var ahead := Basis(Vector3.UP, player.rotation.y) * Vector3.FORWARD * reach
-	var aim := Basis.from_euler(Vector3(player.look_pitch, player.rotation.y, 0)) * Vector3.FORWARD * reach
-	var part := _prop_along(eyes, eyes + aim, false)
+	var part := _prop_along(from.origin, from.origin - from.basis.z * reach, false)
 	if part == null:
 		part = _prop_along(low, low + ahead, true)
 	if part == null: # Spikes are nearly flat.
@@ -1290,6 +1332,7 @@ func _forget_fight() -> void:
 	_thrown.clear()
 	_busy_until.clear() # Ticks start over with every game that is hosted.
 	_cooling_until.clear()
+	_swings.clear()
 	_carrying.clear()
 	_hauling.clear()
 
@@ -1639,6 +1682,7 @@ func _on_session_ended(_reason: String) -> void:
 	_arriving.clear()
 	_carrying.clear()
 	_hauling.clear()
+	_swings.clear()
 	_sync_players()
 	_sync_props()
 	_sync_items()
@@ -1646,6 +1690,7 @@ func _on_session_ended(_reason: String) -> void:
 
 
 func _on_peer_left(id: int) -> void:
+	_swings.erase(id)
 	if multiplayer.is_server() and state.players.has(id):
 		state.remove_player(id)
 		_dirty = true

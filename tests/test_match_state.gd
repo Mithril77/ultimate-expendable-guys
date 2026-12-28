@@ -476,6 +476,21 @@ func test_swing_only_reaches_the_arc_in_front() -> void:
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, -3)), "too far")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 2, -1)), "too high")
 
+	var chest := Transform3D(Basis.IDENTITY, Vector3(0, 1.1, 0))
+	var high_target := Vector3(0, 2.0, -1.8)
+	check(not bat.reaches(chest, high_target, 0.4, 1.8), "level swing misses target on a 2 m ledge")
+	var pitched_up := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(40.0)), Vector3(0, 1.1, 0))
+	check(bat.reaches(pitched_up, high_target, 0.4, 1.8), "looking up hits target on a 2 m ledge")
+
+	var punch: AttackDef = MatchState.UNARMED.light
+	var edge := Vector3(0.85, 0, -0.85) # 45 deg off center: outside 35 deg half-arc, inside with 0.4 m body radius.
+	check(not punch.reaches(chest, edge, 0.0, 1.8), "point outside narrow punch arc misses")
+	check(punch.reaches(chest, edge, 0.4, 1.8), "body width catches glancing punch")
+	check(not punch.reaches(chest, Vector3(-0.7, 0, 0.7), 0.4, 1.8), "body width still does not hit behind left")
+
+	var spin: AttackDef = Registry.items[&"greatsword"].heavy
+	check(spin.reaches(chest, Vector3(0, 0, 1.8), 0.4, 1.8), "360 spin hits behind")
+
 
 func test_the_dead_drop_everything_and_killers_score() -> void:
 	var state := _fighter_with([&"bat", &"bat"])

@@ -425,9 +425,53 @@ func toss_direction(spot: Vector3, aside: float) -> Vector3:
 	return spot.direction_to(hit.position) if line.origin.distance_to(hit.position) > TOSS_AIM_NEAREST else -line.basis.z
 
 
+const BODY_RADIUS := 0.4
+const MELEE_AIM_TURN := deg_to_rad(45.0) ## Most a crosshair target can steer a swing away from facing.
+const MELEE_AIM_PITCH := deg_to_rad(65.0) ## Steepest up or down a melee swing tilts.
+const MELEE_AIM_MIN := 0.25 ## Closer than this on the crosshair line, converge at reach instead.
+
+
+func chest_height() -> float:
+	return 1.1 if stance == Stance.STAND else 0.75
+
+
+func body_height() -> float:
+	if form == Form.DEAD or is_knocked_out():
+		return 0.6
+	return 1.8 if stance == Stance.STAND else 1.25
+
+
+## Origin and aimed direction of a melee swing: at the chest, steered towards whatever
+## is under the crosshair (accounting for third-person shoulder offset) within a forward cone.
+func melee_from(reach: float, aside: float, level := false) -> Transform3D:
+	var chest := global_position + Vector3.UP * chest_height()
+	if level:
+		return Transform3D(Basis(Vector3.UP, rotation.y), chest)
+	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0.0))
+	var eyes := global_position + Vector3.UP * eye_height()
+	var start := eyes + aim.x * clampf(aside, 0.0, camera_rig.SHOULDER)
+	if not _ray(eyes, start).is_empty():
+		start = eyes
+	var far := start - aim.z * (reach + 1.0)
+	var query := PhysicsRayQueryParameters3D.create(start, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var focus := start - aim.z * reach
+	if not hit.is_empty() and start.distance_to(hit.position) >= MELEE_AIM_MIN:
+		focus = hit.position
+	var to_focus := focus - chest
+	if to_focus.length_squared() < 0.001:
+		return Transform3D(Basis.from_euler(Vector3(clampf(look_pitch, -MELEE_AIM_PITCH, MELEE_AIM_PITCH), rotation.y, 0.0)), chest)
+	var dir := to_focus.normalized()
+	var yaw := rotation.y
+	if Vector2(dir.x, dir.z).length_squared() > 0.01:
+		yaw += clampf(angle_difference(rotation.y, atan2(-dir.x, -dir.z)), -MELEE_AIM_TURN, MELEE_AIM_TURN)
+	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -MELEE_AIM_PITCH, MELEE_AIM_PITCH)
+	return Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), chest)
+
+
 ## False if there is a wall between this player's chest and a point.
 func can_reach(point: Vector3) -> bool:
-	return _ray(global_position + Vector3.UP * 1.1, point).is_empty()
+	return _ray(global_position + Vector3.UP * chest_height(), point).is_empty()
 
 
 ## When hurt, killed or knocked out.

@@ -132,6 +132,7 @@ const SHOOT := {
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
 const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
+const PITCHED_MOVES: Array[StringName] = [&"swing", &"heavy_swing", &"punch", &"shove", &"hammer_swing", &"slam"]
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -192,7 +193,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var aimed := item != null and item.is_aimed
 	var pose: Dictionary = _pose_at(MOVES[_attack.move], _time / _attack.duration) if is_attacking() else HUG if in_arms else AIM if aimed else HOLD if item else GUARD
 	var level := facing
-	if aimed:
+	var pitched := aimed or (is_attacking() and _attack.move in PITCHED_MOVES)
+	if pitched:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
 	if is_attacking() and _attack.move == &"spin":
 		var spin := Basis(Vector3.UP, TAU * smoothstep(SPIN_START, SPIN_END, _time / _attack.duration))
