@@ -12,6 +12,8 @@ const FINISH_RADIUS := 2.0
 @export var build_max := Vector3i(6, 4, 6)
 ## Anyone below this height is eliminated.
 @export var kill_height := -10.0
+## Whether nobody may build where players start.
+@export var protects_start := true
 
 var _solid: Array[AABB] = []
 var _solids: Array[Dictionary] = []
@@ -50,7 +52,7 @@ func is_at_finish(feet: Vector3) -> bool:
 ## Cells nobody may build in, so the start and finish can never be filled in.
 func protected_cells() -> Array[Vector3i]:
 	var cells: Array[Vector3i] = []
-	for spawn in spawn_transforms():
+	for spawn in spawn_transforms() if protects_start else []:
 		var cell := Grid.world_to_cell(spawn.origin + Vector3.UP * 0.1)
 		cells.append(cell)
 		cells.append(cell + Vector3i.UP)

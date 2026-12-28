@@ -20,7 +20,12 @@ extends Resource
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
 @export var place_seconds := 45.0
-@export var fight_seconds := 60.0
+@export var fight_seconds := 60.0 ## 0 is no limit.
+## If set, there is no picking and placing: every fight starts at once on an empty map, and this often everyone still
+## alive gets a random item or a prop to place.
+@export var deal_seconds := 0.0
+## How many items a player can carry.
+@export var slots := 2
 @export var score_seconds := 8.0
 ## Once everyone in the lobby is ready.
 @export var start_seconds := 5.0

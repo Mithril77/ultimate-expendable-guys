@@ -15,6 +15,9 @@ func _ready() -> void:
 	items = _scan("res://content/items/")
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
+	for def: PropDef in props.values():
+		var carried := ItemDef.for_prop(def)
+		items[carried.id] = carried
 	statuses = _scan("res://content/statuses/")
 	cosmetics = _scan("res://content/cosmetics/")
 	var hers := _scan("res://content/cosmetics_female/", "female/")
@@ -25,9 +28,9 @@ func _ready() -> void:
 		_add_colors(def)
 
 
-## The ids of the maps a match can be played on.
-func playable_maps() -> Array[StringName]:
-	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby)
+## The ids of the maps a match in this mode can be played on.
+func playable_maps(mode: StringName) -> Array[StringName]:
+	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever

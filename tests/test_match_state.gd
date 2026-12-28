@@ -1031,3 +1031,55 @@ func test_pick_any_offers_every_prop_to_everyone() -> void:
 	check_equal(state.offers.size(), Registry.props.size())
 	check(state.pick_prop(1, 3) and state.pick_prop(2, 3), "two players should be able to pick the same prop")
 	check_equal(state.players[2].prop, state.offers[3].id)
+
+
+func test_dealing_goes_on_until_one_is_left() -> void:
+	var state := MatchState.new(Registry.modes[&"last_standing"].rules, LastStandingObjective.new())
+	for id in [1, 2]:
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	check_equal([state.phase, state.players[1].slots.size()], [Phase.FIGHT, 4])
+	for i in 4:
+		check(state.hand_out(state.rules.deal_seconds if i > 0 else 0.0, Registry.props, {}), "deal %d" % i)
+	check(not state.hand_out(0.1, Registry.props, {}), "not yet")
+	check(not state.players[1].slots.has(&"") and state.items.is_empty(), "one in every slot")
+	check(state.hand_out(state.rules.deal_seconds, Registry.props, {}), "one more")
+	check_equal(state.items.size(), 2) # At their feet.
+	state.tick(10000.0, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	state.damage(1, 999)
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.winner()], [Phase.SCORE, 2])
+
+
+func test_only_useful_things_are_dealt() -> void:
+	var state := MatchState.new()
+	for i in 300:
+		var item: ItemDef = Registry.items[state._random_item(Registry.props)]
+		check(not item.is_loot and not item.is_person and not item.in_arms and item.fits_on_back, "dealt %s" % item.id)
+
+
+func test_placing_from_the_hand() -> void:
+	var state := _to_fight(2)
+	var map := _map()
+	state.players[1].slots = [&"prop/box", &"bat"]
+	check(state.place_held(1, Vector3i(0, 0, 0), 0, map), "on the floor")
+	check(not state.place_held(1, Vector3i(0, 0, 0), 0, map), "taken")
+	check_equal([state.players[1].slots[0], state.players[1].fired[0]], [&"prop/box", 1])
+	state.drop_held(1, Vector3.ZERO)
+	check_equal([state.items[-1].id, state.items[-1].fired], [&"prop/box", 1])
+	check(not state.place_held(1, Vector3i(2, 0, 0), 0, map), "nothing in hand")
+	state.damage_prop(state.props[-1].uid, 99999)
+	state.players[1].slots[0] = &"prop/pig"
+	check(state.place_held(1, Vector3i(0, 0, 0), 0, map), "where something broke")
+	check_equal(state.players[1].slots[0], &"")
+	check(state.items[-1].has("turn"), "the pig walks off")
+	map.free()
+
+
+func test_props_can_be_carried() -> void:
+	for id: StringName in Registry.props:
+		var model: Node3D = Registry.items[Registry.props[id].carried_id()].scene.instantiate()
+		var size: Vector3 = (model.get_child(0) as MeshInstance3D).get_aabb().size
+		check(size[size.max_axis_index()] < 0.4 and size.length() > 0.2, "%s: carried at %s" % [id, size])
+		model.free()

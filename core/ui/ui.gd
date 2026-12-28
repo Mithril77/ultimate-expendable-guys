@@ -94,7 +94,7 @@ func _count_chests() -> void:
 
 
 func _step_map(by: int) -> void:
-	var ids := Registry.playable_maps()
+	var ids := Registry.playable_maps(game.mode_id)
 	game.choose_map(ids[posmod(ids.find(game.state.next_map) + by, ids.size())])
 
 
@@ -201,6 +201,12 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
+	if held and held.places != &"":
+		lines.append("Left click  Place")
+		lines.append("R  Rotate")
+		if Registry.props[held.places].tilts():
+			lines.append("T  Tilt")
+		lines.append("F  Drop")
 	if held and held.trigger != &"":
 		lines.append("Left click  Throw")
 	if held and held.is_c4():
@@ -227,12 +233,40 @@ func _refresh_slots() -> void:
 	var prop: StringName = &"" if me.placed else me.prop
 	$PropSlot/Icon.show_prop(prop)
 	$PropSlot/Name.text = Registry.props[prop].display_name if prop != &"" else ""
-	for i in 2:
+	while _slots.get_child_count() < me.slots.size():
+		var another := _slots.get_child(1).duplicate()
+		_slots.add_child(another)
+		another.get_node(^"Key").text = str(_slots.get_child_count())
+	for i in _slots.get_child_count():
 		var slot := _slots.get_child(i)
+		slot.visible = i < me.slots.size()
+		if not slot.visible:
+			continue
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
-		slot.get_node(^"Name").text = "" if item == null else item.display_name if not item.shoots() else "%s x%d" % [item.display_name, item.shots - me.fired[i]]
+		_show_prop_in(slot, item.places if item else &"")
+		slot.get_node(^"Name").text = "" if item == null else item.display_name if _uses(item) == 1 else "%s x%d" % [item.display_name, _uses(item) - me.fired[i]]
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
+
+
+## How many shots or placements it comes with. Those with just one don't say so.
+func _uses(item: ItemDef) -> int:
+	return Registry.props[item.places].placements if item.places != &"" else item.shots if item.shoots() else 1
+
+
+func _show_prop_in(slot: Control, id: StringName) -> void:
+	var picture: PropIcon = slot.get_node_or_null(^"Prop")
+	if picture == null and id != &"":
+		picture = PropIcon.new()
+		picture.name = "Prop"
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(picture)
+		slot.move_child(picture, 1) # Under the text.
+	if picture:
+		picture.visible = id != &""
+		picture.show_prop(id)
 
 
 var _using_terminal := false
@@ -347,6 +381,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pig and all!  %d") % clock
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
+			if state.rules.deal_seconds > 0.0:
+				var goal := "Last one standing wins!" if me.alive else "You're out!"
+				return "%s\nNext item in %d" % [goal, ceili(maxf(state.next_deal, 0.0))]
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective else "Fight!  %d") % clock
 		MatchState.Phase.SCORE:
 			return "Round over!" if game.new_hat == &"" else "Round over!  The %s is yours to keep!" % Registry.cosmetics[game.new_hat].display_name

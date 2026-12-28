@@ -81,6 +81,11 @@ func is_the_point() -> bool:
 	return item == &"" or on_any_side or in_barrel
 
 
+## The id of the item that stands for this in someone's slots.
+func carried_id() -> StringName:
+	return StringName("prop/" + id)
+
+
 ## How many different `rot` this has.
 func turns() -> int:
 	return Grid.SIDES.size() * 4 if on_any_side else TILTS.size() * 8 if tilts() else 8 if half_turns else 4

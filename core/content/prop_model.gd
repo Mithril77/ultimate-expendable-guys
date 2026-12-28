@@ -1,6 +1,7 @@
 class_name PropModel
 ## A prop's looks without its workings, for previews, icons and the dice tray.
 
+const MINIATURE := 0.36 ## Metres along its longest side.
 const HINT := &"hint" ## What add_hints() adds, which keeps its own colour.
 
 ## Includes the item lying on it, if any. Nothing in it collides or runs.
@@ -90,6 +91,32 @@ static func meshes(root: Node3D) -> Dictionary[MeshInstance3D, Transform3D]:
 			node = node.get_parent()
 		found[mesh] = at
 	return found
+
+
+## A small copy to carry in one hand, as a single mesh that stands on its origin.
+static func miniature(def: PropDef) -> PackedScene:
+	var root := create(def)
+	var box := bounds(root)
+	var share := MINIATURE / box.size[box.size.max_axis_index()]
+	var small := Transform3D(Basis.from_scale(Vector3.ONE * share), -Vector3(box.get_center().x, box.position.y, box.get_center().z) * share)
+	var merged := ArrayMesh.new()
+	var parts := meshes(root)
+	for part in parts:
+		for i in part.mesh.get_surface_count():
+			var surface := SurfaceTool.new()
+			surface.append_from(part.mesh, i, small * parts[part])
+			surface.commit(merged)
+			merged.surface_set_material(merged.get_surface_count() - 1, part.get_active_material(i))
+	root.free()
+	var holder := Node3D.new()
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = merged
+	holder.add_child(mesh)
+	mesh.owner = holder
+	var scene := PackedScene.new()
+	scene.pack(holder)
+	holder.free()
+	return scene
 
 
 static func bounds(root: Node3D) -> AABB:
