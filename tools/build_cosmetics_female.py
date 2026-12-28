@@ -449,6 +449,7 @@ def loose_hair():
 def cascading_waves():
     """Parted curtains, a pair of loose spirals over the shoulders and five waves down to the waist."""
     points, polygons = loose_hair()
+    crown = len(points)
     # A narrow part and a little lift on either side of it.
     for p in points:
         if p.z > 1.60:
@@ -477,6 +478,7 @@ def cascading_waves():
     sweep([(74, 49, 1595, 5, 4), (96, 47, 1584, 7, 4), (113, 39, 1576, 5, 3),
            (127, 27, 1560, 3, 2), (128, 17, 1547, .6, .5)], (.4, 1, .3))
     # A curl behind the ear bridges the crown and the moving hair.
+    ear_curl = len(points)
     sweep([(72, -46, 1604, 9, 7), (95, -58, 1568, 23, 13), (100, -67, 1521, 29, 19),
            (92, -76, 1488, 24, 16), (96, -92, 1452, 22, 14), (110, -103, 1418, 9, 6),
            (110, -112, 1394, 1, 1)], (1, -.3, .1))
@@ -571,7 +573,16 @@ def cascading_waves():
         outer = np.where(behind, back, np.where(swings, curl, tone))
         return cosmetics.dye(cosmetics.HAIR, np.where(inside, shadow, outer))
 
-    return points, polygons, paint, loose, None, None, swinging(owner, spots, hinges)
+    fitted = under_hat(points, polygons, {})
+    # Let the sheet flare over the ear, then tuck the curl below the rim. Pressing the
+    # curl against the ear would stretch its root up through close-fitting hats.
+    for i, p in enumerate(points[:crown]):
+        if p.x > .110 and 1.50 < p.z < 1.54:
+            fitted[i].x += .005
+    for i in range(ear_curl, ear_curl + 5):
+        fitted[i] = Vector((.084, -.050, 1.563)) + (points[i] - Vector((.072, -.046, 1.604))) * .5
+        fitted[i + 5] = Vector((.094, -.055, 1.542)) + (points[i + 5] - Vector((.095, -.058, 1.568))) * .7
+    return points, polygons, paint, loose, None, fitted, swinging(owner, spots, hinges)
 
 
 def half_up():
