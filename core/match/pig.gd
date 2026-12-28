@@ -243,7 +243,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var slower := exp(-LimpBody.REST_DAMP * state.step)
 		speed *= Vector3(slower, 1.0, slower)
 		state.angular_velocity *= slower
-	if _mood == PigModel.Mood.DEAD and _spikes == null and speed.y < -Ragdoll.IMPALED_AT:
+	if _mood == PigModel.Mood.DEAD and _spikes == null and maxf(-speed.y, fall_speed) > Ragdoll.IMPALED_AT: # It may have landed just now.
 		_spikes = HazardArea.spikes_at(state.get_space_state(), state.transform.origin)
 		if _spikes:
 			var game: Match = get_tree().get_first_node_in_group(&"match")

@@ -473,11 +473,11 @@ func _is_able(id: int) -> bool:
 
 func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 	var attacker := get_player(attacker_id)
-	for id: int in state.living_ids():
+	for id: int in _hittable():
 		var target := get_player(id)
 		if id == attacker_id or target == null or not attack.reaches(attacker.global_transform, target.global_position):
 			continue
-		if attacker.can_reach(target.global_position + Vector3.UP * 1.1):
+		if attacker.can_reach(target.global_position + Vector3.UP * (0.4 if target.form == Player.Form.DEAD else 1.1)):
 			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance):
 				_confirm_hit(attacker_id)
 	for found in _pigs():
@@ -571,9 +571,20 @@ func _confirm_hit(by: int) -> void:
 		_show_hit.rpc_id(by)
 
 
-## Hurts, pushes and maybe knocks out one player. Returns true if it did.
+## The living, and the dead that lie around loose.
+func _hittable() -> Array:
+	return state.living_ids() + state.players.keys().filter(func(id: int) -> bool:
+		var body := get_player(id)
+		return not state.players[id].alive and body != null and body.form == Player.Form.DEAD and body.carried_by == 0 and not body.is_inside())
+
+
+## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
 func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float) -> bool:
 	var push := direction * attack.knockback
+	if not state.players[id].alive:
+		hear(attack.sound_name() + "_hit", get_player(id).global_position)
+		get_player(id).knock_back(push)
+		return false
 	if not damage(id, attack.damage, push, by, attack.death):
 		return false
 	var target := get_player(id)
@@ -619,6 +630,17 @@ func _pass_pig(found: Dictionary, from: Vector3, to: Vector3) -> PackedVector3Ar
 	return [Geometry3D.get_closest_point_to_segment(found.at, from, to), found.at]
 
 
+## The same for a dead player, by whichever part of them is nearest.
+func _pass_dead(body: Player, from: Vector3, to: Vector3) -> PackedVector3Array:
+	var best := PackedVector3Array([from, Vector3.INF])
+	for bone: Transform3D in body.bones().values():
+		var part := bone.origin + bone.basis.y.normalized() * 0.1
+		var spot := Geometry3D.get_closest_point_to_segment(part, from, to)
+		if spot.distance_to(part) < best[0].distance_to(best[1]):
+			best = [spot, part]
+	return best
+
+
 ## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, and players about to blow up or on fire.
 func dangers() -> Array[AABB]:
 	var found: Array[AABB] = []
@@ -655,14 +677,19 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 
 
 func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> bool:
+	var push := Vector3(direction.x, 0, direction.z) * attack.knockback
+	push += Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE)
+	if found.pig.health <= 0 and found.body and not found.body.freeze and not found.pig.has("caged"): # Like dead players.
+		hear(attack.sound_name() + "_hit", found.at)
+		found.body.knock(push)
+		return false
 	if not hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
 		return false
 	hear(attack.sound_name() + "_hit", found.at)
 	if attack.status != &"" and randf() < attack.status_chance:
 		state.give_status(found.pig, attack.status)
 	if found.body:
-		var push := Vector3(direction.x, 0, direction.z) * attack.knockback
-		found.body.knock(push + Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE))
+		found.body.knock(push)
 	return true
 
 
@@ -852,13 +879,15 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	var strike := Callable()
 	var struck: Node3D
 	var spot := Vector3.ZERO
-	for id: int in state.living_ids():
+	for id: int in _hittable():
 		var target := get_player(id)
 		if target == null or arrow.by_hand and id == arrow.by:
 			continue
 		var feet := target.global_position
 		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
 		var near := Geometry3D.get_closest_points_between_segments(from, to, feet + Vector3.UP * 0.4, feet + Vector3.UP * top)
+		if target.form == Player.Form.DEAD:
+			near = _pass_dead(target, from, to)
 		if near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
 			strike = _strike.bind(id, arrow.attack, direction, arrow.by, arrow.attack.knockout_chance)
@@ -866,7 +895,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
 		var near := _pass_pig(found, from, to)
-		if found.holder == 0 and found.pig.health > 0 and near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
+		if found.holder == 0 and near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
 			strike = _strike_pig.bind(found, arrow.attack, direction, arrow.attack.knockout_chance)
 			struck = found.body
@@ -897,13 +926,15 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 			_thrown.erase(uid)
 		return false
 	var may_hit_thrower: bool = heavy and (NetworkTime.tick - _thrown[uid][2]) * NetworkTime.ticktime > OWN_THROW_GRACE
-	for id: int in state.living_ids():
+	for id: int in _hittable():
 		var target := get_player(id)
-		if id == -uid or target == null or id == by and not may_hit_thrower or heavy and target.is_knocked_out():
+		if id == -uid or target == null or id == by and not may_hit_thrower or heavy and target.is_limp():
 			continue
 		var feet := target.global_position
 		var near := Geometry3D.get_closest_points_between_segments(from, hat.position,
 			feet + Vector3.UP * 0.3, feet + Vector3.UP * (target.eye_height() + 0.2))
+		if target.form == Player.Form.DEAD:
+			near = _pass_dead(target, from, hat.position)
 		if near[0].distance_to(near[1]) > reach:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
@@ -914,7 +945,7 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 		return true
 	for found in _pigs():
 		var near := _pass_pig(found, from, hat.position)
-		if found.holder == 0 and found.body != hat and found.pig.health > 0 and near[0].distance_to(near[1]) < reach:
+		if found.holder == 0 and found.body != hat and (found.pig.health > 0 or not heavy) and near[0].distance_to(near[1]) < reach:
 			if _strike_pig(found, attack, hat.linear_velocity.normalized(), attack.knockout_chance):
 				_confirm_hit(by)
 			_bounce_hat(uid, hat)
