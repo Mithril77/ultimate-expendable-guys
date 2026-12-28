@@ -50,7 +50,7 @@ var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
 ## Used crossbows also have {fired}: how many shots are gone.
-## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something.
+## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something. So do thrown potions, but no fuse.
 ## Thrown C4 also has {armed, by}: who threw it. Nobody can pick that up.
 ## Pigs also have {pig}, as in players.
 ## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
@@ -527,7 +527,7 @@ func burn_fuses(delta: float) -> Array[Dictionary]:
 	return blasts
 
 
-## Sets off a thrown bomb that hit something at `at`. Returns {id, by, at} with the bomb gone from the game,
+## Sets off a thrown bomb or potion that hit something at `at`. Returns {id, by, at} with it gone from the game,
 ## or nothing if it can't go off.
 func detonate(uid: int, at: Vector3) -> Dictionary:
 	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
@@ -647,6 +647,8 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 		items[-1].merge({fuse = held.fuse_seconds, by = player_id})
 	elif items[-1].has("fuse"):
 		items[-1].thrown = true
+	elif not held.drinks.is_empty():
+		items[-1].merge({thrown = true, by = player_id})
 	return true
 
 

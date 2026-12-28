@@ -355,7 +355,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		return
 	var held := state.held_item(id)
 	var player := get_player(id)
-	if held and not held.drinks.is_empty():
+	if held and not held.drinks.is_empty() and not heavy:
 		give_status(player, state.drink(id), id)
 		_dirty = true
 	elif state.shoot(id):
@@ -851,7 +851,28 @@ func _run_statuses(delta: float) -> void:
 				hurt_pig(found.pig, found.body, found.at, event.amount, false, event.death)
 
 
-## Sets off the thrown bomb that is this item, if it still is one.
+## Gives one of a broken potion's statuses to everyone close by, its thrower too, unless something solid is in between.
+func _break_potion(potion: Dictionary) -> void:
+	_dirty = true
+	var at: Vector3 = potion.at
+	_show_splash.rpc(at, potion.id)
+	var status: StringName = Registry.items[potion.id].drinks.pick_random()
+	var caught: Dictionary[Node3D, Vector3] = {}
+	for id: int in state.living_ids():
+		if get_player(id) and not get_player(id).is_inside():
+			caught[get_player(id)] = get_player(id).global_position + Vector3.UP * (0.3 if get_player(id).is_limp() else 0.9)
+	for found in _pigs():
+		if found.holder == 0 and found.body: # A caged princess can't get any.
+			caught[found.body] = found.at
+	for body in caught:
+		if at.distance_to(caught[body]) > Splash.REACH:
+			continue
+		var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, caught[body], Player.SOLID_MASK)
+		if get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+			give_status(body, status, potion.by)
+
+
+## Sets off the thrown bomb or potion that is this item, if it still is one.
 func _detonate(uid: int) -> void:
 	var bomb := item_holder.get_node_or_null(str(uid)) as LooseItem
 	if bomb == null:
@@ -862,7 +883,10 @@ func _detonate(uid: int) -> void:
 	var blast := state.detonate(uid, bomb.position)
 	if not blast.is_empty():
 		_thrown.erase(uid)
-		_explode(blast)
+		if Registry.items[blast.id].drinks.is_empty():
+			_explode(blast)
+		else:
+			_break_potion(blast)
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
@@ -1129,6 +1153,14 @@ func _show_blast(at: Vector3, id: StringName) -> void:
 	blast.reach = size.reach
 	blast.deadly = size.reach * maxf(1.0 - float(state.rules.max_health) / size.damage, 0.25) # Some fire even if it can't kill.
 	add_child(blast)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_splash(at: Vector3, id: StringName) -> void:
+	var splash := Splash.new()
+	splash.position = at
+	splash.color = Registry.items[id].liquid
+	add_child(splash)
 
 
 @rpc("authority", "call_local", "reliable")

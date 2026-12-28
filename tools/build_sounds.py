@@ -371,6 +371,14 @@ def _(i):
     """A heavy lump of putty slapped on, and a beep to say it is armed."""
     return Mix(0.5).put(thump(0.14, near(95), 80, 36), 0, 1).put(burst(0.09, 300, 2200, 50), 0, 0.9).put(np.sin(2 * np.pi * 1500 * tt(0.08)) * np.exp(-tt(0.08) * 14), 0.16, 0.35).done()
 
+@sound("potion_splash", 0.65, 2)
+def _(i):
+    """A flask smashing, and what was in it going everywhere."""
+    x = Mix(0.8).put(burst(0.08, 2500, 10000, 60), 0, 1.0).put(modes(0.35, [(near(3100), 0.4, 18), (near(4700), 0.3, 22), (near(6300), 0.2, 26)]), 0, 0.8)
+    for _ in range(6):
+        x.put(modes(0.12, [(rg.uniform(3500, 7500), 0.3, 40)]), rg.uniform(0.04, 0.3), 0.5)
+    return x.put(burst(0.3, 350, 2600, 14), 0.02, 1.2).put(thump(0.15, near(90), 60, 30), 0, 0.6).done()
+
 @sound("throw_knife", 0.4)
 def _(i): return Mix(0.4).put(whoosh(0.18, 700, 6000), 0, 1).put(cloth(0.1), 0, 0.3).done()
 

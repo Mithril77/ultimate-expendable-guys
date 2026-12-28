@@ -746,6 +746,14 @@ func test_drinking_uses_up_the_potion() -> void:
 		check(Registry.statuses.has(id), "%s exists" % id)
 
 
+func test_thrown_potions_break() -> void:
+	var state := _fighter_with([&"poison_potion", &""])
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	check_equal(state.players[1].slots, [&"", &""])
+	check_equal(state.detonate(state.items[-1].uid, Vector3.ONE), {id = &"poison_potion", by = 1, at = Vector3.ONE})
+	check(state.items.all(func(item: Dictionary) -> bool: return item.id != &"poison_potion"), "gone")
+
+
 func test_grenades_are_lit_by_the_throw() -> void:
 	var state := _fighter_with([&"grenade", &""])
 	check(state.burn_fuses(60.0).is_empty(), "not lit in hand")

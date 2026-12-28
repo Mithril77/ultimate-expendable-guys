@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://content/items/ironskin_potion/ironskin_potion.tscn" id="scene"]
 [ext_resource type="Texture2D" path="res://content/items/ironskin_potion/icon.png" id="icon"]
 [ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+[ext_resource type="Resource" path="res://content/items/mystery_potion/throw.tres" id="throw"]
 
 [sub_resource type="Resource" id="drink"]
 script = ExtResource("attack")
@@ -18,4 +19,6 @@ display_name = "Ironskin Potion"
 scene = ExtResource("scene")
 icon = ExtResource("icon")
 light = SubResource("drink")
+heavy = ExtResource("throw")
+liquid = Color(0.5, 0.58, 0.66, 1)
 drinks = Array[StringName]([&"ironskin"])

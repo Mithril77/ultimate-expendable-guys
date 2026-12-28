@@ -30,6 +30,7 @@
 - The Greatsword is as slow as the Sledgehammer and swung with both hands too, but does a lot of damage to people and no extra to pieces. Right click winds up and then spins all the way round, hitting everyone near
 - The Mystery Potion stands on a barrel. Left click drinks it, which uses it up for the round and gives one of eight statuses, each as likely: burning, bleeding, explosive, poisoned, healing, quick, ironskin or double jump
 - The Health, Poison, Speed and Ironskin Potions stand on barrels too, and are drunk the same way, but always give the same status: healing, poisoned, quick or ironskin
+- Right click throws any potion instead, the Mystery Potion too. It breaks on the first thing it hits, with a splash in its colour, and everyone close by gets its status, players and animals alike, the thrower included. Something solid in between protects
 - The Crossbow lies on a wood crate too, and is aimed with both hands. It has four arrows. Left click shoots one, which flies to the crosshair like an autocrossbow's and does the same. After the fourth it is spent, and does nothing until it is back, loaded, the next round
 - Holding the button down keeps punching, shoving or swinging, as fast as the cooldown allows. Throws and shots take a click each
 - Every hit knocks people back: a punch a little, a bat swing a little more, a shove more than that, and a heavy bat swing the most
@@ -130,7 +131,7 @@
 | Claymore | The blast is a pyramid that opens 70 degrees, 6 m long and cut off at floor level, and it goes off at anyone in the first 3 m of that: 200 damage right in front, fading to 50 at the end, so it kills within about 4 m, and 2000 to pieces, fading the same way. Survivors are knocked out |
 | Bear trap | 50 damage, once, and holds for 5 s |
 | Bleeding | 5 damage a second for 8 s, so 40 in all. From barbed wire, swords and the log saw |
-| Potions | Take 0.9 s to work |
+| Potions | Drinking one takes 0.9 s to work. Thrown at 18 m/s, and the splash reaches 2.5 m |
 | Explosive | Flashes red, and after 5 s blows up like a bomb and dies, whatever their health |
 | Poisoned | 3 damage a second for 15 s |
 | Healing | 5 health a second for 10 s, up to full |

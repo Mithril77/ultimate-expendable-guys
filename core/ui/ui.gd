@@ -198,6 +198,7 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Right click  Blow it up")
 	if held and not held.drinks.is_empty():
 		lines.append("Left click  Drink")
+		lines.append("Right click  Throw")
 	var item := game.item_in_reach(player)
 	var body := game.body_in_reach(player)
 	if body == 0 and not game.loaded_in_reach(player).is_empty():

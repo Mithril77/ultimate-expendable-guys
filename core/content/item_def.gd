@@ -18,7 +18,9 @@ extends Resource
 ## A chest. Whoever brings it to the finish keeps it, to open in the menu.
 @export var is_loot := false
 ## A potion: left click drinks it, which uses it up and gives one of these at random, from content/statuses.
+## Right click throws it, and where it breaks it gives that to everyone in the splash.
 @export var drinks: Array[StringName] = []
+@export var liquid := Color.WHITE ## The colour of a potion's splash.
 ## Relative chance of each PropDef.Rarity coming out of a chest, common first.
 @export var loot_chances: Array[float] = [70.0, 30.0, 0.0]
 ## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
