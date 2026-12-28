@@ -747,148 +747,177 @@ def suave_cut():
 
 
 def swept_undercut():
-    """Tightly tapered sides and nape under a curved undercut with swept-back flowing layers and face-framing side strands."""
-    half, under, _ = buzz_cut(.006)
+    """Swept-back layered top with feathered tips and soft face-framing wisps above a curved, tapered undercut."""
+    half, under, _ = buzz_cut(.0055)
     half = [Vector(p) for p in half]
-    for corner, towards, share in ((14, 4, .48), (15, 5, .22)):
+    for corner, towards, share in ((14, 4, .48), (15, 5, .20)):
         step = (half[towards] - half[corner]) * share
         half[corner] += step
         half[corner + len(half) - 27] += step
     base = [Vector(p) for p in half] + [Vector((-p[0], p[1], p[2])) for p in half]
     under = under + [tuple(v + len(half) for v in reversed(f)) for f in under]
+
     middle = Vector((0, -.005, 1.70))
     ears = {i for name, i in body.points.items() if name.startswith("ear")}
     skull = BVHTree.FromPolygons(body.verts, [f for f in body.faces if all(body.weights[v] == body.HEAD for v in f) and not ears & set(f)])
 
-    # Build the upper mass as a radial cap ending on a clean curved undercut line:
-    # open at the forehead, arched cleanly over the ear, curving down to a rounded low point at the back.
-    ANGLES = np.linspace(0, math.tau, 25)[:-1]  # 0=+X right, pi/2=+Y front, pi=-X left, 3pi/2=-Y back
-    RINGS = [0.0, 0.16, 0.34, 0.52, 0.69, 0.84, 0.94, 1.0, 1.04]
+    # Continuous sheet from his right (c=0) to his left (c=1), sweeping from forehead (r=0) over crown to curved undercut edge (r=1).
+    across = [0.0, .14, .28, .50, .72, .86, 1.0]
+    front = [
+        (.080, .034, 1.750), (.068, .068, 1.758), (.042, .096, 1.762),
+        (0.0, .105, 1.758),
+        (-.042, .096, 1.760), (-.068, .068, 1.756), (-.080, .034, 1.748),
+    ]
+    top = [
+        (.088, -.008, 1.758), (.068, .006, 1.786), (.034, .012, 1.800),
+        (-.006, .014, 1.802),
+        (-.044, .010, 1.798), (-.072, .004, 1.780), (-.088, -.010, 1.752),
+    ]
+    # Back edge forms a clean curved undercut line: higher above the ears, curving gently down across the nape.
+    back = [
+        (.084, -.044, 1.742), (.070, -.072, 1.730), (.042, -.092, 1.720),
+        (0.0, -.098, 1.716),
+        (-.042, -.092, 1.720), (-.070, -.072, 1.730), (-.084, -.044, 1.740),
+    ]
 
-    def edge_z(ang):
-        # 0 at back (-Y), 1 at front (+Y)
-        front_f = (math.sin(ang) + 1.0) * 0.5
-        # Curved undercut profile: high above the ears (|cos|=1), sweeping down in a rounded curve at the back.
-        back_dip = max(0.0, -math.sin(ang)) ** 1.35
-        ear_arch = (abs(math.cos(ang)) ** 1.6) * 0.012
-        return 1.724 + 0.032 * (front_f ** 1.2) + ear_arch - 0.028 * back_dip
+    COLS = 18
+    ROWS = [0.0, .06, .14, .24, .36, .49, .62, .75, .87, .95, 1.0]
+    # Deterministic lock-tip lengths for feathered layered tips integrated into the sheet edge (no detached flaps).
+    BACK_TIPS = [0.0, .010, .003, .016, .005, .020, .007, .015, .005, .022, .006, .016, .005, .018, .005, .014, .003, .008, 0.0]
+    CROWN_TIPS = [0.0, .004, .001, .012, .002, .016, .003, .012, .002, .018, .003, .014, .002, .015, .002, .010, .001, .004, 0.0]
 
-    def cap_point(ang, r):
-        cx, cy = math.cos(ang), math.sin(ang)
-        ez = edge_z(ang)
-        edge_dir = Vector((cx, cy, (ez - middle.z) / 0.105)).normalized()
-        top_dir = Vector((0.0, 0.05, 1.0)).normalized()
-        rr = min(r, 1.0)
-        way = top_dir.lerp(edge_dir, rr ** 0.95).normalized()
-        far = skull.ray_cast(middle, way)[3] or 0.092
-        front_f = (cy + 1.0) * 0.5
-        back_f = max(0.0, -cy)
-        thick = 0.026 + 0.014 * front_f + 0.010 * back_f
-        if r > 1.0:
-            thick = 0.004
-        else:
-            ridge = 0.0045 * math.cos(cx * 11.0 + cy * 1.5) * math.sin(rr * math.pi)
-            thick = thick * (0.48 + 0.52 * math.sin(min(rr, 0.95) * math.pi * 0.85)) + ridge
-            if rr > 0.72 and back_f > 0.2:
-                thick += 0.012 * back_f * ((rr - 0.72) / 0.28)
-        return middle + way * (far + thick)
+    def interp_line(line, c):
+        return np.array([np.interp(c, across, [p[k] for p in line]) for k in range(3)])
 
-    points = [cap_point(0.0, 0.0)]
-    ring_idx = [[0] * len(ANGLES)]
-    for r in RINGS[1:]:
+    def spot(c, r, i=0, j=0, sink=False):
+        cc = min(max(c, 0.0), 1.0)
+        inside = math.sin(math.pi * cc)
+        # Subtle off-center swept-back flow (drifting gently toward his left as it travels back).
+        c_flow = min(max(cc + .085 * inside * math.sin(r * math.pi * .85), 0.0), 1.0)
+
+        a = interp_line(front, c_flow)
+        b = interp_line(top, c_flow)
+        d = interp_line(back, c_flow)
+        p_surf = (1 - r) * (1 - 2 * r) * a + 4 * r * (1 - r) * b + r * (2 * r - 1) * d
+
+        way = Vector(p_surf - np.array(middle))
+        # Gentle organic wave across locks (stronger through the middle/back).
+        lock_wave = math.sin(cc * math.pi * 9.0 + r * 1.4)
+        way.x += .0045 * inside * math.sin(r * 6.0 + cc * 2.5)
+        way = way.normalized()
+
+        far = skull.ray_cast(middle, way)[3] or .092
+        if sink:
+            return middle + way * (far - .005)
+
+        # Profile thickness: broad windswept volume across the front-top (not a narrow peak), tapering to feathered overhang at back.
+        across_profile = np.interp(cc, [0.0, .10, .24, .44, .64, .82, .92, 1.0], [.30, .74, .98, 1.02, 1.06, .92, .68, .28])
+        along_profile = np.interp(r, [0.0, .09, .22, .42, .64, .82, .94, 1.0], [.36, .96, 1.08, 1.02, .88, .68, .44, .22])
+        thick = .043 * across_profile * along_profile
+
+        # Sculpted front-to-back lock ridges (integrated into the sheet).
+        ridge_amp = .0060 * np.interp(r, [0.0, .12, .50, .88, 1.0], [.35, 1.0, .95, .75, .25])
+        ridge = ridge_amp * lock_wave * (0.4 + 0.6 * inside)
+
+        # Layered feathered silhouette fanning back and slightly up at the crown, back-and-level at the nape curve.
+        ii = min(max(i, 0), COLS)
+        tip_flare = 0.0
+        drop_z = 0.0
+        back_flare = 0.0
+        if r >= .74:
+            t_back = (r - .74) / .26
+            tip_flare = BACK_TIPS[ii] * (t_back ** 1.3) * (0.40 + 0.60 * inside)
+            back_flare = -tip_flare * 1.10
+            drop_z = tip_flare * .05
+        elif .36 <= r <= .72:
+            t_crown = math.sin((r - .36) / .36 * math.pi)
+            tip_flare = CROWN_TIPS[ii] * t_crown * inside
+            back_flare = -tip_flare * .75
+            drop_z = tip_flare * .45
+
+        pt = middle + way * (far + max(thick + ridge, .0095))
+        # Lift the forehead sweep cleanly up and slightly forward, broader off-center like the reference.
+        if r < .36:
+            lift = math.sin((r / .36) * math.pi) * (inside ** .75)
+            pt.z += .012 * lift
+            pt.y += .009 * lift * (1.0 - r / .36)
+        pt.y += back_flare
+        pt.z += drop_z
+        return pt
+
+    points, rows_idx = [], []
+    for j in range(-1, len(ROWS) + 1):
         row = []
-        for ang in ANGLES:
+        r = ROWS[min(max(j, 0), len(ROWS) - 1)]
+        for i in range(-1, COLS + 2):
+            c = min(max(i / COLS, 0.0), 1.0)
+            is_border = i in (-1, COLS + 1) or j in (-1, len(ROWS))
             row.append(len(points))
-            points.append(cap_point(ang, r))
-        ring_idx.append(row)
+            points.append(spot(c, r, i, j, sink=is_border))
+        rows_idx.append(row)
 
     polygons = []
-    n_ang = len(ANGLES)
-    for k in range(n_ang):
-        nk = (k + 1) % n_ang
-        polygons.append((0, ring_idx[1][nk], ring_idx[1][k]))
-    for ri in range(1, len(RINGS) - 1):
-        hi, lo = ring_idx[ri], ring_idx[ri + 1]
-        for k in range(n_ang):
-            nk = (k + 1) % n_ang
-            polygons.append((hi[k], hi[nk], lo[nk], lo[k]))
+    for hi, lo in zip(rows_idx, rows_idx[1:]):
+        for i in range(COLS + 2):
+            f = [hi[i], lo[i], lo[i + 1], hi[i + 1]]
+            q = [points[v] for v in f]
+            if ((q[0] + q[2]) / 2 - middle).length < ((q[1] + q[3]) / 2 - middle).length:
+                f = f[1:] + f[:1]
+            polygons += [(f[0], f[1], f[2]), (f[0], f[2], f[3])]
+    q = [points[v] for v in polygons[len(polygons) // 2]]
+    if (q[1] - q[0]).cross(q[2] - q[0]).dot(q[0] - middle) < 0:
+        polygons = [tuple(reversed(f)) for f in polygons]
 
-    fixed = []
-    for f in polygons:
-        q = [points[v] for v in f]
-        center = sum(q, Vector()) / len(q)
-        normal = (q[1] - q[0]).cross(q[2] - q[0])
-        fixed.append(f if normal.dot(center - middle) > 0 else f[::-1])
-    polygons = fixed
-
-    def lock(path, out):
+    # Soft, curving side-of-face wisps anchored inside the front sweep, sitting clearly outside the forehead and temple skin.
+    def add_wisp(path, out):
         centres = [Vector(row[:3]) / 1000 for row in path]
         rings = []
-        for i, (at, (_, _, _, w, d)) in enumerate(zip(centres, path)):
-            along = (centres[min(i + 1, len(centres) - 1)] - centres[max(i - 1, 0)]).normalized()
-            across_v = along.cross(Vector(out)).normalized()
-            face = across_v.cross(along)
-            rings.append([at + (across_v * (u * w) + face * (v * d)) / 1000
-                          for u, v in ((-1, 0), (-.35, .92), (.35, .92), (1, 0), (0, -0.6))])
-        rows_r = [[points.append(p) or len(points) - 1 for p in ring] for ring in rings]
-        for hi, lo in zip(rows_r, rows_r[1:]):
+        for idx, (at, (_, _, _, w, d)) in enumerate(zip(centres, path)):
+            along = (centres[min(idx + 1, len(centres) - 1)] - centres[max(idx - 1, 0)]).normalized()
+            side = along.cross(Vector(out)).normalized()
+            face = side.cross(along)
+            rings.append([at + (side * (u * w) + face * (v * d)) / 1000
+                          for u, v in ((-1, 0), (-.35, .9), (.35, .9), (1, 0), (0, -.55))])
+        rr = [[points.append(p) or len(points) - 1 for p in ring] for ring in rings]
+        for hi, lo in zip(rr, rr[1:]):
             for k in range(5):
                 nk = (k + 1) % 5
                 polygons.append((hi[k], hi[nk], lo[nk], lo[k]))
-        polygons.append(tuple(rows_r[-1]))
+        polygons.append(tuple(rr[-1]))
 
-    # Swept-back top locks arching gracefully from the off-center part down into the back curve.
-    lock([(12, 92, 1776, 18, 10), (14, 56, 1806, 26, 12), (8, 2, 1816, 28, 12),
-          (-4, -56, 1804, 24, 10), (-10, -98, 1770, 14, 8), (-10, -116, 1738, 1, 1)], (0, 0, 1))
-    lock([(34, 82, 1772, 16, 9), (42, 42, 1798, 22, 11), (36, -12, 1804, 23, 11),
-          (22, -68, 1788, 19, 10), (12, -104, 1756, 12, 7), (8, -116, 1730, 1, 1)], (.25, 0, 1))
-    lock([(-18, 86, 1774, 17, 9), (-30, 48, 1800, 23, 11), (-34, -8, 1804, 24, 11),
-          (-28, -64, 1790, 19, 10), (-22, -102, 1758, 12, 7), (-18, -116, 1732, 1, 1)], (-.25, 0, 1))
-    lock([(58, 56, 1762, 13, 8), (68, 16, 1782, 19, 10), (62, -38, 1780, 19, 10),
-          (48, -82, 1760, 14, 8), (36, -108, 1734, 1, 1)], (.55, 0, .85))
-    lock([(-54, 58, 1762, 13, 8), (-66, 18, 1782, 19, 10), (-62, -36, 1780, 19, 10),
-          (-48, -80, 1760, 14, 8), (-36, -106, 1734, 1, 1)], (-.55, 0, .85))
+    # Two asymmetric wispy strands curving past the temples toward the eyebrows/cheekbones (well clear of the skull).
+    add_wisp([(-20, 96, 1776, 13, 6.5), (-40, 108, 1756, 10, 5.5), (-50, 102, 1732, 6, 3.8), (-46, 94, 1706, 1, 1)], (-.55, .85, .1))
+    add_wisp([(-52, 74, 1766, 11, 6.0), (-68, 78, 1744, 8, 4.5), (-72, 68, 1718, 4.8, 3.0), (-66, 58, 1696, 1, 1)], (-.85, .50, .05))
+    add_wisp([(28, 92, 1774, 12, 6.0), (46, 104, 1754, 9, 5.0), (54, 98, 1730, 5.5, 3.5), (50, 90, 1708, 1, 1)], (.55, .85, .1))
+    add_wisp([(56, 70, 1764, 10, 5.5), (70, 74, 1742, 7.5, 4.2), (74, 64, 1718, 4.5, 2.8), (68, 54, 1698, 1, 1)], (.85, .50, .05))
 
-    # Feathered back tips following the curved undercut line cleanly without sticking out underneath.
-    for x, y, z, dx, dy, dz, w in (
-        (0, -82, 1756, 0, -34, -14, 22),
-        (28, -76, 1752, 8, -32, -12, 19),
-        (-28, -76, 1752, -8, -32, -12, 19),
-        (52, -62, 1746, 12, -26, -10, 16),
-        (-52, -62, 1746, -12, -26, -10, 16),
-    ):
-        lock([(x, y, z, w, w * .52), (x + dx * .55, y + dy * .55, z + dz * .55, w * .68, w * .38),
-              (x + dx, y + dy, z + dz, 1, 1)], (0, 0, 1))
-
-    # Natural curved side-of-face strands draping down along the temples and cheekbones (not sticking straight forward).
-    lock([(26, 86, 1776, 12, 7), (46, 98, 1756, 10, 6), (56, 94, 1728, 7, 5),
-          (54, 86, 1702, 1, 1)], (.55, .85, 0))
-    lock([(-18, 92, 1778, 13, 8), (-38, 104, 1758, 11, 6), (-50, 98, 1730, 8, 5),
-          (-48, 88, 1700, 1, 1)], (-.55, .85, 0))
-    lock([(-48, 72, 1766, 11, 7), (-66, 78, 1746, 9, 5), (-72, 70, 1722, 6, 4),
-          (-68, 60, 1698, 1, 1)], (-.85, .5, 0))
-    lock([(54, 68, 1764, 10, 6), (68, 74, 1744, 8, 5), (74, 66, 1722, 5, 4),
-          (70, 56, 1700, 1, 1)], (.85, .5, 0))
+    # Map painted points onto (c, r) sheet coords so the flowing strands track the swept-back direction seamlessly.
+    marks = [(c, r) for c in np.linspace(0, 1, 97) for r in np.linspace(0, 1, 49)]
+    near = KDTree(len(marks))
+    for idx, (c, r) in enumerate(marks):
+        near.insert(spot(c, r, round(c * COLS)), idx)
+    near.balance()
 
     def paint(p, n, soft, is_top):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
-        # Flowing swept-back strands matching the wavy sculpted style of Cascading Waves.
-        bend = (y - .01) * 24 + .5 * np.sin(x * 32)
-        drift = .009 * np.sin(bend + z * 18)
-        across_t = (x - drift) * 155 + .52 * np.sin(x * 62 + y * 28)
+        c, r = np.array([marks[near.find(Vector(q))[1]] for q in p]).T
+        # Flowing Cascading-Waves style strands oriented along the swept-back (c, r) flow.
+        bend = r * 14.0 + .55 * np.sin(c * math.pi * 6.0)
+        drift = .022 * np.sin(bend + z * 10.0)
+        across_t = (c - drift) * 58.0 + .50 * np.sin(c * 24.0 + r * 10.0)
         strand = np.cos(across_t)
-        fine = np.sin(1.85 * across_t + y * 24)
-        brush = .48 * strand + .32 * fine + .26 * np.cos(bend + across_t * .20)
-        light = n[:, 2] * .80 + n[:, 1] * .30 - soft[:, 1] * .22
-        top_tone = 1 + (brush + .58 * light > .56).astype(int) - ((light < -.12) | (brush < -.93))
-        top_tone += (z > 1.786) & (brush > .36) & (n[:, 2] > .20)
-        # Shade slightly deeper under the curved back overhang so the undercut curve pops cleanly.
-        top_tone -= (y < -.085) & (n[:, 2] < -.15)
-        # Tightly tapered buzzed sides and nape, fading darker downward.
-        comb = np.floor((z + .32 * y) * DENSITY / 2)
+        fine = np.sin(1.9 * across_t + r * 14.0)
+        brush = .50 * strand + .32 * fine + .24 * np.cos(bend + across_t * .18)
+        light = n[:, 2] * .76 + n[:, 1] * .28 - soft[:, 1] * .20
+        top_tone = 1 + (brush + .55 * light > .52).astype(int) - ((light < -.12) | (brush < -.90))
+        top_tone += (r > .10) & (r < .48) & (brush > .34) & (n[:, 2] > .22)
+        # Subtle shadow underneath the curved back overhang so the undercut line reads clearly.
+        top_tone -= (r > .86) & (n[:, 2] < -.08)
+        # Tightly tapered buzzed sides and nape fading darker toward the lower hairline.
+        comb = np.floor((z + .30 * y) * DENSITY / 2)
         run = np.floor((y + .04 * np.sin(comb * 7)) * DENSITY / 5)
         chance = np.modf(np.abs(np.sin((comb + run * 17) * 12.9898 + 11 * 78.233) * 43758.5453))[0]
-        sides = 1 - (z < 1.694) - (z < 1.666) + ((chance > .80) & (z > 1.706))
+        sides = 1 - (z < 1.692) - (z < 1.662) + ((chance > .82) & (z > 1.704))
         return dye(HAIR, np.clip(np.where(is_top, top_tone, sides), 0, 3))
 
     every = base + points
