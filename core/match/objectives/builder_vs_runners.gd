@@ -5,7 +5,7 @@ extends Objective
 
 
 func is_fight_over(state: MatchState) -> bool:
-	var living_runners := state.runner_ids().filter(func(id: int) -> bool: return state.players[id].alive)
+	var living_runners: Array = state.runner_ids().filter(func(id: int) -> bool: return state.players[id].alive)
 	return living_runners.all(func(id: int) -> bool: return state.players[id].finished)
 
 
