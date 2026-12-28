@@ -1764,6 +1764,21 @@ def spent_crossbow():
     return crossbow(False)
 
 
+def slingshot():
+    """The Slingshot item, a forked branch pointing up +Y with its grip at the origin, shooting towards +X."""
+    parts = [
+        limb((0, -.09, 0), (0, .075, 0), (.016, .019), .017, -.03, None),
+        limb((0, -.05, 0), (0, .045, 0), .021, .021, .05, "rope"),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((0, .06, 0), (0, .13, s * .066), (.018, .015), .015, .03, None, (1, 0, 0)))
+        parts.append(limb((0, .12, s * .064), (0, .215, s * .08), (.015, .013), .014, .06, None, (1, 0, 0)))
+        parts.append(limb((0, .185, s * .076), (0, .2, s * .078), .018, .019, 0, "red", (1, 0, 0)))
+        parts.append(limb((0, .193, s * .077), (-.09, .15, s * .02), .007, .004, 0, "red", (0, 1, 0)))
+    parts.append(limb((-.09, .15, -.026), (-.09, .15, .026), .017, .005, -.05, "rope", (-1, 0, 0)))  # The pouch.
+    return parts, False, PROPS.parent / "items/slingshot", 256
+
+
 def autocrossbow():
     """Autocrossbow: a steel crossbow on a low wooden stand, with cogs on its side.
     2 m square, 0.9 m tall, and it shoots towards -Z from 0.8 m up, low enough to hit a pig."""
@@ -2203,7 +2218,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "crossbow", "spent_crossbow", "slingshot", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

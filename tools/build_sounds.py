@@ -352,6 +352,17 @@ def _(i):
 @sound("arrow_hit", 0.7, 2)
 def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).done()
 
+@sound("slingshot", 0.45, 2)
+def _(i):
+    """The band stretching, let go with a rubbery snap."""
+    return Mix(0.4).put(pluck(near(190), 0.2), 0, 0.9).put(burst(0.05, 900, 5500, 80), 0, 0.9).put(whoosh(0.16, 900, 5500, 0.3), 0.01, 0.6).done()
+
+@sound("slingshot_hit", 0.7, 2)
+def _(i): return Mix(0.4).put(thump(0.14, near(120), 130, 36), 0, 0.9).put(knock("stone", near(420), 0.12), 0, 0.6).put(burst(0.07, 900, 5000, 70), 0, 0.8).done()
+
+@sound("slingshot_land", 0.45, 2)
+def _(i): return Mix(0.4).put(knock("stone", near(620), 0.12), 0, 1).put(knock("stone", near(760), 0.1), 0.09, 0.35).done()
+
 @sound("throw_knife", 0.4)
 def _(i): return Mix(0.4).put(whoosh(0.18, 700, 6000), 0, 1).put(cloth(0.1), 0, 0.3).done()
 

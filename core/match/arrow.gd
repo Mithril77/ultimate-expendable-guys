@@ -1,6 +1,6 @@
 class_name Arrow
 extends Node3D
-## An arrow in flight, dead straight, or a dart, which falls a little. Both stick in what they hit. Every machine flies its own, but only the server's hurts anything.
+## An arrow in flight, dead straight, or a dart or stone, which falls a little. All but stones stick in what they hit. Every machine flies its own, but only the server's hurts anything.
 ## Its origin is its tip, and it flies towards -Z.
 
 const MODEL := preload("res://content/props/autocrossbow/arrow.tscn")
@@ -15,7 +15,7 @@ const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
 var by_hand := false
-var dart: ItemDef ## Null for arrows.
+var dart: ItemDef ## Or a slingshot, whose stones fly the same way. Null for arrows.
 var attack: AttackDef
 var _game: Match
 var _velocity := Vector3.ZERO
@@ -78,6 +78,9 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 
 
 func _stay_in(holder: Node3D, inside: Transform3D) -> void:
+	if dart and dart.stone:
+		queue_free()
+		return
 	_is_stuck = true
 	_left = INF if by_hand else STUCK_TIME # Until the round is over.
 	_holder = holder
@@ -108,6 +111,6 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif not hit.is_empty():
 		_stay_in(hit.collider, hit.collider.global_transform)
-		Sfx.play(&"arrow_land", position)
+		Sfx.play(&"slingshot_land" if dart and dart.stone else &"arrow_land", position)
 		if multiplayer.is_server():
 			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE)

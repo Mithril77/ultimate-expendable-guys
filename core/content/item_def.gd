@@ -50,6 +50,10 @@ extends Resource
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
 ## While nobody has them, they stick in whatever they lie on.
 @export var is_dart := false
+## Loaded or empty: worn flat on the belt.
+@export var is_slingshot := false
+## A slingshot's stone. If set, it shoots these instead of arrows, which fall like darts but are gone once they hit something.
+@export var stone: PackedScene
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03
@@ -82,8 +86,10 @@ func tumbles() -> bool:
 	return is_thrown() or is_thrown_heavily()
 
 
-## One dart, flying towards -Z with its tip at the origin.
+## One dart, flying towards -Z with its tip at the origin, or a stone.
 func dart_model() -> Node3D:
+	if stone:
+		return stone.instantiate()
 	var model: Node3D = scene.instantiate()
 	var tip := (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb().end.y
 	model.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.BACK * tip)

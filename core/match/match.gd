@@ -349,7 +349,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		_dirty = true
 	elif state.shoot(id):
 		_dirty = true
-		shoot_arrow(player.shot_from(aside), id, true, held.id if held.is_dart else &"")
+		shoot_arrow(player.shot_from(aside), id, true, held.id if held.is_dart or held.stone else &"")
 	elif attack.throw_speed > 0.0:
 		var from := player.shot_from(aside)
 		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, attack.throw_speed), player.rotation.y + PI / 2.0): # Edge first.
@@ -808,7 +808,7 @@ func _detonate(uid: int) -> void:
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
-## `by_hand` arrows can't hit them. `dart` is the item, if it is one of those instead.
+## `by_hand` arrows can't hit them. `dart` is the item, if it is one of those or a slingshot instead.
 func shoot_arrow(from: Transform3D, by: int, by_hand := false, dart := &"") -> void:
 	_arrows_shot += 1
 	_show_arrow.rpc(_arrows_shot, from, by, by_hand, dart)
