@@ -12,7 +12,6 @@ slot = &"lower"
 rarity = 1
 bone = &""
 on_skin = true
-hides = Array[StringName]([&"Legs"])
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
 swatches = Array[Color]([Color(0.098, 0.098, 0.114, 1), Color(0.318, 0.133, 0.169, 1), Color(0.255, 0.275, 0.310, 1)])

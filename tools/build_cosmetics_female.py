@@ -4109,8 +4109,14 @@ def laced_shorts():
     cloth = Cloth()
     TIGHTS, BOOT, SOLE, STRAP, BUCKLE, CHAIN = range(6)
 
-    # Sheer tights underneath from above the boot cuff up into the shorts.
-    stockings(cloth, TIGHTS, .355)
+    # Sheer tights underneath built with second_skin() (+1.8 mm off skin, strictly inside the +3.5 mm shorts)
+    # so Legs stays visible without z-fighting.
+    tights_faces = [tuple(f) for i, f in enumerate(body.faces) if (i in body.boxer_faces or any({"thigh", "shin"} & set(body.weights[v]) for v in f)) and max(body.verts[v].z for v in f) > .355]
+    t_points, t_polygons, t_weights = second_skin(tights_faces, .0018, lambda _p, _w: None, 0.0, "midc")
+    t_offset = len(points)
+    points += t_points
+    weights += t_weights
+    polygons += [tuple(i + t_offset for i in f) for f in t_polygons]
 
     # Raised 3D front double-prong rectangular belt buckle, tilted slightly to match her belly contour.
     bx, bz0, bz1, by0, by1 = .029, 1.012, 1.062, .103, .098
