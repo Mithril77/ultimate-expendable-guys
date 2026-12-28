@@ -78,7 +78,22 @@ SCOUT_LINEN = ["4c4a46", "706d67", "8d8a82", "a8a49b", "bcb8ae", "cbc7bd"]
 KNIGHT_BLUE = ["111926", "1a2539", "26344c", "32435e", "42546d"]
 KNIGHT_PALE = ["5f6b7c", "8b939d", "b9bec2", "d0d4d6"]
 KNIGHT_STEEL = ["2f3236", "5a5f65", "7e8388", "a0a5a9", "bdc1c3", "d6d8d8"]  # Like the scout's silver plates.
+DARK_STEEL = ["121317", "21242b", "333842", "494f5c", "646b78", "8c93a0"]  # Blackened steel.
+GOLD_STEEL = ["33230f", "5a401b", "826029", "a6803e", "c5a35e", "e0c78b"]  # Burnished gold plate.
 KNIGHT_LEATHER = ["170c07", "2a180e", "422718", "5a3824", "755036"]
+DARK_LEATHER = ["0c0b0c", "181618", "262326", "363236", "4a454a"]
+KNIGHT_CREAM = ["7d6d50", "a6936e", "cab891", "e0d1ae"]
+COLORS |= {
+    "close_helm": ("KNIGHT_STEEL", [DARK_STEEL, GOLD_STEEL]),  # Blackened steel, burnished gold.
+    "knight_surcoat": (None, [
+        {"KNIGHT_BLUE": ["24080a", "3d0f12", "58171b", "732124", "8c3030"], "KNIGHT_PALE": KNIGHT_CREAM, "KNIGHT_STEEL": DARK_STEEL, "KNIGHT_LEATHER": DARK_LEATHER},  # Crimson with blackened steel.
+        {"KNIGHT_BLUE": ["0e1c11", "172e1d", "22432a", "2e5838", "3e6d48"], "KNIGHT_PALE": KNIGHT_CREAM, "KNIGHT_STEEL": GOLD_STEEL},  # Forest green with burnished gold.
+    ]),
+    "knight_greaves": (None, [
+        {"KNIGHT_STEEL": DARK_STEEL, "GAMBESON_DARK": ["0c0708", "160c0e", "241417", "321c20", "40252a"], "KNIGHT_LEATHER": DARK_LEATHER},  # Blackened steel.
+        {"KNIGHT_STEEL": GOLD_STEEL, "GAMBESON_DARK": ["0a100b", "111c14", "1b2a1e", "253829", "304735"]},  # Burnished gold.
+    ]),
+}
 GAMBESON = ["412911", "6e471c", "986727", "bb8634", "cf9f45", "d8b666"]  # Yellow.
 GAMBESON_DARK = ["090909", "101012", "1a1a1b", "242425", "2e2e2f"]
 GAMBESON_CORD = ["2b251e", "3b342b", "4d4337", "5e5343", "6b5f4e", "776b5a"]
@@ -118,9 +133,11 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
     if name in COLORS:
         palette, others = COLORS[name]
         for number, tones in enumerate(others, 1):
-            own, globals()[palette] = globals()[palette], tones
+            swaps = tones if isinstance(tones, dict) else {palette: tones}
+            own = {k: globals()[k] for k in swaps}
+            globals().update(swaps)
             Image.fromarray(painted()[::-1]).save(COSMETICS / name / f"{name}_{number}.png")
-            globals()[palette] = own
+            globals().update(own)
 
     if weights:  # Bends with the body, so it comes with the body's skeleton.
         rig, naked = body.build()

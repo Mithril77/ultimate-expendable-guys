@@ -76,8 +76,18 @@ cosmetics.RANGER = ["48433a", "676052", "867d6c", "9f9684", "b3aa97", "c3bba8"] 
 cosmetics.COLORS |= {name: ("RANGER", [["48433a", "676052", "867d6c", "9f9684", "b3aa97", "c3bba8"] + ["200b0f", "351319", "4a1d24", "5c272f", "6c323a", "7e3f47"] + ["0f0d0c", "1c1816", "2b2522", "3a322e", "4d443e"] + BRASS + ["141416", "212124"],
                                        ["414245", "5e6064", "7c7e82", "95979a", "a8aaac", "b9bbbc"] + ["0f1620", "1a2533", "273547", "334358", "3f5067", "4d6079"] + ["1b120c", "332217", "4b3323", "62452f", "7b5a40"] + ["4d5157", "7f848a", "b4b8bb"] + ["141416", "212124"]])
                      for name in ("ranger_corset", "ranger_skirt")}  # Wine with black leather, slate blue with steel.
-CRIMSON = ["1f0709", "390e11", "561619", "701f21", "862b2a", "9b3d38"]
-CRIMSON_LINEN = ["57534c", "7d7870", "a09b91", "b9b4a9", "cac5ba"]
+cosmetics.CRIMSON = ["1f0709", "390e11", "561619", "701f21", "862b2a", "9b3d38"]
+cosmetics.CRIMSON_LINEN = ["57534c", "7d7870", "a09b91", "b9b4a9", "cac5ba"]
+cosmetics.COLORS |= {
+    "crimson_plate": (None, [
+        {"CRIMSON": ["1b0b24", "2e143d", "441f59", "5a2c73", "703b8c", "884fa3"], "CRIMSON_LINEN": ["565861", "7c7f8a", "a2a5b0", "bcc0c9", "d0d3db"], "KNIGHT_STEEL": cosmetics.DARK_STEEL, "KNIGHT_LEATHER": cosmetics.DARK_LEATHER},  # Royal purple with blackened steel.
+        {"CRIMSON": ["0c1629", "152747", "1f3a66", "2a4d82", "37609c", "4a75b3"], "CRIMSON_LINEN": ["5d5648", "847b69", "a89f8b", "c2b9a4", "d4ccb8"], "KNIGHT_STEEL": cosmetics.GOLD_STEEL},  # Royal blue with burnished gold.
+    ]),
+    "crimson_greaves": (None, [
+        {"KNIGHT_STEEL": cosmetics.DARK_STEEL, "GAMBESON_DARK": ["0c0810", "160f1c", "23182c", "30223d", "3e2d4d"]},  # Blackened steel.
+        {"KNIGHT_STEEL": cosmetics.GOLD_STEEL, "GAMBESON_DARK": ["080d16", "0f1826", "182438", "22324c", "2d4060"]},  # Burnished gold.
+    ]),
+}
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
 # Chained denim cutoffs: dark leather/denim (0-5), matte rubber sole (6-8), lace tights (9-10), hardware (11-13).
 LACED_HARDWARE = ["4c515a", "8c919b", "cfd3d8"]
@@ -3862,22 +3872,22 @@ def crimson_plate():
         tone = 3 + (ridge < .20) - (ridge > .82) - cosmetics.threads(column, deep, rows)
         tone = np.where((z > .97) & (chance(np.floor(round_ * 2), 9) > .5), tone - 1, tone)
         tone = np.where((z < .60) & (chance(np.floor(round_ * 3), np.floor(z * 14)) > .72), tone - 1, tone)
-        result = dye(CRIMSON, np.maximum(tone, 1))
+        result = dye(cosmetics.CRIMSON, np.maximum(tone, 1))
         cross = np.zeros(len(p), bool)
         for at, along_ in sown:
             x, y = np.abs((p[:, 0] - at.x) * along_.x + (forward - at.y) * along_.y), np.abs(z - at.z)
             close = np.abs((p[:, 0] - at.x) * along_.y - (forward - at.y) * along_.x) < .030
             cross |= close & ((x < .0062) & (y < .0200) | (y < .0062) & (x < .0200))
-        result = np.where((cross & (stuff == TABARD))[:, None], dye(CRIMSON_LINEN, 3 - (ridge > .82)), result)
+        result = np.where((cross & (stuff == TABARD))[:, None], dye(cosmetics.CRIMSON_LINEN, 3 - (ridge > .82)), result)
         # The sleeves: the same red, slashed and cut in points over the white.
         tone = 3 + shade - (long > .72)
         x, y = np.mod(deep + 40, 9) - 4, np.mod(rows, 10) - 5
         cross = (np.abs(x) + np.abs(y) <= 2) & ((x == 0) | (y == 0))
         cut = z < bands[0] + .010 + .007 * np.abs(np.mod(column + deep, 6) - 3)
-        red = np.where((cross & (z > bands[0] + .035))[:, None], dye(CRIMSON_LINEN, 3 + shade), dye(CRIMSON, np.clip(tone, 0, 5)))
+        red = np.where((cross & (z > bands[0] + .035))[:, None], dye(cosmetics.CRIMSON_LINEN, 3 + shade), dye(cosmetics.CRIMSON, np.clip(tone, 0, 5)))
         linen = 3 + shade - (long > .60) * (np.min([np.abs(z - band) for band in bands], axis=0) < .020) * 2 - (long > .88)
         linen = np.where((z > 1.40) & (side < .10), 4 - 2 * (n[:, 2] < -.2) - (np.mod(column + deep, 3) == 0), linen)  # The ruff.
-        linen = dye(CRIMSON_LINEN, np.clip(linen, 0, 4))
+        linen = dye(cosmetics.CRIMSON_LINEN, np.clip(linen, 0, 4))
         red = np.where(cut[:, None], linen, red)
         result = np.where((stuff == SLEEVE)[:, None], red, result)
         result = np.where((stuff == WHITE)[:, None], linen, result)
@@ -3885,12 +3895,12 @@ def crimson_plate():
             on = ((stuff == SLEEVE) | (stuff == WHITE)) & (np.abs(z - band - (side - .165) * .10) < .0085) & (z < 1.3)
             result = np.where(on[:, None], dye(cosmetics.KNIGHT_LEATHER, 2 + (np.abs(z - band - (side - .165) * .10) < .0040)), result)
             result = np.where((on & (np.abs(forward + .045) < .0085) & (n[:, 0] * np.sign(p[:, 0]) > .4))[:, None], dye(cosmetics.BRASS, np.full(len(p), 2)), result)
-        result = np.where((stuff == CLOTH)[:, None], dye(CRIMSON, 2 + shade), result)
+        result = np.where((stuff == CLOTH)[:, None], dye(cosmetics.CRIMSON, 2 + shade), result)
         out = n[:, 0] * np.sign(p[:, 0])
         result = np.where((stuff == GLOVE)[:, None], dye(cosmetics.GAMBESON_DARK, 2 + (out > .3)), result)
         scaled = (stuff == GLOVE) & (out > .25) & (z < .812)
         result = np.where(scaled[:, None], dye(cosmetics.KNIGHT_STEEL, np.where(np.mod(rows, 4) == 0, 1, np.where(np.mod(rows, 4) == 3, 4, 3))), result)
-        result = np.where((stuff == LINING)[:, None], dye(CRIMSON, (z < .96) * 1), result)
+        result = np.where((stuff == LINING)[:, None], dye(cosmetics.CRIMSON, (z < .96) * 1), result)
         result = np.where((stuff == DARK)[:, None], dye(cosmetics.GAMBESON_DARK, 1 + (ridge < .25) + (n[:, 2] > .4)), result)
         # The belts: stitched along both edges, with holes.
         slope = .015 * np.sin(np.radians(round_ * 12))
