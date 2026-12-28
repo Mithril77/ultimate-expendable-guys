@@ -3989,6 +3989,8 @@ def laced_shorts():
     polygons += [tuple(order[name] for name in f) for f in cloth.polygons]
 
     # Mirror the symmetrical shorts, tights, belt buckle, and boots manually so we can add asymmetric chains & cross charms.
+    # cosmetics.build() calls body.on_side(w, "_r") on every vertex when mirror=False, so suffix left-side (-X) limb bones
+    # with "_l" explicitly (which on_side leaves untouched) and keep right-side (+X) unsuffixed or "_r".
     mirrored = []
     for i, p in enumerate(list(points)):
         x, y, z = p
@@ -3997,7 +3999,7 @@ def laced_shorts():
         else:
             mirrored.append(len(points))
             points.append(Vector((-x, y, z)))
-            weights.append({(b[:-2] if b.endswith("_r") else b + "_r" if b in ("thigh", "shin", "foot", "toe") else b): w for b, w in weights[i].items()})
+            weights.append(body.on_side(weights[i], "_l"))
     polygons += [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
 
     # Helper to add asymmetric 3D metallic chain strips & cross charms in front of the shorts.
@@ -4008,7 +4010,7 @@ def laced_shorts():
         n = len(points)
         for i, (cx, cy, cz) in enumerate(path):
             chain_pts.append((cx, cy, cz))
-            held = {"hips": 1.0} if cz > .89 else {"hips": .72, "thigh" if cx >= 0 else "thigh_r": .28}
+            held = {"hips": 1.0} if cz > .89 else {"hips": .72, "thigh_r" if cx >= 0 else "thigh_l": .28}
             # Perpendicular in XZ for ribbon width.
             if i < len(path) - 1:
                 dx, dz = path[i + 1][0] - cx, path[i + 1][2] - cz
@@ -4035,7 +4037,7 @@ def laced_shorts():
     def add_cross(cx, cy, cz, wide=.013, tall=.030, bar_z=.006):
         """Small 3D hanging gothic cross charm facing +Y."""
         cross_boxes.append((cx, cy, cz, wide, tall))
-        held = {"hips": .70, "thigh" if cx >= 0 else "thigh_r": .30}
+        held = {"hips": .70, "thigh_r" if cx >= 0 else "thigh_l": .30}
         def box(x0, x1, z0, z1, y0, y1):
             b = len(points)
             points.extend([
