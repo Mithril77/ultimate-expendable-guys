@@ -1120,3 +1120,33 @@ func test_explosive_props_blow_up_when_destroyed() -> void:
 	state._begin_pick(Registry.props)
 	check_equal([state.props[0].health, state.props[2].health], [claymore.health, turret.health])
 	map.free()
+
+
+func test_bomb_barrels_blow_up_when_destroyed() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"bomb"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place bomb")
+	var bomb_def: ItemDef = Registry.items[&"bomb"]
+	check(bomb_def.health > 0 and bomb_def.health <= 100 and bomb_def.blast != null, "bomb has low health and blast")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	check_equal(state.items.size(), 1)
+	check_equal(state.items[0].health, bomb_def.health)
+	var uid: int = state.items[0].uid
+	var blasts: Array[Dictionary] = []
+	check(state.damage_item(uid, 20, 2, Vector3.INF, blasts) and blasts.is_empty(), "chip damage doesn't explode")
+	check_equal(state.items[0].health, bomb_def.health - 20)
+	# Picking up and dropping preserves remaining health.
+	check(state.pick_up(1, uid, Vector3.ZERO), "pick up damaged bomb")
+	check(state.drop_held(1, Vector3.ZERO), "drop damaged bomb")
+	check_equal(state.items[0].health, bomb_def.health - 20)
+	uid = state.items[0].uid
+	check(state.damage_item(uid, bomb_def.health, 2, Vector3(1, 2, 3), blasts), "destroys dropped bomb")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].id, blasts[0].by, blasts[0].at], [&"bomb", 2, Vector3(1, 2, 3)])
+	check(state.items.is_empty(), "removed when blown up")
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check_equal(state.items[0].health, bomb_def.health)
+	map.free()

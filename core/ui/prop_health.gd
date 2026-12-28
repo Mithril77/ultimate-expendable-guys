@@ -33,3 +33,15 @@ func _draw() -> void:
 		var corner := (camera.unproject_position(middle) - BAR / 2.0).round()
 		draw_rect(Rect2(corner, BAR).grow(2.0), BACK)
 		draw_rect(Rect2(corner, Vector2(BAR.x * placed.health / def.health, BAR.y)), FILL)
+	for item: Dictionary in game.state.items:
+		var def: ItemDef = Registry.items[item.id]
+		var health: int = item.get("health", 0)
+		if def.health <= 0 or health <= 0 or health >= def.health or item.has("inside"):
+			continue
+		var node := game.item_holder.get_node_or_null(str(item.uid)) as Node3D
+		var middle: Vector3 = (node.position if node is LooseItem else node.position + Vector3.UP * MatchState.BOMB_MIDDLE) if node else (item.at if item.has("turn") else item.at + Vector3.UP * MatchState.BOMB_MIDDLE)
+		if body.distance_to(middle) > RANGE + MatchState.BOMB_RADIUS or camera.is_position_behind(middle):
+			continue
+		var corner := (camera.unproject_position(middle) - BAR / 2.0).round()
+		draw_rect(Rect2(corner, BAR).grow(2.0), BACK)
+		draw_rect(Rect2(corner, Vector2(BAR.x * health / def.health, BAR.y)), FILL)

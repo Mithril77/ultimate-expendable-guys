@@ -513,11 +513,19 @@ func _hit_in_arc(attacker_id: int, attack: AttackDef) -> void:
 		if found.holder != attacker_id and attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE) and attacker.can_reach(found.at):
 			if _strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance):
 				_confirm_hit(attacker_id)
-	var part := _prop_in_reach(attacker, attack.reach)
-	if _hurt_prop(part, roundi(attack.damage * attack.prop_damage_scale), attacker_id):
-		_dirty = true
-		var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
-		hear("hit_" + sound_material_of(_prop_of(part)), attacker.global_position + Vector3.UP + ahead)
+	var hit_item := false
+	for found in _destructible_items():
+		if attack.reaches(attacker.global_transform, found.at + Vector3.DOWN * MatchState.BOMB_MIDDLE) and attacker.can_reach(found.at):
+			if _hurt_item(found.uid, roundi(attack.damage * attack.prop_damage_scale), attacker_id, found.at):
+				hit_item = true
+				_dirty = true
+				hear("hit_" + Registry.items[found.id].sound_material, found.at)
+	if not hit_item:
+		var part := _prop_in_reach(attacker, attack.reach)
+		if _hurt_prop(part, roundi(attack.damage * attack.prop_damage_scale), attacker_id):
+			_dirty = true
+			var ahead := attacker.global_basis * Vector3.FORWARD * attack.reach * 0.6
+			hear("hit_" + sound_material_of(_prop_of(part)), attacker.global_position + Vector3.UP + ahead)
 
 
 ## The body of the placed prop a swing hits, or null: the one being looked at, else whatever is in front of the legs.
@@ -674,6 +682,31 @@ func _pass_dead(body: Player, from: Vector3, to: Vector3) -> PackedVector3Array:
 	return best
 
 
+## Every destructible item lying around (not inside a cannon), as {uid, id, node, at}.
+func _destructible_items() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for item: Dictionary in state.items:
+		if item.get("health", 0) <= 0 or item.has("inside"):
+			continue
+		var node := item_holder.get_node_or_null(str(item.uid)) as Node3D
+		if node == null:
+			continue
+		var at := node.position if node is LooseItem else node.position + Vector3.UP * MatchState.BOMB_MIDDLE
+		found.append({uid = item.uid, id = item.id, node = node, at = at})
+	return found
+
+
+func _hurt_item(uid: int, amount: int, by := 0, at := Vector3.INF) -> bool:
+	var blasts: Array[Dictionary] = []
+	if not state.damage_item(uid, amount, by, at, blasts):
+		return false
+	if not blasts.is_empty():
+		_thrown.erase(uid)
+		for blast in blasts:
+			_explode(blast)
+	return true
+
+
 ## Whatever a Wrecking Ball at `at` touches on its way along `heading`. `spared` is who it hit lately -> the tick until when.
 func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary) -> void:
 	var push_from := func(middle: Vector3) -> Vector3:
@@ -693,6 +726,9 @@ func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, sp
 				and _pass_pig(found, at, at + Vector3.UP * 0.01)[1].distance_to(at) < WreckingBall.RADIUS + 0.35:
 			spared[key] = NetworkTime.tick + WreckingBall.SPARED_TICKS
 			_strike_pig(found, attack, push_from.call(found.at), attack.knockout_chance)
+	for found in _destructible_items():
+		if found.at.distance_to(at) < WreckingBall.RADIUS + MatchState.BOMB_RADIUS and _hurt_item(found.uid, FATAL, by, found.at):
+			_dirty = true
 
 
 ## Breaks the prop that a body is part of at once.
@@ -851,8 +887,20 @@ func _explode(first: Dictionary) -> void:
 			elif gap < size.reach:
 				var close := maxf(1.0 - gap / size.close_reach, 0.0)
 				state.damage_prop(placed.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close), blast.by, chain)
+		for found in _destructible_items():
+			var gap := maxf(at.distance_to(found.at) - MatchState.BOMB_RADIUS, 0.0)
+			if gap >= size.reach:
+				continue
+			var cover := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.2, found.at, Player.SOLID_MASK, broken)
+			if not get_world_3d().direct_space_state.intersect_ray(cover).is_empty():
+				continue
+			var close := maxf(1.0 - gap / size.close_reach, 0.0)
+			var before := chain.size()
+			state.damage_item(found.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close), blast.by, found.at, chain)
+			if chain.size() > before:
+				_thrown.erase(found.uid)
 		for next_blast in chain:
-			if not _is_spent_prop(next_blast.uid):
+			if not next_blast.has("uid") or not _is_spent_prop(next_blast.uid):
 				queue.append(next_blast)
 
 
@@ -1021,11 +1069,26 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			strike = _strike_pig.bind(found, arrow.attack, direction, arrow.attack.knockout_chance)
 			struck = found.body
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
+	for found in _destructible_items():
+		var near := Geometry3D.get_closest_points_between_segments(from, to, found.at + Vector3.DOWN * 0.2, found.at + Vector3.UP * 0.2)
+		if near[0].distance_to(near[1]) < MatchState.BOMB_RADIUS and from.distance_to(near[0]) < nearest:
+			nearest = from.distance_to(near[0])
+			var dmg := arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE
+			strike = func() -> bool:
+				if _hurt_item(found.uid, dmg, arrow.by, found.at):
+					_dirty = true
+				hear(&"slingshot_land" if arrow.dart and arrow.dart.stone else &"arrow_land", near[0])
+				return false
+			struck = found.node
+			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	if strike.is_null():
 		return false
 	if strike.call() and arrow.by_hand: # Not for the autocrossbows they placed.
 		_confirm_hit(arrow.by)
-	_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
+	if struck is Player or struck is Pig or state.items.any(func(item: Dictionary) -> bool: return str(item.uid) == struck.name):
+		_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
+	else:
+		_remove_arrow.rpc(arrow.name)
 	return true
 
 

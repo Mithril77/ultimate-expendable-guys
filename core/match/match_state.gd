@@ -7,6 +7,8 @@ extends RefCounted
 const UNARMED := preload("res://core/player/unarmed.tres")
 const LOOSE_DROP_HEIGHT := 1.0
 const CHEST_MIDDLE := 0.22 ## Above its bottom, and about a bomb's.
+const BOMB_MIDDLE := 0.43 ## Middle of a standing bomb barrel above its bottom.
+const BOMB_RADIUS := 0.35
 const LAID_MIDDLE := 0.15 ## Of a weapon that lies on something.
 const PIG_MIDDLE := 0.36 ## Above its feet.
 const BODY := &"body" ## In the slot of someone carrying a body. Match knows whose.
@@ -474,6 +476,23 @@ func damage_prop(uid: int, amount: int, by := 0, blasts: Array[Dictionary] = [])
 	return true
 
 
+## Hurts a destructible item lying around. Returns true if it took damage.
+## If it breaks and has a `blast`, removes it and appends {id, by, at} to `blasts`.
+func damage_item(uid: int, amount: int, by := 0, at := Vector3.INF, blasts: Array[Dictionary] = []) -> bool:
+	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
+	if phase != Phase.FIGHT or index < 0 or amount <= 0 or items[index].get("health", 0) <= 0 or items[index].has("inside"):
+		return false
+	var item: Dictionary = items[index]
+	item.health = maxi(0, item.health - amount)
+	if item.health == 0:
+		items.remove_at(index)
+		var def: ItemDef = Registry.items[item.id]
+		if def.blast:
+			var spot: Vector3 = at if at.is_finite() else item.at + (Vector3.ZERO if item.has("turn") else Vector3.UP * BOMB_MIDDLE)
+			blasts.append({id = item.id, by = by if by != 0 else item.get("by", item.get("owner", 0)), at = spot})
+	return true
+
+
 func _open_cages() -> void:
 	for item: Dictionary in items:
 		if item.has("pig") and item.pig.has("caged") and not props.any(func(placed: Dictionary) -> bool: return placed.uid == item.from and placed.health > 0):
@@ -857,6 +876,7 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var id: StringName = items[index].id
 	var chest_from: int = items[index].get("from", 0)
 	var fuse: float = items[index].get("fuse", Registry.items[id].fuse_seconds)
+	var health: int = items[index].get("health", 0)
 	var pig: Dictionary = items[index].get("pig", {})
 	var fired: int = items[index].get("fired", 0)
 	items.remove_at(index)
@@ -868,6 +888,8 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	player.pig = pig if not pig.is_empty() else player.pig
 	if fuse > 0.0 and not Registry.items[id].is_grenade: # Picking it up lights it. Whoever had it last gets the credit.
 		player.bomb = {fuse = fuse, by = player_id}
+		if health > 0:
+			player.bomb.health = health
 	return true
 
 
@@ -938,7 +960,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 	if Registry.items[id].is_loot or Registry.items[id].is_person:
 		items[-1].from = player.chest_from
 	if not player.bomb.is_empty() and Registry.items[id].fuse_seconds > 0.0 and not Registry.items[id].is_grenade:
-		items[-1].merge(player.bomb)
+		items[-1].merge(player.bomb, true)
 		player.bomb = {}
 	if Registry.items[id].animal_health > 0:
 		items[-1].pig = player.pig
@@ -976,6 +998,8 @@ func _lay_out_item(placed: Dictionary) -> void:
 		items[-1].merge({side = placed.rot, on = placed.uid})
 	if Registry.items[def.item].is_loot or Registry.items[def.item].is_person:
 		items[-1].from = placed.uid
+	if Registry.items[def.item].health > 0:
+		items[-1].owner = placed.owner
 	if Registry.items[def.item].is_person:
 		if not placed.has("look"): # The same one comes back every round.
 			placed.look = randi()
@@ -990,6 +1014,8 @@ func last_uid() -> int:
 
 func _add_item(id: StringName, at: Vector3, yaw: float) -> void:
 	items.append({uid = _next_uid, id = id, at = at, yaw = yaw})
+	if Registry.items[id].health > 0:
+		items[-1].health = Registry.items[id].health
 	if Registry.items[id].animal_health > 0:
 		items[-1].pig = {health = Registry.items[id].animal_health, out = 0.0, statuses = {}}
 	_next_uid += 1
