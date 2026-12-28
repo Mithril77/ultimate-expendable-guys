@@ -1,9 +1,11 @@
 extends Trap
-## Blows up at the first living thing within its blast, in front of it (-Z), all at once and only forwards. Spent until the next round.
+## Blows up at the first living thing close in front of it (-Z), all at once and only forwards. Spent until the next round.
 
 const DAMAGE := 200
 const PROP_DAMAGE := 2000
 const REACH := 6.0
+const SENSOR_REACH := REACH / 2.0
+const TIP := 0.5 ## The cone's point is this far behind the mine.
 const FADE := 8.0 ## Damage would fade to nothing this far out, so at REACH a quarter is left.
 const HALF_ANGLE := deg_to_rad(35.0)
 const PUSH := 22.0
@@ -28,38 +30,27 @@ func _process(_delta: float) -> void:
 
 
 func _is_triggered(game: Match) -> bool:
-	return _harm.get_overlapping_bodies().any(func(body: Node3D) -> bool: return _is_living(body, game) and _is_ahead(body) and _sees(body))
+	return _harm.get_overlapping_bodies().any(func(body: Node3D) -> bool: return _is_living(body, game) and _is_ahead(body, SENSOR_REACH) and _sees(body))
 
 
 ## Only in the instant it goes off, and not behind it, to its sides or through walls.
 func _reaches(body: Node3D) -> bool:
-	return _since <= 0.0 and _is_ahead(body) and _sees(body, true)
+	return _since <= 0.0 and _is_ahead(body, REACH) and _sees(body, true)
 
 
-func _is_ahead(body: Node3D) -> bool:
-	var way := to_local(_middle(body))
-	return Vector2(way.x, way.z).length() <= REACH and absf(Vector2(-way.z + 0.5, way.x).angle()) <= HALF_ANGLE
+## Whether it is in the cone that opens in front of the mine and ends `reach` ahead.
+func _is_ahead(body: Node3D, reach: float) -> bool:
+	var way := to_local(_middle(body)) - Vector3(0, _muzzle.position.y, TIP)
+	return -way.z <= reach + TIP and Vector2(way.x, way.y).length() <= -way.z * tan(HALF_ANGLE)
 
 
-## The fan that _is_ahead() allows, as high as `Harm`, to show while placing it.
-func zone_mesh() -> Mesh:
-	var outline: Array[Vector3] = [Vector3(-0.7 * tan(HALF_ANGLE), 0, -0.2)]
-	for i in range(-8, 9):
-		var angle := HALF_ANGLE * i / 8.0
-		var length := 0.5 * cos(angle) + sqrt(REACH * REACH - pow(0.5 * sin(angle), 2.0))
-		outline.append(Vector3(length * sin(angle), 0, 0.5 - length * cos(angle)))
-	outline.append(outline[0] * Vector3(-1, 1, 1))
-	var low := Vector3.UP * 0.03
-	var high := Vector3.UP * 3.5
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in outline.size():
-		var a := outline[i]
-		var b := outline[(i + 1) % outline.size()]
-		for point: Vector3 in [a + low, b + low, b + high, a + low, b + high, a + high,
-				outline[0] + low, a + low, b + low, outline[0] + high, a + high, b + high]:
-			tool.add_vertex(point)
-	return tool.commit()
+## The blast and, inside it, where it goes off, from the muzzle on. To show while placing it.
+func zones() -> Array[CylinderMesh]:
+	var start: float = -$Muzzle.position.z
+	var cones: Array[CylinderMesh] = []
+	for reach: float in [REACH, SENSOR_REACH]:
+		cones.append(PropModel.cone((start + TIP) * tan(HALF_ANGLE), (reach + TIP) * tan(HALF_ANGLE), reach - start))
+	return cones
 
 
 func hurt(body: Node3D, game: Match) -> void:
@@ -80,12 +71,12 @@ func hurt(body: Node3D, game: Match) -> void:
 		hurt(carried, game)
 
 
-## Whatever pieces stand in the way, each once.
+## Whatever pieces stand in the way, each once. Only the upper half of the cone, or it would always break its own floor.
 func _go_off(game: Match) -> void:
 	var hit := {}
-	for x in range(-3, 4):
-		for y in range(0, 4):
-			var way := Vector3(0, 0, -REACH).rotated(Vector3.RIGHT, deg_to_rad(y * 8.0)).rotated(Vector3.UP, HALF_ANGLE * x / 3.0)
+	for ring in range(0, 4):
+		for turn in range(0, 11):
+			var way := Vector3(REACH * tan(HALF_ANGLE * ring / 3.0), 0, -REACH).rotated(Vector3.BACK, PI * turn / 10.0)
 			var found := _ray(_muzzle.global_position + global_basis * way)
 			if not found.is_empty() and _share(found.position) > hit.get(found.collider, 0.0):
 				hit[found.collider] = _share(found.position)

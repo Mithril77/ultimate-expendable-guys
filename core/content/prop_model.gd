@@ -25,8 +25,10 @@ static func create(def: PropDef) -> Node3D:
 
 ## For placing it: a see-through red zone where it goes off and hurts people, or else a red arrow where it shoots.
 static func add_hints(root: Node3D) -> void:
-	if root.has_method(&"zone_mesh"): # Its area is only a rough box around the real zone.
-		_add_hint(root, root.zone_mesh(), Vector3.ZERO)
+	var muzzle := root.get_node_or_null(^"Muzzle")
+	if root.has_method(&"zones"): # Its area is only a rough box around the real ones.
+		for zone: CylinderMesh in root.zones():
+			_add_hint(muzzle, zone, Vector3.FORWARD * zone.height / 2.0)
 		return
 	var has_zone := false
 	for area in root.get_children():
@@ -35,10 +37,9 @@ static func add_hints(root: Node3D) -> void:
 		has_zone = true
 		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
 			_add_hint(shape, _zone_mesh(shape.shape), Vector3.ZERO)
-	var muzzle := root.get_node_or_null(^"Muzzle")
 	if muzzle and not has_zone:
-		_add_hint(muzzle, _cone(0.05, 0.05, 0.8), Vector3.FORWARD * 0.5)
-		_add_hint(muzzle, _cone(0.17, 0.0, 0.35), Vector3.FORWARD * 1.075)
+		_add_hint(muzzle, cone(0.05, 0.05, 0.8), Vector3.FORWARD * 0.5)
+		_add_hint(muzzle, cone(0.17, 0.0, 0.35), Vector3.FORWARD * 1.075)
 
 
 static func _add_hint(parent: Node, mesh: Mesh, at: Vector3) -> void:
@@ -63,19 +64,19 @@ static func _zone_mesh(shape: Shape3D) -> Mesh:
 	if shape is ConvexPolygonShape3D:
 		var near: Vector3 = shape.points[0]
 		var far: Vector3 = shape.points[-1]
-		return _cone(Vector2(near.x, near.y).length(), Vector2(far.x, far.y).length(), near.z - far.z)
+		return cone(Vector2(near.x, near.y).length(), Vector2(far.x, far.y).length(), near.z - far.z)
 	var box := BoxMesh.new()
 	box.size = (shape as BoxShape3D).size
 	return box
 
 
-static func _cone(near: float, far: float, length: float) -> CylinderMesh:
-	var cone := CylinderMesh.new()
-	cone.bottom_radius = near
-	cone.top_radius = far
-	cone.height = length
-	cone.radial_segments = 16
-	return cone
+static func cone(near: float, far: float, length: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = near
+	mesh.top_radius = far
+	mesh.height = length
+	mesh.radial_segments = 16
+	return mesh
 
 
 ## Every mesh in a model, with where it sits relative to the root.
