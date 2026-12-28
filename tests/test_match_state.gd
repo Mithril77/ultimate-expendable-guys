@@ -126,6 +126,17 @@ func test_round_runs_until_everyone_finishes_or_dies() -> void:
 	check_equal(state.phase, Phase.SCORE)
 
 
+func test_only_someone_elses_hat_is_stolen() -> void:
+	var state := _to_fight(2)
+	state.players[1].outfit.hat = &"bucket"
+	state.players[1].hat = &"bucket"
+	check_equal(state.stolen_hat(1), &"")
+	state.players[1].hat = &"pot"
+	check_equal(state.stolen_hat(1), &"pot")
+	state.players[1].hat = &""
+	check_equal(state.stolen_hat(1), &"")
+
+
 func test_finish_scoring() -> void:
 	var state := MatchState.new(null, ReachFinishObjective.new())
 	for id in [1, 2, 3]:

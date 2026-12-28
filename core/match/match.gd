@@ -7,6 +7,8 @@ extends Node3D
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
 
+var new_hat := &"" ## The one the local player has just unlocked by finishing in it, until the round is over.
+
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"normal"
@@ -463,6 +465,8 @@ func _finish(id: int) -> void:
 			hear(brought.thanks, get_player(id).global_position + Vector3.UP * 1.5) # The clip waits a moment, for the finish sound.
 		if state.players[id].looted != &"":
 			_receive_chest.rpc_id(id, state.players[id].looted)
+		if state.players[id].alive and state.stolen_hat(id) != &"":
+			_receive_hat.rpc_id(id, state.stolen_hat(id))
 		if _carrying.has(id):
 			_finish(_carrying[id])
 
@@ -1194,6 +1198,13 @@ func _receive_chest(id: StringName) -> void:
 	Collection.add_chest(id)
 
 
+## For whoever wore someone else's to the finish: theirs to wear from now on.
+@rpc("authority", "call_local", "reliable")
+func _receive_hat(id: StringName) -> void:
+	if Collection.unlock(id):
+		new_hat = id
+
+
 @rpc("authority", "call_local", "reliable")
 func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) -> void:
 	if not multiplayer.is_server():
@@ -1201,6 +1212,8 @@ func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) ->
 			set_mode(mode)
 		set_map(map_name)
 		state.from_dict(data)
+	if state.phase != MatchState.Phase.FIGHT:
+		new_hat = &""
 	_sync_players()
 	_sync_props()
 	_sync_items()

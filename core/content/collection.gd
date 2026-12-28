@@ -51,6 +51,16 @@ static func add_chest(id: StringName) -> void:
 	file.save(FILE)
 
 
+## Returns false if they owned it already.
+static func unlock(id: StringName) -> bool:
+	if owns(id):
+		return false
+	var file := _load()
+	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [id])
+	file.save(FILE)
+	return true
+
+
 ## Uses up a chest and unlocks something new. Returns what, or &"" if there is no chest or nothing left to get.
 static func open_chest(id: StringName) -> StringName:
 	var options := left_in(id)

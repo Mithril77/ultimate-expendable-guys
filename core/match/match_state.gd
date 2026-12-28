@@ -457,6 +457,12 @@ func finish(player_id: int) -> bool:
 	return true
 
 
+## The hat a player is wearing if they came without it, or &"".
+func stolen_hat(player_id: int) -> StringName:
+	var player: Dictionary = players[player_id]
+	return player.hat if player.hat != player.outfit.hat else &""
+
+
 func load_pig(item: Dictionary, cannon: int, barrel: Transform3D) -> void:
 	item.merge({loaded = cannon, at = barrel.origin, turn = barrel.basis.get_rotation_quaternion()}, true)
 

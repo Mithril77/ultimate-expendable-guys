@@ -319,6 +319,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			var left := " (%d left)" % (def.placements - me.laid) if def.placements > 1 else ""
 			return "%s: place your %s%s  %d\nClick to place, R to rotate, %sSpace / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock, "T to tilt, " if def.tilts() else ""]
 		MatchState.Phase.FIGHT:
+			if me.finished and game.new_hat != &"":
+				var also := " So is the %s!" % Registry.items[me.looted].display_name if me.looted != &"" else ""
+				return "You made it, and the %s is yours to keep!%s  %d" % [Registry.cosmetics[game.new_hat].display_name, also, clock]
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
 			if me.brought != &"":
