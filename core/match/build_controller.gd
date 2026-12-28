@@ -3,7 +3,7 @@ extends Node3D
 ## whenever they have no body. The green/red preview is only a hint; the server makes the real decision.
 
 ## How far in front of the character props are placed, in metres.
-const REACH := 6.0
+const REACH := 3.0
 
 @export var game: Match
 
