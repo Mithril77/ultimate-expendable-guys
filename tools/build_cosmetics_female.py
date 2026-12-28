@@ -645,33 +645,40 @@ def long_straight():
 
     def paint(p, n, soft, swings):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        side = p[:, 0]
-        turn = np.arctan2(y - MIDDLE.y, side)
-        # Flowy per-strand mapping: gentle S-curve drift along z so strands sweep instead of running rigidly straight.
-        base_u = np.where(swings, side, .112 * turn)
-        sway = .0085 * np.sin((z - 1.46) * 18.0 + base_u * 26.0) + .0045 * np.cos((z - 1.38) * 31.0 - base_u * 17.0)
-        across = base_u + sway
-        strand = np.floor(across / .0052)
-        chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
-
-        # Fine overlapping sub-strand variation for a softer, silkier flow in the 4-tone palette.
-        sub = np.floor((across + .0026) / .0048)
-        tone = 1 + (chance(strand, 1) > .58).astype(int) - (chance(strand, 2) > .82)
-        tone -= (chance(sub, 13) > .86) & (chance(strand, 14) < .65)
-        # Sweeping crown/temple highlight band broken per strand.
-        arch_z = z + .16 * x * x + .008 * np.sin(base_u * 40.0)
-        crown_sheen = (arch_z > 1.592 + .014 * chance(strand, 3)) & (arch_z < 1.638 + .015 * chance(strand, 4)) & (chance(strand, 8) > .20)
-        tone += crown_sheen & (n[:, 2] > .12)
-        # Gentle mid-to-lower flowy sheen curving across the ends.
-        wave_z = z + .016 * np.sin(base_u * 28.0 + .6)
-        low_sheen = (wave_z > 1.375 + .030 * chance(strand, 5)) & (wave_z < 1.455 + .032 * chance(strand, 9)) & (chance(strand, 7) > .30)
-        tone += low_sheen & (soft[:, 1] < .30)
-        # Subtle shadow at the parting, deep top crown, and inner underside.
+        nx = n[:, 0] * np.sign(p[:, 0])
+        turn = np.arctan2(y - MIDDLE.y, x)
+        # Front curtains fan gently outward off the part with soft sheen around the curve of the head.
+        front = (y > .004) & (z > 1.525)
+        comb = np.where(front, x + .76 * (z - 1.60), .108 * turn + .009 * np.sin(26 * z))
+        ridge = np.cos(comb * 136 + .75 * np.sin(comb * 54))
+        light = nx * np.cos(turn) + n[:, 1] * np.sin(turn) + .7 * n[:, 2]
+        tone = 1 + (ridge + .6 * light > .58).astype(int) - ((ridge < -.94) | (light < .10))
+        tone += (np.abs(z - 1.635 + 2.8 * x * x) < .016) & (light > .50) & (ridge > -.24)
         tone -= (x < .009) & (y > -.03) & (z > 1.608)
-        tone -= (z > 1.656 + .012 * chance(strand, 6)) & (chance(strand, 10) > .42)
-        inside = swings & (np.where(y < -.040, n[:, 1] > -.12, n[:, 1] < .10))
-        tone = np.where(inside, np.minimum(tone, 1) - (chance(strand, 11) > .62), tone)
-        return cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
+
+        # Smooth, staggered waves sweeping across the locks down the back and sides (gentler than Cascading Waves).
+        side = p[:, 0]
+        bend = (z - 1.29) * 23 + .55 * np.sin(side * 24 + .5)
+        drift = .012 * np.sin(bend + side * 10) + .005 * np.sin(z * 38 - side * 16)
+        across = np.where(swings, side, .114 * np.arctan2(side, MIDDLE.y - y))
+        strand = (across - drift) * 150 + .55 * np.sin(across * 64 + z * 28)
+        fine = np.sin(1.80 * strand + z * 20)
+        brush = .46 * np.cos(strand) + .32 * fine + .32 * np.cos(bend + strand * .20)
+        b_light = -soft[:, 1] + 3.8 * side * soft[:, 0] + .5 * soft[:, 2]
+        back = 1 + (brush + .44 * b_light > .50).astype(int) - ((b_light < -.12) | (brush < -.95))
+        back += (brush > .76) & (b_light > .50)
+
+        # Carry layered strand detail around the sides and underneath the moving hair.
+        behind = y < -.042
+        inside = swings & np.where(behind, (n[:, 1] > -.12) | (b_light < -.12), n[:, 1] < .16)
+        edge = y + .112 + .010 * np.cos(bend)
+        under = strand * .75 + 142 * edge
+        glint = .63 * np.cos(under + .6 * np.sin(bend)) + .37 * np.sin(1.7 * under + bend)
+        shadow = (glint > -.16).astype(int) + (glint > .52)
+        side_flow = 1 + (brush + .48 * (n[:, 1] + .42 * nx) > .56).astype(int) - ((n[:, 1] < -.10) | (brush < -.95))
+        side_flow += (np.cos(bend + .55 * np.sin(strand * .6)) > .72) & (n[:, 1] + .4 * nx > .50) & (brush > -.30)
+        outer = np.where(behind, back, np.where(swings, side_flow, tone))
+        return cosmetics.dye(cosmetics.HAIR, np.where(inside, shadow, outer))
 
     fitted = under_hat(points, polygons, {})
     for i, p in enumerate(points[:crown]):
