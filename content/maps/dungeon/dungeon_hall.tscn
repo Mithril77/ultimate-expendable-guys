@@ -1,0 +1,245 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/maps/dungeon/dungeon_hall.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/dungeon/dungeon_hall.png" id="png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="shape1"]
+size = Vector3(9.200, 1.000, 8.600)
+
+[sub_resource type="BoxShape3D" id="shape2"]
+size = Vector3(17.200, 1.000, 16.000)
+
+[sub_resource type="BoxShape3D" id="shape3"]
+size = Vector3(17.200, 1.000, 24.600)
+
+[sub_resource type="BoxShape3D" id="shape4"]
+size = Vector3(8.600, 1.000, 25.200)
+
+[sub_resource type="BoxShape3D" id="shape5"]
+size = Vector3(0.800, 14.000, 9.200)
+
+[sub_resource type="BoxShape3D" id="shape6"]
+size = Vector3(0.800, 14.000, 9.200)
+
+[sub_resource type="BoxShape3D" id="shape7"]
+size = Vector3(17.200, 14.000, 0.800)
+
+[sub_resource type="BoxShape3D" id="shape8"]
+size = Vector3(17.200, 14.000, 0.800)
+
+[sub_resource type="BoxShape3D" id="shape9"]
+size = Vector3(4.600, 12.800, 8.600)
+
+[sub_resource type="BoxShape3D" id="shape10"]
+size = Vector3(4.600, 12.800, 8.600)
+
+[sub_resource type="BoxShape3D" id="shape11"]
+size = Vector3(8.000, 4.800, 8.600)
+
+[sub_resource type="BoxShape3D" id="shape12"]
+size = Vector3(0.800, 12.000, 48.600)
+
+[sub_resource type="BoxShape3D" id="shape13"]
+size = Vector3(17.600, 1.000, 48.600)
+
+[sub_resource type="BoxShape3D" id="shape14"]
+size = Vector3(17.600, 12.000, 0.800)
+
+[sub_resource type="BoxShape3D" id="shape15"]
+size = Vector3(8.800, 12.800, 12.600)
+
+[sub_resource type="BoxShape3D" id="shape16"]
+size = Vector3(4.000, 12.800, 16.000)
+
+[sub_resource type="BoxShape3D" id="shape17"]
+size = Vector3(8.800, 12.800, 16.600)
+
+[sub_resource type="BoxShape3D" id="shape18"]
+size = Vector3(8.800, 8.800, 24.000)
+
+[sub_resource type="BoxShape3D" id="shape19"]
+size = Vector3(0.800, 4.000, 24.000)
+
+[sub_resource type="BoxShape3D" id="shape20"]
+size = Vector3(3.600, 10.200, 1.400)
+
+[sub_resource type="BoxShape3D" id="shape21"]
+size = Vector3(3.600, 10.200, 1.400)
+
+[sub_resource type="BoxShape3D" id="shape22"]
+size = Vector3(4.000, 5.200, 1.400)
+
+[sub_resource type="BoxShape3D" id="shape23"]
+size = Vector3(6.600, 5.200, 1.200)
+
+[sub_resource type="BoxShape3D" id="shape24"]
+size = Vector3(6.600, 5.200, 1.200)
+
+[node name="Dungeon_hall" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -0.500, 20.300)
+shape = SubResource("shape1")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -0.500, 8.000)
+shape = SubResource("shape2")
+
+[node name="Shape3" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -0.500, -20.300)
+shape = SubResource("shape3")
+
+[node name="Shape4" type="CollisionShape3D" parent="."]
+position = Vector3(12.300, -0.500, -4.000)
+shape = SubResource("shape4")
+
+[node name="Shape5" type="CollisionShape3D" parent="."]
+position = Vector3(-8.400, -7.000, -4.000)
+shape = SubResource("shape5")
+
+[node name="Shape6" type="CollisionShape3D" parent="."]
+position = Vector3(8.400, -7.000, -4.000)
+shape = SubResource("shape6")
+
+[node name="Shape7" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -7.000, 0.400)
+shape = SubResource("shape7")
+
+[node name="Shape8" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -7.000, -8.400)
+shape = SubResource("shape8")
+
+[node name="Shape9" type="CollisionShape3D" parent="."]
+position = Vector3(-6.300, 6.400, 20.300)
+shape = SubResource("shape9")
+
+[node name="Shape10" type="CollisionShape3D" parent="."]
+position = Vector3(6.300, 6.400, 20.300)
+shape = SubResource("shape10")
+
+[node name="Shape11" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 10.400, 20.300)
+shape = SubResource("shape11")
+
+[node name="Shape12" type="CollisionShape3D" parent="."]
+position = Vector3(-8.400, 6.000, -8.300)
+shape = SubResource("shape12")
+
+[node name="Shape13" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 12.500, -8.300)
+shape = SubResource("shape13")
+
+[node name="Shape14" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 6.000, -32.400)
+shape = SubResource("shape14")
+
+[node name="Shape15" type="CollisionShape3D" parent="."]
+position = Vector3(12.400, 6.400, 14.300)
+shape = SubResource("shape15")
+
+[node name="Shape16" type="CollisionShape3D" parent="."]
+position = Vector3(10.000, 6.400, -4.000)
+shape = SubResource("shape16")
+
+[node name="Shape17" type="CollisionShape3D" parent="."]
+position = Vector3(12.400, 6.400, -24.300)
+shape = SubResource("shape17")
+
+[node name="Shape18" type="CollisionShape3D" parent="."]
+position = Vector3(12.400, 8.400, -4.000)
+shape = SubResource("shape18")
+
+[node name="Shape19" type="CollisionShape3D" parent="."]
+position = Vector3(16.400, 2.000, -4.000)
+shape = SubResource("shape19")
+
+[node name="Shape20" type="CollisionShape3D" parent="."]
+position = Vector3(-3.800, 5.100, 24.500)
+shape = SubResource("shape20")
+
+[node name="Shape21" type="CollisionShape3D" parent="."]
+position = Vector3(3.800, 5.100, 24.500)
+shape = SubResource("shape21")
+
+[node name="Shape22" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 6.600, 24.500)
+shape = SubResource("shape22")
+
+[node name="Shape23" type="CollisionShape3D" parent="."]
+position = Vector3(-8.900, 2.600, 24.400)
+shape = SubResource("shape23")
+
+[node name="Shape24" type="CollisionShape3D" parent="."]
+position = Vector3(8.900, 2.600, 24.400)
+shape = SubResource("shape24")
+
+[node name="Light1" type="OmniLight3D" parent="."]
+position = Vector3(14.0, 2.9, -14.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 1.9
+omni_range = 11.0
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(14.0, 2.9, -4.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 1.9
+omni_range = 11.0
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(14.0, 2.9, 6.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 1.9
+omni_range = 11.0
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 5.2, 20.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 2.6
+omni_range = 14.0
+
+[node name="Light5" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 7.6, -28.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 4.0
+omni_range = 20.0
+
+[node name="Light6" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 7.6, -20.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.4
+omni_range = 20.0
+
+[node name="Light7" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 7.6, -10.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.4
+omni_range = 20.0
+
+[node name="Light8" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 7.6, 2.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.4
+omni_range = 20.0
+
+[node name="Light9" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 7.6, 12.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.4
+omni_range = 20.0
+
+[node name="Light10" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 4.2, 26.8)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 2.2
+omni_range = 12.0

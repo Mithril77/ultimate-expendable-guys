@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/cosmetics/knight_surcoat/knight_surcoat.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/knight_surcoat/knight_surcoat_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/knight_surcoat/knight_surcoat_2.png" id="color_2"]
 
 [resource]
 script = ExtResource("script")
@@ -11,4 +13,5 @@ rarity = 2
 bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Torso"])
-swatches = Array[Color]([Color(0.196, 0.275, 0.408, 1)])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.196, 0.275, 0.408, 1), Color(0.451, 0.129, 0.141, 1), Color(0.180, 0.345, 0.220, 1)])

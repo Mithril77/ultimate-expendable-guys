@@ -10,5 +10,6 @@ rounds = 1
 deal_seconds = 10.0
 slots = 4
 fight_seconds = 0.0
+countdown_seconds = 5.0
 score_seconds = 4.0
 over_seconds = 8.0

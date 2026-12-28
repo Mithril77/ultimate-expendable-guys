@@ -476,6 +476,21 @@ func test_swing_only_reaches_the_arc_in_front() -> void:
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 0, -3)), "too far")
 	check(not bat.reaches(Transform3D.IDENTITY, Vector3(0, 2, -1)), "too high")
 
+	var chest := Transform3D(Basis.IDENTITY, Vector3(0, 1.1, 0))
+	var high_target := Vector3(0, 2.0, -1.8)
+	check(not bat.reaches(chest, high_target, 0.4, 1.8), "level swing misses target on a 2 m ledge")
+	var pitched_up := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(40.0)), Vector3(0, 1.1, 0))
+	check(bat.reaches(pitched_up, high_target, 0.4, 1.8), "looking up hits target on a 2 m ledge")
+
+	var punch: AttackDef = MatchState.UNARMED.light
+	var edge := Vector3(0.85, 0, -0.85) # 45 deg off center: outside 35 deg half-arc, inside with 0.4 m body radius.
+	check(not punch.reaches(chest, edge, 0.0, 1.8), "point outside narrow punch arc misses")
+	check(punch.reaches(chest, edge, 0.4, 1.8), "body width catches glancing punch")
+	check(not punch.reaches(chest, Vector3(-0.7, 0, 0.7), 0.4, 1.8), "body width still does not hit behind left")
+
+	var spin: AttackDef = Registry.items[&"greatsword"].heavy
+	check(spin.reaches(chest, Vector3(0, 0, 1.8), 0.4, 1.8), "360 spin hits behind")
+
 
 func test_the_dead_drop_everything_and_killers_score() -> void:
 	var state := _fighter_with([&"bat", &"bat"])
@@ -1039,6 +1054,11 @@ func test_dealing_goes_on_until_one_is_left() -> void:
 		state.add_player(id, "P%d" % id, OUTFIT)
 	state.start_match(Registry.props)
 	check_equal([state.phase, state.players[1].slots.size()], [Phase.FIGHT, 4])
+	check_equal(state.hold_left, 5.0)
+	check(not state.can_act(1), "frozen during countdown")
+	check(not state.hand_out(0.0, Registry.props, {}), "no item during countdown")
+	check(state.tick(state.rules.countdown_seconds, Registry.props), "countdown ends")
+	check(state.can_act(1), "free after countdown")
 	for i in 4:
 		check(state.hand_out(state.rules.deal_seconds if i > 0 else 0.0, Registry.props, {}), "deal %d" % i)
 	check(not state.hand_out(0.1, Registry.props, {}), "not yet")
@@ -1083,3 +1103,250 @@ func test_props_can_be_carried() -> void:
 		var size: Vector3 = (model.get_child(0) as MeshInstance3D).get_aabb().size
 		check(size[size.max_axis_index()] < 0.4 and size.length() > 0.2, "%s: carried at %s" % [id, size])
 		model.free()
+
+
+func test_explosive_props_blow_up_when_destroyed() -> void:
+	var state := _match_with(3)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"claymore"
+	state.players[2].prop = &"magic_floor"
+	state.players[3].prop = &"pyro_turret"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place claymore")
+	check(state.place_prop(2, Vector3i(4, 2, 4), 0, map), "place floor")
+	check(state.place_prop(3, Vector3i(4, 2, 4), 0, map), "place pyro turret on floor")
+	var claymore: PropDef = Registry.props[&"claymore"]
+	var turret: PropDef = Registry.props[&"pyro_turret"]
+	check(claymore.blast != null and claymore.health <= 100, "claymore is low health and explosive")
+	check(turret.blast != null and turret.health <= 100, "pyro turret is low health and explosive")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	var blasts: Array[Dictionary] = []
+	check(state.damage_prop(state.props[0].uid, 10, 2, blasts) and blasts.is_empty(), "chip damage doesn't explode")
+	check(state.damage_prop(state.props[0].uid, claymore.health, 2, blasts), "breaks claymore")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].prop, blasts[0].by], [&"claymore", 2])
+	check(blasts[0].at.is_equal_approx(claymore.center_at(state.props[0].cell, state.props[0].rot)), "blast at claymore center")
+	blasts.clear()
+	check(not state.damage_prop(state.props[0].uid, 10, 2, blasts) and blasts.is_empty(), "no second blast")
+	# Breaking the floor holding the pyro turret collapses and detonates it too, crediting its owner when by == 0.
+	check(state.damage_prop(state.props[1].uid, 99999, 0, blasts), "breaks supporting floor")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].prop, blasts[0].by], [&"pyro_turret", 3])
+	state._begin_pick(Registry.props)
+	check_equal([state.props[0].health, state.props[2].health], [claymore.health, turret.health])
+	map.free()
+
+
+func test_bomb_barrels_blow_up_when_destroyed() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"bomb"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place bomb")
+	var bomb_def: ItemDef = Registry.items[&"bomb"]
+	check(bomb_def.health > 0 and bomb_def.health <= 100 and bomb_def.blast != null, "bomb has low health and blast")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	check_equal(state.items.size(), 1)
+	check_equal(state.items[0].health, bomb_def.health)
+	var uid: int = state.items[0].uid
+	var blasts: Array[Dictionary] = []
+	check(state.damage_item(uid, 20, 2, Vector3.INF, blasts) and blasts.is_empty(), "chip damage doesn't explode")
+	check_equal(state.items[0].health, bomb_def.health - 20)
+	# Picking up and dropping preserves remaining health.
+	check(state.pick_up(1, uid, Vector3.ZERO), "pick up damaged bomb")
+	check(state.drop_held(1, Vector3.ZERO), "drop damaged bomb")
+	check_equal(state.items[0].health, bomb_def.health - 20)
+	uid = state.items[0].uid
+	check(state.damage_item(uid, bomb_def.health, 2, Vector3(1, 2, 3), blasts), "destroys dropped bomb")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].id, blasts[0].by, blasts[0].at], [&"bomb", 2, Vector3(1, 2, 3)])
+	check(state.items.is_empty(), "removed when blown up")
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check_equal(state.items[0].health, bomb_def.health)
+	# Taking damage while carried keeps hurting it and blows it up in hand at 0.
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up fresh bomb")
+	blasts.clear()
+	check(state.damage_held_bomb(1, 20, 2, blasts) and blasts.is_empty(), "chip carried bomb")
+	check_equal(state.players[1].bomb.health, bomb_def.health - 20)
+	check(state.damage_held_bomb(1, bomb_def.health, 2, blasts), "detonate carried bomb")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"bomb", 2, 1])
+	check(state.players[1].bomb.is_empty() and state.players[1].slots[0] == &"", "cleared from hand")
+	map.free()
+
+
+func test_grenades_and_c4_blow_up_when_destroyed_unless_held() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"grenade_crate"
+	state.players[2].prop = &"c4_crate"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place grenade crate")
+	check(state.place_prop(2, Vector3i(2, 0, 0), 0, map), "place c4 crate")
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	var grenade_def: ItemDef = Registry.items[&"grenade"]
+	var c4_def: ItemDef = Registry.items[&"c4"]
+	check(grenade_def.health > 0 and c4_def.health > 0, "grenade and c4 have health")
+	# Blowing up a grenade lying on its crate works.
+	var blasts: Array[Dictionary] = []
+	check(state.damage_item(state.items[0].uid, grenade_def.health, 2, Vector3.INF, blasts), "breaks laid grenade")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"grenade", 2])
+	# Held C4 cannot be damaged while carried, but a thrown C4 brick can be destroyed and detonated.
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up c4")
+	blasts.clear()
+	check(not state.damage_held_bomb(1, 999, 2, blasts) and blasts.is_empty(), "held c4 is not damaged")
+	check(state.throw_brick(1, Vector3(1, 1, 1), Vector3.FORWARD * 5.0), "throw c4 brick")
+	check(state.damage_item(state.items[0].uid, 10, 2, Vector3.INF, blasts) and blasts.is_empty(), "chip thrown c4")
+	check(state.damage_item(state.items[0].uid, c4_def.health, 2, Vector3(2, 1, 0), blasts), "destroys thrown c4")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"c4", 2])
+	check(state.blow_up(1).is_empty(), "trigger does nothing after brick is destroyed")
+	# Thrown live grenade can also be destroyed mid-fuse, while held grenade cannot.
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up grenade")
+	blasts.clear()
+	check(not state.damage_held_bomb(1, 999, 2, blasts) and blasts.is_empty(), "held grenade is not damaged")
+	check(state.throw_item(1, Vector3(1, 1, 1), Vector3.FORWARD * 5.0), "throw grenade")
+	check(state.damage_item(state.items[-1].uid, grenade_def.health, 2, Vector3(3, 1, 0), blasts), "destroys thrown grenade")
+	check_equal([blasts.size(), blasts[0].id, blasts[0].by], [1, &"grenade", 2])
+	map.free()
+
+
+func _bvr_match(player_count := 3) -> MatchState:
+	var state := MatchState.new(Registry.modes[&"builder_vs_runners"].rules, BuilderVsRunnersObjective.new())
+	for id in range(1, player_count + 1):
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	return state
+
+
+func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
+	var state := _bvr_match(3)
+	var b := state.builder_id
+	var runners := state.runner_ids()
+	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
+	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
+	check(not state.players[b].alive and runners.all(func(id: int) -> bool: return state.players[id].alive), "runners wait alive in clearing while builder picks")
+	# Runner pool contains only weapons and potions.
+	check_equal(state.runner_offers.size(), runners.size() + 2)
+	for offer: Dictionary in state.runner_offers:
+		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is weapon or potion" % offer.id)
+	# Roll finishes; builder picks prop 1 and starts placing while runners can still pick gear.
+	state.tick(state.rules.roll_seconds, Registry.props)
+	check(state.pick_prop(b, 0), "builder picks first prop")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+	var r0: int = runners[0]
+	var r1: int = runners[1]
+	check(state.pick_prop(r0, 0), "runner picks gear simultaneously during builder PLACE")
+	check_equal(state.players[r0].slots[0], Registry.props[state.runner_offers[0].id].item)
+	check(not state.pick_prop(r0, 1), "runner cannot pick twice")
+	# Builder places round 1 -> moves to placement round 2 (since 2 runners).
+	var map := _map()
+	state.players[b].prop = &"box"
+	check(not state.place_prop(r0, Vector3i(0, 0, 0), 0, map), "runners never place blocks")
+	for i in Registry.props[&"box"].placements:
+		check(state.place_prop(b, Vector3i(i * 2, 0, 0), 0, map), "builder places box %d" % i)
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.placement_round], [Phase.PICK, 2])
+	# Finish round 2 -> fight begins with 5s gate countdown and unpicked runner auto-assigned gear.
+	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+	state.tick(state.rules.place_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.hold_left], [Phase.FIGHT, 5.0])
+	check(state.players[b].alive and state.players[r1].slots[0] != &"", "builder spawns and slow runner gets gear")
+	check(not state.can_act(b) and not state.can_act(r0), "nobody acts during 5s gate countdown")
+	check(not state.damage(r0, 50, b), "no damage during 5s gate countdown")
+	check(state.tick(5.0, Registry.props), "gate countdown ends")
+	check(state.can_act(b) and state.can_act(r0), "both sides act once gate opens")
+	# Snapshot round-trip keeps all Builder vs Runners state.
+	var copy := MatchState.new(state.rules, BuilderVsRunnersObjective.new())
+	copy.from_dict(state.to_dict())
+	check_equal([copy.builder_id, copy.score_goal, copy.team_score], [b, state.score_goal, state.team_score])
+	map.free()
+
+
+func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
+	var state := _bvr_match(4)
+	var b := state.builder_id
+	var runners := state.runner_ids()
+	state._begin_fight()
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	check(not state.finish(b), "builder cannot finish")
+	# Friendly fire works, but does not award kill points.
+	check(state.damage(runners[0], 100, runners[1]), "friendly fire kills teammate")
+	check_equal(state.players[runners[1]].kills, 0)
+	# Builder killing a runner does not award kill points.
+	check(state.damage(runners[1], 100, b), "builder kills runner")
+	check_equal(state.players[b].kills, 0)
+	# Runner killing the builder awards a kill, and fight continues while a runner is still alive.
+	check(state.damage(b, 100, runners[2]), "runner kills builder")
+	check_equal(state.players[runners[2]].kills, 1)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.FIGHT)
+	# Dead runner carried to finish still gets post-mortem credit even with no prop.
+	check(state.finish(runners[0]), "dead runner finishes post-mortem")
+	# Surviving runner finishes with a pig -> fight ends and collective points are awarded.
+	state.players[runners[2]].slots[0] = &"pig"
+	state.players[runners[2]].pig = {health = 100, out = 0.0, statuses = {}}
+	check(state.finish(runners[2]), "living runner finishes with pig")
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.SCORE)
+	var expected := state.rules.kill_points + state.rules.post_mortem_points + state.rules.finish_points + state.rules.pig_points
+	check_equal(state.team_score, expected)
+	# Next round clears previous round's runner weapon/potion.
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.round_number], [Phase.PICK, 2])
+	check(state.players[runners[2]].slots[0] == &"", "runner gear lasts one round only")
+
+
+func test_builder_vs_runners_ten_rounds_and_winners() -> void:
+	# Builder wins if runners fail to reach the goal after 10 rounds.
+	var state := _bvr_match(2)
+	var b := state.builder_id
+	var r: int = state.runner_ids()[0]
+	for round_i in 10:
+		state._begin_fight()
+		state.tick(state.rules.countdown_seconds, Registry.props)
+		state.damage(r, 100, b)
+		state.tick(0.1, Registry.props)
+		check_equal(state.phase, Phase.SCORE)
+		state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.runners_won()], [Phase.MATCH_OVER, false])
+	check_equal(state.winners(), [b])
+	# Runners win early once collective points reach the goal (20 per runner = 40 -> 4 rounds for 2 runners).
+	var win_state := _bvr_match(3)
+	var wr := win_state.runner_ids()
+	for round_i in 4:
+		win_state._begin_fight()
+		win_state.tick(win_state.rules.countdown_seconds, Registry.props)
+		for id: int in wr:
+			check(win_state.finish(id), "all runners finish without too-easy penalty")
+		win_state.tick(0.1, Registry.props)
+		win_state.tick(win_state.rules.fade_seconds + win_state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([win_state.phase, win_state.runners_won()], [Phase.MATCH_OVER, true])
+	check_equal(win_state.winners().size(), wr.size())
+
+
+func test_dungeon_allows_tunnel_floor_wall_and_ceiling_placement() -> void:
+	var state := _bvr_match(2)
+	var dungeon: MapRoot = Registry.maps[&"dungeon"].scene.instantiate()
+	# Inside the wide grand hall: floor, west/east walls (x = -8..8), and 12 m ceiling accept props.
+	check(state.can_place(Registry.props[&"wall"], Vector3i(0, 0, 2), 0, dungeon), "wall on hall floor")
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, 2), 0, dungeon), "spikes on hall floor")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(-4, 2, 2), dungeon).is_empty(), "trap on hall west wall")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(3, 2, 0), dungeon).is_empty(), "trap on hall east wall")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(0, 5, 2), dungeon).is_empty(), "trap on 12 m hall ceiling")
+	# Middle pit (z = -8..0 -> cells z = -4..-1) has no floor, so spikes cannot sit over air.
+	check(not state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, -2), 0, dungeon), "no floor over middle pit")
+	# 1-tile side tunnel (x = 12..16 -> cells 6..7, y = 0..4 -> cells 0..1, z = -16..8 -> cells -8..3) accepts props.
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(6, 0, -2), 0, dungeon), "spikes in side tunnel")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(7, 1, -2), dungeon).is_empty(), "trap on side tunnel outer wall")
+	# Solid rock between hall and side tunnel, clearing outside portcullis, and Finish are off-limits.
+	check(not state.can_place(Registry.props[&"box"], Vector3i(10, 0, -4), 0, dungeon), "cannot build inside rock pillar")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(0, 0, 30), 0, dungeon), "cannot build in runner clearing")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(0, 0, -28), 0, dungeon), "cannot build on Finish")
+	dungeon.free()
+
+

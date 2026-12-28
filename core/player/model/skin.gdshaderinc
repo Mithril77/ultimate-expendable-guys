@@ -3,7 +3,8 @@
 render_mode diffuse_toon, specular_disabled; // Toon: the roughness is how soft the edge of the shade is.
 uniform float outline_mark = 0.05; // The roughness. Highlight changes it to outline whoever wears this.
 uniform sampler2D albedo : source_color, filter_nearest_mipmap;
-uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments, or thin hair: goes over the skin.
+uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments (lower), or thin hair: goes over the skin.
+uniform sampler2D under_upper : source_color, filter_nearest_mipmap, hint_default_transparent; // Upper undergarments: goes over skin and lower.
 uniform bool on_skin = false; // For thin hair: there is only skin_tone under it, no albedo.
 uniform vec3 skin_tone : source_color = vec3(0.749, 0.537, 0.424);
 // Where to paint the irises (red) and their shaded top (green). UV2.x is 1 on the eyebrows. Clothes have neither.
@@ -34,6 +35,8 @@ void fragment() {
 	vec2 part = texture(face, UV).rg;
 	vec4 worn = texture(under, UV);
 	vec3 body = mix(on_skin ? skin_tone : texture(albedo, UV).rgb, worn.rgb, worn.a);
+	vec4 worn_upper = texture(under_upper, UV);
+	body = mix(body, worn_upper.rgb, worn_upper.a);
 	ALBEDO = body * (1.0 - part.r - part.g) + part.r * iris + part.g * iris_shade;
 	vec4 makeup = texture(paint, UV);
 	if (distance(makeup.rgb, PAINTED_SKIN) < 0.02) {

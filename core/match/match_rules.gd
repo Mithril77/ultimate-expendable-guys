@@ -21,9 +21,14 @@ extends Resource
 @export var pick_seconds := 15.0
 @export var place_seconds := 45.0
 @export var fight_seconds := 60.0 ## 0 is no limit.
+## Seconds everyone is held on their starting spot when a fight begins, before they can move or act.
+@export var countdown_seconds := 0.0
 ## If set, there is no picking and placing: every fight starts at once on an empty map, and this often everyone still
 ## alive gets a random item or a prop to place.
 @export var deal_seconds := 0.0
+## One player is chosen at random to build and defend the finish; everyone else runs as a team, picking a weapon or
+## potion each round while the builder places as many props as there are runners. `win_score` is points needed per runner.
+@export var builder_vs_runners := false
 ## How many items a player can carry.
 @export var slots := 2
 @export var score_seconds := 8.0

@@ -16,5 +16,7 @@ extends Resource
 @export var is_lobby := false
 ## For the modes that have this set too: everyone starts in a place of their own, and there is no finish.
 @export var last_standing := false
+## For Builder vs Runners: a runner spawn box with a gate and a long course to the finish where the builder starts.
+@export var builder_vs_runners := false
 
 var id := &""

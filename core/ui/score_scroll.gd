@@ -73,29 +73,34 @@ func follow(state: MatchState, online: bool) -> void:
 
 
 func _read(state: MatchState) -> void:
-	_win_score = state.rules.win_score
+	_win_score = state.win_goal()
 	_columns = _win_score + SPARE_COLUMNS
 	_rows.clear()
 	_unheard.clear()
-	_legend.assign(KINDS.keys().filter(func(kind: StringName) -> bool: return not KINDS[kind].has("rare")))
-	for player: Dictionary in state.players.values():
+	_legend.assign(KINDS.keys().filter(func(kind: StringName) -> bool:
+		return not KINDS[kind].has("rare") and (not state.rules.builder_vs_runners or kind != &"first")))
+	var sources: Array[Dictionary] = []
+	if state.rules.builder_vs_runners:
+		sources.append({name = "Runners", earned = state.team_earned})
+	else:
+		for player: Dictionary in state.players.values():
+			sources.append({name = player.name, earned = player.earned})
+	for source in sources:
 		var blocks: Array[Dictionary] = []
-		for entry: Array in player.earned:
+		for entry: Array in source.earned:
 			if entry[0] != state.round_number:
 				_add_block(blocks, entry, -INF)
-		_rows.append({name = player.name, blocks = blocks})
+		_rows.append({name = source.name, blocks = blocks})
 	var start := OPEN_SECONDS + KIND_GAP
 	for kind in KINDS:
 		var most := 0
-		var row := 0
-		for player: Dictionary in state.players.values():
+		for row in sources.size():
 			var points := 0
-			for entry: Array in player.earned:
+			for entry: Array in sources[row].earned:
 				if entry[0] == state.round_number and entry[1] == kind:
 					_add_block(_rows[row].blocks, entry, start + points * POINT_SECONDS)
 					points += entry[2]
 			most = maxi(most, points)
-			row += 1
 		for i in most:
 			_unheard.append(start + i * POINT_SECONDS)
 		if most > 0:
@@ -111,6 +116,19 @@ func _add_block(blocks: Array[Dictionary], entry: Array, at: float) -> void:
 
 
 func _write_title(state: MatchState) -> void:
+	if state.rules.builder_vs_runners:
+		var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
+		if state.phase == MatchState.Phase.MATCH_OVER:
+			if state.runners_won():
+				_title = "Runners win!"
+				_subtitle = "The prize is a %s each!" % Registry.items[Match.WIN_CHEST].display_name
+			else:
+				_title = "%s wins!" % builder_name
+				_subtitle = "The builder held them off — prize: %s!" % Registry.items[Match.WIN_CHEST].display_name
+		else:
+			_title = "Round %d of %d" % [state.round_number, state.rules.rounds]
+			_subtitle = "Builder: %s   |   Runners need %d points" % [builder_name, _win_score]
+		return
 	_title = "Round %d" % state.round_number
 	_subtitle = "First to %d wins" % _win_score
 	if state.phase == MatchState.Phase.MATCH_OVER:
@@ -162,10 +180,11 @@ func _draw_paper() -> void:
 	var row_height := _row_height()
 	var bottom := ROWS_Y + _rows.size() * row_height
 	var cell := minf(BLOCK.x, BARS_WIDTH / _columns)
-	for mark in range(0, _win_score, 5):
+	var step := 5 if _win_score <= 50 else 10 if _win_score <= 100 else 25
+	for mark in range(0, _win_score, step):
 		var x := BARS_X + mark * cell
 		_paper.draw_rect(Rect2(x - PIXEL, ROWS_Y, PIXEL, bottom - ROWS_Y), INK if mark == 0 else FAINT_INK)
-		if mark > 0 and _win_score - mark > 1:
+		if mark > 0 and _win_score - mark > step / 2:
 			_paper.draw_string(TEXT_FONT, Vector2(x - 30, ROWS_Y - 6), str(mark), HORIZONTAL_ALIGNMENT_CENTER, 60, 21, Color(INK, 0.5))
 	for i in _rows.size():
 		_draw_row(_rows[i], ROWS_Y + i * row_height, row_height, cell)

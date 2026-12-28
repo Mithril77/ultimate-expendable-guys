@@ -145,6 +145,7 @@ var _spawn_target := 0
 var _spawn_transform := Transform3D.IDENTITY
 var _spawn_form := Form.NONE
 var _spawn_tick := 0
+var _spawn_stuck := 0
 var _stop_tick := NEVER
 var _stop_form := Form.NONE
 var _events: Array[Dictionary] = [] ## Server only: everything done to this player so far, as {tick} and any of velocity, out (in ticks), stuck (in ticks), inside (in ticks), quick and air_jump (in ticks), speed_scale, at, carrying and carried_by.
@@ -239,6 +240,7 @@ func eye_height() -> float:
 func apply_data(data: Dictionary) -> void:
 	# Before a ragdoll copies what he is wearing.
 	visual.set_body(data.outfit.female)
+	visual.set_hide_under(data.outfit.get("hide_under", false))
 	for slot in Outfit.SLOTS:
 		visual.put_on(slot, data.hat if slot == &"hat" else data.outfit[slot])
 	if alive and data.health < _health:
@@ -262,7 +264,7 @@ func apply_data(data: Dictionary) -> void:
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
-	name_label.text = data.name
+	name_label.text = "%s (Builder)" % data.name if _match.state.is_builder(player_id) else data.name
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
@@ -276,10 +278,11 @@ func _on_back(data: Dictionary) -> ItemDef:
 
 
 ## Server only. Takes effect on the next simulated tick.
-func respawn(where: Transform3D, as_form: Form) -> void:
+func respawn(where: Transform3D, as_form: Form, hold_seconds := 0.0) -> void:
 	_spawn_transform = where
 	_spawn_form = as_form
 	_spawn_tick = NetworkTime.tick + 1
+	_spawn_stuck = _to_ticks(hold_seconds)
 	_stop_tick = NEVER
 	_spawn_target += 1
 
@@ -391,17 +394,44 @@ func travel() -> Vector3:
 	return speed
 
 
-## Where an arrow, hat or grenade from this player starts: on the line of the crosshair, which in third person
-## runs `aside` metres to the right of the eyes.
-func shot_from(aside: float) -> Transform3D:
-	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0))
+const MUZZLE_SIDE := 0.28 ## Right-hand projectile spawn offset from the centre line.
+const MUZZLE_DROP := 0.15 ## Below eye height, matching the held weapon.
+const SHOT_AIM_RANGE := 80.0
+const SHOT_AIM_NEAREST := 2.0 ## Closer than this, fire straight ahead instead of bending sideways.
+const MAX_SHOT_BEND := deg_to_rad(15.0) ## Most a close crosshair hit can steer a shot off forward.
+
+
+## The crosshair's ray starting at this player's eye plane (never behind them at the camera).
+func _crosshair_line(aside: float) -> Transform3D:
+	var aim := Basis.from_euler(Vector3(look_pitch, rotation.y, 0.0))
 	var eyes := global_position + Vector3.UP * eye_height()
 	var start := eyes + aim.x * clampf(aside, 0.0, camera_rig.SHOULDER)
 	if not _ray(eyes, start).is_empty():
 		start = eyes
-	if _ray(start, start - aim.z).is_empty():
-		start -= aim.z * 0.6
 	return Transform3D(aim, start)
+
+
+## Where a bolt, stone, dart, knife, hat or grenade leaves this player: from the hand/weapon,
+## steered onto whatever is under the crosshair within a tight forward cone.
+func shot_from(aside: float) -> Transform3D:
+	var line := _crosshair_line(aside)
+	var eyes := global_position + Vector3.UP * eye_height()
+	var muzzle := eyes + line.basis.x * minf(clampf(aside, 0.0, camera_rig.SHOULDER), MUZZLE_SIDE) - line.basis.y * MUZZLE_DROP
+	if not _ray(eyes, muzzle).is_empty():
+		muzzle = eyes
+	var forward := -line.basis.z
+	var far := line.origin + forward * SHOT_AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var dir := forward
+	if hit.is_empty():
+		dir = muzzle.direction_to(far)
+	elif line.origin.distance_to(hit.position) >= SHOT_AIM_NEAREST:
+		dir = muzzle.direction_to(hit.position)
+	var bend := forward.angle_to(dir)
+	if bend > MAX_SHOT_BEND:
+		dir = forward.slerp(dir, MAX_SHOT_BEND / bend).normalized()
+	return Transform3D(Basis.looking_at(dir, line.basis.y), muzzle)
 
 
 ## How fast something this player throws starts out: exactly along `aim`, or running and jumping would throw it off.
@@ -413,7 +443,7 @@ func throw_velocity(aim: Vector3, speed: float) -> Vector3:
 ## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
 ## whatever is under the crosshair.
 func toss_direction(spot: Vector3, aside: float) -> Vector3:
-	var line := shot_from(aside)
+	var line := _crosshair_line(aside)
 	var far := line.origin - line.basis.z * TOSS_AIM_RANGE
 	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -422,9 +452,49 @@ func toss_direction(spot: Vector3, aside: float) -> Vector3:
 	return spot.direction_to(hit.position) if line.origin.distance_to(hit.position) > TOSS_AIM_NEAREST else -line.basis.z
 
 
+const BODY_RADIUS := 0.4
+const MELEE_AIM_TURN := deg_to_rad(45.0) ## Most a crosshair target can steer a swing away from facing.
+const MELEE_AIM_PITCH := deg_to_rad(65.0) ## Steepest up or down a melee swing tilts.
+const MELEE_AIM_MIN := 0.25 ## Closer than this on the crosshair line, converge at reach instead.
+
+
+func chest_height() -> float:
+	return 1.1 if stance == Stance.STAND else 0.75
+
+
+func body_height() -> float:
+	if form == Form.DEAD or is_knocked_out():
+		return 0.6
+	return 1.8 if stance == Stance.STAND else 1.25
+
+
+## Origin and aimed direction of a melee swing: at the chest, steered towards whatever
+## is under the crosshair (accounting for third-person shoulder offset) within a forward cone.
+func melee_from(reach: float, aside: float, level := false) -> Transform3D:
+	var chest := global_position + Vector3.UP * chest_height()
+	if level:
+		return Transform3D(Basis(Vector3.UP, rotation.y), chest)
+	var line := _crosshair_line(aside)
+	var far := line.origin - line.basis.z * (reach + 1.0)
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var focus := line.origin - line.basis.z * reach
+	if not hit.is_empty() and line.origin.distance_to(hit.position) >= MELEE_AIM_MIN:
+		focus = hit.position
+	var to_focus := focus - chest
+	if to_focus.length_squared() < 0.001:
+		return Transform3D(Basis.from_euler(Vector3(clampf(look_pitch, -MELEE_AIM_PITCH, MELEE_AIM_PITCH), rotation.y, 0.0)), chest)
+	var dir := to_focus.normalized()
+	var yaw := rotation.y
+	if Vector2(dir.x, dir.z).length_squared() > 0.01:
+		yaw += clampf(angle_difference(rotation.y, atan2(-dir.x, -dir.z)), -MELEE_AIM_TURN, MELEE_AIM_TURN)
+	var pitch := clampf(asin(clampf(dir.y, -1.0, 1.0)), -MELEE_AIM_PITCH, MELEE_AIM_PITCH)
+	return Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)), chest)
+
+
 ## False if there is a wall between this player's chest and a point.
 func can_reach(point: Vector3) -> bool:
-	return _ray(global_position + Vector3.UP * 1.1, point).is_empty()
+	return _ray(global_position + Vector3.UP * chest_height(), point).is_empty()
 
 
 ## When hurt, killed or knocked out.
@@ -474,7 +544,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		fall_top = global_position.y
 		events_taken = _events.size()
 		out_until = 0
-		stuck_until = 0
+		stuck_until = _spawn_tick + _spawn_stuck if _spawn_stuck > 0 else 0
 		inside_until = 0
 		quick_until = 0
 		air_jump_until = 0

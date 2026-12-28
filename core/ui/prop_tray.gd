@@ -49,25 +49,49 @@ func setup(for_match: Match) -> void:
 	game.changed.connect(_refresh)
 
 
+func is_open() -> bool:
+	return _open
+
+
+func _is_runner_tray() -> bool:
+	return game != null and game.state.is_runner(multiplayer.get_unique_id())
+
+
+func _offers() -> Array:
+	return game.state.runner_offers if _is_runner_tray() else game.state.offers
+
+
+func _can_pick_now() -> bool:
+	return game.state.can_pick_runner() if _is_runner_tray() else game.state.can_pick()
+
+
 func _refresh() -> void:
-	var picking := game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
+	var runner := _is_runner_tray()
+	var me := game.local_player_data()
+	var picking := false
+	if runner:
+		picking = game.state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE] and not me.is_empty() and not me.picked_item and not game.state.runner_offers.is_empty()
+	else:
+		picking = game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
+	var list := _offers()
+	if _open:
+		for i in mini(_bodies.size(), list.size()):
+			if list[i].taken_by != 0 and _bodies[i]:
+				_take(i)
 	if picking and not _open:
 		_deal()
 	elif not picking and _open:
 		_close()
-	if _open:
-		for i in _bodies.size():
-			if game.state.offers[i].taken_by != 0 and _bodies[i]:
-				_take(i)
 
 
 func _deal() -> void:
 	_open = true
 	_clear()
 	_set_running(true)
-	var ids := game.state.offers.map(func(offer: Dictionary) -> StringName: return offer.id)
+	var list := _offers()
+	var ids := list.map(func(offer: Dictionary) -> StringName: return offer.id)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([game.state.round_number, ids])
+	rng.seed = hash([game.state.round_number, game.state.placement_round, _is_runner_tray(), ids])
 	var shrink := minf(1.0, sqrt(ROOMY_COUNT / ids.size()))
 	for i in ids.size():
 		_add_prop(Registry.props[ids[i]], i, shrink)
@@ -104,7 +128,7 @@ func _animate(to_scale: Vector2, to_alpha: float, trans: Tween.TransitionType, e
 
 func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var model := PropModel.create(def)
-	if not def.is_the_point():
+	if _is_runner_tray() or not def.is_the_point():
 		# Just the item, without the prop it lies on.
 		model.free()
 		model = Node3D.new()
@@ -156,10 +180,11 @@ func _take(index: int) -> void:
 	body.freeze = true
 	body.collision_layer = 0
 	body.collision_mask = 0
-	var mine: bool = game.state.offers[index].taken_by == multiplayer.get_unique_id()
+	var list := _offers()
+	var mine: bool = list[index].taken_by == multiplayer.get_unique_id()
 	Sfx.play_flat(&"tray_grab" if mine else &"tray_taken")
 	var label := _name.duplicate()
-	label.text = game.state.players.get(game.state.offers[index].taken_by, {name = ""}).name
+	label.text = game.state.players.get(list[index].taken_by, {name = ""}).name
 	label.modulate = Color.WHITE
 	add_child(label)
 	_put_label(label, body)
@@ -186,16 +211,21 @@ func _process(_delta: float) -> void:
 	if not _open:
 		return
 	var me := game.local_player_data()
-	var free: bool = game.state.can_pick() and not me.is_empty() and me.prop == &"" and not me.placed
+	var runner := _is_runner_tray()
+	var ready := _can_pick_now()
+	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner else me.prop == &"" and not me.placed)
 	_hover(_prop_at(get_local_mouse_position()) if free else -1)
-	_call_out("Rolling Props..." if not game.state.can_pick() else "Pick a Prop!" if free else "")
+	if runner:
+		_call_out("Rolling Gear..." if not ready else "Pick a Weapon or Potion!" if free else "")
+	else:
+		_call_out("Rolling Props..." if not ready else "Pick a Prop!" if free else "")
 
 
 ## The big text above the tray. It pops when picking opens.
 func _call_out(text: String) -> void:
 	if text == _call.text:
 		return
-	var ready := game.state.can_pick()
+	var ready := _can_pick_now()
 	_call.text = text
 	_call.modulate = Color(1.0, 0.85, 0.35) if ready else Color.WHITE
 	_call.pivot_offset = _call.size / 2.0
@@ -221,8 +251,8 @@ func _hover(index: int) -> void:
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND if index >= 0 else CURSOR_ARROW
 	_name.text = ""
 	if index >= 0:
-		var def: PropDef = Registry.props[game.state.offers[index].id]
-		_name.text = def.display_name
+		var def: PropDef = Registry.props[_offers()[index].id]
+		_name.text = Registry.items[def.item].display_name if _is_runner_tray() else def.display_name
 		_name.modulate = PropDef.RARITY_COLORS[def.rarity]
 		_put_label(_name, _bodies[index])
 

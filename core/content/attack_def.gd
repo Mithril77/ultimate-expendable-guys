@@ -16,6 +16,8 @@ extends Resource
 @export var arc_degrees := 120.0
 ## Seconds into the move when it hits.
 @export var hit_delay := 0.18
+## Seconds the melee hit stays active after `hit_delay`.
+@export var hit_window := 0.14
 ## Seconds before a different attack or a swap.
 @export var duration := 0.6
 ## Seconds before the same move again, if that is longer than `duration`.
@@ -33,16 +35,34 @@ extends Resource
 @export var death := MatchState.Death.NORMAL
 
 const MAX_HEIGHT_GAP := 1.5
+const SWING_THICKNESS := 0.75 ## Half-height of the pitched swing plane when hitting a body with height.
 
 
 func sound_name() -> StringName:
 	return sound if sound != &"" else move
 
 
-## Whether an attack from `from` catches someone whose feet are at `target`.
-func reaches(from: Transform3D, target: Vector3) -> bool:
-	var gap := target - from.origin
-	if absf(gap.y) > MAX_HEIGHT_GAP:
+## Whether an attack from `from` (pitched with the attacker's aim) catches a vertical body
+## standing on `target` with `radius` and `height`. With both at 0, checks a single point.
+func reaches(from: Transform3D, target: Vector3, radius := 0.0, height := 0.0) -> bool:
+	var inv := from.affine_inverse()
+	var local: Vector3
+	if height > 0.0:
+		var low := inv * (target + Vector3.UP * minf(radius, height * 0.5))
+		var high := inv * (target + Vector3.UP * maxf(height - radius, height * 0.5))
+		var span := high.y - low.y
+		var t := clampf(-low.y / span, 0.0, 1.0) if absf(span) > 0.001 else 0.5
+		local = low.lerp(high, t)
+	else:
+		local = inv * target
+	var height_limit := (SWING_THICKNESS + radius) if height > 0.0 else MAX_HEIGHT_GAP + radius
+	if absf(local.y) > height_limit:
 		return false
-	gap.y = 0.0
-	return gap.length() <= reach and (-from.basis.z).angle_to(gap) <= deg_to_rad(arc_degrees / 2.0)
+	if local.length() > reach:
+		return false
+	var flat := Vector2(local.x, local.z)
+	if arc_degrees >= 360.0 or flat.length() <= maxf(radius, 0.001):
+		return true
+	var half_arc := deg_to_rad(arc_degrees / 2.0)
+	var extra_arc := asin(clampf(radius / flat.length(), 0.0, 1.0)) if radius > 0.0 else 0.0
+	return absf(Vector2(0.0, -1.0).angle_to(flat)) <= half_arc + extra_arc

@@ -1,0 +1,62 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/long_straight/long_straight.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="LongStraight" instance=ExtResource("model")]
+
+[node name="curl" parent="long_straight" index="0"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-22, 22)
+drag = 4.0
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_1_r" parent="long_straight" index="1"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-24, 30)
+drag = 3.6
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_1_l" parent="long_straight" index="2"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-30, 24)
+drag = 4.4
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_2_r" parent="long_straight" index="3"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-14, 34)
+drag = 3.2
+wind = 1.1
+clear_of = &"chest"
+
+[node name="curl_2_l" parent="long_straight" index="4"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-80, 3)
+side_limits = Vector2(-34, 14)
+drag = 3.8
+wind = 1.1
+clear_of = &"chest"
+
+[node name="braid_r" parent="long_straight" index="5"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-3, 80)
+side_limits = Vector2(-10, 26)
+drag = 3.4
+wind = 1.1
+clear_of = &"chest"
+
+[node name="braid_l" parent="long_straight" index="6"]
+script = ExtResource("dangle")
+worn_limits = Vector2(-3, 80)
+side_limits = Vector2(-26, 10)
+drag = 4.0
+wind = 1.1
+clear_of = &"chest"

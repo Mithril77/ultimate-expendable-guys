@@ -41,6 +41,15 @@ func spawn_transforms() -> Array[Transform3D]:
 	return result
 
 
+## Where the builder starts in Builder vs Runners: at BuilderSpawn if present, or at the Finish.
+func builder_spawn_transform() -> Transform3D:
+	if has_node("BuilderSpawn"):
+		return $BuilderSpawn.transform
+	if has_node("Finish"):
+		return Transform3D(Basis.IDENTITY, $Finish.position + Vector3.UP * 0.05)
+	return spawn_transforms()[0]
+
+
 ## True inside the finish banner's ring.
 func is_at_finish(feet: Vector3) -> bool:
 	if not has_node("Finish"):
@@ -54,6 +63,10 @@ func protected_cells() -> Array[Vector3i]:
 	var cells: Array[Vector3i] = []
 	for spawn in spawn_transforms() if protects_start else []:
 		var cell := Grid.world_to_cell(spawn.origin + Vector3.UP * 0.1)
+		cells.append(cell)
+		cells.append(cell + Vector3i.UP)
+	if has_node("BuilderSpawn"):
+		var cell := Grid.world_to_cell($BuilderSpawn.position + Vector3.UP * 0.1)
 		cells.append(cell)
 		cells.append(cell + Vector3i.UP)
 	if has_node("Finish"):

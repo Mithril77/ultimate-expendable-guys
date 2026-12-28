@@ -4,11 +4,16 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics/one_piece/one_piece.png" id="skin"]
 [ext_resource type="Texture2D" path="res://content/cosmetics/one_piece/one_piece_1.png" id="color_1"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics/one_piece/one_piece_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/one_piece/one_piece_1_upper.png" id="color_1_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "One-Piece"
 slot = &"under"
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper")])
 swatches = Array[Color]([Color(0.898, 0.890, 0.894, 1), Color(0.125, 0.125, 0.153, 1)])

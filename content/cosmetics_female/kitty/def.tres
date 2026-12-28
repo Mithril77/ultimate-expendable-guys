@@ -5,6 +5,10 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/kitty/kitty_1.png" id="color_1"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/kitty/kitty_2.png" id="color_2"]
 
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/kitty/kitty_upper.png" id="skin_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/kitty/kitty_1_upper.png" id="color_1_upper"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/kitty/kitty_2_upper.png" id="color_2_upper"]
+
 [resource]
 script = ExtResource("script")
 display_name = "Kitty"
@@ -13,5 +17,7 @@ rarity = 1
 archived = true
 bone = &""
 skin = ExtResource("skin")
+skin_upper = ExtResource("skin_upper")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+colors_upper = Array[Texture2D]([ExtResource("color_1_upper"), ExtResource("color_2_upper")])
 swatches = Array[Color]([Color(0.118, 0.118, 0.157, 1), Color(0.937, 0.929, 0.941, 1), Color(0.925, 0.616, 0.741, 1)])

@@ -87,6 +87,7 @@ func hurt(body: Node3D, game: Match) -> void:
 		return
 	var held: Dictionary = game.state.players[body.player_id].pig
 	var carried := game.carried_on(body.player_id)
+	game.hurt_held_bomb(body.player_id, ceili(PROP_DAMAGE * share), get_meta(&"placed_by", 0))
 	if game.damage(body.player_id, ceili(DAMAGE * share), push, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED):
 		var stunned: bool = _is_living(body, game) and not body.is_knocked_out()
 		body.knock_back(push, game.state.rules.knockout_seconds if stunned else 0.0)
@@ -107,7 +108,11 @@ func _go_off(game: Match) -> void:
 				hit[found.collider] = _share(found.position)
 	for part: Node in hit:
 		if part.get_parent() != self:
-			game.hit_prop_with_arrow(part, ceili(PROP_DAMAGE * hit[part]))
+			game.hit_prop_with_arrow(part, ceili(PROP_DAMAGE * hit[part]), get_meta(&"placed_by", 0))
+
+
+func is_spent() -> bool:
+	return _is_spent
 
 
 func set_off() -> void:

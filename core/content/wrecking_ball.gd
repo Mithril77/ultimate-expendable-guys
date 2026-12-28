@@ -70,7 +70,7 @@ func _physics_process(_delta: float) -> void:
 	query.collision_mask = 0b100
 	for hit in get_world_3d().direct_space_state.intersect_shape(query):
 		if not is_ancestor_of(hit.collider):
-			game.smash_prop(hit.collider)
+			game.smash_prop(hit.collider, get_meta(&"placed_by", 0))
 	var heading := global_basis * Vector3.FORWARD * signf(cos(phase))
 	game.hit_with_ball(at, heading, HIT, get_meta(&"placed_by", 0), _spared)
 

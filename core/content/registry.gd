@@ -30,7 +30,8 @@ func _ready() -> void:
 
 ## The ids of the maps a match in this mode can be played on.
 func playable_maps(mode: StringName) -> Array[StringName]:
-	return maps.keys().filter(func(id: StringName) -> bool: return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing)
+	return maps.keys().filter(func(id: StringName) -> bool:
+		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == modes[mode].builder_vs_runners)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever
@@ -46,6 +47,7 @@ func _add_colors(def: CosmeticDef) -> void:
 		variant.female = def.female # Not exported, so not copied.
 		variant.swatch = def.swatches[i + 1]
 		variant.texture = def.colors[i] if i < def.colors.size() else null
+		variant.texture_upper = def.colors_upper[i] if i < def.colors_upper.size() else null
 		cosmetics[variant.id] = variant
 		if items.has(def.id):
 			var item: ItemDef = items[def.id].duplicate()
