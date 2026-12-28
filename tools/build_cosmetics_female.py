@@ -604,18 +604,18 @@ def long_straight():
                           for u, v in ((-1, 0), (-.4, .90), (.28, 1), (1, 0), (0, -1))])
         tube(points, polygons, rings, cap=True)
 
-    # Center-parted front curtains draping down both sides of the face past the jaw.
-    sweep([(9, 14, 1676, 6, 4), (30, 34, 1677, 19, 9), (56, 46, 1654, 24, 11),
-           (74, 48, 1614, 26, 12), (82, 42, 1564, 26, 12), (84, 34, 1506, 23, 11),
-           (82, 26, 1446, 19, 10), (78, 18, 1396, 12, 7), (74, 12, 1362, 1, 1)], (.55, 1, .45))
-    # Inner face-framing layer hugging closer beside the cheek and jaw.
-    sweep([(9, 40, 1652, 5, 4), (18, 66, 1648, 13, 8), (34, 80, 1622, 16, 9),
-           (52, 80, 1584, 17, 9), (62, 72, 1538, 14, 8), (66, 60, 1486, 11, 7),
-           (64, 48, 1438, 7, 5), (60, 40, 1404, 1, 1)], (.32, 1, .45))
-    # Bridge behind the cheek/ear so the side view stays filled with no gap.
+    # Airy center-parted curtains sweeping outward off the forehead to fill the sides of the head.
+    sweep([(10, 14, 1676, 6, 4), (36, 30, 1676, 20, 10), (66, 32, 1650, 26, 12),
+           (88, 22, 1608, 28, 13), (98, 6, 1556, 28, 13), (100, -10, 1498, 25, 12),
+           (96, -20, 1442, 21, 11), (90, -24, 1396, 13, 8), (84, -26, 1362, 1, 1)], (.55, 1, .45))
+    # Subtle outer face-framing sweep keeping brows, eyes, and cheeks completely open.
+    sweep([(14, 42, 1652, 5, 4), (30, 62, 1644, 13, 8), (52, 62, 1614, 16, 9),
+           (70, 48, 1574, 17, 9), (80, 32, 1528, 15, 8), (82, 16, 1478, 12, 7),
+           (78, 4, 1432, 7, 5), (72, -4, 1398, 1, 1)], (.38, 1, .42))
+    # Full bridge behind the cheek/ear so the side of the head reads seamlessly into the back drape.
     ear_bridge = len(points)
-    sweep([(70, -18, 1612, 10, 8), (88, -28, 1568, 26, 15), (94, -36, 1516, 30, 17),
-           (94, -42, 1468, 27, 16), (92, -46, 1424, 18, 11), (88, -50, 1392, 1, 1)], (1, -.2, .1))
+    sweep([(74, -18, 1614, 11, 8), (94, -30, 1568, 28, 16), (100, -40, 1516, 32, 18),
+           (100, -46, 1466, 29, 17), (96, -50, 1422, 20, 12), (90, -54, 1390, 1, 1)], (1, -.2, .1))
 
     loose, owner, spots, hinges = [False] * len(polygons), {}, [], {}
 
@@ -638,32 +638,39 @@ def long_straight():
                       (56, -120, 1348, 36, 19), (52, -114, 1315, 16, 9), (49, -111, 1302, 1, 1)])
     fall((2, False), [(74, -80, 1490, 24, 16), (90, -86, 1446, 34, 23), (96, -90, 1396, 36, 23),
                       (94, -88, 1350, 28, 18), (88, -82, 1322, 13, 8), (85, -79, 1310, 1, 1)])
-    # Side section hangs straight behind the shoulder, overlapping lock 2 with no gap.
-    fall((3, False), [(86, -42, 1524, 18, 14), (98, -50, 1484, 28, 20), (104, -56, 1438, 31, 22),
-                      (102, -58, 1392, 28, 20), (96, -56, 1354, 21, 15), (88, -52, 1326, 10, 8),
-                      (84, -48, 1314, 1, 1)])
+    # Side section hangs fuller on the side behind the shoulder, seamlessly joining lock 2.
+    fall((3, False), [(88, -40, 1524, 20, 15), (102, -48, 1484, 30, 21), (108, -54, 1438, 33, 23),
+                      (105, -56, 1392, 30, 21), (98, -54, 1354, 22, 16), (90, -50, 1326, 11, 8),
+                      (85, -46, 1314, 1, 1)])
 
     def paint(p, n, soft, swings):
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         side = p[:, 0]
         turn = np.arctan2(y - MIDDLE.y, side)
-        # Map across the hair in discrete ~5.5mm strands like bob(), so each strand has its own tone.
-        across = np.where(swings, side, .112 * turn)
-        strand = np.floor(across / .0055)
+        # Flowy per-strand mapping: gentle S-curve drift along z so strands sweep instead of running rigidly straight.
+        base_u = np.where(swings, side, .112 * turn)
+        sway = .0085 * np.sin((z - 1.46) * 18.0 + base_u * 26.0) + .0045 * np.cos((z - 1.38) * 31.0 - base_u * 17.0)
+        across = base_u + sway
+        strand = np.floor(across / .0052)
         chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
 
-        tone = 1 + (chance(strand, 1) > .64).astype(int) - (chance(strand, 2) > .84)
-        # Crown highlight ring, broken up per strand.
-        crown_sheen = (z > 1.600 + .012 * chance(strand, 3)) & (z < 1.644 + .014 * chance(strand, 4)) & (chance(strand, 8) > .22)
-        tone += crown_sheen & (n[:, 2] > .15)
-        # Subtle lower-length sheen, broken up per strand.
-        low_sheen = (z > 1.345 + .028 * chance(strand, 5)) & (z < 1.410 + .028 * chance(strand, 9)) & (chance(strand, 7) > .35)
-        tone += low_sheen & (soft[:, 1] < .25)
-        # Darker parting/crown line and underside.
-        tone -= (x < .008) & (y > -.03) & (z > 1.608)
-        tone -= (z > 1.655 + .012 * chance(strand, 6)) & (chance(strand, 10) > .45)
-        inside = swings & (np.where(y < -.040, n[:, 1] > -.10, n[:, 1] < .10))
-        tone = np.where(inside, np.minimum(tone, 1) - (chance(strand, 11) > .65), tone)
+        # Fine overlapping sub-strand variation for a softer, silkier flow in the 4-tone palette.
+        sub = np.floor((across + .0026) / .0048)
+        tone = 1 + (chance(strand, 1) > .58).astype(int) - (chance(strand, 2) > .82)
+        tone -= (chance(sub, 13) > .86) & (chance(strand, 14) < .65)
+        # Sweeping crown/temple highlight band broken per strand.
+        arch_z = z + .16 * x * x + .008 * np.sin(base_u * 40.0)
+        crown_sheen = (arch_z > 1.592 + .014 * chance(strand, 3)) & (arch_z < 1.638 + .015 * chance(strand, 4)) & (chance(strand, 8) > .20)
+        tone += crown_sheen & (n[:, 2] > .12)
+        # Gentle mid-to-lower flowy sheen curving across the ends.
+        wave_z = z + .016 * np.sin(base_u * 28.0 + .6)
+        low_sheen = (wave_z > 1.375 + .030 * chance(strand, 5)) & (wave_z < 1.455 + .032 * chance(strand, 9)) & (chance(strand, 7) > .30)
+        tone += low_sheen & (soft[:, 1] < .30)
+        # Subtle shadow at the parting, deep top crown, and inner underside.
+        tone -= (x < .009) & (y > -.03) & (z > 1.608)
+        tone -= (z > 1.656 + .012 * chance(strand, 6)) & (chance(strand, 10) > .42)
+        inside = swings & (np.where(y < -.040, n[:, 1] > -.12, n[:, 1] < .10))
+        tone = np.where(inside, np.minimum(tone, 1) - (chance(strand, 11) > .62), tone)
         return cosmetics.dye(cosmetics.HAIR, np.clip(tone, 0, 3))
 
     fitted = under_hat(points, polygons, {})
@@ -671,8 +678,8 @@ def long_straight():
         if p.x > .108 and 1.50 < p.z < 1.54:
             fitted[i].x += .005
     for i in range(ear_bridge, ear_bridge + 5):
-        fitted[i] = Vector((.082, -.024, 1.563)) + (points[i] - Vector((.070, -.018, 1.612))) * .5
-        fitted[i + 5] = Vector((.090, -.030, 1.542)) + (points[i + 5] - Vector((.088, -.028, 1.568))) * .7
+        fitted[i] = Vector((.084, -.024, 1.563)) + (points[i] - Vector((.074, -.018, 1.614))) * .5
+        fitted[i + 5] = Vector((.092, -.030, 1.542)) + (points[i + 5] - Vector((.094, -.030, 1.568))) * .7
     return points, polygons, paint, loose, None, fitted, swinging(owner, spots, hinges)
 
 
