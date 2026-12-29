@@ -1292,19 +1292,27 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	map.free()
 
 
-func test_builder_vs_runners_fixed_infinite_weapon() -> void:
+func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	var state := _bvr_match(2)
 	state.next_map = &"sky_switchback"
 	var b := state.builder_id
+	var r: int = state.runner_ids()[0]
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
 	state.tick(state.rules.place_seconds + 0.1, Registry.props)
 	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
-	check_equal(state.players[b].slots[0], &"infinite_crossbow")
+	check_equal(state.players[b].slots[0], &"crossbow")
 	state.tick(state.rules.countdown_seconds, Registry.props)
-	for i in 10:
-		check(state.shoot(b), "infinite crossbow fires shot %d" % i)
-	check_equal([state.players[b].slots[0], state.players[b].fired[0]], [&"infinite_crossbow", 0])
+	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [4, 4])
+	for i in 4:
+		check(state.shoot(b), "builder crossbow fires shot %d" % i)
+	check_equal(state.ammo_of(b), 0)
+	check(state.can_reload(b) and state.reload(b), "builder can reload on Sky Switchback")
+	check_equal(state.ammo_of(b), 4)
+	state.players[r].slots[0] = &"crossbow"
+	state.players[r].fired[0] = 1
+	check_equal(state.max_ammo_of(state.held_item(r), r), 0)
+	check(not state.can_reload(r), "runners still cannot reload on Sky Switchback")
 
 
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:

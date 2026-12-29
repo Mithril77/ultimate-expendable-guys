@@ -1075,9 +1075,16 @@ func ammo_of(player_id: int, slot := -1) -> int:
 	return maxi(0, item.shots - player.fired[index])
 
 
-## Max ammo for `item` under the current mode's rules (0 when reloading is off).
-func max_ammo_of(item: ItemDef) -> int:
-	return item.shots if item != null and item.uses_ammo and rules.allow_reload else 0
+func _can_player_reload(player_id: int) -> bool:
+	if rules.allow_reload:
+		return true
+	var map_def: MapDef = Registry.maps.get(next_map)
+	return map_def != null and map_def.builder_allow_reload and is_builder(player_id)
+
+
+## Max ammo for `item` under the current mode and map rules (0 when reloading is off).
+func max_ammo_of(item: ItemDef, player_id := 0) -> int:
+	return item.shots if item != null and item.uses_ammo and _can_player_reload(player_id) else 0
 
 
 ## Whether `player_id` can reload the ammo weapon in their hand.
@@ -1085,7 +1092,7 @@ func can_reload(player_id: int) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or not held.uses_ammo:
 		return false
-	var max_ammo := max_ammo_of(held)
+	var max_ammo := max_ammo_of(held, player_id)
 	return max_ammo > 0 and ammo_of(player_id) < max_ammo
 
 
@@ -1095,7 +1102,7 @@ func reload(player_id: int) -> bool:
 		return false
 	var player: Dictionary = players[player_id]
 	var held := held_item(player_id)
-	player.fired[player.active] = maxi(0, held.shots - max_ammo_of(held))
+	player.fired[player.active] = maxi(0, held.shots - max_ammo_of(held, player_id))
 	return true
 
 

@@ -326,7 +326,7 @@ func _process(delta: float) -> void:
 	var held_ammo: ItemDef = state.held_item(local_id) if fighting else null
 	_ammo.visible = held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0
 	if _ammo.visible:
-		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo)]
+		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
 	_crosshair.visible = in_body and not watching
