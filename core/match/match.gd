@@ -722,7 +722,11 @@ func _commit_jetpack_fuel(id: int) -> void:
 		return
 	var fuel := ceili(player.jetpack_fuel)
 	if fuel < state.jetpack_fuel_of(id):
-		state.set_jetpack_fuel(id, fuel)
+		var blasts: Array[Dictionary] = []
+		state.set_jetpack_fuel(id, fuel, blasts)
+		for blast in blasts:
+			_jetpacking.erase(id)
+			_explode(blast)
 
 
 ## Shows whoever landed a hit a hit marker, if they are still here.

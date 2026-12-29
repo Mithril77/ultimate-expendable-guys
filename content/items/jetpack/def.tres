@@ -3,6 +3,17 @@
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/items/jetpack/jetpack.tscn" id="scene"]
 [ext_resource type="Texture2D" path="res://content/items/jetpack/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/blast_def.gd" id="blast"]
+
+[sub_resource type="Resource" id="boiler_blast"]
+script = ExtResource("blast")
+damage = 110
+push = 16.0
+lift = 7.0
+reach = 5.0
+prop_damage = 250
+close_prop_damage = 250
+close_reach = 2.0
 
 [resource]
 script = ExtResource("script")
@@ -11,4 +22,5 @@ scene = ExtResource("scene")
 icon = ExtResource("icon")
 is_jetpack = true
 shots = 100
+blast = SubResource("boiler_blast")
 sound_material = &"metal"

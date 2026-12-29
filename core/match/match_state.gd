@@ -1087,18 +1087,29 @@ func jetpack_fuel_of(player_id: int, slot := -1) -> int:
 	return clampi(item.shots - int(player.fired[index]), 0, item.shots)
 
 
+const JETPACK_EXPLODE_CHANCE := 0.25
+
+
 ## Updates remaining jetpack fuel percentage on the active jetpack. Returns true if it changed.
-func set_jetpack_fuel(player_id: int, fuel: int) -> bool:
+## When fuel drops from above 0 to 0, has a 25% chance to append a blast and destroy the jetpack.
+func set_jetpack_fuel(player_id: int, fuel: int, blasts: Array[Dictionary] = [], roll := -1.0) -> bool:
 	if not players.has(player_id):
 		return false
 	var held := held_item(player_id)
 	if held == null or not held.is_jetpack:
 		return false
 	var player: Dictionary = players[player_id]
+	var prev_fuel := clampi(held.shots - int(player.fired[player.active]), 0, held.shots)
 	var used := clampi(held.shots - fuel, 0, held.shots)
 	if int(player.fired[player.active]) == used:
 		return false
 	player.fired[player.active] = used
+	if prev_fuel > 0 and used >= held.shots and held.blast != null:
+		var chance := randf() if roll < 0.0 else roll
+		if chance < JETPACK_EXPLODE_CHANCE:
+			player.slots[player.active] = &""
+			player.fired[player.active] = 0
+			blasts.append({id = held.id, by = player_id, holder = player_id})
 	return true
 
 

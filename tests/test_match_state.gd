@@ -1482,6 +1482,14 @@ func test_jetpack_fuel() -> void:
 	check_equal(state.jetpack_fuel_of(1), 0)
 	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "other player picks up jetpack")
 	check_equal(state.jetpack_fuel_of(2), 63)
-	check(state.set_jetpack_fuel(2, -10), "clamps fuel at 0%")
+	var blasts: Array[Dictionary] = []
+	check(state.set_jetpack_fuel(2, 0, blasts, 0.25), "reaches 0% without exploding at roll 0.25")
+	check(blasts.is_empty() and state.held_item(2).id == &"jetpack", "jetpack stays intact at 0%")
 	check_equal(state.jetpack_fuel_of(2), 0)
+	# Reaching 0% with roll < 0.25 blows up the jetpack and clears the slot.
+	state.give_item(1, &"jetpack", Vector3.ZERO)
+	check(state.set_jetpack_fuel(1, 0, blasts, 0.24), "explodes at roll 0.24")
+	check_equal(blasts.size(), 1)
+	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"jetpack", 1, 1])
+	check(state.held_item(1) == null, "exploded jetpack cleared from slot")
 	map.free()

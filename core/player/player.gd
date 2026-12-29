@@ -100,6 +100,9 @@ const JETPACK_UP_ACCEL := 105.0 ## Beats GRAVITY (39.0) by 66 m/s^2 for strong, 
 const JETPACK_MAX_UP := 34.0 ## Much faster than a bouncy pad.
 const JETPACK_SIDE_ACCEL := 70.0 ## Strong directional rocket acceleration while holding a move key.
 const JETPACK_MAX_SPEED := 36.0 ## High top speed; momentum makes it hard to control.
+const JETPACK_CLICK_UP := 14.0 ## Strong initial upward kick on left click.
+const JETPACK_CLICK_SIDE := 14.0 ## Strong initial sideways kick on left click while moving.
+const JETPACK_CLICK_FUEL := 3.0 ## Extra fuel burst on ignition so tap-spamming still costs fuel.
 const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
 
 const GRAPPLE_MIN_LENGTH := 1.8 ## Shortest the rope can be reeled in, in metres.
@@ -154,6 +157,7 @@ var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 var jetpack_fuel := -1.0 ## Remaining jetpack fuel (0..100) while holding one, or -1 when not.
 var jetpacking := false ## True on ticks where the jetpack is actively firing.
+var fire_held := false ## Whether fire was held on the previous tick (for jetpack click impulse).
 var grapple_active := false ## True while tethered to world geometry on a grapple rope.
 var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
 var grapple_length := 0.0 ## Current rope length in metres.
@@ -591,6 +595,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		carried_by = 0
 		jetpack_fuel = -1.0
 		jetpacking = false
+		fire_held = false
 		grapple_active = false
 		grapple_point = Vector3.ZERO
 		grapple_length = 0.0
@@ -616,17 +621,20 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 			rotation.y = input.yaw
 			look_pitch = input.pitch
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	var ride := null if form == Form.GHOST else _ride(tick)
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		grapple_active = false
 		_step_stuck(delta, tick)
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
 		grapple_active = false
 		_step_limp(delta, tick, knocked)
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	rotation.y = input.yaw
 	look_pitch = input.pitch
@@ -645,6 +653,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
 	jump_held = input.jump
+	fire_held = input.fire
 
 
 ## Moves along with a flying platform during this tick, or gets shoved by one. Returns the one being ridden.
@@ -952,13 +961,15 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		air_jumped = false
 
 	var thrusting := jetpack_fuel > 0.0 and input.fire
+	var ignited := thrusting and not fire_held
 	if thrusting:
 		jetpacking = true
-		jetpack_fuel = maxf(0.0, jetpack_fuel - JETPACK_BURN_RATE * delta)
+		jetpack_fuel = maxf(0.0, jetpack_fuel - JETPACK_BURN_RATE * delta - (JETPACK_CLICK_FUEL if ignited else 0.0))
 		var base_rise := maxf(velocity.y, 0.0) if grounded else velocity.y
 		grounded = false
 		ground_tick = LONG_AGO
-		rise = minf(base_rise + (JETPACK_UP_ACCEL - GRAVITY) * delta, JETPACK_MAX_UP)
+		var kick_up := JETPACK_CLICK_UP if ignited else 0.0
+		rise = minf(base_rise + kick_up + (JETPACK_UP_ACCEL - GRAVITY) * delta, JETPACK_MAX_UP)
 		if rise >= 0.0:
 			fall_top = global_position.y
 		if stance != Stance.STAND and _has_headroom():
@@ -1000,7 +1011,8 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	if thrusting:
 		if not wish.is_zero_approx():
-			flat = (flat + wish * JETPACK_SIDE_ACCEL * delta).limit_length(maxf(flat.length(), JETPACK_MAX_SPEED))
+			var kick_side := JETPACK_CLICK_SIDE if ignited else 0.0
+			flat = (flat + wish * (kick_side + JETPACK_SIDE_ACCEL * delta)).limit_length(maxf(flat.length(), JETPACK_MAX_SPEED))
 	elif stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
