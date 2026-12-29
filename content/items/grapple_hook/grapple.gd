@@ -6,6 +6,7 @@ const HOOK := preload("res://content/items/grapple_hook/hook.tscn")
 const REACH := 20.0
 const LAUNCH_SPEED := 26.0
 const REEL_SPEED := 19.0
+const REEL_ACCEL := 110.0
 const COOLDOWN_MS := 1100
 const STOP_DISTANCE := 1.15
 
@@ -105,6 +106,7 @@ func _fire(player: Player, aside: float) -> void:
 	var start := shot.origin
 	var end := start - shot.basis.z * REACH
 	var hit := _ray(player, start, end)
+	var sight := player._crosshair_line(aside)
 	if not hit.is_empty():
 		end = hit.position
 
@@ -118,10 +120,20 @@ func _fire(player: Player, aside: float) -> void:
 		if not body:
 			continue
 		var point := body.global_position
+		var standing: bool = body is Pig and body.is_standing_person()
+		if standing:
+			# Test the upright body along the crosshair line. The muzzle is
+			# lower and farther in than the shoulder camera.
+			var near := Geometry3D.get_closest_points_between_segments(
+				sight.origin, sight.origin - sight.basis.z * REACH,
+				point, point + Vector3.UP * Pig.PERSON_TOP)
+			if near[0].distance_to(near[1]) > Player.BODY_RADIUS:
+				continue
+			point = near[1]
 		var depth := (point - start).dot(-shot.basis.z)
 		if depth <= 0.0 or depth > closest or start.distance_to(point) > REACH:
 			continue
-		if point.distance_to(start - shot.basis.z * depth) > (0.5 if body is Pig else 0.35):
+		if not standing and point.distance_to(start - shot.basis.z * depth) > (0.5 if body is Pig else 0.35):
 			continue
 		if not _ray(player, start, point).is_empty():
 			continue
@@ -158,6 +170,12 @@ func _fire(player: Player, aside: float) -> void:
 		_cast.rpc(id, end, -1, flight, true)
 
 
+func _anchor(body: LooseItem) -> Vector3:
+	if body is Pig and body.is_standing_person():
+		return body.global_position + Vector3.UP * 0.65
+	return body.global_position
+
+
 func _reel(id: int, delta: float) -> bool:
 	var player := _active_player(id)
 	if not player or Time.get_ticks_msec() >= _expires[id]:
@@ -171,17 +189,34 @@ func _reel(id: int, delta: float) -> bool:
 		var chest := player.global_position + Vector3.UP
 		var offset := chest - body.global_position
 		var distance := offset.length()
-		if distance > REACH + 1.0 or not _ray(player, chest, body.global_position).is_empty():
+		if distance > REACH + 1.0 or not _ray(player, chest, _anchor(body)).is_empty():
 			return false
 		if distance <= STOP_DISTANCE:
 			body.linear_velocity *= 0.15
+			_guide_princess(body, delta)
 			return false
 		body.is_settled = false
 		body.sleeping = false
 		var speed := minf(REEL_SPEED, (distance - STOP_DISTANCE + 0.2) * 10.0)
-		body.linear_velocity = body.linear_velocity.move_toward(offset.normalized() * speed, 110.0 * delta)
+		body.linear_velocity = body.linear_velocity.move_toward(offset.normalized() * speed, REEL_ACCEL * delta)
+		_guide_princess(body, delta)
 		return true
 	return false
+
+
+# Once grounded, the Princess's ragdoll drives her capsule. Pull the
+# attached bones with it so the stationary ragdoll cannot undo the reel.
+func _guide_princess(body: LooseItem, delta: float) -> void:
+	if not body is Pig:
+		return
+	var princess := (body as Pig)._model as PrincessModel
+	if not princess or princess.mood != PigModel.Mood.OUT or not princess._doll:
+		return
+	var doll := princess._doll
+	var gap := body.global_position - doll._middle()
+	var goal := body.linear_velocity + gap.limit_length(1.0) * 6.0
+	for part in doll._attached():
+		part.linear_velocity = part.linear_velocity.move_toward(goal, REEL_ACCEL * delta)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -228,7 +263,7 @@ func _process(delta: float) -> void:
 		if cable.uid >= 0:
 			var body := game.item_holder.get_node_or_null(str(cable.uid)) as LooseItem
 			if body:
-				cable.target = body.global_position
+				cable.target = _anchor(body)
 		var start := player.global_position + Vector3.UP * (player.eye_height() - 0.3) + player.global_basis.x * 0.25
 		var end := start.move_toward(cable.target, cable.age * 160.0)
 		if cable.latched and not cable.has("reel") and end.is_equal_approx(cable.target):
