@@ -26,6 +26,7 @@ scene = ExtResource("scene")
 empty_scene = ExtResource("empty")
 icon = ExtResource("icon")
 is_aimed = true
+is_pistol = true
 light = SubResource("shot")
 uses_ammo = true
 shots = 1

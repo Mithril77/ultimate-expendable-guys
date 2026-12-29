@@ -55,6 +55,8 @@ extends Resource
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
+## Held out in one hand instead of two, when `is_aimed` is set.
+@export var is_pistol := false
 ## True for ranged weapons that track loaded ammo and max ammo instead of disappearing when empty.
 @export var uses_ammo := false
 ## Loaded capacity / shots (0 = infinite).

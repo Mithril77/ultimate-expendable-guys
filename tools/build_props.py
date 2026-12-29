@@ -1849,6 +1849,8 @@ def flintlock(loaded=True):
             limb((.108, .095, .027), (.114, .11, .027), .009, .01, .1, "dark iron", side),
             limb((.09, .112, .026), (.102, .144, .026), .009, .008, .08, "steel", side),
         ]
+    shift = np.array([0.035, 0.035, 0.0])
+    parts = [(boards, nails, way, at + shift) for boards, nails, way, at in parts]
     return parts, False, PROPS.parent / "items/flintlock", 256
 
 
@@ -1888,6 +1890,8 @@ def glock(loaded=True):
         # Exposed steel barrel when the slide is locked back.
         parts.append(limb((.084, .16, 0), (.084, .232, 0), .012, .012, .08, "steel", top))
         parts.append(limb((.084, .231, 0), (.084, .236, 0), .008, .008, 0, "black", top))
+    shift = np.array([0.028, 0.014, 0.0])
+    parts = [(boards, nails, way, at + shift) for boards, nails, way, at in parts]
     return parts, False, PROPS.parent / "items/glock", 256
 
 
@@ -2033,6 +2037,8 @@ def hunting_rifle():
         # Top adjustment turret on the scope.
         limb((.156, .155, 0), (.166, .155, 0), .01, .01, .08, "dark iron", front),
     ]
+    shift = np.array([-0.018, -0.01, 0.0])
+    parts = [(boards, nails, way, at + shift) for boards, nails, way, at in parts]
     return parts, False, PROPS.parent / "items/hunting_rifle", 256
 
 
