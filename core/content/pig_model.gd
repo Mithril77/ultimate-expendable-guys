@@ -19,6 +19,7 @@ const JUMPED := 0.6 ## If its body moves this far at once it was put there, so t
 @export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
 @export var idle_sound := &"pig_oink" ## Played now and then while awake.
 @export var leg_length := 0.24 ## Used for limp leg physics.
+@export var swing_scale := 1.0 ## Multiplies leg swing range when walking or galloping.
 
 var mood := Mood.AWAKE
 var held := false
@@ -71,15 +72,23 @@ func _process(delta: float) -> void:
 	_was_at = global_position
 	_speed = lerpf(_speed, step.length() / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
 	_phase += delta * (KICKING if held else _speed * STRIDE)
-	var swing := SWING * (1.0 if held else clampf(_speed, 0.0, 1.0))
+	var motion := 1.0 if held else clampf(_speed / 1.5, 0.0, 1.25)
+	var swing := SWING * swing_scale * motion
 	for part in _limp:
 		# Only turned, so that nothing comes apart when it is swung around.
 		part.basis = _anchor.global_basis.orthonormalized().inverse() * _limp[part].global_basis.orthonormalized()
 	if mood == Mood.AWAKE:
 		for i in 4:
 			var leg: Node3D = $Legs.get_child(i)
-			var goal := Quaternion(Vector3.RIGHT, sin(_phase + PI * float(i == 0 or i == 3)) * swing)
+			var leg_phase := _phase + PI * float(i == 0 or i == 3)
+			var goal := Quaternion(Vector3.RIGHT, sin(leg_phase) * swing)
 			leg.quaternion = leg.quaternion.slerp(goal, 1.0 - exp(-20.0 * delta))
+			var lower := leg.get_node_or_null(^"Lower") as Node3D
+			if lower:
+				# Front knees tuck backward (-X) as the leg lifts; hind hocks flex forward (+X) slightly.
+				var lift := maxf(0.0, cos(leg_phase)) * motion
+				var bend := (-1.15 if i < 2 else 0.75) * lift
+				lower.quaternion = lower.quaternion.slerp(Quaternion(Vector3.RIGHT, bend), 1.0 - exp(-20.0 * delta))
 		$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
 	_next_oink -= delta
 	if _next_oink <= 0.0:

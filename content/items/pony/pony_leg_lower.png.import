@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnxiqwoxmtxwq"
-path="res://.godot/imported/pony_leg.png-9972cb7a1bc6fa70cfb759aac0948745.ctex"
+uid="uid://bc1ie1w56jc6i"
+path="res://.godot/imported/pony_leg_lower.png-7ac10e0276a945db207e0ff91507be60.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/pony/pony_leg.png"
-dest_files=["res://.godot/imported/pony_leg.png-9972cb7a1bc6fa70cfb759aac0948745.ctex"]
+source_file="res://content/items/pony/pony_leg_lower.png"
+dest_files=["res://.godot/imported/pony_leg_lower.png-7ac10e0276a945db207e0ff91507be60.ctex"]
 
 [params]
 

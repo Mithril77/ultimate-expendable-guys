@@ -2561,6 +2561,21 @@ def pony_leg():
     ], False, PROPS.parent / "items/pony", 256
 
 
+def pony_leg_upper():
+    """Upper half of a Pony's leg, hanging from the shoulder/hip at y = 0 down to the knee at y = -0.22."""
+    return [
+        limb((0, -.235, 0), (0, .08, 0), (.052, .072), .062, -.02, "pony"),
+    ], False, PROPS.parent / "items/pony", 256
+
+
+def pony_leg_lower():
+    """Lower half of a Pony's leg, hanging from the knee/hock joint at y = 0 down to the hoof at y = -0.22."""
+    return [
+        limb((0, -.12, 0), (0, .025, 0), (.046, .052), .052, -.04, "pony"),
+        limb((0, -.22, 0), (0, -.11, 0), (.052, .048), .054, -.35, "mud"),
+    ], False, PROPS.parent / "items/pony", 256
+
+
 def pony():
     """The Pony's straw pad: a scatter of golden hay and a small wooden hitching post within 2 m."""
     blobs = [([(0, -.04, .04, .82), (.055, -.04, .04, .75)], .04), ([(0, .44, -.36, .52), (.048, .44, -.36, .46)], -.06),
@@ -2793,7 +2808,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
