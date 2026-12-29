@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/items/flintlock/flintlock.tscn" id="scene"]
+[ext_resource type="PackedScene" path="res://content/items/flintlock/empty_flintlock.tscn" id="empty"]
 [ext_resource type="Texture2D" path="res://content/items/flintlock/icon.png" id="icon"]
 [ext_resource type="PackedScene" path="res://content/items/flintlock/bullet.tscn" id="bullet"]
 [ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
@@ -22,9 +23,11 @@ knockout_chance = 1.0
 script = ExtResource("script")
 display_name = "Flintlock"
 scene = ExtResource("scene")
+empty_scene = ExtResource("empty")
 icon = ExtResource("icon")
 is_aimed = true
 light = SubResource("shot")
-spent = &"spent_flintlock"
+uses_ammo = true
 shots = 1
+reload_seconds = 2.0
 bullet = ExtResource("bullet")

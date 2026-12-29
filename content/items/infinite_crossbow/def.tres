@@ -12,5 +12,5 @@ scene = ExtResource("scene")
 icon = ExtResource("icon")
 is_aimed = true
 light = ExtResource("shot")
-spent = &"spent_crossbow"
+uses_ammo = true
 shots = 0

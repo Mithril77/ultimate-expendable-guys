@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmmk1610pvaeh"
-path="res://.godot/imported/icon.png-bbadc0caa6c92028d367f7c087314bd5.ctex"
+uid="uid://koym6sc04d4q"
+path="res://.godot/imported/empty_flintlock.png-bcb9329a0730b11063d43aee9319c21c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/spent_crossbow/icon.png"
-dest_files=["res://.godot/imported/icon.png-bbadc0caa6c92028d367f7c087314bd5.ctex"]
+source_file="res://content/items/flintlock/empty_flintlock.png"
+dest_files=["res://.godot/imported/empty_flintlock.png-bcb9329a0730b11063d43aee9319c21c.ctex"]
 
 [params]
 

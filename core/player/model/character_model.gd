@@ -33,6 +33,8 @@ var _half_turns := HalfTurns.new() ## Only needed while getting up.
 var _held: ItemDef
 var _stowed: ItemDef
 var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
+var _held_empty := false
+var _stowed_empty := false
 var _heading := 0.0 ## The body's turn away from the aim.
 var _last_yaw := 0.0
 var _stepping_round := false
@@ -186,19 +188,23 @@ func put_on(slot: StringName, id: StringName) -> void:
 
 
 ## Shows what is in the player's hand and on their back. Either can be null.
-func carry(held: ItemDef, stowed: ItemDef) -> void:
-	if held == _held and stowed == _stowed:
+func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := false) -> void:
+	if held == _held and stowed == _stowed and held_empty == _held_empty and stowed_empty == _stowed_empty:
 		return
+	var same_held := held == _held
 	_held = held
 	_stowed = stowed
+	_held_empty = held_empty
+	_stowed_empty = stowed_empty
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
-	_arm.item = null if held and (held.is_body or held.is_person) else held
+	if not same_held:
+		_arm.item = null if held and (held.is_body or held.is_person) else held
 	if held and not held.is_body:
-		_carried.append(_hold(_skeleton, held))
+		_carried.append(_hold(_skeleton, held, held_empty))
 	if stowed:
-		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed)))
+		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed), stowed_empty))
 
 
 ## Shows the bomb in their arms burning, with this many seconds to go.
@@ -219,17 +225,17 @@ func hold_pig(pig: Dictionary) -> void:
 			model.show_pig(pig)
 
 
-func _hold(skeleton: Skeleton3D, item: ItemDef) -> Node3D:
+func _hold(skeleton: Skeleton3D, item: ItemDef, empty := false) -> Node3D:
 	if item.in_arms:
-		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS)
-	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP)
+		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS, empty)
+	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP, empty)
 
 
-func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D) -> Node3D:
+func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D, empty := false) -> Node3D:
 	var holder := BoneAttachment3D.new()
 	skeleton.add_child(holder)
 	holder.bone_name = bone
-	var model: Node3D = item.scene.instantiate()
+	var model: Node3D = item.model_scene(empty).instantiate()
 	if item.is_hat:
 		Registry.cosmetics[item.id].paint(model)
 	if female and bone == &"hand_r":

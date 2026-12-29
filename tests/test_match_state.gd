@@ -357,16 +357,32 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 
 func test_a_crossbow_has_four_shots() -> void:
 	var state := _fighter_with([&"crossbow", &"bat"])
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 0])
 	check(state.shoot(1) and state.shoot(1) and state.shoot(1), "loaded")
 	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
+	check_equal(state.ammo_of(1), 1)
 	state.drop_all(1, Vector3.ZERO)
 	var dropped := state.items.find_custom(func(item: Dictionary) -> bool: return item.id == &"crossbow")
 	state.pick_up(1, state.items[dropped].uid, Vector3.ZERO)
 	state.players[1].slots[1] = &"bat"
 	check(state.shoot(1), "one left after dropping it")
-	check_equal(state.players[1].slots, [&"spent_crossbow", &"bat"])
+	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
+	check_equal(state.ammo_of(1), 0)
 	check(not state.shoot(1), "nothing left to shoot")
-	check(state.attack_of(1, false) == null, "a spent one does nothing")
+	check(state.attack_of(1, false) == null, "empty ammo weapon does nothing")
+	check(not state.can_reload(1) and not state.reload(1), "cannot reload when max ammo is 0")
+
+
+func test_ammo_reloading_follows_mode_rules() -> void:
+	var state := _fighter_with([&"flintlock", &"slingshot"])
+	state.rules.allow_reload = true
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [1, 1])
+	check(not state.can_reload(1), "already full")
+	check(state.shoot(1) and state.ammo_of(1) == 0, "flintlock fires its single round")
+	check(state.can_reload(1) and state.reload(1), "reloads back to max ammo")
+	check_equal(state.ammo_of(1), 1)
+	check(state.shoot(1) and state.reload(1), "can reload any number of times")
+	check_equal(state.ammo_of(1), 1)
 
 
 func test_three_darts_and_then_nothing() -> void:

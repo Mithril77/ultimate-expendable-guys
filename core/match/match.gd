@@ -279,6 +279,10 @@ func request_drop() -> void:
 	_server_drop.rpc_id(1)
 
 
+func request_reload() -> void:
+	_server_reload.rpc_id(1)
+
+
 ## `aside` is how far the crosshair's line runs to the right of the eyes.
 func request_attack(heavy: bool, aside := 0.0) -> void:
 	_server_attack.rpc_id(1, heavy, aside)
@@ -376,6 +380,22 @@ func _server_drop() -> void:
 		_put_down(id, get_player(id).put_down_spot())
 	elif state.drop_held(id, get_player(id).global_position, get_player(id).rotation.y):
 		_let_fall(id, last)
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_reload() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _is_able(id) or not state.can_reload(id):
+		return
+	var held := state.held_item(id)
+	_busy_until[id] = NetworkTime.tick + roundi((held.reload_seconds - LAG_SLACK) / NetworkTime.ticktime)
+	hear(&"swap", get_player(id).global_position + Vector3.UP)
+	await get_tree().create_timer(held.reload_seconds).timeout
+	if not Session.is_online() or not state.can_act(id) or get_player(id).is_knocked_out() or state.held_item(id) != held:
+		return
+	if state.reload(id):
+		hear(&"swap", get_player(id).global_position + Vector3.UP)
 		_dirty = true
 
 

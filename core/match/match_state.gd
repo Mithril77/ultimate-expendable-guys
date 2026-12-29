@@ -870,6 +870,8 @@ func held_item(player_id: int) -> ItemDef:
 ## What a player attacks with: the item in hand, or their fists.
 func attack_of(player_id: int, heavy: bool) -> AttackDef:
 	var held := held_item(player_id)
+	if held and held.uses_ammo and held.shots > 0 and not heavy and ammo_of(player_id) <= 0:
+		return null
 	return (held if held else UNARMED).attack(heavy)
 
 
@@ -1063,6 +1065,40 @@ func blow_up(player_id: int) -> Dictionary:
 	return blast
 
 
+## Loaded ammo in `slot` of `player_id` (active slot by default), or 0 if not an ammo weapon.
+func ammo_of(player_id: int, slot := -1) -> int:
+	var player: Dictionary = players[player_id]
+	var index: int = player.active if slot < 0 else slot
+	var item: ItemDef = Registry.items.get(player.slots[index])
+	if item == null or not item.uses_ammo:
+		return 0
+	return maxi(0, item.shots - player.fired[index])
+
+
+## Max ammo for `item` under the current mode's rules (0 when reloading is off).
+func max_ammo_of(item: ItemDef) -> int:
+	return item.shots if item != null and item.uses_ammo and rules.allow_reload else 0
+
+
+## Whether `player_id` can reload the ammo weapon in their hand.
+func can_reload(player_id: int) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or not held.uses_ammo:
+		return false
+	var max_ammo := max_ammo_of(held)
+	return max_ammo > 0 and ammo_of(player_id) < max_ammo
+
+
+## Refills the ammo weapon in hand up to its max ammo. Returns true if it did.
+func reload(player_id: int) -> bool:
+	if not can_reload(player_id):
+		return false
+	var player: Dictionary = players[player_id]
+	var held := held_item(player_id)
+	player.fired[player.active] = maxi(0, held.shots - max_ammo_of(held))
+	return true
+
+
 ## Uses up a shot of what a player has in hand. Returns true if it had one.
 func shoot(player_id: int) -> bool:
 	var held := held_item(player_id)
@@ -1071,10 +1107,15 @@ func shoot(player_id: int) -> bool:
 	if held.shots <= 0:
 		return true
 	var player: Dictionary = players[player_id]
+	if held.uses_ammo:
+		if ammo_of(player_id) <= 0:
+			return false
+		player.fired[player.active] += 1
+		return true
 	player.fired[player.active] += 1
 	if player.fired[player.active] >= held.shots:
 		player.fired[player.active] = 0
-		player.slots[player.active] = held.spent
+		player.slots[player.active] = &""
 	return true
 
 

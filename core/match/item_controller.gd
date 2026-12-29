@@ -59,6 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_pick_up()
 	elif event.is_action_pressed(&"drop_item"):
 		game.request_drop()
+	elif event.is_action_pressed(&"reload") and game.state.can_reload(id):
+		game.request_reload()
 	else:
 		for i: int in game.state.players[id].slots.size():
 			if event.is_action_pressed("slot_%d" % (i + 1)):

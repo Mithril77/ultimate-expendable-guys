@@ -55,9 +55,14 @@ extends Resource
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
-## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone (0 = infinite).
-@export var spent := &""
+## True for ranged weapons that track loaded ammo and max ammo instead of disappearing when empty.
+@export var uses_ammo := false
+## Loaded capacity / shots (0 = infinite).
 @export var shots := 1
+## Seconds it takes to reload in modes where reloading is allowed.
+@export var reload_seconds := 1.5
+## Optional model shown while an ammo weapon has 0 loaded ammo.
+@export var empty_scene: PackedScene
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
 ## They start each round stuck in their board.
 @export var is_dart := false
@@ -102,12 +107,17 @@ func is_c4() -> bool:
 
 ## Whether using it leaves this other item in the hand.
 func turns_into(other: StringName) -> bool:
-	return other != &"" and other in [spent, trigger]
+	return other != &"" and other == trigger
 
 
 ## Whether left click uses up one of its shots.
 func shoots() -> bool:
-	return spent != &"" or is_dart
+	return uses_ammo or is_dart
+
+
+## The 3D scene to show, using `empty_scene` when an ammo weapon has 0 loaded ammo.
+func model_scene(empty := false) -> PackedScene:
+	return empty_scene if empty and empty_scene else scene
 
 
 ## Whether right click throws it, as it does a knife.
@@ -139,7 +149,7 @@ func lay_out(at: Vector3, yaw: float, side := 0, fired := 0) -> Node3D:
 			dart.transform = Transform3D(tilt, DART_SPOTS[i] + Vector3.DOWN * DART_DEPTH) * dart.transform
 			bunch.add_child(dart)
 		return bunch
-	var model: Node3D = scene.instantiate()
+	var model: Node3D = model_scene(uses_ammo and shots > 0 and fired >= shots).instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
 		return model

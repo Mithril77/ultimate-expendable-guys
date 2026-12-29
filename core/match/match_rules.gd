@@ -35,6 +35,8 @@ extends Resource
 @export var gear_from_round := 0
 ## How many items a player can carry.
 @export var slots := 2
+## Whether ammo weapons have their max ammo and can be reloaded. When false, their max ammo is 0.
+@export var allow_reload := false
 @export var score_seconds := 8.0
 ## Once everyone in the lobby is ready.
 @export var start_seconds := 5.0

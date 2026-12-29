@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/items/crossbow/crossbow.tscn" id="scene"]
+[ext_resource type="PackedScene" path="res://content/items/crossbow/empty_crossbow.tscn" id="empty"]
 [ext_resource type="Texture2D" path="res://content/items/crossbow/icon.png" id="icon"]
 [ext_resource type="Resource" path="res://content/props/autocrossbow/arrow.tres" id="shot"]
 
@@ -9,8 +10,10 @@
 script = ExtResource("script")
 display_name = "Crossbow"
 scene = ExtResource("scene")
+empty_scene = ExtResource("empty")
 icon = ExtResource("icon")
 is_aimed = true
 light = ExtResource("shot")
-spent = &"spent_crossbow"
+uses_ammo = true
 shots = 4
+reload_seconds = 1.5

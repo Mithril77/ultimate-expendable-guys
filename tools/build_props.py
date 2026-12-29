@@ -1799,10 +1799,10 @@ def crossbow(loaded=True):
     if loaded:
         turn = np.array([[0, 1, 0], [0, 0, -1], [-1, 0, 0]])
         parts += [(boards, nails, turn @ way, turn @ at + [.155, .56, 0]) for boards, nails, way, at in arrow_parts()]
-    return parts, False, PROPS.parent / ("items/crossbow" if loaded else "items/spent_crossbow"), 512
+    return parts, False, PROPS.parent / "items/crossbow", 512
 
 
-def spent_crossbow():
+def empty_crossbow():
     """The same one without its arrow, its string let go."""
     return crossbow(False)
 
@@ -1849,10 +1849,10 @@ def flintlock(loaded=True):
             limb((.108, .095, .027), (.114, .11, .027), .009, .01, .1, "dark iron", side),
             limb((.09, .112, .026), (.102, .144, .026), .009, .008, .08, "steel", side),
         ]
-    return parts, False, PROPS.parent / ("items/flintlock" if loaded else "items/spent_flintlock"), 256
+    return parts, False, PROPS.parent / "items/flintlock", 256
 
 
-def spent_flintlock():
+def empty_flintlock():
     """The same pistol after firing, its hammer forward and frizzen open."""
     return flintlock(False)
 
@@ -2383,7 +2383,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "flintlock", "spent_flintlock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

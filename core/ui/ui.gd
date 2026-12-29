@@ -25,6 +25,7 @@ var _dark := ColorRect.new()
 @onready var _code: Label = $Code
 @onready var _scores: Label = $Scores
 @onready var _health: TextureRect = $Health
+@onready var _ammo: Label = $Ammo
 @onready var _slots: Container = $Slots
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
@@ -218,6 +219,8 @@ func _prompt_for(player: Player) -> String:
 	if held and not held.drinks.is_empty():
 		lines.append("Left click  Drink")
 		lines.append("Right click  Throw")
+	if game.state.can_reload(player.player_id):
+		lines.append("R  Reload")
 	var item := game.item_in_reach(player)
 	var body := game.body_in_reach(player)
 	if body == 0 and not game.loaded_in_reach(player).is_empty():
@@ -253,9 +256,9 @@ func _refresh_slots() -> void:
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 
-## How many shots or placements it comes with. Those with just one don't say so.
+## How many darts or placements it comes with. Ammo weapons show their count in the bottom right instead.
 func _uses(item: ItemDef) -> int:
-	return Registry.props[item.places].placements if item.places != &"" else item.shots if item.shoots() else 1
+	return Registry.props[item.places].placements if item.places != &"" else item.shots if item.is_dart else 1
 
 
 func _show_prop_in(slot: Control, id: StringName) -> void:
@@ -320,6 +323,10 @@ func _process(delta: float) -> void:
 	$Statuses.visible = fighting
 	_slots.visible = fighting
 	var local_id := multiplayer.get_unique_id()
+	var held_ammo: ItemDef = state.held_item(local_id) if fighting else null
+	_ammo.visible = held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0
+	if _ammo.visible:
+		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo)]
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
 	_crosshair.visible = in_body and not watching

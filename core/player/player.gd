@@ -264,7 +264,12 @@ func apply_data(data: Dictionary) -> void:
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	_looks.follow(data.statuses)
-	visual.carry(Registry.items.get(data.slots[data.active]), _on_back(data))
+	var held_item: ItemDef = Registry.items.get(data.slots[data.active])
+	var held_empty: bool = held_item != null and held_item.uses_ammo and held_item.shots > 0 and int(data.fired[data.active]) >= held_item.shots
+	var stowed_slot := _on_back_slot(data)
+	var stowed_item: ItemDef = Registry.items.get(data.slots[stowed_slot]) if stowed_slot >= 0 else null
+	var stowed_empty: bool = stowed_item != null and stowed_item.uses_ammo and stowed_item.shots > 0 and int(data.fired[stowed_slot]) >= stowed_item.shots
+	visual.carry(held_item, stowed_item, held_empty, stowed_empty)
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
@@ -275,13 +280,13 @@ func apply_data(data: Dictionary) -> void:
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
-## The first item in their other slots that shows there. Props are small enough to put away.
-func _on_back(data: Dictionary) -> ItemDef:
+## The index of the first item in their other slots that shows on their back, or -1. Props are small enough to put away.
+func _on_back_slot(data: Dictionary) -> int:
 	for i: int in data.slots.size():
 		var item: ItemDef = Registry.items.get(data.slots[i])
 		if i != data.active and item and item.places == &"":
-			return item
-	return null
+			return i
+	return -1
 
 
 ## Server only. Takes effect on the next simulated tick.
