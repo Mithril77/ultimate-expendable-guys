@@ -1896,6 +1896,109 @@ def empty_glock():
     return glock(False)
 
 
+def jetpack():
+    """Cobbled-together medieval-steampunk boiler jetpack, standing on its nozzles at y=0, backplate at -z."""
+    parts = []
+    # Rough wooden plank backplate with iron nail-plates and rope shoulder harness (-z).
+    parts.append(limb((-.062, .12, -.072), (-.056, .46, -.072), .054, .016, -.08, None, (0, 0, 1)))
+    parts.append(limb((.06, .13, -.072), (.064, .445, -.072), .054, .016, -.12, "rotten", (0, 0, 1)))
+    parts.append(limb((-.145, .37, -.058), (.145, .382, -.058), .022, .014, -.06, "rusty", (0, 1, 0)))
+    parts.append(limb((-.145, .185, -.058), (.145, .175, -.058), .022, .014, -.04, "rusty", (0, 1, 0)))
+    # Frays of rope lashing the boiler tanks to the timber frame + worn leather/rope shoulder loops.
+    for side in (-1, 1):
+        parts.append(limb((side * .092, .43, -.078), (side * .085, .495, -.05), .02, .014, -.05, "mud", (0, 0, 1)))
+    parts.append(limb((-.165, .355, .01), (.165, .368, .01), .016, .062, .02, "rope", (0, 1, 0)))
+    parts.append(limb((-.165, .205, .01), (.165, .192, .01), .016, .062, -.04, "rope", (0, 1, 0)))
+    # Central iron boiler manifold, crooked brass steam pipe, and brass pressure-gauge valve.
+    parts.append(limb((0, .22, .018), (0, .35, .018), .032, .03, -.05, "cast iron", (0, 0, 1)))
+    parts.append(limb((-.095, .31, .022), (.095, .285, .022), .016, .016, .04, "gold potion", (0, 1, 0)))
+    parts.append(limb((-.085, .41, -.01), (.02, .455, .025), .014, .014, .02, "gold potion", (0, 0, 1)))
+    parts.append(limb((.02, .35, .025), (.02, .465, .025), .016, .016, .06, "gold potion", (0, 0, 1)))
+    # Valve wheel crossbar at top of central pipe.
+    parts.append(limb((-.022, .468, .025), (.062, .468, .025), .011, .011, .08, "rusty", (0, 1, 0)))
+    parts.append(limb((.02, .468, -.015), (.02, .468, .065), .011, .011, .08, "rusty", (1, 0, 0)))
+    # Twin mismatched riveted boiler tanks (left slightly taller rusty iron, right patched dark iron).
+    tanks = [
+        (-1, -.102, .465, "rusty", "cast iron", .01),
+        (1, .102, .435, "dark iron", "rusty", -.012),
+    ]
+    for side, cx, top_y, body_mat, band_mat, tilt in tanks:
+        # Main boiler drum, slightly canted for a scrap-built look.
+        parts.append(limb((cx, .115, .015), (cx + tilt, top_y, .015), .064, .062, -.02, body_mat, (0, 0, 1)))
+        # Riveted iron/brass barrel hoops (unevenly placed).
+        parts.append(limb((cx + tilt * .7, top_y - .08, .015), (cx + tilt * .8, top_y - .04, .015), .07, .068, .03, band_mat, (0, 0, 1)))
+        parts.append(limb((cx + tilt * .2, .17, .015), (cx + tilt * .3, .21, .015), .07, .068, .04, "gold potion" if side == 1 else band_mat, (0, 0, 1)))
+        # Hammered dome cap & brass steam stack / pressure plug.
+        parts.append(limb((cx + tilt, top_y, .015), (cx + tilt, top_y + .042, .015), (.064, .034), .05, .02, "rusty" if side == 1 else "cast iron", (0, 0, 1)))
+        parts.append(limb((cx + tilt, top_y + .042, .015), (cx + tilt, top_y + .078, .015), .018, .018, .06, "gold potion", (0, 0, 1)))
+        # Scrap brass patch plate bolted onto the outside of each tank.
+        parts.append(limb((cx + side * .058, .25, .02), (cx + side * .058, .33, .02), .014, .034, .02, "gold potion" if side == -1 else "rusty", (1, 0, 0)))
+        # Ragged flared cast-iron furnace funnels at the bottom, glowing with coals/embers inside.
+        parts.append(limb((cx, .072, .015), (cx, .115, .015), (.032, .054), .044, -.06, "rusty", (0, 0, 1)))
+        parts.append(limb((cx, .004, .015), (cx, .072, .015), (.058, .03), .046, -.08, "cast iron", (0, 0, 1)))
+        parts.append(limb((cx, .002, .015), (cx, .014, .015), .042, .042, .12, "ember", (0, 0, 1)))
+    folder = PROPS.parent / "items/jetpack"
+    folder.mkdir(parents=True, exist_ok=True)
+    _jetpack_icon(folder / "icon.png")
+    return parts, False, folder, 256
+
+
+def _jetpack_icon(path):
+    """64x64 pixel-art icon matching the dark-iron, rust-patched steampunk jetpack model."""
+    n = 64
+    img = np.zeros((n, n, 4), np.uint8)
+    def rect(x0, y0, x1, y1, color):
+        img[max(0, y0):min(n, y1), max(0, x0):min(n, x1)] = [*rgb(color), 255]
+    # Dark weathered timber backplate peeking behind the boilers.
+    rect(21, 14, 43, 40, "271c19")
+    rect(23, 15, 31, 39, "3a2a24")
+    # Center cast-iron manifold + brass steam pipe + rusty valve wheel.
+    rect(27, 23, 37, 35, "18181a")
+    rect(22, 26, 42, 30, "926417")
+    rect(31, 13, 35, 25, "b5811f")
+    rect(27, 11, 39, 14, "4a2f23")
+    # Left boiler tank (taller, dark iron with rust patches) and right boiler tank (dark iron).
+    for cx, top_y, base, hi, sh, top_band, bot_band in (
+        (19, 11, "2a2d34", "3d414a", "18191e", "18181a", "18181a"),
+        (45, 13, "2a2d34", "494e58", "14161a", "202022", "b5811f"),
+    ):
+        rect(cx - 7, top_y + 2, cx + 7, 42, base)
+        rect(cx - 6, top_y, cx + 6, top_y + 3, hi)
+        rect(cx - 5, top_y + 3, cx - 2, 41, hi)
+        rect(cx + 3, top_y + 3, cx + 6, 41, sh)
+        # Brass chimney/valve plug on top.
+        rect(cx - 2, top_y - 4, cx + 2, top_y, "b5811f")
+        rect(cx - 2, top_y - 4, cx, top_y, "e4ba5a")
+        # Iron & brass hoops + pale rope lashing.
+        rect(cx - 8, 19, cx + 8, 22, top_band)
+        rect(cx - 8, 22, cx + 8, 24, "857459")
+        rect(cx - 8, 33, cx + 8, 36, bot_band)
+        rect(cx - 8, 36, cx + 8, 38, "665842")
+        # Flared cast-iron furnace nozzle.
+        rect(cx - 4, 42, cx + 4, 45, "202022")
+        rect(cx - 6, 45, cx + 6, 50, "14161a")
+        rect(cx - 4, 46, cx - 1, 49, "373739")
+        # Flame puff under nozzle.
+        rect(cx - 4, 50, cx + 4, 54, "f0701e")
+        rect(cx - 2, 51, cx + 2, 57, "ffb43c")
+        rect(cx - 1, 51, cx + 1, 54, "ffe9a0")
+    # Rust blotches on the left tank and brass patch on its outer edge (matching the 3D model).
+    rect(15, 25, 22, 31, "5a3722")
+    rect(17, 26, 20, 29, "6e462d")
+    rect(14, 38, 23, 41, "4a2f23")
+    rect(11, 25, 14, 32, "b5811f")
+    rect(11, 25, 12, 31, "e4ba5a")
+    # Subtle rust patch on the right tank's outer edge.
+    rect(50, 25, 53, 32, "4a2f23")
+    # Dark 1px outline around non-empty pixels.
+    filled = img[..., 3] > 0
+    edge = np.zeros_like(filled)
+    for axis, step in np.ndindex(2, 2):
+        edge |= np.roll(filled, 2 * step - 1, axis)
+    img[edge & ~filled] = [*rgb("120f10"), 255]
+    Image.fromarray(img).save(path)
+
+
 def hunting_rifle():
     """The Hunting Rifle, shooting towards +Y with its top towards +X and its grip on the origin."""
     top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -2459,7 +2562,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

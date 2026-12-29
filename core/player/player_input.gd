@@ -14,6 +14,7 @@ var jump := false
 ## Crouches, or slides at speed. Goes down, as a ghost.
 var descend := false
 var sprint := false
+var fire := false
 
 @onready var player: Player = get_parent()
 
@@ -48,3 +49,4 @@ func _gather() -> void:
 	jump = active and Input.is_action_pressed(&"jump")
 	descend = active and Input.is_action_pressed(&"descend")
 	sprint = active and Input.is_action_pressed(&"sprint")
+	fire = active and Input.is_action_pressed(&"fire")

@@ -671,6 +671,16 @@ def _(i):
         x[(at + np.arange(len(pop))) % len(x)] += pop
     return x
 
+@sound("jetpack_loop", 0.55)
+def _(i):
+    """Roaring rocket thruster loop: deep rumble + fierce turbulent exhaust hiss."""
+    d = 4.0
+    n = tt(d)
+    rumble = looped(d, lambda f: peak(f, 130, 0.95)) * (1 + 0.15 * np.sin(2 * np.pi * n * 6 / d))
+    roar = looped(d, lambda f: peak(f, 520, 1.1)) * (1 + 0.12 * np.sin(2 * np.pi * n * 11 / d + 1))
+    hiss = looped(d, lambda f: peak(f, 1850, 0.9))
+    return 1.2 * rumble + 0.95 * roar + 0.55 * hiss
+
 
 def save(name, x, level, loop):
     if not loop:

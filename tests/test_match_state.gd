@@ -1463,4 +1463,25 @@ func test_pig_basketball_teams_scoring_and_match_win() -> void:
 		check_equal(state.team_of(id), 0)
 
 
-
+func test_jetpack_fuel() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"jetpack_crate"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place jetpack crate")
+	check_equal(Registry.props[&"jetpack_crate"].rarity, PropDef.Rarity.RARE)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	check_equal(state.items.size(), 1)
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up jetpack")
+	check_equal(state.jetpack_fuel_of(1), 100)
+	check(state.attack_of(1, false) == null and state.attack_of(1, true) == null, "jetpack has no melee attack")
+	check(state.set_jetpack_fuel(1, 63), "burns fuel down to 63%")
+	check_equal(state.jetpack_fuel_of(1), 63)
+	check(not state.set_jetpack_fuel(1, 63), "unchanged fuel returns false")
+	check(state.drop_held(1, Vector3.ZERO), "drop partially used jetpack")
+	check_equal(state.jetpack_fuel_of(1), 0)
+	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "other player picks up jetpack")
+	check_equal(state.jetpack_fuel_of(2), 63)
+	check(state.set_jetpack_fuel(2, -10), "clamps fuel at 0%")
+	check_equal(state.jetpack_fuel_of(2), 0)
+	map.free()

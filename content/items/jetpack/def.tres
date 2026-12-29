@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/jetpack/jetpack.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/jetpack/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Jetpack"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+is_jetpack = true
+shots = 100
+sound_material = &"metal"

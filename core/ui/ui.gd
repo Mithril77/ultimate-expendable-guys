@@ -325,13 +325,19 @@ func _process(delta: float) -> void:
 	$Statuses.visible = fighting
 	_slots.visible = fighting
 	var local_id := multiplayer.get_unique_id()
+	var local_player := game.get_player(local_id) if online else null
 	var held_ammo: ItemDef = state.held_item(local_id) if fighting else null
-	_ammo.visible = held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0
-	if _ammo.visible:
+	if held_ammo != null and held_ammo.is_jetpack:
+		_ammo.visible = true
+		var fuel: int = ceili(local_player.jetpack_fuel) if local_player != null and local_player.jetpack_fuel >= 0.0 else state.jetpack_fuel_of(local_id)
+		_ammo.text = "%d%%" % clampi(fuel, 0, 100)
+	elif held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0:
+		_ammo.visible = true
 		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
+	else:
+		_ammo.visible = false
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
-	var local_player := game.get_player(local_id) if online else null
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
 	$ScopeOverlay.visible = scoped
 	_crosshair.visible = in_body and not watching and not scoped

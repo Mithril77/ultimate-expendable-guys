@@ -200,7 +200,7 @@ func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := 
 		holder.queue_free()
 	_carried.clear()
 	if not same_held:
-		_arm.item = null if held and (held.is_body or held.is_person) else held
+		_arm.item = null if held and (held.is_body or held.is_person or held.is_jetpack) else held
 	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held, held_empty))
 	if stowed:
@@ -228,6 +228,8 @@ func hold_pig(pig: Dictionary) -> void:
 func _hold(skeleton: Skeleton3D, item: ItemDef, empty := false) -> Node3D:
 	if item.in_arms:
 		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS, empty)
+	if item.is_jetpack:
+		return _attach(skeleton, item, &"chest", ItemPose.ON_BACK_JETPACK, empty)
 	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP, empty)
 
 
@@ -313,6 +315,10 @@ func _process(delta: float) -> void:
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_half_turns.active = _get_up.active
+	var firing: bool = _held != null and _held.is_jetpack and _player.jetpacking and _player.form == Player.Form.ALIVE
+	for holder in _carried:
+		if holder.get_child(0) is JetpackModel:
+			holder.get_child(0).set_firing(firing)
 	if not is_visible_in_tree():
 		return
 	var heading := 0.0

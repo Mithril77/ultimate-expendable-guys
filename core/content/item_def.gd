@@ -74,6 +74,8 @@ extends Resource
 @export var stone: PackedScene
 ## A bullet: flies dead straight, much faster than an arrow, and is gone once it hits something.
 @export var bullet: PackedScene
+## A jetpack: worn on the back, left click fires strong upward and directional thrust using `shots`% fuel.
+@export var is_jetpack := false
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03
@@ -154,6 +156,9 @@ func lay_out(at: Vector3, yaw: float, side := 0, fired := 0) -> Node3D:
 	var model: Node3D = model_scene(uses_ammo and shots > 0 and fired >= shots).instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
+		return model
+	if is_jetpack:
+		model.transform = Transform3D(Basis(Vector3.UP, yaw), at)
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
 	if not drinks.is_empty():

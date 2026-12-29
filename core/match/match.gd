@@ -68,6 +68,9 @@ var _thrown: Dictionary[int, Array] = {}
 var _carrying: Dictionary[int, int] = {}
 ## Server only: whoever has been told that they have a chest in their arms.
 var _hauling: Dictionary[int, int] = {}
+## Server only: active slot index when a player was last told they hold a jetpack, and the event count for that sync.
+var _jetpacking: Dictionary[int, int] = {}
+var _jetpack_event: Dictionary[int, int] = {}
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
 var _arrows_shot := 0
@@ -340,8 +343,10 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_swap(slot: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
+	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if _is_able(id) and state.swap_to(id, slot, get_player(id).global_position, get_player(id).rotation.y):
+		_jetpacking.erase(id)
 		_let_fall(id, last)
 		_dirty = true
 
@@ -360,8 +365,10 @@ func _server_pick_up() -> void:
 		prop_holder.get_node(str(loaded.loaded)).fire(id)
 		return
 	var item := item_in_reach(get_player(id))
+	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).global_position, get_player(id).rotation.y):
+		_jetpacking.erase(id)
 		_let_fall(id, last)
 		_dirty = true
 		var def: ItemDef = Registry.items[item.id]
@@ -375,10 +382,12 @@ func _server_drop() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
 		return
+	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if state.is_carrying_body(id) and _carrying.has(id):
 		_put_down(id, get_player(id).put_down_spot())
 	elif state.drop_held(id, get_player(id).global_position, get_player(id).rotation.y):
+		_jetpacking.erase(id)
 		_let_fall(id, last)
 		_dirty = true
 
@@ -685,13 +694,31 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
-	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests and bombs.
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs and jetpacks.
 	for id: int in state.players:
+		var player := get_player(id)
 		var held := state.held_item(id)
 		var burden := 0 if held == null or not held.in_arms else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
-		if get_player(id) and burden != _hauling.get(id, 0):
+		if player and burden != _hauling.get(id, 0):
 			_hauling[id] = burden
-			get_player(id).add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
+			player.add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
+		var jp_slot: int = state.players[id].active if state.can_act(id) and held and held.is_jetpack else -1
+		if player and jp_slot != _jetpacking.get(id, -1):
+			_jetpacking[id] = jp_slot
+			player.add_event({jetpack_fuel = float(state.jetpack_fuel_of(id)) if jp_slot >= 0 else -1.0})
+			_jetpack_event[id] = player.event_count()
+		elif jp_slot >= 0:
+			_commit_jetpack_fuel(id)
+
+
+## Writes fuel burned in Player._rollback_tick back to MatchState so drops and swaps preserve it.
+func _commit_jetpack_fuel(id: int) -> void:
+	var player := get_player(id)
+	if player == null or _jetpacking.get(id, -1) < 0 or player.events_taken < _jetpack_event.get(id, 0) or player.jetpack_fuel < 0.0:
+		return
+	var fuel := ceili(player.jetpack_fuel)
+	if fuel < state.jetpack_fuel_of(id):
+		state.set_jetpack_fuel(id, fuel)
 
 
 ## Shows whoever landed a hit a hit marker, if they are still here.
@@ -1367,6 +1394,8 @@ func _forget_fight() -> void:
 	_swings.clear()
 	_carrying.clear()
 	_hauling.clear()
+	_jetpacking.clear()
+	_jetpack_event.clear()
 
 
 func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
@@ -1737,6 +1766,8 @@ func _on_session_ended(_reason: String) -> void:
 	_arriving.clear()
 	_carrying.clear()
 	_hauling.clear()
+	_jetpacking.clear()
+	_jetpack_event.clear()
 	_swings.clear()
 	_sync_players()
 	_sync_props()

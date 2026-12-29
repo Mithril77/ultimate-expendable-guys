@@ -1075,6 +1075,33 @@ func ammo_of(player_id: int, slot := -1) -> int:
 	return maxi(0, item.shots - player.fired[index])
 
 
+## Remaining jetpack fuel percentage (0..100) in `slot` of `player_id` (active slot by default).
+func jetpack_fuel_of(player_id: int, slot := -1) -> int:
+	if not players.has(player_id):
+		return 0
+	var player: Dictionary = players[player_id]
+	var index: int = player.active if slot < 0 else slot
+	var item: ItemDef = Registry.items.get(player.slots[index])
+	if item == null or not item.is_jetpack:
+		return 0
+	return clampi(item.shots - int(player.fired[index]), 0, item.shots)
+
+
+## Updates remaining jetpack fuel percentage on the active jetpack. Returns true if it changed.
+func set_jetpack_fuel(player_id: int, fuel: int) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	if held == null or not held.is_jetpack:
+		return false
+	var player: Dictionary = players[player_id]
+	var used := clampi(held.shots - fuel, 0, held.shots)
+	if int(player.fired[player.active]) == used:
+		return false
+	player.fired[player.active] = used
+	return true
+
+
 func _can_player_reload(player_id: int) -> bool:
 	if rules.allow_reload:
 		return true
