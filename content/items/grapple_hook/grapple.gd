@@ -31,16 +31,21 @@ func _reset(_reason: String) -> void:
 		_cut(id)
 
 
-func _holder(id: int) -> Player:
+func _active_player(id: int) -> Player:
 	if not game.state.can_act(id):
-		return null
-	var held := game.state.held_item(id)
-	if not held or held.id != &"grapple_hook":
 		return null
 	var player := game.get_player(id)
 	if not player or player.is_knocked_out() or player.is_inside() or player.is_stuck():
 		return null
 	return player
+
+
+func _holder(id: int) -> Player:
+	var player := _active_player(id)
+	if not player:
+		return null
+	var held := game.state.held_item(id)
+	return player if held and held.id == &"grapple_hook" else null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,14 +130,22 @@ func _fire(player: Player, aside: float) -> void:
 		uid = item.uid
 
 	var id := player.player_id
+	if uid >= 0 and uid in _reeling.values():
+		return
+
+	# Consume the equipped copy on the server, even on a miss. The reel
+	# belongs to the match and can finish after the launcher disappears.
+	var inventory: Dictionary = game.state.players[id]
+	inventory.slots[inventory.active] = &""
+	inventory.fired[inventory.active] = 0
+	game._dirty = true
+
 	if uid >= 0:
-		if uid in _reeling.values():
-			return
 		_reeling[id] = uid
 		_expires[id] = Time.get_ticks_msec() + 1700
-		_cast.rpc(id, target, uid, 1.7)
+		_cast.rpc(id, target, uid, 1.7, true)
 	elif hit.is_empty() or hit.collider is Player or closest < STOP_DISTANCE:
-		_cast.rpc(id, end, -1, 0.16)
+		_cast.rpc(id, end, -1, 0.16, false)
 	else:
 		# Player events add horizontal velocity but take the higher vertical
 		# speed. Account for gravity once and let normal movement resume.
@@ -142,11 +155,11 @@ func _fire(player: Player, aside: float) -> void:
 		speed.x -= player.velocity.x
 		speed.z -= player.velocity.z
 		player.add_event({velocity = speed})
-		_cast.rpc(id, end, -1, flight)
+		_cast.rpc(id, end, -1, flight, true)
 
 
 func _reel(id: int, delta: float) -> bool:
-	var player := _holder(id)
+	var player := _active_player(id)
 	if not player or Time.get_ticks_msec() >= _expires[id]:
 		return false
 	for item: Dictionary in game.state.items:
@@ -172,20 +185,14 @@ func _reel(id: int, delta: float) -> bool:
 
 
 @rpc("authority", "call_local", "reliable")
-func _cast(id: int, target: Vector3, uid: int, seconds: float) -> void:
+func _cast(id: int, target: Vector3, uid: int, seconds: float, latched: bool) -> void:
 	_cut(id)
 	var tip := HOOK.instantiate() as MeshInstance3D
 	tip.visible = false
 	add_child(tip)
-	var seated: MeshInstance3D
 	var player := game.get_player(id)
 	if player:
-		for model in player.visual.find_children("GrappleHook", "Node3D", true, false):
-			var grip := model.get_parent() as BoneAttachment3D
-			if grip and grip.bone_name == &"hand_r":
-				seated = model.get_node("Hook") as MeshInstance3D
-				seated.hide()
-				break
+		Sfx.play(&"arrow", player.global_position + Vector3.UP)
 	var rope := MeshInstance3D.new()
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.028, 0.028, 1.0)
@@ -196,14 +203,14 @@ func _cast(id: int, target: Vector3, uid: int, seconds: float) -> void:
 	rope.mesh = wire
 	rope.visible = false
 	add_child(rope)
-	_cables[id] = {rope = rope, tip = tip, seated = seated, target = target, uid = uid, left = seconds, age = 0.0}
+	_cables[id] = {rope = rope, tip = tip, latched = latched, target = target, uid = uid, left = seconds, age = 0.0}
 
 
 @rpc("authority", "call_local", "reliable")
 func _cut(id: int) -> void:
 	if _cables.has(id):
-		if is_instance_valid(_cables[id].seated):
-			_cables[id].seated.show()
+		if is_instance_valid(_cables[id].get("reel")):
+			_cables[id].reel.queue_free()
 		_cables[id].rope.queue_free()
 		_cables[id].tip.queue_free()
 		_cables.erase(id)
@@ -223,9 +230,10 @@ func _process(delta: float) -> void:
 			if body:
 				cable.target = body.global_position
 		var start := player.global_position + Vector3.UP * (player.eye_height() - 0.3) + player.global_basis.x * 0.25
-		if is_instance_valid(cable.seated) and player.visual.is_visible_in_tree():
-			start = cable.seated.global_transform * (Vector3.UP * 0.32)
 		var end := start.move_toward(cable.target, cable.age * 160.0)
+		if cable.latched and not cable.has("reel") and end.is_equal_approx(cable.target):
+			Sfx.play(&"hit_metal", end, -4.0)
+			cable.reel = Sfx.loop(&"grapple_reel_loop", player)
 		var rope: MeshInstance3D = cable.rope
 		var length := start.distance_to(end)
 		rope.visible = length > 0.05
