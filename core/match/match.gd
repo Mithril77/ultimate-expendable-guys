@@ -133,6 +133,8 @@ func _physics_process(delta: float) -> void:
 				for player: Player in player_holder.get_children():
 					player.stop()
 	for id: int in state.living_ids():
+		if id in _arriving:
+			continue
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
 			damage(id, FATAL)

@@ -198,6 +198,11 @@ func _ready() -> void:
 	add_child(_looks)
 
 
+func _exit_tree() -> void:
+	if NetworkTime.after_tick_loop.is_connected(_after_tick_loop):
+		NetworkTime.after_tick_loop.disconnect(_after_tick_loop)
+
+
 func is_local() -> bool:
 	return player_id == multiplayer.get_unique_id()
 
