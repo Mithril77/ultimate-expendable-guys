@@ -513,9 +513,13 @@ func pick_runner_item(player_id: int, index: int) -> bool:
 
 
 func _grant_gear(player_id: int, prop_id: StringName) -> void:
+	_grant_item(player_id, Registry.props[prop_id].item)
+
+
+func _grant_item(player_id: int, item_id: StringName) -> void:
 	var player: Dictionary = players[player_id]
 	player.picked_item = true
-	player.slots[0] = Registry.props[prop_id].item
+	player.slots[0] = item_id
 	player.fired[0] = 0
 	player.active = 0
 
@@ -1064,6 +1068,8 @@ func shoot(player_id: int) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or not held.shoots():
 		return false
+	if held.shots <= 0:
+		return true
 	var player: Dictionary = players[player_id]
 	player.fired[player.active] += 1
 	if player.fired[player.active] >= held.shots:
@@ -1421,8 +1427,13 @@ func _deal_runner_gear(prop_defs: Dictionary) -> void:
 	runner_pick_left = rules.roll_seconds + rules.pick_seconds
 
 
-## Fills the tray with weapons for the builder after their prop rounds.
+## Fills the tray with weapons for the builder after their prop rounds, or grants the map's fixed weapon.
 func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
+	var fixed: StringName = Registry.maps[next_map].builder_weapon if Registry.maps.has(next_map) else &""
+	if fixed != &"" and Registry.items.has(fixed):
+		if players.has(builder_id):
+			_grant_item(builder_id, fixed)
+		return false
 	var weapons := {}
 	for id: StringName in prop_defs:
 		if is_builder_weapon(prop_defs[id]):

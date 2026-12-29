@@ -55,7 +55,7 @@ extends Resource
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
-## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone.
+## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone (0 = infinite).
 @export var spent := &""
 @export var shots := 1
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.

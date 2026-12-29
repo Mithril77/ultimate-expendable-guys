@@ -1276,6 +1276,21 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	map.free()
 
 
+func test_builder_vs_runners_fixed_infinite_weapon() -> void:
+	var state := _bvr_match(2)
+	state.next_map = &"sky_switchback"
+	var b := state.builder_id
+	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+	state.tick(state.rules.place_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
+	check_equal(state.players[b].slots[0], &"infinite_crossbow")
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	for i in 10:
+		check(state.shoot(b), "infinite crossbow fires shot %d" % i)
+	check_equal([state.players[b].slots[0], state.players[b].fired[0]], [&"infinite_crossbow", 0])
+
+
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 	var state := _bvr_match(4)
 	var b := state.builder_id

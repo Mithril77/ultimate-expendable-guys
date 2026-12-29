@@ -249,7 +249,7 @@ func _refresh_slots() -> void:
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
 		_show_prop_in(slot, item.places if item else &"")
-		slot.get_node(^"Name").text = "" if item == null else item.display_name if _uses(item) == 1 else "%s x%d" % [item.display_name, _uses(item) - me.fired[i]]
+		slot.get_node(^"Name").text = "" if item == null else item.display_name if _uses(item) <= 1 else "%s x%d" % [item.display_name, _uses(item) - me.fired[i]]
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 

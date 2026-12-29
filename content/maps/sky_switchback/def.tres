@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MapDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/map_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/maps/sky_switchback/sky_switchback.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Sky Switchback"
+scene = ExtResource("scene")
+sound_material = &"stone"
+ambience = &"wind_loop"
+builder_vs_runners = true
+builder_weapon = &"infinite_crossbow"
