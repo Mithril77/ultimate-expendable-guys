@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/spent_flintlock/spent_flintlock.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/spent_flintlock/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Spent Flintlock"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+is_aimed = true

@@ -65,6 +65,8 @@ extends Resource
 @export var is_slingshot := false
 ## A slingshot's stone. If set, it shoots these instead of arrows, which fall like darts but are gone once they hit something.
 @export var stone: PackedScene
+## A bullet: flies dead straight, much faster than an arrow, and is gone once it hits something.
+@export var bullet: PackedScene
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03
@@ -113,8 +115,10 @@ func is_thrown_heavily() -> bool:
 	return heavy != null and heavy.throw_speed > 0.0
 
 
-## One dart, flying towards -Z with its tip at the origin, or a stone.
+## One dart, flying towards -Z with its tip at the origin, or a stone or bullet.
 func dart_model() -> Node3D:
+	if bullet:
+		return bullet.instantiate()
 	if stone:
 		return stone.instantiate()
 	var model: Node3D = scene.instantiate()

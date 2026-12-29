@@ -366,7 +366,7 @@ func put_down_spot(lift := 0.0) -> Vector3:
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
 	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or is_limp() or not _match.state.players[player_id].alive else 1.0)
-	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
+	add_event({velocity = flat + Vector3.UP * maxf(lift, push.y), out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn, or leaves their body lying there.

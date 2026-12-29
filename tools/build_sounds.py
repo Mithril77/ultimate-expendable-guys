@@ -363,6 +363,17 @@ def _(i): return Mix(0.4).put(thump(0.14, near(120), 130, 36), 0, 0.9).put(knock
 @sound("slingshot_land", 0.45, 2)
 def _(i): return Mix(0.4).put(knock("stone", near(620), 0.12), 0, 1).put(knock("stone", near(760), 0.1), 0.09, 0.35).done()
 
+@sound("flintlock", 0.9, 2)
+def _(i):
+    """A black-powder crack: flint spark, sharp blast, deep thump and lingering smoke hiss."""
+    return Mix(1.1).put(knock("metal", near(1600), 0.04), 0, 0.5).put(burst(0.14, 700, 9000, 26), 0.005, 1.3, 0.25).put(thump(0.45, near(58), 180, 10), 0.005, 1.3, 0.25).put(boom(0.65), 0.01, 0.55, 0.25).put(whoosh(0.32, 600, 4800, 0.15), 0.03, 0.55).done(0.85, 1.25)
+
+@sound("flintlock_hit", 0.85, 2)
+def _(i): return Mix(0.55).put(thump(0.24, near(72), 140, 22), 0, 1.2).put(burst(0.12, 900, 6500, 45), 0, 1.2).done()
+
+@sound("bullet_land", 0.6, 2)
+def _(i): return Mix(0.45).put(knock("stone", near(900), 0.1), 0, 1.0).put(modes(0.22, [(near(2400), 0.5, 22), (near(3900), 0.3, 28)]), 0.01, 0.4).done()
+
 @sound("c4_press", 0.45)
 def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
 

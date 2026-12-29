@@ -402,7 +402,10 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		_dirty = true
 	elif state.shoot(id):
 		_dirty = true
-		shoot_arrow(player.shot_from(aside), id, true, held.id if held.is_dart or held.stone else &"")
+		var from := player.shot_from(aside)
+		shoot_arrow(from, id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
+		if attack.self_knockback:
+			player.knock_back(from.basis.z * attack.knockback)
 	elif held and held.is_c4():
 		_dirty = true
 		if heavy:
@@ -1163,7 +1166,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			strike = func() -> bool:
 				if _hurt_item(found.uid, dmg, arrow.by, found.at):
 					_dirty = true
-				hear(&"slingshot_land" if arrow.dart and arrow.dart.stone else &"arrow_land", near[0])
+				hear(&"bullet_land" if arrow.dart and arrow.dart.bullet else &"slingshot_land" if arrow.dart and arrow.dart.stone else &"arrow_land", near[0])
 				return false
 			struck = found.node
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)

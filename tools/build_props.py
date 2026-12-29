@@ -1807,6 +1807,56 @@ def spent_crossbow():
     return crossbow(False)
 
 
+def flintlock(loaded=True):
+    """The Flintlock pistol, shooting towards +Y with its top towards +X and its grip on the origin."""
+    top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    parts = [
+        # Curved wooden pistol grip with a brass pommel cap.
+        limb((-.095, -.085, 0), (-.03, -.03, 0), (.022, .026), .024, -.06, None, front),
+        limb((-.035, -.035, 0), (.05, .02, 0), (.024, .026), .024, -.04, None, front),
+        limb((-.112, -.102, 0), (-.088, -.08, 0), (.027, .029), .028, .08, "gold potion", front),
+        # Wooden forestock under the barrel.
+        limb((.056, .005, 0), (.056, .335, 0), (.024, .02), .023, -.02, None, top),
+        # Heavy dark-iron barrel, thicker at the breech, with a flared muzzle ring.
+        limb((.092, .005, 0), (.092, .115, 0), (.026, .024), .025, -.04, "dark iron", top),
+        limb((.092, .105, 0), (.092, .415, 0), (.022, .02), .021, .02, "dark iron", top),
+        limb((.092, .385, 0), (.092, .418, 0), .026, .026, .08, "dark iron", top),
+        limb((.092, .416, 0), (.092, .421, 0), .012, .012, 0, "black", top),
+        # Brass barrel bands and ramrod under the forestock.
+        limb((.074, .185, 0), (.074, .203, 0), .027, .034, .08, "gold potion", top),
+        limb((.074, .305, 0), (.074, .323, 0), .026, .032, .08, "gold potion", top),
+        limb((.032, .14, 0), (.032, .375, 0), .007, .007, .06, "rope", top),
+        # Brass trigger guard and iron trigger.
+        limb((.045, .025, 0), (.012, .042, 0), .007, .007, .08, "gold potion", front),
+        limb((.012, .04, 0), (.012, .095, 0), .007, .007, .08, "gold potion", top),
+        limb((.012, .095, 0), (.045, .108, 0), .007, .007, .08, "gold potion", front),
+        limb((.048, .068, 0), (.022, .058, 0), .006, .006, 0, "iron", front),
+        # Flintlock plate and brass flash pan on the right side.
+        limb((.07, .028, .021), (.07, .122, .021), .007, .022, .05, "steel", side),
+        limb((.086, .086, .024), (.086, .112, .024), .012, .011, .08, "gold potion", side),
+    ]
+    if loaded:
+        # Cocked hammer holding a flint, and upright frizzen.
+        parts += [
+            limb((.076, .062, .027), (.118, .036, .027), .008, .011, .05, "steel", side),
+            limb((.116, .036, .027), (.126, .058, .027), .009, .01, .1, "dark iron", side),
+            limb((.09, .108, .026), (.122, .118, .026), .009, .008, .08, "steel", side),
+        ]
+    else:
+        # Hammer struck forward into the pan, frizzen knocked forward.
+        parts += [
+            limb((.076, .066, .027), (.11, .095, .027), .008, .011, .05, "steel", side),
+            limb((.108, .095, .027), (.114, .11, .027), .009, .01, .1, "dark iron", side),
+            limb((.09, .112, .026), (.102, .144, .026), .009, .008, .08, "steel", side),
+        ]
+    return parts, False, PROPS.parent / ("items/flintlock" if loaded else "items/spent_flintlock"), 256
+
+
+def spent_flintlock():
+    """The same pistol after firing, its hammer forward and frizzen open."""
+    return flintlock(False)
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -2333,7 +2383,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "spent_crossbow", "flintlock", "spent_flintlock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
