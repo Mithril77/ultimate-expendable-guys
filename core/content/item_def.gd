@@ -76,8 +76,12 @@ extends Resource
 @export var stone: PackedScene
 ## A bullet: flies dead straight, much faster than an arrow, and is gone once it hits something.
 @export var bullet: PackedScene
-## A jetpack: worn on the back, left click fires strong upward and directional thrust using `shots`% fuel.
+## A jetpack: worn on the back, fires upward and directional thrust using `shots`% fuel.
 @export var is_jetpack := false
+## Propane jetpack: fires automatically whenever selected in the active slot (weaker and sputters).
+@export var jetpack_auto := false
+## Chance (0..1) to explode when fuel hits 0% (requires `blast`).
+@export var jetpack_explode_chance := 0.0
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03

@@ -104,6 +104,12 @@ const JETPACK_CLICK_UP := 14.0 ## Strong initial upward kick on left click.
 const JETPACK_CLICK_SIDE := 14.0 ## Strong initial sideways kick on left click while moving.
 const JETPACK_CLICK_FUEL := 3.0 ## Extra fuel burst on ignition so tap-spamming still costs fuel.
 const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
+const PROPANE_UP_ACCEL := 72.0 ## Half the net lift of the rare jetpack (72 - 39 = 33 m/s^2).
+const PROPANE_MAX_UP := 18.0
+const PROPANE_SIDE_ACCEL := 35.0 ## Half the sideways acceleration of the rare jetpack.
+const PROPANE_MAX_SPEED := 19.0
+const PROPANE_SPUTTER_SECONDS := 0.18 ## Length of each deterministic sputter window.
+const PROPANE_SPUTTER_CHANCE := 0.18 ## Share of windows where the propane jetpack briefly cuts out.
 
 const GRAPPLE_MIN_LENGTH := 1.8 ## Shortest the rope can be reeled in, in metres.
 const GRAPPLE_ATTACH_HEIGHT := 1.1 ## Chest height where the rope pulls on the player.
@@ -157,6 +163,7 @@ var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 var jetpack_fuel := -1.0 ## Remaining jetpack fuel (0..100) while holding one, or -1 when not.
 var jetpacking := false ## True on ticks where the jetpack is actively firing.
+var jetpack_mode := 0 ## 0: none, 1: rare jetpack (click), 2: propane jetpack (auto, weaker, sputters).
 var fire_held := false ## Whether fire was held on the previous tick (for jetpack click impulse).
 var grapple_active := false ## True while tethered to world geometry on a grapple rope.
 var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
@@ -595,6 +602,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		carried_by = 0
 		jetpack_fuel = -1.0
 		jetpacking = false
+		jetpack_mode = 0
 		fire_held = false
 		grapple_active = false
 		grapple_point = Vector3.ZERO
@@ -744,6 +752,8 @@ func _take_events(tick: int) -> bool:
 			air_jump_until = event.tick + event.air_jump
 		if event.has("jetpack_fuel"):
 			jetpack_fuel = event.jetpack_fuel
+		if event.has("jetpack_mode"):
+			jetpack_mode = event.jetpack_mode
 		if event.has("grapple"):
 			if event.grapple is Vector3:
 				grapple_active = true
@@ -960,8 +970,10 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		wall_jumped = false
 		air_jumped = false
 
-	var thrusting := jetpack_fuel > 0.0 and input.fire
-	var ignited := thrusting and not fire_held
+	var is_propane := jetpack_mode == 2
+	var wants_thrust := jetpack_fuel > 0.0 and (is_propane or input.fire)
+	var thrusting := wants_thrust and not (is_propane and _propane_sputters(tick))
+	var ignited := thrusting and not is_propane and not fire_held
 	if thrusting:
 		jetpacking = true
 		jetpack_fuel = maxf(0.0, jetpack_fuel - JETPACK_BURN_RATE * delta - (JETPACK_CLICK_FUEL if ignited else 0.0))
@@ -969,7 +981,9 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		grounded = false
 		ground_tick = LONG_AGO
 		var kick_up := JETPACK_CLICK_UP if ignited else 0.0
-		rise = minf(base_rise + kick_up + (JETPACK_UP_ACCEL - GRAVITY) * delta, JETPACK_MAX_UP)
+		var up_accel := PROPANE_UP_ACCEL if is_propane else JETPACK_UP_ACCEL
+		var max_up := PROPANE_MAX_UP if is_propane else JETPACK_MAX_UP
+		rise = minf(base_rise + kick_up + (up_accel - GRAVITY) * delta, max_up)
 		if rise >= 0.0:
 			fall_top = global_position.y
 		if stance != Stance.STAND and _has_headroom():
@@ -1012,7 +1026,9 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	if thrusting:
 		if not wish.is_zero_approx():
 			var kick_side := JETPACK_CLICK_SIDE if ignited else 0.0
-			flat = (flat + wish * (kick_side + JETPACK_SIDE_ACCEL * delta)).limit_length(maxf(flat.length(), JETPACK_MAX_SPEED))
+			var side_accel := PROPANE_SIDE_ACCEL if is_propane else JETPACK_SIDE_ACCEL
+			var max_speed := PROPANE_MAX_SPEED if is_propane else JETPACK_MAX_SPEED
+			flat = (flat + wish * (kick_side + side_accel * delta)).limit_length(maxf(flat.length(), max_speed))
 	elif stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
@@ -1034,6 +1050,12 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	_fit_shape()
 	_move(flat, rise)
+
+
+## Deterministic per-window sputter for the propane jetpack so rollback replays agree.
+func _propane_sputters(tick: int) -> bool:
+	var window := tick / maxi(1, _to_ticks(PROPANE_SPUTTER_SECONDS))
+	return rand_from_seed(hash([player_id, window, 77]))[0] / float(0xffffffff) < PROPANE_SPUTTER_CHANCE
 
 
 ## Server only. Whether landing now knocks the player out. The roll depends only on the tick,

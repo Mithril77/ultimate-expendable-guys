@@ -2003,6 +2003,96 @@ def _jetpack_icon(path):
     Image.fromarray(img).save(path)
 
 
+def propane_jetpack():
+    """Single weathered propane tank strapped to a scrap board with sketchy brass piping and one nozzle."""
+    parts = []
+    # Rough scrap-wood backplate & worn leather shoulder loops (-z).
+    parts.append(limb((-.045, .13, -.08), (-.04, .45, -.08), .055, .016, -.1, "rotten", (0, 0, 1)))
+    parts.append(limb((.048, .14, -.08), (.052, .44, -.08), .05, .016, -.06, None, (0, 0, 1)))
+    for side in (-1, 1):
+        parts.append(limb((side * .085, .42, -.085), (side * .078, .485, -.055), .018, .013, -.06, "mud", (0, 0, 1)))
+    # Chunky single cream/off-white propane cylinder slightly canted, with rusty grime bands and foot ring.
+    parts.append(limb((0, .14, .018), (.008, .43, .018), .105, .095, -.04, "enamel", (0, 0, 1)))
+    # Rounded top & bottom domes of the propane tank.
+    parts.append(limb((.008, .43, .018), (.008, .475, .018), (.105, .062), .078, -.02, "enamel", (0, 0, 1)))
+    parts.append(limb((0, .105, .018), (0, .14, .018), (.068, .105), .078, -.08, "enamel", (0, 0, 1)))
+    # Welded middle seam & rusty lower scuff band.
+    parts.append(limb((.004, .275, .018), (.004, .295, .018), .108, .098, -.05, "rusty", (0, 0, 1)))
+    # Rope lashings & crooked rusty iron clamp tying the tank to the plank.
+    parts.append(limb((-.12, .35, .0), (.12, .365, .0), .018, .085, .02, "rope", (0, 1, 0)))
+    parts.append(limb((-.12, .20, .0), (.12, .185, .0), .018, .085, -.04, "rope", (0, 1, 0)))
+    parts.append(limb((-.118, .325, -.01), (.118, .335, -.01), .015, .072, -.06, "rusty", (0, 1, 0)))
+    # Iconic propane protective top collar / carry ring.
+    parts.append(limb((-.052, .465, .018), (-.052, .53, .018), .014, .048, -.04, "enamel", (1, 0, 0)))
+    parts.append(limb((.068, .465, .018), (.068, .53, .018), .014, .048, -.04, "enamel", (1, 0, 0)))
+    parts.append(limb((-.056, .522, -.02), (.072, .522, -.02), .016, .014, -.04, "enamel", (0, 1, 0)))
+    # Brass shutoff valve + crooked valve wheel inside collar.
+    parts.append(limb((.008, .475, .018), (.008, .525, .018), .018, .018, .06, "gold potion", (0, 0, 1)))
+    parts.append(limb((-.022, .528, .018), (.038, .528, .018), .011, .011, .05, "rusty", (0, 1, 0)))
+    # Sketchy external brass feed pipe looping out of the top valve down the right side into the bottom burner!
+    parts.append(limb((.015, .505, .03), (.115, .485, .045), .014, .014, .04, "gold potion", (0, 1, 0)))
+    parts.append(limb((.115, .485, .045), (.128, .12, .045), .014, .014, .02, "gold potion", (0, 0, 1)))
+    parts.append(limb((.128, .12, .045), (.025, .078, .022), .014, .014, .04, "gold potion", (0, 1, 0)))
+    # Crooked pressure gauge / scrap regulator box bolted to the pipe.
+    parts.append(limb((.122, .31, .052), (.122, .375, .052), .028, .022, -.04, "cast iron", (0, 0, 1)))
+    parts.append(limb((.122, .33, .065), (.122, .358, .065), .018, .01, .08, "gold potion", (0, 0, 1)))
+    # Single makeshift flared cast-iron thruster nozzle at the bottom + ember glow.
+    parts.append(limb((0, .068, .018), (0, .108, .018), (.038, .062), .05, -.06, "rusty", (0, 0, 1)))
+    parts.append(limb((0, .004, .018), (0, .068, .018), (.068, .036), .052, -.08, "cast iron", (0, 0, 1)))
+    parts.append(limb((0, .002, .018), (0, .014, .018), .05, .05, .12, "ember", (0, 0, 1)))
+    folder = PROPS.parent / "items/propane_jetpack"
+    folder.mkdir(parents=True, exist_ok=True)
+    _propane_jetpack_icon(folder / "icon.png")
+    return parts, False, folder, 256
+
+
+def _propane_jetpack_icon(path):
+    """64x64 pixel-art icon for the sketchy single-tank propane jetpack."""
+    n = 64
+    img = np.zeros((n, n, 4), np.uint8)
+    def rect(x0, y0, x1, y1, color):
+        img[max(0, y0):min(n, y1), max(0, x0):min(n, x1)] = [*rgb(color), 255]
+    # Scrap timber board peeking behind the tank.
+    rect(19, 16, 44, 41, "3a2a24")
+    rect(20, 17, 25, 40, "4e3a30")
+    # Propane top protective collar + brass valve.
+    rect(23, 8, 41, 15, "8b8c85")
+    rect(25, 10, 39, 14, "202022")
+    rect(29, 9, 35, 15, "b5811f")
+    rect(27, 8, 37, 10, "5a3722")
+    # Single chunky weathered cream/off-white propane cylinder.
+    rect(21, 16, 43, 42, "a7a79f")
+    rect(23, 14, 41, 17, "bfbeb4")
+    rect(23, 17, 28, 41, "d3d1c7")
+    rect(38, 17, 42, 41, "6b6c67")
+    # Rusty seam & dirt blotch.
+    rect(21, 27, 43, 30, "5a3722")
+    rect(24, 38, 32, 41, "4a2f23")
+    # Rope lashings across the tank.
+    rect(20, 21, 44, 24, "857459")
+    rect(20, 34, 44, 37, "665842")
+    # Sketchy brass feed pipe + regulator box on the right side.
+    rect(38, 12, 47, 15, "b5811f")
+    rect(45, 12, 48, 45, "d19d33")
+    rect(36, 43, 48, 46, "b5811f")
+    rect(43, 25, 50, 32, "202022")
+    rect(45, 27, 48, 30, "e4ba5a")
+    # Single flared cast-iron thruster nozzle + sputtering orange flame.
+    rect(27, 42, 37, 45, "442819")
+    rect(24, 45, 40, 50, "18181a")
+    rect(26, 46, 30, 49, "373739")
+    rect(27, 50, 37, 55, "f0701e")
+    rect(29, 51, 35, 58, "ffb43c")
+    rect(31, 51, 33, 55, "ffe9a0")
+    # Dark 1px outline around non-empty pixels.
+    filled = img[..., 3] > 0
+    edge = np.zeros_like(filled)
+    for axis, step in np.ndindex(2, 2):
+        edge |= np.roll(filled, 2 * step - 1, axis)
+    img[edge & ~filled] = [*rgb("120f10"), 255]
+    Image.fromarray(img).save(path)
+
+
 def hunting_rifle():
     """The Hunting Rifle, shooting towards +Y with its top towards +X and its grip on the origin."""
     top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -2568,7 +2658,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

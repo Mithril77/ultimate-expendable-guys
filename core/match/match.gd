@@ -709,7 +709,8 @@ func _check_carriers() -> void:
 		var jp_slot: int = state.players[id].active if state.can_act(id) and held and held.is_jetpack else -1
 		if player and jp_slot != _jetpacking.get(id, -1):
 			_jetpacking[id] = jp_slot
-			player.add_event({jetpack_fuel = float(state.jetpack_fuel_of(id)) if jp_slot >= 0 else -1.0})
+			var mode := 0 if jp_slot < 0 else (2 if held.jetpack_auto else 1)
+			player.add_event({jetpack_fuel = float(state.jetpack_fuel_of(id)) if jp_slot >= 0 else -1.0, jetpack_mode = mode})
 			_jetpack_event[id] = player.event_count()
 		elif jp_slot >= 0:
 			_commit_jetpack_fuel(id)

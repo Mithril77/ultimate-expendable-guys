@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/propane_jetpack/propane_jetpack.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/propane_jetpack/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/blast_def.gd" id="blast"]
+
+[sub_resource type="Resource" id="propane_blast"]
+script = ExtResource("blast")
+damage = 110
+push = 16.0
+lift = 7.0
+reach = 5.0
+prop_damage = 250
+close_prop_damage = 250
+close_reach = 2.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Propane Jetpack"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+is_jetpack = true
+jetpack_auto = true
+jetpack_explode_chance = 0.5
+shots = 100
+blast = SubResource("propane_blast")
+sound_material = &"metal"
