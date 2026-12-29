@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://d0fg6evkqfxv6"
+path="res://.godot/imported/hunting_rifle.obj-05b08bac091a1f2381d388aed6a6f9fa.mesh"
+
+[deps]
+
+files=["res://.godot/imported/hunting_rifle.obj-05b08bac091a1f2381d388aed6a6f9fa.mesh"]
+
+source_file="res://content/items/hunting_rifle/hunting_rifle.obj"
+dest_files=["res://.godot/imported/hunting_rifle.obj-05b08bac091a1f2381d388aed6a6f9fa.mesh", "res://.godot/imported/hunting_rifle.obj-05b08bac091a1f2381d388aed6a6f9fa.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

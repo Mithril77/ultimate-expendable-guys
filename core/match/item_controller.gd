@@ -12,16 +12,23 @@ var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on 
 
 
 func _process(delta: float) -> void:
-	var holding := Input.is_action_pressed(&"give_up") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and game.state.can_act(multiplayer.get_unique_id())
+	var id := multiplayer.get_unique_id()
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var can_act := game.state.can_act(id)
+	var player := game.get_player(id)
+	if player:
+		var held := game.state.held_item(id) if can_act else null
+		var scoping := captured and held != null and held.scope_fov > 0.0 and Input.is_action_pressed(&"alt_fire") and not player.is_knocked_out() and not player.is_inside()
+		player.camera_rig.scope_fov = held.scope_fov if scoping else 0.0
+	var holding := Input.is_action_pressed(&"give_up") and captured and can_act
 	give_up_time = give_up_time + delta if holding else 0.0
 	if give_up_time >= GIVE_UP_SECONDS:
 		give_up_time = 0.0
 		game.request_give_up()
 	for action: StringName in _repeating.keys():
-		var id := multiplayer.get_unique_id()
-		if not Input.is_action_pressed(action) or not game.state.can_act(id):
+		if not Input.is_action_pressed(action) or not can_act:
 			_repeating.erase(action)
-		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _repeating[action] and game.state.attack_of(id, action == &"alt_fire") == _repeating[action]:
+		elif captured and _repeating[action] and game.state.attack_of(id, action == &"alt_fire") == _repeating[action]:
 			_attack(id, action == &"alt_fire")
 
 
@@ -59,6 +66,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_pick_up()
 	elif event.is_action_pressed(&"drop_item"):
 		game.request_drop()
+	elif event.is_action_pressed(&"reload") and game.state.can_reload(id):
+		game.request_reload()
 	else:
 		for i: int in game.state.players[id].slots.size():
 			if event.is_action_pressed("slot_%d" % (i + 1)):

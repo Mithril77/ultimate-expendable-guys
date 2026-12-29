@@ -363,6 +363,33 @@ def _(i): return Mix(0.4).put(thump(0.14, near(120), 130, 36), 0, 0.9).put(knock
 @sound("slingshot_land", 0.45, 2)
 def _(i): return Mix(0.4).put(knock("stone", near(620), 0.12), 0, 1).put(knock("stone", near(760), 0.1), 0.09, 0.35).done()
 
+@sound("flintlock", 0.9, 2)
+def _(i):
+    """A black-powder crack: flint spark, sharp blast, deep thump and lingering smoke hiss."""
+    return Mix(1.1).put(knock("metal", near(1600), 0.04), 0, 0.5).put(burst(0.14, 700, 9000, 26), 0.005, 1.3, 0.25).put(thump(0.45, near(58), 180, 10), 0.005, 1.3, 0.25).put(boom(0.65), 0.01, 0.55, 0.25).put(whoosh(0.32, 600, 4800, 0.15), 0.03, 0.55).done(0.85, 1.25)
+
+@sound("flintlock_hit", 0.85, 2)
+def _(i): return Mix(0.55).put(thump(0.24, near(72), 140, 22), 0, 1.2).put(burst(0.12, 900, 6500, 45), 0, 1.2).done()
+
+@sound("bullet_land", 0.6, 2)
+def _(i): return Mix(0.45).put(knock("stone", near(900), 0.1), 0, 1.0).put(modes(0.22, [(near(2400), 0.5, 22), (near(3900), 0.3, 28)]), 0.01, 0.4).done()
+
+@sound("glock", 0.8, 2)
+def _(i):
+    """A crisp, snappy semi-auto pistol crack with a sharp slide clack."""
+    return Mix(0.45).put(burst(0.08, 1100, 9500, 42), 0, 1.25, 0.2).put(thump(0.18, near(88), 150, 22), 0, 1.1, 0.2).put(knock("metal", near(1900), 0.05), 0.025, 0.45).done(0.85, 1.2)
+
+@sound("glock_hit", 0.75, 2)
+def _(i): return Mix(0.35).put(thump(0.15, near(95), 120, 32), 0, 1.0).put(burst(0.08, 1100, 6800, 60), 0, 1.0).done()
+
+@sound("hunting_rifle", 0.95, 2)
+def _(i):
+    """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
+    return Mix(1.25).put(burst(0.12, 1200, 10000, 24), 0, 1.35, 0.2).put(thump(0.42, near(52), 200, 9), 0, 1.35, 0.2).put(boom(0.85), 0.01, 0.65, 0.25).put(whoosh(0.4, 700, 5200, 0.12), 0.02, 0.45).done(0.85, 1.3)
+
+@sound("hunting_rifle_hit", 0.9, 2)
+def _(i): return Mix(0.55).put(thump(0.26, near(65), 150, 20), 0, 1.25).put(burst(0.12, 1000, 7000, 42), 0, 1.25).done()
+
 @sound("c4_press", 0.45)
 def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
 
@@ -643,6 +670,16 @@ def _(i):
         at, pop = rg.integers(len(x)), burst(0.04, 500, 2200, rg.uniform(120, 250)) * rg.uniform(0.8, 2.5)
         x[(at + np.arange(len(pop))) % len(x)] += pop
     return x
+
+@sound("jetpack_loop", 0.55)
+def _(i):
+    """Roaring rocket thruster loop: deep rumble + fierce turbulent exhaust hiss."""
+    d = 4.0
+    n = tt(d)
+    rumble = looped(d, lambda f: peak(f, 130, 0.95)) * (1 + 0.15 * np.sin(2 * np.pi * n * 6 / d))
+    roar = looped(d, lambda f: peak(f, 520, 1.1)) * (1 + 0.12 * np.sin(2 * np.pi * n * 11 / d + 1))
+    hiss = looped(d, lambda f: peak(f, 1850, 0.9))
+    return 1.2 * rumble + 0.95 * roar + 0.55 * hiss
 
 
 @sound("grapple_reel_loop", 0.27)

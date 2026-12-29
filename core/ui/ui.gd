@@ -25,6 +25,7 @@ var _dark := ColorRect.new()
 @onready var _code: Label = $Code
 @onready var _scores: Label = $Scores
 @onready var _health: TextureRect = $Health
+@onready var _ammo: Label = $Ammo
 @onready var _slots: Container = $Slots
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
@@ -218,6 +219,10 @@ func _prompt_for(player: Player) -> String:
 	if held and not held.drinks.is_empty():
 		lines.append("Left click  Drink")
 		lines.append("Right click  Throw")
+	if held and held.scope_fov > 0.0:
+		lines.append("Right click (hold)  Scope")
+	if game.state.can_reload(player.player_id):
+		lines.append("R  Reload")
 	var item := game.item_in_reach(player)
 	var body := game.body_in_reach(player)
 	if body == 0 and not game.loaded_in_reach(player).is_empty():
@@ -249,13 +254,13 @@ func _refresh_slots() -> void:
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
 		_show_prop_in(slot, item.places if item else &"")
-		slot.get_node(^"Name").text = "" if item == null else item.display_name if _uses(item) == 1 else "%s x%d" % [item.display_name, _uses(item) - me.fired[i]]
+		slot.get_node(^"Name").text = "" if item == null else item.display_name if _uses(item) <= 1 else "%s x%d" % [item.display_name, _uses(item) - me.fired[i]]
 		slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.active else slot_style)
 
 
-## How many shots or placements it comes with. Those with just one don't say so.
+## How many darts or placements it comes with. Ammo weapons show their count in the bottom right instead.
 func _uses(item: ItemDef) -> int:
-	return Registry.props[item.places].placements if item.places != &"" else item.shots if item.shoots() else 1
+	return Registry.props[item.places].placements if item.places != &"" else item.shots if item.is_dart else 1
 
 
 func _show_prop_in(slot: Control, id: StringName) -> void:
@@ -320,9 +325,22 @@ func _process(delta: float) -> void:
 	$Statuses.visible = fighting
 	_slots.visible = fighting
 	var local_id := multiplayer.get_unique_id()
+	var local_player := game.get_player(local_id) if online else null
+	var held_ammo: ItemDef = state.held_item(local_id) if fighting else null
+	if held_ammo != null and held_ammo.is_jetpack:
+		_ammo.visible = true
+		var fuel: int = ceili(local_player.jetpack_fuel) if local_player != null and local_player.jetpack_fuel >= 0.0 else state.jetpack_fuel_of(local_id)
+		_ammo.text = "%d%%" % clampi(fuel, 0, 100)
+	elif held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0:
+		_ammo.visible = true
+		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
+	else:
+		_ammo.visible = false
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
-	_crosshair.visible = in_body and not watching
+	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
+	$ScopeOverlay.visible = scoped
+	_crosshair.visible = in_body and not watching and not scoped
 	if not online:
 		return
 	if _using_terminal:
@@ -352,6 +370,12 @@ func _process(delta: float) -> void:
 		for id: int in state.runner_ids():
 			var runner: Dictionary = state.players[id]
 			lines.append("%s%s" % [runner.name, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if runner.finished else "" if runner.alive else "  (out)"])
+	elif not in_lobby and state.rules.pig_basketball:
+		lines.append("Red  %d / %d   |   Blue  %d / %d" % [state.team_scores[0], state.win_goal(), state.team_scores[1], state.win_goal()])
+		for team in 2:
+			for id: int in state.team_ids(team):
+				var member: Dictionary = state.players[id]
+				lines.append("[%s] %s%s" % [MatchState.team_name(team), member.name, "" if state.phase != MatchState.Phase.FIGHT or member.alive else "  (out)"])
 	else:
 		for player: Dictionary in state.players.values():
 			if in_lobby:
@@ -417,11 +441,17 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				if is_bvr:
 					var goal := "Stop the runners!" if state.is_builder(local_id) else "Reach the finish!"
 					return "%s\nGate opens in %d" % [goal, ceili(state.hold_left)]
+				if state.rules.pig_basketball:
+					var target := "Blue" if state.team_of(local_id) == 0 else "Red"
+					return "Throw the pig into the %s hoop!\nStarting in %d" % [target, ceili(state.hold_left)]
 				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
 				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
 				return "%s\nNext item in %d" % [goal, ceili(maxf(state.next_deal, 0.0))]
+			if state.rules.pig_basketball:
+				var target := "Blue" if state.team_of(local_id) == 0 else "Red"
+				return ("Score in the %s hoop!  %d" if me.alive else "You're out!  %d") % ([target, clock] if me.alive else [clock])
 			if is_bvr and state.is_builder(local_id):
 				return ("Stop the runners!  %d" if me.alive else "You're out!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective or is_bvr else "Fight!  %d") % clock

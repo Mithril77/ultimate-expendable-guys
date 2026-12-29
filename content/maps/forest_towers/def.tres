@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MapDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/map_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/maps/forest_towers/forest_towers.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Forest Towers"
+scene = ExtResource("scene")
+ambience = &"meadow_loop"
+high_ambience = &"wind_loop"
+high_at = 40.0
+last_standing = true

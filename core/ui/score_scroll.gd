@@ -78,10 +78,15 @@ func _read(state: MatchState) -> void:
 	_rows.clear()
 	_unheard.clear()
 	_legend.assign(KINDS.keys().filter(func(kind: StringName) -> bool:
+		if state.rules.pig_basketball:
+			return kind == &"pig"
 		return not KINDS[kind].has("rare") and (not state.rules.builder_vs_runners or kind != &"first")))
 	var sources: Array[Dictionary] = []
 	if state.rules.builder_vs_runners:
 		sources.append({name = "Runners", earned = state.team_earned})
+	elif state.rules.pig_basketball:
+		sources.append({name = "Red", earned = state.teams_earned[0]})
+		sources.append({name = "Blue", earned = state.teams_earned[1]})
 	else:
 		for player: Dictionary in state.players.values():
 			sources.append({name = player.name, earned = player.earned})
@@ -128,6 +133,18 @@ func _write_title(state: MatchState) -> void:
 		else:
 			_title = "Round %d of %d" % [state.round_number, state.rules.rounds]
 			_subtitle = "Builder: %s   |   Runners need %d points" % [builder_name, _win_score]
+		return
+	if state.rules.pig_basketball:
+		if state.phase == MatchState.Phase.MATCH_OVER:
+			var lead := state.winning_team()
+			_title = "%s wins!" % MatchState.team_name(lead) if lead >= 0 else "It's a draw!"
+			_subtitle = "The prize is a %s each!" % Registry.items[Match.WIN_CHEST].display_name if lead >= 0 else "Final score"
+		else:
+			if state.scored_team >= 0:
+				_title = "%s scored 2 points!" % MatchState.team_name(state.scored_team) if state.scored_points >= 2 else "%s scored!" % MatchState.team_name(state.scored_team)
+			else:
+				_title = "Round %d" % state.round_number
+			_subtitle = "First team to %d wins" % _win_score
 		return
 	_title = "Round %d" % state.round_number
 	_subtitle = "First to %d wins" % _win_score

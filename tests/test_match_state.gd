@@ -357,16 +357,32 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 
 func test_a_crossbow_has_four_shots() -> void:
 	var state := _fighter_with([&"crossbow", &"bat"])
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 0])
 	check(state.shoot(1) and state.shoot(1) and state.shoot(1), "loaded")
 	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
+	check_equal(state.ammo_of(1), 1)
 	state.drop_all(1, Vector3.ZERO)
 	var dropped := state.items.find_custom(func(item: Dictionary) -> bool: return item.id == &"crossbow")
 	state.pick_up(1, state.items[dropped].uid, Vector3.ZERO)
 	state.players[1].slots[1] = &"bat"
 	check(state.shoot(1), "one left after dropping it")
-	check_equal(state.players[1].slots, [&"spent_crossbow", &"bat"])
+	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
+	check_equal(state.ammo_of(1), 0)
 	check(not state.shoot(1), "nothing left to shoot")
-	check(state.attack_of(1, false) == null, "a spent one does nothing")
+	check(state.attack_of(1, false) == null, "empty ammo weapon does nothing")
+	check(not state.can_reload(1) and not state.reload(1), "cannot reload when max ammo is 0")
+
+
+func test_ammo_reloading_follows_mode_rules() -> void:
+	var state := _fighter_with([&"flintlock", &"slingshot"])
+	state.rules.allow_reload = true
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [1, 1])
+	check(not state.can_reload(1), "already full")
+	check(state.shoot(1) and state.ammo_of(1) == 0, "flintlock fires its single round")
+	check(state.can_reload(1) and state.reload(1), "reloads back to max ammo")
+	check_equal(state.ammo_of(1), 1)
+	check(state.shoot(1) and state.reload(1), "can reload any number of times")
+	check_equal(state.ammo_of(1), 1)
 
 
 func test_three_darts_and_then_nothing() -> void:
@@ -1276,6 +1292,28 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	map.free()
 
 
+func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
+	var state := _bvr_match(2)
+	state.next_map = &"sky_switchback"
+	var b := state.builder_id
+	var r: int = state.runner_ids()[0]
+	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+	state.tick(state.rules.place_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
+	check_equal(state.players[b].slots[0], &"hunting_rifle")
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [1, 1])
+	check(state.shoot(b), "builder hunting rifle fires its round")
+	check_equal(state.ammo_of(b), 0)
+	check(state.can_reload(b) and state.reload(b), "builder can reload on Sky Switchback")
+	check_equal(state.ammo_of(b), 1)
+	state.players[r].slots[0] = &"hunting_rifle"
+	state.players[r].fired[0] = 1
+	check_equal(state.max_ammo_of(state.held_item(r), r), 0)
+	check(not state.can_reload(r), "runners still cannot reload on Sky Switchback")
+
+
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 	var state := _bvr_match(4)
 	var b := state.builder_id
@@ -1360,3 +1398,90 @@ func test_dungeon_allows_tunnel_floor_wall_and_ceiling_placement() -> void:
 	dungeon.free()
 
 
+func test_pig_basketball_teams_scoring_and_match_win() -> void:
+	check_equal(Registry.playable_maps(&"pig_basketball"), [&"dungeon_court"])
+	check(&"dungeon_court" not in Registry.playable_maps(&"normal"), "court is only for Pig Basketball")
+	var state := MatchState.new(Registry.modes[&"pig_basketball"].rules, PigBasketballObjective.new())
+	for i in 4:
+		state.add_player(i + 1, "P%d" % (i + 1))
+	check(state.start_match(Registry.props), "starts with 4 players")
+	check_equal(state.phase, Phase.FIGHT)
+	check(state.props.is_empty() and state.offers.is_empty(), "no props or weapons dealt")
+	check_equal([state.team_ids(0).size(), state.team_ids(1).size()], [2, 2])
+	# Cannot score during countdown.
+	check(not state.score_basket(0), "cannot score while held")
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	# Spawn center pig and kill it; scoring still works for a dead pig.
+	state.spawn_pig(Vector3.ZERO)
+	check_equal(state.items.size(), 1)
+	state.hurt_pig(state.items[0].pig, 100)
+	check_equal(state.items[0].pig.health, 0)
+	check(state.score_basket(0), "Red scores basket")
+	check(not state.score_basket(1), "only one basket per round")
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.team_scores[1]], [Phase.SCORE, 1, 0])
+	# State sync preserves teams and basketball scores.
+	var copy := MatchState.new(state.rules, PigBasketballObjective.new())
+	copy.from_dict(state.to_dict())
+	check_equal([copy.team_scores, copy.scored_team, copy.team_of(1)], [state.team_scores, 0, state.team_of(1)])
+	# Next round starts directly in FIGHT; if everyone dies mid-round, round ends with no point.
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.round_number, state.scored_team], [Phase.FIGHT, 2, -1])
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	for id: int in state.players:
+		state.damage(id, 100)
+	check(state.living_ids().is_empty(), "no mid-round respawns")
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.team_scores[1]], [Phase.SCORE, 1, 0])
+	# No court gear before round 5; spawns one random weapon/potion per side from round 5 onward.
+	var gear_spots: Array[Vector3] = [Vector3(0, 0, -7), Vector3(0, 0, 7)]
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	var thrower: int = state.team_ids(0)[0]
+	state.spawn_pig(Vector3.ZERO)
+	state.spawn_court_gear(Registry.props, gear_spots)
+	check_equal(state.items.size(), 1) # Round 3: still only the pig.
+	check(state.pick_up(thrower, state.last_uid(), Vector3.ZERO), "picks up pig")
+	check(state.throw_item(thrower, Vector3(0, 1.5, 2.0), Vector3(0, 8, 10)), "throws pig")
+	check_equal(state.items[-1].thrown_from, Vector3(0, 1.5, 2.0))
+	check(state.score_basket(0, 2), "Red scores 2-pointer")
+	state.tick(0.1, Registry.props)
+	check_equal(state.team_scores[0], 3)
+	# Rounds 4..7: score to reach 10 points, checking gear spawns starting at round 5.
+	for pts: int in [2, 2, 2, 1]:
+		state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+		state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+		state.spawn_pig(Vector3.ZERO)
+		state.spawn_court_gear(Registry.props, gear_spots)
+		check_equal(state.items.size(), 3 if state.round_number >= 5 else 1)
+		check(state.score_basket(0, pts), "Red scores")
+		state.tick(0.1, Registry.props)
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.winning_team()], [Phase.MATCH_OVER, 10, 0])
+	check_equal(state.winners().size(), 2)
+	for id: int in state.winners():
+		check_equal(state.team_of(id), 0)
+
+
+func test_jetpack_fuel() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	var map := _map()
+	state.players[1].prop = &"jetpack_crate"
+	check(state.place_prop(1, Vector3i(0, 0, 0), 0, map), "place jetpack crate")
+	check_equal(Registry.props[&"jetpack_crate"].rarity, PropDef.Rarity.RARE)
+	state.tick(state.rules.place_seconds + 1.0, Registry.props)
+	check_equal(state.items.size(), 1)
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "pick up jetpack")
+	check_equal(state.jetpack_fuel_of(1), 100)
+	check(state.attack_of(1, false) == null and state.attack_of(1, true) == null, "jetpack has no melee attack")
+	check(state.set_jetpack_fuel(1, 63), "burns fuel down to 63%")
+	check_equal(state.jetpack_fuel_of(1), 63)
+	check(not state.set_jetpack_fuel(1, 63), "unchanged fuel returns false")
+	check(state.drop_held(1, Vector3.ZERO), "drop partially used jetpack")
+	check_equal(state.jetpack_fuel_of(1), 0)
+	check(state.pick_up(2, state.items[0].uid, Vector3.ZERO), "other player picks up jetpack")
+	check_equal(state.jetpack_fuel_of(2), 63)
+	check(state.set_jetpack_fuel(2, -10), "clamps fuel at 0%")
+	check_equal(state.jetpack_fuel_of(2), 0)
+	map.free()

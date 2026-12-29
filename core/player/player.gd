@@ -96,6 +96,12 @@ const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
+const JETPACK_UP_ACCEL := 75.0 ## Beats GRAVITY (39.0) by 36 m/s^2 for strong, wild lift.
+const JETPACK_MAX_UP := 24.0 ## Faster than a bouncy pad.
+const JETPACK_SIDE_ACCEL := 44.0 ## Directional rocket acceleration while holding a move key.
+const JETPACK_MAX_SPEED := 26.0 ## Over 2.5x sprint speed; momentum makes it hard to control.
+const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
+
 const BODY_MEMORY := 128 ## Ticks. Replays never go back this far.
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
@@ -137,6 +143,8 @@ var quick_until := 0
 var air_jump_until := 0 ## While a status lets the player jump again in the air.
 var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
+var jetpack_fuel := -1.0 ## Remaining jetpack fuel (0..100) while holding one, or -1 when not.
+var jetpacking := false ## True on ticks where the jetpack is actively firing.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -264,22 +272,29 @@ func apply_data(data: Dictionary) -> void:
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	_looks.follow(data.statuses)
-	visual.carry(Registry.items.get(data.slots[data.active]), _on_back(data))
+	var held_item: ItemDef = Registry.items.get(data.slots[data.active])
+	var held_empty: bool = held_item != null and held_item.uses_ammo and held_item.shots > 0 and int(data.fired[data.active]) >= held_item.shots
+	var stowed_slot := _on_back_slot(data)
+	var stowed_item: ItemDef = Registry.items.get(data.slots[stowed_slot]) if stowed_slot >= 0 else null
+	var stowed_empty: bool = stowed_item != null and stowed_item.uses_ammo and stowed_item.shots > 0 and int(data.fired[stowed_slot]) >= stowed_item.shots
+	visual.carry(held_item, stowed_item, held_empty, stowed_empty)
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
 	name_label.text = "%s (Builder)" % data.name if _match.state.is_builder(player_id) else data.name
+	var team := _match.state.team_of(player_id)
+	name_label.modulate = Color(1.0, 0.38, 0.32) if _match.state.rules.pig_basketball and team == 0 else Color(0.38, 0.68, 1.0) if _match.state.rules.pig_basketball and team == 1 else Color.WHITE
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
-## The first item in their other slots that shows there. Props are small enough to put away.
-func _on_back(data: Dictionary) -> ItemDef:
+## The index of the first item in their other slots that shows on their back, or -1. Props are small enough to put away.
+func _on_back_slot(data: Dictionary) -> int:
 	for i: int in data.slots.size():
 		var item: ItemDef = Registry.items.get(data.slots[i])
 		if i != data.active and item and item.places == &"":
-			return item
-	return null
+			return i
+	return -1
 
 
 ## Server only. Takes effect on the next simulated tick.
@@ -364,7 +379,7 @@ func put_down_spot(lift := 0.0) -> Vector3:
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
 	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or is_limp() or not _match.state.players[player_id].alive else 1.0)
-	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
+	add_event({velocity = flat + Vector3.UP * maxf(lift, push.y), out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn, or leaves their body lying there.
@@ -533,8 +548,14 @@ func is_settled() -> bool:
 	return spawn_count == _spawn_target
 
 
+## Server only: how many events have been scheduled on this player so far.
+func event_count() -> int:
+	return _events.size()
+
+
 func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	wall_slide = Vector3.ZERO
+	jetpacking = false
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
 	if multiplayer.is_server() and spawn_count != _spawn_target and tick >= _spawn_tick:
@@ -556,6 +577,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		air_jumped = false
 		carrying = 0
 		carried_by = 0
+		jetpack_fuel = -1.0
+		jetpacking = false
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
@@ -686,6 +709,8 @@ func _take_events(tick: int) -> bool:
 			quick_until = event.tick + event.quick
 		if event.has("air_jump"):
 			air_jump_until = event.tick + event.air_jump
+		if event.has("jetpack_fuel"):
+			jetpack_fuel = event.jetpack_fuel
 	return knocked
 
 
@@ -834,26 +859,40 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		wall_jumped = false
 		air_jumped = false
 
-	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
-	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
-	if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
+	var thrusting := jetpack_fuel > 0.0 and input.fire
+	if thrusting:
+		jetpacking = true
+		jetpack_fuel = maxf(0.0, jetpack_fuel - JETPACK_BURN_RATE * delta)
+		var base_rise := maxf(velocity.y, 0.0) if grounded else velocity.y
 		grounded = false
-		rise = JUMP_SPEED
-		jump_tick = LONG_AGO
 		ground_tick = LONG_AGO
-	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
-		return
-	elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
-		var away := Vector3.ZERO if wall_jumped else _wall_beside()
-		if away != Vector3.ZERO:
-			flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
-			rise = WALL_JUMP_SPEED
-			wall_jumped = true
-			jump_tick = LONG_AGO
-		elif tick < air_jump_until and not air_jumped:
+		rise = minf(base_rise + (JETPACK_UP_ACCEL - GRAVITY) * delta, JETPACK_MAX_UP)
+		if rise >= 0.0:
+			fall_top = global_position.y
+		if stance != Stance.STAND and _has_headroom():
+			stance = Stance.STAND
+
+	if not thrusting:
+		# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
+		var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
+		if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
+			grounded = false
 			rise = JUMP_SPEED
-			air_jumped = true
 			jump_tick = LONG_AGO
+			ground_tick = LONG_AGO
+		elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
+			return
+		elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
+			var away := Vector3.ZERO if wall_jumped else _wall_beside()
+			if away != Vector3.ZERO:
+				flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
+				rise = WALL_JUMP_SPEED
+				wall_jumped = true
+				jump_tick = LONG_AGO
+			elif tick < air_jump_until and not air_jumped:
+				rise = JUMP_SPEED
+				air_jumped = true
+				jump_tick = LONG_AGO
 
 	var low := grounded and input.descend
 	if stance == Stance.SLIDE and not low:
@@ -867,7 +906,10 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			var boosted := maxf(flat.length(), minf(flat.length() + SLIDE_BOOST, SLIDE_BOOST_LIMIT))
 			flat = flat.normalized() * clampf(boosted, SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
 
-	if stance == Stance.SLIDE:
+	if thrusting:
+		if not wish.is_zero_approx():
+			flat = (flat + wish * JETPACK_SIDE_ACCEL * delta).limit_length(maxf(flat.length(), JETPACK_MAX_SPEED))
+	elif stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
 			stance = Stance.CROUCH
