@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/items/grapple_hook/grapple_hook.tscn" id="scene"]
-[ext_resource type="Texture2D" path="res://content/items/grapple_hook/icon.svg" id="icon"]
+[ext_resource type="Texture2D" path="res://content/items/grapple_hook/icon.png" id="icon"]
 
 [resource]
 script = ExtResource("script")

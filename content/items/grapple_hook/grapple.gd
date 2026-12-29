@@ -2,6 +2,7 @@ extends Node3D
 ## Only the server resolves hits and moves bodies. Peers draw the cable from
 ## the same item and player transforms the match already replicates.
 
+const HOOK := preload("res://content/items/grapple_hook/hook.tscn")
 const REACH := 20.0
 const LAUNCH_SPEED := 26.0
 const REEL_SPEED := 19.0
@@ -173,31 +174,36 @@ func _reel(id: int, delta: float) -> bool:
 @rpc("authority", "call_local", "reliable")
 func _cast(id: int, target: Vector3, uid: int, seconds: float) -> void:
 	_cut(id)
-	var tip := MeshInstance3D.new()
-	var head := CylinderMesh.new()
-	head.top_radius = 0.0
-	head.bottom_radius = 0.095
-	head.height = 0.20
-	head.radial_segments = 6
-	tip.mesh = head
+	var tip := HOOK.instantiate() as MeshInstance3D
 	tip.visible = false
 	add_child(tip)
+	var seated: MeshInstance3D
+	var player := game.get_player(id)
+	if player:
+		for model in player.visual.find_children("GrappleHook", "Node3D", true, false):
+			var grip := model.get_parent() as BoneAttachment3D
+			if grip and grip.bone_name == &"hand_r":
+				seated = model.get_node("Hook") as MeshInstance3D
+				seated.hide()
+				break
 	var rope := MeshInstance3D.new()
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.028, 0.028, 1.0)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color("ffae32")
+	material.albedo_color = Color("cda875")
 	wire.material = material
 	rope.mesh = wire
 	rope.visible = false
 	add_child(rope)
-	_cables[id] = {rope = rope, tip = tip, target = target, uid = uid, left = seconds, age = 0.0}
+	_cables[id] = {rope = rope, tip = tip, seated = seated, target = target, uid = uid, left = seconds, age = 0.0}
 
 
 @rpc("authority", "call_local", "reliable")
 func _cut(id: int) -> void:
 	if _cables.has(id):
+		if is_instance_valid(_cables[id].seated):
+			_cables[id].seated.show()
 		_cables[id].rope.queue_free()
 		_cables[id].tip.queue_free()
 		_cables.erase(id)
@@ -217,16 +223,20 @@ func _process(delta: float) -> void:
 			if body:
 				cable.target = body.global_position
 		var start := player.global_position + Vector3.UP * (player.eye_height() - 0.3) + player.global_basis.x * 0.25
+		if is_instance_valid(cable.seated) and player.visual.is_visible_in_tree():
+			start = cable.seated.global_transform * (Vector3.UP * 0.32)
 		var end := start.move_toward(cable.target, cable.age * 160.0)
 		var rope: MeshInstance3D = cable.rope
 		var length := start.distance_to(end)
 		rope.visible = length > 0.05
 		var tip: MeshInstance3D = cable.tip
-		tip.visible = rope.visible
+		tip.visible = length > 0.32
 		if rope.visible:
 			rope.global_position = (start + end) * 0.5
 			var up := Vector3.RIGHT if absf(start.direction_to(end).y) > 0.99 else Vector3.UP
 			rope.look_at(end, up)
-			tip.global_position = end
+			tip.global_position = end - start.direction_to(end) * 0.566
 			tip.global_basis = rope.global_basis.orthonormalized() * Basis(Vector3.RIGHT, -PI / 2.0)
-			rope.scale = Vector3(1, 1, length)
+			var wire_length := maxf(0.01, length - 0.30)
+			rope.global_position = start + start.direction_to(end) * wire_length * 0.5
+			rope.scale = Vector3(1, 1, wire_length)

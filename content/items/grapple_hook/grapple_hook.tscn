@@ -1,49 +1,15 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://content/items/grapple_hook/launcher.gd" id="launcher"]
-
-[sub_resource type="StandardMaterial3D" id="steel"]
-albedo_color = Color(0.2, 0.29, 0.39, 1)
-
-[sub_resource type="StandardMaterial3D" id="orange"]
-albedo_color = Color(1, 0.46, 0.03, 1)
-
-[sub_resource type="StandardMaterial3D" id="silver"]
-albedo_color = Color(0.64, 0.84, 0.91, 1)
-
-[sub_resource type="BoxMesh" id="barrel"]
-material = SubResource("steel")
-size = Vector3(0.16, 0.56, 0.15)
-
-[sub_resource type="CylinderMesh" id="reel"]
-material = SubResource("orange")
-top_radius = 0.13
-bottom_radius = 0.13
-height = 0.21
-radial_segments = 12
-
-[sub_resource type="BoxMesh" id="claw"]
-material = SubResource("silver")
-size = Vector3(0.065, 0.29, 0.065)
+[ext_resource type="ArrayMesh" path="res://content/items/grapple_hook/barrel.obj" id="barrel"]
+[ext_resource type="Material" path="res://content/items/grapple_hook/finish.tres" id="finish"]
+[ext_resource type="PackedScene" path="res://content/items/grapple_hook/hook.tscn" id="hook"]
 
 [node name="GrappleHook" type="Node3D"]
 script = ExtResource("launcher")
 
 [node name="Barrel" type="MeshInstance3D" parent="."]
-mesh = SubResource("barrel")
-position = Vector3(0, 0.16, 0)
+mesh = ExtResource("barrel")
+surface_material_override/0 = ExtResource("finish")
 
-[node name="Reel" type="MeshInstance3D" parent="."]
-mesh = SubResource("reel")
-position = Vector3(0, 0.17, 0)
-rotation = Vector3(1.570796, 0, 0)
-
-[node name="Left" type="MeshInstance3D" parent="."]
-mesh = SubResource("claw")
-position = Vector3(0, 0.39, -0.105)
-rotation = Vector3(0.98, 0, 0)
-
-[node name="Right" type="MeshInstance3D" parent="."]
-mesh = SubResource("claw")
-position = Vector3(0, 0.39, 0.105)
-rotation = Vector3(-0.98, 0, 0)
+[node name="Hook" parent="." instance=ExtResource("hook")]
