@@ -853,6 +853,34 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.players[1].brought == &"", "a dead pig is worth nothing")
 
 
+func test_ponies_can_be_ridden_dismounted_and_carried_when_out() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"pony"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a pony")
+	map.free()
+	state._begin_fight()
+	check_equal([state.items[0].id, state.items[0].pig.health], [&"pony", 120])
+	# Picking up an awake pony mounts it, disables attacks, and dismounts at ground level.
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "mounted")
+	check(state.is_riding(1), "riding awake pony")
+	check(state.attack_of(1, false) == null and state.attack_of(1, true) == null, "hands occupied on reins")
+	check(state.drop_held(1, Vector3(2, 0, 0)), "dismounted")
+	check(not state.is_riding(1), "no longer riding")
+	check(not state.items[0].pig.has("ridden"), "ridden flag cleared on dismount")
+	check(is_equal_approx(state.items[0].at.y, MatchState.PIG_MIDDLE), "dismounts at ground level")
+	# Picking up a knocked-out pony carries it like a pig (throwable, not riding).
+	check(state.hurt_pig(state.items[0].pig, 20, true), "knocked out")
+	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "carried while out")
+	check(not state.is_riding(1), "carrying KO pony, not riding")
+	check(state.attack_of(1, false) != null, "can throw carried KO pony")
+	# Waking up and releasing puts it back on the ground.
+	check(state.rest_pig(state.players[1].pig, 60.0), "wakes up")
+	check(state.release_held(1, Vector3(4, 0, 0)), "dropped when awake")
+	check_equal([state.items[0].pig.health, state.items[0].pig.out], [100, 0.0])
+
+
 func test_a_pig_cannon_starts_loaded_every_round() -> void:
 	var state := _match_with(2)
 	_start_placing(state)

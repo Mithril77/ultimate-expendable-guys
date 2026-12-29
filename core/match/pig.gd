@@ -86,7 +86,7 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 func _add_shapes() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = MatchState.PIG_MIDDLE
-	capsule.height = 1.0
+	capsule.height = 1.25 if def.is_mount else 1.0
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
 	if def.is_person: # Upright, with its bottom as low as a pig's.
@@ -95,9 +95,9 @@ func _add_shapes() -> void:
 		_standing.rotation.x = 0.0
 		_standing.position.y = 0.8 - MatchState.PIG_MIDDLE
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
+	box.size = Vector3(0.48, 0.56, 0.96) if def.is_mount else Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
-	_lying.position = Vector3(0, 0.07, 0.06)
+	_lying.position = Vector3(0, 0.22, 0.0) if def.is_mount else Vector3(0, 0.07, 0.06)
 	if def.is_person:
 		var body := CapsuleShape3D.new() # Across, or it would stick in the ground when she drops.
 		body.radius = LimpBody.RADIUS

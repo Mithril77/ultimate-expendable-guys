@@ -19,6 +19,7 @@ const BLEND_RATE := 14.0
 ## Directions seen by the player: x right, y up, z backwards. `turn` is the chest's, in degrees to the left.
 const HOLD := {turn = 0.0, arm = Vector3(0.35, -0.9, 0.25), fore = Vector3(0.1, 0.45, -0.9), item = Vector3(0.25, 0.95, 0.1)}
 const HUG := {turn = 0.0, arm = Vector3(0.4, -0.85, -0.2), fore = Vector3(0.0, 0.0, -1.0), both = 1.0}
+const REINS := {turn = 0.0, arm = Vector3(0.26, -0.78, -0.56), fore = Vector3(-0.18, -0.05, -0.98), both = 1.0}
 ## Share of the swing -> pose. The hit lands as the item passes straight ahead.
 const SWING := {
 	0.0: HOLD,
@@ -159,6 +160,8 @@ var item: ItemDef:
 			_time = INF
 ## True with someone over the left shoulder.
 var carrying := false
+## True while riding a mount.
+var riding := false
 ## The player's level facing, seen from the model.
 var facing := Basis.IDENTITY
 ## How far the player looks up, for what is aimed.
@@ -169,6 +172,7 @@ var free := true
 var _attack: AttackDef
 var _is_left := false ## Punching with the left hand.
 var _carry_weight := 0.0
+var _ride_weight := 0.0
 var _time := INF ## Seconds into the attack.
 
 
@@ -194,7 +198,8 @@ func is_attacking() -> bool:
 func advance(delta: float) -> void:
 	_time += delta
 	_carry_weight = move_toward(_carry_weight, 1.0 if carrying else 0.0, BLEND_RATE * delta)
-	influence = move_toward(influence, 1.0 if free and (item or carrying or is_attacking()) else 0.0, BLEND_RATE * delta)
+	_ride_weight = move_toward(_ride_weight, 1.0 if riding else 0.0, BLEND_RATE * delta)
+	influence = move_toward(influence, 1.0 if free and (item or carrying or riding or is_attacking()) else 0.0, BLEND_RATE * delta)
 
 
 func _process_modification_with_delta(_delta: float) -> void:
@@ -202,7 +207,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var aimed := item != null and item.is_aimed
 	var pistol := item != null and item.is_pistol
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else HUG if in_arms else PISTOL if pistol else AIM if aimed else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else HOLD if item else GUARD
 	var level := facing
 	var pitched := aimed or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:
@@ -222,6 +227,21 @@ func _process_modification_with_delta(_delta: float) -> void:
 		_turn(skeleton, bone, Basis(Vector3.UP, deg_to_rad(turn) / 2.0) * skeleton.get_bone_global_pose(bone).basis)
 	_turn(skeleton, head, looking)
 
+	if _ride_weight > 0.0:
+		for side: String in ["_l", "_r"]:
+			var s := -1.0 if side == "_l" else 1.0
+			var thigh := skeleton.find_bone("thigh" + side)
+			var shin := skeleton.find_bone("shin" + side)
+			var thigh_rest := skeleton.get_bone_global_rest(thigh).basis
+			var shin_rest := skeleton.get_bone_global_rest(shin).basis
+			var thigh_goal := _aim(thigh_rest, Vector3(s * 0.56, -0.56, -0.60))
+			var shin_goal := _aim(thigh_goal * thigh_rest.inverse() * shin_rest, Vector3(s * 0.16, -0.96, 0.22))
+			for pair in [[thigh, thigh_goal], [shin, shin_goal]]:
+				var bone: int = pair[0]
+				var goal: Basis = pair[1]
+				var from := skeleton.get_bone_global_pose(bone).basis.get_rotation_quaternion()
+				_turn(skeleton, bone, Basis(from.slerp(goal.get_rotation_quaternion(), _ride_weight)))
+
 	var shoving := _attack != null and _attack.move == &"shove"
 	if _carry_weight > 0.0:
 		_pose_arm(skeleton, "_l", CARRY_ARM, CARRY_FORE, _carry_weight, false)
@@ -234,11 +254,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 		facing = level
 		return
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
-	_pose_fingers(skeleton, "_r", FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
+	_pose_fingers(skeleton, "_r", FIST if riding else FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
-		_pose_fingers(skeleton, "_l", FLAT, pose.both)
+		_pose_fingers(skeleton, "_l", FIST if riding else FLAT, pose.both)
 	var draw: float = 0.0 if carrying else 1.0 if aimed and not pistol else pose.get("draw", 0.0)
 	if draw > 0.0:
 		_pose_arm(skeleton, "_l", pose.left_arm, pose.left_fore, draw, false)

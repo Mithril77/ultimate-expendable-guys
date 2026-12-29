@@ -17,6 +17,8 @@ const LEG_BEND := 80.0
 const JUMPED := 0.6 ## If its body moves this far at once it was put there, so the rest goes along.
 
 @export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
+@export var idle_sound := &"pig_oink" ## Played now and then while awake.
+@export var leg_length := 0.24 ## Used for limp leg physics.
 
 var mood := Mood.AWAKE
 var held := false
@@ -82,8 +84,8 @@ func _process(delta: float) -> void:
 	_next_oink -= delta
 	if _next_oink <= 0.0:
 		_next_oink = randf_range(3.0, 9.0)
-		if mood == Mood.AWAKE:
-			Sfx.play(&"pig_oink", global_position)
+		if mood == Mood.AWAKE and idle_sound != &"":
+			Sfx.play(idle_sound, global_position)
 
 
 func _physics_process(delta: float) -> void:
@@ -127,8 +129,8 @@ func _go_limp() -> void:
 func _make_leg() -> RigidBody3D:
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.055
-	shape.height = 0.28
-	return _make_body(shape, Vector3(0, -0.1, 0))
+	shape.height = leg_length + 0.04
+	return _make_body(shape, Vector3(0, -leg_length * 0.42, 0))
 
 
 func _make_body(shape: Shape3D, middle: Vector3, pitch := 0.0) -> RigidBody3D:

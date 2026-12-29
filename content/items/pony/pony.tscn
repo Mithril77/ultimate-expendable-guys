@@ -1,0 +1,79 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/pig_model.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/items/pony/pony_body.obj" id="body"]
+[ext_resource type="Texture2D" path="res://content/items/pony/pony_body.png" id="body_png"]
+[ext_resource type="Texture2D" path="res://content/items/pony/pony_head_shut.png" id="shut_png"]
+[ext_resource type="Texture2D" path="res://content/items/pony/pony_head_dead.png" id="dead_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/pony/pony_head.obj" id="head"]
+[ext_resource type="Texture2D" path="res://content/items/pony/pony_head.png" id="head_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/pony/pony_leg.obj" id="leg"]
+[ext_resource type="Texture2D" path="res://content/items/pony/pony_leg.png" id="leg_png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("body_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="open"]
+albedo_texture = ExtResource("head_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="leg_mat"]
+albedo_texture = ExtResource("leg_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="shut"]
+albedo_texture = ExtResource("shut_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="dead"]
+albedo_texture = ExtResource("dead_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="Pony" type="Node3D"]
+script = ExtResource("script")
+skins = Array[Material]([SubResource("open"), SubResource("shut"), SubResource("dead")])
+idle_sound = &"pony_whinny"
+leg_length = 0.44
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = ExtResource("body")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 0.78, -0.34)
+
+[node name="Mesh" type="MeshInstance3D" parent="Head"]
+position = Vector3(0, -0.78, 0.34)
+mesh = ExtResource("head")
+surface_material_override/0 = SubResource("open")
+
+[node name="Crown" type="Node3D" parent="Head"]
+position = Vector3(0, 0.42, -0.22)
+
+[node name="Legs" type="Node3D" parent="."]
+
+[node name="FrontLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.14, 0.44, -0.28)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="FrontRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.14, 0.44, -0.28)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.14, 0.44, 0.3)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.14, 0.44, 0.3)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")

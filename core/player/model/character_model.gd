@@ -199,6 +199,7 @@ func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := 
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
+	_arm.riding = false
 	if not same_held:
 		_arm.item = null if held and (held.is_body or held.is_person or held.is_jetpack) else held
 	if held and not held.is_body:
@@ -216,10 +217,23 @@ func burn(seconds: float) -> void:
 
 ## Shows whether the pig in their arms is awake, knocked out or dead.
 func hold_pig(pig: Dictionary) -> void:
-	for holder in _carried:
+	var riding := _held != null and _held.is_mount and bool(pig.get("ridden", false))
+	_arm.riding = riding
+	if riding:
+		_arm.item = null
+	for i in _carried.size():
+		var holder := _carried[i]
 		var model := holder.get_child(0) as PigModel
 		if model:
-			model.held = true
+			if riding and holder is BoneAttachment3D:
+				holder.remove_child(model)
+				holder.queue_free()
+				var mount := Node3D.new()
+				mount.add_child(model)
+				add_child(mount)
+				model.transform = Transform3D.IDENTITY
+				_carried[i] = mount
+			model.held = not riding
 			if model is PrincessModel:
 				model.carrier = _player
 			model.show_pig(pig)
@@ -327,8 +341,22 @@ func _process(delta: float) -> void:
 	# Turning the aim leaves the body where it was.
 	_heading = wrapf(_heading - wrapf(_player.rotation.y - _last_yaw, -PI, PI), -PI, PI)
 	_last_yaw = _player.rotation.y
+	_skeleton.position.y = lerpf(_skeleton.position.y, 0.14 if _arm.riding else 0.0, 1.0 - exp(-14.0 * delta))
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
+	elif _arm.riding:
+		_animation.play(&"idle", BLEND)
+		var local := _player.global_basis.inverse() * _player.velocity
+		local.y = 0.0
+		if local.length() >= 0.5:
+			var backwards := local.z > 0.5
+			if backwards:
+				local = -local
+			heading = atan2(-local.x, -local.z)
+		else:
+			planted = true
+		grounded = _player.ground_below(_player.collision_mask) != null
+		_air_time = 0.0
 	elif _player.stance == Player.Stance.MANTLE:
 		_play_once(&"mantle", 0.06, _animation.get_animation(&"mantle").length / _player.mantle_seconds())
 		var climb := _player.global_basis.inverse() * (_player.mantle_to - _player.mantle_from)

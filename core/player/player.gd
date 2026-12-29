@@ -29,6 +29,9 @@ const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
 const CHEST := -1 ## In `carrying`, for a chest or pig.
 const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
+const MOUNT := -3 ## And for riding a pony: faster and jumps higher.
+const MOUNT_SPEED := 1.45 ## Share of the normal speed while riding a pony.
+const MOUNT_JUMP := 1.32 ## Share of the normal jump speed while riding a pony.
 const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
 const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
@@ -994,7 +997,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
 		if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
 			grounded = false
-			rise = JUMP_SPEED
+			rise = JUMP_SPEED * (MOUNT_JUMP if carrying == MOUNT else 1.0)
 			jump_tick = LONG_AGO
 			ground_tick = LONG_AGO
 		elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
@@ -1011,7 +1014,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 				air_jumped = true
 				jump_tick = LONG_AGO
 
-	var low := grounded and input.descend
+	var low := grounded and input.descend and carrying != MOUNT
 	if stance == Stance.SLIDE and not low:
 		slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	if not low:
@@ -1090,7 +1093,7 @@ func _wall_beside() -> Vector3:
 
 
 func _carry_share() -> float:
-	return 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
+	return MOUNT_SPEED if carrying == MOUNT else 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
 
 
 ## Sprinting only works forwards, straight or diagonally.

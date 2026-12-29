@@ -200,11 +200,14 @@ func _prompt_for(player: Player) -> String:
 	var lines := PackedStringArray()
 	var held := game.state.held_item(player.player_id)
 	var has_finish := game.map.has_node(^"Finish")
+	var riding := game.state.is_riding(player.player_id)
 	if held and held.is_loot and has_finish:
 		lines.append("Carry it to the finish!")
-	if held and held.animal_health > 0 and has_finish and game.state.players[player.player_id].pig.health > 0:
+	if held and held.animal_health > 0 and has_finish and game.state.players[player.player_id].pig.health > 0 and not riding:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
-	if held and (held.in_arms or held.is_body or held.is_grenade):
+	if riding:
+		lines.append("Ctrl  Dismount")
+	elif held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
 	if held and held.places != &"":
 		lines.append("Left click  Place")
@@ -230,7 +233,9 @@ func _prompt_for(player: Player) -> String:
 	elif body != 0:
 		lines.append("E  Carry %s" % game.state.players[body].name)
 	elif not item.is_empty():
-		lines.append("E  Pick up %s" % Registry.items[item.id].display_name)
+		var item_def: ItemDef = Registry.items[item.id]
+		var mount_awake := item_def.is_mount and item.has("pig") and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE
+		lines.append("E  %s %s" % ["Ride" if mount_awake else "Pick up", item_def.display_name])
 	return "      ".join(lines)
 
 

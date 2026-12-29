@@ -64,7 +64,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		game.request_swap(posmod(game.state.players[id].active + step, game.state.players[id].slots.size()))
 	elif event.is_action_pressed(&"pick_up"):
 		game.request_pick_up()
-	elif event.is_action_pressed(&"drop_item"):
+	elif event.is_action_pressed(&"drop_item") or (event.is_action_pressed(&"descend") and game.state.is_riding(id)):
 		game.request_drop()
 	elif event.is_action_pressed(&"reload") and game.state.can_reload(id):
 		game.request_reload()

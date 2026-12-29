@@ -46,6 +46,8 @@ extends Resource
 ## The Princess: an animal that stands, keeps away from danger and hardly wanders, and goes over the shoulder like a body.
 ## Once someone brings her to the finish alive, her prop is empty for good. Its scene uses princess_model.gd.
 @export var is_person := false
+## A rideable animal: pressing E while awake mounts it for speed and jump height; crouch dismounts. Knocked out or dead, it is carried like a pig and drops when it wakes up.
+@export var is_mount := false
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
 @export var complaint := &"" ## What it says when someone picks it up awake, if anything.
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.

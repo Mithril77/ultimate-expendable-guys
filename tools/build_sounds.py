@@ -284,6 +284,29 @@ def _(i):
 @sound("pig_squeal", 0.55, 2)
 def _(i): return Mix(1.0).put(squeal([0.55, 0.4][i], [480, 560][i], [1050, 1250][i]), 0, 1, 0.2).done(0.5)
 
+@sound("pony_whinny", 0.35, 2)
+def _(i):
+    """Soft nasal whicker / snort while wandering."""
+    d = [0.42, 0.34][i]
+    t = tt(d)
+    rate = len(t) / d
+    f = np.linspace([340, 390][i], [210, 250][i], len(t)) + 28 * np.sin(2 * np.pi * 16 * t)
+    voice = filt(np.sin(2 * np.pi * np.cumsum(f) / rate), [220, 1600], "band") * np.sin(np.pi * t / d) ** 0.7
+    breath = filt(noise(d), [400, 1800], "band") * np.sin(np.pi * t / d) * 0.25
+    return Mix(d + 0.1).put(voice, 0, 0.9).put(breath, 0, 0.6).done()
+
+@sound("pony_neigh", 0.55, 2)
+def _(i):
+    """Bright wavering whinny when hurt or startled."""
+    d = [0.65, 0.52][i]
+    t = tt(d)
+    rate = len(t) / d
+    curve = np.interp(t / d, [0, 0.18, 0.65, 1.0], [[520, 760, 480, 240], [580, 840, 520, 280]][i])
+    f = curve + 45 * np.sin(2 * np.pi * 14 * t)
+    ph = 2 * np.pi * np.cumsum(f) / rate
+    voice = (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * np.sin(np.pi * t / d) ** 0.6
+    return Mix(d + 0.15).put(filt(voice, [260, 2600], "band"), 0, 1.0, 0.15).done(0.5)
+
 @sound("lift", 0.5)
 def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0.05, 1).put(thump(0.15, 60, 30, 30), 0.3, 0.7).done()
 

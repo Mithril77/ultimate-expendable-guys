@@ -45,6 +45,8 @@ PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d3
 PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
+PLAIN["pony"] = ["2b160c", "422313", "5c321b", "774224", "91542f", "a9683d", "be7f50", "d29b6c"]
+PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
 RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -2469,6 +2471,139 @@ def pig():
     return [([Loft(rings, tone, "mud")], [], LAID, HERE) for rings, tone in blobs], False
 
 
+def pony_body():
+    """The Pony without its head and legs, standing over its origin and facing -z, with a saddle."""
+    blanket = [np.array(rgb(CLOTH["red"][i])) for i in (3, 5)]
+    gold = np.array(rgb(PLAIN["gold potion"][5]))
+    leather = [np.array(rgb(PLAIN["mud"][i])) for i in (1, 3)]
+    chest = np.array(rgb(PLAIN["pony"][7]))
+
+    def tack(image, at):
+        """Red saddle blanket, leather girth strap and brass buckle."""
+        a = np.floor(at * 48) / 48
+        in_z = (a[..., 2] > -.20) & (a[..., 2] < .24)
+        blanket_on = in_z & (a[..., 1] > .52) & (a[..., 1] < .88)
+        trim = blanket_on & ((a[..., 1] < .56) | (abs(a[..., 2] - .02) > .19))
+        image[blanket_on] = blanket[0]
+        image[trim] = gold
+        # Leather girth strap under the belly.
+        girth = (abs(a[..., 2] + .03) < .045) & (a[..., 1] <= .54)
+        image[girth] = leather[0]
+        # Saddle seat leather on top.
+        seat = (a[..., 2] > -.14) & (a[..., 2] < .18) & (a[..., 1] > .74)
+        image[seat] = leather[1]
+        # Soft lighter chest patch.
+        image[(a[..., 2] < -.36) & (abs(a[..., 0]) < .11) & (a[..., 1] > .48) & (a[..., 1] < .72)] = chest
+
+    round_ = np.diag([-1., 1., -1.])
+    parts = [
+        ([Loft([(-.46, 0, .66, .16), (-.36, 0, .65, .265), (-.06, 0, .64, .275), (.22, 0, .65, .275), (.36, 0, .67, .225), (.44, 0, .68, .15)], .04, "pony", decal=tack, wide=.95)], [], round_, HERE),
+        # Raised saddle pommel and cantle.
+        limb((-.14, .89, -.14), (.14, .89, -.14), .045, .045, -.15, "mud"),
+        limb((-.15, .91, .17), (.15, .91, .17), .05, .05, -.15, "mud"),
+    ]
+    # Flowing dark tail hanging from the rump.
+    tail = [(0, .76, .44), (0, .73, .53), (0, .61, .59), (0, .46, .60), (0, .34, .58)]
+    widths = (.06, .075, .068, .052, .03)
+    for (a, b), (wa, wb) in zip(zip(tail, tail[1:]), zip(widths, widths[1:])):
+        parts.append(limb(a, b, (wa, wb), (wa + wb) * .45, -.28, "mud"))
+    folder = PROPS.parent / "items/pony"
+    folder.mkdir(parents=True, exist_ok=True)
+    _pony_icon(folder / "icon.png")
+    return parts, False, folder, 512
+
+
+def pony_head(eyes="open"):
+    """The Pony's neck and head, where they sit on pony_body. `eyes` are open, shut or dead."""
+    blaze = np.array(rgb(PLAIN["enamel"][6]))
+    snout = np.array(rgb(PLAIN["pony"][7]))
+    nostril = np.array(rgb(PLAIN["pony"][1]))
+
+    def face(image, at):
+        """Cute soft muzzle, small forehead star/blaze, nostrils, and big friendly eyes."""
+        a = np.floor(at * 64) / 64 + 1 / 128
+        # Soft lighter cream/tan muzzle tip.
+        image[(at[..., 2] < -.655) & (at[..., 1] < 1.01)] = snout
+        # Cute white blaze on forehead.
+        image[(abs(a[..., 0]) < .034) & (a[..., 1] > .99) & (a[..., 1] < 1.12) & (a[..., 2] < -.52) & (a[..., 2] > -.66)] = blaze
+        # Small dark nostrils on the rounded muzzle tip.
+        image[(abs(abs(a[..., 0]) - .036) < .015) & (abs(a[..., 1] - .93) < .020) & (at[..., 2] < -.73)] = nostril
+        # Big round eyes like the pig's, clean on the cheeks.
+        for s in (-1, 1):
+            center = np.array([s * .125, 1.04, -.555])
+            out = np.array([s * .78, .25, -.57])
+            across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
+            p, q = (at - center) @ across, (at - center) @ np.cross(out, across)
+            on = {"open": p ** 2 + q ** 2 < .036 ** 2, "shut": (abs(q) < .010) & (abs(p) < .040), "dead": (abs(abs(p) - abs(q)) < .012) & (abs(p) < .036)}[eyes]
+            image[on & (np.linalg.norm(at - center, axis=-1) < .065)] = rgb("120b0b")
+
+    round_ = np.diag([-1., 1., -1.])
+    parts = [
+        # Shorter, stouter arched neck from shoulders up to head.
+        limb((0, .68, -.28), (0, 1.01, -.44), (.175, .13), .13, .06, "pony"),
+        # Rounder, chubbier head and soft stubby muzzle.
+        ([Loft([(.37, 0, 1.03, .14), (.48, 0, 1.03, .168), (.59, 0, .99, .142), (.69, 0, .945, .112), (.75, 0, .935, .085)], .1, "pony", decal=face, wide=.95)], [], round_, HERE),
+        # Fluffy dark mane crest and cute forelock tuft.
+        limb((0, .81, -.22), (0, 1.13, -.40), (.052, .048), .07, -.28, "mud"),
+        limb((0, 1.15, -.43), (0, 1.13, -.56), (.052, .03), .04, -.28, "mud"),
+    ]
+    # Perky upright ears.
+    for s in (-1, 1):
+        parts.append(limb((s * .09, 1.14, -.42), (s * .115, 1.25, -.44), (.042, .016), .02, .0, "pony"))
+    return parts, False, PROPS.parent / "items/pony", 512
+
+
+def pony_leg():
+    """One of the Pony's legs, hanging from its origin at y = 0.44 down to the ground."""
+    return [
+        limb((0, -.34, 0), (0, .08, 0), (.046, .068), .058, -.02, "pony"),
+        limb((0, -.44, 0), (0, -.33, 0), (.052, .048), .054, -.35, "mud"),
+    ], False, PROPS.parent / "items/pony", 256
+
+
+def pony():
+    """The Pony's straw pad: a scatter of golden hay and a small wooden hitching post within 2 m."""
+    blobs = [([(0, -.04, .04, .82), (.055, -.04, .04, .75)], .04), ([(0, .44, -.36, .52), (.048, .44, -.36, .46)], -.06),
+        ([(0, -.48, .42, .44), (.045, -.48, .42, .38)], .08), ([(.015, -.02, .02, .48), (.068, -.02, .02, .44)], -.14)]
+    parts = [([Loft(rings, tone, "hay")], [], LAID, HERE) for rings, tone in blobs]
+    # Short wooden hitching post at the back-left corner so it never blocks the pony.
+    parts.append(limb((-.72, 0.0, -.72), (-.72, .72, -.72), .065, .06, -.05, "rotten"))
+    parts.append(limb((-.86, .62, -.72), (-.58, .62, -.72), .035, .035, .02, "rotten"))
+    return parts, False
+
+
+def _pony_icon(path):
+    """64x64 pixel-art icon for the chestnut pony."""
+    n = 64
+    img = np.zeros((n, n, 4), np.uint8)
+    def rect(x0, y0, x1, y1, color):
+        img[max(0, y0):min(n, y1), max(0, x0):min(n, x1)] = [*rgb(color), 255]
+    # Legs and hooves.
+    for x in (17, 25, 39, 46):
+        rect(x, 38, x + 4, 52, "774224")
+        rect(x, 51, x + 4, 56, "2a1c13")
+    # Tail.
+    rect(49, 28, 56, 34, "2a1c13")
+    rect(53, 33, 58, 45, "1a110c")
+    # Body.
+    rect(16, 26, 51, 41, "91542f")
+    rect(18, 25, 49, 28, "a9683d")
+    # Red saddle blanket + leather saddle.
+    rect(27, 25, 41, 35, "7c2724")
+    rect(27, 34, 41, 36, "d19d33")
+    rect(29, 23, 39, 29, "4c3524")
+    # Neck and mane.
+    rect(14, 14, 24, 30, "91542f")
+    rect(21, 13, 26, 27, "2a1c13")
+    # Head, muzzle, ear, blaze, and eye.
+    rect(7, 13, 21, 23, "a9683d")
+    rect(6, 17, 11, 23, "774224")
+    rect(17, 8, 21, 14, "91542f")
+    rect(8, 13, 12, 17, "d3d1c7")
+    rect(13, 15, 16, 18, "120b0b")
+    Image.fromarray(img).save(path)
+
+
 def princess():
     """The Princess's cage: rusty iron bars round a red carpet, flat on top and held shut by a padlock. 2 m square and 2.4 m tall.
     Keep it in step with the scene's collision."""
@@ -2658,11 +2793,12 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
-        if name == "pig_head":  # The same picture with other eyes.
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+        if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
+            animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
-                build(name, *pig_head(eyes))
-                (PROPS.parent / "items/pig/pig_head.png").replace(PROPS.parent / f"items/pig/pig_head_{eyes}.png")
+                build(name, *globals()[name](eyes))
+                (PROPS.parent / f"items/{animal}/{name}.png").replace(PROPS.parent / f"items/{animal}/{name}_{eyes}.png")
         build(name, *globals()[name]())
         if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))

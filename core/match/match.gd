@@ -698,11 +698,16 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
-	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs and jetpacks.
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts and jetpacks.
 	for id: int in state.players:
 		var player := get_player(id)
+		if state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
+			var last := state.last_uid()
+			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
+				_let_fall(id, last)
+				_dirty = true
 		var held := state.held_item(id)
-		var burden := 0 if held == null or not held.in_arms else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
+		var burden := 0 if held == null or not held.in_arms else Player.MOUNT if state.is_riding(id) else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
 		if player and burden != _hauling.get(id, 0):
 			_hauling[id] = burden
 			player.add_event({carrying = burden if burden != 0 else _carrying.get(id, 0)})
@@ -789,7 +794,8 @@ func _pigs() -> Array[Dictionary]:
 			found.append({pig = item.pig, body = body, at = body.position, holder = 0})
 	for id: int in state.players:
 		if not state.players[id].pig.is_empty() and get_player(id):
-			found.append({pig = state.players[id].pig, body = null, at = get_player(id).global_position + Vector3.UP, holder = id})
+			var height := 0.55 if state.is_riding(id) else 1.0
+			found.append({pig = state.players[id].pig, body = null, at = get_player(id).global_position + Vector3.UP * height, holder = id})
 	return found
 
 
@@ -903,13 +909,21 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 		return false
 	_dirty = true
 	var cry: StringName = body.def.cry if body else &"pig_squeal"
+	var rider_id := 0
 	for id: int in state.players: # Or whoever has it.
 		if is_same(state.players[id].pig, pig) and state.held_item(id):
 			cry = state.held_item(id).cry
+			if state.is_riding(id):
+				rider_id = id
 	for item: Dictionary in state.items: # Or dropped it just now.
 		if is_same(item.get("pig"), pig):
 			cry = Registry.items[item.id].cry
-	if body:
+	if rider_id != 0 and PigModel.mood_of(pig) != PigModel.Mood.AWAKE:
+		var rider := get_player(rider_id)
+		var last := state.last_uid()
+		if state.release_held(rider_id, rider.global_position if rider else at, rider.rotation.y if rider else 0.0):
+			_let_fall(rider_id, last)
+	elif body:
 		body.show_pig(pig)
 	hear(cry, at)
 	return true
@@ -938,6 +952,13 @@ func _tend_pigs(delta: float) -> void:
 		var body: Pig = found.body
 		if (body == null or body.is_still()) and state.rest_pig(found.pig, delta):
 			_dirty = true
+			if body == null and found.holder != 0 and not state.is_riding(found.holder):
+				var held := state.held_item(found.holder)
+				if held and held.is_mount and PigModel.mood_of(found.pig) == PigModel.Mood.AWAKE:
+					var holder := get_player(found.holder)
+					var last := state.last_uid()
+					if state.release_held(found.holder, holder.global_position if holder else found.at, holder.rotation.y if holder else 0.0):
+						_let_fall(found.holder, last)
 		if body == null:
 			continue
 		body.nudge = Vector3.ZERO

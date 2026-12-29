@@ -869,10 +869,19 @@ func held_item(player_id: int) -> ItemDef:
 
 ## What a player attacks with: the item in hand, or their fists.
 func attack_of(player_id: int, heavy: bool) -> AttackDef:
+	if is_riding(player_id):
+		return null
 	var held := held_item(player_id)
 	if held and held.uses_ammo and held.shots > 0 and not heavy and ammo_of(player_id) <= 0:
 		return null
 	return (held if held else UNARMED).attack(heavy)
+
+
+func is_riding(player_id: int) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	return held != null and held.is_mount and bool(players[player_id].pig.get("ridden", false))
 
 
 func is_holding_hat(player_id: int) -> bool:
@@ -1252,7 +1261,12 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	player.fired[slot] = fired
 	if chest_from != 0:
 		player.chest_from = chest_from
-	player.pig = pig if not pig.is_empty() else player.pig
+	if not pig.is_empty():
+		if Registry.items[id].is_mount and pig.health > 0 and pig.out <= 0.0:
+			pig.ridden = true
+		else:
+			pig.erase("ridden")
+		player.pig = pig
 	if fuse > 0.0 and not Registry.items[id].is_grenade: # Picking it up lights it. Whoever had it last gets the credit.
 		player.bomb = {fuse = fuse, by = player_id}
 		if health > 0:
@@ -1302,14 +1316,27 @@ func drop_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
 	return true
 
 
+## Forces a held item (such as a mount) onto the ground even when the holder is knocked out or dead.
+func release_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	if held == null or held.is_body:
+		return false
+	_drop_held(player_id, spot, yaw)
+	return true
+
+
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	var player: Dictionary = players[player_id]
 	_drop(player, player.active, spot, yaw)
 
 
-## Falls from about the height of their hands.
+## Falls from about the height of their hands, or ground level when dismounting.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
-	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT, yaw)
+	var id: StringName = player.slots[slot]
+	var height := PIG_MIDDLE if id != &"" and Registry.items.has(id) and Registry.items[id].is_mount and player.pig.get("ridden", false) else LOOSE_DROP_HEIGHT
+	_let_go(player, slot, spot + Vector3.UP * height, yaw)
 
 
 ## Match puts bodies down itself, once it sees that they are no longer in hand.
@@ -1330,6 +1357,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 		items[-1].merge(player.bomb, true)
 		player.bomb = {}
 	if Registry.items[id].animal_health > 0:
+		player.pig.erase("ridden")
 		items[-1].pig = player.pig
 		player.pig = {}
 
