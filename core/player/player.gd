@@ -96,10 +96,10 @@ const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
-const JETPACK_UP_ACCEL := 75.0 ## Beats GRAVITY (39.0) by 36 m/s^2 for strong, wild lift.
-const JETPACK_MAX_UP := 24.0 ## Faster than a bouncy pad.
-const JETPACK_SIDE_ACCEL := 44.0 ## Directional rocket acceleration while holding a move key.
-const JETPACK_MAX_SPEED := 26.0 ## Over 2.5x sprint speed; momentum makes it hard to control.
+const JETPACK_UP_ACCEL := 105.0 ## Beats GRAVITY (39.0) by 66 m/s^2 for strong, wild lift.
+const JETPACK_MAX_UP := 34.0 ## Much faster than a bouncy pad.
+const JETPACK_SIDE_ACCEL := 70.0 ## Strong directional rocket acceleration while holding a move key.
+const JETPACK_MAX_SPEED := 36.0 ## High top speed; momentum makes it hard to control.
 const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
 
 const BODY_MEMORY := 128 ## Ticks. Replays never go back this far.
