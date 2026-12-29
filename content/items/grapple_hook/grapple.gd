@@ -8,7 +8,8 @@ const REACH := 20.0
 const REEL_SPEED := 19.0
 const REEL_ACCEL := 110.0
 const PLAYER_PULL_MAX := 28.0
-const COOLDOWN_MS := 1100
+const COOLDOWN_MS := 600
+const REEL_GRACE_MS := 150
 const STOP_DISTANCE := 1.15
 
 @onready var game := get_parent() as Match
@@ -17,6 +18,8 @@ var _pending: Dictionary[int, float] = {}
 var _ready_at: Dictionary[int, int] = {}
 var _reeling: Dictionary[int, int] = {} # Shooter -> loose item uid.
 var _expires: Dictionary[int, int] = {}
+var _reel_started: Dictionary[int, int] = {}
+var _reel_held: Dictionary[int, bool] = {}
 var _anchors: Dictionary[int, Dictionary] = {} # Shooter -> {collider, since_tick}
 var _cables: Dictionary[int, Dictionary] = {} # Non-swing cables (items, players, misses).
 var _swing_cables: Dictionary[int, Dictionary] = {} # Active geometry-swing ropes driven by Player.grapple_active.
@@ -31,6 +34,8 @@ func _reset(_reason: String) -> void:
 	_ready_at.clear()
 	_reeling.clear()
 	_expires.clear()
+	_reel_started.clear()
+	_reel_held.clear()
 	_anchors.clear()
 	for id: int in _cables.keys():
 		_cut(id)
@@ -52,7 +57,9 @@ func _holder(id: int) -> Player:
 	if not player:
 		return null
 	var held := game.state.held_item(id)
-	return player if held and held.id == &"grapple_hook" else null
+	if not held or held.id != &"grapple_hook" or game.state.ammo_of(id) <= 0:
+		return null
+	return player
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -87,6 +94,8 @@ func _physics_process(delta: float) -> void:
 		if not _reel(id, delta):
 			_reeling.erase(id)
 			_expires.erase(id)
+			_reel_started.erase(id)
+			_reel_held.erase(id)
 			_cut.rpc(id)
 	for id: int in _anchors.keys():
 		var anchor: Dictionary = _anchors[id]
@@ -119,6 +128,32 @@ func _loose(item: Dictionary) -> LooseItem:
 	return body
 
 
+## Returns the scene node for any item the grappler can pull, including items
+## still sitting on their spawn pad or box.
+func _pullable(item: Dictionary) -> Node3D:
+	if item.has("loaded") or item.has("inside") or item.has("thrown"):
+		return null
+	if item.has("fuse") or item.has("armed") or item.get("pig", {}).has("caged"):
+		return null
+	var node := game.item_holder.get_node_or_null(str(item.uid)) as Node3D
+	if not node or not node.visible:
+		return null
+	if node is LooseItem:
+		if node.freeze or node.is_stuck:
+			return null
+		if node is Pig and node.stuck > 0.0:
+			return null
+	return node
+
+
+func _item_point(item: Dictionary, node: Node3D) -> Vector3:
+	if node is LooseItem:
+		return node.global_position
+	var def: ItemDef = Registry.items[item.id]
+	var lift := MatchState.PIG_MIDDLE if item.has("pig") else MatchState.CHEST_MIDDLE if def.in_arms else MatchState.LAID_MIDDLE
+	return item.at + Vector3.UP * lift
+
+
 func _fire(player: Player, aside: float) -> void:
 	var shot := player.shot_from(aside)
 	var start := shot.origin
@@ -128,51 +163,62 @@ func _fire(player: Player, aside: float) -> void:
 	if not hit.is_empty():
 		end = hit.position
 
-	# Loose items have no collision layer. Find the closest visible centre
-	# within the hook's width, stopping the search at the first solid hit.
+	# Items have no solid collision layer. Find the closest visible item (loose
+	# or still on its spawn pad/box) within the hook's width.
 	var uid := -1
+	var hit_item: Dictionary = {}
 	var closest := start.distance_to(end)
 	var target := end
 	for item: Dictionary in game.state.items:
-		var body := _loose(item)
-		if not body:
+		var node := _pullable(item)
+		if not node:
 			continue
-		var point := body.global_position
-		var standing: bool = body is Pig and body.is_standing_person()
+		var point := _item_point(item, node)
+		var standing: bool = (node is Pig and node.is_standing_person()) or node is PrincessModel
 		if standing:
+			var base: Vector3 = node.global_position if node is LooseItem else item.at
 			# Test the upright body along the crosshair line. The muzzle is
 			# lower and farther in than the shoulder camera.
 			var near := Geometry3D.get_closest_points_between_segments(
 				sight.origin, sight.origin - sight.basis.z * REACH,
-				point, point + Vector3.UP * Pig.PERSON_TOP)
+				base, base + Vector3.UP * Pig.PERSON_TOP)
 			if near[0].distance_to(near[1]) > Player.BODY_RADIUS:
 				continue
 			point = near[1]
 		var depth := (point - start).dot(-shot.basis.z)
-		if depth <= 0.0 or depth > closest or start.distance_to(point) > REACH:
+		var margin := 0.35 if not item.has("turn") else 0.0
+		if depth <= 0.0 or depth > closest + margin or start.distance_to(point) > REACH:
 			continue
-		if not standing and point.distance_to(start - shot.basis.z * depth) > (0.5 if body is Pig else 0.35):
+		var is_animal: bool = node is Pig or item.has("pig")
+		if not standing and point.distance_to(start - shot.basis.z * depth) > (0.5 if is_animal else 0.4):
 			continue
 		if not _ray(player, start, point).is_empty():
 			continue
 		closest = depth
 		target = point
 		uid = item.uid
+		hit_item = item
 
 	var id := player.player_id
 	if uid >= 0 and uid in _reeling.values():
 		return
 
-	# Consume the equipped copy on the server, even on a miss. The reel or
-	# swing belongs to the match and can finish after the launcher disappears.
-	var inventory: Dictionary = game.state.players[id]
-	inventory.slots[inventory.active] = &""
-	inventory.fired[inventory.active] = 0
+	# Spend one shot from the grappler's ammo pool (6 max), even on a miss.
+	if not game.state.shoot(id):
+		return
 	game._dirty = true
 
 	if uid >= 0:
+		if not hit_item.has("turn"):
+			game.state.loosen(hit_item)
+			hit_item.erase("on")
+			hit_item.erase("side")
+			game._sync_items()
+		var now := Time.get_ticks_msec()
 		_reeling[id] = uid
-		_expires[id] = Time.get_ticks_msec() + 1700
+		_expires[id] = now + 1700
+		_reel_started[id] = now
+		_reel_held[id] = player.input.fire
 		_cast.rpc(id, target, uid, 0, 1.7, true)
 	elif not hit.is_empty() and hit.collider is Player and closest >= STOP_DISTANCE:
 		var victim := hit.collider as Player
@@ -191,7 +237,7 @@ func _fire(player: Player, aside: float) -> void:
 		_cast.rpc(id, end, -1, 0, 0.16, false)
 	else:
 		# Attach a swinging rope to solid geometry. Player._rollback_tick()
-		# runs the pendulum physics and syncs grapple_active/grapple_point.
+		# runs the pendulum physics while `fire` is held and syncs grapple state.
 		var chest := player.global_position + Vector3.UP * Player.GRAPPLE_ATTACH_HEIGHT
 		var length := clampf(chest.distance_to(end), Player.GRAPPLE_MIN_LENGTH, REACH)
 		player.add_event({grapple = end, grapple_length = length})
@@ -206,7 +252,12 @@ func _anchor(body: LooseItem) -> Vector3:
 
 func _reel(id: int, delta: float) -> bool:
 	var player := _active_player(id)
-	if not player or Time.get_ticks_msec() >= _expires[id]:
+	var now := Time.get_ticks_msec()
+	if not player or now >= _expires[id]:
+		return false
+	if player.input.fire:
+		_reel_held[id] = true
+	elif _reel_held.get(id, false) or now - _reel_started.get(id, now) >= REEL_GRACE_MS:
 		return false
 	for item: Dictionary in game.state.items:
 		if item.uid != _reeling[id]:

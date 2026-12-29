@@ -10,3 +10,5 @@ display_name = "Grapple Hook"
 scene = ExtResource("scene")
 icon = ExtResource("icon")
 is_aimed = true
+uses_ammo = true
+shots = 6

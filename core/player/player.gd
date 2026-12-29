@@ -762,8 +762,8 @@ func _take_events(tick: int) -> bool:
 	return knocked
 
 
-## Swings from `grapple_point` on a rope of `grapple_length`. Jump launches off,
-## crouch drops cleanly, sprint reels in, and WASD pumps the swing.
+## Swings from `grapple_point` on a rope of `grapple_length` while `fire` is held.
+## Releasing `fire` lets go cleanly, jump launches off, sprint reels in, and WASD pumps the swing.
 func _step_grapple(delta: float, tick: int) -> void:
 	_fit_shape()
 	_refresh_floor()
@@ -775,7 +775,7 @@ func _step_grapple(delta: float, tick: int) -> void:
 		fall_top = global_position.y
 		_move(Vector3(velocity.x, 0.0, velocity.z), maxf(velocity.y + GRAPPLE_RELEASE_BOOST, JUMP_SPEED))
 		return
-	if input.descend:
+	if not input.fire or input.descend:
 		grapple_active = false
 		fall_top = global_position.y
 		_move(Vector3(velocity.x, 0.0, velocity.z), velocity.y - GRAVITY * delta)
