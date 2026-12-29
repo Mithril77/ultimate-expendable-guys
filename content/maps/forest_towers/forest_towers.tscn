@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/forest_towers/clearing.gd" id="clearing"]
 [ext_resource type="Shader" path="res://content/maps/forest_towers/ground.gdshader" id="ground"]
-[ext_resource type="Texture2D" path="res://content/props/stone_wall/stone_wall.png" id="stone_png"]
+[ext_resource type="PackedScene" path="res://content/props/old_stone_wall/old_stone_wall.tscn" id="wall"]
 [ext_resource type="PackedScene" path="res://content/props/magic_floor/magic_floor.tscn" id="platform"]
 
 [sub_resource type="BoxShape3D" id="ground_box"]
@@ -15,20 +15,6 @@ shader = ExtResource("ground")
 [sub_resource type="PlaneMesh" id="ground_mesh"]
 material = SubResource("ground_mat")
 size = Vector2(700, 700)
-
-[sub_resource type="StandardMaterial3D" id="stone_mat"]
-albedo_texture = ExtResource("stone_png")
-metallic_specular = 0.1
-uv1_triplanar = true
-uv1_scale = Vector3(0.25, 0.25, 0.25)
-texture_filter = 4
-
-[sub_resource type="BoxShape3D" id="tower_box"]
-size = Vector3(4, 39.6, 4)
-
-[sub_resource type="BoxMesh" id="tower_mesh"]
-material = SubResource("stone_mat")
-size = Vector3(3.8, 39.6, 3.8)
 
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
 sky_top_color = Color(0.2, 0.42, 0.68, 1)
@@ -73,106 +59,1250 @@ mesh = SubResource("ground_mesh")
 [node name="Platform1" parent="." instance=ExtResource("platform")]
 position = Vector3(34, 40, -10)
 
-[node name="Tower1" type="StaticBody3D" parent="."]
-position = Vector3(34, 19.8, -10)
-collision_mask = 0
+[node name="Tower1" type="Node3D" parent="."]
+position = Vector3(34, 0, -10)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower1"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower1"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower1" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform2" parent="." instance=ExtResource("platform")]
 position = Vector3(34, 40, 14)
 
-[node name="Tower2" type="StaticBody3D" parent="."]
-position = Vector3(34, 19.8, 14)
-collision_mask = 0
+[node name="Tower2" type="Node3D" parent="."]
+position = Vector3(34, 0, 14)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower2"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower2"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower2" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform3" parent="." instance=ExtResource("platform")]
 position = Vector3(14, 40, 34)
 
-[node name="Tower3" type="StaticBody3D" parent="."]
-position = Vector3(14, 19.8, 34)
-collision_mask = 0
+[node name="Tower3" type="Node3D" parent="."]
+position = Vector3(14, 0, 34)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower3"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower3"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower3" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform4" parent="." instance=ExtResource("platform")]
 position = Vector3(-10, 40, 34)
 
-[node name="Tower4" type="StaticBody3D" parent="."]
-position = Vector3(-10, 19.8, 34)
-collision_mask = 0
+[node name="Tower4" type="Node3D" parent="."]
+position = Vector3(-10, 0, 34)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower4"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower4"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower4" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform5" parent="." instance=ExtResource("platform")]
 position = Vector3(-30, 40, 14)
 
-[node name="Tower5" type="StaticBody3D" parent="."]
-position = Vector3(-30, 19.8, 14)
-collision_mask = 0
+[node name="Tower5" type="Node3D" parent="."]
+position = Vector3(-30, 0, 14)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower5"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower5"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower5" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform6" parent="." instance=ExtResource("platform")]
 position = Vector3(-30, 40, -10)
 
-[node name="Tower6" type="StaticBody3D" parent="."]
-position = Vector3(-30, 19.8, -10)
-collision_mask = 0
+[node name="Tower6" type="Node3D" parent="."]
+position = Vector3(-30, 0, -10)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower6"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower6"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower6" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform7" parent="." instance=ExtResource("platform")]
 position = Vector3(-10, 40, -30)
 
-[node name="Tower7" type="StaticBody3D" parent="."]
-position = Vector3(-10, 19.8, -30)
-collision_mask = 0
+[node name="Tower7" type="Node3D" parent="."]
+position = Vector3(-10, 0, -30)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower7"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower7"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower7" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="Platform8" parent="." instance=ExtResource("platform")]
 position = Vector3(14, 40, -30)
 
-[node name="Tower8" type="StaticBody3D" parent="."]
-position = Vector3(14, 19.8, -30)
-collision_mask = 0
+[node name="Tower8" type="Node3D" parent="."]
+position = Vector3(14, 0, -30)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower8"]
-shape = SubResource("tower_box")
+[node name="Wall0_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Tower8"]
-mesh = SubResource("tower_mesh")
+[node name="Wall0_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall0_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall0_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall1_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+
+[node name="Wall1_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall1_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall1_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 4, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall2_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+
+[node name="Wall2_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall2_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall2_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 8, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall3_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+
+[node name="Wall3_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall3_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall3_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 12, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall4_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+
+[node name="Wall4_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall4_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall4_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 16, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall5_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+
+[node name="Wall5_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall5_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall5_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 20, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall6_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+
+[node name="Wall6_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall6_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall6_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 24, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall7_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+
+[node name="Wall7_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall7_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall7_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 28, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall8_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+
+[node name="Wall8_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall8_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall8_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 32, 0)
+rotation = Vector3(0, -1.5707964, 0)
+
+[node name="Wall9_0" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+
+[node name="Wall9_1" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 1.5707964, 0)
+
+[node name="Wall9_2" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, 3.1415927, 0)
+
+[node name="Wall9_3" parent="Tower8" instance=ExtResource("wall")]
+position = Vector3(0, 36, 0)
+rotation = Vector3(0, -1.5707964, 0)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(2, 40.15, 2)
