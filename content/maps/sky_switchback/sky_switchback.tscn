@@ -13,6 +13,8 @@
 [ext_resource type="ArrayMesh" path="res://content/props/ramp/ramp.obj" id="ramp_mesh"]
 [ext_resource type="ArrayMesh" path="res://content/maps/dungeon/portcullis.obj" id="portcullis_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
+[ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
 
 [sub_resource type="StandardMaterial3D" id="floor_mat"]
 albedo_texture = ExtResource("floor_png")
@@ -36,6 +38,11 @@ albedo_texture = ExtResource("portcullis_png")
 metallic_specular = 0.25
 texture_filter = 2
 
+[sub_resource type="StandardMaterial3D" id="pillar_mat"]
+albedo_texture = ExtResource("pillar_png")
+metallic_specular = 0.1
+texture_filter = 2
+
 [sub_resource type="BoxShape3D" id="floor_box"]
 size = Vector3(4, 0.2, 4)
 
@@ -50,6 +57,12 @@ size = Vector3(4, 0.2, 5.8091)
 
 [sub_resource type="BoxShape3D" id="portcullis_box"]
 size = Vector3(4.0, 4.1, 0.35)
+
+[sub_resource type="BoxShape3D" id="start_tower_box"]
+size = Vector3(5.2, 25, 5.2)
+
+[sub_resource type="BoxShape3D" id="builder_tower_box"]
+size = Vector3(5.2, 46, 5.2)
 
 [sub_resource type="ShaderMaterial" id="cloud_mat"]
 shader = ExtResource("clouds")
@@ -76,13 +89,13 @@ ambient_light_color = Color(0.7, 0.76, 0.92, 1)
 ambient_light_energy = 0.75
 fog_enabled = true
 fog_light_color = Color(0.95, 0.84, 0.74, 1)
-fog_density = 0.0022
+fog_density = 0.0016
 fog_sky_affect = 0.0
 
 [node name="SkySwitchback" type="Node3D"]
 script = ExtResource("root")
-build_min = Vector3i(-6, 0, -16)
-build_max = Vector3i(6, 20, 16)
+build_min = Vector3i(-4, 0, -24)
+build_max = Vector3i(6, 20, 24)
 kill_height = -14.0
 
 [node name="StartRoom" type="StaticBody3D" parent="."]
@@ -91,167 +104,177 @@ collision_mask = 0
 metadata/sound_material = &"stone"
 
 [node name="FloorNW" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(0, 0, 18)
+position = Vector3(0, 0, 34)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="FloorNWShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(0, 0, 18)
+position = Vector3(0, 0, 34)
 shape = SubResource("floor_box")
 
 [node name="FloorNE" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(4, 0, 18)
+position = Vector3(4, 0, 34)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="FloorNEShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(4, 0, 18)
+position = Vector3(4, 0, 34)
 shape = SubResource("floor_box")
 
 [node name="FloorSW" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(0, 0, 22)
+position = Vector3(0, 0, 38)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="FloorSWShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(0, 0, 22)
+position = Vector3(0, 0, 38)
 shape = SubResource("floor_box")
 
 [node name="FloorSE" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(4, 0, 22)
+position = Vector3(4, 0, 38)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="FloorSEShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(4, 0, 22)
+position = Vector3(4, 0, 38)
 shape = SubResource("floor_box")
 
 [node name="RoofNW" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(0, 4, 18)
+position = Vector3(0, 4, 34)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="RoofNWShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(0, 4, 18)
+position = Vector3(0, 4, 34)
 shape = SubResource("floor_box")
 
 [node name="RoofNE" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(4, 4, 18)
+position = Vector3(4, 4, 34)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="RoofNEShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(4, 4, 18)
+position = Vector3(4, 4, 34)
 shape = SubResource("floor_box")
 
 [node name="RoofSW" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(0, 4, 22)
+position = Vector3(0, 4, 38)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="RoofSWShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(0, 4, 22)
+position = Vector3(0, 4, 38)
 shape = SubResource("floor_box")
 
 [node name="RoofSE" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(4, 4, 22)
+position = Vector3(4, 4, 38)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="RoofSEShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(4, 4, 22)
+position = Vector3(4, 4, 38)
 shape = SubResource("floor_box")
 
 [node name="WallSW" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(0, 0, 24)
+position = Vector3(0, 0, 40)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallSWShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(0, 2, 24)
+position = Vector3(0, 2, 40)
 shape = SubResource("wall_box")
 
 [node name="WallSE" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(4, 0, 24)
+position = Vector3(4, 0, 40)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallSEShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(4, 2, 24)
+position = Vector3(4, 2, 40)
 shape = SubResource("wall_box")
 
 [node name="WallWN" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-2, 0, 18)
+position = Vector3(-2, 0, 34)
 rotation_degrees = Vector3(0, 90, 0)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallWNShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(-2, 2, 18)
+position = Vector3(-2, 2, 34)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
 [node name="WallWS" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-2, 0, 22)
+position = Vector3(-2, 0, 38)
 rotation_degrees = Vector3(0, 90, 0)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallWSShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(-2, 2, 22)
+position = Vector3(-2, 2, 38)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
 [node name="WallEN" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(6, 0, 18)
+position = Vector3(6, 0, 34)
 rotation_degrees = Vector3(0, 90, 0)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallENShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(6, 2, 18)
+position = Vector3(6, 2, 34)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
 [node name="WallES" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(6, 0, 22)
+position = Vector3(6, 0, 38)
 rotation_degrees = Vector3(0, 90, 0)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallESShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(6, 2, 22)
+position = Vector3(6, 2, 38)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
 [node name="WallNL" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-1, 0, 16)
+position = Vector3(-1, 0, 32)
 scale = Vector3(0.5, 1, 1)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallNLShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(-1, 2, 16)
+position = Vector3(-1, 2, 32)
 shape = SubResource("half_wall_box")
 
 [node name="WallNR" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(5, 0, 16)
+position = Vector3(5, 0, 32)
 scale = Vector3(0.5, 1, 1)
 mesh = ExtResource("wall_mesh")
 surface_material_override/0 = SubResource("wall_mat")
 
 [node name="WallNRShape" type="CollisionShape3D" parent="StartRoom"]
-position = Vector3(5, 2, 16)
+position = Vector3(5, 2, 32)
 shape = SubResource("half_wall_box")
 
+[node name="StartTower" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(2, -0.1, 36)
+scale = Vector3(2.25, 1, 2.25)
+mesh = ExtResource("pillar_mesh")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="StartTowerShape" type="CollisionShape3D" parent="StartRoom"]
+position = Vector3(2, -12.6, 36)
+shape = SubResource("start_tower_box")
+
 [node name="RoomLight" type="OmniLight3D" parent="StartRoom"]
-position = Vector3(2, 3.2, 20)
+position = Vector3(2, 3.2, 36)
 light_color = Color(1, 0.85, 0.65, 1)
 light_energy = 1.8
 omni_range = 12.0
 
 [node name="Portcullis" type="Node3D" parent="."]
-position = Vector3(2, 0, 16)
+position = Vector3(2, 0, 32)
 script = ExtResource("portcullis_script")
 
 [node name="Mesh" type="MeshInstance3D" parent="Portcullis"]
@@ -273,281 +296,569 @@ collision_mask = 0
 metadata/sound_material = &"stone"
 
 [node name="S1_1" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, 14)
+position = Vector3(2, 0, 30)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_1Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, 14)
+position = Vector3(2, 0, 30)
 shape = SubResource("floor_box")
 
 [node name="S1_2" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, 10)
+position = Vector3(2, 0, 26)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_2Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, 10)
+position = Vector3(2, 0, 26)
 shape = SubResource("floor_box")
 
 [node name="S1_3" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, 6)
+position = Vector3(2, 0, 22)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_3Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, 6)
+position = Vector3(2, 0, 22)
 shape = SubResource("floor_box")
 
 [node name="S1_4" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, 2)
+position = Vector3(2, 0, 18)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_4Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, 2)
+position = Vector3(2, 0, 18)
 shape = SubResource("floor_box")
 
 [node name="S1_5" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, -2)
+position = Vector3(2, 0, 14)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_5Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, -2)
+position = Vector3(2, 0, 14)
 shape = SubResource("floor_box")
 
 [node name="S1_6" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, -6)
+position = Vector3(2, 0, 10)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_6Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, -6)
+position = Vector3(2, 0, 10)
 shape = SubResource("floor_box")
 
 [node name="S1_7" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, -10)
+position = Vector3(2, 0, 6)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_7Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, -10)
+position = Vector3(2, 0, 6)
 shape = SubResource("floor_box")
 
 [node name="S1_8" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, -14)
+position = Vector3(2, 0, 2)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S1_8Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, 2)
+shape = SubResource("floor_box")
+
+[node name="S1_9" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -2)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_9Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -2)
+shape = SubResource("floor_box")
+
+[node name="S1_10" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -6)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_10Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -6)
+shape = SubResource("floor_box")
+
+[node name="S1_11" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -10)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_11Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -10)
+shape = SubResource("floor_box")
+
+[node name="S1_12" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -14)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_12Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 0, -14)
 shape = SubResource("floor_box")
 
-[node name="R1A" type="MeshInstance3D" parent="Course"]
+[node name="S1_13" type="MeshInstance3D" parent="Course"]
 position = Vector3(2, 0, -18)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_13Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -18)
+shape = SubResource("floor_box")
+
+[node name="S1_14" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -22)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_14Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -22)
+shape = SubResource("floor_box")
+
+[node name="S1_15" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -26)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_15Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -26)
+shape = SubResource("floor_box")
+
+[node name="S1_16" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -30)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S1_16Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 0, -30)
+shape = SubResource("floor_box")
+
+[node name="R1A" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 0, -34)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1AShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 1.9767, -18.0208)
+transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 1.9767, -34.0208)
 shape = SubResource("ramp_box")
 
 [node name="R1B" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 4, -22)
+position = Vector3(2, 4, -38)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1BShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 5.9767, -22.0208)
+transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 5.9767, -38.0208)
 shape = SubResource("ramp_box")
 
 [node name="F1A" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 8, -26)
+position = Vector3(2, 8, -42)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="F1AShape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 8, -26)
+position = Vector3(2, 8, -42)
 shape = SubResource("floor_box")
 
 [node name="F1B" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 8, -26)
+position = Vector3(-2, 8, -42)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="F1BShape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 8, -26)
+position = Vector3(-2, 8, -42)
 shape = SubResource("floor_box")
 
 [node name="R1C" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 8, -22)
+position = Vector3(-2, 8, -38)
 rotation_degrees = Vector3(0, 180, 0)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1CShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 9.9767, -21.9792)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 9.9767, -37.9792)
 shape = SubResource("ramp_box")
 
 [node name="R1D" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 12, -18)
+position = Vector3(-2, 12, -34)
 rotation_degrees = Vector3(0, 180, 0)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1DShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 13.9767, -17.9792)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 13.9767, -33.9792)
 shape = SubResource("ramp_box")
 
 [node name="S2_1" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, -14)
+position = Vector3(-2, 16, -30)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_1Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, -14)
+position = Vector3(-2, 16, -30)
 shape = SubResource("floor_box")
 
 [node name="S2_2" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, -10)
+position = Vector3(-2, 16, -26)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_2Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, -10)
+position = Vector3(-2, 16, -26)
 shape = SubResource("floor_box")
 
 [node name="S2_3" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, -6)
+position = Vector3(-2, 16, -22)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_3Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, -6)
+position = Vector3(-2, 16, -22)
 shape = SubResource("floor_box")
 
 [node name="S2_4" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, -2)
+position = Vector3(-2, 16, -18)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_4Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, -2)
+position = Vector3(-2, 16, -18)
 shape = SubResource("floor_box")
 
 [node name="S2_5" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, 2)
+position = Vector3(-2, 16, -14)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_5Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, 2)
+position = Vector3(-2, 16, -14)
 shape = SubResource("floor_box")
 
 [node name="S2_6" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, 6)
+position = Vector3(-2, 16, -10)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_6Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, 6)
+position = Vector3(-2, 16, -10)
 shape = SubResource("floor_box")
 
 [node name="S2_7" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, 10)
+position = Vector3(-2, 16, -6)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_7Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, 10)
+position = Vector3(-2, 16, -6)
 shape = SubResource("floor_box")
 
 [node name="S2_8" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, 14)
+position = Vector3(-2, 16, -2)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="S2_8Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, -2)
+shape = SubResource("floor_box")
+
+[node name="S2_9" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 2)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_9Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 2)
+shape = SubResource("floor_box")
+
+[node name="S2_10" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 6)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_10Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 6)
+shape = SubResource("floor_box")
+
+[node name="S2_11" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 10)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_11Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 10)
+shape = SubResource("floor_box")
+
+[node name="S2_12" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 14)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_12Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(-2, 16, 14)
 shape = SubResource("floor_box")
 
-[node name="R2A" type="MeshInstance3D" parent="Course"]
+[node name="S2_13" type="MeshInstance3D" parent="Course"]
 position = Vector3(-2, 16, 18)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_13Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 18)
+shape = SubResource("floor_box")
+
+[node name="S2_14" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 22)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_14Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 22)
+shape = SubResource("floor_box")
+
+[node name="S2_15" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 26)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_15Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 26)
+shape = SubResource("floor_box")
+
+[node name="S2_16" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 30)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S2_16Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(-2, 16, 30)
+shape = SubResource("floor_box")
+
+[node name="R2A" type="MeshInstance3D" parent="Course"]
+position = Vector3(-2, 16, 34)
 rotation_degrees = Vector3(0, 180, 0)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2AShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 17.9767, 18.0208)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 17.9767, 34.0208)
 shape = SubResource("ramp_box")
 
 [node name="R2B" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 20, 22)
+position = Vector3(-2, 20, 38)
 rotation_degrees = Vector3(0, 180, 0)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2BShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 21.9767, 22.0208)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 21.9767, 38.0208)
 shape = SubResource("ramp_box")
 
 [node name="F2A" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 24, 26)
+position = Vector3(-2, 24, 42)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="F2AShape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 24, 26)
+position = Vector3(-2, 24, 42)
 shape = SubResource("floor_box")
 
 [node name="F2B" type="MeshInstance3D" parent="Course"]
-position = Vector3(-6, 24, 26)
+position = Vector3(2, 24, 42)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="F2BShape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-6, 24, 26)
+position = Vector3(2, 24, 42)
 shape = SubResource("floor_box")
 
 [node name="R2C" type="MeshInstance3D" parent="Course"]
-position = Vector3(-6, 24, 22)
+position = Vector3(2, 24, 38)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2CShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, -6, 25.9767, 21.9792)
+transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 25.9767, 37.9792)
 shape = SubResource("ramp_box")
 
 [node name="R2D" type="MeshInstance3D" parent="Course"]
-position = Vector3(-6, 28, 18)
+position = Vector3(2, 28, 34)
 mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2DShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, -6, 29.9767, 17.9792)
+transform = Transform3D(1, 0, 0, 0, 0.705782, -0.708429, 0, 0.708429, 0.705782, 2, 29.9767, 33.9792)
 shape = SubResource("ramp_box")
 
+[node name="S3_1" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 30)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_1Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 30)
+shape = SubResource("floor_box")
+
+[node name="S3_2" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 26)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_2Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 26)
+shape = SubResource("floor_box")
+
+[node name="S3_3" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 22)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_3Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 22)
+shape = SubResource("floor_box")
+
+[node name="S3_4" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 18)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_4Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 18)
+shape = SubResource("floor_box")
+
+[node name="S3_5" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 14)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_5Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 14)
+shape = SubResource("floor_box")
+
+[node name="S3_6" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 10)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_6Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 10)
+shape = SubResource("floor_box")
+
+[node name="S3_7" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 6)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_7Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 6)
+shape = SubResource("floor_box")
+
+[node name="S3_8" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, 2)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_8Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, 2)
+shape = SubResource("floor_box")
+
+[node name="S3_9" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -2)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_9Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -2)
+shape = SubResource("floor_box")
+
+[node name="S3_10" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -6)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_10Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -6)
+shape = SubResource("floor_box")
+
+[node name="S3_11" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -10)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_11Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -10)
+shape = SubResource("floor_box")
+
+[node name="S3_12" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -14)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_12Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -14)
+shape = SubResource("floor_box")
+
+[node name="S3_13" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -18)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_13Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -18)
+shape = SubResource("floor_box")
+
+[node name="S3_14" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -22)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_14Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -22)
+shape = SubResource("floor_box")
+
+[node name="S3_15" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -26)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_15Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -26)
+shape = SubResource("floor_box")
+
+[node name="S3_16" type="MeshInstance3D" parent="Course"]
+position = Vector3(2, 32, -30)
+mesh = ExtResource("floor_mesh")
+surface_material_override/0 = SubResource("floor_mat")
+
+[node name="S3_16Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(2, 32, -30)
+shape = SubResource("floor_box")
+
 [node name="End1" type="MeshInstance3D" parent="Course"]
-position = Vector3(-6, 32, 14)
+position = Vector3(2, 32, -34)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="End1Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-6, 32, 14)
+position = Vector3(2, 32, -34)
 shape = SubResource("floor_box")
 
 [node name="End2" type="MeshInstance3D" parent="Course"]
-position = Vector3(-6, 32, 10)
+position = Vector3(2, 32, -38)
 mesh = ExtResource("floor_mesh")
 surface_material_override/0 = SubResource("floor_mat")
 
 [node name="End2Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-6, 32, 10)
+position = Vector3(2, 32, -38)
 shape = SubResource("floor_box")
 
 [node name="BuilderPlatform" type="StaticBody3D" parent="."]
-position = Vector3(22, 16, 0)
+position = Vector3(46, 18, 0)
 collision_layer = 1
 collision_mask = 0
 metadata/sound_material = &"stone"
@@ -588,18 +899,35 @@ surface_material_override/0 = SubResource("floor_mat")
 position = Vector3(2, 0, 2)
 shape = SubResource("floor_box")
 
+[node name="TowerTop" type="MeshInstance3D" parent="BuilderPlatform"]
+position = Vector3(0, -0.1, 0)
+scale = Vector3(2.25, 1, 2.25)
+mesh = ExtResource("pillar_mesh")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="TowerBottom" type="MeshInstance3D" parent="BuilderPlatform"]
+position = Vector3(0, -49.1, 0)
+rotation_degrees = Vector3(180, 0, 0)
+scale = Vector3(2.25, 1, 2.25)
+mesh = ExtResource("pillar_mesh")
+surface_material_override/0 = SubResource("pillar_mat")
+
+[node name="TowerShape" type="CollisionShape3D" parent="BuilderPlatform"]
+position = Vector3(0, -23.1, 0)
+shape = SubResource("builder_tower_box")
+
 [node name="Start" parent="." instance=ExtResource("start")]
-position = Vector3(2, 0, 20)
+position = Vector3(2, 0, 36)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
-position = Vector3(-6, 32, 10)
+position = Vector3(2, 32, -36)
 
 [node name="BuilderSpawn" type="Marker3D" parent="."]
-position = Vector3(19.5, 16.05, 0)
+position = Vector3(43.5, 18.05, 0)
 rotation = Vector3(0, 1.5708, 0)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
-position = Vector3(2, 0.05, 20)
+position = Vector3(2, 0.05, 36)
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
 position = Vector3(1.4, 0, 0.6)
@@ -640,7 +968,7 @@ rotation_degrees = Vector3(-44, 52, 0)
 light_color = Color(1, 0.9, 0.74, 1)
 light_energy = 1.45
 shadow_enabled = true
-directional_shadow_max_distance = 130.0
+directional_shadow_max_distance = 160.0
 
 [node name="Sky" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
