@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/alchemist_dress/alchemist_dress.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/alchemist_dress/alchemist_dress_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/alchemist_dress/alchemist_dress_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Alchemist's Dress"
+slot = &"upper"
+rarity = 2
+bone = &""
+on_skin = true
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.306, 0.439, 0.569, 1), Color(0.400, 0.133, 0.192, 1), Color(0.157, 0.180, 0.224, 1)])

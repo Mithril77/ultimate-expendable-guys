@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/bunny_ears/bunny_ears.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bunny_ears/bunny_ears_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bunny_ears/bunny_ears_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bunny_ears/bunny_ears_3.png" id="color_3"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bunny_ears/bunny_ears_4.png" id="color_4"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bunny_ears/bunny_ears_5.png" id="color_5"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Bunny Ears"
+slot = &"hat"
+shared = true
+rarity = 1
+hair_fit = 0
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4"), ExtResource("color_5")])
+swatches = Array[Color]([Color(0.871, 0.839, 0.776, 1), Color(0.96, 0.965, 0.98, 1), Color(0.478, 0.325, 0.235, 1), Color(0.14, 0.15, 0.19, 1), Color(0.769, 0.537, 0.322, 1), Color(0.95, 0.77, 0.83, 1)])

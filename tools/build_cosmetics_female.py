@@ -95,7 +95,37 @@ cosmetics.LACED_SHORTS = ["070709", "0d0d10", "151519", "202026", "2e2e36", "434
 # Fishnet tank: ribbed tank (0-5), fishnet/cuffs (6-7), chain hardware (8-10), bat print (11).
 TANK_SILVER = ["4c515a", "8e939d", "d2d6db"]
 cosmetics.FISHNET_TANK = ["26090e", "380e16", "4b141d", "5c1a25", "6d222e", "822c39"] + ["09080a", "020203"] + TANK_SILVER + ["020203"]
-cosmetics.ON_SKIN = (*cosmetics.ON_SKIN, "laced_shorts", "fishnet_tank")
+cosmetics.ON_SKIN = (*cosmetics.ON_SKIN, "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots")
+# Alchemist set: ivory linen (0-5), sky-blue vest/skirt (6-11), chestnut leather (12-16), crimson ribbon (17-20), brass (21-23), dark sole (24-25), elixir vial (26-27).
+ALCHEMIST_IVORY = ["625a4c", "867c6a", "a69b87", "c0b5a0", "d4cab6", "e4dcd0"]
+ALCHEMIST_BRASS = ["5c4119", "966e2c", "cba34e"]
+cosmetics.ALCHEMIST = (
+    ALCHEMIST_IVORY
+    + ["24384c", "38536e", "4e7091", "668aad", "7fa3c4", "9ab9d4"]
+    + ["1d100a", "331d12", "4d2c1b", "683e27", "865438"]
+    + ["33090c", "591116", "7d1a20", "a3282e"]
+    + ALCHEMIST_BRASS
+    + ["0e0a09", "1e1714"]
+    + ["2b8f8c", "7be0d6"]
+)
+OTHER_ALCHEMISTS = [
+    # Burgundy rose vest/skirt, ivory linen, dark espresso leather, emerald ribbons, antique brass, amber elixir.
+    ALCHEMIST_IVORY
+    + ["300d15", "4a1622", "662231", "803042", "994356", "b35c6f"]
+    + ["120c0b", "211714", "34241f", "49342c", "61473d"]
+    + ["102619", "1b3f2b", "285b3f", "3b7856"]
+    + ALCHEMIST_BRASS
+    + ["0b0909", "181312"]
+    + ["a86318", "f0b954"],
+    # Noir slate-charcoal vest/skirt, silver-ivory linen, black leather, crimson ribbons, silver hardware, violet elixir.
+    ["54545c", "767680", "9898a2", "b6b6bf", "ceced6", "e2e2e8"]
+    + ["111318", "1c2028", "282e39", "363e4d", "465063", "59657a"]
+    + ["0a0a0c", "141418", "1f1f25", "2d2d35", "3e3e48"]
+    + ["38080c", "611018", "871923", "ad2834"]
+    + ["4c525c", "868d98", "c8cdd4"]
+    + ["070709", "121216"]
+    + ["782468", "d66ec4"],
+]
 cosmetics.COLORS |= {
     "laced_shorts": ("LACED_SHORTS", [
         ["1c0a0e", "2c1117", "3e1921", "51222b", "662d38", "7e3c48"] + ["090607", "120c0e", "1c1316"] + ["060304", "020102"] + ["63461d", "a47a32", "d9b162"],  # Oxblood denim/leather with brass hardware.
@@ -106,8 +136,10 @@ cosmetics.COLORS |= {
         ["1e2026", "2a2d35", "373b45", "454a56", "555b69", "6a7182"] + ["09080a", "020203"] + ["63461d", "a47a32", "d9b162"] + ["020203"],  # Slate tank with brass chains.
         ["9e9b96", "b5b2ac", "c9c6c0", "d8d5cf", "e4e2dc", "efede8"] + ["09080a", "020203"] + TANK_SILVER + ["060608"],  # White tank with black bat print and black fishnet.
     ]),
+    "alchemist_dress": ("ALCHEMIST", OTHER_ALCHEMISTS),
+    "alchemist_boots": ("ALCHEMIST", OTHER_ALCHEMISTS),
 }
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -4702,6 +4734,1025 @@ blade2 blade3 low7 low6
         return result
 
     return points, polygons, paint, None, weights
+
+
+def alchemist_dress():
+    """Rare alchemist dress: skintight tailored sky-blue vest over a high-collared cream blouse with crimson neck ribbon tie, slim shoulders sloping into elbow-puffed sleeves with tightly cloth-wrapped forearms and leather wrist wraps, high empire waist belt with brass gear jewelry, compact short splayed pleated skirt with hip peplum and embroidered apron, draped brass filigree hip chain, astrolabe pocket watch, and hanging glowing elixir vials."""
+    cloth = Cloth()
+    BLOUSE, VEST, SKIRT, APRON, PEPLUM, LINING, BELT, LEATHER, RIBBON, BRASS, VIAL = range(11)
+    skin = lambda name: female.verts[body.points[name]]
+    held = lambda name: body.weights[body.points[name]]
+    chest = {"chest": 1}
+
+    # --- Skintight tailored torso: fitted sky-blue vest over a high-collared cream blouse ---
+    rows = {
+        "top": (1.318, ((0, .086), (.034, .098), (.070, .103), (.106, .079)), chest),
+        "bust": (1.264, ((0, .114), (.034, .129), (.068, .133), (.116, .091)), chest),
+        "puff": (1.224, ((0, .101), (.034, .118), (.067, .120), (.107, .077)), chest),
+        "low": (1.198, ((0, .088), (.034, .092), (.066, .089), (.098, .049), (.102, -.007), (.091, -.050), (.055, -.079), (0, -.071)), {"chest": .8, "spine": .2}),
+        "rib": (1.162, ((0, .083), (.030, .082), (.051, .076), (.079, .040), (.087, -.008), (.078, -.038), (.045, -.059), (0, -.051)), {"spine": .55, "chest": .45}),
+        "waist": (1.132, ((0, .084), (.027, .083), (.047, .077), (.074, .042), (.082, -.006), (.072, -.033), (.042, -.051), (0, -.044)), {"spine": .9, "chest": .1}),
+        "hem": (1.112, ((0, .086), (.028, .085), (.049, .079), (.076, .043), (.084, -.006), (.074, -.034), (.043, -.052), (0, -.045)), {"spine": 1}),
+    }
+    for name, (z, spots, weight) in rows.items():
+        for i, (x, y) in enumerate(spots):
+            cloth.add(f"{name}{i}", (x, y, z), weight)
+    cloth.add("back6", (.075, -.120, 1.318), {"chest": .85, "clavicle": .15})
+    cloth.add("back7", (0, -.113, 1.316), chest)
+    cloth.add("blade6", (.069, -.114, 1.264), {"chest": .9, "clavicle": .1})
+    cloth.add("blade7", (0, -.105, 1.264), chest)
+    # Very slim, delicate shoulders so sleeves start narrow and slope smoothly down into the puff.
+    for name, out in {"arm0q": (.002, .004, .003), "arm0r": (.002, 0, .004), "arm0s": (.002, -.003, .004), "arm0t": (.001, -.005, .003), "arm1p": (.003, .006, .001), "arm1q": (.005, .006, .003),
+                      "arm1r": (.007, 0, .005), "arm1s": (.005, -.005, .004), "arm1t": (.002, -.006, .001), "arm2p": (.004, .006, 0), "arm2t": (.002, -.006, 0), "arm2v": (.002, 0, -.002)}.items():
+        cloth.add(name, skin(name) + Vector(out), held(name))
+
+    neck_pts = [
+        ((0, .042, 1.378), {"chest": .70, "head": .30}),
+        ((.029, .040, 1.382), {"chest": .70, "head": .30}),
+        ((.062, .037, 1.389), {"chest": .80, "clavicle": .20}),
+        ((.086, .010, 1.398), held("clav2")),
+        ((.096, -.048, 1.416), held("trap0")),
+        ((.076, -.100, 1.416), held("trap1")),
+        ((0, -.112, 1.412), {"chest": .65, "head": .35}),
+    ]
+    for i, (at, weight) in enumerate(neck_pts):
+        cloth.add(f"neck{i}", at, weight)
+
+    panels = CHEST.strip()
+    for old, new in (("bust0 bust1 low1 low0", "bust0 bust1 puff1 puff0"), ("bust1 bust2 low2 low1", "bust1 bust2 puff2 puff1"), ("bust2 bust3 low3 low2", "bust2 bust3 puff3 puff2"), ("bust3 arm2p low4 low3", "bust3 arm2p puff3\narm2p low4 low3 puff3")):
+        panels = panels.replace(old, new)
+    for line in panels.splitlines() + [f"puff{i} puff{i + 1} low{i + 1} low{i}" for i in range(3)]:
+        cloth.face(line, VEST, (.02, -.010, 1.27))
+    for high, low in zip(("low", "rib", "waist"), ("rib", "waist", "hem")):
+        for i in range(7):
+            cloth.face(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", VEST, (0, 0, cloth.points[low + "3"].z))
+
+    # --- High tailored standing blouse collar rising smoothly up her neck (base0..6 -> neck0..6) ---
+    def neck_ring_pt(k, t, out):
+        b, n_p = skin(f"base{k}"), skin(f"neck{k}")
+        p = b.lerp(n_p, t)
+        cen = Vector((0, -.054 + .022 * t, p.z))
+        away = Vector((p.x - cen.x, p.y - cen.y, 0))
+        away = away.normalized() if away.length > 1e-5 else Vector((0, 1, 0))
+        return Vector((0 if k in (0, 6) else p.x + away.x * out, p.y + away.y * out, p.z))
+
+    for k in range(7):
+        cloth.add(f"col_b{k}", neck_ring_pt(k, 0.0, .009) - Vector((0, 0, .016)), {"chest": .65, "head": .35})
+        cloth.add(f"col_m{k}", neck_ring_pt(k, 0.44, .0065), {"chest": .32, "head": .68})
+        cloth.add(f"col_t{k}", neck_ring_pt(k, 0.78, .0075), {"chest": .10, "head": .90})
+        cloth.add(f"col_i{k}", neck_ring_pt(k, 0.74, .0015), {"chest": .10, "head": .90})
+    for k in range(6):
+        cloth.face(f"col_b{k} col_b{k + 1} col_m{k + 1} col_m{k}", BLOUSE, (0, -.045, 1.41))
+        cloth.face(f"col_m{k} col_m{k + 1} col_t{k + 1} col_t{k}", BLOUSE, (0, -.038, 1.44))
+        cloth.face(f"col_t{k} col_t{k + 1} col_i{k + 1} col_i{k}", BLOUSE, (0, -.038, 1.32))
+
+    # Bridge the upper vest neckline directly into the collar base so the back/sides of the neck are completely closed.
+    for i in range(6):
+        cloth.add(f"n_in{i}", cloth.points[f"neck{i}"].lerp(Vector((0, -.054, cloth.points[f"neck{i}"].z - .004)), .45), cloth.weights[f"neck{i}"])
+    cloth.add("n_in6", cloth.points["neck6"] + Vector((0, .035, -.004)), cloth.weights["neck6"])
+    for i in range(6):
+        cloth.face(f"neck{i} neck{i + 1} n_in{i + 1} n_in{i}", VEST, (0, -.054, 1.25))
+
+    # --- Sleeves: small at shoulders -> gradual slope to elbow puff -> tight cloth-wrapped forearms -> leather wrist wraps ---
+    letters = "pqrstv"
+
+    def arm_ring(name, source, by, towards=None, t=0.0, weight=None):
+        at = {k: skin(source + k).lerp(skin((towards or source) + k), t) for k in letters}
+        core = sum(at.values(), Vector()) / 6
+        for k, p in at.items():
+            if name + k not in cloth.points:
+                way = (p - core).normalized()
+                scale = 1.0 if by < .014 else (.76 + .32 * max(way.x, 0.0))
+                cloth.add(name + k, p + way * (by * scale), weight or held(source + k))
+        return core
+
+    # Small shoulders -> smooth gradual slope into lower-upper-arm puff -> snug elbow cinch -> tight cloth-wrapped forearm!
+    sleeve_rings = {
+        "arm2": ("arm2", .008),
+        "slope": ("arm2", .018, "arm3", .50),
+        "puff0": ("arm3", .032),
+        "puff1": ("arm3", .042, "arm4", .54),
+        "puff2": ("arm3", .024, "arm4", .86),
+        "cinch": ("arm4", .0065, "arm5", .12),
+        "wrp0": ("arm5", .0075),
+        "wrp1": ("arm5", .0055, "arm6", .16),
+        "wrp2": ("arm5", .0075, "arm6", .32),
+        "wrp3": ("arm5", .0055, "arm6", .48),
+        "wrp4": ("arm5", .0070, "arm6", .60),
+    }
+    middles = [sum((skin("arm1" + k) for k in "pqrst"), Vector()) / 5] + [arm_ring(n, *spec) for n, spec in sleeve_rings.items()]
+    for line in ("arm1p arm1q arm0q", "arm0q arm1q arm1r arm0r", "arm0r arm1r arm1s arm0s", "arm0s arm1s arm1t arm0t"):
+        cloth.face(line, BLOUSE, middles[0] - Vector((.02, 0, .03)))
+    for a, b in zip("pqrs", "qrst"):
+        cloth.face(f"arm1{a} arm1{b} arm2{b} arm2{a}", BLOUSE, middles[1])
+    snames = list(sleeve_rings)
+    for i, (high, low) in enumerate(zip(snames, snames[1:]), 1):
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            cloth.face(f"{high}{a} {high}{b} {low}{b} {low}{a}", BLOUSE, (middles[i] + middles[i + 1]) / 2)
+
+    # Layered chestnut leather wrist wraps with stepped strap bands and brass cog clasp (clearly visible, bare hands!).
+    cuff_w = {"forearm": .65, "hand": .35}
+    cuff_specs = (
+        ("cuf_in0", .54, .005, {"forearm": .85, "hand": .15}),
+        ("cuf_b0", .56, .014, {"forearm": .85, "hand": .15}),
+        ("cuf_b1", .65, .017, {"forearm": .78, "hand": .22}),
+        ("cuf_m", .77, .0145, cuff_w),
+        ("cuf_t0", .89, .0185, {"forearm": .55, "hand": .45}),
+        ("cuf_t1", .98, .020, {"forearm": .50, "hand": .50}),
+        ("cuf_in1", .95, .0035, {"forearm": .50, "hand": .50}),
+    )
+    cuff_cores = [arm_ring(n, "arm5", by, "arm6", t, w) for n, t, by, w in cuff_specs]
+    for i, ((hi, *_), (lo, *_)) in enumerate(zip(cuff_specs, cuff_specs[1:])):
+        mid_c = (cuff_cores[i] + cuff_cores[i + 1]) / 2
+        inwards = lo == "cuf_in1"
+        stuff = LINING if inwards else LEATHER
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            cloth.face(f"{hi}{a} {hi}{b} {lo}{b} {lo}{a}", stuff, mid_c, inwards)
+
+    # Octagonal 3D brass gear clasp on the outer wrist leather wrap.
+    c_mid = cuff_cores[3]
+    c_out = (cloth.points["cuf_mr"] - c_mid).normalized()
+    c_dir = (cuff_cores[4] - cuff_cores[2]).normalized()
+    c_side = c_dir.cross(c_out).normalized()
+    cb = cloth.points["cuf_mr"] + c_out * .002
+    for k in range(8):
+        ang = k * math.pi / 4.0
+        r_g = .0145 if k % 2 == 0 else .0115
+        off = c_dir * (math.cos(ang) * r_g) + c_side * (math.sin(ang) * r_g)
+        cloth.add(f"cg_f{k}", cb + off + c_out * .0065, cuff_w)
+        cloth.add(f"cg_b{k}", cb + off - c_out * .002, cuff_w)
+    cloth.face([f"cg_f{k}" for k in range(8)], BRASS, c_mid)
+    for k in range(8):
+        m = (k + 1) % 8
+        cloth.face(f"cg_f{k} cg_f{m} cg_b{m} cg_b{k}", BRASS, cb)
+
+    cloth.clear(VEST, 1.115, 1.385, .0035, arms=False)
+
+    # --- 3D Crimson Ribbon Tie UP ON HER NECK (z ~ 1.42 .. 1.44), Brass Pin, and Draped Tails ---
+    for k in range(7):
+        w_rb = {"chest": .30, "head": .70}
+        cloth.add(f"rb_lo{k}", neck_ring_pt(k, 0.36, .0095), w_rb)
+        cloth.add(f"rb_hi{k}", neck_ring_pt(k, 0.56, .0095), w_rb)
+    for k in range(6):
+        cloth.face(f"rb_lo{k} rb_lo{k + 1} rb_hi{k + 1} rb_hi{k}", RIBBON, (0, -.042, 1.43))
+
+    knot = neck_ring_pt(0, 0.46, .013)
+    w_knot = {"chest": .35, "head": .65}
+    for n, off in (("bk0", (0, .002, .006)), ("bk1", (0, .002, -.006)), ("bl0", (.025, .007, .011)), ("bl1", (.027, .007, -.008)), ("bl2", (.013, .013, .002))):
+        cloth.add(n, knot + Vector(off), w_knot)
+    for line in ("bk0 bl0 bl2", "bl0 bl1 bl2", "bl1 bk1 bl2", "bk1 bk0 bl2"):
+        cloth.face(line, RIBBON, knot + Vector((.012, -.02, 0)))
+
+    # Brass collar pin jewel centered on the neck bow knot.
+    for tag, dy in (("b", .001), ("f", .0075)):
+        for k, (x, z) in enumerate(((0, -.0055), (.0065, 0), (0, .0055))):
+            cloth.add(f"cpin_{tag}{k}", knot + Vector((x, dy, z)), w_knot)
+    cloth.face("cpin_f0 cpin_f1 cpin_f2", BRASS, knot - Vector((0, .04, 0)))
+    for k in range(3):
+        m = (k + 1) % 3
+        cloth.face(f"cpin_f{k} cpin_f{m} cpin_b{m} cpin_b{k}", BRASS, knot)
+
+    # Slim crimson ribbon tails draping cleanly down from the high neck knot over the upper blouse.
+    tail_nodes = (
+        (.002, .009, knot.y + .003, knot.z - .004, w_knot),
+        (.004, .012, .052, 1.372, {"chest": .8, "head": .2}),
+        (.006, .015, .098, 1.324, chest),
+        (.007, .017, .122, 1.278, chest),
+    )
+    for ti, (x0, x1, y, z, tw) in enumerate(tail_nodes):
+        cloth.add(f"rt_a{ti}", (x0, y + .0045, z), tw)
+        cloth.add(f"rt_b{ti}", (x1, y + .0045, z), tw)
+        cloth.add(f"rt_c{ti}", (x1, y, z), tw)
+        cloth.add(f"rt_d{ti}", (x0, y, z), tw)
+    for ti in range(len(tail_nodes) - 1):
+        cloth.face(f"rt_a{ti} rt_b{ti} rt_b{ti + 1} rt_a{ti + 1}", RIBBON, (0, 0, 1.34))
+        cloth.face(f"rt_b{ti} rt_c{ti} rt_c{ti + 1} rt_b{ti + 1}", RIBBON, (0, .08, 1.34))
+        cloth.face(f"rt_d{ti} rt_a{ti} rt_a{ti + 1} rt_d{ti + 1}", RIBBON, (.05, .08, 1.34))
+    cloth.face("rt_a3 rt_b3 rt_c3 rt_d3", RIBBON, (.01, .08, 1.34))
+
+    # --- Ornate 3D Brass Cogwheel Chest Brooches + Draped Brass Filigree Collarbone Chain ---
+    b_anchor = Vector((.055, .106, 1.314))
+    for k in range(8):
+        ang = k * math.pi / 4.0
+        rg = .015 if k % 2 == 0 else .011
+        off = Vector((math.cos(ang) * rg, 0, math.sin(ang) * rg))
+        cloth.add(f"brch_f{k}", b_anchor + off + Vector((0, .007, 0)), chest)
+        cloth.add(f"brch_b{k}", b_anchor + off + Vector((0, -.002, 0)), chest)
+    cloth.face([f"brch_f{k}" for k in range(8)], BRASS, (0, 0, 1.31))
+    for k in range(8):
+        m = (k + 1) % 8
+        cloth.face(f"brch_f{k} brch_f{m} brch_b{m} brch_b{k}", BRASS, b_anchor)
+
+    b2_anchor = Vector((.074, .103, 1.298))
+    for k in range(6):
+        ang = k * math.pi / 3.0
+        rg = .009 if k % 2 == 0 else .0068
+        off = Vector((math.cos(ang) * rg, 0, math.sin(ang) * rg))
+        cloth.add(f"bg2_f{k}", b2_anchor + off + Vector((0, .0065, 0)), chest)
+        cloth.add(f"bg2_b{k}", b2_anchor + off + Vector((0, -.002, 0)), chest)
+    cloth.face([f"bg2_f{k}" for k in range(6)], BRASS, (0, 0, 1.30))
+    for k in range(6):
+        m = (k + 1) % 6
+        cloth.face(f"bg2_f{k} bg2_f{m} bg2_b{m} bg2_b{k}", BRASS, b2_anchor)
+
+    ch_path = ((.051, .111, 1.312), (.035, .121, 1.292), (.018, .125, 1.280), (0.0, .125, 1.276))
+    for ci, (cx, cy, cz) in enumerate(ch_path):
+        cloth.add(f"cch_a{ci}", (cx, cy + .004, cz + .0035), chest)
+        cloth.add(f"cch_b{ci}", (cx, cy + .004, cz - .0035), chest)
+        cloth.add(f"cch_c{ci}", (cx, cy - .002, cz - .0035), chest)
+        cloth.add(f"cch_d{ci}", (cx, cy - .002, cz + .0035), chest)
+    for ci in range(len(ch_path) - 1):
+        cloth.face(f"cch_a{ci} cch_b{ci} cch_b{ci + 1} cch_a{ci + 1}", BRASS, (0, 0, 1.29))
+        cloth.face(f"cch_d{ci} cch_a{ci} cch_a{ci + 1} cch_d{ci + 1}", BRASS, (0, .10, 1.20))
+        cloth.face(f"cch_b{ci} cch_c{ci} cch_c{ci + 1} cch_b{ci + 1}", BRASS, (0, .10, 1.38))
+
+    # Small sculpted 3D crimson corset lacing bow & tails right at the bottom of the back corset opening (above the belt).
+    bk_knot = Vector((0, -.074, 1.188))
+    w_bk = {"chest": .35, "spine": .65}
+    for n, off in (("cbk0", (0, -.002, .005)), ("cbk1", (0, -.002, -.005)), ("cbl0", (.022, -.007, .010)), ("cbl1", (.024, -.007, -.008)), ("cbl2", (.012, -.012, .001))):
+        cloth.add(n, bk_knot + Vector(off), w_bk)
+    for line in ("cbk0 cbl0 cbl2", "cbl0 cbl1 cbl2", "cbl1 cbk1 cbl2", "cbk1 cbk0 cbl2"):
+        cloth.face(line, RIBBON, bk_knot + Vector((.010, .02, 0)))
+    for ti, (x0, x1, y, z) in enumerate(((.002, .008, -.076, 1.184), (.006, .013, -.083, 1.158), (.009, .016, -.088, 1.132))):
+        cloth.add(f"cbt_a{ti}", (x0, y - .004, z), w_bk)
+        cloth.add(f"cbt_b{ti}", (x1, y - .004, z), w_bk)
+        cloth.add(f"cbt_c{ti}", (x1, y, z), w_bk)
+        cloth.add(f"cbt_d{ti}", (x0, y, z), w_bk)
+    for ti in range(2):
+        cloth.face(f"cbt_a{ti} cbt_b{ti} cbt_b{ti + 1} cbt_a{ti + 1}", RIBBON, (0, 0, 1.16))
+        cloth.face(f"cbt_b{ti} cbt_c{ti} cbt_c{ti + 1} cbt_b{ti + 1}", RIBBON, (0, -.08, 1.16))
+        cloth.face(f"cbt_d{ti} cbt_a{ti} cbt_a{ti + 1} cbt_d{ti + 1}", RIBBON, (.05, -.08, 1.16))
+    cloth.face("cbt_a2 cbt_b2 cbt_c2 cbt_d2", RIBBON, (.01, -.08, 1.16))
+
+    cloth.mirror()
+
+    # --- Full-360° High-Waist Belt, Compact Short Splayed Mini-Skirt, Peplum, Apron & Alchemist Hip Gear ---
+    skirt = Cloth()
+    COLUMNS = 30
+    chosen = [f for f in body.faces if all(set(body.weights[v]) & {"hips", "spine", "chest", "thigh"} for v in f)]
+    vcount = len(female.verts)
+    figure = BVHTree.FromPolygons([Vector(v) for v in female.verts] + [Vector((-v.x, v.y, v.z)) for v in female.verts],
+                                  chosen + [tuple(v + vcount for v in reversed(f)) for f in chosen])
+
+    def spot(column, z, out, flare_scale=1.0, fold=0.0):
+        turn = math.radians(90 - column * 360 / COLUMNS)
+        way = Vector((math.cos(turn), math.sin(turn), 0))
+        high = max(z, .895)
+        near = max(((figure.ray_cast(Vector((0, -.004, level)) + way, -way)[0] or Vector()) - Vector((0, -.004, level))).to_2d().length for level in ((high,) if z > 1.04 else (high, high - .02)))
+        # Compact, jaunty A-line mini-skirt flare starting right under the high belt (z = 1.138), keeping wrists clearly visible!
+        fall = max(0.0, 1.138 - z)
+        flare = float(np.interp(fall, (0.0, .06, .14, .24, .37), (0.0, .012, .032, .056, .082))) * flare_scale
+        return Vector((0, -.004, z)) + way * (near + out + flare + fold)
+
+    JOINTS = (.985, .880, .775)
+
+    def sk_weight(column, z):
+        if z >= 1.145:
+            ch = float(np.interp(z, (1.145, 1.195), (0.0, .42)))
+            return {"spine": 1 - ch, "chest": ch} if ch > .01 else {"spine": 1}
+        spine = float(np.interp(z, (.985, 1.035, 1.085, 1.140), (.10, .42, .80, 1.0)))
+        if z > .985:
+            return {"hips": 1 - spine, "spine": spine} if spine < 1 else {"spine": 1}
+        loose = float(np.interp(z, (.930, .985), (1, 0)))
+        past = float(np.interp(z, (.825, .920), (1, 0)))
+        held = {"hips": 1 - loose} if loose < 1 else {}
+        at = (column % COLUMNS) / 3.0 % 10.0
+        for strip, share in ((int(at), 1 - at % 1), ((int(at) + 1) % 10, at % 1)):
+            for k, part in enumerate((1 - past, past)):
+                if share * part * loose > .001:
+                    held[f"skirt{strip}_{k}"] = share * part * loose
+        return held
+
+    for c in range(10):
+        skirt.strip(f"skirt{c}", [spot(c * 3, z, .010, flare_scale=.88) for z in JOINTS])
+
+    # 1. Shorter, compact splayed pleated sky-blue mini-skirt (starts tight under the thin high belt at z = 1.148, ends at z = 0.775).
+    sk_levels = (1.148, 1.080, 1.005, .930, .852, .775)
+    for i, z in enumerate(sk_levels):
+        pleat_amp = float(np.interp(z, (.775, 1.02, 1.148), (.012, .004, .0008)))
+        sway = float(np.interp(z, (.775, .96), (.006, 0.0)))
+        w_out = float(np.interp(z, (.95, 1.148), (.009, .0045)))
+        for c in range(COLUMNS):
+            fold = (.5 - c % 2) * pleat_amp
+            at = spot(c, z, w_out, flare_scale=1.0, fold=fold)
+            skirt.add(f"sk{i}_{c}", at, sk_weight(c, z), sway)
+            skirt.add(f"sk{i}_{c}_in", at + (Vector((0, -.004, z)) - at).normalized() * .0045, sk_weight(c, z), sway)
+    for i in range(len(sk_levels) - 1):
+        for c in range(COLUMNS):
+            d = (c + 1) % COLUMNS
+            quad = [f"sk{i}_{c}", f"sk{i}_{d}", f"sk{i + 1}_{d}", f"sk{i + 1}_{c}"]
+            for suffix, stuff in (("", SKIRT), ("_in", LINING)):
+                q = [n + suffix for n in (quad if c % 2 else quad[1:] + quad[:1])]
+                for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                    skirt.face(f, stuff, (0, -.004, sum(skirt.points[n].z for n in f) / 3), stuff == LINING)
+    for c in range(COLUMNS):
+        d = (c + 1) % COLUMNS
+        skirt.face([f"sk0_{c}", f"sk0_{d}", f"sk0_{d}_in", f"sk0_{c}_in"], SKIRT, (0, -.004, .5))
+        skirt.face([f"sk5_{c}", f"sk5_{d}", f"sk5_{d}_in", f"sk5_{c}_in"], SKIRT, (0, -.004, 1.5))
+
+    # 2. Compact high blue hip peplum / vest tails hugging tight at the waist and flaring gently below the belt.
+    pep_cols = list(range(3, 28))
+    pep_hem = lambda c: 1.045 - .062 * math.sin(math.pi * (c - 3) / 24.0) ** 0.72
+    for i, t in enumerate((0.0, .35, .70, 1.0)):
+        for c in pep_cols:
+            z = 1.144 + (pep_hem(c) - 1.144) * t
+            out = .010 + .014 * t
+            sway = .0025 * t
+            at = spot(c, z, out, flare_scale=1.04)
+            skirt.add(f"pep{i}_{c}", at, sk_weight(c, z), sway)
+            skirt.add(f"pep{i}_{c}_in", at + (Vector((0, -.004, z)) - at).normalized() * .0038, sk_weight(c, z), sway)
+    for i in range(3):
+        for c, d in zip(pep_cols, pep_cols[1:]):
+            quad = [f"pep{i}_{c}", f"pep{i}_{d}", f"pep{i + 1}_{d}", f"pep{i + 1}_{c}"]
+            for suffix, stuff in (("", PEPLUM), ("_in", LINING)):
+                q = [n + suffix for n in quad]
+                skirt.face(q, stuff, (0, -.004, sum(skirt.points[n].z for n in q) / 4), stuff == LINING)
+        for c, inward_c in ((pep_cols[0], pep_cols[1]), (pep_cols[-1], pep_cols[-2])):
+            skirt.face([f"pep{i}_{c}", f"pep{i + 1}_{c}", f"pep{i + 1}_{c}_in", f"pep{i}_{c}_in"], PEPLUM, skirt.points[f"pep{i}_{inward_c}"])
+    for c, d in zip(pep_cols, pep_cols[1:]):
+        skirt.face([f"pep3_{c}", f"pep3_{d}", f"pep3_{d}_in", f"pep3_{c}_in"], PEPLUM, (0, -.004, 1.5))
+
+    # 3. Compact crisp pleated white front apron (z = 1.140 down to 0.834..0.862).
+    apron_cols = list(range(-5, 6))
+    APRON_HEM = (.862, .850, .842, .837, .834, .833, .834, .837, .842, .850, .862)
+    ap_levels = (1.140, 1.074, 1.000, .922)
+    for i in range(len(ap_levels) + 1):
+        for idx, c in enumerate(apron_cols):
+            z = ap_levels[i] if i < len(ap_levels) else APRON_HEM[idx]
+            pleat = (.5 - c % 2) * float(np.interp(z, (.83, 1.08), (.0075, .0015)))
+            ap_out = float(np.interp(z, (.95, 1.140), (.017, .010)))
+            at = spot(c, z, ap_out, flare_scale=1.02, fold=pleat)
+            sway = float(np.interp(z, (.83, 1.00), (.005, 0.0)))
+            skirt.add(f"ap{i}_{c}", at, sk_weight(c, z), sway)
+            skirt.add(f"ap{i}_{c}_in", at + (Vector((0, -.004, z)) - at).normalized() * .004, sk_weight(c, z), sway)
+    for i in range(len(ap_levels)):
+        for c, d in zip(apron_cols, apron_cols[1:]):
+            quad = [f"ap{i}_{c}", f"ap{i}_{d}", f"ap{i + 1}_{d}", f"ap{i + 1}_{c}"]
+            for suffix, stuff in (("", APRON), ("_in", LINING)):
+                if suffix and i < len(ap_levels) - 2:
+                    continue
+                q = [n + suffix for n in (quad if c % 2 else quad[1:] + quad[:1])]
+                for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                    skirt.face(f, stuff, (0, -.004, sum(skirt.points[n].z for n in f) / 3), stuff == LINING)
+        for c, inward_c in ((-5, -4), (5, 4)):
+            skirt.face([f"ap{i}_{c}", f"ap{i + 1}_{c}", f"ap{i + 1}_{c}_in", f"ap{i}_{c}_in"], APRON, skirt.points[f"ap{i}_{inward_c}"])
+    for c, d in zip(apron_cols, apron_cols[1:]):
+        skirt.face([f"ap4_{c}", f"ap4_{d}", f"ap4_{d}_in", f"ap4_{c}_in"], APRON, (0, -.004, 1.5))
+
+    # 4. Thinner, snug High Empire-Waist Leather Belt (z = 1.134 .. 1.180, tight to her snatched waist!).
+    B_LO, B_HI = 1.134, 1.180
+    b_mid = (B_LO + B_HI) / 2
+    belt_ring = (("b0_", B_HI, .002), ("b1_", B_HI, .0095), ("b2_", b_mid, .0110), ("b3_", B_LO, .0100), ("b4_", B_LO, .0025))
+    for prefix, z, out in belt_ring:
+        for c in range(0, COLUMNS, 2):
+            skirt.add(f"{prefix}{c}", spot(c, z, out, flare_scale=0.0), sk_weight(c, z))
+    for hi, lo in zip(belt_ring, belt_ring[1:]):
+        for c in range(0, COLUMNS, 2):
+            d = (c + 2) % COLUMNS
+            skirt.face(f"{hi[0]}{c} {hi[0]}{d} {lo[0]}{d} {lo[0]}{c}", BELT, (0, -.004, b_mid))
+
+    b_front = skirt.points["b2_0"].y
+    bw = sk_weight(0, b_mid)
+    for tag, xw, zh, dy in (("bk_b", .020, .018, -.002), ("bk_f", .018, .016, .007), ("bk_h", .011, .009, .007), ("bk_d", .011, .009, .001)):
+        for k, (sx, sz) in enumerate(((-1, 1), (1, 1), (1, -1), (-1, -1))):
+            skirt.add(f"{tag}{k}", (sx * xw, b_front + dy, b_mid + sz * zh), bw)
+    for k in range(4):
+        m = (k + 1) % 4
+        skirt.face(f"bk_b{k} bk_b{m} bk_f{m} bk_f{k}", BRASS, (0, b_front - .02, b_mid))
+        skirt.face(f"bk_f{k} bk_f{m} bk_h{m} bk_h{k}", BRASS, (0, b_front - .05, b_mid))
+        skirt.face(f"bk_h{k} bk_h{m} bk_d{m} bk_d{k}", BRASS, (0, b_front + .04, b_mid))
+    for tag, dy in (("pg_b", .0015), ("pg_f", .007)):
+        for k, (x, z) in enumerate(((-.011, -.003), (.007, -.003), (.007, .003), (-.011, .003))):
+            skirt.add(f"{tag}{k}", (x, b_front + dy, b_mid + z), bw)
+    skirt.face("pg_f0 pg_f1 pg_f2 pg_f3", BRASS, (0, b_front - .05, b_mid))
+
+    for side_idx, col_m in enumerate((4, 26)):
+        mc = spot(col_m, b_mid, .0125, flare_scale=0.0)
+        m_out = Vector((mc.x, mc.y + .004, 0)).normalized()
+        m_tan = Vector((-m_out.y, m_out.x, 0)).normalized()
+        mw = sk_weight(col_m, b_mid)
+        for k in range(8):
+            ang = k * math.pi / 4.0
+            rm = .011 if k % 2 == 0 else .0088
+            off = m_tan * (math.cos(ang) * rm) + Vector((0, 0, math.sin(ang) * rm))
+            skirt.add(f"bm{side_idx}_f{k}", mc + off + m_out * .0045, mw)
+            skirt.add(f"bm{side_idx}_b{k}", mc + off - m_out * .002, mw)
+        skirt.face([f"bm{side_idx}_f{k}" for k in range(8)], BRASS, mc - m_out * .04)
+        for k in range(8):
+            m = (k + 1) % 8
+            skirt.face(f"bm{side_idx}_f{k} bm{side_idx}_f{m} bm{side_idx}_b{m} bm{side_idx}_b{k}", BRASS, mc)
+
+    # 5. Draped 3D Brass Filigree Hip Chain right across the upper apron below the thin high belt.
+    hip_cols = list(range(-5, 6))
+    for idx, c in enumerate(hip_cols):
+        dip = .016 * math.cos(math.pi * c / 10.0)
+        z_ch = 1.092 - dip
+        pt = spot(c, z_ch, .021, flare_scale=1.02)
+        out_v = Vector((pt.x, pt.y + .004, 0)).normalized()
+        hw = sk_weight(c, z_ch)
+        skirt.add(f"hc_a{idx}", pt + out_v * .0038 + Vector((0, 0, .0038)), hw, .002)
+        skirt.add(f"hc_b{idx}", pt + out_v * .0038 - Vector((0, 0, .0038)), hw, .002)
+        skirt.add(f"hc_c{idx}", pt - out_v * .002 - Vector((0, 0, .0038)), hw, .002)
+        skirt.add(f"hc_d{idx}", pt - out_v * .002 + Vector((0, 0, .0038)), hw, .002)
+    for idx in range(len(hip_cols) - 1):
+        mid_z = 1.076
+        skirt.face(f"hc_a{idx} hc_b{idx} hc_b{idx + 1} hc_a{idx + 1}", BRASS, (0, -.004, mid_z))
+        skirt.face(f"hc_d{idx} hc_a{idx} hc_a{idx + 1} hc_d{idx + 1}", BRASS, (0, -.004, mid_z - .15))
+        skirt.face(f"hc_b{idx} hc_c{idx} hc_c{idx + 1} hc_b{idx + 1}", BRASS, (0, -.004, mid_z + .15))
+    hcc = spot(0, 1.076, .024, flare_scale=1.02)
+    hcw = sk_weight(0, 1.070)
+    for k in range(6):
+        ang = k * math.pi / 3.0
+        off = Vector((math.cos(ang) * .013, 0, math.sin(ang) * .010))
+        skirt.add(f"hcm_f{k}", hcc + off + Vector((0, .0055, 0)), hcw, .002)
+        skirt.add(f"hcm_b{k}", hcc + off + Vector((0, -.002, 0)), hcw, .002)
+    skirt.face([f"hcm_f{k}" for k in range(6)], BRASS, (0, 0, 1.07))
+    for k in range(6):
+        m = (k + 1) % 6
+        skirt.face(f"hcm_f{k} hcm_f{m} hcm_b{m} hcm_b{k}", BRASS, hcc)
+
+    # 6. Alchemist Tech/Gear Jewelry & Glowing Elixir Vials tucked neatly against the compact skirt!
+    def add_hip_gear(tag, col, z_top, z_cen, radius, depth, strap_stuff, gear_teeth=True):
+        pt_top = spot(col, z_top, .024, flare_scale=1.03)
+        pt_mid = spot(col, (z_top + z_cen) / 2, .027, flare_scale=1.04)
+        pt_cen = spot(col, z_cen, .030, flare_scale=1.05)
+        out_v = Vector((pt_cen.x, pt_cen.y + .004, 0)).normalized()
+        tan_v = Vector((-out_v.y, out_v.x, 0)).normalized()
+        for si, (pt, z) in enumerate(((pt_top, z_top), (pt_mid, (z_top + z_cen) / 2), (pt_cen + Vector((0, 0, radius)), z_cen + radius))):
+            hw = sk_weight(col, z)
+            skirt.add(f"{tag}_sa{si}", pt - tan_v * .0048 + out_v * .0035, hw, .004)
+            skirt.add(f"{tag}_sb{si}", pt + tan_v * .0048 + out_v * .0035, hw, .004)
+            skirt.add(f"{tag}_sc{si}", pt + tan_v * .0048 - out_v * .0025, hw, .004)
+            skirt.add(f"{tag}_sd{si}", pt - tan_v * .0048 - out_v * .0025, hw, .004)
+        for si in range(2):
+            skirt.face(f"{tag}_sa{si} {tag}_sb{si} {tag}_sb{si + 1} {tag}_sa{si + 1}", strap_stuff, pt_mid - out_v * .05)
+            skirt.face(f"{tag}_sb{si} {tag}_sc{si} {tag}_sc{si + 1} {tag}_sb{si + 1}", strap_stuff, pt_mid - tan_v * .05)
+            skirt.face(f"{tag}_sd{si} {tag}_sa{si} {tag}_sa{si + 1} {tag}_sd{si + 1}", strap_stuff, pt_mid + tan_v * .05)
+        ww = sk_weight(col, z_cen)
+        sides = 12 if gear_teeth else 8
+        for k in range(sides):
+            ang = k * 2 * math.pi / sides
+            r = radius * (1.14 if (gear_teeth and k % 2 == 0) else 0.94 if gear_teeth else 1.0)
+            off = tan_v * (math.cos(ang) * r) + Vector((0, 0, math.sin(ang) * r))
+            skirt.add(f"{tag}_f{k}", pt_cen + off + out_v * depth, ww, .005)
+            skirt.add(f"{tag}_b{k}", pt_cen + off - out_v * (depth * .65), ww, .005)
+        skirt.face([f"{tag}_f{k}" for k in range(sides)], BRASS, pt_cen - out_v * .05)
+        skirt.face([f"{tag}_b{k}" for k in range(sides)], BRASS, pt_cen + out_v * .05)
+        for k in range(sides):
+            m = (k + 1) % sides
+            skirt.face(f"{tag}_f{k} {tag}_f{m} {tag}_b{m} {tag}_b{k}", BRASS, pt_cen)
+        return pt_cen
+
+    def add_vial(tag, col, z_top, height=.050, radius=.0115):
+        base_top = spot(col, z_top, .026, flare_scale=1.04)
+        out_v = Vector((base_top.x, base_top.y + .004, 0)).normalized()
+        tan_v = Vector((-out_v.y, out_v.x, 0)).normalized()
+        cen = base_top + out_v * .006
+        rings = (
+            ("cap1", 0.0, radius * .62, BRASS),
+            ("cap0", -.010, radius * .68, BRASS),
+            ("neck", -.014, radius * .52, BRASS),
+            ("shld", -.020, radius, VIAL),
+            ("body", -(height - .011), radius * 1.05, VIAL),
+            ("bot0", -(height - .004), radius * .86, BRASS),
+            ("bot1", -height, radius * .55, BRASS),
+        )
+        for rname, dz, r, _ in rings:
+            vw = sk_weight(col, z_top + dz)
+            for k in range(6):
+                ang = k * math.pi / 3.0
+                off = out_v * (math.cos(ang) * r) + tan_v * (math.sin(ang) * r)
+                skirt.add(f"{tag}_{rname}{k}", cen + off + Vector((0, 0, dz)), vw, .004)
+        for (a_n, a_dz, _, _), (b_n, b_dz, _, stf) in zip(rings, rings[1:]):
+            mid_v = cen + Vector((0, 0, (a_dz + b_dz) / 2))
+            for k in range(6):
+                m = (k + 1) % 6
+                skirt.face(f"{tag}_{a_n}{k} {tag}_{a_n}{m} {tag}_{b_n}{m} {tag}_{b_n}{k}", stf, mid_v)
+        skirt.face([f"{tag}_cap1{k}" for k in range(6)], BRASS, cen + Vector((0, 0, -.04)))
+        skirt.face([f"{tag}_bot1{k}" for k in range(6)], BRASS, cen + Vector((0, 0, .02)))
+
+    # Left-front hip: brass astrolabe pocket-watch compass on crimson strap + glowing elixir vial right beside it.
+    w_cen = add_hip_gear("pw", 24.5, 1.105, .895, .022, .0065, RIBBON, gear_teeth=True)
+    add_vial("vl_l", 22.8, 1.095, height=.054, radius=.0115)
+    # Right-front hip: brass clockwork cogwheel charm on brass chain + paired glowing mini alchemist flask.
+    g_cen = add_hip_gear("rcg", 5.5, 1.105, .930, .018, .0055, BRASS, gear_teeth=True)
+    add_vial("vl_r", 7.2, 1.090, height=.048, radius=.0105)
+
+    assert not cloth.points.keys() & skirt.points.keys()
+    cloth.points |= skirt.points
+    cloth.weights |= skirt.weights
+    cloth.sway |= skirt.sway
+    cloth.polygons += skirt.polygons
+    cloth.stuff += skirt.stuff
+    cloth.bones = skirt.bones
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5) for v in (side, forward, z))
+        front = forward > .010
+        round_ = np.mod(90 - np.degrees(np.arctan2(forward + .004, p[:, 0])), 360) / 360 * COLUMNS
+        ridge = np.abs(np.mod(round_, 2) - 1)
+        shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.35).astype(int)
+        weave = cosmetics.threads(column, deep, rows)
+        pleat_n = np.modf(np.abs(np.sin(np.floor((column + deep) / 2) * 12.9898) * 43758.5453))[0]
+        damask = (np.mod(column + rows, 6) == 0) & (np.mod(column - rows, 6) == 0)
+
+        # 0..5: Cream ivory linen blouse, gathered elbow puff, and TIGHTLY CLOTH-WRAPPED FOREARMS (diagonal overlapping wraps!).
+        blouse = np.clip(4 - weave + shade, 1, 5)
+        blouse = np.where((side > .110) & (z > 1.29) & (pleat_n > .54), 3, blouse)
+        blouse = np.where((side > .110) & (np.abs(z - 1.085) < .020) & (pleat_n > .42), 2, blouse)
+        blouse = np.where((side > .110) & (np.abs(z - 1.085) < .007), 1, blouse)  # Elbow gather band.
+        # Tightly wrapped forearm cloth bandages (z = 0.95 .. 1.078): diagonal spiral wrap seams & crisp highlights!
+        fore_wrap = (side > .130) & (z < 1.078) & (z > .945)
+        wrap_phase = np.mod((z * 48.0) + (forward * 14.0) + (side * 10.0), 1.0)
+        wrap_tone = np.where(wrap_phase < .16, 1, np.where(wrap_phase < .30, 2, np.where(wrap_phase > .84, 5, 4)))
+        blouse = np.where(fore_wrap, np.clip(wrap_tone + (n[:, 2] > .35).astype(int) - (n[:, 2] < -.35).astype(int), 1, 5), blouse)
+        # High standing collar trim & subtle gold top piping.
+        blouse = np.where((side < .070) & (z > 1.385) & (z < 1.396), 2, blouse)
+        blouse = np.where((side < .070) & (z > 1.445) & (np.mod(column + deep, 2) == 0), 22, blouse)
+
+        # 6..11: Tailored skintight sky-blue vest with damask weave, gold piping, brass placket buttons & open-skin laced corset back!
+        v_cut = np.interp(z, (1.195, 1.255, 1.320, 1.380), (.012, .022, .033, .041))
+        v_open = front & (z > 1.195) & (side < v_cut)
+        vest_blue = np.clip(9 - weave + shade + damask.astype(int), 6, 11)
+        p_seam = np.interp(z, (1.13, 1.19, 1.26, 1.35), (.038, .044, .057, .051))
+        vest_blue = np.where((np.abs(side - p_seam) < .0045) & (z < 1.35), 7, vest_blue)
+        vest_blue = np.where((np.abs(side - p_seam) < .0045) & (z < 1.34) & (np.mod(rows, 5) == 0), 22, vest_blue)
+        v_edge = front & (z > 1.195) & (np.abs(side - v_cut) < .0060)
+        vest_blue = np.where(v_edge, np.where(np.mod(rows, 2) == 0, 22, 11), vest_blue)
+        v_btn = front & (z > 1.186) & (z <= 1.225) & (side < .008) & (np.mod(rows, 4) == 0)
+        vest_blue = np.where(v_btn, 23, vest_blue)
+
+        # Back laced corset closure (z = 1.180 .. 1.356): framed neatly below the closed back yoke, with solid crimson criss-cross laces over bare skin!
+        back_face = (stuff == VEST) & (forward < -.015) & (n[:, 1] < -.25)
+        c_gap = np.interp(z, (1.180, 1.235, 1.295, 1.345, 1.358), (.017, .023, .030, .031, .022))
+        in_corset = back_face & (z >= 1.180) & (z <= 1.356) & (side < c_gap)
+        # Tailored dark-blue boning strip & brass grommet eyelets framing the sides and top edge of the corset opening.
+        c_border = back_face & (z >= 1.178) & (z <= 1.365) & (
+            ((side >= c_gap) & (side < c_gap + .0095) & (z <= 1.358))
+            | ((z > 1.356) & (z <= 1.365) & (side < c_gap + .0095))
+        )
+        c_eyelet = c_border & (z > 1.190) & (z < 1.352) & (np.abs(side - (c_gap + .0045)) < .0038) & (np.mod(rows, 4) == 0)
+        vest_blue = np.where(c_border, 7, vest_blue)
+        vest_blue = np.where(c_border & ((side > c_gap + .0070) | (z > 1.362)), 11, vest_blue)
+        vest_blue = np.where(c_eyelet, 23, vest_blue)
+        # Bold, solid crimson criss-cross corset laces (wide enough to stay 100% unbroken at pixel resolution!).
+        c_climb = np.mod((z - 1.188) * cosmetics.DENSITY, 8) / 8.0
+        c_wave = (2.0 * np.abs(2.0 * c_climb - 1.0) - 1.0) * (c_gap + .004)
+        d_cord = np.minimum(np.abs(p[:, 0] - c_wave), np.abs(p[:, 0] + c_wave))
+        c_cord = in_corset & (z > 1.184) & (z < 1.354) & (d_cord < .0080)
+        c_cord_core = c_cord & (d_cord < .0042)
+        corset_skin = in_corset & ~c_cord
+        vest_blue = np.where(c_cord, np.where(c_cord_core, 19, 17), vest_blue)
+
+        vest_open_blouse = np.clip(4 + (n[:, 2] > .25).astype(int) - (np.mod(column, 2) == 0).astype(int), 2, 5)
+        vest_t = np.where(v_open, vest_open_blouse, vest_blue)
+
+        # 6..11: Compact shorter splayed pleated sky-blue mini-skirt with ornate dark-blue & brass filigree hem border.
+        sk_t = np.clip(9 - weave + shade + damask.astype(int), 6, 11)
+        sk_t = np.where((ridge < .18) & (z < 1.06), 11, sk_t)
+        sk_t = np.where((ridge > .76) & (z < 1.08), 7, sk_t)
+        sk_t = np.where((ridge > .90) & (z < 1.06), 6, sk_t)
+        sk_t = np.where((z > .782) & (z < .802), 7, sk_t)
+        sk_t = np.where((z > .788) & (z < .798) & (np.mod(np.floor(round_ * 4), 2) == 0), 22, sk_t)
+        sk_t = np.where((z > .806) & (z < .814), 11, sk_t)
+        sk_t = np.where((z > .82) & (z < 1.04) & (forward > .05) & (side < .13), np.maximum(sk_t - 1, 6), sk_t)
+
+        # 6..11: Compact raised hip peplum with brass-piped border & damask texture.
+        pep_t = np.clip(9 - weave + shade + damask.astype(int), 6, 11)
+        pep_hem_z = 1.045 - .062 * np.sin(np.pi * np.clip((round_ - 3.0) / 24.0, 0.0, 1.0)) ** 0.72
+        pep_edge = (z < pep_hem_z + .013) & (z > pep_hem_z - .006)
+        pep_t = np.where(pep_edge, np.where(np.mod(column + deep, 2) == 0, 22, 11), pep_t)
+
+        # 0..5: Crisp short pleated white front apron with embroidered eyelet lace & gold hem trim.
+        ap_t = np.clip(4 - weave + shade, 2, 5)
+        ap_t = np.where(ridge < .22, 5, ap_t)
+        ap_t = np.where(ridge > .76, 2, ap_t)
+        ap_off = np.where(round_ > COLUMNS / 2, round_ - COLUMNS, round_)
+        ap_hem_z = np.interp(ap_off, np.arange(-5, 6), APRON_HEM)
+        ap_band = z - ap_hem_z
+        ap_t = np.where((ap_band > .004) & (ap_band < .024) & (np.mod(column + rows, 2) == 0), 5, ap_t)
+        ap_t = np.where((ap_band > .012) & (ap_band < .020) & (np.mod(column, 3) == 0), 22, ap_t)
+        ap_t = np.where((ap_band > .024) & (ap_band < .031), 2, ap_t)
+
+        # 12..16: Thinner high empire-waist leather belt (z = 1.134 .. 1.180) with crimson cinch strap & brass grommets.
+        belt_t = np.clip(14 + shade, 12, 16)
+        belt_t = np.where((z > 1.147) & (z < 1.167), np.clip(18 + shade, 17, 20), belt_t)
+        belt_t = np.where((np.abs(z - 1.175) < .0035) | (np.abs(z - 1.139) < .0035), 12, belt_t)
+        belt_stud = (np.abs(z - 1.157) < .005) & (side > .034) & (np.mod(column + deep, 5) == 0)
+        belt_t = np.where(belt_stud, 23, belt_t)
+
+        # 12..16: Layered leather wrist wraps with stitched wrap grooves & brass rivet trim.
+        cuff_t = np.clip(14 + shade, 12, 16)
+        cuff_t = np.where((np.mod(rows, 3) == 0) & (z > .890) & (z < .960), 12, cuff_t)
+        cuff_t = np.where(((np.abs(z - .904) < .0055) | (np.abs(z - .950) < .0055)) & (np.mod(column + deep, 3) == 0), 22, cuff_t)
+
+        # 17..20: Crimson neck ribbon bow & hip strap.
+        rib_t = np.clip(18 + (n[:, 2] > .2).astype(int) + (n[:, 1] > .5).astype(int) - (n[:, 2] < -.3).astype(int), 17, 20)
+
+        # 21..23: Burnished antique brass hardware (gears, brooches, chains, buckle, pocket watch dial).
+        brass_t = np.clip(22 + (n[:, 2] > .22).astype(int) - (n[:, 2] < -.3).astype(int), 21, 23)
+        pw_d = np.hypot(p[:, 0] - w_cen.x, z - w_cen.z)
+        brass_t = np.where((stuff == BRASS) & (z < .96) & (p[:, 0] < 0) & (pw_d < .013), np.where(pw_d < .0045, 13, np.where(np.mod(column + rows, 2) == 0, 5, 27)), brass_t)
+        cg_d = np.hypot(p[:, 0] - g_cen.x, z - g_cen.z)
+        brass_t = np.where((stuff == BRASS) & (z < .98) & (p[:, 0] > 0) & (cg_d < .0075), 12, brass_t)
+
+        # 26..27: Glowing alchemist elixir glass vials.
+        vial_t = np.where((n[:, 2] > .15) | (np.mod(column + deep, 3) == 0), 27, 26)
+
+        lining_t = np.where(z > 1.10, 1, 6)
+        tone = np.select(
+            [stuff == VEST, stuff == SKIRT, stuff == APRON, stuff == PEPLUM, stuff == LINING, stuff == BELT, stuff == LEATHER, stuff == RIBBON, stuff == BRASS, stuff == VIAL],
+            [vest_t, sk_t, ap_t, pep_t, lining_t, belt_t, cuff_t, rib_t, brass_t, vial_t],
+            blouse,
+        )
+        rgb_out = cosmetics.dye(cosmetics.ALCHEMIST, tone)
+        skin_rgb = np.array(cosmetics.rgb(cosmetics.SKIN[2]), dtype=np.uint8)
+        return np.where(corset_skin[:, None], skin_rgb, rgb_out)
+
+    return cloth.result(paint)
+
+
+def alchemist_boots():
+    """Rare alchemist bottom: delicate ivory laced panties with sheer floral lace panels, brass eyelets and crimson ribbon lacing, lace-topped thigh-high cream stockings with studded crimson garter straps and brass buckles, and tall chunky layered-cuff heeled chestnut leather boots with alchemist brass gear/gauge cuff accents (no pistons)."""
+    called = {i: name for name, i in body.points.items()}
+
+    # --- 1. Laced panties via second_skin() (+2.4 mm flush on pelvis, high-cut outer hip with zero side droop) ---
+    wanted = {f"navel_edge{i}" for i in range(14)} | {f"navel{i}" for i in range(7)}
+    drop_hip = {"seat1c", "seat1f", "seat1h", "seat1d", "seat2c", "seat2f", "seat2h", "seat2d", "seat3h", "seat3d", "seat4d"}
+    panty_faces = [tuple(f) for f in body.faces if all((called[v] in wanted or called[v].startswith(("band", "side", "groin", "seat", "fork"))) and called[v] not in drop_hip for v in f)]
+
+    def reshape_panties(pts, wts):
+        for name, at in pts.items():
+            if at.x == 0 and at.y < -.05 and .875 < at.z < 1.00:
+                at.y = min(at.y, -.108 if at.z < .985 else -.094)
+        for name, y in (("seat0i", -.112), ("seat1i", -.114), ("seat2i", -.110), ("seat3i", -.101), ("groin0", .104), ("fork0", .082), ("fork1", .084)):
+            if name in pts:
+                pts[name].y = y
+        for name, at in pts.items():
+            if name.startswith("navel"):
+                dip = .018 * max(0.0, 1.0 - at.x / .095) * (1.0 if at.y > 0 else .4)
+                at.z = min(at.z, .996 - dip)
+        for names, share in ((("seat2i", "seat2s"), .20), (("seat3i", "seat3s"), .24), (("seat4i", "seat4s"), .28)):
+            for name in names:
+                if name in wts:
+                    wts[name] = {"hips": 1 - share, "thigh": share}
+
+    points, polygons, weights = second_skin(panty_faces, .0024, reshape_panties, 0.0, "side1")
+
+    # --- 2. Thigh-high cream stockings via second_skin() (+2.0 mm off skin, calf z=0.452 up to mid-thigh z=0.676) ---
+    stocking_faces = [tuple(f) for i, f in enumerate(body.faces) if any({"thigh", "shin"} & set(body.weights[v]) for v in f) and min(body.verts[v].z for v in f) >= .44 and max(body.verts[v].z for v in f) <= .72]
+
+    def reshape_stockings(pts, wts):
+        for k, z_top in (("a", .660), ("b", .674), ("c", .676), ("d", .670), ("e", .660), ("f", .656), ("g", .658)):
+            if "mid" + k in pts:
+                pts["mid" + k].z = z_top
+
+    s_pts, s_polys, s_wts = second_skin(stocking_faces, .0020, reshape_stockings, 0.0, "midc")
+    s_off = len(points)
+    points += s_pts
+    weights += s_wts
+    polygons += [tuple(i + s_off for i in f) for f in s_polys]
+
+    # --- 3. 3D Crimson Garter Straps + Brass Buckles, and Tall Chunky Layered-Cuff Heeled Leather Boots (NO pistons!) ---
+    cloth = Cloth()
+    BOOT, SOLE, STRAP, BRASS, GARTER = range(5)
+    brass_centers = []
+
+    def add_cog(tag, center, out_v, tan_v, radius, depth, held, sides=8, cog=True):
+        """Adds a crisp 3D brass cogwheel or octagonal boss on a boot or garter surface."""
+        for k in range(sides):
+            ang = k * 2 * math.pi / sides
+            r = radius * (1.14 if (cog and k % 2 == 0) else 0.90 if cog else 1.0)
+            off = tan_v * (math.cos(ang) * r) + Vector((0, 0, math.sin(ang) * r))
+            cloth.add(f"{tag}_f{k}", center + off + out_v * depth, held)
+            cloth.add(f"{tag}_b{k}", center + off - out_v * .002, held)
+        cloth.face([f"{tag}_f{k}" for k in range(sides)], BRASS, center - out_v * .05)
+        for k in range(sides):
+            m = (k + 1) % sides
+            cloth.face(f"{tag}_f{k} {tag}_f{m} {tag}_b{m} {tag}_b{k}", BRASS, center)
+        brass_centers.append((center + out_v * (depth * .5), radius * 1.25))
+
+    # Thigh cross-section at z = 0.646 for a snug raised crimson garter strap.
+    skin = lambda name: female.verts[body.points[name]]
+    g_ring = []
+    for k in "abcdefg":
+        p_hi, p_lo = skin("mid" + k), skin("cap" + k)
+        t = (.646 - p_lo.z) / max(p_hi.z - p_lo.z, 1e-5)
+        g_ring.append(p_lo.lerp(p_hi, t))
+    g_center = sum(g_ring, Vector()) / len(g_ring)
+    g_samples = []
+    for tag, dz, out in (("in0", -.009, .001), ("out0", -.009, .0075), ("out1", .009, .0075), ("in1", .009, .001)):
+        for i, gp in enumerate(g_ring):
+            way = Vector((gp.x - g_center.x, gp.y - g_center.y, 0)).normalized()
+            pt = Vector((max(.002, gp.x + way.x * out), gp.y + way.y * out, gp.z + dz))
+            cloth.add(f"gar_{tag}{i}", pt, body.THIGH)
+            if tag.startswith("out"):
+                g_samples.append(tuple(pt))
+    for i in range(7):
+        k = (i + 1) % 7
+        cloth.face(f"gar_in0{i} gar_in0{k} gar_out0{k} gar_out0{i}", GARTER, g_center + Vector((0, 0, .08)))
+        cloth.face(f"gar_out0{i} gar_out0{k} gar_out1{k} gar_out1{i}", GARTER, g_center)
+        cloth.face(f"gar_out1{i} gar_out1{k} gar_in1{k} gar_in1{i}", GARTER, g_center + Vector((0, 0, -.08)))
+
+    # Raised 3D brass buckle on the front-outer thigh garter strap.
+    gb_p = g_ring[1].lerp(g_ring[2], .42)
+    gb_out = Vector((gb_p.x - g_center.x, gb_p.y - g_center.y, 0)).normalized()
+    gb_tan = Vector((-gb_out.y, gb_out.x, 0)).normalized()
+    gb_pos = gb_p + gb_out * .007
+    for tag, d in (("b", -.002), ("f", .007)):
+        for k, (u, v) in enumerate(((-.012, -.011), (.012, -.011), (.012, .011), (-.012, .011))):
+            cloth.add(f"gbk_{tag}{k}", gb_pos + gb_tan * u + Vector((0, 0, v)) + gb_out * d, body.THIGH)
+    cloth.face("gbk_f0 gbk_f1 gbk_f2 gbk_f3", BRASS, g_center)
+    for k in range(4):
+        m = (k + 1) % 4
+        cloth.face(f"gbk_f{k} gbk_f{m} gbk_b{m} gbk_b{k}", BRASS, gb_pos)
+    brass_centers.append((gb_pos + gb_out * .004, .017))
+
+    # --- Sculpted Heeled Boot Foot & Sole (sleek almond toe, arched instep cutout, tapered fantasy heel) ---
+    sole = (
+        (.006, .154), (.030, .172), (.062, .164), (.090, .136), (.092, .058), (.084, -.014),
+        (.074, -.070), (.046, -.086), (.018, -.074), (.006, -.026), (.004, .058), (.004, .122),
+    )
+    ground_z = (-.006, -.006, -.006, -.006, -.006, .024, -.006, -.006, -.006, .024, -.006, -.006)
+    welt_z = (.014, .014, .014, .014, .016, .034, .020, .022, .020, .034, .016, .014)
+    tops = (.048, .048, .048, .052, .068, .076, .080, .082, .080, .076, .068, .052)
+    middle = Vector((.046, .040))
+    for i, at in enumerate(sole):
+        inwards = (middle - Vector(at)).normalized()
+        heel_pinch = .009 if i in (6, 7, 8) else 0.0
+        for name, z, inset in (("ground", ground_z[i], .002 + heel_pinch), ("welt", welt_z[i], heel_pinch * .45), ("vamp", welt_z[i] + .001, .003), ("top", tops[i], .006)):
+            x, y = Vector(at) + inwards * inset
+            cloth.add(f"{name}{i}", (max(x, .002), y, z), body.FOOT)
+    cloth.add("tongue0", (.028, .088, .074), body.FOOT)
+    cloth.add("tongue1", (.064, .084, .074), body.FOOT)
+
+    # Slim lower boot shaft rising smoothly to the knee, ready for the layered double-tier leather cuff!
+    shaft = {
+        "ankle": (.110, ((.066, .040), (.080, -.016), (.068, -.066), (.046, -.074), (.024, -.066), (.010, -.020), (.028, .042)), body.FOOT),
+        "low": (.185, ((.064, .014), (.078, -.026), (.066, -.064), (.046, -.070), (.025, -.064), (.011, -.028), (.031, .018)), body.SHIN),
+        "mid": (.278, ((.072, .012), (.092, -.033), (.077, -.080), (.049, -.088), (.022, -.080), (.006, -.042), (.032, .020)), body.SHIN),
+        "upper": (.358, ((.086, .018), (.106, -.038), (.088, -.096), (.052, -.106), (.020, -.098), (.002, -.044), (.032, .026)), body.SHIN),
+        "knee": (.456, ((.084, .028), (.104, -.024), (.086, -.080), (.050, -.088), (.020, -.080), (.002, -.028), (.030, .032)), body.SHIN),
+        "rim": (.448, ((.072, .014), (.088, -.024), (.074, -.068), (.050, -.074), (.030, -.068), (.010, -.028), (.036, .018)), body.SHIN),
+    }
+    for name, (z, ring, held) in shaft.items():
+        for i, (x, y) in enumerate(ring, 4):
+            cloth.add(f"{name}{i}", (x, y, z), held)
+
+    inside = (.046, .030, .030)
+    for i in range(12):
+        k = (i + 1) % 12
+        for hi, lo, stuff in (("welt", "ground", SOLE), ("top", "vamp", BOOT)):
+            cloth.face(f"{hi}{i} {hi}{k} {lo}{k} {lo}{i}", stuff, inside)
+        cloth.face(f"welt{i} welt{k} vamp{k} vamp{i}", SOLE, (.046, .040, -1))
+    cloth.face("ground0 ground1 ground2 ground3 ground4 ground10 ground11", SOLE, inside)
+    cloth.face("ground4 ground5 ground9 ground10", SOLE, (.046, .010, .060))
+    cloth.face("ground5 ground6 ground7 ground8 ground9", SOLE, (.046, -.055, .040))
+
+    for line in ("top0 top1 top2 top3 tongue1 tongue0 top11", "top3 top4 tongue1", "top11 tongue0 top10", "tongue0 tongue1 ankle4 ankle10", "top4 ankle4 tongue1", "top10 tongue0 ankle10"):
+        cloth.face(line, BOOT, inside)
+    for i in range(4, 10):
+        cloth.face(f"top{i} top{i + 1} ankle{i + 1} ankle{i}", BOOT, (.046, -.010, .060))
+    sh_names = list(shaft)
+    for lo, hi in zip(sh_names, sh_names[1:]):
+        for i in range(4, 11):
+            k = 4 + (i - 3) % 7
+            cloth.face(f"{lo}{i} {lo}{k} {hi}{k} {hi}{i}", BOOT, (.048, -.036, .2 if hi == "rim" else (shaft[lo][0] + shaft[hi][0]) / 2))
+
+    # --- Secondary Lower Turned Leather Fold (z = 0.295 .. 0.352) + Chunky Upper Cuff (z = 0.345 .. 0.484) ---
+    # Gives the boots the rich multi-layered flared leather silhouette from the reference (NO pistons!).
+    lower_fold = (
+        ("lf_in0", .290, shaft["mid"][1], .001),
+        ("lf_bot", .302, shaft["mid"][1], .014),
+        ("lf_top", .350, shaft["upper"][1], .016),
+        ("lf_in1", .356, shaft["upper"][1], .002),
+    )
+    for lname, lz, base_ring, out in lower_fold:
+        lc = Vector((.049, -.034, lz))
+        for i, (rx, ry) in enumerate(base_ring):
+            way = Vector((rx - lc.x, ry - lc.y, 0)).normalized()
+            extra = out * (.60 if rx < .024 else 1.15 if rx > .076 else 1.0)
+            cloth.add(f"{lname}{i}", (max(.002, rx + way.x * extra), ry + way.y * extra, lz), body.SHIN)
+    for (a_n, a_z, *_), (b_n, b_z, *_) in zip(lower_fold, lower_fold[1:]):
+        for i in range(7):
+            k = (i + 1) % 7
+            ref = Vector((.049, -.034, .2 if b_n == "lf_in1" else .7 if a_n == "lf_in0" else (a_z + b_z) / 2))
+            cloth.face(f"{a_n}{i} {a_n}{k} {b_n}{k} {b_n}{i}", BOOT, ref)
+
+    cuff_rings = (
+        ("cf_in0", .342, shaft["upper"][1], .002),
+        ("cf_bot", .352, shaft["upper"][1], .022),
+        ("cf_mid", .412, shaft["knee"][1], .030),
+        ("cf_top", .474, shaft["knee"][1], .035),
+        ("cf_lip", .484, shaft["knee"][1], .022),
+        ("cf_in1", .454, shaft["knee"][1], .002),
+    )
+    for cname, cz, base_ring, out in cuff_rings:
+        cc = Vector((.050, -.028, cz))
+        for i, (rx, ry) in enumerate(base_ring):
+            way = Vector((rx - cc.x, ry - cc.y, 0)).normalized()
+            extra = out * (.55 if rx < .024 else 1.18 if rx > .076 else 1.0)
+            dz = .014 if cname in ("cf_top", "cf_lip") and ry > .0 else (-.008 if cname in ("cf_top", "cf_lip") and ry < -.06 else 0.0)
+            cloth.add(f"{cname}{i}", (max(.002, rx + way.x * extra), ry + way.y * extra, cz + dz), body.SHIN)
+    for (a_n, a_z, *_), (b_n, b_z, *_) in zip(cuff_rings, cuff_rings[1:]):
+        for i in range(7):
+            k = (i + 1) % 7
+            ref = Vector((.050, -.028, .2 if b_n == "cf_in1" else .7 if a_n == "cf_in0" else (a_z + b_z) / 2))
+            cloth.face(f"{a_n}{i} {a_n}{k} {b_n}{k} {b_n}{i}", BOOT, ref)
+
+    # --- 3D Boot Straps & Rare Alchemist Brass Tech Hardware (NO pistons!) ---
+    # 1. Ankle strap with octagonal brass gear-boss on outer ankle + subtle brass heel guard rim.
+    ac = Vector((.046, -.022, .112))
+    for tag, z, out in (("in0", .099, .001), ("out0", .099, .0075), ("out1", .125, .0075), ("in1", .125, .001)):
+        for i, (rx, ry) in enumerate(shaft["ankle"][1]):
+            way = Vector((rx - ac.x, ry - ac.y, 0)).normalized()
+            cloth.add(f"as_{tag}{i}", (max(.002, rx + way.x * out), ry + way.y * out, z), body.FOOT)
+    for i in range(7):
+        k = (i + 1) % 7
+        cloth.face(f"as_in0{i} as_in0{k} as_out0{k} as_out0{i}", STRAP, ac + Vector((0, 0, .08)))
+        cloth.face(f"as_out0{i} as_out0{k} as_out1{k} as_out1{i}", STRAP, ac)
+        cloth.face(f"as_out1{i} as_out1{k} as_in1{k} as_in1{i}", STRAP, ac + Vector((0, 0, -.08)))
+
+    ab_p = cloth.points["as_out01"].lerp(cloth.points["as_out11"], .5)
+    ab_out = Vector((ab_p.x - ac.x, ab_p.y - ac.y, 0)).normalized()
+    ab_tan = Vector((-ab_out.y, ab_out.x, 0)).normalized()
+    add_cog("abk", ab_p, ab_out, ab_tan, .0145, .0075, body.FOOT, sides=8, cog=True)
+
+    # 2. Bold cuff cinch belt (z = 0.376 .. 0.412) + front-outer brass buckle + secondary outer brass gear-dial & gauge cap!
+    cc_c = Vector((.050, -.028, .394))
+    cf_mid_pts = [cloth.points[f"cf_mid{i}"] for i in range(7)]
+    for tag, dz, out in (("in0", -.017, .000), ("out0", -.017, .0085), ("out1", .017, .0085), ("in1", .017, .000)):
+        for i, cp in enumerate(cf_mid_pts):
+            way = Vector((cp.x - cc_c.x, cp.y - cc_c.y, 0)).normalized()
+            cloth.add(f"cs_{tag}{i}", (max(.002, cp.x + way.x * out), cp.y + way.y * out, .394 + dz), body.SHIN)
+    for i in range(7):
+        k = (i + 1) % 7
+        cloth.face(f"cs_in0{i} cs_in0{k} cs_out0{k} cs_out0{i}", STRAP, cc_c + Vector((0, 0, .08)))
+        cloth.face(f"cs_out0{i} cs_out0{k} cs_out1{k} cs_out1{i}", STRAP, cc_c)
+        cloth.face(f"cs_out1{i} cs_out1{k} cs_in1{k} cs_in1{i}", STRAP, cc_c + Vector((0, 0, -.08)))
+
+    # Prominent 3D brass frame buckle on front-outer cuff strap.
+    cb_p = cloth.points["cs_out00"].lerp(cloth.points["cs_out11"], .5)
+    cb_out = Vector((cb_p.x - cc_c.x, cb_p.y - cc_c.y, 0)).normalized()
+    cb_tan = Vector((-cb_out.y, cb_out.x, 0)).normalized()
+    for tag, d in (("b", -.002), ("f", .0085)):
+        for k, (u, v) in enumerate(((-.017, -.019), (.017, -.019), (.017, .019), (-.017, .019))):
+            cloth.add(f"cbk_{tag}{k}", cb_p + cb_tan * u + Vector((0, 0, v)) + cb_out * d, body.SHIN)
+    cloth.face("cbk_f0 cbk_f1 cbk_f2 cbk_f3", BRASS, cc_c)
+    for k in range(4):
+        m = (k + 1) % 4
+        cloth.face(f"cbk_f{k} cbk_f{m} cbk_b{m} cbk_b{k}", BRASS, cb_p)
+    brass_centers.append((cb_p + cb_out * .005, .024))
+
+    # Alchemist brass cogwheel dial mounted on the upper front-outer cuff fold (echoes the reference's ornate boot collar!).
+    ct_p = cloth.points["cf_top0"].lerp(cloth.points["cf_top1"], .35)
+    ct_out = Vector((ct_p.x - cc_c.x, ct_p.y - cc_c.y, 0)).normalized()
+    ct_tan = Vector((-ct_out.y, ct_out.x, 0)).normalized()
+    add_cog("ctb", ct_p, ct_out, ct_tan, .017, .008, body.SHIN, sides=10, cog=True)
+
+    # Compact brass alchemist pressure-cap / finial stud perched atop the outer cuff rim (pure collar ornament, NO pistons!).
+    fin_base = cloth.points["cf_top1"].lerp(cloth.points["cf_lip1"], .4) + Vector((.004, .004, .002))
+    for r_tag, dz, rad in (("f0", -.004, .012), ("f1", .010, .013), ("f2", .014, .009), ("f3", .024, .009), ("f4", .027, .005)):
+        for k in range(6):
+            ang = k * math.pi / 3.0
+            cloth.add(f"fin_{r_tag}{k}", fin_base + Vector((math.cos(ang) * rad, math.sin(ang) * rad, dz)), body.SHIN)
+    for a_r, b_r, z_m in (("f0", "f1", .003), ("f1", "f2", .012), ("f2", "f3", .019), ("f3", "f4", .025)):
+        for k in range(6):
+            m = (k + 1) % 6
+            cloth.face(f"fin_{a_r}{k} fin_{a_r}{m} fin_{b_r}{m} fin_{b_r}{k}", BRASS, fin_base + Vector((0, 0, z_m)))
+    cloth.face([f"fin_f4{k}" for k in range(6)], BRASS, fin_base)
+    brass_centers.append((fin_base + Vector((0, 0, .012)), .020))
+
+    cloth.clear(BOOT, .04, .455, .004)
+    garter_arr = np.array(g_samples)
+
+    order = {name: len(points) + k for k, name in enumerate(cloth.points)}
+    points += cloth.points.values()
+    weights += [{bone.removesuffix("_r"): w for bone, w in h.items()} for h in cloth.weights.values()]
+    polygons += [tuple(order[name] for name in f) for f in cloth.polygons]
+
+    def paint(p, n, soft, _):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        sym_p = np.stack([side, forward, z], axis=1)
+        column, deep, rows = (np.floor(v * cosmetics.DENSITY + .5).astype(int) for v in (side, forward, z))
+        front = forward > -.01
+        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        shade = (n[:, 2] > .40).astype(int) - (n[:, 2] < -.35).astype(int)
+        weave = cosmetics.threads(column, deep, rows)
+        skin_rgb = np.array(cosmetics.rgb(cosmetics.SKIN[2]), dtype=float)
+
+        # --- 1. Detailed Ivory Laced Panties (z >= 0.80): clean high-cut brief silhouette (no drooping sides!), floral lace, crimson bow & brass eyelets ---
+        hip_ang = np.arctan2(side, forward + .01)
+        scallop = .0045 * np.abs(np.sin(round_ * .95))
+        waist_top = np.where(front, .992 - .016 * np.clip(1.0 - side / .095, 0.0, 1.0), .994)
+        # Smooth high-cut leg trim following the trimmed 3D brief edge (z=0.944 on sides, zero droop!).
+        leg_cut_f = np.interp(side, (0.0, .018, .052, .094, .132), (.858, .860, .898, .932, .945))
+        leg_cut_b = np.interp(side, (0.0, .026, .068, .114, .140), (.854, .858, .886, .942, .945))
+        leg_cut = np.where(front, leg_cut_f, leg_cut_b)
+
+        u_l, v_l = hip_ang * .095, z
+        cell_u, cell_v = .030, .030
+        lu = np.mod(u_l + np.mod(np.floor(v_l / cell_v), 2) * (cell_u * .5), cell_u) - cell_u * .5
+        lv = np.mod(v_l, cell_v) - cell_v * .5
+        dist = np.hypot(lu, lv)
+        theta = np.arctan2(lv, lu)
+        petal = (dist < .0105 + .0032 * np.cos(theta * 5.0)) & (dist > .0042)
+        dot = dist < .0038
+        mesh = (np.abs(np.mod((u_l + v_l) * 125.0, 1.0) - .5) < .14) | (np.abs(np.mod((u_l - v_l) * 125.0, 1.0) - .5) < .14)
+
+        sheer_panel = front & (side > .042) & (side < .134) & (z > leg_cut + .010) & (z < waist_top - .008)
+        sheer_back = ~front & (z > waist_top - .022) & (z <= waist_top)
+        sheer_band = (z > waist_top - .015) & (z <= waist_top)
+        waist_trim = (np.abs(z - waist_top + .005) < .0050) | (z > waist_top - .005 - scallop)
+        leg_trim = z < leg_cut + .009 + scallop * .5
+
+        lace_alpha = np.where(petal | dot, .96, np.where(mesh, .80, .35))
+        p_alpha = np.where(sheer_panel | sheer_band | sheer_back, lace_alpha, 1.0)
+        p_alpha = np.where(waist_trim | leg_trim, .98, p_alpha)
+
+        panty_t = np.clip(4 - weave + shade, 2, 5)
+        panty_t = np.where(waist_trim | leg_trim, 5, panty_t)
+        panty_t = np.where((sheer_panel | sheer_back) & (petal | dot), 5, panty_t)
+        center_bow = front & (z > waist_top - .022) & (z < waist_top + .002) & (
+            ((side < .017) & (np.abs(z - (waist_top - .009)) < .0055))
+            | ((side > .003) & (side < .011) & (z < waist_top - .009))
+        )
+        bow_pin = front & (side < .0045) & (np.abs(z - (waist_top - .009)) < .0042)
+        side_lace_zone = front & (np.abs(side - .092) < .013) & (z > .940) & (z < .988)
+        climb = np.mod((z - .940) * cosmetics.DENSITY, 6) / 6.0
+        cross_hit = side_lace_zone & (
+            (np.abs((side - .092) - (2 * np.abs(2 * climb - 1) - 1) * .009) < .0036)
+            | (np.abs((side - .092) + (2 * np.abs(2 * climb - 1) - 1) * .009) < .0036)
+        )
+        hip_eyelets = front & (np.abs(np.abs(side - .092) - .011) < .0038) & (z > .940) & (z < .988) & (np.mod(rows, 3) == 0)
+        panty_ribbon = center_bow | cross_hit
+        panty_t = np.where(panty_ribbon, np.clip(18 + shade, 17, 20), panty_t)
+        panty_t = np.where(bow_pin | hip_eyelets, 22, panty_t)
+        p_alpha = np.where(panty_ribbon | bow_pin | hip_eyelets, 1.0, p_alpha)
+        panty_col = cosmetics.dye(cosmetics.ALCHEMIST, panty_t).astype(float)
+        panty_rgb = np.round(skin_rgb * (1.0 - p_alpha[:, None]) + panty_col * p_alpha[:, None]).astype(np.uint8)
+
+        # --- 2. Lace-Topped Thigh-High Cream Stockings + Studded Crimson Garter Straps ---
+        stock_t = np.clip(4 - (np.mod(round_, 3) == 0).astype(int) + shade, 2, 5)
+        # Delicate scalloped lace top band above the garter strap.
+        stock_t = np.where(z > .656, np.where(np.mod(round_ + rows, 2) == 0, 5, 3), stock_t)
+        stock_t = np.where(z < .492, np.maximum(stock_t - 1, 1), stock_t)
+        stock_rgb = cosmetics.dye(cosmetics.ALCHEMIST, stock_t)
+
+        on_garter = np.zeros(len(p), dtype=bool)
+        if len(p):
+            gd = np.linalg.norm(sym_p[:, None, :] - garter_arr[None, :, :], axis=2).min(axis=1)
+            on_garter = (gd < .0115) & (z > .633) & (z < .660)
+        garter_t = np.clip(18 + shade - ((np.abs(z - .637) < .0025) | (np.abs(z - .655) < .0025)).astype(int), 17, 20)
+        garter_stud = on_garter & (np.abs(z - .646) < .0045) & (np.mod(round_, 5) == 0)
+        garter_t = np.where(garter_stud, 22, garter_t)
+        stock_rgb = np.where(on_garter[:, None], cosmetics.dye(cosmetics.ALCHEMIST, garter_t), stock_rgb)
+
+        # --- 3. Tall Chunky Layered-Cuff Heeled Chestnut Leather Boots (NO pistons!) ---
+        boot_t = np.clip(14 + shade, 12, 16)
+        # Burnished front shin seam & stitched vamp cap.
+        boot_t = np.where((n[:, 1] > .45) & (z > .05) & (z < .31) & (np.abs(side - .046) < .016), np.minimum(boot_t + 1, 16), boot_t)
+        # Subtle front shin lacing seam & tiny brass eyelets running up the slim lower shaft!
+        shin_seam = (n[:, 1] > .45) & (z > .125) & (z < .295) & (np.abs(side - .046) < .0065)
+        boot_t = np.where(shin_seam, 12, boot_t)
+        shin_eyelets = (n[:, 1] > .45) & (z > .130) & (z < .290) & (np.abs(np.abs(side - .046) - .0075) < .0038) & (np.mod(rows, 4) == 0)
+        # Layered cuff creases & warm burnished rolled cuff top lip with brass edge studs.
+        boot_t = np.where(((z > .292) & (z < .306)) | ((z > .342) & (z < .358)), 12, boot_t)
+        boot_t = np.where((z > .462) & (n[:, 2] > .15), 16, boot_t)
+        cuff_studs = (z > .448) & (z < .466) & (np.mod(column + deep, 5) == 0)
+        # Contrast dark leather straps with brass grommets along the cuff cinch belt & ankle strap.
+        on_bstrap = ((z > .099) & (z < .125)) | ((z > .377) & (z < .411))
+        boot_t = np.where(on_bstrap, np.clip(13 + shade, 12, 15), boot_t)
+        boot_t = np.where((np.abs(z - .112) < .0035) | (np.abs(z - .394) < .0045), 15, boot_t)
+        strap_studs = ((np.abs(z - .394) < .0055) | (np.abs(z - .112) < .0045)) & (np.mod(column + deep, 5) == 0)
+        # Stitched toe cap & brass heel-guard trim at back of heel.
+        toe_stitch = (np.abs(forward - .095) < .0045) & (z > .020) & (z < .072)
+        boot_t = np.where(toe_stitch, 12, boot_t)
+        heel_trim = (forward < -.068) & (z > .022) & (z < .048) & (np.abs(side - .046) < .024)
+        boot_t = np.where(shin_eyelets | cuff_studs | strap_studs | heel_trim, 22, boot_t)
+
+        is_sole = (z < .020) | ((z < .035) & (forward > -.032) & (forward < .048))
+        boot_rgb = np.where(is_sole[:, None], cosmetics.dye(cosmetics.ALCHEMIST, np.where(z < .005, 24, 25)), cosmetics.dye(cosmetics.ALCHEMIST, boot_t))
+
+        # --- 4. Burnished Brass Gear/Gauge Hardware (garter buckle, ankle gear-boss, cuff buckle, cuff cog-dial & finial cap) ---
+        on_brass = np.zeros(len(p), dtype=bool)
+        for center_b, radius_b in brass_centers:
+            on_brass |= np.linalg.norm(sym_p - np.array(center_b), axis=1) < radius_b
+        brass_t = np.clip(22 + (n[:, 2] > .2).astype(int) - (n[:, 2] < -.3).astype(int), 21, 23)
+        # Etched turquoise/ivory gauge dial face on the front-outer cuff cogwheel!
+        dial_d = np.linalg.norm(sym_p - np.array(ct_p + ct_out * .006), axis=1)
+        brass_t = np.where(dial_d < .0095, np.where(dial_d < .004, 13, 27), brass_t)
+        brass_rgb = cosmetics.dye(cosmetics.ALCHEMIST, brass_t)
+
+        # Clean region blend: panties (z >= 0.80), stockings (z >= 0.488, or inner thigh radius inside cuff overlap), else boot.
+        calf_r = np.hypot(side - .050, forward + .028)
+        is_stocking = (z > .488) & (z < .75) | ((z >= .446) & (z <= .488) & (calf_r < .050))
+        result = np.where((z >= .80)[:, None], panty_rgb, np.where(is_stocking[:, None], stock_rgb, boot_rgb))
+        result = np.where(on_brass[:, None], brass_rgb, result)
+        return result
+
+    return points, polygons, paint, [False] * len(polygons), weights
 
 
 if __name__ == "__main__":

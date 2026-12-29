@@ -53,7 +53,21 @@ COLORS = {
     "bucket": ("WOOD", [["211f1c", "322f2b", "45413b", "59544c", "6d675d", "837c70"], ["180e0b", "271712", "37221a", "472d22", "56382b", "694838"]]),  # Weathered grey, tarred.
     "kettle_helm": ("STEEL", [["1b1716", "302a28", "49413d", "5e544e", "726760", "877b71"] + ["482b1f", "643f2b", "7c5137"]]),  # Rusty.
     "pot": ("POT", [["211c1a", "3a322e", "554b45", "6c615a", "82766d", "9a8d82"] + ["24150f", "3a2219", "50301f", "693e28", "7e4e32", "8f6040"]]),  # Rusty.
+    "bunny_ears": ("BUNNY_EARS", [
+        # Pure white fur all the way to tips (0-5, 9-11), soft pink inner ear (6-8), pearl-white headband (12-14).
+        ["8f939c", "b2b6bf", "d0d4dc", "e4e7ed", "f2f4f7", "fcfdfe"] + ["d87a90", "f09cb0", "fac2cf"] + ["e4e7ed", "f2f4f7", "fcfdfe"] + ["aeb2ba", "d4d8df", "eceff4"],
+        # Cocoa brown fur (0-5), warm cream-peach inner ear (6-8), espresso tips (9-11), dark leather headband (12-14).
+        ["2e1c14", "472c1f", "623f2c", "7a533c", "946a4f", "ad8366"] + ["9c6858", "c48b78", "e0b09e"] + ["140c09", "241610", "382319"] + ["1d100a", "3a2114", "5a3521"],
+        # Black fur (0-5, 9-11), rosy-pink inner ear (6-8), black headband (12-14).
+        ["0b0c10", "14161d", "1f222c", "2d313e", "3e4354", "52586c"] + ["a84d62", "cf6d84", "eb94a8"] + ["0e1016", "191c25", "282c38"] + ["0a0a0d", "181820", "292934"],
+        # Warm cinnamon-fawn fur (0-5), blush-cream inner ear (6-8), chocolate tips (9-11), tan headband (12-14).
+        ["663f22", "85552f", "a66e3e", "c48952", "dba26c", "edbc8a"] + ["b87868", "dc9c8c", "f2c2b4"] + ["3d2111", "59321b", "7a4829"] + ["4a2c16", "6b4122", "8c5830"],
+        # Pastel pink fur all the way to tips (0-5, 9-11), deeper rose inner ear (6-8), soft pink headband (12-14).
+        ["9e6372", "bd7e8e", "d99cac", "eab5c3", "f5ccd7", "fde2e9"] + ["b8506b", "d96c88", "f294ad"] + ["eab5c3", "f5ccd7", "fde2e9"] + ["b57c8b", "d69dab", "edc0cc"],
+    ]),
 }
+# Bunny ears: ivory-cream fur (0-5), soft peach-pink inner ear (6-8), smoky charcoal tips (9-11), slim chestnut headband (12-14).
+BUNNY_EARS = ["6a6052", "8e8372", "b0a491", "cac0ae", "ded6c6", "ede7dc"] + ["a66a60", "cb8c80", "e6b2a6"] + ["1d2129", "343b47", "555f6e"] + ["26150e", "47281a", "683d27"]
 # Six for denim, its stitches, three for the belt, two for the buckle, three for white leather, three for coloured leather, two for the sole's side, its bottom, and the dark inside.
 JEANS = ["10131a", "191e28", "222937", "2c3546", "394456", "4b586b"] + ["191e28"] + ["20130c", "38210f", "4f3119"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["4a0d10", "751417", "931c1e"] + ["a09c92", "c6c2b7"] + ["6a1316", "0a0f1a"]
 JEANS_LIGHT = ["333d47", "45535f", "586a78", "6a8090", "8197a5", "9badb8"] + ["4c5b68"] + ["0c0c0d", "19191b", "2a2a2d"] + ["6c6a66", "a5a29a"] + ["8f8d88", "b8b5ae", "d6d3cb"] + ["0b0b0c", "161618", "232326"] + ["a09c92", "c6c2b7"] + ["111113", "1c2733"]
@@ -4904,6 +4918,132 @@ def close_helm():
     return points_, polygons, painted, second, None, None, None, None, False
 
 
+def bunny_ears():
+    """Tall sculpted rabbit ears on a slim skull-hugging headband. Built as a loose hat so thick hair stays un-squished and mostly hides the band."""
+    cloth = Cloth()
+    BAND, EAR_OUT, EAR_IN = range(3)
+
+    # --- 1. Slim skull-hugging headband (from right temple over crown to left temple) ---
+    # Hugs tight to the male skull (only +1.5..5.5 mm off bare head, 13 mm wide) so thick hair naturally covers it.
+    arc_right = (
+        (.088, -.003, 1.706), (.087, -.003, 1.740), (.082, -.003, 1.773),
+        (.069, -.003, 1.795), (.050, -.003, 1.808), (.025, -.003, 1.812), (0.0, -.003, 1.813),
+    )
+    arc = list(arc_right) + [(-x, y, z) for x, y, z in reversed(arc_right[:-1])]
+    head_c = Vector((0.0, -.003, 1.700))
+    for i, pt in enumerate(arc):
+        p = Vector(pt)
+        out_v = Vector((p.x, 0.0, p.z - head_c.z)).normalized()
+        for tag, dy, dr in (("a", .0065, .0055), ("b", -.0065, .0055), ("c", -.0065, .0010), ("d", .0065, .0010)):
+            cloth.add(f"hb_{tag}{i}", p + Vector((0.0, dy, 0.0)) + out_v * dr, body.HEAD)
+    for i in range(len(arc) - 1):
+        mid = (Vector(arc[i]) + Vector(arc[i + 1])) * .5
+        cloth.face(f"hb_a{i} hb_b{i} hb_b{i + 1} hb_a{i + 1}", BAND, head_c)
+        cloth.face(f"hb_c{i} hb_d{i} hb_d{i + 1} hb_c{i + 1}", BAND, mid + (mid - head_c).normalized() * .1)
+        cloth.face(f"hb_d{i} hb_a{i} hb_a{i + 1} hb_d{i + 1}", BAND, mid - Vector((0, .05, 0)))
+        cloth.face(f"hb_b{i} hb_c{i} hb_c{i + 1} hb_b{i + 1}", BAND, mid + Vector((0, .05, 0)))
+    for idx, side_ref in ((0, (.04, -.003, 1.73)), (len(arc) - 1, (-.04, -.003, 1.73))):
+        cloth.face(f"hb_a{idx} hb_b{idx} hb_c{idx} hb_d{idx}", BAND, side_ref)
+
+    # --- 2. Two tall rounded rabbit ears turned slightly outward with subtle natural asymmetry ---
+    # Each ear has 8 rings vertically with a soft concave cupped inner-ear channel and plump rounded back/tip.
+    # Right ear (+X): turned slightly outward (+yaw), slightly more tilted out.
+    # Left ear (-X): turned slightly outward (-yaw), slightly taller & straighter.
+    ear_specs = (
+        ("er", Vector((.045, -.002, 1.795)), .244, .21, .28, .004),
+        ("el", Vector((-.043, -.002, 1.796)), .252, -.13, -.34, .002),
+    )
+    # (t_height, half_width, half_depth, scoop_depth) — fuller upper oval & softly rounded dome tip.
+    profile = (
+        (0.00, .017, .014, .000),
+        (0.14, .026, .016, .003),
+        (0.34, .034, .017, .006),
+        (0.56, .036, .017, .006),
+        (0.75, .033, .016, .005),
+        (0.88, .026, .013, .003),
+        (0.96, .017, .009, .001),
+        (1.00, .008, .0055, .000),
+    )
+    # 8 ring points around the ear cross-section: plump rounded oval with a narrower inner cup so pink stays well inside the fur rim.
+    ring_uv = (
+        (0.00, 0.50, True),    # 0: front center (recessed concave inner hollow)
+        (0.40, 0.86, True),    # 1: front-outer rounded ridge (fur border begins here)
+        (1.00, 0.30, False),   # 2: outer furry edge
+        (0.72, -0.74, False),  # 3: back-outer
+        (0.00, -1.00, False),  # 4: back furry spine
+        (-0.72, -0.74, False), # 5: back-inner
+        (-1.00, 0.30, False),  # 6: inner furry edge
+        (-0.40, 0.86, True),   # 7: front-inner rounded ridge (fur border begins here)
+    )
+    ear_axes = []
+    for tag, root, length, tilt_x, yaw, back_curve in ear_specs:
+        # Local frame: up axis tilted outward along X and slightly forward along +Y.
+        up_dir = Vector((math.sin(tilt_x), .09, math.cos(tilt_x))).normalized()
+        fwd_base = Vector((math.sin(yaw), math.cos(yaw), 0.0)).normalized()
+        side_dir = fwd_base.cross(up_dir).normalized()
+        fwd_dir = up_dir.cross(side_dir).normalized()
+        ear_axes.append((root, up_dir, fwd_dir, side_dir, length))
+        centers = []
+        for ri, (t, w, d, scoop) in enumerate(profile):
+            # Subtle graceful curve outward near top and slight forward sweep.
+            bend_x = math.sin(t * math.pi * .65) * (.010 if tilt_x > 0 else -.006)
+            bend_y = (t ** 1.8) * back_curve
+            cen = root + up_dir * (t * length) + Vector((bend_x, bend_y, 0.0))
+            centers.append(cen)
+            for k, (u, v, is_front) in enumerate(ring_uv):
+                local_y = v * d - (scoop if k == 0 else scoop * .22 if k in (1, 7) else 0.0)
+                pt = cen + side_dir * (u * w) + fwd_dir * local_y
+                cloth.add(f"{tag}_{ri}_{k}", pt, body.HEAD)
+        for ri in range(len(profile) - 1):
+            mid = (centers[ri] + centers[ri + 1]) * .5
+            for k in range(8):
+                m = (k + 1) % 8
+                # Front recessed hollow quads (k=0 and k=7) tagged EAR_IN for rosy-pink inner ear painting.
+                stf = EAR_IN if (k in (0, 7) and 1 <= ri <= 5) else EAR_OUT
+                cloth.face(f"{tag}_{ri}_{k} {tag}_{ri}_{m} {tag}_{ri + 1}_{m} {tag}_{ri + 1}_{k}", stf, mid)
+        cloth.face([f"{tag}_7_{k}" for k in range(8)], EAR_OUT, centers[6])
+        cloth.face([f"{tag}_0_{k}" for k in range(8)], EAR_OUT, centers[1])
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, rows = (np.floor(v * DENSITY + .5).astype(int) for v in (side, forward, z))
+        shade = (n[:, 2] > .42).astype(int) - (n[:, 2] < -.32).astype(int)
+        # Fine vertical fur-strand texture along the tall ears.
+        strand = np.floor((p[:, 0] + forward * .6) * DENSITY * .85)
+        fur_n = np.modf(np.abs(np.sin(strand * 12.9898 + 3.7) * 43758.5453))[0]
+        fur_grain = (np.mod(column + deep, 2) == 0).astype(int)
+
+        # Normalized height t along each ear (0 at crown base -> 1 at ear tip).
+        t_ear = np.clip((z - 1.795) / .246, 0.0, 1.0)
+
+        # 0..5: Warm ivory-cream fluffy rabbit fur, shaded softly near the base & outer edges.
+        fur_t = np.clip(4 + shade - (fur_n > .62).astype(int) * fur_grain - (t_ear < .18).astype(int), 1, 5)
+        # Soft creamy highlight along front fur rim bordering the inner ear.
+        fur_t = np.where((n[:, 1] > .35) & (t_ear > .18) & (t_ear < .78), np.minimum(fur_t + 1, 5), fur_t)
+
+        # 9..11: Smoky charcoal-slate gradient on the ear tips (feathered fur-tuft transition; white/pink variants remap 9..11 to fur).
+        tip_cut = .74 + .10 * (fur_n - .5)
+        tip_deep = .86 + .07 * (fur_n - .5)
+        is_tip = (stuff != BAND) & (t_ear > tip_cut)
+        tip_t = np.where(t_ear > tip_deep, 9, np.where(t_ear > (tip_cut + tip_deep) * .5, 10, 11))
+        # Left ear (-X) has slightly deeper smoky tip shading on the back like the reference.
+        left_smoky = (p[:, 0] < 0) & (stuff != BAND) & (t_ear > tip_cut - .05) & (n[:, 1] < .20)
+        tip_t = np.where(left_smoky & (t_ear > .78), np.maximum(tip_t - 1, 9), tip_t)
+
+        # 6..8: Soft rosy-peach inner ear hollow (warm center, slightly deeper shaded crease down middle).
+        in_t = np.where(t_ear < .28, 6, np.where(fur_n > .45, 7, 8))
+        in_t = np.where(t_ear > .74, 6, in_t)
+
+        # 12..14: Slim chestnut leather headband (hidden under thick hair, clean & neat when visible).
+        band_t = np.clip(13 + (n[:, 2] > .35).astype(int) - (n[:, 2] < -.25).astype(int), 12, 14)
+
+        tone = np.where(stuff == BAND, band_t, np.where(is_tip | left_smoky, tip_t, np.where(stuff == EAR_IN, in_t, fur_t)))
+        return dye(BUNNY_EARS, tone)
+
+    points_, polygons, painted, second, *_ = cloth.result(paint)
+    return points_, polygons, painted, second, None, None, None, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
