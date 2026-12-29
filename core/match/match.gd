@@ -708,17 +708,18 @@ func _hittable() -> Array:
 
 
 ## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
-func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1) -> bool:
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false) -> bool:
 	var push := direction * attack.knockback
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
 		get_player(id).knock_back(push)
 		return false
-	var bomb_hit := bomb_damage if bomb_damage >= 0 else roundi(attack.damage * attack.prop_damage_scale)
+	var hit_damage := attack.head_damage if on_head and attack.head_damage > 0 else attack.damage
+	var bomb_hit := bomb_damage if bomb_damage >= 0 else roundi(hit_damage * attack.prop_damage_scale)
 	if hurt_held_bomb(id, bomb_hit, by) and not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position + Vector3.UP)
 		return true
-	if not damage(id, attack.damage, push, by, attack.death):
+	if not damage(id, hit_damage, push, by, attack.death):
 		return false
 	var target := get_player(id)
 	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
@@ -1162,13 +1163,15 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 		if target == null or arrow.by_hand and id == arrow.by:
 			continue
 		var feet := target.global_position
-		var top := 0.4 if target.is_limp() else target.eye_height() - 0.1
+		var top := 0.4 if target.is_limp() else target.eye_height() + 0.1
 		var near := Geometry3D.get_closest_points_between_segments(from, to, feet + Vector3.UP * 0.4, feet + Vector3.UP * top)
 		if target.form == Player.Form.DEAD:
 			near = _pass_dead(target, from, to)
 		if near[0].distance_to(near[1]) < ARROW_REACH and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
-			strike = _strike.bind(id, arrow.attack, direction, arrow.by, arrow.attack.knockout_chance, arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE)
+			var on_head := not target.is_limp() and near[0].y > feet.y + target.eye_height() - NECK_DROP
+			var ko := maxf(arrow.attack.head_knockout_chance, arrow.attack.knockout_chance) if on_head else arrow.attack.knockout_chance
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE, on_head)
 			struck = target
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():

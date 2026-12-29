@@ -374,6 +374,14 @@ def _(i): return Mix(0.55).put(thump(0.24, near(72), 140, 22), 0, 1.2).put(burst
 @sound("bullet_land", 0.6, 2)
 def _(i): return Mix(0.45).put(knock("stone", near(900), 0.1), 0, 1.0).put(modes(0.22, [(near(2400), 0.5, 22), (near(3900), 0.3, 28)]), 0.01, 0.4).done()
 
+@sound("glock", 0.8, 2)
+def _(i):
+    """A crisp, snappy semi-auto pistol crack with a sharp slide clack."""
+    return Mix(0.45).put(burst(0.08, 1100, 9500, 42), 0, 1.25, 0.2).put(thump(0.18, near(88), 150, 22), 0, 1.1, 0.2).put(knock("metal", near(1900), 0.05), 0.025, 0.45).done(0.85, 1.2)
+
+@sound("glock_hit", 0.75, 2)
+def _(i): return Mix(0.35).put(thump(0.15, near(95), 120, 32), 0, 1.0).put(burst(0.08, 1100, 6800, 60), 0, 1.0).done()
+
 @sound("c4_press", 0.45)
 def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
 

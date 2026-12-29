@@ -1857,6 +1857,45 @@ def empty_flintlock():
     return flintlock(False)
 
 
+def glock(loaded=True):
+    """The Glock pistol, shooting towards +Y with its top towards +X and its grip on the origin."""
+    top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    slide_shift = 0.0 if loaded else -0.048
+    parts = [
+        # Squared matte-black polymer grip and magazine baseplate.
+        limb((-.095, -.045, 0), (.045, .022, 0), (.02, .022), .024, -.04, "black", front),
+        limb((-.106, -.05, 0), (-.092, -.042, 0), .023, .027, .06, "dark iron", front),
+        # Polymer lower frame / dust cover under the slide.
+        limb((.05, -.005, 0), (.05, .218, 0), .02, .016, -.02, "black", top),
+        # Squared polymer trigger guard and trigger.
+        limb((.045, .028, 0), (.008, .036, 0), .007, .007, .04, "black", front),
+        limb((.008, .036, 0), (.008, .105, 0), .007, .007, .04, "black", top),
+        limb((.008, .105, 0), (.045, .105, 0), .007, .007, .04, "black", front),
+        limb((.044, .065, 0), (.02, .056, 0), .005, .006, 0, "dark iron", front),
+        # Blocky flat-topped dark-iron slide (locks back when empty).
+        limb((.084, -.018 + slide_shift, 0), (.084, .232 + slide_shift, 0), .021, .021, .04, "dark iron", top),
+        # Ejection port accent on the right/top of the slide.
+        limb((.092, .072 + slide_shift, .01), (.092, .118 + slide_shift, .01), .012, .013, .08, "steel", top),
+        # Rear sight and bright front sight dot.
+        limb((.106, -.008 + slide_shift, -.011), (.106, .006 + slide_shift, -.011), .006, .006, .06, "black", top),
+        limb((.106, -.008 + slide_shift, .011), (.106, .006 + slide_shift, .011), .006, .006, .06, "black", top),
+        limb((.107, .212 + slide_shift, 0), (.107, .225 + slide_shift, 0), .005, .006, .1, "enamel", top),
+    ]
+    if loaded:
+        # Dark bore at the front of the slide.
+        parts.append(limb((.084, .231, 0), (.084, .236, 0), .01, .01, 0, "black", top))
+    else:
+        # Exposed steel barrel when the slide is locked back.
+        parts.append(limb((.084, .16, 0), (.084, .232, 0), .012, .012, .08, "steel", top))
+        parts.append(limb((.084, .231, 0), (.084, .236, 0), .008, .008, 0, "black", top))
+    return parts, False, PROPS.parent / "items/glock", 256
+
+
+def empty_glock():
+    """The same Glock with its slide locked back after the last round."""
+    return glock(False)
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -2383,7 +2422,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))
