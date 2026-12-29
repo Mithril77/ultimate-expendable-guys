@@ -4179,7 +4179,8 @@ def laced_shorts():
     mirrored = []
     for i, p in enumerate(list(points)):
         x, y, z = p
-        if abs(x) < 1e-5:
+        has_limb = any(b.removesuffix("_r").removesuffix("_l") in body.LIMBS for b in weights[i])
+        if abs(x) < 1e-5 and not has_limb:
             mirrored.append(i)
         else:
             mirrored.append(len(points))
