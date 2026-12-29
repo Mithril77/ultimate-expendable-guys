@@ -10,6 +10,7 @@ signal changed
 var new_hat := &"" ## The one the local player has just unlocked by finishing in it, until the round is over.
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
+const GRAPPLE := preload("res://content/items/grapple_hook/grapple.gd")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"normal"
 const WIN_CHEST := &"loot_chest" ## For winning a match.
@@ -85,6 +86,9 @@ var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 
 func _ready() -> void:
 	add_to_group(&"match")
+	var grapple := GRAPPLE.new()
+	grapple.name = "Grapple"
+	add_child(grapple)
 	set_mode(DEFAULT_MODE)
 	set_map(LOBBY_MAP)
 	Session.started.connect(_on_session_started)
