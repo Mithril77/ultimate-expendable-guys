@@ -102,6 +102,15 @@ const JETPACK_SIDE_ACCEL := 44.0 ## Directional rocket acceleration while holdin
 const JETPACK_MAX_SPEED := 26.0 ## Over 2.5x sprint speed; momentum makes it hard to control.
 const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
 
+const GRAPPLE_MIN_LENGTH := 1.8 ## Shortest the rope can be reeled in, in metres.
+const GRAPPLE_ATTACH_HEIGHT := 1.1 ## Chest height where the rope pulls on the player.
+const GRAPPLE_SWING_ACCEL := 26.0 ## Air steering acceleration to pump a swing with WASD.
+const GRAPPLE_REEL_SPEED := 11.0 ## How fast holding sprint shortens the rope.
+const GRAPPLE_PULL_MAX := 22.0 ## Max speed the rope pulls to take up slack or reel in.
+const GRAPPLE_MAX_SPEED := 32.0 ## Speed cap while swinging.
+const GRAPPLE_INITIAL_TUG := 6.0 ## Small pull toward the anchor when latching on.
+const GRAPPLE_RELEASE_BOOST := 5.5 ## Extra upward kick when jumping off a swing.
+
 const BODY_MEMORY := 128 ## Ticks. Replays never go back this far.
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
@@ -145,6 +154,9 @@ var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
 var jetpack_fuel := -1.0 ## Remaining jetpack fuel (0..100) while holding one, or -1 when not.
 var jetpacking := false ## True on ticks where the jetpack is actively firing.
+var grapple_active := false ## True while tethered to world geometry on a grapple rope.
+var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
+var grapple_length := 0.0 ## Current rope length in metres.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -579,18 +591,24 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		carried_by = 0
 		jetpack_fuel = -1.0
 		jetpacking = false
+		grapple_active = false
+		grapple_point = Vector3.ZERO
+		grapple_length = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
 	if form == Form.NONE:
 		velocity = Vector3.ZERO
+		grapple_active = false
 		return
 	var knocked := form != Form.GHOST and _take_events(tick)
 	_fit_collision(tick)
 	if carried_by != 0:
+		grapple_active = false
 		_step_carried()
 		return
 	if is_inside(tick):
+		grapple_active = false
 		velocity = Vector3.ZERO
 		fall_top = global_position.y
 		jump_tick = LONG_AGO
@@ -601,22 +619,28 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		return
 	var ride := null if form == Form.GHOST else _ride(tick)
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
+		grapple_active = false
 		_step_stuck(delta, tick)
 		jump_held = input.jump
 		return
 	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
+		grapple_active = false
 		_step_limp(delta, tick, knocked)
 		jump_held = input.jump
 		return
 	rotation.y = input.yaw
 	look_pitch = input.pitch
 	if form == Form.GHOST:
+		grapple_active = false
 		_fly(delta)
 		return
 	if input.jump and not jump_held:
 		jump_tick = tick
 	if stance == Stance.MANTLE:
+		grapple_active = false
 		_step_mantle(tick)
+	elif grapple_active:
+		_step_grapple(delta, tick)
 	else:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
@@ -711,7 +735,75 @@ func _take_events(tick: int) -> bool:
 			air_jump_until = event.tick + event.air_jump
 		if event.has("jetpack_fuel"):
 			jetpack_fuel = event.jetpack_fuel
+		if event.has("grapple"):
+			if event.grapple is Vector3:
+				grapple_active = true
+				grapple_point = event.grapple
+				grapple_length = maxf(GRAPPLE_MIN_LENGTH, float(event.get("grapple_length", GRAPPLE_MIN_LENGTH)))
+				stance = Stance.STAND
+				ground_tick = LONG_AGO
+				var chest := global_position + Vector3.UP * GRAPPLE_ATTACH_HEIGHT
+				var to_anchor := grapple_point - chest
+				if to_anchor.length_squared() > 0.01:
+					velocity += to_anchor.normalized() * GRAPPLE_INITIAL_TUG
+					if is_on_floor() and velocity.y < 4.5:
+						velocity.y = 4.5
+			else:
+				grapple_active = false
 	return knocked
+
+
+## Swings from `grapple_point` on a rope of `grapple_length`. Jump launches off,
+## crouch drops cleanly, sprint reels in, and WASD pumps the swing.
+func _step_grapple(delta: float, tick: int) -> void:
+	_fit_shape()
+	_refresh_floor()
+	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
+	if jump_wanted:
+		grapple_active = false
+		jump_tick = LONG_AGO
+		ground_tick = LONG_AGO
+		fall_top = global_position.y
+		_move(Vector3(velocity.x, 0.0, velocity.z), maxf(velocity.y + GRAPPLE_RELEASE_BOOST, JUMP_SPEED))
+		return
+	if input.descend:
+		grapple_active = false
+		fall_top = global_position.y
+		_move(Vector3(velocity.x, 0.0, velocity.z), velocity.y - GRAVITY * delta)
+		return
+	if stance != Stance.STAND and _has_headroom():
+		stance = Stance.STAND
+	fall_top = global_position.y
+	wall_jumped = false
+	air_jumped = false
+	if input.sprint:
+		grapple_length = maxf(GRAPPLE_MIN_LENGTH, grapple_length - GRAPPLE_REEL_SPEED * delta)
+	var chest := global_position + Vector3.UP * GRAPPLE_ATTACH_HEIGHT
+	var to_anchor := grapple_point - chest
+	var dist := to_anchor.length()
+	var vel := velocity
+	var grounded := is_on_floor() and velocity.y < SPRINGING
+	vel.y -= GRAVITY * delta
+	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
+	if not wish.is_zero_approx():
+		vel += wish * GRAPPLE_SWING_ACCEL * delta
+	if grounded and dist < grapple_length - 0.1:
+		var flat := _run(Vector3(vel.x, 0.0, vel.z), wish * _top_speed(), _grip() * delta)
+		vel = Vector3(flat.x, maxf(vel.y, 0.0), flat.z)
+	if dist > 0.01:
+		var dir := to_anchor / dist
+		var next_dist := (chest + vel * delta).distance_to(grapple_point)
+		if next_dist > grapple_length:
+			var outward := -vel.dot(dir)
+			if outward > 0.0:
+				vel += dir * outward
+		if dist > grapple_length:
+			var stretch := dist - grapple_length
+			vel += dir * minf(stretch / delta, GRAPPLE_PULL_MAX)
+		elif input.sprint:
+			vel += dir * minf(GRAPPLE_REEL_SPEED, dist / delta) * 0.35
+	vel = vel.limit_length(GRAPPLE_MAX_SPEED)
+	_move(Vector3(vel.x, 0.0, vel.z), vel.y)
 
 
 ## Held by the foot in a trap: can look around and fight, unless knocked out, but not go anywhere.

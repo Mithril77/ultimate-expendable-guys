@@ -1,12 +1,13 @@
 extends Node3D
-## Only the server resolves hits and moves bodies. Peers draw the cable from
-## the same item and player transforms the match already replicates.
+## Only the server resolves hits, reels loose targets and attaches grapple swings.
+## Peers draw swinging ropes from synced Player grapple state, and reel/miss
+## cables from the match RPCs.
 
 const HOOK := preload("res://content/items/grapple_hook/hook.tscn")
 const REACH := 20.0
-const LAUNCH_SPEED := 26.0
 const REEL_SPEED := 19.0
 const REEL_ACCEL := 110.0
+const PLAYER_PULL_MAX := 28.0
 const COOLDOWN_MS := 1100
 const STOP_DISTANCE := 1.15
 
@@ -16,7 +17,9 @@ var _pending: Dictionary[int, float] = {}
 var _ready_at: Dictionary[int, int] = {}
 var _reeling: Dictionary[int, int] = {} # Shooter -> loose item uid.
 var _expires: Dictionary[int, int] = {}
-var _cables: Dictionary[int, Dictionary] = {}
+var _anchors: Dictionary[int, Dictionary] = {} # Shooter -> {collider, since_tick}
+var _cables: Dictionary[int, Dictionary] = {} # Non-swing cables (items, players, misses).
+var _swing_cables: Dictionary[int, Dictionary] = {} # Active geometry-swing ropes driven by Player.grapple_active.
 
 
 func _ready() -> void:
@@ -28,8 +31,11 @@ func _reset(_reason: String) -> void:
 	_ready_at.clear()
 	_reeling.clear()
 	_expires.clear()
+	_anchors.clear()
 	for id: int in _cables.keys():
 		_cut(id)
+	for id: int in _swing_cables.keys():
+		_free_swing_cable(id)
 
 
 func _active_player(id: int) -> Player:
@@ -53,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"fire") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Session.is_online():
 		return
 	var player := _holder(multiplayer.get_unique_id())
-	if player and not player.visual.is_attacking():
+	if player and not player.visual.is_attacking() and not player.grapple_active:
 		_request.rpc_id(1, player.camera_rig.aside())
 
 
@@ -62,7 +68,8 @@ func _request(aside: float) -> void:
 	if not multiplayer.is_server() or not is_finite(aside):
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if Time.get_ticks_msec() < _ready_at.get(id, 0) or _reeling.has(id) or not _holder(id):
+	var player := _holder(id)
+	if Time.get_ticks_msec() < _ready_at.get(id, 0) or _reeling.has(id) or not player or player.grapple_active:
 		return
 	_pending[id] = clampf(aside, 0.0, 0.7)
 
@@ -81,6 +88,17 @@ func _physics_process(delta: float) -> void:
 			_reeling.erase(id)
 			_expires.erase(id)
 			_cut.rpc(id)
+	for id: int in _anchors.keys():
+		var anchor: Dictionary = _anchors[id]
+		var player := game.get_player(id)
+		if not player:
+			_anchors.erase(id)
+			continue
+		if not is_instance_valid(anchor.collider):
+			player.add_event({grapple = false})
+			_anchors.erase(id)
+		elif NetworkTime.tick >= anchor.since_tick and not player.grapple_active:
+			_anchors.erase(id)
 
 
 func _ray(player: Player, start: Vector3, end: Vector3) -> Dictionary:
@@ -145,8 +163,8 @@ func _fire(player: Player, aside: float) -> void:
 	if uid >= 0 and uid in _reeling.values():
 		return
 
-	# Consume the equipped copy on the server, even on a miss. The reel
-	# belongs to the match and can finish after the launcher disappears.
+	# Consume the equipped copy on the server, even on a miss. The reel or
+	# swing belongs to the match and can finish after the launcher disappears.
 	var inventory: Dictionary = game.state.players[id]
 	inventory.slots[inventory.active] = &""
 	inventory.fired[inventory.active] = 0
@@ -155,19 +173,29 @@ func _fire(player: Player, aside: float) -> void:
 	if uid >= 0:
 		_reeling[id] = uid
 		_expires[id] = Time.get_ticks_msec() + 1700
-		_cast.rpc(id, target, uid, 1.7, true)
-	elif hit.is_empty() or hit.collider is Player or closest < STOP_DISTANCE:
-		_cast.rpc(id, end, -1, 0.16, false)
+		_cast.rpc(id, target, uid, 0, 1.7, true)
+	elif not hit.is_empty() and hit.collider is Player and closest >= STOP_DISTANCE:
+		var victim := hit.collider as Player
+		if victim != player and victim.form == Player.Form.ALIVE:
+			var to_shooter := (player.global_position + Vector3.UP) - (victim.global_position + Vector3.UP)
+			var flight := clampf(to_shooter.length() / REEL_SPEED, 0.2, 0.7)
+			var pull := to_shooter / flight + Vector3.UP * (0.5 * Player.GRAVITY * flight * 0.5)
+			pull = pull.limit_length(PLAYER_PULL_MAX)
+			pull.x -= victim.velocity.x
+			pull.z -= victim.velocity.z
+			victim.add_event({velocity = pull, grapple = false})
+			_cast.rpc(id, hit.position, -1, victim.player_id, flight, true)
+		else:
+			_cast.rpc(id, end, -1, 0, 0.16, false)
+	elif hit.is_empty() or closest < STOP_DISTANCE:
+		_cast.rpc(id, end, -1, 0, 0.16, false)
 	else:
-		# Player events add horizontal velocity but take the higher vertical
-		# speed. Account for gravity once and let normal movement resume.
-		var offset := end - (player.global_position + Vector3.UP)
-		var flight := clampf(offset.length() / LAUNCH_SPEED, 0.18, 0.8)
-		var speed := offset / flight + Vector3.UP * (0.5 * Player.GRAVITY * flight)
-		speed.x -= player.velocity.x
-		speed.z -= player.velocity.z
-		player.add_event({velocity = speed})
-		_cast.rpc(id, end, -1, flight, true)
+		# Attach a swinging rope to solid geometry. Player._rollback_tick()
+		# runs the pendulum physics and syncs grapple_active/grapple_point.
+		var chest := player.global_position + Vector3.UP * Player.GRAPPLE_ATTACH_HEIGHT
+		var length := clampf(chest.distance_to(end), Player.GRAPPLE_MIN_LENGTH, REACH)
+		player.add_event({grapple = end, grapple_length = length})
+		_anchors[id] = {collider = hit.collider, since_tick = NetworkTime.tick + 2}
 
 
 func _anchor(body: LooseItem) -> Vector3:
@@ -219,15 +247,10 @@ func _guide_princess(body: LooseItem, delta: float) -> void:
 		part.linear_velocity = part.linear_velocity.move_toward(goal, REEL_ACCEL * delta)
 
 
-@rpc("authority", "call_local", "reliable")
-func _cast(id: int, target: Vector3, uid: int, seconds: float, latched: bool) -> void:
-	_cut(id)
+func _make_cable() -> Dictionary:
 	var tip := HOOK.instantiate() as MeshInstance3D
 	tip.visible = false
 	add_child(tip)
-	var player := game.get_player(id)
-	if player:
-		Sfx.play(&"arrow", player.global_position + Vector3.UP)
 	var rope := MeshInstance3D.new()
 	var wire := BoxMesh.new()
 	wire.size = Vector3(0.028, 0.028, 1.0)
@@ -238,7 +261,44 @@ func _cast(id: int, target: Vector3, uid: int, seconds: float, latched: bool) ->
 	rope.mesh = wire
 	rope.visible = false
 	add_child(rope)
-	_cables[id] = {rope = rope, tip = tip, latched = latched, target = target, uid = uid, left = seconds, age = 0.0}
+	return {rope = rope, tip = tip, age = 0.0}
+
+
+func _position_cable(cable: Dictionary, start: Vector3, end: Vector3) -> void:
+	var rope: MeshInstance3D = cable.rope
+	var tip: MeshInstance3D = cable.tip
+	var length := start.distance_to(end)
+	rope.visible = length > 0.05
+	tip.visible = length > 0.32
+	if rope.visible:
+		var dir := start.direction_to(end)
+		var up := Vector3.RIGHT if absf(dir.y) > 0.99 else Vector3.UP
+		rope.global_position = (start + end) * 0.5
+		rope.look_at(end, up)
+		tip.global_position = end - dir * 0.566
+		tip.global_basis = rope.global_basis.orthonormalized() * Basis(Vector3.RIGHT, -PI / 2.0)
+		var wire_length := maxf(0.01, length - 0.30)
+		rope.global_position = start + dir * wire_length * 0.5
+		rope.scale = Vector3(1, 1, wire_length)
+
+
+func _hand_origin(player: Player) -> Vector3:
+	return player.global_position + Vector3.UP * (player.eye_height() - 0.3) + player.global_basis.x * 0.25
+
+
+@rpc("authority", "call_local", "reliable")
+func _cast(id: int, target: Vector3, uid: int, target_player: int, seconds: float, latched: bool) -> void:
+	_cut(id)
+	var cable := _make_cable()
+	var player := game.get_player(id)
+	if player:
+		Sfx.play(&"arrow", player.global_position + Vector3.UP)
+	cable.latched = latched
+	cable.target = target
+	cable.uid = uid
+	cable.target_player = target_player
+	cable.left = seconds
+	_cables[id] = cable
 
 
 @rpc("authority", "call_local", "reliable")
@@ -249,6 +309,15 @@ func _cut(id: int) -> void:
 		_cables[id].rope.queue_free()
 		_cables[id].tip.queue_free()
 		_cables.erase(id)
+
+
+func _free_swing_cable(id: int) -> void:
+	if _swing_cables.has(id):
+		if is_instance_valid(_swing_cables[id].get("reel")):
+			_swing_cables[id].reel.queue_free()
+		_swing_cables[id].rope.queue_free()
+		_swing_cables[id].tip.queue_free()
+		_swing_cables.erase(id)
 
 
 func _process(delta: float) -> void:
@@ -264,22 +333,44 @@ func _process(delta: float) -> void:
 			var body := game.item_holder.get_node_or_null(str(cable.uid)) as LooseItem
 			if body:
 				cable.target = _anchor(body)
-		var start := player.global_position + Vector3.UP * (player.eye_height() - 0.3) + player.global_basis.x * 0.25
+		elif cable.target_player > 0:
+			var victim := game.get_player(cable.target_player)
+			if victim:
+				cable.target = victim.global_position + Vector3.UP * Player.GRAPPLE_ATTACH_HEIGHT
+		var start := _hand_origin(player)
 		var end := start.move_toward(cable.target, cable.age * 160.0)
 		if cable.latched and not cable.has("reel") and end.is_equal_approx(cable.target):
 			Sfx.play(&"hit_metal", end, -4.0)
 			cable.reel = Sfx.loop(&"grapple_reel_loop", player)
-		var rope: MeshInstance3D = cable.rope
-		var length := start.distance_to(end)
-		rope.visible = length > 0.05
-		var tip: MeshInstance3D = cable.tip
-		tip.visible = length > 0.32
-		if rope.visible:
-			rope.global_position = (start + end) * 0.5
-			var up := Vector3.RIGHT if absf(start.direction_to(end).y) > 0.99 else Vector3.UP
-			rope.look_at(end, up)
-			tip.global_position = end - start.direction_to(end) * 0.566
-			tip.global_basis = rope.global_basis.orthonormalized() * Basis(Vector3.RIGHT, -PI / 2.0)
-			var wire_length := maxf(0.01, length - 0.30)
-			rope.global_position = start + start.direction_to(end) * wire_length * 0.5
-			rope.scale = Vector3(1, 1, wire_length)
+		_position_cable(cable, start, end)
+
+	var active_swingers: Dictionary[int, bool] = {}
+	for node in game.player_holder.get_children():
+		var player := node as Player
+		if not player or not player.grapple_active:
+			continue
+		var id := player.player_id
+		active_swingers[id] = true
+		if not _swing_cables.has(id):
+			var swing := _make_cable()
+			swing.latched_sfx = false
+			Sfx.play(&"arrow", player.global_position + Vector3.UP)
+			_swing_cables[id] = swing
+		var cable: Dictionary = _swing_cables[id]
+		cable.age += delta
+		var start := _hand_origin(player)
+		var target := player.grapple_point
+		var end := start.move_toward(target, cable.age * 160.0)
+		if not cable.latched_sfx and end.is_equal_approx(target):
+			cable.latched_sfx = true
+			Sfx.play(&"hit_metal", target, -4.0)
+		if cable.latched_sfx and player.input.sprint:
+			if not is_instance_valid(cable.get("reel")):
+				cable.reel = Sfx.loop(&"grapple_reel_loop", player)
+		elif is_instance_valid(cable.get("reel")):
+			cable.reel.queue_free()
+			cable.erase("reel")
+		_position_cable(cable, start, end)
+	for id: int in _swing_cables.keys():
+		if not active_swingers.has(id):
+			_free_swing_cable(id)
