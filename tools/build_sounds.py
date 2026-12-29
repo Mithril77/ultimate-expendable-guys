@@ -645,18 +645,6 @@ def _(i):
     return x
 
 
-@sound("grapple_reel_loop", 0.27)
-def _(i):
-    """Hemp sliding through the barrel, with the pawl ticking over the spool."""
-    rope = 0.06 * looped(0.8, lambda f: peak(f, 950, 0.85))
-    clicks = []
-    for tooth in range(16):
-        tick = modes(0.06, [(780, 0.45, 110), (1830, 0.32, 145), (3170, 0.18, 180)])
-        tick += burst(0.06, 1200, 4900, 140)
-        clicks.append((tooth * 0.05 + rg.uniform(0, 0.003), tick * (1 if tooth % 4 == 0 else 0.72)))
-    return scattered(rope, 0.8, clicks)
-
-
 def save(name, x, level, loop):
     if not loop:
         loud = np.convolve(abs(x), np.ones(441) / 441, "same")

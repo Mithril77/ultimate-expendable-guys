@@ -1,8 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="ArrayMesh" path="res://content/items/grapple_hook/hook.obj" id="hook"]
-[ext_resource type="Material" path="res://content/items/grapple_hook/finish.tres" id="finish"]
-
-[node name="Hook" type="MeshInstance3D"]
-mesh = ExtResource("hook")
-surface_material_override/0 = ExtResource("finish")
