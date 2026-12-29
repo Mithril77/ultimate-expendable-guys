@@ -45,8 +45,8 @@ const TANGLE_SPEED := 2.0 ## The fastest anyone gets through them,
 const TANGLE_BRAKE := 90.0 ## and how quickly they slow down to that.
 
 const CROUCH_SPEED := 3.2
-const SLIDE_MIN_SPEED := 4.5 ## Crouching at this speed or faster slides instead.
-const SLIDE_START_SPEED := 10.8
+const SLIDE_MIN_SPEED := 8.5 ## Crouching at this speed or faster slides instead, above normal running.
+const SLIDE_START_SPEED := 10.0
 const SLIDE_MAX_START_SPEED := 19.0
 const SLIDE_BOOST := 1.5 ## Extra speed from starting a slide,
 const SLIDE_BOOST_LIMIT := 12.0 ## but never beyond this, or chained slides would keep getting faster.
@@ -196,6 +196,11 @@ func _ready() -> void:
 	visual.setup(self)
 	add_child(PlayerSounds.new())
 	add_child(_looks)
+
+
+func _exit_tree() -> void:
+	if NetworkTime.after_tick_loop.is_connected(_after_tick_loop):
+		NetworkTime.after_tick_loop.disconnect(_after_tick_loop)
 
 
 func is_local() -> bool:

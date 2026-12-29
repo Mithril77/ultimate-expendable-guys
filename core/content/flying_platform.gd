@@ -25,10 +25,21 @@ func _ready() -> void:
 		return
 	add_to_group(GROUP)
 	_way = Vector3((get_meta(&"def") as PropDef).flight(get_meta(&"rot"))) * Grid.TILE
-	NetworkRollback.on_prepare_tick.connect(func(tick: int) -> void: _put_body(tick + 1))
+	NetworkRollback.on_prepare_tick.connect(_on_prepare_tick)
 	NetworkRollback.after_loop.connect(_after_loop)
 	_shown_at = flown(NetworkTime.tick)
 	_put_body(NetworkTime.tick)
+
+
+func _exit_tree() -> void:
+	if NetworkRollback.on_prepare_tick.is_connected(_on_prepare_tick):
+		NetworkRollback.on_prepare_tick.disconnect(_on_prepare_tick)
+	if NetworkRollback.after_loop.is_connected(_after_loop):
+		NetworkRollback.after_loop.disconnect(_after_loop)
+
+
+func _on_prepare_tick(tick: int) -> void:
+	_put_body(tick + 1)
 
 
 ## How far it is from its first end at a tick.

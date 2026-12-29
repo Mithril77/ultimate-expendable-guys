@@ -374,7 +374,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	var is_bvr := state.rules.builder_vs_runners
 	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr else "Round %d" % state.round_number
 	var limit := state.placement_limit()
-	if limit > 1 and (not is_bvr or state.is_builder(local_id)):
+	if limit > 1 and not state.is_builder_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
 		round_name += ", prop %d of %d" % [state.placement_round, limit]
 	match state.phase:
 		MatchState.Phase.LOBBY:
@@ -392,6 +392,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return _runner_build_headline(state, me, round_name)
 			if not state.can_pick():
 				return round_name
+			if state.is_builder_weapon_pick():
+				return "%s: grab a weapon!  %d" % [round_name, clock]
 			return "%s: %s  %d" % [round_name, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
 			if is_bvr and state.is_runner(local_id):
@@ -434,4 +436,6 @@ func _runner_build_headline(state: MatchState, me: Dictionary, round_name: Strin
 			return round_name
 		return "%s: grab a weapon or potion!  %d" % [round_name, ceili(maxf(state.runner_pick_left, 0.0))]
 	var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
+	if state.is_builder_weapon_pick():
+		return "%s: %s is picking a weapon" % [round_name, builder_name]
 	return "%s: %s is building (prop %d of %d)" % [round_name, builder_name, state.placement_round, state.placement_limit()]

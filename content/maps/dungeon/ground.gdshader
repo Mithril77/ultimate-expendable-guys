@@ -21,7 +21,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (at.x > -8.6 && at.x < 16.6 && at.y > -33.0 && at.y < 24.1) {
+	if (at.x > -8.6 && at.x < 16.6 && at.y > -82.0 && at.y < 24.1) {
 		discard;
 	}
 	float away = length(VERTEX);
