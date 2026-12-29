@@ -35,6 +35,7 @@ var def: ItemDef
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
 var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
+var thrown_from := Vector3.INF ## Server only: where it was thrown from, for 2-point baskets.
 
 var _model: PigModel
 var _looks := StatusLooks.new()
@@ -61,6 +62,7 @@ var _fall_top := -INF
 static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	var loose := Pig.new()
 	loose.def = Registry.items[item.id]
+	loose.thrown_from = item.get("thrown_from", Vector3.INF)
 	loose._model = loose.def.scene.instantiate()
 	loose._model.position = Vector3.DOWN * MatchState.PIG_MIDDLE
 	loose.add_child(loose._model)

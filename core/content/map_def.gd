@@ -18,5 +18,7 @@ extends Resource
 @export var last_standing := false
 ## For Builder vs Runners: a runner spawn box with a gate and a long course to the finish where the builder starts.
 @export var builder_vs_runners := false
+## For Pig Basketball: a court with two team sides, two hoops, and a center pig spawn.
+@export var pig_basketball := false
 
 var id := &""

@@ -352,6 +352,12 @@ func _process(delta: float) -> void:
 		for id: int in state.runner_ids():
 			var runner: Dictionary = state.players[id]
 			lines.append("%s%s" % [runner.name, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if runner.finished else "" if runner.alive else "  (out)"])
+	elif not in_lobby and state.rules.pig_basketball:
+		lines.append("Red  %d / %d   |   Blue  %d / %d" % [state.team_scores[0], state.win_goal(), state.team_scores[1], state.win_goal()])
+		for team in 2:
+			for id: int in state.team_ids(team):
+				var member: Dictionary = state.players[id]
+				lines.append("[%s] %s%s" % [MatchState.team_name(team), member.name, "" if state.phase != MatchState.Phase.FIGHT or member.alive else "  (out)"])
 	else:
 		for player: Dictionary in state.players.values():
 			if in_lobby:
@@ -417,11 +423,17 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				if is_bvr:
 					var goal := "Stop the runners!" if state.is_builder(local_id) else "Reach the finish!"
 					return "%s\nGate opens in %d" % [goal, ceili(state.hold_left)]
+				if state.rules.pig_basketball:
+					var target := "Blue" if state.team_of(local_id) == 0 else "Red"
+					return "Throw the pig into the %s hoop!\nStarting in %d" % [target, ceili(state.hold_left)]
 				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
 				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
 				return "%s\nNext item in %d" % [goal, ceili(maxf(state.next_deal, 0.0))]
+			if state.rules.pig_basketball:
+				var target := "Blue" if state.team_of(local_id) == 0 else "Red"
+				return ("Score in the %s hoop!  %d" if me.alive else "You're out!  %d") % ([target, clock] if me.alive else [clock])
 			if is_bvr and state.is_builder(local_id):
 				return ("Stop the runners!  %d" if me.alive else "You're out!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective or is_bvr else "Fight!  %d") % clock

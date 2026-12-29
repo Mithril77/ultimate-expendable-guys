@@ -1982,6 +1982,314 @@ def portcullis():
     return [(boards, [], STANDING, HERE)]
 
 
+COURT = PROPS.parent / "maps/dungeon_court"
+COURT_MODELS = {"court_hall": 4096, "court_glow": 512}
+
+
+def court_hall():
+    """Enclosed castle dungeon basketball court: 5 tiles (20 m) wide x 10 tiles (40 m) long x 4 tiles (16 m) tall.
+    Stone walls with iron-grate windows 2 tiles (8 m) up, painted chalk court lines, and two 6 m high hoops."""
+    h = House()
+    flames = []
+    lights = []
+    half_x, half_z, high = 10.0, 20.0, 16.0
+
+    def put_lantern(wx, wy, wz, turn):
+        cage, flame = lantern(0, 0, 0)
+        h.put(cage, (wx, wy, wz), turn)
+        flames.append((flame, [], turn, np.array([wx, wy, wz], float)))
+
+    def court_ring(cx, cz, r_in, r_out, segs=32, y=0.018, a_start=0.0, a_end=2 * np.pi):
+        """A flat chalk-painted ring or arc on the court floor (y = 0), counter-clockwise so +Y faces up."""
+        boards = []
+        for i in range(segs):
+            a0 = a_start + (a_end - a_start) * i / segs
+            a1 = a_start + (a_end - a_start) * (i + 1) / segs
+            pts = [
+                (cx + r_in * np.cos(a0), -(cz + r_in * np.sin(a0))),
+                (cx + r_in * np.cos(a1), -(cz + r_in * np.sin(a1))),
+                (cx + r_out * np.cos(a1), -(cz + r_out * np.sin(a1))),
+                (cx + r_out * np.cos(a0), -(cz + r_out * np.sin(a0))),
+            ]
+            boards.append(Board(pts, y - .008, y, keep=(0,), stone="enamel", stamp="courtline"))
+        h.put(boards, HERE, LAID)
+
+    # --- Exact collision for floor, 4 walls, and ceiling ---
+    h.slab(-half_x - .8, half_x + .8, -1.0, 0.0, -half_z - .8, half_z + .8)
+    h.slab(-half_x - .8, -half_x, 0.0, high + .8, -half_z - .8, half_z + .8)
+    h.slab(half_x, half_x + .8, 0.0, high + .8, -half_z - .8, half_z + .8)
+    h.slab(-half_x - .8, half_x + .8, 0.0, high + .8, -half_z - .8, -half_z)
+    h.slab(-half_x - .8, half_x + .8, 0.0, high + .8, half_z, half_z + .8)
+    h.slab(-half_x - .8, half_x + .8, high, high + 1.0, -half_z - .8, half_z + .8)
+
+    # --- Flagstone floor & ceiling (tiled in 10x10 m squares so UVs stay crisp) ---
+    flags = Masonry(np.random.default_rng(811), (-.2, 10.4), (-.2, 10.4), (.5, .85), (.55, 1.1))
+    for ix, x0 in enumerate((-10.0, 0.0)):
+        for iz, z0 in enumerate((-20.0, -10.0, 0.0, 10.0)):
+            h.put([Board(box(x0, x0 + 10.0, -(z0 + 10.0), -z0), -.1, 0.0, keep=(0,), stone=flags,
+                swatch=("courtflags", 10.2, 10.2, -x0, z0 + 10.0))], HERE, LAID)
+            h.put([Board(box(x0, x0 + 10.0, -(z0 + 10.0), -z0), high, high + .35, keep=(1,), stone=flags,
+                swatch=("courtflags", 10.2, 10.2, -x0, z0 + 10.0))], HERE, LAID)
+
+    # --- Ceiling timber rafters across the 20 m span (split into 10 m halves for atlas packing) ---
+    for z in (-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0):
+        for x0 in (-10.0, 0.0):
+            h.put([Board(box(x0, x0 + 10.0, high - .55, high + .05), z - .24, z + .24, -.12, stamp="crafter")])
+
+    # --- Painted basketball court lines on the ground ---
+    # Halfway line across z = 0, center circle, rings around each hoop, and 3-tile (12 m) 2-point arcs.
+    for x0, x1 in ((-9.6, 0.0), (0.0, 9.6)):
+        h.put([Board(box(x0, x1, -.13, .13), .010, .018, keep=(0,), stone="enamel", stamp="courtline")], HERE, LAID)
+    court_ring(0.0, 0.0, 3.07, 3.33, segs=36)
+    two_pt_span = np.arcsin(9.6 / 12.0)  # Meets the sidelines cleanly at x = +-9.6 m.
+    for hz in (-17.0, 17.0):
+        court_ring(0.0, hz, 2.57, 2.83, segs=32)
+        mid_ang = np.pi / 2 if hz < 0 else -np.pi / 2
+        court_ring(0.0, hz, 11.87, 12.13, segs=32, a_start=mid_ang - two_pt_span, a_end=mid_ang + two_pt_span)
+
+    # --- Stone dungeon walls: lower course (0..8 m) + upper course (8..16 m) with grate windows 2 tiles up ---
+    side_windows = [(2.5, 1.6, 0.2, 3.2, "window"), (7.5, 1.6, 0.2, 3.2, "window")]
+    end_windows = [(3.0, 1.6, 0.2, 3.2, "window"), (7.0, 1.6, 0.2, 3.2, "window")]
+
+    # West wall (x = -10.25) and East wall (x = +10.25), four 10 m bays each.
+    for i, z0 in enumerate((-20.0, -10.0, 0.0, 10.0)):
+        z1 = z0 + 10.0
+        h.wall((-half_x - .25, z0), (-half_x - .25, z1), 0.0, 8.0, (), seed=820 + i, solid=False, thick=.25)
+        h.wall((-half_x - .25, z0), (-half_x - .25, z1), 8.0, 8.0, side_windows, seed=830 + i, solid=False, thick=.25)
+        h.wall((half_x + .25, z1), (half_x + .25, z0), 0.0, 8.0, (), seed=840 + i, solid=False, thick=.25)
+        h.wall((half_x + .25, z1), (half_x + .25, z0), 8.0, 8.0, side_windows, seed=850 + i, solid=False, thick=.25)
+
+    # North wall (z = -20.25, Red side) and South wall (z = +20.25, Blue side), two 10 m bays each.
+    for i, x0 in enumerate((-10.0, 0.0)):
+        x1 = x0 + 10.0
+        h.wall((x1, -half_z - .25), (x0, -half_z - .25), 0.0, 8.0, (), seed=860 + i, solid=False, thick=.25)
+        h.wall((x1, -half_z - .25), (x0, -half_z - .25), 8.0, 8.0, end_windows, seed=870 + i, solid=False, thick=.25)
+        h.wall((x0, half_z + .25), (x1, half_z + .25), 0.0, 8.0, (), seed=880 + i, solid=False, thick=.25)
+        h.wall((x0, half_z + .25), (x1, half_z + .25), 8.0, 8.0, end_windows, seed=890 + i, solid=False, thick=.25)
+
+    # Stone pilasters at bay joins + string course ledge at y = 8 m (2 tiles up), in 8-10 m chunks.
+    for z in (-10.0, 0.0, 10.0):
+        for y0 in (0.0, 8.0):
+            h.put([Board(box(-half_x - .1, -half_x + .28, y0, y0 + 8.0), z - .32, z + .32, .06, stamp="cpilaster", stone="stack")])
+            h.put([Board(box(half_x - .28, half_x + .1, y0, y0 + 8.0), z - .32, z + .32, .06, stamp="cpilaster", stone="stack")])
+    for x in (-half_x + .2, half_x - .2):
+        for z0 in (-20.0, -10.0, 0.0, 10.0):
+            h.put([Board(box(x - .24, x + .24, 7.82, 8.12), z0, z0 + 10.0, .08, stamp="cstring", stone="block")])
+    for z in (-half_z + .2, half_z - .2):
+        for x0 in (-10.0, 0.0):
+            h.put([Board(box(x0, x0 + 10.0, 7.82, 8.12), z - .24, z + .24, .08, stamp="cstring", stone="block")])
+
+    # --- Basketball Hoops at y = 6.0 m (rim center at z = +-17.0, backboard at z = +-18.15) ---
+    PLAIN.setdefault("team_blue", ["0d1a33", "142a4f", "1d3d70", "275291", "346ab0", "4a84cc", "68a0e0", "8ebef0"])
+    for sign, team_stone in ((-1, "red"), (1, "team_blue")):
+        # sign = -1 is North/Red end (faces +Z); sign = +1 is South/Blue end (faces -Z).
+        rim_z = sign * 17.0
+        board_z = sign * 18.15
+        wall_z = sign * half_z
+        z0, z1 = sorted((board_z, wall_z))
+        # Iron mounting arms and diagonal braces into the stone end wall.
+        for bx in (-1.15, 1.15):
+            for by in (5.9, 7.4):
+                h.put([Board(box(bx - .08, bx + .08, by - .08, by + .08), z0, z1, .04, stamp="hstrut", stone="dark iron")])
+            # Diagonal lower brace.
+            pts = [(z0, 5.9), (z1, 4.7), (z1, 4.92), (z0, 6.12)] if sign > 0 else [(z0, 4.7), (z1, 5.9), (z1, 6.12), (z0, 4.92)]
+            h.put([Board(pts, bx - .06, bx + .06, .04, stamp="hbrace", stone="dark iron")], HERE, facing(90))
+        # Wooden backboard (3.2 m wide x 2.2 m tall, y = 5.6..7.8) with iron rim and team-colored target box.
+        h.put([Board(box(-1.6, 1.6, 5.6, 7.8), board_z - .08, board_z + .08, .05, stamp="hboard")])
+        h.slab(-1.6, 1.6, 5.6, 7.8, board_z - .1, board_z + .1)
+        # Iron border frame around backboard.
+        for bx in (-1.62, 1.54):
+            h.put([Board(box(bx, bx + .08, 5.56, 7.84), board_z - .11, board_z + .11, .04, stamp="hframe", stone="dark iron")])
+        for by in (5.56, 7.76):
+            h.put([Board(box(-1.62, 1.62, by, by + .08), board_z - .11, board_z + .11, .04, stamp="hframe", stone="dark iron")])
+        # Team-colored inner target square on the front face of the backboard.
+        face_z = board_z - sign * .09
+        fz0, fz1 = sorted((face_z, face_z - sign * .03))
+        h.put([
+            Board(box(-.62, .62, 6.02, 6.12), fz0, fz1, .0, stamp=f"htarget_{team_stone}", stone=team_stone),
+            Board(box(-.62, .62, 6.98, 7.08), fz0, fz1, .0, stamp=f"htarget_{team_stone}", stone=team_stone),
+            Board(box(-.62, -.52, 6.12, 6.98), fz0, fz1, .0, stamp=f"htarget_{team_stone}", stone=team_stone),
+            Board(box(.52, .62, 6.12, 6.98), fz0, fz1, .0, stamp=f"htarget_{team_stone}", stone=team_stone),
+        ])
+        # Rim mounting bracket connecting backboard to rim.
+        mz0, mz1 = sorted((board_z - sign * .08, rim_z + sign * .88))
+        h.put([Board(box(-.18, .18, 5.93, 6.07), mz0, mz1, .04, stamp="hmount", stone="ember")], solid=True)
+        # Octagonal basketball rim at y = 6.0 m (inner radius 0.85 m, outer radius 0.97 m) with solid collision.
+        rim_segs = 8
+        r_in, r_out = 0.85, 0.97
+        for i in range(rim_segs):
+            a0, a1 = 2 * np.pi * i / rim_segs + np.pi / rim_segs, 2 * np.pi * (i + 1) / rim_segs + np.pi / rim_segs
+            pts = [
+                (r_in * np.cos(a0), -(rim_z + r_in * np.sin(a0))),
+                (r_in * np.cos(a1), -(rim_z + r_in * np.sin(a1))),
+                (r_out * np.cos(a1), -(rim_z + r_out * np.sin(a1))),
+                (r_out * np.cos(a0), -(rim_z + r_out * np.sin(a0))),
+            ]
+            h.put([Board(pts, 5.94, 6.06, .0, stamp="hrim", stone="ember")], HERE, LAID, solid=True)
+        # Hanging rope net below the rim (visual only, non-colliding so pigs drop cleanly through).
+        r_bot = 0.60
+        for i in range(rim_segs):
+            a0 = 2 * np.pi * i / rim_segs + np.pi / rim_segs
+            a1 = 2 * np.pi * (i + 1) / rim_segs + np.pi / rim_segs
+            x0, z_0 = r_in * np.cos(a0), rim_z + r_in * np.sin(a0)
+            x1, z_1 = r_bot * np.cos(a0), rim_z + r_bot * np.sin(a0)
+            xm, zm = (x0 + x1) / 2, (z_0 + z_1) / 2
+            ang = np.degrees(np.arctan2(x0, z_0 - rim_z))
+            h.put([Board([(-.03, 0), (.03, 0), (.03, .95), (-.03, .95)], -.03, .03, .0, stamp="hnet", stone="rope")],
+                (xm, 5.02, zm), facing(ang))
+            # Lower net ring segment.
+            bx0, bz0 = r_bot * np.cos(a0), rim_z + r_bot * np.sin(a0)
+            bx1, bz1 = r_bot * np.cos(a1), rim_z + r_bot * np.sin(a1)
+            mx, mz = (bx0 + bx1) / 2, (bz0 + bz1) / 2
+            seg_len = np.hypot(bx1 - bx0, bz1 - bz0)
+            seg_ang = np.degrees(np.arctan2(bz0 - bz1, bx1 - bx0))
+            h.put([Board(box(-seg_len / 2, seg_len / 2, 5.02, 5.08), -.025, .025, .0, stamp="hnet", stone="rope")],
+                (mx, 0.0, mz), facing(seg_ang))
+        # Team banners hanging on the end wall flanking the hoop, with pig face emblems.
+        bz = wall_z - sign * .14
+        bz0, bz1 = sorted((bz, bz - sign * .06))
+        front_z = bz - sign * .06
+        hz0, hz1 = sorted((front_z, front_z - sign * .025))
+        sz0, sz1 = sorted((front_z - sign * .025, front_z - sign * .045))
+        ez0, ez1 = sorted((front_z - sign * .025, front_z - sign * .040))
+        nz0, nz1 = sorted((front_z - sign * .045, front_z - sign * .058))
+        for bx in (-4.8, 4.8):
+            h.put([
+                Board(box(bx - .75, bx + .75, 2.8, 6.8), bz0, bz1, .0, stamp=f"cbanner_{team_stone}", stone=team_stone),
+                Board(box(bx - .9, bx + .9, 6.8, 6.96), bz0 - .04, bz1 + .04, .04, stamp="cbannerpole", stone="dark iron"),
+                # Pig head and ears
+                Board(box(bx - .44, bx + .44, 4.55, 5.38), hz0, hz1, .0, stamp="bpighead", stone="pig"),
+                Board(box(bx - .54, bx - .26, 5.22, 5.56), hz0, hz1, -.14, stamp="bpigear", stone="pig"),
+                Board(box(bx + .26, bx + .54, 5.22, 5.56), hz0, hz1, -.14, stamp="bpigear", stone="pig"),
+                # Snout
+                Board(box(bx - .24, bx + .24, 4.68, 5.00), sz0, sz1, .16, stamp="bpigsnout", stone="pig"),
+                # Eyes
+                Board(box(bx - .28, bx - .15, 5.08, 5.22), ez0, ez1, .0, stamp="bpigeye", stone="black"),
+                Board(box(bx + .15, bx + .28, 5.08, 5.22), ez0, ez1, .0, stamp="bpigeye", stone="black"),
+                # Nostrils
+                Board(box(bx - .12, bx - .04, 4.76, 4.92), nz0, nz1, .0, stamp="bpignostril", stone="black"),
+                Board(box(bx + .04, bx + .12, 4.76, 4.92), nz0, nz1, .0, stamp="bpignostril", stone="black"),
+            ])
+
+    # --- Big double-tier medieval iron chandelier hanging over center court (y = 11.2..15.8 m) ---
+    # Central iron chain/rod from the center rafter down to the lower hub.
+    h.put([
+        Board(box(-.12, .12, 10.9, 15.8), -.12, .12, .0, stamp="chandrod", stone="dark iron"),
+        Board(box(-.35, .35, 11.0, 11.45), -.35, .35, .04, stamp="chandhub", stone="dark iron"),
+        Board(box(-.26, .26, 12.55, 12.9), -.26, .26, .04, stamp="chandhub2", stone="dark iron"),
+        Board(box(-.24, .24, 14.1, 14.45), -.24, .24, .04, stamp="chandcollar", stone="dark iron"),
+    ])
+    for tier_y, r_in, r_out, segs, spokes, n_candles in ((11.2, 3.0, 3.24, 16, 8, 12), (12.7, 1.55, 1.75, 12, 6, 6)):
+        # Iron wheel ring
+        for i in range(segs):
+            a0, a1 = 2 * np.pi * i / segs, 2 * np.pi * (i + 1) / segs
+            pts = [
+                (r_in * np.cos(a0), -(r_in * np.sin(a0))),
+                (r_in * np.cos(a1), -(r_in * np.sin(a1))),
+                (r_out * np.cos(a1), -(r_out * np.sin(a1))),
+                (r_out * np.cos(a0), -(r_out * np.sin(a0))),
+            ]
+            h.put([Board(pts, tier_y - .12, tier_y + .14, .0, stamp="chandring", stone="dark iron")], HERE, LAID)
+        # Iron spokes from hub to ring
+        for i in range(spokes):
+            ang = 360.0 * i / spokes
+            h.put([Board(box(0.0, r_in, tier_y - .06, tier_y + .06), -.05, .05, .0, stamp="chandspoke", stone="dark iron")], HERE, facing(ang))
+        # Diagonal suspension chains from ring inward and up to the central collar (y = 14.25)
+        for i in range(4):
+            ang = 90.0 * i + 45.0
+            rad = np.radians(ang)
+            r_mid = (r_in + r_out) / 2
+            dx, dy = r_mid, 14.25 - (tier_y + .14)
+            length = np.hypot(dx, dy)
+            tilt = -np.arctan2(dy, dx)
+            rot = facing(ang) @ np.array([[np.cos(tilt), -np.sin(tilt), 0], [np.sin(tilt), np.cos(tilt), 0], [0, 0, 1]])
+            h.put([Board(box(-length, 0.0, -.045, .045), -.045, .045, .0, stamp="chandchain", stone="iron")],
+                (r_mid * np.cos(rad), tier_y + .14, -r_mid * np.sin(rad)), rot)
+        # Candle cups, wax candles, and glowing flames around the ring
+        r_c = (r_in + r_out) / 2
+        for i in range(n_candles):
+            a = 2 * np.pi * i / n_candles
+            cx, cz = r_c * np.cos(a), r_c * np.sin(a)
+            h.put([
+                Board(box(-.13, .13, tier_y + .14, tier_y + .20), -.13, .13, .0, stamp="chandcup", stone="dark iron"),
+                Board(box(-.065, .065, tier_y + .20, tier_y + .54), -.065, .065, .0, stamp="chandwax", stone="enamel"),
+            ], (cx, 0.0, cz))
+            flame = [Board([(-.045, 0), (.045, 0), (.012, .18), (-.012, .18)], -.045, .045, .15, stamp="cflame", stone="ember")]
+            flames.append((flame, [], STANDING, np.array([cx, tier_y + .54, cz], float)))
+
+    # --- Band posters from the lobby scattered and clustered around the dungeon walls ---
+    court_posters = [
+        # West wall (x = -half_x)
+        ("GOOSEFIST", -half_x + .03, 2.55, -13.3, 90, 4.5),
+        ("SIR MILDEW", -half_x + .03, 3.35, -12.0, 90, -5.0),
+        ("WIZARD TAX", -half_x + .03, 1.95, -11.7, 90, 2.2),
+        ("VOID CASSEROLE", -half_x + .03, 2.85, -7.2, 90, -3.5),
+        ("RAT TRIBUNAL", -half_x + .03, 3.25, -3.4, 90, -4.2),
+        ("GOOSEFIST", -half_x + .03, 2.30, -2.1, 90, 5.5),
+        ("SIR MILDEW", -half_x + .03, 3.75, -1.9, 90, -1.8),
+        ("WIZARD TAX", -half_x + .03, 2.40, 2.3, 90, 3.8),
+        ("VOID CASSEROLE", -half_x + .03, 3.55, 3.4, 90, -4.8),
+        ("RAT TRIBUNAL", -half_x + .03, 2.75, 7.6, 90, 2.6),
+        ("GOOSEFIST", -half_x + .03, 2.15, 8.8, 90, -6.0),
+        ("SIR MILDEW", -half_x + .03, 3.00, 12.6, 90, 3.2),
+        # East wall (x = +half_x)
+        ("VOID CASSEROLE", half_x - .03, 2.95, -13.0, -90, -4.0),
+        ("WIZARD TAX", half_x - .03, 2.25, -11.8, -90, 5.2),
+        ("SIR MILDEW", half_x - .03, 3.30, -8.3, -90, -2.4),
+        ("RAT TRIBUNAL", half_x - .03, 2.15, -7.1, -90, 4.8),
+        ("GOOSEFIST", half_x - .03, 3.65, -6.8, -90, -5.5),
+        ("WIZARD TAX", half_x - .03, 2.65, -2.3, -90, 2.8),
+        ("VOID CASSEROLE", half_x - .03, 3.15, 1.7, -90, -3.6),
+        ("GOOSEFIST", half_x - .03, 2.10, 2.9, -90, 4.4),
+        ("SIR MILDEW", half_x - .03, 3.60, 3.2, -90, -2.2),
+        ("RAT TRIBUNAL", half_x - .03, 2.90, 7.9, -90, -4.5),
+        ("WIZARD TAX", half_x - .03, 2.40, 11.9, -90, 3.6),
+        ("VOID CASSEROLE", half_x - .03, 3.45, 13.1, -90, -5.2),
+        # End wall outer corners (below the lanterns, outside the banners)
+        ("RAT TRIBUNAL", -7.7, 2.25, -half_z + .03, 0, -4.0),
+        ("GOOSEFIST", 7.8, 2.40, -half_z + .03, 0, 3.5),
+        ("SIR MILDEW", -7.8, 2.35, half_z - .03, 180, 4.2),
+        ("WIZARD TAX", 7.7, 2.20, half_z - .03, 180, -3.8),
+    ]
+    for idx, (name, px, py, pz, yaw, lean) in enumerate(court_posters):
+        a, picture = np.radians(lean), poster(name)
+        turn = facing(yaw) @ np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+        at = np.array([px, py, pz], float)
+
+        def show(image, where, turn=turn, at=at, picture=picture):
+            local = (where - at) @ turn
+            image[:] = picture[np.clip(((.6875 - local[..., 1]) * 128).astype(int), 0, 175), np.clip(((local[..., 0] + .5) * 128).astype(int), 0, 127)]
+        h.put(
+            [Board(box(-.5, .5, -.6875, .6875), 0, .015, keep=(0,), stone="bone", stamp=f"cposter_{name}_{idx}", decal=show)]
+            + [Board(box(b - .035, b + .035, c - .035, c + .035), 0, .02, keep=(0,), stone="enamel", stamp="tape", tone=.1) for b in (-.47, .47) for c in (-.66, .66)],
+            at, turn,
+        )
+
+    # --- Wall lanterns and warm OmniLight3Ds ---
+    for z in (-15.0, -5.0, 5.0, 15.0):
+        put_lantern(-half_x + .04, 4.2, z, facing(90))
+        put_lantern(half_x - .04, 4.2, z, facing(-90))
+        lights.append((-6.0, 6.5, z, 3.2, 20.0))
+        lights.append((6.0, 6.5, z, 3.2, 20.0))
+    for x in (-7.5, 7.5):
+        put_lantern(x, 4.2, -half_z + .04, STANDING)
+        put_lantern(x, 4.2, half_z - .04, facing(180))
+    lights.append((0.0, 9.0, -15.5, 3.6, 22.0))
+    lights.append((0.0, 9.0, 15.5, 3.6, 22.0))
+    lights.append((0.0, 10.6, 0.0, 5.0, 30.0))
+
+    h.scene("court_hall", lights, COURT)
+    court_hall.flames = flames
+    return h.parts
+
+
+def court_glow():
+    """The glowing flames of the dungeon court lanterns."""
+    if not hasattr(court_hall, "flames"):
+        court_hall()
+    return court_hall.flames
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
@@ -1990,7 +2298,8 @@ if __name__ == "__main__":
     DRESSING.mkdir(exist_ok=True)
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, "dressing_room", "vault", *CHESTS]:
+    COURT.mkdir(exist_ok=True)
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *COURT_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FARM_MODELS:
@@ -1999,6 +2308,8 @@ if __name__ == "__main__":
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
         elif name in DUNGEON_MODELS:
             build(name, globals()[name](), False, DUNGEON, DUNGEON_MODELS[name])
+        elif name in COURT_MODELS:
+            build(name, globals()[name](), False, COURT, COURT_MODELS[name])
         elif name == "dressing_room":
             build(name, dressing_room(), False, DRESSING, 2048)
         elif name == "vault":

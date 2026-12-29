@@ -108,6 +108,10 @@ func _physics_process(delta: float) -> void:
 			set_map(state.next_map) # Not every mode has a pick phase before it.
 			if state.rules.builder_vs_runners:
 				_respawn_bvr_fight()
+			elif state.rules.pig_basketball:
+				_respawn_teams(state.hold_left)
+				state.spawn_pig(map.pig_spawn_position())
+				state.spawn_court_gear(Registry.props, map.gear_spawn_positions())
 			else:
 				_respawn_everyone(Player.Form.ALIVE, state.hold_left)
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
@@ -1376,6 +1380,29 @@ func _respawn_bvr_fight() -> void:
 		var player := get_player(runners[i])
 		if player and player.form != Player.Form.ALIVE:
 			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE)
+
+
+func _respawn_teams(hold_seconds := 0.0) -> void:
+	_forget_fight()
+	for team in 2:
+		var spawns := map.team_spawn_transforms(team)
+		spawns.shuffle()
+		var members := state.team_ids(team)
+		for i in members.size():
+			var player := get_player(members[i])
+			if player:
+				player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE, hold_seconds)
+
+
+## Server only. Called by BasketballHoop when a pig (alive or dead) is sucked through the rim.
+func score_basket(team: int, at: Vector3, points := 1) -> bool:
+	if not multiplayer.is_server():
+		return false
+	if state.score_basket(team, points):
+		hear(&"pig_oink_1", at)
+		_dirty = true
+		return true
+	return false
 
 
 ## Plays a sound for everyone, for things only the server notices.

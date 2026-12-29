@@ -1,0 +1,265 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/maps/dungeon_court/court_hall.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/dungeon_court/court_hall.png" id="png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="shape1"]
+size = Vector3(21.600, 1.000, 41.600)
+
+[sub_resource type="BoxShape3D" id="shape2"]
+size = Vector3(0.800, 16.800, 41.600)
+
+[sub_resource type="BoxShape3D" id="shape3"]
+size = Vector3(0.800, 16.800, 41.600)
+
+[sub_resource type="BoxShape3D" id="shape4"]
+size = Vector3(21.600, 16.800, 0.800)
+
+[sub_resource type="BoxShape3D" id="shape5"]
+size = Vector3(21.600, 16.800, 0.800)
+
+[sub_resource type="BoxShape3D" id="shape6"]
+size = Vector3(21.600, 1.000, 41.600)
+
+[sub_resource type="BoxShape3D" id="shape7"]
+size = Vector3(3.200, 2.200, 0.200)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape8"]
+points = PackedVector3Array(-0.180, 5.930, -18.070, -0.180, 5.930, -17.880, 0.180, 5.930, -18.070, 0.180, 5.930, -17.880, 0.180, 6.070, -18.070, 0.180, 6.070, -17.880, -0.180, 6.070, -18.070, -0.180, 6.070, -17.880)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape9"]
+points = PackedVector3Array(0.785, 5.940, -16.675, 0.785, 6.060, -16.675, 0.325, 5.940, -16.215, 0.325, 6.060, -16.215, 0.371, 5.940, -16.104, 0.371, 6.060, -16.104, 0.896, 5.940, -16.629, 0.896, 6.060, -16.629)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape10"]
+points = PackedVector3Array(0.325, 5.940, -16.215, 0.325, 6.060, -16.215, -0.325, 5.940, -16.215, -0.325, 6.060, -16.215, -0.371, 5.940, -16.104, -0.371, 6.060, -16.104, 0.371, 5.940, -16.104, 0.371, 6.060, -16.104)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape11"]
+points = PackedVector3Array(-0.325, 5.940, -16.215, -0.325, 6.060, -16.215, -0.785, 5.940, -16.675, -0.785, 6.060, -16.675, -0.896, 5.940, -16.629, -0.896, 6.060, -16.629, -0.371, 5.940, -16.104, -0.371, 6.060, -16.104)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape12"]
+points = PackedVector3Array(-0.785, 5.940, -16.675, -0.785, 6.060, -16.675, -0.785, 5.940, -17.325, -0.785, 6.060, -17.325, -0.896, 5.940, -17.371, -0.896, 6.060, -17.371, -0.896, 5.940, -16.629, -0.896, 6.060, -16.629)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape13"]
+points = PackedVector3Array(-0.785, 5.940, -17.325, -0.785, 6.060, -17.325, -0.325, 5.940, -17.785, -0.325, 6.060, -17.785, -0.371, 5.940, -17.896, -0.371, 6.060, -17.896, -0.896, 5.940, -17.371, -0.896, 6.060, -17.371)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape14"]
+points = PackedVector3Array(-0.325, 5.940, -17.785, -0.325, 6.060, -17.785, 0.325, 5.940, -17.785, 0.325, 6.060, -17.785, 0.371, 5.940, -17.896, 0.371, 6.060, -17.896, -0.371, 5.940, -17.896, -0.371, 6.060, -17.896)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape15"]
+points = PackedVector3Array(0.325, 5.940, -17.785, 0.325, 6.060, -17.785, 0.785, 5.940, -17.325, 0.785, 6.060, -17.325, 0.896, 5.940, -17.371, 0.896, 6.060, -17.371, 0.371, 5.940, -17.896, 0.371, 6.060, -17.896)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape16"]
+points = PackedVector3Array(0.785, 5.940, -17.325, 0.785, 6.060, -17.325, 0.785, 5.940, -16.675, 0.785, 6.060, -16.675, 0.896, 5.940, -16.629, 0.896, 6.060, -16.629, 0.896, 5.940, -17.371, 0.896, 6.060, -17.371)
+
+[sub_resource type="BoxShape3D" id="shape17"]
+size = Vector3(3.200, 2.200, 0.200)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape18"]
+points = PackedVector3Array(-0.180, 5.930, 17.880, -0.180, 5.930, 18.070, 0.180, 5.930, 17.880, 0.180, 5.930, 18.070, 0.180, 6.070, 17.880, 0.180, 6.070, 18.070, -0.180, 6.070, 17.880, -0.180, 6.070, 18.070)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape19"]
+points = PackedVector3Array(0.785, 5.940, 17.325, 0.785, 6.060, 17.325, 0.325, 5.940, 17.785, 0.325, 6.060, 17.785, 0.371, 5.940, 17.896, 0.371, 6.060, 17.896, 0.896, 5.940, 17.371, 0.896, 6.060, 17.371)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape20"]
+points = PackedVector3Array(0.325, 5.940, 17.785, 0.325, 6.060, 17.785, -0.325, 5.940, 17.785, -0.325, 6.060, 17.785, -0.371, 5.940, 17.896, -0.371, 6.060, 17.896, 0.371, 5.940, 17.896, 0.371, 6.060, 17.896)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape21"]
+points = PackedVector3Array(-0.325, 5.940, 17.785, -0.325, 6.060, 17.785, -0.785, 5.940, 17.325, -0.785, 6.060, 17.325, -0.896, 5.940, 17.371, -0.896, 6.060, 17.371, -0.371, 5.940, 17.896, -0.371, 6.060, 17.896)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape22"]
+points = PackedVector3Array(-0.785, 5.940, 17.325, -0.785, 6.060, 17.325, -0.785, 5.940, 16.675, -0.785, 6.060, 16.675, -0.896, 5.940, 16.629, -0.896, 6.060, 16.629, -0.896, 5.940, 17.371, -0.896, 6.060, 17.371)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape23"]
+points = PackedVector3Array(-0.785, 5.940, 16.675, -0.785, 6.060, 16.675, -0.325, 5.940, 16.215, -0.325, 6.060, 16.215, -0.371, 5.940, 16.104, -0.371, 6.060, 16.104, -0.896, 5.940, 16.629, -0.896, 6.060, 16.629)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape24"]
+points = PackedVector3Array(-0.325, 5.940, 16.215, -0.325, 6.060, 16.215, 0.325, 5.940, 16.215, 0.325, 6.060, 16.215, 0.371, 5.940, 16.104, 0.371, 6.060, 16.104, -0.371, 5.940, 16.104, -0.371, 6.060, 16.104)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape25"]
+points = PackedVector3Array(0.325, 5.940, 16.215, 0.325, 6.060, 16.215, 0.785, 5.940, 16.675, 0.785, 6.060, 16.675, 0.896, 5.940, 16.629, 0.896, 6.060, 16.629, 0.371, 5.940, 16.104, 0.371, 6.060, 16.104)
+
+[sub_resource type="ConvexPolygonShape3D" id="shape26"]
+points = PackedVector3Array(0.785, 5.940, 16.675, 0.785, 6.060, 16.675, 0.785, 5.940, 17.325, 0.785, 6.060, 17.325, 0.896, 5.940, 17.371, 0.896, 6.060, 17.371, 0.896, 5.940, 16.629, 0.896, 6.060, 16.629)
+
+[node name="Court_hall" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Shape1" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, -0.500, 0.000)
+shape = SubResource("shape1")
+
+[node name="Shape2" type="CollisionShape3D" parent="."]
+position = Vector3(-10.400, 8.400, 0.000)
+shape = SubResource("shape2")
+
+[node name="Shape3" type="CollisionShape3D" parent="."]
+position = Vector3(10.400, 8.400, 0.000)
+shape = SubResource("shape3")
+
+[node name="Shape4" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 8.400, -20.400)
+shape = SubResource("shape4")
+
+[node name="Shape5" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 8.400, 20.400)
+shape = SubResource("shape5")
+
+[node name="Shape6" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 16.500, 0.000)
+shape = SubResource("shape6")
+
+[node name="Shape7" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 6.700, -18.150)
+shape = SubResource("shape7")
+
+[node name="Shape8" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape8")
+
+[node name="Shape9" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape9")
+
+[node name="Shape10" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape10")
+
+[node name="Shape11" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape11")
+
+[node name="Shape12" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape12")
+
+[node name="Shape13" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape13")
+
+[node name="Shape14" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape14")
+
+[node name="Shape15" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape15")
+
+[node name="Shape16" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape16")
+
+[node name="Shape17" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 6.700, 18.150)
+shape = SubResource("shape17")
+
+[node name="Shape18" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape18")
+
+[node name="Shape19" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape19")
+
+[node name="Shape20" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape20")
+
+[node name="Shape21" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape21")
+
+[node name="Shape22" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape22")
+
+[node name="Shape23" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape23")
+
+[node name="Shape24" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape24")
+
+[node name="Shape25" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape25")
+
+[node name="Shape26" type="CollisionShape3D" parent="."]
+position = Vector3(0.000, 0.000, 0.000)
+shape = SubResource("shape26")
+
+[node name="Light1" type="OmniLight3D" parent="."]
+position = Vector3(-6.0, 6.5, -15.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(6.0, 6.5, -15.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light3" type="OmniLight3D" parent="."]
+position = Vector3(-6.0, 6.5, -5.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light4" type="OmniLight3D" parent="."]
+position = Vector3(6.0, 6.5, -5.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light5" type="OmniLight3D" parent="."]
+position = Vector3(-6.0, 6.5, 5.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light6" type="OmniLight3D" parent="."]
+position = Vector3(6.0, 6.5, 5.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light7" type="OmniLight3D" parent="."]
+position = Vector3(-6.0, 6.5, 15.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light8" type="OmniLight3D" parent="."]
+position = Vector3(6.0, 6.5, 15.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.2
+omni_range = 20.0
+
+[node name="Light9" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 9.0, -15.5)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.6
+omni_range = 22.0
+
+[node name="Light10" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 9.0, 15.5)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 3.6
+omni_range = 22.0
+
+[node name="Light11" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 10.6, 0.0)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 5.0
+omni_range = 30.0

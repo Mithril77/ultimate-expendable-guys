@@ -1360,3 +1360,69 @@ func test_dungeon_allows_tunnel_floor_wall_and_ceiling_placement() -> void:
 	dungeon.free()
 
 
+func test_pig_basketball_teams_scoring_and_match_win() -> void:
+	check_equal(Registry.playable_maps(&"pig_basketball"), [&"dungeon_court"])
+	check(&"dungeon_court" not in Registry.playable_maps(&"normal"), "court is only for Pig Basketball")
+	var state := MatchState.new(Registry.modes[&"pig_basketball"].rules, PigBasketballObjective.new())
+	for i in 4:
+		state.add_player(i + 1, "P%d" % (i + 1))
+	check(state.start_match(Registry.props), "starts with 4 players")
+	check_equal(state.phase, Phase.FIGHT)
+	check(state.props.is_empty() and state.offers.is_empty(), "no props or weapons dealt")
+	check_equal([state.team_ids(0).size(), state.team_ids(1).size()], [2, 2])
+	# Cannot score during countdown.
+	check(not state.score_basket(0), "cannot score while held")
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	# Spawn center pig and kill it; scoring still works for a dead pig.
+	state.spawn_pig(Vector3.ZERO)
+	check_equal(state.items.size(), 1)
+	state.hurt_pig(state.items[0].pig, 100)
+	check_equal(state.items[0].pig.health, 0)
+	check(state.score_basket(0), "Red scores basket")
+	check(not state.score_basket(1), "only one basket per round")
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.team_scores[1]], [Phase.SCORE, 1, 0])
+	# State sync preserves teams and basketball scores.
+	var copy := MatchState.new(state.rules, PigBasketballObjective.new())
+	copy.from_dict(state.to_dict())
+	check_equal([copy.team_scores, copy.scored_team, copy.team_of(1)], [state.team_scores, 0, state.team_of(1)])
+	# Next round starts directly in FIGHT; if everyone dies mid-round, round ends with no point.
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.round_number, state.scored_team], [Phase.FIGHT, 2, -1])
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	for id: int in state.players:
+		state.damage(id, 100)
+	check(state.living_ids().is_empty(), "no mid-round respawns")
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.team_scores[1]], [Phase.SCORE, 1, 0])
+	# No court gear before round 5; spawns one random weapon/potion per side from round 5 onward.
+	var gear_spots: Array[Vector3] = [Vector3(0, 0, -7), Vector3(0, 0, 7)]
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+	var thrower: int = state.team_ids(0)[0]
+	state.spawn_pig(Vector3.ZERO)
+	state.spawn_court_gear(Registry.props, gear_spots)
+	check_equal(state.items.size(), 1) # Round 3: still only the pig.
+	check(state.pick_up(thrower, state.last_uid(), Vector3.ZERO), "picks up pig")
+	check(state.throw_item(thrower, Vector3(0, 1.5, 2.0), Vector3(0, 8, 10)), "throws pig")
+	check_equal(state.items[-1].thrown_from, Vector3(0, 1.5, 2.0))
+	check(state.score_basket(0, 2), "Red scores 2-pointer")
+	state.tick(0.1, Registry.props)
+	check_equal(state.team_scores[0], 3)
+	# Rounds 4..7: score to reach 10 points, checking gear spawns starting at round 5.
+	for pts: int in [2, 2, 2, 1]:
+		state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+		state.tick(state.rules.countdown_seconds + 0.1, Registry.props)
+		state.spawn_pig(Vector3.ZERO)
+		state.spawn_court_gear(Registry.props, gear_spots)
+		check_equal(state.items.size(), 3 if state.round_number >= 5 else 1)
+		check(state.score_basket(0, pts), "Red scores")
+		state.tick(0.1, Registry.props)
+	state.tick(state.rules.fade_seconds + state.rules.score_seconds + 0.1, Registry.props)
+	check_equal([state.phase, state.team_scores[0], state.winning_team()], [Phase.MATCH_OVER, 10, 0])
+	check_equal(state.winners().size(), 2)
+	for id: int in state.winners():
+		check_equal(state.team_of(id), 0)
+
+
+

@@ -270,6 +270,8 @@ func apply_data(data: Dictionary) -> void:
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
 	name_label.text = "%s (Builder)" % data.name if _match.state.is_builder(player_id) else data.name
+	var team := _match.state.team_of(player_id)
+	name_label.modulate = Color(1.0, 0.38, 0.32) if _match.state.rules.pig_basketball and team == 0 else Color(0.38, 0.68, 1.0) if _match.state.rules.pig_basketball and team == 1 else Color.WHITE
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
