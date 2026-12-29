@@ -57,6 +57,10 @@ func _is_runner_tray() -> bool:
 	return game != null and game.state.is_runner(multiplayer.get_unique_id())
 
 
+func _is_item_tray() -> bool:
+	return _is_runner_tray() or game != null and game.state.is_builder_weapon_pick()
+
+
 func _offers() -> Array:
 	return game.state.runner_offers if _is_runner_tray() else game.state.offers
 
@@ -91,7 +95,7 @@ func _deal() -> void:
 	var list := _offers()
 	var ids := list.map(func(offer: Dictionary) -> StringName: return offer.id)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([game.state.round_number, game.state.placement_round, _is_runner_tray(), ids])
+	rng.seed = hash([game.state.round_number, game.state.placement_round, _is_item_tray(), ids])
 	var shrink := minf(1.0, sqrt(ROOMY_COUNT / ids.size()))
 	for i in ids.size():
 		_add_prop(Registry.props[ids[i]], i, shrink)
@@ -128,7 +132,7 @@ func _animate(to_scale: Vector2, to_alpha: float, trans: Tween.TransitionType, e
 
 func _add_prop(def: PropDef, index: int, shrink: float) -> void:
 	var model := PropModel.create(def)
-	if _is_runner_tray() or not def.is_the_point():
+	if _is_item_tray() or not def.is_the_point():
 		# Just the item, without the prop it lies on.
 		model.free()
 		model = Node3D.new()
@@ -212,11 +216,14 @@ func _process(_delta: float) -> void:
 		return
 	var me := game.local_player_data()
 	var runner := _is_runner_tray()
+	var weapon_pick := game.state.is_builder_weapon_pick()
 	var ready := _can_pick_now()
-	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner else me.prop == &"" and not me.placed)
+	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner or weapon_pick else me.prop == &"" and not me.placed)
 	_hover(_prop_at(get_local_mouse_position()) if free else -1)
 	if runner:
 		_call_out("Rolling Gear..." if not ready else "Pick a Weapon or Potion!" if free else "")
+	elif weapon_pick:
+		_call_out("Rolling Weapons..." if not ready else "Pick a Weapon!" if free else "")
 	else:
 		_call_out("Rolling Props..." if not ready else "Pick a Prop!" if free else "")
 
@@ -252,7 +259,7 @@ func _hover(index: int) -> void:
 	_name.text = ""
 	if index >= 0:
 		var def: PropDef = Registry.props[_offers()[index].id]
-		_name.text = Registry.items[def.item].display_name if _is_runner_tray() else def.display_name
+		_name.text = Registry.items[def.item].display_name if _is_item_tray() else def.display_name
 		_name.modulate = PropDef.RARITY_COLORS[def.rarity]
 		_put_label(_name, _bodies[index])
 

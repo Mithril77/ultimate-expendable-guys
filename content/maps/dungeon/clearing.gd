@@ -49,10 +49,10 @@ func _plant_forest() -> void:
 			at = Vector3(cos(way) * 14.5 * dist, 0.0, 29.0 + sin(way) * 16.5 * dist)
 		else:
 			var side := -1.0 if i % 2 == 0 else 1.0
-			at = Vector3(side * _rng.randf_range(12.5, 38.0), 0.0, _rng.randf_range(-38.0, 24.0))
+			at = Vector3(side * _rng.randf_range(12.5, 42.0), 0.0, _rng.randf_range(-88.0, 24.0))
 		if CLEARING.grow(1.8).has_point(Vector2(at.x, at.z)):
 			continue
-		if at.x > -11.5 and at.x < 19.5 and at.z > -36.0 and at.z < 26.5:
+		if at.x > -11.5 and at.x < 19.5 and at.z > -84.0 and at.z < 26.5:
 			continue
 		var size := _rng.randf_range(1.0, 1.75)
 		var way := _rng.randf() * TAU
@@ -61,8 +61,8 @@ func _plant_forest() -> void:
 			var out := Vector3(1.5, 0, 0).rotated(Vector3.UP, k * TAU / 4.0 + way) if k < 4 else Vector3.UP * 1.5
 			leaves.append(_somehow(at + (out + Vector3.UP * (4.4 + _rng.randf())) * size, 1.7 * size, 2.3 * size))
 	# Trees perched up on the wooded hillside over the dungeon roof.
-	for i in 22:
-		var at := Vector3(_rng.randf_range(-11.0, 14.0), 13.8, _rng.randf_range(-30.0, 15.0))
+	for i in 32:
+		var at := Vector3(_rng.randf_range(-11.0, 14.0), 13.8, _rng.randf_range(-78.0, 14.0))
 		var size := _rng.randf_range(0.95, 1.45)
 		var way := _rng.randf() * TAU
 		trunks.append(Transform3D(Basis(Vector3.UP, way).scaled(Vector3.ONE * size), at))
@@ -72,19 +72,19 @@ func _plant_forest() -> void:
 	_scatter(preload("res://content/maps/farm/trunk.obj"), _textured(preload("res://content/maps/farm/trunk.png")), trunks, true)
 	_scatter(PUFF, _leafy(1.0, 18.0, 0.1), leaves, true)
 
-	# Mossy wooded hillside burying the flanks and roof of the wider dungeon (strictly outside x = -8.8..16.8 and above y = 12.8).
+	# Mossy wooded hillside burying the flanks and roof of the 104 m dungeon (strictly outside x = -8.8..16.8 and above y = 12.8).
 	var mounds: Array[Transform3D] = []
-	for z: float in [-30.0, -20.0, -10.0, 0.0, 10.0, 16.0]:
-		mounds.append(Transform3D(Basis.from_scale(Vector3(16.0, 3.0, 9.0)), Vector3(2.0, 16.0, z)))
-	for z: float in [-28.0, -16.0, -4.0, 8.0, 17.0]:
-		mounds.append(Transform3D(Basis.from_scale(Vector3(8.2, 11.5, 9.0)), Vector3(-17.8, 2.5, z)))
-		mounds.append(Transform3D(Basis.from_scale(Vector3(8.2, 11.5, 9.0)), Vector3(25.8, 2.5, z)))
-	# Back hill behind the finish wall (z < -33).
-	mounds.append(Transform3D(Basis.from_scale(Vector3(22.0, 14.0, 9.0)), Vector3(2.0, 2.0, -42.5)))
+	for z: float in [-78.0, -64.0, -50.0, -36.0, -22.0, -8.0, 6.0, 16.0]:
+		mounds.append(Transform3D(Basis.from_scale(Vector3(16.0, 3.0, 10.5)), Vector3(2.0, 16.0, z)))
+	for z: float in [-76.0, -60.0, -44.0, -28.0, -12.0, 4.0, 16.5]:
+		mounds.append(Transform3D(Basis.from_scale(Vector3(8.2, 11.5, 11.0)), Vector3(-17.8, 2.5, z)))
+		mounds.append(Transform3D(Basis.from_scale(Vector3(8.2, 11.5, 11.0)), Vector3(25.8, 2.5, z)))
+	# Back hill behind the finish wall (z < -81).
+	mounds.append(Transform3D(Basis.from_scale(Vector3(22.0, 14.0, 9.0)), Vector3(2.0, 2.0, -90.5)))
 	for i in 30:
 		var way := i * TAU / 30.0
 		var size := Vector3(_rng.randf_range(36, 58), _rng.randf_range(16, 32), _rng.randf_range(36, 58))
-		mounds.append(Transform3D(Basis.from_scale(size), Vector3(cos(way), 0.0, sin(way)) * _rng.randf_range(140, 200)))
+		mounds.append(Transform3D(Basis.from_scale(size), Vector3(cos(way), 0.0, sin(way)) * _rng.randf_range(150, 210)))
 	_scatter(PUFF, _leafy(-4.0, 36.0, 0.0), mounds, false)
 
 

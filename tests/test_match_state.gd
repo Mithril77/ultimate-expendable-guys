@@ -1250,12 +1250,21 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 		check(state.place_prop(b, Vector3i(i * 2, 0, 0), 0, map), "builder places box %d" % i)
 	state.tick(0.1, Registry.props)
 	check_equal([state.phase, state.placement_round], [Phase.PICK, 2])
-	# Finish round 2 -> fight begins with 5s gate countdown and unpicked runner auto-assigned gear.
+	# Finish round 2 -> builder gets a weapons-only roll before the fight begins.
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
 	state.tick(state.rules.place_seconds + 0.1, Registry.props)
-	check_equal([state.phase, state.hold_left], [Phase.FIGHT, 5.0])
-	check(state.players[b].alive and state.players[r1].slots[0] != &"", "builder spawns and slow runner gets gear")
+	check(state.is_builder_weapon_pick(), "builder rolls a weapon after prop placements")
+	check_equal(state.offers.size(), 1 + state.rules.spare_offers)
+	for offer: Dictionary in state.offers:
+		check(state.is_builder_weapon(Registry.props[offer.id]), "builder weapon offer %s is a weapon" % offer.id)
+	state.tick(state.rules.roll_seconds, Registry.props)
+	var chosen_weapon: StringName = Registry.props[state.offers[0].id].item
+	check(state.pick_prop(b, 0), "builder picks weapon")
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.hold_left, state.is_builder_weapon_pick()], [Phase.FIGHT, 5.0, false])
+	check_equal(state.players[b].slots[0], chosen_weapon)
+	check(state.players[b].alive and state.players[r1].slots[0] != &"", "builder spawns with weapon and slow runner gets gear")
 	check(not state.can_act(b) and not state.can_act(r0), "nobody acts during 5s gate countdown")
 	check(not state.damage(r0, 50, b), "no damage during 5s gate countdown")
 	check(state.tick(5.0, Registry.props), "gate countdown ends")
@@ -1263,7 +1272,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	# Snapshot round-trip keeps all Builder vs Runners state.
 	var copy := MatchState.new(state.rules, BuilderVsRunnersObjective.new())
 	copy.from_dict(state.to_dict())
-	check_equal([copy.builder_id, copy.score_goal, copy.team_score], [b, state.score_goal, state.team_score])
+	check_equal([copy.builder_id, copy.score_goal, copy.team_score, copy.builder_weapon_pick], [b, state.score_goal, state.team_score, state.builder_weapon_pick])
 	map.free()
 
 
@@ -1332,21 +1341,22 @@ func test_builder_vs_runners_ten_rounds_and_winners() -> void:
 func test_dungeon_allows_tunnel_floor_wall_and_ceiling_placement() -> void:
 	var state := _bvr_match(2)
 	var dungeon: MapRoot = Registry.maps[&"dungeon"].scene.instantiate()
-	# Inside the wide grand hall: floor, west/east walls (x = -8..8), and 12 m ceiling accept props.
-	check(state.can_place(Registry.props[&"wall"], Vector3i(0, 0, 2), 0, dungeon), "wall on hall floor")
-	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, 2), 0, dungeon), "spikes on hall floor")
-	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(-4, 2, 2), dungeon).is_empty(), "trap on hall west wall")
-	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(3, 2, 0), dungeon).is_empty(), "trap on hall east wall")
-	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(0, 5, 2), dungeon).is_empty(), "trap on 12 m hall ceiling")
-	# Middle pit (z = -8..0 -> cells z = -4..-1) has no floor, so spikes cannot sit over air.
-	check(not state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, -2), 0, dungeon), "no floor over middle pit")
-	# 1-tile side tunnel (x = 12..16 -> cells 6..7, y = 0..4 -> cells 0..1, z = -16..8 -> cells -8..3) accepts props.
-	check(state.can_place(Registry.props[&"spikes"], Vector3i(6, 0, -2), 0, dungeon), "spikes in side tunnel")
-	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(7, 1, -2), dungeon).is_empty(), "trap on side tunnel outer wall")
-	# Solid rock between hall and side tunnel, clearing outside portcullis, and Finish are off-limits.
-	check(not state.can_place(Registry.props[&"box"], Vector3i(10, 0, -4), 0, dungeon), "cannot build inside rock pillar")
+	# First chokepoint (z = 8..20 -> cells 4..9), wide grand hall (z = -56..8 -> cells -28..3), and last chokepoint (z = -68..-56 -> cells -34..-29).
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, 6), 0, dungeon), "spikes in first chokepoint")
+	check(state.can_place(Registry.props[&"wall"], Vector3i(0, 0, -2), 0, dungeon), "wall on grand hall floor")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(-4, 2, -2), dungeon).is_empty(), "trap on hall west wall")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(3, 2, -2), dungeon).is_empty(), "trap on hall east wall")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(0, 5, -2), dungeon).is_empty(), "trap on 12 m hall ceiling")
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, -31), 0, dungeon), "spikes in last chokepoint")
+	# Middle pit (z = -28..-20 -> cells -14..-11) has no floor, so spikes cannot sit over air.
+	check(not state.can_place(Registry.props[&"spikes"], Vector3i(0, 0, -12), 0, dungeon), "no floor over middle pit")
+	# 1-tile side tunnel (x = 12..16 -> cells 6..7, y = 0..4 -> cells 0..1, z = -40..-8 -> cells -20..-5) accepts props.
+	check(state.can_place(Registry.props[&"spikes"], Vector3i(6, 0, -12), 0, dungeon), "spikes in side tunnel")
+	check(not state.sides_for(Registry.props[&"fire_trap"], Vector3i(7, 1, -12), dungeon).is_empty(), "trap on side tunnel outer wall")
+	# Solid rock pillar, clearing outside portcullis, and Finish are off-limits.
+	check(not state.can_place(Registry.props[&"box"], Vector3i(10, 0, -24), 0, dungeon), "cannot build inside rock pillar")
 	check(not state.can_place(Registry.props[&"box"], Vector3i(0, 0, 30), 0, dungeon), "cannot build in runner clearing")
-	check(not state.can_place(Registry.props[&"box"], Vector3i(0, 0, -28), 0, dungeon), "cannot build on Finish")
+	check(not state.can_place(Registry.props[&"box"], Vector3i(0, 0, -76), 0, dungeon), "cannot build on Finish")
 	dungeon.free()
 
 
