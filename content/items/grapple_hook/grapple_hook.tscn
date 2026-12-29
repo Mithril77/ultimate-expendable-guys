@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/items/grapple_hook/launcher.gd" id="launcher"]
+[ext_resource type="ArrayMesh" path="res://content/items/grapple_hook/held_grappler.obj" id="held"]
+[ext_resource type="Material" path="res://content/items/grapple_hook/finish.tres" id="finish"]
+
+[node name="GrappleHook" type="Node3D"]
+script = ExtResource("launcher")
+
+[node name="HeldGrappler" type="MeshInstance3D" parent="."]
+mesh = ExtResource("held")
+surface_material_override/0 = ExtResource("finish")
