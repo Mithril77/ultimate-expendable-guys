@@ -8,8 +8,13 @@
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
 [ext_resource type="ArrayMesh" path="res://content/props/stone_floor/stone_floor.obj" id="floor_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/stone_floor/stone_floor.png" id="floor_png"]
+[ext_resource type="ArrayMesh" path="res://content/props/magic_floor/magic_floor.obj" id="magic_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/magic_floor/magic_floor.png" id="magic_png"]
+[ext_resource type="Texture2D" path="res://content/props/magic_floor/magic_floor_glow.png" id="magic_glow"]
 [ext_resource type="ArrayMesh" path="res://content/props/stone_wall/stone_wall.obj" id="wall_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/stone_wall/stone_wall.png" id="wall_png"]
+[ext_resource type="ArrayMesh" path="res://content/props/stone_window/stone_window.obj" id="window_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/stone_window/stone_window.png" id="window_png"]
 [ext_resource type="ArrayMesh" path="res://content/props/ramp/ramp.obj" id="ramp_mesh"]
 [ext_resource type="ArrayMesh" path="res://content/maps/dungeon/portcullis.obj" id="portcullis_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
@@ -21,8 +26,21 @@ albedo_texture = ExtResource("floor_png")
 metallic_specular = 0.1
 texture_filter = 2
 
+[sub_resource type="StandardMaterial3D" id="magic_mat"]
+albedo_texture = ExtResource("magic_png")
+metallic_specular = 0.1
+texture_filter = 2
+emission_enabled = true
+emission_energy_multiplier = 0.8
+emission_texture = ExtResource("magic_glow")
+
 [sub_resource type="StandardMaterial3D" id="wall_mat"]
 albedo_texture = ExtResource("wall_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="window_mat"]
+albedo_texture = ExtResource("window_png")
 metallic_specular = 0.1
 texture_filter = 2
 
@@ -48,6 +66,15 @@ size = Vector3(4, 0.2, 4)
 
 [sub_resource type="BoxShape3D" id="wall_box"]
 size = Vector3(4, 4, 0.2)
+
+[sub_resource type="BoxShape3D" id="win_side"]
+size = Vector3(1.2, 4, 0.2)
+
+[sub_resource type="BoxShape3D" id="win_bottom"]
+size = Vector3(1.6, 1.2, 0.2)
+
+[sub_resource type="BoxShape3D" id="win_top"]
+size = Vector3(1.6, 1.3, 0.2)
 
 [sub_resource type="BoxShape3D" id="ramp_box"]
 size = Vector3(4, 0.2, 5.8091)
@@ -413,6 +440,70 @@ position = Vector3(8, 6, 50)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
+[node name="CrownN_0" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(-2, 8, 44)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownS_0" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(-2, 8, 52)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownN_1" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(2, 8, 44)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownS_1" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(2, 8, 52)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownN_2" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(6, 8, 44)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownS_2" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(6, 8, 52)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownW_0" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(-4, 8, 46)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownE_0" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(8, 8, 46)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownW_1" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(-4, 8, 50)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
+[node name="CrownE_1" type="MeshInstance3D" parent="StartRoom"]
+position = Vector3(8, 8, 50)
+rotation_degrees = Vector3(0, 90, 0)
+scale = Vector3(1, 0.55, 1)
+mesh = ExtResource("portcullis_mesh")
+surface_material_override/0 = SubResource("portcullis_mat")
+
 [node name="StartTower" type="MeshInstance3D" parent="StartRoom"]
 position = Vector3(2, -0.1, 48)
 scale = Vector3(3.3, 1, 2.25)
@@ -543,26 +634,17 @@ shape = SubResource("floor_box")
 
 [node name="S1_8" type="MeshInstance3D" parent="Course"]
 position = Vector3(2, 0, 2)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S1_8Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 0, 2)
 shape = SubResource("floor_box")
 
-[node name="S1_9" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 0, -2)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
-
-[node name="S1_9Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 0, -2)
-shape = SubResource("floor_box")
-
 [node name="S1_10" type="MeshInstance3D" parent="Course"]
 position = Vector3(2, 0, -6)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S1_10Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 0, -6)
@@ -761,26 +843,17 @@ shape = SubResource("floor_box")
 
 [node name="S2_10" type="MeshInstance3D" parent="Course"]
 position = Vector3(-2, 16, 6)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S2_10Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(-2, 16, 6)
 shape = SubResource("floor_box")
 
-[node name="S2_11" type="MeshInstance3D" parent="Course"]
-position = Vector3(-2, 16, 10)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
-
-[node name="S2_11Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(-2, 16, 10)
-shape = SubResource("floor_box")
-
 [node name="S2_12" type="MeshInstance3D" parent="Course"]
 position = Vector3(-2, 16, 14)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S2_12Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(-2, 16, 14)
@@ -961,26 +1034,17 @@ shape = SubResource("floor_box")
 
 [node name="S3_10" type="MeshInstance3D" parent="Course"]
 position = Vector3(2, 32, -6)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S3_10Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 32, -6)
 shape = SubResource("floor_box")
 
-[node name="S3_11" type="MeshInstance3D" parent="Course"]
-position = Vector3(2, 32, -10)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
-
-[node name="S3_11Shape" type="CollisionShape3D" parent="Course"]
-position = Vector3(2, 32, -10)
-shape = SubResource("floor_box")
-
 [node name="S3_12" type="MeshInstance3D" parent="Course"]
 position = Vector3(2, 32, -14)
-mesh = ExtResource("floor_mesh")
-surface_material_override/0 = SubResource("floor_mat")
+mesh = ExtResource("magic_mesh")
+surface_material_override/0 = SubResource("magic_mat")
 
 [node name="S3_12Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 32, -14)
@@ -1039,6 +1103,287 @@ surface_material_override/0 = SubResource("floor_mat")
 [node name="End2Shape" type="CollisionShape3D" parent="Course"]
 position = Vector3(2, 32, -38)
 shape = SubResource("floor_box")
+
+[node name="CoverWall_1" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 0, 22)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_1Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, 22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_2" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 0, 18)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_2L" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, 19.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_2R" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, 16.6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_2B" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 0.6, 18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_2T" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 3.35, 18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_3" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 0, 14)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_3Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, 14)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_4" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 0, -14)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_4L" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, -12.6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_4R" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, -15.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_4B" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 0.6, -14)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_4T" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 3.35, -14)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_5" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 0, -18)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_5Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 2, -18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWall_6" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 16, -22)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_6Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_7" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 16, -18)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_7L" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -16.6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_7R" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -19.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_7B" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 16.6, -18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_7T" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 19.35, -18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_8" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 16, -6)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_8Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_9" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 16, -2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_9L" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -0.6000000000000001)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_9R" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, -3.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_9B" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 16.6, -2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_9T" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 19.35, -2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_10" type="MeshInstance3D" parent="Course"]
+position = Vector3(0, 16, 22)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_10Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(0, 18, 22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_11" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, 22)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_11L" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 23.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_11R" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 20.6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_11B" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 32.6, 22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_11T" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 35.35, 22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_12" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, 18)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_12Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 18)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWall_13" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, 6)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_13Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_14" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, 2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_14L" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 3.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_14R" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, 0.6000000000000001)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_14B" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 32.6, 2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_14T" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 35.35, 2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
+
+[node name="CoverWall_15" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, -22)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("wall_mesh")
+surface_material_override/0 = SubResource("wall_mat")
+
+[node name="CoverWall_15Shape" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, -22)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall_box")
+
+[node name="CoverWin_16" type="MeshInstance3D" parent="Course"]
+position = Vector3(4, 32, -26)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("window_mesh")
+surface_material_override/0 = SubResource("window_mat")
+
+[node name="CoverWin_16L" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, -24.6)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_16R" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 34, -27.4)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_side")
+
+[node name="CoverWin_16B" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 32.6, -26)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_bottom")
+
+[node name="CoverWin_16T" type="CollisionShape3D" parent="Course"]
+position = Vector3(4, 35.35, -26)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("win_top")
 
 [node name="CourseBarriers" type="StaticBody3D" parent="."]
 collision_layer = 1
