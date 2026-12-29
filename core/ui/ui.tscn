@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
 [ext_resource type="Script" path="res://core/ui/health_bar.gd" id="health_bar"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/health_frame.png" id="health_frame"]
+[ext_resource type="Script" path="res://core/ui/scope_overlay.gd" id="scope_overlay"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -74,6 +75,14 @@ size_flags_horizontal = 6
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 columns = 5
+
+[node name="ScopeOverlay" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("scope_overlay")
 
 [node name="PropHealth" type="Control" parent="."]
 anchors_preset = 15

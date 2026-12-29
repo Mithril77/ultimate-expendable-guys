@@ -32,8 +32,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_multiplayer_authority():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw = wrapf(yaw - event.relative.x * SENSITIVITY, -PI, PI)
-		pitch = clampf(pitch - event.relative.y * SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+		var sens: float = SENSITIVITY * player.camera_rig.aim_scale()
+		yaw = wrapf(yaw - event.relative.x * sens, -PI, PI)
+		pitch = clampf(pitch - event.relative.y * sens, -MAX_PITCH, MAX_PITCH)
 	elif event.is_action_pressed(&"toggle_camera"):
 		player.camera_rig.toggle_mode()
 	elif event.is_action_pressed(&"fire") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:

@@ -61,6 +61,8 @@ extends Resource
 @export var shots := 1
 ## Seconds it takes to reload in modes where reloading is allowed.
 @export var reload_seconds := 1.5
+## If above 0, holding right click zooms into a scope at this vertical FOV.
+@export var scope_fov := 0.0
 ## Optional model shown while an ammo weapon has 0 loaded ammo.
 @export var empty_scene: PackedScene
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.

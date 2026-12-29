@@ -382,6 +382,14 @@ def _(i):
 @sound("glock_hit", 0.75, 2)
 def _(i): return Mix(0.35).put(thump(0.15, near(95), 120, 32), 0, 1.0).put(burst(0.08, 1100, 6800, 60), 0, 1.0).done()
 
+@sound("hunting_rifle", 0.95, 2)
+def _(i):
+    """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
+    return Mix(1.25).put(burst(0.12, 1200, 10000, 24), 0, 1.35, 0.2).put(thump(0.42, near(52), 200, 9), 0, 1.35, 0.2).put(boom(0.85), 0.01, 0.65, 0.25).put(whoosh(0.4, 700, 5200, 0.12), 0.02, 0.45).done(0.85, 1.3)
+
+@sound("hunting_rifle_hit", 0.9, 2)
+def _(i): return Mix(0.55).put(thump(0.26, near(65), 150, 20), 0, 1.25).put(burst(0.12, 1000, 7000, 42), 0, 1.25).done()
+
 @sound("c4_press", 0.45)
 def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
 

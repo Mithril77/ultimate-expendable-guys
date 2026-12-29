@@ -1896,6 +1896,43 @@ def empty_glock():
     return glock(False)
 
 
+def hunting_rifle():
+    """The Hunting Rifle, shooting towards +Y with its top towards +X and its grip on the origin."""
+    top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    parts = [
+        # Wooden buttstock with rubber buttpad: tall vertically (X), narrow side-to-side (Z).
+        limb((.022, -.30, 0), (.046, .055, 0), (.044, .02), .018, -.04, None, side),
+        limb((.022, -.32, 0), (.022, -.296, 0), .046, .019, 0, "black", side),
+        # Grip neck at origin and long wooden forestock.
+        limb((-.018, -.035, 0), (.052, .055, 0), (.017, .019), .022, -.06, None, front),
+        limb((.056, .035, 0), (.056, .46, 0), (.019, .015), .022, -.02, None, top),
+        # Dark-iron receiver and long slender rifle barrel.
+        limb((.086, .04, 0), (.086, .24, 0), .023, .022, -.02, "dark iron", top),
+        limb((.09, .23, 0), (.09, .76, 0), (.017, .013), .015, .02, "dark iron", top),
+        limb((.09, .758, 0), (.09, .765, 0), .008, .008, 0, "black", top),
+        # Front barrel band and iron trigger guard + trigger.
+        limb((.072, .41, 0), (.072, .428, 0), .022, .028, .06, "dark iron", top),
+        limb((.045, .03, 0), (.012, .042, 0), .006, .006, 0, "dark iron", front),
+        limb((.012, .042, 0), (.012, .10, 0), .006, .006, 0, "dark iron", top),
+        limb((.012, .10, 0), (.045, .112, 0), .006, .006, 0, "dark iron", front),
+        limb((.046, .07, 0), (.02, .06, 0), .005, .005, 0, "steel", front),
+        # Steel bolt handle sticking out on the right side.
+        limb((.088, .085, .02), (.084, .085, .052), .007, .007, .08, "steel", side),
+        limb((.084, .085, .048), (.078, .082, .064), .011, .011, .1, "steel", side),
+        # Scope mounts and matte-black telescopic scope with glass lenses.
+        limb((.106, .095, 0), (.132, .095, 0), .011, .012, .04, "dark iron", front),
+        limb((.106, .225, 0), (.132, .225, 0), .011, .012, .04, "dark iron", front),
+        limb((.142, .045, 0), (.142, .31, 0), .015, .015, .02, "black", top),
+        limb((.142, .01, 0), (.142, .055, 0), (.021, .016), .02, .05, "black", top),
+        limb((.142, .295, 0), (.142, .355, 0), (.016, .024), .023, .05, "black", top),
+        limb((.142, .006, 0), (.142, .012, 0), .016, .016, .08, "glass", top),
+        limb((.142, .353, 0), (.142, .36, 0), .019, .019, .08, "glass", top),
+        # Top adjustment turret on the scope.
+        limb((.156, .155, 0), (.166, .155, 0), .01, .01, .08, "dark iron", front),
+    ]
+    return parts, False, PROPS.parent / "items/hunting_rifle", 256
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -2422,7 +2459,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name == "pig_head":  # The same picture with other eyes.
             for eyes in ("shut", "dead"):
                 build(name, *pig_head(eyes))

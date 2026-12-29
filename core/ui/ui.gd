@@ -219,6 +219,8 @@ func _prompt_for(player: Player) -> String:
 	if held and not held.drinks.is_empty():
 		lines.append("Left click  Drink")
 		lines.append("Right click  Throw")
+	if held and held.scope_fov > 0.0:
+		lines.append("Right click (hold)  Scope")
 	if game.state.can_reload(player.player_id):
 		lines.append("R  Reload")
 	var item := game.item_in_reach(player)
@@ -329,7 +331,10 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
-	_crosshair.visible = in_body and not watching
+	var local_player := game.get_player(local_id) if online else null
+	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
+	$ScopeOverlay.visible = scoped
+	_crosshair.visible = in_body and not watching and not scoped
 	if not online:
 		return
 	if _using_terminal:
