@@ -89,22 +89,22 @@ size = Vector3(7.6, 25, 5.2)
 size = Vector3(5.2, 46, 5.2)
 
 [sub_resource type="BoxShape3D" id="barrier_south_top"]
-size = Vector3(22, 52, 1)
+size = Vector3(66, 52, 1)
 
 [sub_resource type="BoxShape3D" id="barrier_south_wing_w"]
 size = Vector3(7, 24.2, 1)
 
 [sub_resource type="BoxShape3D" id="barrier_south_wing_e"]
-size = Vector3(3, 24.2, 1)
+size = Vector3(47, 24.2, 1)
 
 [sub_resource type="BoxShape3D" id="barrier_north"]
-size = Vector3(22, 76, 1)
+size = Vector3(66, 76, 1)
 
 [sub_resource type="BoxShape3D" id="barrier_west"]
 size = Vector3(1, 76, 94)
 
 [sub_resource type="BoxShape3D" id="barrier_roof"]
-size = Vector3(22, 1, 94)
+size = Vector3(66, 1, 94)
 
 [sub_resource type="ShaderMaterial" id="cloud_mat"]
 shader = ExtResource("clouds")
@@ -1390,7 +1390,7 @@ collision_layer = 1
 collision_mask = 0
 
 [node name="SouthTop" type="CollisionShape3D" parent="CourseBarriers"]
-position = Vector3(0, 34.2, 44.5)
+position = Vector3(22, 34.2, 44.5)
 shape = SubResource("barrier_south_top")
 
 [node name="SouthWingW" type="CollisionShape3D" parent="CourseBarriers"]
@@ -1398,19 +1398,23 @@ position = Vector3(-7.5, -3.9, 44.5)
 shape = SubResource("barrier_south_wing_w")
 
 [node name="SouthWingE" type="CollisionShape3D" parent="CourseBarriers"]
-position = Vector3(9.5, -3.9, 44.5)
+position = Vector3(31.5, -3.9, 44.5)
 shape = SubResource("barrier_south_wing_e")
 
 [node name="North" type="CollisionShape3D" parent="CourseBarriers"]
-position = Vector3(0, 22, -48.5)
+position = Vector3(22, 22, -48.5)
 shape = SubResource("barrier_north")
 
 [node name="West" type="CollisionShape3D" parent="CourseBarriers"]
 position = Vector3(-10.5, 22, -2)
 shape = SubResource("barrier_west")
 
+[node name="East" type="CollisionShape3D" parent="CourseBarriers"]
+position = Vector3(54.5, 22, -2)
+shape = SubResource("barrier_west")
+
 [node name="Roof" type="CollisionShape3D" parent="CourseBarriers"]
-position = Vector3(0, 56.5, -2)
+position = Vector3(22, 56.5, -2)
 shape = SubResource("barrier_roof")
 
 [node name="BuilderPlatform" type="StaticBody3D" parent="."]

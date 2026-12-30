@@ -9,6 +9,9 @@
 [sub_resource type="BoxShape3D" id="ground_box"]
 size = Vector3(240, 4, 240)
 
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(100, 1, 100)
+
 [sub_resource type="ShaderMaterial" id="ground_mat"]
 shader = ExtResource("ground")
 
@@ -51,6 +54,15 @@ metadata/sound_material = &"grass"
 
 [node name="Shape" type="CollisionShape3D" parent="Ground"]
 shape = SubResource("ground_box")
+
+[node name="Edge" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 2)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 118.5, 0)
+shape = SubResource("edge_top")
 
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 position = Vector3(0, 2, 0)

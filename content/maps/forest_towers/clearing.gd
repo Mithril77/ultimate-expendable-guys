@@ -25,9 +25,9 @@ func _plant_ring() -> void:
 		spots.append(Transform3D(basis, at))
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(4.2, 8.0, 0.4)
+		box.size = Vector3(4.2, 120.0, 0.4)
 		shape.shape = box
-		shape.transform = Transform3D(basis, at + Vector3.UP * 4.0)
+		shape.transform = Transform3D(basis, at + Vector3.UP * 60.0)
 		walls.add_child(shape)
 	_scatter(preload("res://content/maps/farm/fence.obj"), _textured(preload("res://content/maps/farm/fence.png")), spots, true)
 	if not Engine.is_editor_hint():

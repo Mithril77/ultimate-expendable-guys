@@ -147,11 +147,45 @@ fog_light_color = Color(0.95, 0.8, 0.7, 1)
 fog_density = 0.003
 fog_sky_affect = 0.0
 
+[sub_resource type="BoxShape3D" id="edge_x"]
+size = Vector3(1, 80, 118)
+
+[sub_resource type="BoxShape3D" id="edge_z"]
+size = Vector3(54, 80, 1)
+
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(54, 1, 118)
+
 [node name="CloudTurrets" type="Node3D"]
 script = ExtResource("root")
 build_min = Vector3i(-10, -2, -34)
 build_max = Vector3i(10, 10, 18)
 kill_height = -14.0
+
+[node name="Edge" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, -16)
+collision_layer = 1
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="Edge"]
+position = Vector3(-26.5, 20, 0)
+shape = SubResource("edge_x")
+
+[node name="East" type="CollisionShape3D" parent="Edge"]
+position = Vector3(26.5, 20, 0)
+shape = SubResource("edge_x")
+
+[node name="North" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 20, -58.5)
+shape = SubResource("edge_z")
+
+[node name="South" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 20, 58.5)
+shape = SubResource("edge_z")
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 60.5, 0)
+shape = SubResource("edge_top")
 
 [node name="StartTurret" type="StaticBody3D" parent="."]
 position = Vector3(2, 0, 30)

@@ -5,6 +5,15 @@
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
 [ext_resource type="PackedScene" path="res://content/props/magic_floor/magic_floor.tscn" id="platform"]
 
+[sub_resource type="BoxShape3D" id="edge_x"]
+size = Vector3(1, 90, 102)
+
+[sub_resource type="BoxShape3D" id="edge_z"]
+size = Vector3(102, 90, 1)
+
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(102, 1, 102)
+
 [sub_resource type="ShaderMaterial" id="cloud_mat"]
 shader = ExtResource("clouds")
 
@@ -39,6 +48,31 @@ build_min = Vector3i(-22, -4, -22)
 build_max = Vector3i(24, 16, 24)
 kill_height = -14.0
 protects_start = false
+
+[node name="Edge" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 2)
+collision_layer = 1
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="Edge"]
+position = Vector3(-50.5, 25, 0)
+shape = SubResource("edge_x")
+
+[node name="East" type="CollisionShape3D" parent="Edge"]
+position = Vector3(50.5, 25, 0)
+shape = SubResource("edge_x")
+
+[node name="North" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 25, -50.5)
+shape = SubResource("edge_z")
+
+[node name="South" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 25, 50.5)
+shape = SubResource("edge_z")
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 70.5, 0)
+shape = SubResource("edge_top")
 
 [node name="Platform1" parent="." instance=ExtResource("platform")]
 position = Vector3(34, 0, -10)
