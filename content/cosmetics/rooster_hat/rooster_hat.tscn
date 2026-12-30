@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/rooster_hat/rooster_hat.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics/rooster_hat/comb_motion.gd" id="comb"]
+
+[node name="PatchworkRoosterHat" instance=ExtResource("model")]
+
+[node name="CombMotion" type="Node3D" parent="rooster_hat" index="0"]
+position = Vector3(0, 1.82, 0.018)
+script = ExtResource("comb")
+limits = Vector2(-20, 20)
+worn_limits = Vector2(-20, 20)
+side_limits = Vector2(-32, 32)
+drag = 4.2
+wind = 2.2

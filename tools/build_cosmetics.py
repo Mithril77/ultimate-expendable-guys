@@ -120,7 +120,7 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None, bones=None):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None, bones=None, morphs=None):
     """mirror: whether this is only the right half. If not, second has to be given.
     under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
     over_hair: the same for a hat that fits closely, while there is thick hair under it.
@@ -217,13 +217,20 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             made[title] = part, at
             if shaped:
                 reshaped.append((part, at))
-    for part, at in reshaped if under_hat or over_hair else []:
-        part.shape_key_add(name="Basis")
-        flat = part.shape_key_add(name="under_hat" if under_hat else "over_hair")
-        for i, (x, y, z) in enumerate(under_hat or over_hair):
-            flat.data[i].co = Vector((x, y, z)) - at
-            if mirrored[i] != i:
-                flat.data[mirrored[i]].co = Vector((-x, y, z)) - at
+    for part, at in reshaped:
+        shapes = {}
+        if under_hat or over_hair:
+            shapes["under_hat" if under_hat else "over_hair"] = under_hat or over_hair
+        if morphs and part == model:
+            shapes.update(morphs)
+        if shapes:
+            part.shape_key_add(name="Basis")
+        for title, coords in shapes.items():
+            shape = part.shape_key_add(name=title)
+            for i, (x, y, z) in enumerate(coords):
+                shape.data[i].co = Vector((x, y, z)) - at
+                if mirrored[i] != i:
+                    shape.data[mirrored[i]].co = Vector((-x, y, z)) - at
     if weights:
         model.parent = rig
         groups = [body.on_side(w, "_r") for w in weights] + [None] * (len(corners) - len(points))
@@ -5778,6 +5785,10 @@ def rooster_hat():
              (.28, .93), (.75, .73), (1, .37), (.73, .07))
     comb_centres = []
     comb_seat = ([], [])
+    sideways, pitch = Vector((0, 1, 0)), Vector((1, 0, 0))
+    bends = (("comb_left", sideways, -52), ("comb_right", sideways, 52),
+             ("comb_forward", pitch, -22), ("comb_back", pitch, 22))
+    targets = {name: {} for name, *_ in bends}
     for i, (degrees, y, tip, width) in enumerate(comb_rows):
         angle = math.radians(degrees)
         out = Vector((0, math.cos(angle), math.sin(angle)))
@@ -5791,7 +5802,13 @@ def rooster_hat():
             assert sewn_to is not None, "comb section misses the hood"
             root = sewn_to - out * .008
             crest = Vector((x + .006 * math.sin(i * .54), y - .019, tip))
-            cloth.add(f"comb{i}_{c}", root.lerp(crest, v), body.HEAD)
+            # The seam is fixed. The padded fabric bends progressively more towards each tip.
+            flex = max(0, (v - .12) / .88)
+            lever = Matrix.Rotation(math.radians(8) * flex, 3, sideways) @ ((crest - root) * v)
+            point = f"comb{i}_{c}"
+            cloth.add(point, root + lever, body.HEAD)
+            for name, axis, travel in bends:
+                targets[name][point] = root + Matrix.Rotation(math.radians(travel) * flex, 3, axis) @ lever
         comb_centres.append(sum((cloth.points[f"comb{i}_{c}"] for c in range(len(shape))), Vector()) / len(shape))
     for i in range(len(comb_rows) - 1):
         middle = comb_centres[i].lerp(comb_centres[i+1], .5)
@@ -5919,7 +5936,8 @@ def rooster_hat():
         return result
 
     points, faces, painted, second, *_ = cloth.result(paint)
-    return points, faces, painted, second, None, None, None, None, False
+    morphs = {name: [changed.get(n, at) for n, at in cloth.points.items()] for name, changed in targets.items()}
+    return points, faces, painted, second, None, None, None, None, False, None, None, morphs
 
 
 def bunny_ears():
