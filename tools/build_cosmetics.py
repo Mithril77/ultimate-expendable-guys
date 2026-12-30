@@ -5715,14 +5715,15 @@ def rooster_hat():
     mend = ["686154", "837867", "a1917b", "bcaa90", "d3c0a4"]
     stitch_runs = {material: [] for material in (CANVAS, HEM, COMB)}
     bill_edges = []
+    attachment_stitches = []
 
-    def sew(material, path, count, length):
-        """Place individual wide running stitches with a clear gap between them."""
+    def sew(strokes, path, count, length):
+        """Space running stitches along a path on the cloth."""
         points = np.array(path)
         along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
         for t in (np.arange(count) + .5) * along[-1] / count:
             ends = np.array([np.interp((t - length / 2, t + length / 2), along, axis) for axis in points.T]).T
-            stitch_runs[material].append(ends)
+            strokes.append(ends)
 
     centre = Vector((0, -.002, 1.694))
     angles = np.linspace(0, math.tau, 24, endpoint=False)
@@ -5750,71 +5751,87 @@ def rooster_hat():
         cloth.face(f"necklining{c} necklining{d} neckturn{d} neckturn{c}", HEM, (0, -.004, 1.52), inwards=True)
     cloth.face([f"hood8_{c}" for c in range(len(angles))], CANVAS, centre)
     hem_trace = [cloth.points[f"hood0_{c}"].lerp(cloth.points[f"hood1_{c}"], .57) for c in range(len(angles))]
-    sew(HEM, hem_trace + hem_trace[:1], 12, .028)
+    sew(stitch_runs[HEM], hem_trace + hem_trace[:1], 12, .028)
     for c, top, count in ((0, 7, 5), (12, 7, 5), (6, 6, 4), (18, 6, 4)):
-        sew(CANVAS, [cloth.points[f"hood{r}_{c}"] for r in range(2, top + 1)], count, .027)
+        sew(stitch_runs[CANVAS], [cloth.points[f"hood{r}_{c}"] for r in range(2, top + 1)], count, .027)
 
     order = {name: i for i, name in enumerate(cloth.points)}
     hood = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in cloth.polygons])
 
-    # The comb is a single stuffed piece. The tips curl back above two rows of large side stitches.
+    def on_hood(at, out):
+        hit = hood.ray_cast(Vector(at) + out * .105, -out, .21)[0]
+        return hit if hit is not None else Vector(at)
+
+    front_normal = Vector((0, 1, 0))
+
+    # Seat the comb into the canvas from brow to nape, even where the tips sweep back.
     comb_rows = (
-        (.142, 1.766, 1.803, .010), (.127, 1.778, 1.857, .017), (.108, 1.795, 1.826, .021),
-        (.093, 1.804, 1.886, .025), (.073, 1.814, 1.909, .026), (.059, 1.820, 1.873, .024),
-        (.044, 1.826, 1.934, .029), (.019, 1.828, 1.980, .029), (-.002, 1.829, 1.976, .027),
-        (-.017, 1.830, 1.925, .028), (-.035, 1.826, 1.951, .030), (-.060, 1.822, 1.992, .026),
-        (-.086, 1.811, 2.018, .021), (-.104, 1.801, 2.012, .018), (-.102, 1.801, 1.950, .022),
-        (-.121, 1.792, 1.920, .017), (-.137, 1.778, 1.916, .014), (-.129, 1.768, 1.867, .012),
-        (-.124, 1.759, 1.823, .006),
+        (12, .142, 1.803, .010), (21, .127, 1.857, .017), (30, .108, 1.826, .021),
+        (39, .093, 1.886, .025), (48, .073, 1.909, .026), (57, .059, 1.873, .024),
+        (66, .044, 1.934, .029), (75, .019, 1.980, .029), (84, -.002, 1.976, .027),
+        (94, -.017, 1.925, .028), (104, -.035, 1.951, .030), (114, -.060, 1.992, .026),
+        (124, -.086, 2.018, .028), (135, -.104, 2.012, .026), (146, -.115, 1.950, .024),
+        (158, -.128, 1.920, .022), (170, -.141, 1.916, .021), (181, -.147, 1.867, .018),
+        (191, -.150, 1.823, .012),
     )
     shape = ((0, 0), (-.73, .07), (-1, .37), (-.70, .72), (-.27, .93), (0, 1),
              (.28, .93), (.75, .73), (1, .37), (.73, .07))
-    for i, (y, root, tip, width) in enumerate(comb_rows):
+    comb_centres = []
+    comb_seat = ([], [])
+    for i, (degrees, y, tip, width) in enumerate(comb_rows):
+        angle = math.radians(degrees)
+        out = Vector((0, math.cos(angle), math.sin(angle)))
+        for sign, trace in zip((-1, 1), comb_seat):
+            hem = hood.ray_cast((sign * (width + .013), -.004, 1.736), out, .30)[0]
+            assert hem is not None, "comb seam misses the hood"
+            trace.append(hem)
         for c, (u, v) in enumerate(shape):
-            roll = (.006 * math.sin(i * .54)) * v
-            cloth.add(f"comb{i}_{c}", (u * width + roll, y - .019 * v, root + v * (tip - root)), body.HEAD)
+            x = u * width
+            sewn_to = hood.ray_cast((x, -.004, 1.736), out, .30)[0]
+            assert sewn_to is not None, "comb section misses the hood"
+            root = sewn_to - out * .008
+            crest = Vector((x + .006 * math.sin(i * .54), y - .019, tip))
+            cloth.add(f"comb{i}_{c}", root.lerp(crest, v), body.HEAD)
+        comb_centres.append(sum((cloth.points[f"comb{i}_{c}"] for c in range(len(shape))), Vector()) / len(shape))
     for i in range(len(comb_rows) - 1):
-        y, root, tip, _ = comb_rows[i]
-        middle = (0, y - .009, (root + tip) / 2)
+        middle = comb_centres[i].lerp(comb_centres[i+1], .5)
         for c in range(len(shape)):
             d = (c + 1) % len(shape)
             cloth.face(f"comb{i}_{c} comb{i}_{d} comb{i+1}_{d} comb{i+1}_{c}", COMB, middle)
+    for trace in comb_seat:
+        sew(attachment_stitches, trace, 14, .012)
     for seam in (2, 8):
-        sew(COMB, [cloth.points[f"comb{i}_{seam}"] for i in range(1, len(comb_rows) - 1)], 4, .032)
-    for i in (0, len(comb_rows) - 1):
-        cloth.face([f"comb{i}_{c}" for c in range(len(shape))], COMB, (0, .128 if i == 0 else -.109, 1.825))
+        sew(stitch_runs[COMB], [cloth.points[f"comb{i}_{seam}"] for i in range(1, len(comb_rows) - 1)], 4, .032)
+    for i, beside in ((0, 1), (len(comb_rows) - 1, len(comb_rows) - 2)):
+        cloth.face([f"comb{i}_{c}" for c in range(len(shape))], COMB, comb_centres[beside])
 
-    # Locally project each set of quilted cheek pieces onto the canvas before puffing it out.
+    # The red binding and the recessed dark eye share one outline.
+    eye_outline = ((-.038, -.056), (-.055, -.033), (-.057, .009), (-.039, .042), (-.006, .061),
+                   (.030, .055), (.056, .028), (.059, -.001), (.041, -.036), (.007, -.053))
+    eye_rings = ((1, .002), (.93, .015), (.71, .020), (.65, .010))
     for sign in (-1, 1):
         tag = "left" if sign > 0 else "right"
         face_normal = Vector((sign * .66, .75, 0)).normalized()
         right = Vector((sign * .75, -.66, 0))
-        eye_base = Vector((sign * .065, .119, 1.700))
-        def cheek_point(u, v, depth):
-            at = eye_base + right * u + Vector((0, 0, v))
-            hit = hood.ray_cast(at + face_normal * .08, -face_normal, .16)[0]
-            return (hit if hit is not None else at) + face_normal * depth
+        eye_base = Vector((sign * .071, .121, 1.711))
 
-        def applique(name, outline, steps, mat):
-            for r, (scale, depth) in enumerate(steps):
-                for c, (u, v) in enumerate(outline):
-                    cloth.add(f"{name}{r}_{c}", cheek_point(u * scale, v * scale, depth), body.HEAD)
-            width = len(outline)
-            for r in range(len(steps) - 1):
-                for c in range(width):
-                    d = (c + 1) % width
-                    cloth.face(f"{name}{r}_{c} {name}{r}_{d} {name}{r+1}_{d} {name}{r+1}_{c}", mat, eye_base - face_normal)
-            cloth.face([f"{name}{len(steps)-1}_{c}" for c in range(width)], mat, eye_base - face_normal)
+        def cheek_point(u, v):
+            return on_hood(eye_base + right * u + Vector((0, 0, v)), face_normal)
 
-        cheek = ((-.030, -.053), (-.044, -.026), (-.043, .007), (-.029, .032),
-                 (-.002, .053), (.027, .044), (.045, .017), (.041, -.011), (.018, -.034))
-        applique("cheek_" + tag, cheek, ((1, .002), (.91, .011), (.57, .014)), CHEEK)
-        slit = ((-.028, -.027), (-.021, -.009), (.002, .010), (.032, .018), (.026, .001), (.007, -.015))
-        applique("eye_" + tag, slit, ((1, .016), (.81, .019)), EYE)
+        for r, (scale, depth) in enumerate(eye_rings):
+            for c, (u, v) in enumerate(eye_outline):
+                cloth.add(f"eye_{tag}{r}_{c}", cheek_point(u * scale, v * scale) + face_normal * depth, body.HEAD)
+        for r in range(len(eye_rings) - 1):
+            for c in range(len(eye_outline)):
+                d = (c + 1) % len(eye_outline)
+                cloth.face(f"eye_{tag}{r}_{c} eye_{tag}{r}_{d} eye_{tag}{r+1}_{d} eye_{tag}{r+1}_{c}", CHEEK, eye_base - face_normal)
+        cloth.face([f"eye_{tag}3_{c}" for c in range(len(eye_outline))], EYE, eye_base - face_normal)
+        trace = [cheek_point(u * 1.18, v * 1.18) for u, v in eye_outline]
+        sew(attachment_stitches, trace + trace[:1], 14, .011)
 
     # A mustard canvas beak with a tucked lower bill and a folded crease on each side.
-    bill_rows = ((.119, 1.655, .052, .035, .028), (.155, 1.654, .049, .028, .024),
-                 (.192, 1.639, .038, .023, .017), (.228, 1.625, .016, .014, .010), (.243, 1.618, .003, .005, .003))
+    bill_rows = ((.117, 1.648, .066, .044, .032), (.158, 1.651, .069, .042, .036),
+                 (.201, 1.640, .057, .034, .026), (.242, 1.624, .033, .021, .015), (.267, 1.617, .009, .009, .007))
     profile = ((0, 1), (.74, .70), (1, .04), (.73, -.71), (0, -1), (-.75, -.68), (-1, .04), (-.70, .70))
     for r, (y, z, width, dome, jaw) in enumerate(bill_rows):
         for c, (u, v) in enumerate(profile):
@@ -5826,8 +5843,10 @@ def rooster_hat():
         for c in (2, 6):
             bill_edges.append((cloth.points[f"bill{r}_{c}"], cloth.points[f"bill{r+1}_{c}"]))
     cloth.face([f"bill4_{c}" for c in range(len(profile))], BILL, (0, .219, 1.630))
+    bill_seat = [on_hood((u * .076, .143, 1.649 + v * (.053 if v > 0 else .042)), front_normal) for u, v in profile]
+    sew(attachment_stitches, bill_seat + bill_seat[:1], 14, .012)
 
-    # Padded wattles hang just under the beak. Small, sewn-on canvas tabs suggest the back neck feathers.
+    # Padded wattles hang just under the beak. Stuffed fabric feathers fan out behind the head.
     for side in (-1, 1):
         tag = "r" if side > 0 else "l"
         low = 1.534 if side > 0 else 1.546
@@ -5842,19 +5861,39 @@ def rooster_hat():
                 cloth.face(f"wattle{tag}{r}_{c} wattle{tag}{r}_{d} wattle{tag}{r+1}_{d} wattle{tag}{r+1}_{c}",
                            WATTLE, (side * loops[r][2], loops[r][1], loops[r][0]))
         cloth.face([f"wattle{tag}4_{c}" for c in range(10)], WATTLE, (side * .034, .15, low + .1))
+        wattle_seat = [on_hood((side * x, .14, z), front_normal)
+                       for x, z in ((.058, 1.626), (.055, 1.608), (.047, 1.588), (.031, 1.578))]
+        sew(attachment_stitches, wattle_seat, 4, .011)
 
-        for i, (z, rear, x) in enumerate(((1.690, -.081, .071), (1.652, -.087, .070), (1.614, -.084, .061))):
-            base = Vector((side * x, rear, z))
-            title = f"tab{tag}{i}"
-            panel = ((-.031, .016, -.005), (.014, .012, .032), (.025, -.013, .013),
-                     (.007, -.043, -.023), (-.017, -.026, -.018))
-            for c, (dx, dy, dz) in enumerate(panel):
-                cloth.add(f"{title}_{c}", base + Vector((side * dx, dy, dz)), body.HEAD)
-            cloth.add(f"{title}_puff", base + Vector((side * .031, -.021, .002)), body.HEAD)
-            for c in range(len(panel)):
-                d = (c + 1) % len(panel)
-                a, b = f"{title}_{c}", f"{title}_{d}"
-                cloth.face([a, b, f"{title}_puff"], PATCH, centre)
+        feather_seat = Vector((side * .065, -.077, 1.665))
+        outward = Vector((side * .66, -.75, 0)).normalized()
+        tangent = Vector((side * .75, .66, 0))
+        trace = [on_hood(feather_seat + tangent * (.034 * math.cos(t)) + Vector((0, 0, .063 * math.sin(t))), outward)
+                 for t in np.linspace(0, math.tau, 25)]
+        sew(attachment_stitches, trace, 13, .012)
+        for i, (root, tip, size) in enumerate((
+            ((.065, -.073, 1.698), (.109, -.155, 1.714), .90),
+            ((.065, -.077, 1.666), (.119, -.177, 1.660), 1.0),
+            ((.064, -.079, 1.625), (.112, -.166, 1.596), .92),
+        )):
+            origin, end = (Vector((side * x, y, z)) for x, y, z in (root, tip))
+            along = (end - origin).normalized()
+            upright = Vector((0, 0, 1))
+            around = along.cross(upright).normalized()
+            across = around.cross(along).normalized()
+            title = f"feather{tag}{i}"
+            rings = ((0, .019, .008), (.30, .032, .016), (.58, .031, .019), (.82, .021, .014), (1, .006, .006))
+            for j, (t, wide, thick) in enumerate(rings):
+                middle = origin.lerp(end, t)
+                for c, angle in enumerate(np.linspace(0, math.tau, 8, endpoint=False)):
+                    at = middle + size * (across * (math.cos(angle) * wide) + around * (math.sin(angle) * thick))
+                    cloth.add(f"{title}{j}_{c}", at, body.HEAD)
+            for j in range(len(rings) - 1):
+                inside = origin.lerp(end, (rings[j][0] + rings[j + 1][0]) / 2)
+                for c in range(8):
+                    d = (c + 1) % 8
+                    cloth.face(f"{title}{j}_{c} {title}{j}_{d} {title}{j+1}_{d} {title}{j+1}_{c}", PATCH, inside)
+            cloth.face([f"{title}4_{c}" for c in range(8)], PATCH, origin)
 
     def paint(p, n, stuff):
         shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.29)
@@ -5868,12 +5907,15 @@ def rooster_hat():
             mask = stuff == own
             result[mask] = dye(palette, tone[mask])
         bill = stuff == BILL
-        crease = plate_edge(p[bill], bill_edges) < .007
+        crease = plate_edge(p[bill], bill_edges) < .009
         result[bill] = dye(yellow, (base - (n[:, 2] < -.1))[bill] - crease)
         for own, color in ((CANVAS, "7f5c3f"), (HEM, "75573d"), (COMB, "ebba99")):
             mask = stuff == own
             strand = plate_edge(p[mask], stitch_runs[own]) < .008
             result[mask] = np.where(strand[:, None], rgb(color), result[mask])
+        canvas_mask = stuff == CANVAS
+        tacking = plate_edge(p[canvas_mask], attachment_stitches) < .0055
+        result[canvas_mask] = np.where(tacking[:, None], rgb("ad8964"), result[canvas_mask])
         return result
 
     points, faces, painted, second, *_ = cloth.result(paint)
