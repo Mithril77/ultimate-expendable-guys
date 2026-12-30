@@ -1331,11 +1331,11 @@ func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
 	check_equal(state.players[b].slots[0], &"hunting_rifle")
 	state.tick(state.rules.countdown_seconds, Registry.props)
-	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [1, 1])
+	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [4, 4])
 	check(state.shoot(b), "builder hunting rifle fires its round")
-	check_equal(state.ammo_of(b), 0)
+	check_equal(state.ammo_of(b), 3)
 	check(state.can_reload(b) and state.reload(b), "builder can reload on Sky Switchback")
-	check_equal(state.ammo_of(b), 1)
+	check_equal(state.ammo_of(b), 4)
 	state.players[r].slots[0] = &"hunting_rifle"
 	state.players[r].fired[0] = 1
 	check_equal(state.max_ammo_of(state.held_item(r), r), 0)
