@@ -4074,8 +4074,8 @@ def emberguard_mantle():
         def arc(x, z, dx, dz, radius, width):
             return [Vector((x + math.cos(t) * dx * radius, -.021 + math.sin(t) * width,
                             z + math.cos(t) * dz * radius)) for t in np.linspace(-1.50, 1.50, 9)]
-        profiles = ((.157, 1.439, .14, .99, .098, .093), (.202, 1.422, .54, .84, .125, .115),
-                    (.231, 1.391, .83, .60, .130, .126), (.246, 1.350, .97, .25, .125, .118))
+        profiles = ((.157, 1.453, .14, .99, .098, .093), (.202, 1.436, .54, .84, .125, .115),
+                    (.231, 1.397, .83, .60, .130, .126), (.246, 1.350, .97, .25, .125, .118))
         cuff = ((.243, 1.370, .94, .27, .108, .113), (.258, 1.335, .96, .22, .111, .115),
                 (.273, 1.302, .99, .14, .114, .108))
         below = lambda at: Vector((.230, -.020, min(1.367, at.z - .04)))
@@ -4192,7 +4192,7 @@ def emberguard_mantle():
     order = {name: i for i, name in enumerate(cloth.points)}
     shoulders = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
                                     for f, material in zip(cloth.polygons, cloth.stuff)
-                                    if material in (LINEN, IRON, CUIRASS, HARNESS, CHEST_PLATE)])
+                                    if material in (LINEN, CUIRASS, HARNESS, CHEST_PLATE)])
     for r, (wide, ahead, behind, height, low_front, low_back) in enumerate(collar_rows):
         for c, turn in enumerate(turns):
             side, front = math.sin(turn), math.cos(turn)
@@ -4205,7 +4205,9 @@ def emberguard_mantle():
                 x += .011 * gathers
                 y += .011 * gathers * front
                 z += .014 * gathers
-                # The turned cloth clears the sleeve or the shoulder plate underneath.
+                # Fit over the sleeves and tuck the right fold under the pauldron.
+                tuck = max(0, (side - .52) / .48)**2 * min(1, (r - 2) / 3)
+                z -= .022 * tuck
                 at = Vector((x, y, z))
                 out = Vector((.24 * side, .86 * front, .85 - .49 * abs(front))).normalized()
                 hit = shoulders.ray_cast(at + out * .22, -out, .28)[0]
