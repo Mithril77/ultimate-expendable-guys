@@ -1486,7 +1486,7 @@ func score_basket(team: int, at: Vector3, points := 1) -> bool:
 	if not multiplayer.is_server():
 		return false
 	if state.score_basket(team, points):
-		hear(&"pig_oink_1", at)
+		hear(&"pig_oink", at)
 		_dirty = true
 		return true
 	return false
