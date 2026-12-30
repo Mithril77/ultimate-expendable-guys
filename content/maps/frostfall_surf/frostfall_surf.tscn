@@ -1,7 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://content/maps/frostfall_surf/surf_movement.gd" id="surf"]
-
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/glacier.gd" id="glacier"]
 
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
@@ -54,9 +52,6 @@ kill_height = -6.0
 position = Vector3(0.5, 2, 0)
 cast_shadow = 0
 script = ExtResource("glacier")
-
-[node name="SurfMovement" type="Node" parent="."]
-script = ExtResource("surf")
 
 [node name="Course" type="Node3D" parent="."]
 position = Vector3(0.5, 2, 0)

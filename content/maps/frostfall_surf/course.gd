@@ -9,6 +9,12 @@ const EDGE := Color("204364")
 const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
 
+const ASSIST_INTERVAL := 0.15
+const ASSIST_STEP := 1.65
+
+var _next_assist := 0
+var _recovering: Dictionary[int, bool] = {}
+
 var _frost := SurfaceTool.new()
 var _paint := SurfaceTool.new()
 var _ice := PhysicsMaterial.new()
@@ -35,6 +41,48 @@ func _ready() -> void:
 	_terrace(-2, -108, -1)
 	_finish(_frost, ICE, "Ice")
 	_finish(_paint, null, "Markings")
+	if not Engine.is_editor_hint():
+		NetworkTime.after_tick_loop.connect(_assist_riders)
+
+
+# Decide once on the server, after rollback. Player.add_event schedules the
+# impulse for the next tick and replays it with the rest of the movement.
+func _assist_riders() -> void:
+	if not multiplayer.is_server() or NetworkTime.tick < _next_assist:
+		return
+	_next_assist = NetworkTime.tick + maxi(2, roundi(ASSIST_INTERVAL / NetworkTime.ticktime))
+	var game := get_tree().get_first_node_in_group(&"match") as Match
+	if game == null or game.map != get_parent():
+		return
+	var recovering: Dictionary[int, bool] = {}
+	for player: Player in game.player_holder.get_children():
+		if not player.alive or player.form != Player.Form.ALIVE or player.is_stuck() or player.is_knocked_out() or player.is_inside():
+			continue
+		if player.grapple_active or player.jetpacking or player.stance == Player.Stance.MANTLE or player.stance == Player.Stance.SLIDE:
+			continue
+		if not player.is_on_floor() or player.velocity.y > 0.1 or player.input.jump:
+			continue
+		var id := player.get_instance_id()
+		var push := _recovery_push(player.velocity, _recovering.has(id))
+		if push == Vector3.ZERO:
+			continue
+		var floor_body := player.ground_below(Player.SOLID_MASK) as StaticBody3D
+		if floor_body == null or floor_body.get_parent() != self or floor_body.physics_material_override != _ice:
+			continue
+		player.add_event({velocity = push})
+		recovering[id] = true
+	_recovering = recovering
+
+
+## All banks descend toward -Z. Keep lateral steering and stop once sliding is possible.
+static func _recovery_push(speed: Vector3, recovering: bool) -> Vector3:
+	var flat := Vector2(speed.x, speed.z).length()
+	var threshold := Player.SLIDE_MIN_SPEED if recovering else Player.SLIDE_END_SPEED
+	if flat >= threshold or is_equal_approx(flat, threshold):
+		return Vector3.ZERO
+	var target := Player.SLIDE_MIN_SPEED + 0.6
+	var forward := sqrt(target * target - speed.x * speed.x)
+	return Vector3.FORWARD * minf(ASSIST_STEP, forward + speed.z)
 
 
 func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
