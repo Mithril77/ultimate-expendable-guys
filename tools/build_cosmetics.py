@@ -5711,27 +5711,17 @@ def close_helm():
     return points_, polygons, painted, second, None, None, None, None, False
 
 
-def rooster_hat():
-    """A hand-stitched rooster hood with a stuffed comb, felt patches and a folded beak."""
-    cloth = Cloth()
-    CANVAS, HEM, COMB, CHEEK, EYE, BILL, WATTLE, PATCH = range(8)
-    canvas = ["75634e", "988266", "b8a387", "d3c2a6", "e7dbc3", "f0e5d1"]
-    red = ["4a252a", "703238", "93454b", "ab575b", "c66e6c", "d6857d"]
-    yellow = ["674527", "8a6332", "af8541", "cfa251", "e9bc62", "f0ca7d"]
-    eye = ["171319", "272027", "392c31", "4e393b"]
-    mend = ["686154", "837867", "a1917b", "bcaa90", "d3c0a4"]
-    stitch_runs = {material: [] for material in (CANVAS, HEM, COMB)}
-    bill_edges = []
-    attachment_stitches = []
+def patchwork_stitches(strokes, path, count, length):
+    """Space running stitches along a path on the cloth."""
+    points = np.array(path)
+    along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+    for t in (np.arange(count) + .5) * along[-1] / count:
+        ends = np.array([np.interp((t - length / 2, t + length / 2), along, axis) for axis in points.T]).T
+        strokes.append(ends)
 
-    def sew(strokes, path, count, length):
-        """Space running stitches along a path on the cloth."""
-        points = np.array(path)
-        along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
-        for t in (np.arange(count) + .5) * along[-1] / count:
-            ends = np.array([np.interp((t - length / 2, t + length / 2), along, axis) for axis in points.T]).T
-            strokes.append(ends)
 
+def patchwork_hood(cloth, canvas, hem):
+    """Build the straight canvas hood used by both animal hats."""
     centre = Vector((0, -.002, 1.694))
     angles = np.linspace(0, math.tau, 24, endpoint=False)
 
@@ -5753,14 +5743,31 @@ def rooster_hat():
     for c in range(len(angles)):
         d = (c + 1) % len(angles)
         for r in range(len(rows) - 1):
-            cloth.face(f"hood{r}_{c} hood{r}_{d} hood{r+1}_{d} hood{r+1}_{c}", HEM if r == 0 else CANVAS, centre)
-        cloth.face(f"hood0_{c} hood0_{d} necklining{d} necklining{c}", HEM, centre)
-        cloth.face(f"necklining{c} necklining{d} neckturn{d} neckturn{c}", HEM, (0, -.004, 1.52), inwards=True)
-    cloth.face([f"hood8_{c}" for c in range(len(angles))], CANVAS, centre)
+            cloth.face(f"hood{r}_{c} hood{r}_{d} hood{r+1}_{d} hood{r+1}_{c}", hem if r == 0 else canvas, centre)
+        cloth.face(f"hood0_{c} hood0_{d} necklining{d} necklining{c}", hem, centre)
+        cloth.face(f"necklining{c} necklining{d} neckturn{d} neckturn{c}", hem, (0, -.004, 1.52), inwards=True)
+    cloth.face([f"hood8_{c}" for c in range(len(angles))], canvas, centre)
     hem_trace = [cloth.points[f"hood0_{c}"].lerp(cloth.points[f"hood1_{c}"], .57) for c in range(len(angles))]
-    sew(stitch_runs[HEM], hem_trace + hem_trace[:1], 12, .028)
+    return hem_trace
+
+
+def rooster_hat():
+    """A hand-stitched rooster hood with a stuffed comb, felt patches and a folded beak."""
+    cloth = Cloth()
+    CANVAS, HEM, COMB, CHEEK, EYE, BILL, WATTLE, PATCH = range(8)
+    canvas = ["75634e", "988266", "b8a387", "d3c2a6", "e7dbc3", "f0e5d1"]
+    red = ["4a252a", "703238", "93454b", "ab575b", "c66e6c", "d6857d"]
+    yellow = ["674527", "8a6332", "af8541", "cfa251", "e9bc62", "f0ca7d"]
+    eye = ["171319", "272027", "392c31", "4e393b"]
+    mend = ["686154", "837867", "a1917b", "bcaa90", "d3c0a4"]
+    stitch_runs = {material: [] for material in (CANVAS, HEM, COMB)}
+    bill_edges = []
+    attachment_stitches = []
+
+    hem_trace = patchwork_hood(cloth, CANVAS, HEM)
+    patchwork_stitches(stitch_runs[HEM], hem_trace + hem_trace[:1], 12, .028)
     for c, top, count in ((0, 7, 5), (12, 7, 5), (6, 6, 4), (18, 6, 4)):
-        sew(stitch_runs[CANVAS], [cloth.points[f"hood{r}_{c}"] for r in range(2, top + 1)], count, .027)
+        patchwork_stitches(stitch_runs[CANVAS], [cloth.points[f"hood{r}_{c}"] for r in range(2, top + 1)], count, .027)
 
     order = {name: i for i, name in enumerate(cloth.points)}
     hood = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in cloth.polygons])
@@ -5816,9 +5823,9 @@ def rooster_hat():
             d = (c + 1) % len(shape)
             cloth.face(f"comb{i}_{c} comb{i}_{d} comb{i+1}_{d} comb{i+1}_{c}", COMB, middle)
     for trace in comb_seat:
-        sew(attachment_stitches, trace, 14, .012)
+        patchwork_stitches(attachment_stitches, trace, 14, .012)
     for seam in (2, 8):
-        sew(stitch_runs[COMB], [cloth.points[f"comb{i}_{seam}"] for i in range(1, len(comb_rows) - 1)], 4, .032)
+        patchwork_stitches(stitch_runs[COMB], [cloth.points[f"comb{i}_{seam}"] for i in range(1, len(comb_rows) - 1)], 4, .032)
     for i, beside in ((0, 1), (len(comb_rows) - 1, len(comb_rows) - 2)):
         cloth.face([f"comb{i}_{c}" for c in range(len(shape))], COMB, comb_centres[beside])
 
@@ -5844,7 +5851,7 @@ def rooster_hat():
                 cloth.face(f"eye_{tag}{r}_{c} eye_{tag}{r}_{d} eye_{tag}{r+1}_{d} eye_{tag}{r+1}_{c}", CHEEK, eye_base - face_normal)
         cloth.face([f"eye_{tag}3_{c}" for c in range(len(eye_outline))], EYE, eye_base - face_normal)
         trace = [cheek_point(u * 1.18, v * 1.18) for u, v in eye_outline]
-        sew(attachment_stitches, trace + trace[:1], 14, .011)
+        patchwork_stitches(attachment_stitches, trace + trace[:1], 14, .011)
 
     # A mustard canvas beak with a tucked lower bill and a folded crease on each side.
     bill_rows = ((.117, 1.648, .066, .044, .032), (.158, 1.651, .069, .042, .036),
@@ -5861,7 +5868,7 @@ def rooster_hat():
             bill_edges.append((cloth.points[f"bill{r}_{c}"], cloth.points[f"bill{r+1}_{c}"]))
     cloth.face([f"bill4_{c}" for c in range(len(profile))], BILL, (0, .219, 1.630))
     bill_seat = [on_hood((u * .076, .143, 1.649 + v * (.053 if v > 0 else .042)), front_normal) for u, v in profile]
-    sew(attachment_stitches, bill_seat + bill_seat[:1], 14, .012)
+    patchwork_stitches(attachment_stitches, bill_seat + bill_seat[:1], 14, .012)
 
     # Padded wattles hang just under the beak. Stuffed fabric feathers fan out behind the head.
     for side in (-1, 1):
@@ -5880,14 +5887,14 @@ def rooster_hat():
         cloth.face([f"wattle{tag}4_{c}" for c in range(10)], WATTLE, (side * .034, .15, low + .1))
         wattle_seat = [on_hood((side * x, .14, z), front_normal)
                        for x, z in ((.058, 1.626), (.055, 1.608), (.047, 1.588), (.031, 1.578))]
-        sew(attachment_stitches, wattle_seat, 4, .011)
+        patchwork_stitches(attachment_stitches, wattle_seat, 4, .011)
 
         feather_seat = Vector((side * .065, -.077, 1.665))
         outward = Vector((side * .66, -.75, 0)).normalized()
         tangent = Vector((side * .75, .66, 0))
         trace = [on_hood(feather_seat + tangent * (.034 * math.cos(t)) + Vector((0, 0, .063 * math.sin(t))), outward)
                  for t in np.linspace(0, math.tau, 25)]
-        sew(attachment_stitches, trace, 13, .012)
+        patchwork_stitches(attachment_stitches, trace, 13, .012)
         for i, (root, tip, size) in enumerate((
             ((.065, -.073, 1.698), (.109, -.155, 1.714), .90),
             ((.065, -.077, 1.666), (.119, -.177, 1.660), 1.0),
@@ -5938,6 +5945,116 @@ def rooster_hat():
     points, faces, painted, second, *_ = cloth.result(paint)
     morphs = {name: [changed.get(n, at) for n, at in cloth.points.items()] for name, changed in targets.items()}
     return points, faces, painted, second, None, None, None, None, False, None, None, morphs
+
+
+def patchwork_pig():
+    """The pig swatch of the patchwork hood, with a padded snout and folded ears."""
+    cloth = Cloth()
+    CLOTH, HEM, EAR, SNOUT, EYE_RIM, EYE = range(6)
+    pink = ["82525a", "a56a70", "c3898b", "dca2a2", "efb9b4", "f5ccc3"]
+    lining = ["673d50", "914e60", "b16b7a", "cc8590", "e09ba3"]
+    muzzle = ["7f4455", "a85d6c", "c67882", "dd9299", "eeb0ad"]
+    dark = ["241d25", "392a32", "52343e", "62434b"]
+    centre = Vector((0, -.002, 1.694))
+    hem = patchwork_hood(cloth, CLOTH, HEM)
+    stitches, tacks = [], []
+    patchwork_stitches(stitches, hem + hem[:1], 12, .028)
+
+    order = {name: i for i, name in enumerate(cloth.points)}
+    hood = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in cloth.polygons])
+
+    def on_canvas(at, out):
+        hit = hood.ray_cast(Vector(at) + out * .10, -out, .20)[0]
+        return hit if hit is not None else Vector(at)
+
+    # The ears are stuffed felt panels, folded forwards at the tips.
+    ear_piping = []
+    for sign, tag in ((1, "r"), (-1, "l")):
+        edge = [
+            Vector((sign * x, y, z - (.017 if sign < 0 else 0) * max(0, (z - 1.807) / .155)))
+            for x, y, z in ((.039, .009, 1.800), (.038, .026, 1.852), (.062, .052, 1.893),
+                            (.110, .079, 1.925), (.149, .090, 1.909), (.160, .073, 1.880),
+                            (.143, .036, 1.842), (.106, .005, 1.798), (.069, -.006, 1.786))
+        ]
+        middle = sum(edge, Vector()) / len(edge)
+        rings = [[middle.lerp(point, size) + Vector((0, puff, 0)) for point in edge]
+                 for size, puff in ((1, 0), (.89, .013), (.72, .023), (.38, .028), (.025, .026))]
+        title = "pigear" + tag
+        cloth.plate(title, rings, body.HEAD, EAR, lambda at: middle - Vector((0, .08, 0)),
+                    closed=True, lining=CLOTH, thick=.014, rims=(0,))
+        cloth.face([f"{title}4_{i}" for i in range(len(edge))], EAR, middle - Vector((0, .08, 0)))
+        cloth.face([f"{title}4_{i}_in" for i in range(len(edge))], CLOTH, middle + Vector((0, 1, 0)))
+        ear_piping.extend(zip(rings[1], rings[1][1:] + rings[1][:1]))
+        patchwork_stitches(stitches, rings[1] + rings[1][:1], 6, .013)
+        ear_seam = [on_canvas((sign * x, y, 1.81), Vector((0, 0, 1)))
+                    for x, y in ((.032, -.016), (.046, .031), (.075, .063), (.112, .046), (.109, .004), (.081, -.026), (.032, -.016))]
+        patchwork_stitches(tacks, ear_seam, 9, .012)
+
+        # Dark fabric eyes inset into a smaller, matching oval patch.
+        normal = Vector((sign * .55, .84, 0)).normalized()
+        across = Vector((sign * .84, -.55, 0))
+        base = Vector((sign * .073, .119, 1.733))
+        outline = [(math.cos(t) * .034, math.sin(t) * .039) for t in np.linspace(0, math.tau, 10, endpoint=False)]
+
+        def eye_point(u, v):
+            return on_canvas(base + across * u + Vector((0, 0, v)), normal)
+
+        title = "pigeye" + tag
+        for r, (size, depth) in enumerate(((1, .001), (.90, .013), (.68, .015), (.56, .009))):
+            for c, (u, v) in enumerate(outline):
+                cloth.add(f"{title}{r}_{c}", eye_point(u * size, v * size) + normal * depth, body.HEAD)
+        for r in range(3):
+            for c in range(len(outline)):
+                d = (c + 1) % len(outline)
+                cloth.face(f"{title}{r}_{c} {title}{r}_{d} {title}{r+1}_{d} {title}{r+1}_{c}", EYE_RIM, base - normal)
+        cloth.face([f"{title}3_{c}" for c in range(len(outline))], EYE, base - normal)
+        trace = [eye_point(u * 1.24, v * 1.23) for u, v in outline]
+        patchwork_stitches(tacks, trace + trace[:1], 10, .011)
+
+    # The snout is a short, broad cushion. Its front panel carries embroidered nostrils.
+    front = Vector((0, 1, 0))
+    snout_z = 1.651
+    outline = [(math.sin(t), math.cos(t)) for t in np.linspace(0, math.tau, 16, endpoint=False)]
+    for r, (y, z, width, tall) in enumerate(((.117, snout_z + .006, .070, .043),
+                                               (.161, snout_z + .004, .080, .049),
+                                               (.194, snout_z, .085, .050),
+                                               (.213, snout_z, .080, .046),
+                                               (.226, snout_z, .067, .037))):
+        for c, (u, v) in enumerate(outline):
+            cloth.add(f"snout{r}_{c}", (u * width, y, z + v * tall), body.HEAD)
+    for r in range(4):
+        for c in range(len(outline)):
+            d = (c + 1) % len(outline)
+            cloth.face(f"snout{r}_{c} snout{r}_{d} snout{r+1}_{d} snout{r+1}_{c}", SNOUT, (0, .162, snout_z))
+    cloth.face([f"snout4_{c}" for c in range(len(outline))], SNOUT, (0, .163, snout_z))
+    seam = [cloth.points[f"snout3_{c}"] for c in range(len(outline))]
+    patchwork_stitches(stitches, seam + seam[:1], 14, .014)
+    rim = [on_canvas((u * .082, .14, snout_z + .005 + v * .054), front) for u, v in outline]
+    patchwork_stitches(tacks, rim + rim[:1], 15, .011)
+
+    def paint(p, n, stuff):
+        x, y, z = p.T
+        shade = (n[:, 2] > .32).astype(int) - (n[:, 2] < -.28)
+        result = np.zeros((len(p), 3), dtype=int)
+        for own, colors, tone in ((CLOTH, pink, 3 + shade), (HEM, pink, 1 + shade),
+                                  (EAR, lining, 3 + shade), (SNOUT, muzzle, 3 + shade),
+                                  (EYE_RIM, lining, 2 + shade), (EYE, dark, 1 + shade)):
+            mask = stuff == own
+            result[mask] = dye(colors, tone[mask])
+        ear = stuff == EAR
+        piping = plate_edge(p[ear], ear_piping) < .010
+        result[ear] = np.where(piping[:, None], dye(pink, 4 + shade[ear]), result[ear])
+        oval = ((np.abs(x) - .032) / .015)**2 + ((z - snout_z + .004) / .019)**2
+        nostrils = (stuff == SNOUT) & (y > .218) & (oval < 1)
+        result[nostrils] = dye(dark, 2 + shade[nostrils])
+        main_threads = plate_edge(p, stitches) < .007
+        base_threads = ((stuff == CLOTH) & (plate_edge(p, tacks) < .005))
+        thread = np.where((stuff == HEM)[:, None], rgb("70444f"), rgb("a06569"))
+        result = np.where(main_threads[:, None], thread, result)
+        return np.where(base_threads[:, None], rgb("af7276"), result)
+
+    points, faces, painted, second, *_ = cloth.result(paint)
+    return points, faces, painted, second, None, None, None, None, False
 
 
 def bunny_ears():
@@ -6067,5 +6184,5 @@ def bunny_ears():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())
