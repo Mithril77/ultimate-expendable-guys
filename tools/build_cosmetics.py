@@ -4129,28 +4129,52 @@ def emberguard_mantle():
         hit = cuirass_surface.ray_cast((x, .45, z), (0, -1, 0))[0]
         return max(shirt_front(x, z), hit.y) if hit is not None else shirt_front(x, z)
 
+    # Each strap crosses the chest, passes over a shoulder and returns around the opposite ribs.
+    torso = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                for f, material in zip(cloth.polygons, cloth.stuff)
+                                if material == LINEN and max(abs(cloth.points[n].x) for n in f) < .222])
+    return_path = (
+        ((.132, .029, 1.485), (0, .28, 1)), ((.132, -.054, 1.484), (0, -.29, 1)),
+        ((.128, -.098, 1.469), (0, -.93, .36)), ((.087, -.124, 1.402), (.10, -1, 0)),
+        ((.018, -.131, 1.356), (0, -1, 0)), ((-.065, -.130, 1.319), (-.18, -1, 0)),
+        ((-.147, -.102, 1.275), (-.57, -.83, 0)), ((-.181, -.052, 1.254), (-.90, -.44, 0)),
+        ((-.193, .012, 1.249), (-1, 0, 0)), ((-.186, .072, 1.250), (-.83, .55, 0)),
+    )
     strap_edges = []
-    for name, path, width, offset in (
-        ("crosslow", ((-.175, 1.258), (-.107, 1.285), (-.017, 1.317), (.076, 1.371), (.116, 1.427)), .044, .008),
-        ("crosshigh", ((.166, 1.258), (.096, 1.274), (.006, 1.313), (-.079, 1.356), (-.135, 1.419)), .050, .015),
+    for name, front, width, lift, side in (
+        ("crosslow", ((-.175, 1.258), (-.107, 1.285), (-.017, 1.317), (.076, 1.371), (.116, 1.427)), .044, .008, 1),
+        ("crosshigh", ((.166, 1.258), (.096, 1.274), (.006, 1.313), (-.079, 1.356), (-.135, 1.419)), .050, .015, -1),
     ):
-        for i, (x, z) in enumerate(path):
-            before = Vector(path[max(0, i - 1)])
-            after = Vector(path[min(len(path) - 1, i + 1)])
-            axis = (after - before).normalized()
-            normal = Vector((-axis.y, axis.x))
+        route = [(Vector((x, over_cuirass(x, z), z)), Vector((0, 1, 0))) for x, z in front]
+        route += [(Vector((side * x, y, z)), Vector((side * dx, dy, dz)).normalized())
+                  for (x, y, z), (dx, dy, dz) in return_path]
+        for i, (at, out) in enumerate(route):
+            tangent = route[(i + 1) % len(route)][0] - route[i - 1][0]
+            normal = tangent.cross(out).normalized()
             for k, across in enumerate((-.5, -.38, .38, .5)):
-                px, pz = Vector((x, z)) + normal * (across * width)
-                y = over_cuirass(px, pz) + offset + (.005 if k in (1, 2) else 0)
-                cloth.add(f"{name}{i}_{k}", (px, y, pz), chest)
-        for i in range(len(path) - 1):
+                pos = at + normal * (across * width)
+                if i < len(front):
+                    pos.y = over_cuirass(pos.x, pos.z)
+                elif i >= len(front) + 2:  # The two shoulder points tuck under the cowl.
+                    hit = torso.ray_cast(pos + out * .21, -out, .27)[0]
+                    if hit is not None:
+                        pos += out * max(0, (hit - pos).dot(out))
+                pos += out * (lift + (.005 if k in (1, 2) else 0))
+                cloth.add(f"{name}{i}_{k}", pos, chest)
+        for i, (at, outward) in enumerate(route):
+            j = (i + 1) % len(route)
+            below = at.lerp(route[j][0], .5) - (outward + route[j][1]).normalized() * .12
             for k in range(3):
-                cloth.face(f"{name}{i}_{k} {name}{i}_{k+1} {name}{i+1}_{k+1} {name}{i+1}_{k}", HARNESS, (0, 0, 1.30))
-            strap_edges.extend((cloth.points[f"{name}{i}_{k}"], cloth.points[f"{name}{i+1}_{k}"]) for k in (0, 3))
+                cloth.face(f"{name}{i}_{k} {name}{i}_{k+1} {name}{j}_{k+1} {name}{j}_{k}", HARNESS, below)
+            strap_edges.extend((cloth.points[f"{name}{i}_{k}"], cloth.points[f"{name}{j}_{k}"]) for k in (0, 3))
 
-    shield = ((-.112, 1.407), (-.174, 1.346), (-.169, 1.318), (-.093, 1.248),
-              (-.065, 1.251), (-.005, 1.301), (-.005, 1.327), (-.083, 1.404))
-    chest_panel("chestshield", shield, ((1, .018), (.98, .024), (.83, .028), (.67, .033), (.19, .037)), CHEST_PLATE, over_cuirass)
+    badge_center = (-.089, 1.324)
+    badge_scale = .72
+    shield_outline = ((-.112, 1.407), (-.174, 1.346), (-.169, 1.318), (-.093, 1.248),
+                      (-.065, 1.251), (-.005, 1.301), (-.005, 1.327), (-.083, 1.404))
+    shield = [(badge_center[0] + (x - badge_center[0]) * badge_scale,
+               badge_center[1] + (z - badge_center[1]) * badge_scale) for x, z in shield_outline]
+    chest_panel("chestshield", shield, ((1, .018), (.98, .023), (.83, .027), (.67, .031), (.19, .034)), CHEST_PLATE, over_cuirass)
 
     # The high folded collar opens low in front and gathers at an off-centre clasp.
     turns = np.linspace(0, math.tau, 32, endpoint=False)
@@ -4178,7 +4202,7 @@ def emberguard_mantle():
             hub = (0, -.018, 1.43 if r < 4 else 1.55)
             cloth.face(f"cowl{r}_{c} cowl{r}_{d} cowl{r + 1}_{d} cowl{r + 1}_{c}", MANTLE, hub, r == 0)
     clasp = Vector((-.036, .192, 1.395))
-    for r, (radius, depth) in enumerate(((.025, -.010), (.027, 0), (.017, .004))):
+    for r, (radius, depth) in enumerate(((.017, -.009), (.019, 0), (.012, .003))):
         for c in range(8):
             angle = c * math.tau / 8
             cloth.add(f"mantlepin{r}_{c}", clasp + Vector((radius * math.sin(angle), depth, radius * math.cos(angle))), chest)
@@ -4383,13 +4407,13 @@ def emberguard_mantle():
         saddle_stitch = (edge_strap > .004) & (edge_strap < .012) & (np.mod(across + row, 4) < 1)
         straps = dye(EMBER_HIDE, 2 + shade - (edge_strap < .006) + saddle_stitch)
         shield_edge = plate_edge(p, cloth.edges[CHEST_PLATE])
-        shield_tone = np.where(shield_edge < .009, 1, np.where(shield_edge < .020, 4, 2 + shade))
+        shield_tone = np.where(shield_edge < .007, 1, np.where(shield_edge < .014, 4, 2 + shade))
         shield_color = dye(EMBER_IRON, shield_tone)
         # A small stylized ember set into the plate.
-        u, v = x + .089, z - 1.324
+        u, v = (x - badge_center[0]) / badge_scale, (z - badge_center[1]) / badge_scale
         ember = (np.abs(u + .20 * v) < .020 - 5.5 * v**2) & (v > -.021) & (v < .034)
         hollow = (np.abs(u - .002) < .006) & (v > -.018) & (v < .008)
-        emblem = ember & ~hollow & (shield_edge > .021)
+        emblem = ember & ~hollow & (shield_edge > .015)
         shield_color = np.where(emblem[:, None], dye(EMBER_PEWTER, 1 + shade), shield_color)
         lap = np.mod(np.round((z + .36 * y + .19 * np.abs(x)) * DENSITY), 6)
         binding = dye(EMBER_HIDE, 2 + shade - (lap == 0) + (lap == 3))
@@ -4412,7 +4436,7 @@ def emberguard_mantle():
         flap_line = .996 + .14 * (x + .15)
         pouch = dye(EMBER_HIDE, 2 + shade + (z > flap_line) - (np.abs(z - flap_line) < .005))
         clasp_at = np.abs(p - pin)
-        device = (clasp_at[:, 0] + .70 * clasp_at[:, 2] < .012) & (clasp_at[:, 1] < .010)
+        device = (clasp_at[:, 0] + .70 * clasp_at[:, 2] < .0085) & (clasp_at[:, 1] < .010)
         iron = np.where(device[:, None], dye(EMBER_PEWTER, 3 + shade), emberguard_iron(q, n, plate_edge(q, iron_edges)))
         for material, color in ((MANTLE, mantle), (CAPE, outward), (REVERSE, inward), (IRON, iron), (LEATHER, belt),
                                 (PEWTER, dye(EMBER_PEWTER, 3 + shade)), (PAD, dye(EMBER_HIDE, 1 + shade)),
