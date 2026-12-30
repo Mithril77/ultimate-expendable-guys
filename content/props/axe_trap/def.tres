@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/axe_trap/axe_trap.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Axe Trap"
+scene = ExtResource("scene")
+needs_floor = true
+is_small = true
+small_size = Vector3i(1, 3, 1)
+rarity = 1
+health = 2500
+sound_material = &"stone"
+is_danger = true

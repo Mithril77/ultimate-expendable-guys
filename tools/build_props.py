@@ -1393,6 +1393,49 @@ def spinning_blade_edge():
     return parts, False, PROPS / "spinning_blade"
 
 
+def axe_trap():
+    """A stone pillar with an iron-lined slot down the front."""
+    def block(x0, x1, y0, y1, back, front, tone, material="block"):
+        return Board([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], back, front, tone, stone=material)
+
+    boards = [
+        block(-.49, .49, 0, .15, -.49, .49, -.04),
+        block(-.43, .43, .15, .27, -.46, .46, .09),
+        block(-.25, .25, .27, 2.65, -.18, .36, -.10),
+        block(-.45, .45, 2.65, 2.81, -.47, .43, .06),
+        block(-.38, .38, 2.81, 2.92, -.40, .36, -.03),
+        block(-.19, .19, .42, 2.58, -.195, -.179, -.12, "black"),
+    ]
+    for side in (-1, 1):
+        for low, high, width, tone in ((.27, .78, .40, .01), (.78, 1.38, .39, -.09),
+                                       (1.38, 1.98, .395, .03), (1.98, 2.65, .41, -.02)):
+            x0, x1 = sorted((side * .16, side * width))
+            boards.append(block(x0, x1, low + .007, high - .007, -.39, .38, tone))
+        x0, x1 = sorted((side * .15, side * .23))
+        boards.append(block(x0, x1, .41, 2.61, -.42, -.35, -.08, "dark iron"))
+        for y in (.49, .93, 1.55, 2.17, 2.53):
+            x0, x1 = sorted((side * .166, side * .215))
+            boards.append(block(x0, x1, y - .024, y + .024, -.435, -.417, .15, "steel"))
+    return [(boards, [], STANDING, HERE)], True
+
+
+def axe_trap_blade():
+    """A sliding iron carriage, a haft, and a broad axe with a bright cutting edge."""
+    forward = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    parts = [limb((0, -.08, -.20), (0, -.08, -1.60), .086, .073, -.08, None, (1, 0, 0))]
+    plates = [
+        Board([(.21, -.18), (.51, -.18), (.51, .14), (.21, .14)], -.142, .142, -.10, stone="dark iron"),
+        Board([(1.18, -.22), (1.43, -.22), (1.43, .13), (1.18, .13)], -.117, .117, -.07, stone="iron"),
+        Board([(1.33, -.21), (1.67, -.47), (1.76, .19), (1.33, .12)], -.064, .064, -.02, stone="steel"),
+        Board([(1.67, -.47), (2.06, -.78), (2.08, .27), (1.76, .19)], -.064, .064, .02, stone="steel"),
+        Board([(2.06, -.78), (2.17, -.94), (2.34, -.58), (2.20, -.48)], -.038, .038, .23, stone="steel"),
+        Board([(2.20, -.48), (2.34, -.58), (2.36, -.13), (2.22, -.13)], -.038, .038, .26, stone="steel"),
+        Board([(2.22, -.13), (2.36, -.13), (2.22, .37), (2.08, .27)], -.038, .038, .23, stone="steel"),
+        Board([(2.06, -.78), (2.20, -.48), (2.22, -.13), (2.08, .27)], -.064, .064, .02, stone="steel"),
+    ]
+    return parts + [(plates, [], forward, HERE)], False, PROPS / "axe_trap"
+
+
 def spike_trap_points():
     """The points of the Spike Trap."""
     return iron_points(np.random.default_rng(44), 0), False, PROPS / "spike_trap", 512
@@ -2808,7 +2851,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
