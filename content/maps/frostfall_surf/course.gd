@@ -1,7 +1,7 @@
 @tool
 extends Node3D
 ## Each strip uses the same four corners for its riding surface and collision.
-## Travel is toward -Z. Gold chevrons point toward the next ramp.
+## Travel is toward -Z. Gold stripes mark takeoffs.
 
 const ICE := preload("res://content/props/ice_floor/ice_floor.png")
 const SNOW := Color("e7ffff")
@@ -111,14 +111,8 @@ func _face(at: Vector3, across: Vector3, exit_side: int) -> void:
 	_strip(at, across, down)
 	_stripe(at, right * 0.22, down, SNOW)
 	_stripe(at + across, -right * 0.22, down, SNOW)
-	var middle := at + across * 0.5
-	_arrow(middle + forward * 12, right, forward, SNOW)
 	if exit_side == 0:
 		return
-	var aim := (forward + right * 0.65 * exit_side).normalized()
-	var lateral := (right - forward * 0.65 * exit_side).normalized()
-	for offset in [21, 24]:
-		_arrow(middle + forward * offset, lateral, aim, GOLD)
 	for offset in [0.35, 1.05]:
 		_stripe(at + down - forward * offset, across, forward * 0.28, GOLD)
 
