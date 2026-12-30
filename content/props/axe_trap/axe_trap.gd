@@ -2,11 +2,10 @@ extends Node3D
 ## The network clock keeps the blade in the same part of its cycle for every player.
 
 const CYCLE := 4.0
-const DROP := 2.3
+const DROP := 2.2
 const IMPACT := 2.55
 const LIFT := 2.75
-const RAISED := 2.38
-const LOWERED := 0.96
+const DOWN_ANGLE := -PI / 2.0
 
 var _last_phase := -1.0
 
@@ -22,26 +21,45 @@ func _physics_process(_delta: float) -> void:
 	var time := (NetworkTime.tick + NetworkTime.tick_factor) * NetworkTime.ticktime
 	var phase := fposmod(time, CYCLE)
 	if phase < DROP:
-		_axe.position.y = RAISED
+		_axe.rotation.x = 0.0
 	elif phase < IMPACT:
 		var fall := (phase - DROP) / (IMPACT - DROP)
-		_axe.position.y = lerpf(RAISED, LOWERED, fall * fall)
+		_axe.rotation.x = DOWN_ANGLE * fall * fall
 	elif phase < LIFT:
-		_axe.position.y = LOWERED
+		_axe.rotation.x = DOWN_ANGLE
 	else:
-		_axe.position.y = lerpf(LOWERED, RAISED, smoothstep(LIFT, CYCLE, phase))
+		_axe.rotation.x = lerpf(DOWN_ANGLE, 0.0, smoothstep(LIFT, CYCLE, phase))
 	_edge.set_physics_process(phase >= DROP and phase < LIFT)
 	if _last_phase >= 0.0 and _last_phase < IMPACT and phase >= IMPACT:
-		Sfx.play(&"land_metal", _axe.to_global(Vector3(0, -0.94, -2.16)))
+		Sfx.play(&"land_metal", _axe.to_global(Vector3(0, 1.68, -0.65)))
 	_last_phase = phase
 
 
-## For placement, show the volume swept out by the cutting head.
+## For placement, follow the head's arc with a hull of the hitbox at sampled angles.
 func zone_mesh() -> Mesh:
+	var axe: Node3D = $Axe
 	var edge_shape: CollisionShape3D = $Axe/Edge/Shape
-	var box := BoxMesh.new()
-	box.size = (edge_shape.shape as BoxShape3D).size + Vector3.UP * (RAISED - LOWERED)
+	var half := (edge_shape.shape as BoxShape3D).size * 0.5
+	var centre := Vector2(edge_shape.position.y, edge_shape.position.z)
+	var points := PackedVector2Array()
+	for step in 13:
+		var angle := DOWN_ANGLE * step / 12.0
+		for offset: Vector2 in [Vector2(-half.y, -half.z), Vector2(-half.y, half.z),
+				Vector2(half.y, -half.z), Vector2(half.y, half.z)]:
+			points.append((centre + offset).rotated(angle))
+	var hull := Geometry2D.convex_hull(points)
+	hull.resize(hull.size() - 1) # The hull repeats its first vertex at the end.
+	var left := PackedVector3Array()
+	var right := PackedVector3Array()
+	for point in hull:
+		left.append(axe.position + Vector3(-half.x, point.x, point.y))
+		right.append(axe.position + Vector3(half.x, point.x, point.y))
 	var surface := SurfaceTool.new()
-	var centre := edge_shape.position + Vector3.UP * ((RAISED + LOWERED) * 0.5)
-	surface.append_from(box, 0, Transform3D(Basis.IDENTITY, centre))
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in hull.size():
+		var next := (i + 1) % hull.size()
+		surface.add_triangle_fan(PackedVector3Array([left[i], right[i], right[next], left[next]]))
+	surface.add_triangle_fan(left)
+	right.reverse()
+	surface.add_triangle_fan(right)
 	return surface.commit()

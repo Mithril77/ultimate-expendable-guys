@@ -1394,7 +1394,7 @@ def spinning_blade_edge():
 
 
 def axe_trap():
-    """A stone pillar with an iron-lined slot down the front."""
+    """A recessed stone pillar with an iron hinge across its foot."""
     def block(x0, x1, y0, y1, back, front, tone, material="block"):
         return Board([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], back, front, tone, stone=material)
 
@@ -1402,38 +1402,53 @@ def axe_trap():
         block(-.49, .49, 0, .15, -.49, .49, -.04),
         block(-.43, .43, .15, .27, -.46, .46, .09),
         block(-.25, .25, .27, 2.65, -.18, .36, -.10),
-        block(-.45, .45, 2.65, 2.81, -.47, .43, .06),
-        block(-.38, .38, 2.81, 2.92, -.40, .36, -.03),
-        block(-.19, .19, .42, 2.58, -.195, -.179, -.12, "black"),
+        block(-.45, .45, 2.65, 2.81, -.15, .43, .06),
+        block(-.38, .38, 2.81, 2.92, -.12, .36, -.03),
     ]
     for side in (-1, 1):
         for low, high, width, tone in ((.27, .78, .40, .01), (.78, 1.38, .39, -.09),
                                        (1.38, 1.98, .395, .03), (1.98, 2.65, .41, -.02)):
             x0, x1 = sorted((side * .16, side * width))
             boards.append(block(x0, x1, low + .007, high - .007, -.39, .38, tone))
-        x0, x1 = sorted((side * .15, side * .23))
-        boards.append(block(x0, x1, .41, 2.61, -.42, -.35, -.08, "dark iron"))
-        for y in (.49, .93, 1.55, 2.17, 2.53):
-            x0, x1 = sorted((side * .166, side * .215))
-            boards.append(block(x0, x1, y - .024, y + .024, -.435, -.417, .15, "steel"))
-    return [(boards, [], STANDING, HERE)], True
+        x0, x1 = sorted((side * .14, side * .33))
+        boards.append(block(x0, x1, .29, .89, -.42, -.34, -.05, "dark iron"))
+        x0, x1 = sorted((side * .135, side * .255))
+        boards.append(block(x0, x1, .55, .79, -.50, -.34, -.08, "iron"))
+        for y in (.39, .83):
+            x0, x1 = sorted((side * .21, side * .26))
+            boards.append(block(x0, x1, y - .02, y + .02, -.439, -.417, .15, "steel"))
+    across = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    axle = Loft([(x, 0, 0, radius) for x, radius in ((-.31, .07), (-.29, .10), (.29, .10), (.31, .07))], .02, "steel")
+    return [(boards, [], STANDING, HERE), ([axle], [], across, (0, .67, -.445))], True
 
 
 def axe_trap_blade():
-    """A sliding iron carriage, a haft, and a broad axe with a bright cutting edge."""
+    """A bearded axe, standing upright with the bottom of its haft on the hinge."""
     forward = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-    parts = [limb((0, -.08, -.20), (0, -.08, -1.60), .086, .073, -.08, None, (1, 0, 0))]
+    haft = Loft([(y, 0, ahead, radius) for y, ahead, radius in (
+        (.05, 0, .105), (.20, -.019, .089), (.55, -.035, .064), (1.0, -.028, .060),
+        (1.48, .011, .069), (1.79, .02, .082), (2.15, .01, .095), (2.23, .01, .078),
+    )], .08, None, wide=.82)
+    eye = Loft([(x, 0, 0, radius) for x, radius in ((-.136, .092), (-.112, .128), (.112, .128), (.136, .092))], -.09, "dark iron")
     plates = [
-        Board([(.21, -.18), (.51, -.18), (.51, .14), (.21, .14)], -.142, .142, -.10, stone="dark iron"),
-        Board([(1.18, -.22), (1.43, -.22), (1.43, .13), (1.18, .13)], -.117, .117, -.07, stone="iron"),
-        Board([(1.33, -.21), (1.67, -.47), (1.76, .19), (1.33, .12)], -.064, .064, -.02, stone="steel"),
-        Board([(1.67, -.47), (2.06, -.78), (2.08, .27), (1.76, .19)], -.064, .064, .02, stone="steel"),
-        Board([(2.06, -.78), (2.17, -.94), (2.34, -.58), (2.20, -.48)], -.038, .038, .23, stone="steel"),
-        Board([(2.20, -.48), (2.34, -.58), (2.36, -.13), (2.22, -.13)], -.038, .038, .26, stone="steel"),
-        Board([(2.22, -.13), (2.36, -.13), (2.22, .37), (2.08, .27)], -.038, .038, .23, stone="steel"),
-        Board([(2.06, -.78), (2.20, -.48), (2.22, -.13), (2.08, .27)], -.064, .064, .02, stone="steel"),
+        Board([(-.215, 1.72), (.145, 1.67), (.145, 2.19), (-.215, 2.14)], -.107, .107, -.03, stone="steel"),
+        Board([(-.22, 1.75), (-.173, 1.75), (-.173, 2.12), (-.22, 2.12)], -.115, .115, .09, stone="steel"),
     ]
-    return parts + [(plates, [], forward, HERE)], False, PROPS / "axe_trap"
+    # The bit flares out of the eye, with a deep curved beard and a continuous bevel.
+    rows = [(1.08, .39, .49), (1.23, .30, .569), (1.43, .235, .622), (1.68, .136, .65),
+            (1.93, .087, .638), (2.12, .09, .596), (2.22, .12, .541)]
+    for i, ((y0, inner0, edge0), (y1, inner1, edge1)) in enumerate(zip(rows, rows[1:])):
+        bevel0, bevel1 = edge0 - .09, edge1 - .09
+        ends = (2,) * (i == 0) + (4,) * (i == len(rows) - 2)
+        plates.append(Board([(inner0, y0), (bevel0, y0), (bevel1, y1), (inner1, y1)], -.068, .068,
+                            .02, keep=(0, 1, 5) + ends, stone="steel", swatch=("axe_bit", .85, 1.21, .20, -1.05)))
+        bevel = Board([(bevel0, y0), (edge0, y0), (edge1, y1), (bevel1, y1)], -.068, .068,
+                      .27, keep=(0, 1, 3) + ends, stone="steel")
+        for face, _ in bevel.faces:
+            lip = np.isclose(face[:, 0], np.where(np.isclose(face[:, 1], y0), edge0, edge1))
+            face[lip, 2] *= .2
+        plates.append(bevel)
+    return [([haft], [], LAID, HERE), ([eye, *plates], [], forward, HERE)], False, PROPS / "axe_trap"
 
 
 def spike_trap_points():
