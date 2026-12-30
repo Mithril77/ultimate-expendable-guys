@@ -4028,7 +4028,6 @@ def roadworn_trousers():
 
 EMBER_WOOL = ["221416", "371b1d", "4c2426", "612c2d", "7a3c38", "96514a"]
 EMBER_LINEN = ["594f46", "7a6e5e", "9f9180", "b9ae9a", "d2c7b5", "e1d7c7"]
-EMBER_LINING = ["242f31", "344547", "465b5b", "597171", "718a87"]
 EMBER_HIDE = ["211b1b", "302524", "453430", "5c4540", "765a4d"]
 EMBER_IRON = ["222529", "30353c", "414953", "555f6b", "727d87", "969a9a"]
 EMBER_PEWTER = ["51473c", "786858", "a18b71", "c3ad8e", "dac6a9"]
@@ -4176,32 +4175,68 @@ def emberguard_mantle():
                badge_center[1] + (z - badge_center[1]) * badge_scale) for x, z in shield_outline]
     chest_panel("chestshield", shield, ((1, .018), (.98, .023), (.83, .027), (.67, .031), (.19, .034)), CHEST_PLATE, over_cuirass)
 
-    # The high folded collar opens low in front and gathers at an off-centre clasp.
-    turns = np.linspace(0, math.tau, 32, endpoint=False)
-    collar_rows = ((.081, .086, 1.545, .047), (.118, .109, 1.568, .082), (.145, .125, 1.528, .074),
-                   (.198, .153, 1.485, .083), (.213, .164, 1.466, .092), (.187, .151, 1.470, .083))
-    for r, (wide, deep, z, dip) in enumerate(collar_rows):
+    # Turn a wide fold down over the shoulder seams and over the upper edge of the hanging cloak.
+    turns = np.linspace(0, math.tau, 40, endpoint=False)
+    collar_rows = (
+        # Half width, front/back depth, and height at the side, clasp and nape.
+        (.077, .101, .093, 1.548, 1.486, 1.559),
+        (.112, .132, .121, 1.573, 1.503, 1.582),
+        (.147, .149, .146, 1.550, 1.474, 1.563),
+        (.181, .163, .168, 1.521, 1.449, 1.532),
+        (.211, .186, .186, 1.518, 1.440, 1.521),
+        (.249, .205, .203, 1.492, 1.419, 1.495),
+        (.280, .210, .216, 1.461, 1.398, 1.462),
+        (.284, .206, .214, 1.448, 1.390, 1.449),
+        (.271, .196, .201, 1.447, 1.398, 1.455),
+    )
+    order = {name: i for i, name in enumerate(cloth.points)}
+    shoulders = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                    for f, material in zip(cloth.polygons, cloth.stuff)
+                                    if material in (LINEN, IRON, CUIRASS, HARNESS, CHEST_PLATE)])
+    for r, (wide, ahead, behind, height, low_front, low_back) in enumerate(collar_rows):
         for c, turn in enumerate(turns):
-            front = math.cos(turn)
-            at = (wide * math.sin(turn), -.018 + deep * front, z - dip * max(front, 0) + .012 * max(-front, 0))
-            if r in (1, 3, 4):
-                at = (at[0], at[1] + .005 * math.sin(3 * turn), at[2] + .008 * math.sin(3 * turn))
-            x, y, high = at
+            side, front = math.sin(turn), math.cos(turn)
+            gathers = math.sin(3 * turn + .21) * math.sin(turn / 2 + .24)**2
+            x = wide * side
+            y = -.013 + (ahead if front > 0 else behind) * front
+            z = height + (low_front - height) * max(0, front)**2.1 + (low_back - height) * max(0, -front)**1.6
             if r >= 2:
-                high += .012 * abs(math.sin(turn))
-            if r >= 2 and abs(front) > .25:
-                facing = 1 if front > 0 else -1
-                outside = shirt.ray_cast((x, .40 * facing, high), (0, -facing, 0))[0]
-                if outside is not None:
-                    room = (.015, .024, .020, .011)[r - 2]
-                    y = facing * max(y * facing, outside.y * facing + room)
-            cloth.add(f"cowl{r}_{c}", (x, y, high), chest)
+                x *= 1 - .10 * max(0, side)
+                x += .011 * gathers
+                y += .011 * gathers * front
+                z += .014 * gathers
+                # The turned cloth clears the sleeve or the shoulder plate underneath.
+                at = Vector((x, y, z))
+                out = Vector((.24 * side, .86 * front, .85 - .49 * abs(front))).normalized()
+                hit = shoulders.ray_cast(at + out * .22, -out, .28)[0]
+                if hit is not None:
+                    clearance = (.013, .012, .026, .023, .016, .014, .007)[r - 2]
+                    at += out * max(0, (hit - at).dot(out) + clearance)
+                x, y, z = at
+            load = float(np.interp(r, (2, 8), (0, .44))) * abs(side)**2
+            suffix = "_r" if side > 0 else "_l"
+            held = {"chest": 1 - load, "clavicle" + suffix: .71 * load, "shoulder" + suffix: .29 * load} if load > .001 else chest
+            cloth.add(f"cowl{r}_{c}", (x, y, z), held)
+    collar_faces = []
     for r in range(len(collar_rows) - 1):
         for c in range(len(turns)):
             d = (c + 1) % len(turns)
-            hub = (0, -.018, 1.43 if r < 4 else 1.55)
-            cloth.face(f"cowl{r}_{c} cowl{r}_{d} cowl{r + 1}_{d} cowl{r + 1}_{c}", MANTLE, hub, r == 0)
-    clasp = Vector((-.036, .192, 1.395))
+            face = [f"cowl{r}_{c}", f"cowl{r}_{d}", f"cowl{r+1}_{d}", f"cowl{r+1}_{c}"]
+            centre = sum((cloth.points[n] for n in face), Vector()) / 4
+            radial = Vector((centre.x, centre.y + .013, 0)).normalized()
+            up = Vector((0, 0, 1))
+            outward = up - radial if r == 0 else -up if r == 7 else up + radial
+            cloth.face(face, MANTLE, centre - outward)
+            collar_faces.append(face)
+    fold_edges = [(cloth.points[f"cowl{r}_{c}"], cloth.points[f"cowl{r}_{(c+1) % len(turns)}"])
+                  for r in (3, 6) for c in range(len(turns))]
+    lip_edges = [(cloth.points[f"cowl7_{c}"], cloth.points[f"cowl7_{(c+1) % len(turns)}"]) for c in range(len(turns))]
+    order = {name: i for i, name in enumerate(cloth.points)}
+    folded_collar = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in collar_faces])
+    clasp = Vector((-.036, .208, 1.408))
+    snug = folded_collar.ray_cast((clasp.x, .48, clasp.z), (0, -1, 0))[0]
+    if snug is not None:
+        clasp.y = snug.y + .008
     for r, (radius, depth) in enumerate(((.017, -.009), (.019, 0), (.012, .003))):
         for c in range(8):
             angle = c * math.tau / 8
@@ -4333,7 +4368,7 @@ def emberguard_mantle():
         cloth.face([f"emberbag{r}_{c}" for c in range(4)], POUCH, coat(turn, .988) - outward * .018)
 
     # A merlot riding cape, with a blue-grey lining. Its upper piece follows the torso.
-    cape_rows = ((1.482, .177, -.189), (1.403, .208, -.215), (1.275, .240, -.227), (1.115, .261, -.242),
+    cape_rows = ((1.497, .187, -.195), (1.403, .208, -.215), (1.275, .240, -.227), (1.115, .261, -.242),
                  (.966, .285, -.253), (.798, .307, -.276), (.665, .321, -.287), (.537, .326, -.296),
                  (.433, .333, -.318), (.300, .337, -.337))
     cape_rag = (.026, -.022, .018, -.008, .024, .045, .004, .019, .008, .049, .030, -.008, .027, -.017, .021)
@@ -4378,6 +4413,8 @@ def emberguard_mantle():
 
     iron_edges = cloth.edges[IRON]
     pin = np.array(clasp)
+    cloak_wool = ["140b10", "200e16", "2e141c", "3b1b25", "4b2330", "5a2c38"]
+    cloak_lining = ["192124", "243235", "303f42", "3c4f51", "526563"]
 
     def paint(p, n, stuff):
         x, y, z = p.T
@@ -4422,14 +4459,17 @@ def emberguard_mantle():
         over = plate_edge(p, cape_edges)
         pleat = np.cos(x * (39 + 11 * (1 - z)) + 3.4 * z + .47 * np.sin(x * 43 - z * 4))
         faded = (over < .035) & (z < .55) & (cloth_wear(p, 4.3) > .28)
-        mantle_fold = (np.mod(np.round((z + .28 * np.abs(x) - .24 * y) * DENSITY), 7) == 0)
-        mantle = dye(EMBER_WOOL, 3 + shade - mantle_fold + (n[:, 2] > .64))
-        cloth_color = dye(EMBER_WOOL, 3 + shade - faded)
-        fold_color = dye(EMBER_WOOL, 3 + shade - faded + np.sign(pleat).astype(int))
+        crease = plate_edge(p, fold_edges)
+        lip = plate_edge(p, lip_edges)
+        folds = 3 + shade + (n[:, 2] > .54) - 2 * (crease < .012) - (lip < .005)
+        fold_ridge = (crease > .014) & (crease < .024) & (n[:, 2] > .20)
+        mantle = dye(cloak_wool, folds + fold_ridge)
+        cloth_color = dye(cloak_wool, 3 + shade - faded)
+        fold_color = dye(cloak_wool, 3 + shade - faded + np.sign(pleat).astype(int))
         outward = np.round(cloth_color + (.63 * np.abs(pleat))[:, None] * (fold_color - cloth_color))
-        inward = dye(EMBER_LINING, 3 + shade + (pleat < -.5) - (pleat > .5))
-        outward = np.where(((over > .014) & (over < .024))[:, None], dye(EMBER_WOOL, 4 + shade), outward)
-        inward = np.where((over < .022)[:, None], dye(EMBER_WOOL, 1 + shade), inward)
+        inward = dye(cloak_lining, 3 + shade + (pleat < -.5) - (pleat > .5))
+        outward = np.where(((over > .014) & (over < .024))[:, None], dye(cloak_wool, 4 + shade), outward)
+        inward = np.where((over < .022)[:, None], dye(cloak_wool, 1 + shade), inward)
         belt_edge = np.abs(z - belt_z)
         belt_stitch = (np.abs(belt_edge - .026) < .004) & (np.mod(across, 3) == 0)
         belt = dye(EMBER_HIDE, 2 + shade + belt_stitch - (belt_edge > .033))
