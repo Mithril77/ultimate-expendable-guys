@@ -89,10 +89,13 @@ static func _drain() -> void:
 		var tex: ImageTexture = ImageTexture.create_from_image(image) if image and not image.is_empty() else null
 		if tex:
 			_cache[id] = tex
-		_booth.remove_child(model)
-		model.queue_free()
 		for icon: PropIcon in _waiting.get(id, []):
 			if is_instance_valid(icon) and icon._shown == id:
 				icon.texture = tex
 		_waiting.erase(id)
+		await tree.process_frame
+		if is_instance_valid(model):
+			if is_instance_valid(_booth):
+				_booth.remove_child(model)
+			model.queue_free()
 	_busy = false
