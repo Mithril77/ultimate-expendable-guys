@@ -230,6 +230,54 @@ func _ready() -> void:
 	visual.setup(self)
 	add_child(PlayerSounds.new())
 	add_child(_looks)
+	_set_sync_schema()
+
+
+func _set_sync_schema() -> void:
+	var sync := $RollbackSynchronizer as RollbackSynchronizer
+	sync.set_schema({
+		":global_position": NetworkSchemas.vec3f32(),
+		":velocity": NetworkSchemas.vec3f32(),
+		":rotation": NetworkSchemas.vec3f32(),
+		":look_pitch": NetworkSchemas.float16(),
+		":spawn_count": NetworkSchemas.uint16(),
+		":form": NetworkSchemas.uint8(),
+		":stance": NetworkSchemas.uint8(),
+		":jump_held": NetworkSchemas.bool8(),
+		":jump_tick": NetworkSchemas.int32(),
+		":ground_tick": NetworkSchemas.int32(),
+		":wall_jumped": NetworkSchemas.bool8(),
+		":fall_top": NetworkSchemas.float32(),
+		":wall_slide": NetworkSchemas.vec3f16(),
+		":slide_ready_tick": NetworkSchemas.int32(),
+		":mantle_tick": NetworkSchemas.int32(),
+		":mantle_from": NetworkSchemas.vec3f32(),
+		":mantle_to": NetworkSchemas.vec3f32(),
+		":events_taken": NetworkSchemas.int32(),
+		":out_until": NetworkSchemas.int32(),
+		":stuck_until": NetworkSchemas.int32(),
+		":inside_until": NetworkSchemas.int32(),
+		":speed_scale": NetworkSchemas.float16(),
+		":quick_until": NetworkSchemas.int32(),
+		":air_jump_until": NetworkSchemas.int32(),
+		":air_jumped": NetworkSchemas.bool8(),
+		":carrying": NetworkSchemas.int32(),
+		":carried_by": NetworkSchemas.int32(),
+		":jetpack_fuel": NetworkSchemas.float32(),
+		":jetpacking": NetworkSchemas.bool8(),
+		":jetpack_mode": NetworkSchemas.uint8(),
+		":fire_held": NetworkSchemas.bool8(),
+		":grapple_active": NetworkSchemas.bool8(),
+		":grapple_point": NetworkSchemas.vec3f32(),
+		":grapple_length": NetworkSchemas.float32(),
+		"Input:movement": NetworkSchemas.vec3f16(),
+		"Input:yaw": NetworkSchemas.float32(),
+		"Input:pitch": NetworkSchemas.float16(),
+		"Input:jump": NetworkSchemas.bool8(),
+		"Input:descend": NetworkSchemas.bool8(),
+		"Input:sprint": NetworkSchemas.bool8(),
+		"Input:fire": NetworkSchemas.bool8(),
+	})
 
 
 func _exit_tree() -> void:

@@ -58,6 +58,8 @@ var map_id := &""
 var map: MapRoot
 
 var _dirty := false
+var _outfits_dirty := true ## Server only: whether the next snapshot must include full player outfits.
+var _last_state_frame := -10 ## Server only: physics frame of the last state broadcast.
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
 var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
@@ -177,9 +179,17 @@ func _physics_process(delta: float) -> void:
 	for id in state.revive(delta):
 		_arriving.append(id)
 		_dirty = true
-	if _dirty:
+	var frame := Engine.get_physics_frames()
+	var urgent := before != state.phase or not _arriving.is_empty() or _outfits_dirty or state.phase != MatchState.Phase.FIGHT
+	if _dirty and (urgent or frame - _last_state_frame >= 2):
 		_dirty = false
-		_receive_state.rpc(mode_id, map_id, state.to_dict())
+		_last_state_frame = frame
+		var snapshot := state.to_dict()
+		if not _outfits_dirty:
+			for player: Dictionary in snapshot.players.values():
+				player.erase("outfit")
+		_outfits_dirty = false
+		_receive_state.rpc(mode_id, map_id, snapshot)
 	if state.phase == MatchState.Phase.LOBBY: # Now that whoever just joined has a character.
 		var spawns := map.spawn_transforms()
 		for id in _arriving:
@@ -312,12 +322,14 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not state.players.has(id):
 		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
 		_arriving.append(id)
+		_outfits_dirty = true
 		_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_dress(outfit: Dictionary) -> void:
 	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.cleaned(outfit)):
+		_outfits_dirty = true
 		_dirty = true
 
 
@@ -1590,6 +1602,9 @@ func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) ->
 		if mode != mode_id:
 			set_mode(mode)
 		set_map(map_name)
+		for id: int in data.players:
+			if not data.players[id].has("outfit"):
+				data.players[id].outfit = state.players[id].outfit if state.players.has(id) else Outfit.DEFAULT
 		state.from_dict(data)
 	if state.phase not in [MatchState.Phase.FIGHT, MatchState.Phase.SCORE]:
 		new_hat = &""
