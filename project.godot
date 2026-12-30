@@ -529,6 +529,7 @@ give_up={
 [netfox]
 
 general/clear_settings=false
+general/max_sync_packet_size=1200
 rollback/enable_diff_states=false
 time/suppress_offline_peer_warning=true
 
