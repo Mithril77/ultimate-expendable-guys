@@ -189,19 +189,30 @@ func _swing(strip: Strip, held: Transform3D, step: float) -> void:
 func _ease(strip: Strip, held: Transform3D, step: float) -> Array[Vector3]:
 	if not strip.is_skirt:
 		return strip.at
-	var is_short := strip.rest[0].y - strip.rest[-1].y < KNEE
+	var check_legs := strip.out.z < -0.1 or strip.rest[0].y - strip.rest[-1].y < KNEE
+	var check_seat := strip.out.z > 0.1
+	var to_rest := held.affine_inverse()
 	var fresh := strip.shown.size() != strip.at.size()
 	var drawn: Array[Vector3] = [strip.at[0]]
 	for i in strip.at.size():
-		var goal := held.affine_inverse() * strip.at[i]
+		var goal := to_rest * strip.at[i]
 		if fresh:
 			strip.shown.append(goal)
 		var opens := (goal - strip.shown[i]).dot(strip.out) > 0.0
 		strip.shown[i] = strip.shown[i].lerp(goal, 1.0 - exp(-(OPENS if opens else FALLS) * step))
-		if i > 0:
-			if is_short: # Or bare legs would come through.
-				strip.shown[i] = held.affine_inverse() * _keep_out(strip, i, held, held * strip.shown[i])
-			drawn.append(drawn[i - 1] + (held * strip.shown[i] - drawn[i - 1]).normalized() * strip.rest[i].distance_to(strip.rest[i - 1]))
+		if i == 0:
+			continue
+		var parent := drawn[i - 1]
+		var at := parent + (held * strip.shown[i] - parent).normalized() * strip.rest[i].distance_to(strip.rest[i - 1])
+		# Smoothing and restoring the segment length can both undo the solver's leg contact.
+		var clear := _keep_out(strip, i, held, at) if check_legs else at
+		if i == 1 and check_seat:
+			# The first segment can fold into the seat as the thighs rotate away from it.
+			var away := held.basis * strip.out
+			var edge := minf(0.0, (strip.rest[i] - strip.rest[0]).dot(strip.out))
+			clear += away * maxf(0.0, edge - (clear - drawn[0]).dot(away))
+		strip.shown[i] += to_rest.basis * (clear - at)
+		drawn.append(clear)
 	return drawn
 
 
