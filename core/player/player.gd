@@ -218,7 +218,29 @@ func setup(id: int, game: Match) -> void:
 	position = Vector3(0, 100, 0)
 
 
+## How each synced value is packed. Without this netfox spends 8 bytes on a bool and sends the host's
+## upload through the roof. Every property the RollbackSynchronizer lists needs an entry, see test_content.gd.
+static func _sync_schema() -> Dictionary:
+	var schema := {}
+	var kinds := {
+		NetworkSchemas.vec3f32(): [":global_position", ":velocity", ":rotation", ":wall_slide", ":mantle_from", ":mantle_to",
+			":grapple_point", "Input:movement"],
+		NetworkSchemas.float32(): [":look_pitch", ":fall_top", ":speed_scale", ":jetpack_fuel", ":grapple_length", "Input:yaw",
+			"Input:pitch"],
+		NetworkSchemas.int32(): [":spawn_count", ":form", ":stance", ":jump_tick", ":ground_tick", ":slide_ready_tick",
+			":mantle_tick", ":events_taken", ":out_until", ":stuck_until", ":inside_until", ":quick_until", ":air_jump_until",
+			":carrying", ":carried_by", ":jetpack_mode"],
+		NetworkSchemas.bool8(): [":jump_held", ":wall_jumped", ":air_jumped", ":jetpacking", ":fire_held", ":grapple_active",
+			"Input:jump", "Input:descend", "Input:sprint", "Input:fire"],
+	}
+	for kind: NetworkSchemaSerializer in kinds:
+		for property: String in kinds[kind]:
+			schema[property] = kind
+	return schema
+
+
 func _ready() -> void:
+	$RollbackSynchronizer.set_schema(_sync_schema())
 	NetworkTime.after_tick_loop.connect(_after_tick_loop)
 	platform_floor_layers = 0 # See _ride().
 	_probe.radius = 0.36

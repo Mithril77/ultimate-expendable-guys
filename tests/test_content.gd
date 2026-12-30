@@ -135,3 +135,12 @@ func test_ghosts_can_carry_meshes_without_a_material() -> void:
 	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
 		modifier.free()
 	model.free()
+
+
+func test_synced_player_values_are_packed() -> void:
+	var player: Node = load("res://core/player/player.tscn").instantiate()
+	var sync := player.get_node("RollbackSynchronizer")
+	var schema := Player._sync_schema()
+	for property: String in sync.state_properties + sync.input_properties:
+		check(schema.has(property), "%s has no entry in Player._sync_schema()" % property)
+	player.free()
