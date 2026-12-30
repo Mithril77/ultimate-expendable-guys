@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/glacier.gd" id="glacier"]
+
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/course.gd" id="course"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
@@ -9,6 +11,10 @@
 
 [sub_resource type="ShaderMaterial" id="cloud_mat"]
 shader = ExtResource("clouds")
+shader_parameter/light = Color(0.94, 0.99, 1, 1)
+shader_parameter/middle = Color(0.76, 0.88, 0.97, 1)
+shader_parameter/dim = Color(0.53, 0.71, 0.88, 1)
+shader_parameter/dark = Color(0.36, 0.48, 0.72, 1)
 
 [sub_resource type="PlaneMesh" id="bottom"]
 material = SubResource("cloud_mat")
@@ -16,10 +22,10 @@ size = Vector2(900, 900)
 
 [sub_resource type="ProceduralSkyMaterial" id="skymat"]
 sky_top_color = Color(0.18, 0.38, 0.66, 1)
-sky_horizon_color = Color(0.95, 0.84, 0.72, 1)
+sky_horizon_color = Color(0.80, 0.91, 0.99, 1)
 sky_curve = 0.2
 ground_bottom_color = Color(0.9, 0.82, 0.78, 1)
-ground_horizon_color = Color(0.95, 0.84, 0.72, 1)
+ground_horizon_color = Color(0.80, 0.91, 0.99, 1)
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("skymat")
@@ -32,7 +38,7 @@ ambient_light_color = Color(0.7, 0.76, 0.92, 1)
 ambient_light_energy = 0.75
 fog_enabled = true
 fog_light_color = Color(0.95, 0.84, 0.74, 1)
-fog_density = 0.0024
+fog_density = 0.0042
 fog_sky_affect = 0.0
 
 
@@ -41,6 +47,10 @@ script = ExtResource("root")
 build_min = Vector3i(-8, -2, -52)
 build_max = Vector3i(8, 54, 42)
 kill_height = -6.0
+
+[node name="Glacier" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+script = ExtResource("glacier")
 
 [node name="Course" type="Node3D" parent="."]
 script = ExtResource("course")
