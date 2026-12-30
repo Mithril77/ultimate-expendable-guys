@@ -1,6 +1,6 @@
 @tool
 extends MeshInstance3D
-## A single decorative mesh. The course owns all collisions.
+## Faceted terrain, solid building shelves and the limits of the flight area.
 
 const ROCK := Color("39527c")
 const BLUE := Color("497da7")
@@ -9,12 +9,21 @@ const FROST := Color("b3ecf5")
 const SNOW := Color("f4fcff")
 const LIGHT := Vector3(0.55, 0.76, 0.35)
 const SIDES := 9
+const PLATEAUS := [
+	Vector3(-20, 96, 72), Vector3(20, 84, 52),
+	Vector3(-20, 68, 24), Vector3(20, 56, 0),
+	Vector3(-20, 40, -24), Vector3(20, 32, -44),
+	Vector3(-20, 16, -68), Vector3(20, 8, -88),
+]
 
 var _rng := RandomNumberGenerator.new()
 var _surface := SurfaceTool.new()
 
 
 func _ready() -> void:
+	if has_node("FlightLimits"):
+		return
+	_flight_limits()
 	_rng.seed = 117
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A distant skyline, then nearer peaks following the descent.
@@ -26,7 +35,7 @@ func _ready() -> void:
 		for i in 11:
 			var z := 140.0 - i * 29 + _rng.randf_range(-7, 7)
 			var width := _rng.randf_range(26, 45)
-			var foot := Vector3(side * (width + _rng.randf_range(17, 32)), -32, z)
+			var foot := Vector3(side * (width + _rng.randf_range(28, 40)), -32, z)
 			_peak(foot, width, 94 + z * 0.5 + _rng.randf_range(0, 52))
 	_peak(Vector3(-9, -32, 153), 46, 174)
 	_peak(Vector3(7, -32, -181), 47, 88)
@@ -35,12 +44,80 @@ func _ready() -> void:
 	_peak(Vector3(-7, -32, -138), 13, 42)
 	_outcrop(104, 102, -1)
 	_outcrop(-120, -2, 1)
+	for center: Vector3 in PLATEAUS:
+		_plateau(center)
 	var ice := StandardMaterial3D.new()
 	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ice.vertex_color_use_as_albedo = true
 	ice.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_surface.set_material(ice)
 	mesh = _surface.commit()
+
+
+func _flight_limits() -> void:
+	# The four walls continue below kill_height. Leave the bottom open for falls.
+	var limits := StaticBody3D.new()
+	limits.name = "FlightLimits"
+	limits.collision_mask = 0
+	limits.position = -position
+	add_child(limits)
+	for side: int in [-1, 1]:
+		_barrier(limits, Vector3(side * 27, 52, -8), Vector3(2, 136, 244))
+		_barrier(limits, Vector3(0, 52, -8 + side * 121), Vector3(52, 136, 2))
+	_barrier(limits, Vector3(0, 121, -8), Vector3(56, 2, 244))
+
+
+func _barrier(limits: StaticBody3D, at: Vector3, size: Vector3) -> void:
+	var collision := _box(limits, at, size)
+	# Invisible limits stop flight but must never support traps or walls.
+	collision.add_to_group(FlatSurfaces.RULES_ONLY)
+	collision.add_to_group(FlatSurfaces.BULK)
+
+
+func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> CollisionShape3D:
+	var box := BoxShape3D.new()
+	box.size = size
+	var collision := CollisionShape3D.new()
+	collision.position = at
+	collision.shape = box
+	body.add_child(collision)
+	return collision
+
+
+func _plateau(center: Vector3) -> void:
+	# Layout is in map coordinates. The glacier itself is offset from the grid.
+	var top := center - position
+	var depth := center.y + 32.0
+	var body := StaticBody3D.new()
+	body.name = "Plateau%d" % int(center.y)
+	body.position = top
+	body.collision_mask = 0
+	add_child(body)
+	_box(body, Vector3.DOWN * depth * 0.5, Vector3(8, depth, 8))
+
+	# One continuous collision surface under four subtly alternating snow tiles.
+	var corner := top + Vector3(-4, 0, -4)
+	var x := Vector3.RIGHT * 4
+	var z := Vector3.BACK * 4
+	for i in 2:
+		for j in 2:
+			var a := corner + x * i + z * j
+			var tint := SNOW if i == j else Color("daeff9")
+			_panel(a, a + x, a + x + z, a + z, tint, tint)
+	var corners := [corner, corner + 2 * x, corner + 2 * (x + z), corner + 2 * z]
+	for i in 4:
+		var a: Vector3 = corners[i]
+		var b: Vector3 = corners[(i + 1) % 4]
+		var lip := Vector3.DOWN * 0.6
+		var seam := Vector3.DOWN * 6.0
+		var base := Vector3.DOWN * depth
+		_panel(a, b, b + lip, a + lip, SNOW, FROST)
+		_panel(a + lip, b + lip, b + seam, a + seam, ICE, FROST)
+		_panel(a + seam, b + seam, b + base, a + base, BLUE, ROCK)
+	# Fins beyond the perimeter join the shelf to the mountain backdrop.
+	for i in 3:
+		var tip := top + Vector3(signf(center.x) * (9 + i), 3 + i * 3, (i - 1) * 5)
+		_spire(tip, 5 + i, 6, 2, depth + 12)
 
 
 func _peak(base: Vector3, radius: float, height: float) -> void:

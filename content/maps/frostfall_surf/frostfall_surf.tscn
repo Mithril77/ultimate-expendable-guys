@@ -46,8 +46,8 @@ fog_sky_affect = 0.0
 
 [node name="FrostfallSurf" type="Node3D"]
 script = ExtResource("root")
-build_min = Vector3i(-8, -2, -62)
-build_max = Vector3i(8, 56, 54)
+build_min = Vector3i(-12, -2, -62)
+build_max = Vector3i(12, 56, 54)
 kill_height = -6.0
 
 [node name="Glacier" type="MeshInstance3D" parent="."]
