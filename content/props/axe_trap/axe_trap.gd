@@ -2,15 +2,20 @@ extends Node3D
 ## The network clock keeps the blade in the same part of its cycle for every player.
 
 const CYCLE := 4.0
-const DROP := 2.2
-const IMPACT := 2.55
+const CUE := 1.55
+const TIPPED := 1.78
+const DROP := 1.98
+const IMPACT := 2.32
 const LIFT := 2.75
+const RESET := 3.88
+const CUE_ANGLE := -8.0 * PI / 180.0
 const DOWN_ANGLE := -PI / 2.0 ## The haft ends parallel to the floor.
 
 var _last_phase := -1.0
 
 @onready var _axe: Node3D = $Axe
 @onready var _edge: HazardArea = $Axe/Edge
+@onready var _impact: CPUParticles3D = $Impact
 
 
 func _ready() -> void:
@@ -21,17 +26,21 @@ func _physics_process(_delta: float) -> void:
 	var time := (NetworkTime.tick + NetworkTime.tick_factor) * NetworkTime.ticktime
 	var phase := fposmod(time, CYCLE)
 	if phase < DROP:
-		_axe.rotation.x = 0.0
+		_axe.rotation.x = CUE_ANGLE * smoothstep(CUE, TIPPED, phase)
 	elif phase < IMPACT:
 		var fall := (phase - DROP) / (IMPACT - DROP)
-		_axe.rotation.x = DOWN_ANGLE * fall * fall
+		_axe.rotation.x = lerpf(CUE_ANGLE, DOWN_ANGLE, fall * fall)
 	elif phase < LIFT:
 		_axe.rotation.x = DOWN_ANGLE
 	else:
-		_axe.rotation.x = lerpf(DOWN_ANGLE, 0.0, smoothstep(LIFT, CYCLE, phase))
+		_axe.rotation.x = lerpf(DOWN_ANGLE, 0.0, smoothstep(LIFT, RESET, phase))
 	_edge.set_physics_process(phase >= DROP and phase < LIFT)
-	if _last_phase >= 0.0 and _last_phase < IMPACT and phase >= IMPACT:
-		Sfx.play(&"land_metal", to_global(Vector3(0, 0, _axe.position.z - 1.53)))
+	if _last_phase >= 0.0:
+		if _last_phase < CUE and phase >= CUE and phase < DROP:
+			Sfx.play(&"hit_metal", _axe.global_position, -12.0, 4.0)
+		if _last_phase < IMPACT and phase >= IMPACT and phase < LIFT:
+			Sfx.play(&"heavy_swing_hit", _impact.global_position)
+			_impact.restart()
 	_last_phase = phase
 
 
@@ -45,7 +54,7 @@ func zone_mesh() -> Mesh:
 	for vertex in outline:
 		half_width = maxf(half_width, absf(vertex.x))
 	for step in 13:
-		var angle := DOWN_ANGLE * step / 12.0
+		var angle := lerpf(CUE_ANGLE, DOWN_ANGLE, step / 12.0)
 		for vertex in outline:
 			points.append(Vector2(vertex.y, vertex.z).rotated(angle))
 	var hull := Geometry2D.convex_hull(points)

@@ -1433,25 +1433,28 @@ def axe_trap_blade():
         (1.48, .011, .069), (1.81, .02, .082), (2.23, .01, .095), (2.34, .01, .078),
     )], .08, None, wide=.82)
     eye = Loft([(x, 0, 0, radius) for x, radius in ((-.136, .092), (-.112, .128), (.112, .128), (.136, .092))], -.09, "dark iron")
-    plates = [
-        Board([(-.215, 1.72), (.165, 1.67), (.165, 2.31), (-.215, 2.26)], -.107, .107, -.02, stone="cast iron"),
-    ]
-    # Each row gives the height, inside curve, bevel and cutting edge. All three converge at the tips.
-    rows = [(.69, .802, .809, .817), (.72, .713, .754, .789), (.80, .557, .675, .773),
-            (.95, .361, .664, .783), (1.18, .175, .682, .807), (1.53, .101, .694, .818),
-            (1.78, .085, .684, .806), (2.02, .105, .655, .778), (2.23, .207, .642, .758),
-            (2.39, .403, .66, .751), (2.49, .589, .704, .765), (2.56, .775, .782, .790)]
+    socket = Loft([(1.64, 0, .012, .096), (1.71, 0, .026, .128), (2.13, 0, .016, .142),
+                   (2.24, 0, .01, .123), (2.28, 0, .006, .103)], -.02, "cast iron", wide=.9)
+    plates = []
+    # Height, inside curve, bevel and edge. Two short dips break up the white bevel where it has chipped.
+    rows = [(.68, .543, .55, .558), (.715, .465, .506, .546), (.80, .365, .518, .587),
+            (.92, .300, .576, .657), (1.08, .249, .647, .724), (1.32, .17, .705, .785),
+            (1.42, .148, .729, .804), (1.448, .143, .733, .780), (1.475, .138, .737, .812),
+            (1.58, .118, .748, .823), (1.83, .085, .752, .827),
+            (2.02, .084, .731, .806), (2.049, .086, .725, .783), (2.075, .090, .719, .793),
+            (2.27, .136, .666, .749), (2.42, .277, .615, .691), (2.53, .425, .566, .629),
+            (2.61, .536, .556, .597), (2.65, .588, .594, .602)]
     for i, ((y0, inner0, bevel0, edge0), (y1, inner1, bevel1, edge1)) in enumerate(zip(rows, rows[1:])):
         ends = (2,) * (i == 0) + (4,) * (i == len(rows) - 2)
         plates.append(Board([(inner0, y0), (bevel0, y0), (bevel1, y1), (inner1, y1)], -.078, .078,
-                            -.035, keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", .85, 1.95, .04, -.65)))
+                            -.035, keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", .85, 2.02, .04, -.65)))
         bevel = Board([(bevel0, y0), (edge0, y0), (edge1, y1), (bevel1, y1)], -.078, .078,
                       .27, keep=(0, 1, 3) + ends, stone="polished steel")
         for face, _ in bevel.faces:
             lip = np.isclose(face[:, 0], np.where(np.isclose(face[:, 1], y0), edge0, edge1))
             face[lip, 2] *= .2
         plates.append(bevel)
-    return [([haft], [], LAID, HERE), ([eye, *plates], [], forward, HERE)], False, PROPS / "axe_trap"
+    return [([haft, socket], [], LAID, HERE), ([eye, *plates], [], forward, HERE)], False, PROPS / "axe_trap"
 
 
 def spike_trap_points():
