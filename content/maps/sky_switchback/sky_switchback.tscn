@@ -747,7 +747,7 @@ mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1CShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 9.9767, -37.9792)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, -0.708429, 0, -0.708429, -0.705782, -2, 9.9767, -37.9792)
 shape = SubResource("ramp_box")
 
 [node name="R1D" type="MeshInstance3D" parent="Course"]
@@ -757,7 +757,7 @@ mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R1DShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 13.9767, -33.9792)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, -0.708429, 0, -0.708429, -0.705782, -2, 13.9767, -33.9792)
 shape = SubResource("ramp_box")
 
 [node name="S2_1" type="MeshInstance3D" parent="Course"]
@@ -902,7 +902,7 @@ mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2AShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 17.9767, 34.0208)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, -0.708429, 0, -0.708429, -0.705782, -2, 17.9767, 34.0208)
 shape = SubResource("ramp_box")
 
 [node name="R2B" type="MeshInstance3D" parent="Course"]
@@ -912,7 +912,7 @@ mesh = ExtResource("ramp_mesh")
 surface_material_override/0 = SubResource("ramp_mat")
 
 [node name="R2BShape" type="CollisionShape3D" parent="Course"]
-transform = Transform3D(-1, 0, 0, 0, 0.705782, 0.708429, 0, 0.708429, -0.705782, -2, 21.9767, 38.0208)
+transform = Transform3D(-1, 0, 0, 0, 0.705782, -0.708429, 0, -0.708429, -0.705782, -2, 21.9767, 38.0208)
 shape = SubResource("ramp_box")
 
 [node name="F2A" type="MeshInstance3D" parent="Course"]
