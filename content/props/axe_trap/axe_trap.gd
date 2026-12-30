@@ -5,7 +5,7 @@ const CYCLE := 4.0
 const DROP := 2.2
 const IMPACT := 2.55
 const LIFT := 2.75
-const DOWN_ANGLE := -61.0 * PI / 180.0 ## The enlarged edge stops just above the floor.
+const DOWN_ANGLE := -PI / 2.0 ## The haft ends parallel to the floor.
 
 var _last_phase := -1.0
 
@@ -31,7 +31,7 @@ func _physics_process(_delta: float) -> void:
 		_axe.rotation.x = lerpf(DOWN_ANGLE, 0.0, smoothstep(LIFT, CYCLE, phase))
 	_edge.set_physics_process(phase >= DROP and phase < LIFT)
 	if _last_phase >= 0.0 and _last_phase < IMPACT and phase >= IMPACT:
-		Sfx.play(&"land_metal", _axe.to_global(Vector3(0, 0.93, -0.89)))
+		Sfx.play(&"land_metal", to_global(Vector3(0, 0, _axe.position.z - 1.53)))
 	_last_phase = phase
 
 

@@ -1402,15 +1402,15 @@ def axe_trap():
     boards = [
         block(-.49, .49, 0, .15, -.49, .49, -.04),
         block(-.43, .43, .15, .27, -.045, .46, .09),
-        block(-.25, .25, .27, 2.65, -.035, .36, -.10),
-        block(-.45, .45, 2.65, 2.81, -.15, .43, .06),
-        block(-.38, .38, 2.81, 2.92, -.12, .36, -.03),
+        block(-.25, .25, .27, 2.70, -.035, .36, -.10),
+        block(-.45, .45, 2.70, 2.81, -.48, .43, .06),
+        block(-.495, .495, 2.81, 2.92, -.50, .47, -.03),
     ]
     for side in (-1, 1):
         x0, x1 = sorted((side * .16, side * .43))
         boards.append(block(x0, x1, .15, .27, -.46, -.045, .09))
         for low, high, width, face, tone in ((.27, .78, .40, -.39, .01), (.78, 1.38, .39, -.39, -.09),
-                                             (1.38, 1.98, .395, -.43, .03), (1.98, 2.65, .41, -.47, -.02)):
+                                             (1.38, 1.98, .395, -.43, .03), (1.98, 2.70, .41, -.47, -.02)):
             x0, x1 = sorted((side * .16, side * width))
             boards.append(block(x0, x1, low + .007, high - .007, face, .38, tone))
         x0, x1 = sorted((side * .14, side * .33))
@@ -1436,14 +1436,15 @@ def axe_trap_blade():
     plates = [
         Board([(-.215, 1.72), (.165, 1.67), (.165, 2.31), (-.215, 2.26)], -.107, .107, -.02, stone="cast iron"),
     ]
-    # The bit flares out of the eye, with a deep curved beard and a continuous bevel.
-    rows = [(.81, .53, .74), (.93, .42, .89), (1.17, .317, 1.01), (1.49, .175, 1.075),
-            (1.81, .085, 1.06), (2.12, .085, .985), (2.36, .116, .866), (2.46, .27, .76)]
-    for i, ((y0, inner0, edge0), (y1, inner1, edge1)) in enumerate(zip(rows, rows[1:])):
-        bevel0, bevel1 = edge0 - .13, edge1 - .13
+    # Each row gives the height, inside curve, bevel and cutting edge. All three converge at the tips.
+    rows = [(.69, .802, .809, .817), (.72, .713, .754, .789), (.80, .557, .675, .773),
+            (.95, .361, .664, .783), (1.18, .175, .682, .807), (1.53, .101, .694, .818),
+            (1.78, .085, .684, .806), (2.02, .105, .655, .778), (2.23, .207, .642, .758),
+            (2.39, .403, .66, .751), (2.49, .589, .704, .765), (2.56, .775, .782, .790)]
+    for i, ((y0, inner0, bevel0, edge0), (y1, inner1, bevel1, edge1)) in enumerate(zip(rows, rows[1:])):
         ends = (2,) * (i == 0) + (4,) * (i == len(rows) - 2)
         plates.append(Board([(inner0, y0), (bevel0, y0), (bevel1, y1), (inner1, y1)], -.078, .078,
-                            -.035, keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", 1.05, 1.70, .04, -.80)))
+                            -.035, keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", .85, 1.95, .04, -.65)))
         bevel = Board([(bevel0, y0), (edge0, y0), (edge1, y1), (bevel1, y1)], -.078, .078,
                       .27, keep=(0, 1, 3) + ends, stone="polished steel")
         for face, _ in bevel.faces:

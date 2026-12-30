@@ -11,10 +11,13 @@
 size = Vector3(0.98, 0.27, 0.98)
 
 [sub_resource type="BoxShape3D" id="pillar"]
-size = Vector3(0.9, 2.65, 0.88)
+size = Vector3(0.9, 2.43, 0.88)
+
+[sub_resource type="BoxShape3D" id="cap"]
+size = Vector3(0.99, 0.22, 0.97)
 
 [sub_resource type="ConvexPolygonShape3D" id="edge"]
-points = PackedVector3Array(-0.115, 0.81, -0.53, -0.115, 0.81, -0.74, -0.115, 0.93, -0.89, -0.115, 1.17, -1.01, -0.115, 1.49, -1.075, -0.115, 1.81, -1.06, -0.115, 2.12, -0.985, -0.115, 2.36, -0.866, -0.115, 2.46, -0.76, -0.115, 2.46, -0.27, -0.115, 2.31, -0.11, -0.115, 1.81, -0.085, 0.115, 0.81, -0.53, 0.115, 0.81, -0.74, 0.115, 0.93, -0.89, 0.115, 1.17, -1.01, 0.115, 1.49, -1.075, 0.115, 1.81, -1.06, 0.115, 2.12, -0.985, 0.115, 2.36, -0.866, 0.115, 2.46, -0.76, 0.115, 2.46, -0.27, 0.115, 2.31, -0.11, 0.115, 1.81, -0.085)
+points = PackedVector3Array(-0.115, 0.69, -0.817, -0.115, 0.95, -0.361, -0.115, 1.18, -0.175, -0.115, 1.78, -0.085, -0.115, 2.26, -0.12, -0.115, 2.56, -0.79, -0.115, 1.53, -0.818, 0.115, 0.69, -0.817, 0.115, 0.95, -0.361, 0.115, 1.18, -0.175, 0.115, 1.78, -0.085, 0.115, 2.26, -0.12, 0.115, 2.56, -0.79, 0.115, 1.53, -0.818)
 
 [sub_resource type="StandardMaterial3D" id="pillar_mat"]
 albedo_texture = ExtResource("pillar_texture")
@@ -38,8 +41,12 @@ position = Vector3(0, 0.135, 0)
 shape = SubResource("base")
 
 [node name="Pillar" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 1.595, 0)
+position = Vector3(0, 1.485, 0)
 shape = SubResource("pillar")
+
+[node name="Cap" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 2.81, -0.015)
+shape = SubResource("cap")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 mesh = ExtResource("pillar_mesh")
