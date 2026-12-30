@@ -34,7 +34,7 @@ func _ready() -> void:
 	_peak(Vector3(3, -32, -140), 16, 48)
 	_peak(Vector3(-7, -32, -138), 13, 42)
 	_outcrop(104, 102, -1)
-	_outcrop(-119, -2, 1)
+	_outcrop(-120, -2, 1)
 	var ice := StandardMaterial3D.new()
 	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ice.vertex_color_use_as_albedo = true
@@ -67,7 +67,7 @@ func _peak(base: Vector3, radius: float, height: float) -> void:
 
 func _outcrop(z: float, low: float, into: int) -> void:
 	# Continue the underside of the terrace into a fluted glacier face.
-	var lip := Vector3(-0.5, low - 0.76, z)
+	var lip := Vector3(-0.5, low - 0.72, z)
 	var across := Vector3(-12, 0, 0)
 	var along := Vector3(0, 0, into * 12)
 	var bottom := Vector3(0, -low - 27, 0)

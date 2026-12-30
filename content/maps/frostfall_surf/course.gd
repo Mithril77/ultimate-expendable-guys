@@ -37,7 +37,7 @@ func _ready() -> void:
 	_bank(-71, 12, -1, 0)
 
 	_terrace(102, 92, 1)
-	_terrace(-2, -107, -1)
+	_terrace(-2, -108, -1)
 	_finish(_frost, ICE, "Ice")
 	_finish(_paint, null, "Markings")
 	if not Engine.is_editor_hint():
@@ -133,14 +133,16 @@ func _stripe(at: Vector3, width: Vector3, length: Vector3, tint: Color) -> void:
 
 func _terrace(height: float, mouth: float, side: int) -> void:
 	var center := Vector3(-6.5, height, mouth + side * 6)
-	_box(center - Vector3.UP * 0.4, Vector3(12, 0.8, 12), Color("739ebf"), SNOW)
+	# Exact binary fractions keep the finish top at zero when Grid floors its Y.
+	_box(center - Vector3.UP * 0.375, Vector3(12, 0.75, 12), Color("739ebf"), SNOW)
 	if side > 0:
 		_arrow(center + Vector3.FORWARD * 3.5, Vector3.RIGHT, Vector3.FORWARD, EDGE)
 	# Leave the entire edge facing the course open.
+	var wall_height := 1.0 if side > 0 else 1.25
 	for hand: int in [-1, 1]:
-		_wall(center + Vector3.RIGHT * hand * 5.6, Vector3.BACK, 12.0)
-	_wall(center + Vector3.BACK * side * 5.6, Vector3.RIGHT, 10.4)
-	# Ease the cross slope in over eight metres, matching both edges of the bank.
+		_wall(center + Vector3.RIGHT * hand * 5.6, Vector3.BACK, 12.0, wall_height)
+	_wall(center + Vector3.BACK * side * 5.6, Vector3.RIGHT, 10.4, wall_height)
+	# Ease the cross slope in over the transition, matching both edges of the bank.
 	var faces := PackedVector3Array()
 	var apron := StaticBody3D.new()
 	apron.name = "StartApron" if side > 0 else "FinishApron"
@@ -169,7 +171,9 @@ func _terrace(height: float, mouth: float, side: int) -> void:
 
 func _join_point(height: float, mouth: float, side: int, col: int, row: int) -> Vector3:
 	var fall := col if side > 0 else 3 - col
-	return Vector3(-12.5 + col * 4, height - side * 5.0 * fall * row / 12.0, mouth - side * row * 2)
+	var bank_z := 84.0 if side > 0 else -99.0
+	var z := lerpf(mouth, bank_z, row / 4.0)
+	return Vector3(-12.5 + col * 4, height - side * 5.0 * fall * row / 12.0, z)
 
 
 func _wedge(apron: StaticBody3D, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3) -> void:
@@ -187,22 +191,23 @@ func _wedge(apron: StaticBody3D, faces: PackedVector3Array, a: Vector3, b: Vecto
 		faces.append(point)
 		_frost.set_color(Color.WHITE)
 		_frost.set_normal(normal if normal.y > 0 else -normal)
-		_frost.set_uv(Vector2(0.006 + (point.x - a.x) * 0.054, 0.012 + absf(point.z - a.z) * 0.22))
+		_frost.set_uv(Vector2(0.006 + (point.x - a.x) * 0.054, 0.012 + absf(point.z - a.z) * 0.19))
 		_frost.add_vertex(point)
 
 
-func _wall(center: Vector3, axis: Vector3, length: float) -> void:
+func _wall(center: Vector3, axis: Vector3, length: float, height: float) -> void:
 	var width := Vector3(axis.z, 0, axis.x)
 	# One continuous collider beneath the individual ice blocks and snow cap.
 	var shape := BoxShape3D.new()
-	shape.size = axis * length + width * 0.8 + Vector3.UP
-	_collider(center + Vector3.UP * 0.5, shape, false)
+	shape.size = axis * length + width * 0.8 + Vector3.UP * height
+	_collider(center + Vector3.UP * height * 0.5, shape, false)
+	var block_height := height - 0.24
 	var step := length / 6.0
 	for i in 6:
 		var tint := Color("699fbd") if i % 2 else Color("89bad0")
 		var at := center + axis * (i - 2.5) * step
-		_block(at + Vector3.UP * 0.38, axis * (step - 0.025) + width * 0.7 + Vector3.UP * 0.76, tint, tint)
-	_block(center + Vector3.UP * 0.88, axis * length + width * 0.8 + Vector3.UP * 0.24, SNOW, Color.WHITE)
+		_block(at + Vector3.UP * block_height * 0.5, axis * (step - 0.025) + width * 0.7 + Vector3.UP * block_height, tint, tint)
+	_block(center + Vector3.UP * (height - 0.12), axis * length + width * 0.8 + Vector3.UP * 0.24, SNOW, Color.WHITE)
 
 
 func _box(center: Vector3, size: Vector3, side: Color, top: Color) -> void:
