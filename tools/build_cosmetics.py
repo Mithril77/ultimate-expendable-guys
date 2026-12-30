@@ -2152,10 +2152,13 @@ def ragged_tunic(roadworn=False):
     opening = (((0, .160, 1.318), CHEST), ((.046, .135, 1.400), CHEST), ((.104, .070, 1.462), collar), ((.132, -.012, 1.500), collar), ((.098, -.095, 1.478), collar), ((0, -.112, 1.452), CHEST))
     throat = ((0, .100, 1.436), (.046, .088, 1.456), (.080, .046, 1.486), (.088, -.010, 1.514), (.066, -.082, 1.507), (0, -.102, 1.495))
     for i, ((at, weight), top) in enumerate(zip(opening, throat)):
-        cloth.add(f"neck{i}", off_skin(*at, .014), weight)
-        cloth.add(f"seam{i}", off_skin(*at, .007), weight)
-        cloth.add(f"collar{i}", Vector(top) + Vector((top[0], top[1] + .01, 0)).normalized() * .010 + Vector((0, 0, .004)), CHEST)
-        cloth.add(f"throat{i}", Vector(top) - Vector((top[0], top[1] + .01, 0)).normalized() * .020, CHEST)
+        cloth.add(f"neck{i}", off_skin(*at, .029 if roadworn else .014), weight)
+        cloth.add(f"seam{i}", off_skin(*at, .023 if roadworn else .007), weight)
+        out = Vector((top[0], top[1] + .01, 0)).normalized()
+        outer = Vector(top) + out * (.031 if roadworn else .010) + Vector((0, 0, .004))
+        inner = outer - out * .008 - Vector((0, 0, .005)) if roadworn else Vector(top) - out * .020
+        cloth.add(f"collar{i}", outer, CHEST)
+        cloth.add(f"throat{i}", inner, CHEST)
     for i in range(5):
         quad(f"neck{i} neck{i + 1} seam{i + 1} seam{i}", TUNIC, cloth.points[f"neck{i}"] - Vector((0, 0, 1)))
         quad(f"seam{i} seam{i + 1} collar{i + 1} collar{i}", SHIRT)
@@ -2256,10 +2259,10 @@ blade0 blade2 blade3 blade1
     ring("under1", "arm3", .006)
     ring("under2", "arm3", .013, "arm4", .60, body.UPPER)
     ring("under3", "arm4", .008)
-    ring("under4", "arm4", .014, "arm5", .50, body.FORE)
-    line_ring("under4", .006)
-    ring("under5", "arm4", .011, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
     if not roadworn:
+        ring("under4", "arm4", .014, "arm5", .50, body.FORE)
+        line_ring("under4", .006)
+        ring("under5", "arm4", .011, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
         sleeve(["under1", "under2", "under3", "under4", "under5"], SHIRT, SHIRT)
 
     # The trunk, loose above the sash and pulled in under it.
@@ -2281,6 +2284,9 @@ blade0 blade2 blade3 blade1
             at = spot(turn, z, (0, .005, -.002, .004, -.002, .005, 0)[i] if name == "blouse" else 0)
             sag = (.006, -.004, .008, 0, .008, -.004, .004)[i] if name == "blouse" else 0
             own = body.weights[body.points[f"rib{i}"]] if name == "ribs" else weight
+            if roadworn and name in ("blouse", "tucked"):
+                at = waist(turn, z - sag, .020)
+                own = waist_weight(z - sag)
             cloth.add(f"{name}{i}", (0 if turn in (0, 180) else at.x, at.y, z - sag), own)
     for line in ("neck0 pec1 ribs1 ribs0", "pec1 pec2 under2 ribs2 ribs1", "under2 arm2v ribs3 ribs2", "arm2v arm2t ribs4 ribs3", "arm2t blade2 ribs5 ribs4", "blade2 blade3 ribs6 ribs5"):
         quad(line, TUNIC, (.06, -.01, 1.25))
@@ -2290,37 +2296,44 @@ blade0 blade2 blade3 blade1
             quad(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", TUNIC, (0, 0, cloth.points[low + "0"].z))
 
     # Gloves without fingertips, and a strap round each wrist.
-    title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
-    hand = [f for f in body.faces if all(called[v].startswith(("arm6", "palm", "index", "middle", "ring", "little", "thumb")) for v in f)]
-    middles = {}
-    for f in hand:
-        for v in f:
-            middles.setdefault(title(called[v]), set()).add(v)
-    middles = {name: sum((body.verts[v] for v in own), Vector()) / len(own) for name, own in middles.items()}
-    for f in hand:
-        own = title(called[f[0]])
-        if own != "hand" and any({"tips", "thumb"} & set(body.weights[v]) for v in f):
-            continue
-        for v in f:
-            if "glove_" + called[v] not in cloth.points:
-                cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .005, lambda at: middles[own]), body.weights[v])
-        quad(["glove_" + called[v] for v in f], GLOVE, middles[own])
     if roadworn:
-        ring("wrap0", "arm4", .020, "arm5", .40, body.FORE)
+        # The undersleeve flows into the bindings. Stop at the wrist so hand poses stay clear.
+        ring("wrap0", "arm4", .019, "arm5", .36, body.FORE)
         ring("wrapmid", "arm5", .018, "arm6", .14, body.FORE)
-        ring("wrapin", "arm4", -.002, "arm5", .40, body.FORE)
-        ring("wrap1", "arm5", .016, "arm6", .80, body.FORE)
+        ring("wrap1", "arm5", .015, "arm6", .75, body.FORE)
+        ring("wrapend", "arm5", .014, "arm6", .93, body.FORE)
+        ring("wrapin", "arm5", .004, "arm6", .89, body.FORE)
+        for rows, material in ((("under1", "under2", "under3", "wrap0"), SHIRT),
+                               (("wrap0", "wrapmid", "wrap1", "wrapend"), GLOVE)):
+            for high, low in zip(rows, rows[1:]):
+                middle = (core[high] + core[low]) / 2
+                for a, b in zip(letters, letters[1:] + letters[:1]):
+                    quad(f"{high}{a} {high}{b} {low}{b} {low}{a}", material, middle)
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            quad(f"wrapend{a} wrapend{b} wrapin{b} wrapin{a}", GLOVE, core["wrap1"])
     else:
+        title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
+        hand = [f for f in body.faces if all(called[v].startswith(("arm6", "palm", "index", "middle", "ring", "little", "thumb")) for v in f)]
+        middles = {}
+        for f in hand:
+            for v in f:
+                middles.setdefault(title(called[v]), set()).add(v)
+        middles = {name: sum((body.verts[v] for v in own), Vector()) / len(own) for name, own in middles.items()}
+        for f in hand:
+            own = title(called[f[0]])
+            if own != "hand" and any({"tips", "thumb"} & set(body.weights[v]) for v in f):
+                continue
+            for v in f:
+                if "glove_" + called[v] not in cloth.points:
+                    cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .005, lambda at: middles[own]), body.weights[v])
+            quad(["glove_" + called[v] for v in f], GLOVE, middles[own])
         ring("wrap0", "arm5", .008, "arm6", .62, body.FORE)
         ring("wrap1", "arm5", .007, "arm6", .80, body.FORE)
         ring("wrapin", "arm5", -.002, "arm6", .62, body.FORE)
-    for a, b in zip(letters, letters[1:] + letters[:1]):
-        quad(f"wrap0{a} wrap0{b} wrapin{b} wrapin{a}", GLOVE, core["wrap0"] + Vector((.03, .04, -.12)))
-        if roadworn:
-            quad(f"wrap0{a} wrap0{b} wrapmid{b} wrapmid{a}", GLOVE, (core["wrap0"] + core["wrapmid"]) / 2)
-        high = "wrapmid" if roadworn else "wrap0"
-        quad(f"{high}{a} {high}{b} wrap1{b} wrap1{a}", GLOVE, (core[high] + core["wrap1"]) / 2)
-        quad(f"wrap1{a} wrap1{b} glove_arm6{b} glove_arm6{a}", GLOVE, core["wrap1"] + Vector((.008, .012, -.035)))
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            quad(f"wrap0{a} wrap0{b} wrapin{b} wrapin{a}", GLOVE, core["wrap0"] + Vector((.03, .04, -.12)))
+            quad(f"wrap0{a} wrap0{b} wrap1{b} wrap1{a}", GLOVE, (core["wrap0"] + core["wrap1"]) / 2)
+            quad(f"wrap1{a} wrap1{b} glove_arm6{b} glove_arm6{a}", GLOVE, core["wrap1"] + Vector((.008, .012, -.035)))
 
     # The laces across the V, and their ends.
     def on_edge(t):
@@ -2342,10 +2355,8 @@ blade0 blade2 blade3 blade1
     lace("cross_", [holes[1], over(holes[2])])
     lace("end", [holes[2], off_skin(.064, .13, 1.360, .019), off_skin(.058, .13, 1.290, .018)])
     if roadworn:
-        cloth.clear(TUNIC, 1.04, 1.50, .011)
-        cloth.clear(SHIRT, 1.38, 1.50, .006, arms=False)
         cloth.mirror()
-        return finish_roadworn_tunic(cloth, (TUNIC, SHIRT, GLOVE, LACE, LINING), spot, core)
+        return finish_roadworn_tunic(cloth, (TUNIC, SHIRT, GLOVE, LACE, LINING), core)
 
     cloth.mirror()
     cloth.clear(SHIRT, 1.38, 1.50, .003, arms=False)
@@ -3676,6 +3687,13 @@ def scout_trousers(roadworn=False):
             ("tuck", .366, (.156, -.034), .093, .102, body.SHIN),
             ("band", .360, (.156, -.036), .099, .108, body.SHIN)]
     folds = [(.268, .095, .104, 0, 90, ()), (.262, .072, .082, 0, 90, ()), (.205, .063, .073, 0, 90, ()), (.160, .059, .068, 0, 90, ())]
+    if roadworn:
+        legs[-3:] = [
+            ("bunch", .416, (.153, -.023), .101, .110, body.SHIN),
+            ("tuck", .409, (.155, -.028), .093, .105, body.SHIN),
+            ("band", .401, (.155, -.030), .114, .124, body.SHIN),
+        ]
+        folds[:2] = [(.277, .109, .119, .008, 60, ()), (.263, .078, .087, 0, 90, ())]
     points, polygons, _, boots, weights = trousers(legs, folds, None)
     cloth = Cloth()
     PANTS, BOOT, STRAP, HIDE, BUCKLE, PAD = range(6)
@@ -3688,16 +3706,15 @@ def scout_trousers(roadworn=False):
     middle, knee = Vector((.146, .095, .510)), Vector((.146, .0, .510))
     outline = ((1, 0), (1, .74), (.74, 1), (0, 1), (-.74, 1), (-1, .74), (-1, 0), (-1, -.74), (-.74, -1), (0, -1), (.74, -1), (1, -.74))
     if roadworn:
-        cloth.mirror()
-        middle.y += .018
+        middle.y += .028
         outline = tuple((math.sin(k * math.tau / 12), math.cos(k * math.tau / 12)) for k in range(12))
-        profiles = ((.057, .074, -.006), (.054, .071, .003), (.046, .060, .004), (.034, .043, .018), (.0006, .001, .023))
+        profiles = ((.078, .097, -.005), (.076, .094, .005), (.064, .081, .009), (.049, .063, .023),
+                    (.026, .039, .031), (.0006, .001, .034))
     else:
         profiles = ((.060, .078, .000), (.054, .072, .012), (.044, .060, .012), (.034, .048, .021), (.0006, .0010, .024))
     pad = [[middle + Vector((x * wide, out - 4.5 * (x * wide)**2, z * tall)) for x, z in outline] for wide, tall, out in profiles]
     cloth.plate("pad", pad, {"knee": 1}, PAD, lambda at: knee, closed=True, lip=.014, rims=(0,))
-    if not roadworn:
-        cloth.mirror()
+    cloth.mirror()
 
     # The waist goes on up from the hips, close to him, with the belt round the top, a flat buckle, and a pouch on his right.
     ROUND = 36
@@ -3759,18 +3776,27 @@ def scout_trousers(roadworn=False):
         creased = slashes(q, front, (((.030, .850), (.115, .800)), ((.040, .800), (.105, .735)), ((.085, .440), (.170, .420)), ((.120, .392), (.215, .408)), ((.150, .620), (.225, .600))), .006)
         creased |= slashes(q, back, (((.030, .815), (.120, .770)), ((.080, .520), (.190, .502)), ((.090, .478), (.170, .452)), ((.100, .420), (.190, .400))), .006)
         creased |= outside & (deep == 0) & within(z, .37, 1.02) | (column == 0) & within(z, .84, 1.02)
-        tone = np.where(creased, 0, tone)
-        tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
+        tone = np.where(creased, 1 if roadworn else 0, tone)
+        if not roadworn:
+            tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
         tone = np.where(within(z, BELT - .028, BELT - .015), 0, tone)
-        cloth = dye(ROADWORN_WOOL, tone + 1) if roadworn else pick(10, tone, 4)
+        if roadworn:
+            wool = dye(ROADWORN_WOOL, tone + 1)
+            wool_wear = np.maximum(0, (cloth_wear(p, seed=1.7) - .39) * .64)
+            rubbed = dye(ROADWORN_WOOL, tone + 2)
+            cloth = np.round(wool + wool_wear[:, None] * (rubbed - wool))
+        else:
+            cloth = pick(10, tone, 4)
         # Straps that hold the knee pads, and the band over the boots.
         strapped = within(z, .372, .60) & ((np.abs(z - .545) < .0095) | (np.abs(z - .474) < .0095))
         if roadworn:
-            strapped &= p[:, 0] > 0
+            slant = .10 * np.minimum(forward, .07)
+            strapped = (np.abs(z - .556 - slant) < .0105) | (np.abs(z - .464 + slant) < .0105)
         cloth = np.where(strapped[:, None], dye(GAMBESON_DARK, 1 + (np.abs(row - np.where(z > .51, 70, 61)) < 1)), cloth)
-        banded = within(z, .263, .3635)
-        tone = np.where((z > .350) | (z < .274), 3, 2 - (np.mod(column + deep, 9) == 0))
-        cloth = np.where(banded[:, None], dye(GAMBESON_DARK, tone), cloth)
+        banded = within(z, .263, .406 if roadworn else .3635)
+        if not roadworn:
+            tone = np.where((z > .350) | (z < .274), 3, 2 - (np.mod(column + deep, 9) == 0))
+            cloth = np.where(banded[:, None], dye(GAMBESON_DARK, tone), cloth)
 
         # The boots.
         tone = 2 + (n[:, 2] > .45) - (n[:, 2] < -.35)
@@ -3780,9 +3806,17 @@ def scout_trousers(roadworn=False):
         tone = np.where(within(z, .250, .263), 0, np.where(z < .0245, 0, tone))
         boots = dye(ROADWORN_HIDE, tone + 1) if roadworn else pick(10, tone, 4)
         if roadworn:
-            mud_line = z - np.where(forward > .055, .074, .052)
-            boots = np.where(grime(p, mud_line, .05)[:, None], dye(ROADWORN_DIRT, tone), boots)
-        result = np.where(((stuff == BOOT) | (z < .263))[:, None], boots, cloth)
+            cuff_edge = z - (.277 - .008 * np.cos(np.arctan2(forward + .05, side - .166) - math.radians(60)))
+            cuff_rim = np.abs(cuff_edge - .010) < .005
+            cuff_stitch = cuff_rim & (np.mod(column + deep, 3) != 0)
+            cuffs = 3 + shade + (cuff_edge < .018) - (np.abs(z - .393) < .005)
+            cuffs = np.where(cuff_stitch, cuffs - 2, cuffs)
+            boots = np.where(banded[:, None], dye(ROADWORN_HIDE, cuffs), boots)
+            mud_height = np.where(forward > .055, .047, .035)
+            caked = z < mud_height + .041 * cloth_wear(q, seed=2.4)
+            boots = np.where(caked[:, None], dye(ROADWORN_DIRT, tone - 1), boots)
+        boot_region = (stuff == BOOT) | (z < .263) | (banded & roadworn)
+        result = np.where(boot_region[:, None], boots, cloth)
 
         # Belt, buckle, pouch and pads.
         tone = np.where(np.abs(z - BELT) > .011, 1, 2)
@@ -3798,21 +3832,31 @@ def scout_trousers(roadworn=False):
         tone = np.where(far > .88, 4, np.where(far > .74, 1, np.where(n[:, 2] > .30, 4, np.where(n[:, 2] < -.30, 1, 3 - (far > .5)))))
         if roadworn:
             wool = (stuff == PANTS) & ~banded & ~strapped & (z > .37) & (z < 1.02)
-            result = np.where((wool & grime(p, z - .40, .135))[:, None], dye(ROADWORN_DIRT, 1 + shade), result)
-            result = roadworn_patch(result, p, wool & front, (-.144, .513), (.045, .056), ROADWORN_WOOL)
+            dust_line = .407 + .069 * cloth_wear(p, seed=.4)
+            dust = np.clip((dust_line - z) / .046, 0, .62) * wool
+            result = np.round(result + dust[:, None] * (dye(ROADWORN_DIRT, 1 + shade) - result))
+            result = roadworn_patch(result, p, wool & front, (-.171, .670), (.034, .043), ROADWORN_WOOL)
             result = roadworn_patch(result, p, wool & back, (.115, .674), (.034, .040), ROADWORN_WOOL)
-            far = plate_edge(p, pad_edges)
-            iron = roadworn_iron(p, n, far)
+            far = plate_edge(q, pad_edges)
+            iron = roadworn_iron(q, n, far)
             return np.where((stuff == PAD)[:, None], iron, result)
         return np.where((stuff == PAD)[:, None], pick(5, tone, 4), result)
 
     return cloth.result(paint)
 
 
-ROADWORN_WOOL = ["191e24", "272f38", "35414d", "475765", "586a77", "70818a"]
-ROADWORN_HIDE = ["21150e", "35231a", "4c3324", "654836", "81624a", "9b795b"]
+ROADWORN_LINEN = ["493d2f", "645441", "7c6b53", "988468", "b39f80", "c4b294"]
+ROADWORN_WOOL = ["191d24", "262e3a", "333e4e", "434f60", "546374", "667484"]
+ROADWORN_HIDE = ["251b17", "36261f", "4a352b", "604639", "795b47", "95765b"]
 ROADWORN_DIRT = ["342820", "4a3b2c", "62503b", "7c674d", "998465"]
-ROADWORN_IRON = ["30302e", "494946", "636663", "858a86", "a8aaa0", "bbbeb2"]
+ROADWORN_IRON = ["2d2d32", "43434b", "5a5a63", "797981", "98989b", "aeadae"]
+
+
+def cloth_wear(p, seed):
+    """Small broad patches with pixel-stepped edges at the scale of the other clothes."""
+    sample = np.floor(p * DENSITY + .5) / DENSITY
+    return (.46 + .23 * np.sin(sample @ (46, 38, 61) + seed)
+            + .16 * np.sin(sample @ (-75, 57, 26) - seed) + .10 * np.cos(sample @ (127, 76, -97)))
 
 
 def roadworn_patch(result, p, where, centre, size, palette):
@@ -3824,40 +3868,42 @@ def roadworn_patch(result, p, where, centre, size, palette):
     along = np.where(np.abs(u) > np.abs(v), v * size[1], u * size[0])
     stitched = (np.abs(edge - .92) < .12) & (np.mod(along * DENSITY, 2.7) < 1)
     panel = np.where((edge > .84)[:, None], dye(palette, np.ones(len(p))), panel)
-    panel = np.where(stitched[:, None], rgb("b19a78"), panel)
+    thread = np.round(.53 * np.array(rgb(palette[4])) + .47 * np.array(rgb("aa9271")))
+    panel = np.where(stitched[:, None], thread, panel)
     return np.where((where & (edge < 1.05))[:, None], panel, result)
 
 
 def roadworn_iron(p, n, edge):
-    """Dull hammered iron with a rubbed rim, oxidized pits, and old scratches."""
-    shade = 2 + (n[:, 2] > .28) * 2 - (n[:, 2] < -.25)
-    scratches = slashes(p, n[:, 1] > .3, (((.238, 1.474), (.297, 1.437)), ((.248, 1.467), (.286, 1.447)),
-                                                  ((.122, .542), (.162, .519)), ((.130, .527), (.167, .507))), .004)
-    grain = np.sin(p @ (476, 259, 628)) * np.cos(p @ (215, 587, -318))
-    shade = shade + (grain > .48) - (grain < -.36)
-    shade = np.where(edge < .006, 4, np.where(edge < .013, 1, shade))
-    shade = np.where(scratches, 4, shade)
-    pits = (grain < -.52) & (np.sin(p @ (38, -60, 74)) > .1) & ~scratches
-    return np.where(pits[:, None], dye(ROADWORN_DIRT, 1 + shade // 2), dye(ROADWORN_IRON, shade))
+    """A broad highlight, rolled edge and a few scratches, like the scout's plate."""
+    shade = np.where(n[:, 2] > .32, 4, np.where(n[:, 2] < -.16, 1, 2))
+    shade += ((n[:, 1] > .55) & (n[:, 2] > .04) & (n[:, 2] <= .32)).astype(int)
+    wear = cloth_wear(p, seed=1.1)
+    shade = np.where(wear < .19, shade - 1, shade)
+    shade = np.where(edge < .008, 4 + (n[:, 2] > .38), np.where(edge < .017, 1, shade))
+    scratches = slashes(p, n[:, 1] > .3, (((.254, 1.484), (.310, 1.457)), ((.267, 1.468), (.297, 1.454)),
+                                          ((.119, .552), (.164, .536)), ((.139, .517), (.167, .506))), .004)
+    return dye(ROADWORN_IRON, np.where(scratches, np.maximum(shade, 4), shade))
 
 
-def finish_roadworn_tunic(cloth, materials, spot, core):
+def finish_roadworn_tunic(cloth, materials, core):
     """Finish the short linen tunic with a riven hem, harness and a single pauldron."""
     LINEN, COLLAR, WRAPS, CORD, LINING = materials
     STRAP, IRON, PAD = range(7, 10)
-    count = 28
-    hem = (.929, .922, .909, .922, .902, .912, .920, .943, .915, .901, .925, .916, .909, .919,
-             .926, .913, .920, .908, .913, .930, .920, .947, .925, .905, .917, .908, .922, .917)
+    # Stay above the thigh crease and leave room over the waistband and seat.
+    count = 36
+    hem = [.965 + .006 * math.cos(k * math.tau / count) + (.003, -.003, .002, .007, -.004, .002)[k % 6]
+           for k in range(count)]
     for c, low in enumerate(hem):
         turn = c * 360 / count
-        flare = .023 * max(0, -math.cos(math.radians(turn)))
-        for r, (z, out) in enumerate(((1.035, -.003), (.978, .008 + flare), (low, .016 + flare), (low + .006, .010 + flare))):
-            cloth.add(f"roadhem{r}_{c}", spot(turn, z, out), {"hips": 1})
+        pleat = (.000, .005, .002, -.003, .002, .004)[c % 6]
+        for r, (z, out) in enumerate(((1.035, .018), (1.018, .025), (.995, .043 + pleat),
+                                      (low, .062 + pleat), (low + .004, .053 + pleat))):
+            cloth.add(f"roadhem{r}_{c}", waist(turn, z, out), waist_weight(z))
     for c in range(count):
         d = (c + 1) % count
-        for r in range(3):
-            centre = (0, 0, hem[c] + .06 if r == 2 else 1)
-            cloth.face(f"roadhem{r}_{c} roadhem{r}_{d} roadhem{r + 1}_{d} roadhem{r + 1}_{c}", LINING if r == 2 else LINEN, centre)
+        for r in range(4):
+            centre = (0, .005, hem[c] + .06 if r == 3 else 1)
+            cloth.face(f"roadhem{r}_{c} roadhem{r}_{d} roadhem{r + 1}_{d} roadhem{r + 1}_{c}", LINING if r == 3 else LINEN, centre)
 
     order = {name: i for i, name in enumerate(cloth.points)}
     shirt = BVHTree.FromPolygons(list(cloth.points.values()), [[order[name] for name in face] for face in cloth.polygons])
@@ -3900,13 +3946,13 @@ def finish_roadworn_tunic(cloth, materials, spot, core):
                          z + math.cos(t) * radius * dz)) for t in np.linspace(-1.54, 1.54, 9)]
                 for x, z, dx, dz, radius, wide in profiles]
 
-    dome = ((.150, 1.418, .1, 1, .093, .082), (.188, 1.406, .48, .88, .121, .100),
-            (.220, 1.386, .78, .63, .122, .111), (.236, 1.358, .96, .28, .118, .111),
-            (.245, 1.332, .99, .10, .111, .102))
+    dome = ((.143, 1.437, .13, .99, .099, .097), (.189, 1.417, .50, .88, .136, .117),
+            (.223, 1.390, .78, .65, .143, .131), (.245, 1.354, .96, .30, .138, .132),
+            (.257, 1.320, .99, .12, .129, .119))
     under = lambda at: Vector((.226, -.020, min(1.36, at.z - .035)))
     cloth.plate("roadshoulder", pauldrons_rows(dome), {"shoulder": 1}, IRON, under, lining=PAD)
-    cuff = ((.242, 1.348, .98, .15, .102, .099), (.254, 1.312, .99, .12, .102, .101),
-            (.263, 1.296, 1, .07, .097, .095))
+    cuff = ((.244, 1.340, .98, .15, .117, .114), (.262, 1.305, .99, .12, .116, .114),
+            (.277, 1.281, 1, .07, .107, .108))
     cloth.plate("roadshoulderpad", pauldrons_rows(cuff), {"upper_arm": 1}, PAD, under, lining=LINING)
 
     used = {name for f in cloth.polygons for name in f}
@@ -3930,31 +3976,43 @@ def finish_roadworn_tunic(cloth, materials, spot, core):
         hem_line = np.interp(np.mod(np.degrees(np.arctan2(x, y)), 360),
                              np.linspace(0, 360, count + 1), (*hem, hem[0]))
         end = np.where(sleeve, np.maximum((q - sleeve_end) @ -axis, 0), z - hem_line)
-        folds = slashes(q, front, (((.16, 1.32), (.10, 1.25)), ((.17, 1.25), (.11, 1.20)), ((.09, 1.14), (.05, 1.12))))
-        folds |= slashes(q, back, (((.17, 1.32), (.12, 1.25)), ((.08, 1.20), (.075, 1.11))))
-        tone = 4 + shade - weave - folds
-        tone = np.where(end < .017, tone - 1, tone)
-        result = dye(PALE_LINEN, tone)
-        dirty = grime(p, end, .096) & (end < .07)
-        result = np.where(dirty[:, None], dye(ROADWORN_DIRT, tone), result)
+        folds = (((.173, 1.326), (.101, 1.259)), ((.189, 1.279), (.114, 1.218)),
+                 ((.150, 1.144), (.100, 1.079)), ((.065, 1.151), (.050, 1.104)))
+        back_folds = (((.175, 1.326), (.117, 1.273)), ((.142, 1.239), (.089, 1.166)),
+                      ((.120, 1.143), (.110, 1.079)))
+        shadow = slashes(q, front, folds, .008) | slashes(q, back, back_folds, .007)
+        raised = q + (0, 0, -.011)
+        ridge = slashes(raised, front, folds, .006) | slashes(raised, back, back_folds, .005)
+        wear = cloth_wear(p, seed=.3)
+        tone = 4 + shade - weave - shadow + ridge - ((wear < .23) & (end < .12))
+        worn_edge = end < .009 + .013 * wear
+        stitching = (np.abs(end - .026) < .005) & (np.mod(column + deep, 3) == 0)
+        result = dye(ROADWORN_LINEN, tone - worn_edge - stitching)
+        dusty = (end < .045 * wear) & (wear > .42)
+        result = np.where(dusty[:, None], dye(ROADWORN_LINEN, tone - 2), result)
         tear = (((-.143, 1.226), (-.110, 1.203)), ((.117, 1.107), (.153, 1.084)))
         ripped = slashes(p, front & ~sleeve, tear, .0045)
         loose_thread = slashes(p + (0, 0, .009), front & ~sleeve, tear, .0055)
-        result = np.where(loose_thread[:, None], dye(PALE_LINEN, tone + 1), result)
+        result = np.where(loose_thread[:, None], dye(ROADWORN_LINEN, tone + 1), result)
         result = np.where(ripped[:, None], dye(ROADWORN_DIRT, shade + 1), result)
-        result = roadworn_patch(result, p, front & (stuff == LINEN), (-.105, 1.156), (.033, .032), PALE_LINEN)
+        result = roadworn_patch(result, p, front & (stuff == LINEN), (-.120, 1.167), (.035, .030), ROADWORN_LINEN)
 
         wraps = np.mod((q - elbow) @ axis * DENSITY + .32 * deep, 4.8)
+        undersleeve = (stuff == COLLAR) & (side > .23)
+        gathered = undersleeve & (np.mod(deep + .31 * column, 5) < 1.1)
+        result = np.where(undersleeve[:, None], dye(OLD_LINEN, 4 + shade - gathered - weave), result)
         strap_edge = plate_edge(p, strap_edges)
         leather = np.where(strap_edge < .006, 4, 2 + shade)
         leather = np.where((strap_edge < .010) & (np.mod(row + column, 3) < 1), 5, leather)
         for material, colors, index in (
-            (COLLAR, OLD_LINEN, 3 + shade - weave), (CORD, ROADWORN_HIDE, 5 + shade),
+            (CORD, ROADWORN_HIDE, 4 + shade),
             (WRAPS, ROADWORN_HIDE, 2 + shade + (wraps > 3.7) - (wraps < .85)),
             (LINING, OLD_LINEN, 1 + shade), (PAD, ROADWORN_HIDE, 2 + shade - weave),
             (STRAP, ROADWORN_HIDE, leather),
         ):
             result = np.where((stuff == material)[:, None], dye(colors, index), result)
+        collar = (stuff == COLLAR) & ~undersleeve
+        result = np.where(collar[:, None], dye(OLD_LINEN, 3 + shade - weave - (wear < .23)), result)
         return np.where((stuff == IRON)[:, None], roadworn_iron(p, n, plate_edge(p, iron_edges)), result)
 
     return cloth.result(paint)
