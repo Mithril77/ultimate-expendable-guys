@@ -6099,35 +6099,36 @@ def patchwork_horse():
         hit = hood.ray_cast(Vector(at) + out * .10, -out, .20)[0]
         return hit if hit is not None else Vector(at)
 
-    # The long face slopes into a separate padded muzzle panel.
+    # A straight, stuffed muzzle with a rounded end panel.
     outline = [(math.sin(t), math.cos(t)) for t in np.linspace(0, math.tau, 16, endpoint=False)]
-    rows = ((.106, 1.674, .069, .101), (.150, 1.677, .069, .088),
-            (.194, 1.652, .064, .071), (.239, 1.619, .070, .059),
-            (.275, 1.606, .081, .053), (.302, 1.604, .074, .048),
-            (.320, 1.602, .061, .038))
-    for r, (y, z, wide, tall) in enumerate(rows):
+    muzzle_height = 1.652
+    rows = ((.102, .073, .086), (.141, .078, .074), (.173, .076, .068),
+            (.204, .079, .066), (.237, .084, .063), (.254, .081, .059),
+            (.265, .068, .050))
+    for r, (y, wide, tall) in enumerate(rows):
         for c, (u, v) in enumerate(outline):
-            cloth.add(f"muzzle{r}_{c}", (u * wide, y, z + v * tall), body.HEAD)
-    for r, (y, z, _, _) in enumerate(rows[:-1]):
+            cloth.add(f"muzzle{r}_{c}", (u * wide, y, muzzle_height + v * tall), body.HEAD)
+    for r, (y, _, _) in enumerate(rows[:-1]):
         for c in range(len(outline)):
             d = (c + 1) % len(outline)
             cloth.face(f"muzzle{r}_{c} muzzle{r}_{d} muzzle{r+1}_{d} muzzle{r+1}_{c}",
-                       BRIDGE if r < 3 else NOSE, (0, y, z))
+                       BRIDGE if r < 3 else NOSE, (0, y, muzzle_height))
 
     # Turn the muzzle fabric inward at both nostrils, so their contours remain clean at item scale.
+    tip_y = rows[-1][0]
     split = []
-    for i, height in enumerate((1.583, 1.602, 1.620)):
+    for i, offset in enumerate((-.025, 0, .025)):
         name = f"muzzle_divide{i}"
-        cloth.add(name, (0, .320, height), body.HEAD)
+        cloth.add(name, (0, tip_y, muzzle_height + offset), body.HEAD)
         split.append(name)
     for sign, tag in ((1, "r"), (-1, "l")):
         edge = [f"muzzle6_{(sign * i) % 16}" for i in range(9)] + split
-        centre = Vector((sign * .033, .320, 1.609))
+        centre = Vector((sign * .034, tip_y, muzzle_height + .009))
         inside = centre - forward * .06
         for c, vertex in enumerate(edge):
             at = cloth.points[vertex] - centre
             angle = math.atan2(at.z, at.x)
-            for r, (wide, tall, depth) in enumerate(((.017, .017, 0), (.013, .013, -.009))):
+            for r, (wide, tall, depth) in enumerate(((.018, .020, 0), (.014, .015, -.009))):
                 x, z = wide * math.cos(angle), tall * math.sin(angle)
                 cloth.add(f"nostril{tag}{r}_{c}", centre + Vector((x, depth, z + .27 * sign * x)), body.HEAD)
         for c, vertex in enumerate(edge):
@@ -6228,7 +6229,20 @@ def patchwork_horse():
         return np.where(small_stitches[:, None], rgb("785642"), result)
 
     points, faces, painted, second, *_ = cloth.result(paint)
-    return points, faces, painted, second, None, None, None, None, False
+    # Bend past the fixed seam, with the nose panel and nostrils moving together.
+    seam_y = rows[1][0]
+    pivot = Vector((0, seam_y, muzzle_height))
+    morphs = {}
+    for shape_name, degrees in (("muzzle_up", 12), ("muzzle_down", -12)):
+        rotation = Matrix.Rotation(math.radians(degrees), 3, "X")
+        moved = []
+        for name, at in cloth.points.items():
+            if name.startswith(("muzzle", "nostril")):
+                flex = min(1, max(0, (at.y - seam_y) / (rows[-2][0] - seam_y)))
+                at = at.lerp(pivot + rotation @ (at - pivot), flex)
+            moved.append(at)
+        morphs[shape_name] = moved
+    return points, faces, painted, second, None, None, None, None, False, None, None, morphs
 
 
 def bunny_ears():

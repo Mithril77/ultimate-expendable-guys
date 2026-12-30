@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/patchwork_horse/patchwork_horse.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics/patchwork_horse/muzzle_motion.gd" id="motion"]
+
+[node name="PatchworkHorseHat" instance=ExtResource("model")]
+
+[node name="MuzzleMotion" type="Node3D" parent="patchwork_horse" index="0"]
+position = Vector3(0, 1.652, -0.141)
+script = ExtResource("motion")
+limits = Vector2(-18, 18)
+worn_limits = Vector2(-18, 18)
+drag = 5.5
+wind = 1.1
