@@ -350,7 +350,7 @@ func _server_swap(slot: int) -> void:
 	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if _is_able(id) and state.swap_to(id, slot, get_player(id).global_position, get_player(id).rotation.y):
-		_jetpacking.erase(id)
+		_jetpacking[id] = -2
 		_let_fall(id, last)
 		_dirty = true
 
@@ -372,7 +372,7 @@ func _server_pick_up() -> void:
 	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if not item.is_empty() and state.pick_up(id, item.uid, get_player(id).global_position, get_player(id).rotation.y):
-		_jetpacking.erase(id)
+		_jetpacking[id] = -2
 		_let_fall(id, last)
 		_dirty = true
 		var def: ItemDef = Registry.items[item.id]
@@ -391,7 +391,7 @@ func _server_drop() -> void:
 	if state.is_carrying_body(id) and _carrying.has(id):
 		_put_down(id, get_player(id).put_down_spot())
 	elif state.drop_held(id, get_player(id).global_position, get_player(id).rotation.y):
-		_jetpacking.erase(id)
+		_jetpacking[id] = -2
 		_let_fall(id, last)
 		_dirty = true
 
@@ -733,7 +733,7 @@ func _commit_jetpack_fuel(id: int) -> void:
 		var blasts: Array[Dictionary] = []
 		state.set_jetpack_fuel(id, fuel, blasts)
 		for blast in blasts:
-			_jetpacking.erase(id)
+			_jetpacking[id] = -2
 			_explode(blast)
 
 
