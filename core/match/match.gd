@@ -701,12 +701,14 @@ func _check_carriers() -> void:
 	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts and jetpacks.
 	for id: int in state.players:
 		var player := get_player(id)
-		if state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
+		var held := state.held_item(id)
+		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
+		if drop_heavy or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
 				_let_fall(id, last)
 				_dirty = true
-		var held := state.held_item(id)
+			held = state.held_item(id)
 		var burden := 0 if held == null or not held.in_arms else Player.MOUNT if state.is_riding(id) else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
 		if player and burden != _hauling.get(id, 0):
 			_hauling[id] = burden

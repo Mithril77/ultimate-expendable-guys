@@ -27,7 +27,7 @@ func _try_score(body: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
 	var pig := body as Pig
-	if pig == null or pig.linear_velocity.y > 2.5:
+	if pig == null or pig.linear_velocity.y > 0.2 or pig.global_position.y > rim_y:
 		return
 	var game: Match = get_tree().get_first_node_in_group(&"match")
 	if game == null:
@@ -38,6 +38,6 @@ func _try_score(body: Node3D) -> void:
 		if dist >= two_point_distance:
 			points = 2
 	if game.score_basket(scoring_team, global_position, points):
-		# Suck the pig cleanly through the centre of the rim and down through the net.
-		pig.global_position = Vector3(global_position.x, rim_y - 0.15, global_position.z)
+		# Pull the pig cleanly down through the net once it enters the rim opening.
+		pig.global_position = Vector3(global_position.x, minf(pig.global_position.y, rim_y - 0.15), global_position.z)
 		pig.linear_velocity = Vector3(0.0, -7.0, 0.0)
