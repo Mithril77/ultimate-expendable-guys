@@ -1001,7 +1001,8 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var rise := 0.0 if grounded else velocity.y if knocked else velocity.y - GRAVITY * delta
 
-	if _is_tangled():
+	var tangled := _is_tangled()
+	if tangled:
 		fastest = minf(fastest, TANGLE_SPEED)
 		flat = flat.move_toward(flat.limit_length(TANGLE_SPEED), TANGLE_BRAKE * delta)
 
@@ -1062,11 +1063,17 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 				air_jumped = true
 				jump_tick = LONG_AGO
 
+	# Optional map movement runs during rollback, with the same inputs on both peers.
+	var surf := _match.map.get_node_or_null(^"SurfMovement") if _match != null and _match.map != null else null
+	var surfing := surf != null and not thrusting and not knocked and not tangled and carrying != MOUNT \
+		and bool(surf.call(&"applies", self, grounded))
 	var low := grounded and input.descend and carrying != MOUNT
 	if stance == Stance.SLIDE and not low:
 		slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	if not low:
 		stance = Stance.STAND if stance == Stance.STAND or _has_headroom() else Stance.CROUCH
+	elif surfing:
+		stance = Stance.CROUCH
 	elif stance != Stance.SLIDE:
 		stance = Stance.CROUCH
 		if flat.length() >= SLIDE_MIN_SPEED and tick >= slide_ready_tick:
@@ -1080,6 +1087,8 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			var side_accel := PROPANE_SIDE_ACCEL if is_propane else JETPACK_SIDE_ACCEL
 			var max_speed := PROPANE_MAX_SPEED if is_propane else JETPACK_MAX_SPEED
 			flat = (flat + wish * (kick_side + side_accel * delta)).limit_length(maxf(flat.length(), max_speed))
+	elif surfing:
+		flat = surf.call(&"advance", flat, wish, get_floor_normal() if grounded else Vector3.ZERO, delta)
 	elif stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
@@ -1100,7 +1109,9 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 				rise = maxf(rise, minf(velocity.y + WALL_SLIDE_BRAKE * delta, -WALL_SLIDE_SPEED))
 
 	_fit_shape()
-	_move(flat, rise)
+	# A fast rider can descend farther than the normal floor snap in one tick.
+	var snap := maxf(FLOOR_SNAP, flat.length() * delta * 0.7 + 0.05) if surfing and grounded else FLOOR_SNAP
+	_move(flat, rise, BOUNCE_SPEED, snap)
 
 
 ## Deterministic per-window sputter for the propane jetpack so rollback replays agree.
@@ -1173,11 +1184,11 @@ func _run(flat: Vector3, goal: Vector3, grip: float) -> Vector3:
 	return heading * move_toward(speed, goal.length(), rate * grip)
 
 
-func _move(flat: Vector3, rise: float, bounce := BOUNCE_SPEED) -> void:
+func _move(flat: Vector3, rise: float, bounce := BOUNCE_SPEED, snap := FLOOR_SNAP) -> void:
 	velocity = Vector3(flat.x, rise, flat.z)
 	# move_and_slide() assumes a physics frame; netfox ticks are a different length.
 	velocity *= NetworkTime.physics_factor
-	floor_snap_length = FLOOR_SNAP
+	floor_snap_length = snap
 	move_and_slide()
 	velocity /= NetworkTime.physics_factor
 	_try_bounce(rise, bounce)

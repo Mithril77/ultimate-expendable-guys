@@ -1,18 +1,13 @@
 @tool
 extends Node3D
 ## Each strip uses the same four corners for its riding surface and collision.
-## Travel is toward -Z. Gold stripes mark takeoffs.
+## Travel is toward -Z.
 
 const ICE := preload("res://content/props/ice_floor/ice_floor.png")
 const SNOW := Color("e7ffff")
 const EDGE := Color("204364")
-const GOLD := Color("ffb637")
+const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
-const ASSIST_INTERVAL := 0.15
-const ASSIST_STEP := 1.65
-
-var _next_assist := 0
-var _recovering: Dictionary[int, bool] = {}
 
 var _frost := SurfaceTool.new()
 var _paint := SurfaceTool.new()
@@ -27,61 +22,19 @@ func _ready() -> void:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	# Each transfer between the banks spans three metres.
-	_bank(84, 97, -1, 1)
-	_bank(53, 80, 1, -1)
+	_bank(84, 97, -1)
+	_bank(53, 80, 1)
 	# Two mirrored faces share one high spine.
 	_face(Vector3(-8, 61, 22), Vector3(8, 3, 0), -1)
-	_face(Vector3(0, 64, 22), Vector3(8, -3, 0), -1)
-	_bank(-9, 46, -1, 1)
-	_bank(-40, 29, 1, -1)
-	_bank(-71, 12, -1, 0)
+	_face(Vector3(0, 64, 22), Vector3(8, -3, 0), 1)
+	_bank(-9, 46, -1)
+	_bank(-40, 29, 1)
+	_bank(-71, 12, -1)
 
 	_terrace(102, 92, 1)
 	_terrace(-2, -108, -1)
 	_finish(_frost, ICE, "Ice")
 	_finish(_paint, null, "Markings")
-	if not Engine.is_editor_hint():
-		NetworkTime.after_tick_loop.connect(_assist_riders)
-
-
-# Decide once on the server, after rollback. Player.add_event schedules the
-# impulse for the next tick and replays it with the rest of the movement.
-func _assist_riders() -> void:
-	if not multiplayer.is_server() or NetworkTime.tick < _next_assist:
-		return
-	_next_assist = NetworkTime.tick + maxi(2, roundi(ASSIST_INTERVAL / NetworkTime.ticktime))
-	var game := get_tree().get_first_node_in_group(&"match") as Match
-	if game == null or game.map != get_parent():
-		return
-	var recovering: Dictionary[int, bool] = {}
-	for player: Player in game.player_holder.get_children():
-		if not player.alive or player.form != Player.Form.ALIVE or player.is_stuck() or player.is_knocked_out() or player.is_inside():
-			continue
-		if player.grapple_active or player.jetpacking or player.stance == Player.Stance.MANTLE or player.stance == Player.Stance.SLIDE:
-			continue
-		if not player.is_on_floor() or player.velocity.y > 0.1 or player.input.jump:
-			continue
-		var id := player.get_instance_id()
-		var push := _recovery_push(player.velocity, _recovering.has(id))
-		if push == Vector3.ZERO:
-			continue
-		var floor_body := player.ground_below(Player.SOLID_MASK) as StaticBody3D
-		if floor_body == null or floor_body.get_parent() != self or floor_body.physics_material_override != _ice:
-			continue
-		player.add_event({velocity = push})
-		recovering[id] = true
-	_recovering = recovering
-
-
-## All banks descend toward -Z. Keep lateral steering and stop once sliding is possible.
-static func _recovery_push(speed: Vector3, recovering: bool) -> Vector3:
-	var flat := Vector2(speed.x, speed.z).length()
-	var threshold := Player.SLIDE_MIN_SPEED if recovering else Player.SLIDE_END_SPEED
-	if flat >= threshold or is_equal_approx(flat, threshold):
-		return Vector3.ZERO
-	var target := Player.SLIDE_MIN_SPEED + 0.6
-	var forward := sqrt(target * target - speed.x * speed.x)
-	return Vector3.FORWARD * minf(ASSIST_STEP, forward + speed.z)
 
 
 func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
@@ -98,23 +51,35 @@ func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
 	add_child(visual)
 
 
-func _bank(z: float, height: float, side: int, exit_side: int) -> void:
+func _bank(z: float, height: float, side: int) -> void:
 	var low := Vector3(0.5 * side, height, z)
 	var rise := Vector3(12 * side, 5, 0)
-	_face(low + rise if side < 0 else low, Vector3(12, 5 * side, 0), exit_side)
+	_face(low + rise if side < 0 else low, Vector3(12, 5 * side, 0))
 
 
-func _face(at: Vector3, across: Vector3, exit_side: int) -> void:
+func _face(at: Vector3, across: Vector3, outer_side := 0) -> void:
 	var down := Vector3(0, -14, -28)
-	var right := across / across.x
-	var forward := down / 28.0
 	_strip(at, across, down)
-	_stripe(at, right * 0.22, down, SNOW)
-	_stripe(at + across, -right * 0.22, down, SNOW)
-	if exit_side == 0:
-		return
-	for offset in [0.35, 1.05]:
-		_stripe(at + down - forward * offset, across, forward * 0.28, GOLD)
+	# The two middle faces meet at an open ridge.
+	if outer_side <= 0:
+		_rail(at, down, -1)
+	if outer_side >= 0:
+		_rail(at + across, down, 1)
+
+
+func _rail(edge: Vector3, down: Vector3, side: int) -> void:
+	# Build outside the bank to keep the full riding width and both ends open.
+	var across := Vector3.RIGHT * 0.24
+	var at := edge - across if side < 0 else edge
+	var up := Vector3.UP * RAIL_HEIGHT
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array([Vector3.ZERO, across, down, down + across,
+		up, up + across, up + down, up + down + across])
+	_collider(at, hull, false)
+	_quad(_paint, at + up, across, down, SNOW)
+	_quad(_paint, at, down, across, EDGE)
+	for pair in [[at, across], [at + across, down], [at + across + down, -across], [at + down, -down]]:
+		_quad(_paint, pair[0], pair[1], up, Color("89bad0"))
 
 
 func _arrow(at: Vector3, lateral: Vector3, forward: Vector3, tint: Color) -> void:
@@ -149,6 +114,7 @@ func _terrace(height: float, mouth: float, side: int) -> void:
 	apron.collision_mask = 0
 	apron.physics_material_override = _ice
 	add_child(apron)
+	apron.add_to_group(&"frostfall_ice")
 	for row in 4:
 		for col in 3:
 			var a := _join_point(height, mouth, side, col, row)
@@ -234,6 +200,7 @@ func _collider(at: Vector3, volume: Shape3D, icy: bool) -> void:
 	body.collision_mask = 0
 	if icy:
 		body.physics_material_override = _ice
+		body.add_to_group(&"frostfall_ice")
 	var shape := CollisionShape3D.new()
 	shape.shape = volume
 	body.position = at

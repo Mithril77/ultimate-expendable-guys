@@ -1,24 +1,50 @@
 extends TestSuite
 
-const Course := preload("res://content/maps/frostfall_surf/course.gd")
+const Surf := preload("res://content/maps/frostfall_surf/surf_movement.gd")
+const Map := preload("res://content/maps/frostfall_surf/frostfall_surf.tscn")
+const STEP := 1.0 / 30.0
 
 
-func test_recovery_only_starts_below_slide_end_speed() -> void:
-	check_equal(Course._recovery_push(Vector3.FORWARD * Player.SLIDE_END_SPEED, false), Vector3.ZERO)
-	check_equal(Course._recovery_push(Vector3.FORWARD * Player.SPEED, false), Vector3.ZERO)
-	check_equal(Course._recovery_push(Vector3.FORWARD * Player.SLIDE_MIN_SPEED, true), Vector3.ZERO)
-	check_equal(Course._recovery_push(Vector3.FORWARD * Player.SPRINT_SPEED, true), Vector3.ZERO)
+func test_surf_accelerates_from_rest_and_respects_speed_limit() -> void:
+	var surf := Surf.new()
+	var normal := Vector3(5.0 / 12.0, 1, -0.5).normalized()
+	var flat := Vector3.ZERO
+	for tick in 120:
+		var next := surf.advance(flat, Vector3.ZERO, normal, STEP)
+		check(next.z < 0 and next.x > 0, "Should follow the bank downhill")
+		check(next.distance_to(flat) < 0.5, "No sudden kicks")
+		flat = next
+	check(is_equal_approx(flat.length(), Surf.MAX_SPEED), "Should reach cruising speed")
+	surf.free()
 
 
-func test_recovery_restores_slide_speed_without_overwriting_steering() -> void:
-	for start: Vector3 in [Vector3.ZERO, Vector3(2, 0, 1)]:
-		var speed := start
-		for step in 12:
-			var push := Course._recovery_push(speed, step > 0)
-			if push == Vector3.ZERO:
-				break
-			check(push.z < 0.0 and push.length() <= Course.ASSIST_STEP + 0.001, "Expected a small downhill push")
-			speed += push
-		check_equal(speed.x, start.x)
-		check_equal(speed.y, start.y)
-		check(speed.length() >= Player.SLIDE_MIN_SPEED and speed.length() < Player.SLIDE_START_SPEED, "Expected slide entry speed")
+func test_surf_air_steering_keeps_jump_speed() -> void:
+	var surf := Surf.new()
+	var start := Vector3.FORWARD * 22
+	check_equal(surf.advance(start, Vector3.ZERO, Vector3.ZERO, STEP), start)
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+		var steered := surf.advance(start, side, Vector3.ZERO, STEP)
+		check(steered.dot(side) > 0 and steered.z < 0, "Turn toward input")
+		check(is_equal_approx(steered.length(), start.length()), "Retain horizontal speed")
+	surf.free()
+
+
+func test_side_walls_are_quarter_metre_and_leave_the_ridge_open() -> void:
+	var map := Map.instantiate()
+	var course: Node3D = map.get_node("Course")
+	course.call(&"_ready")
+	var rails := 0
+	for body in course.get_children():
+		if not body is StaticBody3D or body.is_in_group(&"frostfall_ice"):
+			continue
+		var shape := (body.get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D
+		if shape == null:
+			continue
+		rails += 1
+		check_equal(shape.points.size(), 8)
+		for i in 4:
+			check_equal(shape.points[i + 4] - shape.points[i], Vector3.UP * 0.25)
+		if body.position.z == 22:
+			check(absf(body.position.x) >= 8, "Keep the central spine open")
+	check_equal(rails, 12)
+	map.free()
