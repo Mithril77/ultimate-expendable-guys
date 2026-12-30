@@ -28,13 +28,13 @@ func _ready() -> void:
 			var width := _rng.randf_range(26, 45)
 			var foot := Vector3(side * (width + _rng.randf_range(17, 32)), -32, z)
 			_peak(foot, width, 94 + z * 0.5 + _rng.randf_range(0, 52))
-	_peak(Vector3(-9, -32, 133), 46, 174)
-	_peak(Vector3(7, -32, -161), 47, 88)
-	_peak(Vector3(-18, -32, -124), 21, 55)
-	_peak(Vector3(3, -32, -120), 16, 48)
-	_peak(Vector3(-7, -32, -118), 13, 42)
-	_outcrop(84, 97, -1)
-	_outcrop(-99, -2, 1)
+	_peak(Vector3(-9, -32, 153), 46, 174)
+	_peak(Vector3(7, -32, -181), 47, 88)
+	_peak(Vector3(-18, -32, -144), 21, 55)
+	_peak(Vector3(3, -32, -140), 16, 48)
+	_peak(Vector3(-7, -32, -138), 13, 42)
+	_outcrop(104, 102, -1)
+	_outcrop(-119, -2, 1)
 	var ice := StandardMaterial3D.new()
 	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ice.vertex_color_use_as_albedo = true
@@ -66,25 +66,25 @@ func _peak(base: Vector3, radius: float, height: float) -> void:
 
 
 func _outcrop(z: float, low: float, into: int) -> void:
-	# Continue the underside of the bank into a fluted glacier face.
+	# Continue the underside of the terrace into a fluted glacier face.
 	var lip := Vector3(-0.5, low - 0.76, z)
-	var across := Vector3(-12, 5, 0)
-	var along := Vector3(0, into * 5, into * 10)
+	var across := Vector3(-12, 0, 0)
+	var along := Vector3(0, 0, into * 12)
 	var bottom := Vector3(0, -low - 27, 0)
 	_panel(lip, lip + across, lip + across + bottom, lip + bottom, ICE, BLUE)
 	_panel(lip + along, lip, lip + bottom, lip + along + bottom, BLUE, ROCK)
 	_panel(lip + across, lip + across + along, lip + across + along + bottom,
 		lip + across + bottom, BLUE, ROCK)
 	for i in 6:
-		var edge := Vector3(-1.5 - i * 2, low + (i + 0.5) * 5 / 6.0, z)
+		var edge := Vector3(-1.5 - i * 2, low, z)
 		var inset := _rng.randf_range(5, 9)
-		var top := edge + Vector3(0, -1.5 - (inset * 0.5 if into < 0 else 0.0), into * inset)
+		var top := edge + Vector3(0, -1.5, into * inset)
 		_spire(top, 1.6, 1.6, 0.7, top.y + 32)
 		var back := edge + Vector3(0, -1.6, -into * 2.0)
 		_spire(back, 2.2, 2.2, 1.0, back.y + 32)
 	for side: int in [-1, 1]:
 		var x := -6.5 + side * 10
-		var level := low + (5 if side < 0 else 0)
+		var level := low
 		for j in 7:
 			var foot := Vector3(x + side * _rng.randf_range(0, 2), level, z + into * (j * 2 - 5))
 			var rise := _rng.randf_range(3, 11) * (1.0 - j * 0.09)

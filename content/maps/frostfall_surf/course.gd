@@ -21,7 +21,7 @@ func _ready() -> void:
 	for surface in [_frost, _paint]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# Start and finish share the riding surfaces. Each transfer spans three metres.
+	# Each transfer between the banks spans three metres.
 	_bank(84, 97, -1, 1)
 	_bank(53, 80, 1, -1)
 	# Two mirrored faces share one high spine.
@@ -31,6 +31,8 @@ func _ready() -> void:
 	_bank(-40, 29, 1, -1)
 	_bank(-71, 12, -1, 0)
 
+	_terrace(102, 92, 1)
+	_terrace(-2, -107, -1)
 	_finish(_frost, ICE, "Ice")
 	_finish(_paint, null, "Markings")
 
@@ -88,20 +90,117 @@ func _stripe(at: Vector3, width: Vector3, length: Vector3, tint: Color) -> void:
 		_quad(_paint, at, width, length, tint)
 
 
-func _strip(at: Vector3, across: Vector3, down: Vector3) -> void:
+func _terrace(height: float, mouth: float, side: int) -> void:
+	var center := Vector3(-6.5, height, mouth + side * 6)
+	_box(center - Vector3.UP * 0.4, Vector3(12, 0.8, 12), Color("739ebf"), SNOW)
+	if side > 0:
+		_arrow(center + Vector3.FORWARD * 3.5, Vector3.RIGHT, Vector3.FORWARD, EDGE)
+	# Leave the entire edge facing the course open.
+	for hand: int in [-1, 1]:
+		_wall(center + Vector3.RIGHT * hand * 5.6, Vector3.BACK, 12.0)
+	_wall(center + Vector3.BACK * side * 5.6, Vector3.RIGHT, 10.4)
+	# Ease the cross slope in over eight metres, matching both edges of the bank.
+	var faces := PackedVector3Array()
+	var apron := StaticBody3D.new()
+	apron.name = "StartApron" if side > 0 else "FinishApron"
+	apron.collision_mask = 0
+	apron.physics_material_override = _ice
+	add_child(apron)
+	for row in 4:
+		for col in 3:
+			var a := _join_point(height, mouth, side, col, row)
+			var b := _join_point(height, mouth, side, col + 1, row)
+			var c := _join_point(height, mouth, side, col + 1, row + 1)
+			var d := _join_point(height, mouth, side, col, row + 1)
+			_wedge(apron, faces, a, b, c)
+			_wedge(apron, faces, a, c, d)
+			if col == 0:
+				_quad(_paint, a, d - a, Vector3.DOWN * DEPTH, EDGE)
+			if col == 2:
+				_quad(_paint, c, b - c, Vector3.DOWN * DEPTH, EDGE)
+	# A continuous skin avoids catching the player on internal wedge edges.
+	var skin := ConcavePolygonShape3D.new()
+	skin.set_faces(faces)
+	var collision := CollisionShape3D.new()
+	collision.shape = skin
+	apron.add_child(collision)
+
+
+func _join_point(height: float, mouth: float, side: int, col: int, row: int) -> Vector3:
+	var fall := col if side > 0 else 3 - col
+	return Vector3(-12.5 + col * 4, height - side * 5.0 * fall * row / 12.0, mouth - side * row * 2)
+
+
+func _wedge(apron: StaticBody3D, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var drop := Vector3.DOWN * DEPTH
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array([a, b, c, a + drop, b + drop, c + drop])
+	# FlatSurfaces reads convex volumes for prop placement, even when disabled.
+	var volume := CollisionShape3D.new()
+	volume.shape = hull
+	volume.disabled = true
+	apron.add_child(volume)
+	var normal := (c - a).cross(b - a).normalized()
+	var points := [a, b, c] if normal.y > 0 else [a, c, b]
+	for point: Vector3 in points:
+		faces.append(point)
+		_frost.set_color(Color.WHITE)
+		_frost.set_normal(normal if normal.y > 0 else -normal)
+		_frost.set_uv(Vector2(0.006 + (point.x - a.x) * 0.054, 0.012 + absf(point.z - a.z) * 0.22))
+		_frost.add_vertex(point)
+
+
+func _wall(center: Vector3, axis: Vector3, length: float) -> void:
+	var width := Vector3(axis.z, 0, axis.x)
+	# One continuous collider beneath the individual ice blocks and snow cap.
+	var shape := BoxShape3D.new()
+	shape.size = axis * length + width * 0.8 + Vector3.UP
+	_collider(center + Vector3.UP * 0.5, shape, false)
+	var step := length / 6.0
+	for i in 6:
+		var tint := Color("699fbd") if i % 2 else Color("89bad0")
+		var at := center + axis * (i - 2.5) * step
+		_block(at + Vector3.UP * 0.38, axis * (step - 0.025) + width * 0.7 + Vector3.UP * 0.76, tint, tint)
+	_block(center + Vector3.UP * 0.88, axis * length + width * 0.8 + Vector3.UP * 0.24, SNOW, Color.WHITE)
+
+
+func _box(center: Vector3, size: Vector3, side: Color, top: Color) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	_collider(center, box, false)
+	_block(center, size, side, top)
+
+
+func _block(center: Vector3, size: Vector3, side: Color, top: Color) -> void:
+	var a := center + Vector3(-size.x, size.y, size.z) * 0.5
+	var u := Vector3.RIGHT * size.x
+	var v := Vector3.FORWARD * size.z
+	var drop := Vector3.DOWN * size.y
+	_quad(_paint, a, u, v, top)
+	_quad(_paint, a + drop, v, u, side)
+	for edge in [[a, v], [a + v, u], [a + v + u, -v], [a + u, -u]]:
+		_quad(_paint, edge[0], edge[1], drop, side)
+
+
+func _collider(at: Vector3, volume: Shape3D, icy: bool) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Section%d" % get_child_count()
 	body.collision_mask = 0
-	body.physics_material_override = _ice
+	if icy:
+		body.physics_material_override = _ice
 	var shape := CollisionShape3D.new()
+	shape.shape = volume
+	body.position = at
+	body.add_child(shape)
+	add_child(body)
+
+
+func _strip(at: Vector3, across: Vector3, down: Vector3) -> void:
 	var drop := Vector3.DOWN * DEPTH
 	var hull := ConvexPolygonShape3D.new()
 	hull.points = PackedVector3Array([Vector3.ZERO, across, down, across + down,
 		drop, drop + across, drop + down, drop + across + down])
-	shape.shape = hull
-	body.position = at
-	body.add_child(shape)
-	add_child(body)
+	_collider(at, hull, true)
 
 	var cols := roundi(across.x / 4)
 	var rows := roundi(-down.z / 4)
