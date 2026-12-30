@@ -38,6 +38,7 @@ PLAIN = {"ice": ["1d3a4d", "2c5a73", "3f7c97", "5a9db5", "7bbccd", "9dd4de", "c2
 PLAIN["balloon"] = ["2a1412", "3f1d1a", "552824", "6a332e", "7c403a", "8e5048", "a0655a", "b58173"]
 PLAIN["cast iron"] = ["060607", "0b0b0c", "111112", "18181a", "202022", "2a2a2c", "373739", "4c4c4e"]
 PLAIN["dark iron"] = ["0b0c0f", "14161a", "1e2126", "2a2d34", "383c45", "494e58", "5f6570", "7c838e"]
+PLAIN["polished steel"] = ["7c838c", "a0a8b2", "c0c7cf", "d4dce4", "e4e9ef", "eff3f7", "f8fafc", "ffffff"]
 PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
 PLAIN["red potion"] = ["220a0c", "3a0f12", "551619", "731d20", "932629", "ad3835", "c55a50", "da8a7a"]
 PLAIN["green potion"] = ["0e1c0c", "183013", "24481b", "326225", "427d30", "579840", "78b45c", "a2d088"]
@@ -1400,26 +1401,28 @@ def axe_trap():
 
     boards = [
         block(-.49, .49, 0, .15, -.49, .49, -.04),
-        block(-.43, .43, .15, .27, -.46, .46, .09),
-        block(-.25, .25, .27, 2.65, -.18, .36, -.10),
+        block(-.43, .43, .15, .27, -.045, .46, .09),
+        block(-.25, .25, .27, 2.65, -.035, .36, -.10),
         block(-.45, .45, 2.65, 2.81, -.15, .43, .06),
         block(-.38, .38, 2.81, 2.92, -.12, .36, -.03),
     ]
     for side in (-1, 1):
-        for low, high, width, tone in ((.27, .78, .40, .01), (.78, 1.38, .39, -.09),
-                                       (1.38, 1.98, .395, .03), (1.98, 2.65, .41, -.02)):
+        x0, x1 = sorted((side * .16, side * .43))
+        boards.append(block(x0, x1, .15, .27, -.46, -.045, .09))
+        for low, high, width, face, tone in ((.27, .78, .40, -.39, .01), (.78, 1.38, .39, -.39, -.09),
+                                             (1.38, 1.98, .395, -.43, .03), (1.98, 2.65, .41, -.47, -.02)):
             x0, x1 = sorted((side * .16, side * width))
-            boards.append(block(x0, x1, low + .007, high - .007, -.39, .38, tone))
+            boards.append(block(x0, x1, low + .007, high - .007, face, .38, tone))
         x0, x1 = sorted((side * .14, side * .33))
-        boards.append(block(x0, x1, .29, .89, -.42, -.34, -.05, "dark iron"))
+        boards.append(block(x0, x1, .17, .52, -.425, -.32, -.05, "dark iron"))
         x0, x1 = sorted((side * .135, side * .255))
-        boards.append(block(x0, x1, .55, .79, -.50, -.34, -.08, "iron"))
-        for y in (.39, .83):
+        boards.append(block(x0, x1, .24, .44, -.405, -.23, -.08, "iron"))
+        for y in (.20, .47):
             x0, x1 = sorted((side * .21, side * .26))
             boards.append(block(x0, x1, y - .02, y + .02, -.439, -.417, .15, "steel"))
     across = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-    axle = Loft([(x, 0, 0, radius) for x, radius in ((-.31, .07), (-.29, .10), (.29, .10), (.31, .07))], .02, "steel")
-    return [(boards, [], STANDING, HERE), ([axle], [], across, (0, .67, -.445))], True
+    axle = Loft([(x, 0, 0, radius) for x, radius in ((-.44, .079), (-.415, .105), (.415, .105), (.44, .079))], .02, "steel")
+    return [(boards, [], STANDING, HERE), ([axle], [], across, (0, .34, -.29))], True
 
 
 def axe_trap_blade():
@@ -1427,23 +1430,22 @@ def axe_trap_blade():
     forward = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
     haft = Loft([(y, 0, ahead, radius) for y, ahead, radius in (
         (.05, 0, .105), (.20, -.019, .089), (.55, -.035, .064), (1.0, -.028, .060),
-        (1.48, .011, .069), (1.79, .02, .082), (2.15, .01, .095), (2.23, .01, .078),
+        (1.48, .011, .069), (1.81, .02, .082), (2.23, .01, .095), (2.34, .01, .078),
     )], .08, None, wide=.82)
     eye = Loft([(x, 0, 0, radius) for x, radius in ((-.136, .092), (-.112, .128), (.112, .128), (.136, .092))], -.09, "dark iron")
     plates = [
-        Board([(-.215, 1.72), (.145, 1.67), (.145, 2.19), (-.215, 2.14)], -.107, .107, -.03, stone="steel"),
-        Board([(-.22, 1.75), (-.173, 1.75), (-.173, 2.12), (-.22, 2.12)], -.115, .115, .09, stone="steel"),
+        Board([(-.215, 1.72), (.165, 1.67), (.165, 2.31), (-.215, 2.26)], -.107, .107, -.02, stone="cast iron"),
     ]
     # The bit flares out of the eye, with a deep curved beard and a continuous bevel.
-    rows = [(1.08, .39, .49), (1.23, .30, .569), (1.43, .235, .622), (1.68, .136, .65),
-            (1.93, .087, .638), (2.12, .09, .596), (2.22, .12, .541)]
+    rows = [(.81, .53, .74), (.93, .42, .89), (1.17, .317, 1.01), (1.49, .175, 1.075),
+            (1.81, .085, 1.06), (2.12, .085, .985), (2.36, .116, .866), (2.46, .27, .76)]
     for i, ((y0, inner0, edge0), (y1, inner1, edge1)) in enumerate(zip(rows, rows[1:])):
-        bevel0, bevel1 = edge0 - .09, edge1 - .09
+        bevel0, bevel1 = edge0 - .13, edge1 - .13
         ends = (2,) * (i == 0) + (4,) * (i == len(rows) - 2)
-        plates.append(Board([(inner0, y0), (bevel0, y0), (bevel1, y1), (inner1, y1)], -.068, .068,
-                            .02, keep=(0, 1, 5) + ends, stone="steel", swatch=("axe_bit", .85, 1.21, .20, -1.05)))
-        bevel = Board([(bevel0, y0), (edge0, y0), (edge1, y1), (bevel1, y1)], -.068, .068,
-                      .27, keep=(0, 1, 3) + ends, stone="steel")
+        plates.append(Board([(inner0, y0), (bevel0, y0), (bevel1, y1), (inner1, y1)], -.078, .078,
+                            -.035, keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", 1.05, 1.70, .04, -.80)))
+        bevel = Board([(bevel0, y0), (edge0, y0), (edge1, y1), (bevel1, y1)], -.078, .078,
+                      .27, keep=(0, 1, 3) + ends, stone="polished steel")
         for face, _ in bevel.faces:
             lip = np.isclose(face[:, 0], np.where(np.isclose(face[:, 1], y0), edge0, edge1))
             face[lip, 2] *= .2

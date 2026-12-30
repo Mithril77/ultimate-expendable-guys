@@ -13,8 +13,8 @@ size = Vector3(0.98, 0.27, 0.98)
 [sub_resource type="BoxShape3D" id="pillar"]
 size = Vector3(0.9, 2.65, 0.88)
 
-[sub_resource type="BoxShape3D" id="edge"]
-size = Vector3(0.23, 1.14, 0.54)
+[sub_resource type="ConvexPolygonShape3D" id="edge"]
+points = PackedVector3Array(-0.115, 0.81, -0.53, -0.115, 0.81, -0.74, -0.115, 0.93, -0.89, -0.115, 1.17, -1.01, -0.115, 1.49, -1.075, -0.115, 1.81, -1.06, -0.115, 2.12, -0.985, -0.115, 2.36, -0.866, -0.115, 2.46, -0.76, -0.115, 2.46, -0.27, -0.115, 2.31, -0.11, -0.115, 1.81, -0.085, 0.115, 0.81, -0.53, 0.115, 0.81, -0.74, 0.115, 0.93, -0.89, 0.115, 1.17, -1.01, 0.115, 1.49, -1.075, 0.115, 1.81, -1.06, 0.115, 2.12, -0.985, 0.115, 2.36, -0.866, 0.115, 2.46, -0.76, 0.115, 2.46, -0.27, 0.115, 2.31, -0.11, 0.115, 1.81, -0.085)
 
 [sub_resource type="StandardMaterial3D" id="pillar_mat"]
 albedo_texture = ExtResource("pillar_texture")
@@ -46,7 +46,7 @@ mesh = ExtResource("pillar_mesh")
 surface_material_override/0 = SubResource("pillar_mat")
 
 [node name="Axe" type="Node3D" parent="."]
-position = Vector3(0, 0.67, -0.445)
+position = Vector3(0, 0.34, -0.29)
 
 [node name="LongBlade" type="MeshInstance3D" parent="Axe"]
 mesh = ExtResource("axe_mesh")
@@ -63,5 +63,4 @@ death = 1
 sound = &"slash_hit"
 
 [node name="Shape" type="CollisionShape3D" parent="Axe/Edge"]
-position = Vector3(0, 1.65, -0.38)
 shape = SubResource("edge")
