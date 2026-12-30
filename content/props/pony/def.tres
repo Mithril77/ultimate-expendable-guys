@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/pony/pony.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Pony"
+scene = ExtResource("scene")
+rarity = 1
+needs_floor = true
+item = &"pony"
+item_at = Vector3(0, 0.08, 0)
+health = 1000

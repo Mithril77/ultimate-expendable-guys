@@ -2114,7 +2114,7 @@ def slashes(p, where, ends, wide=.0045):
     return result
 
 
-def ragged_tunic():
+def ragged_tunic(roadworn=False):
     """A torn tunic with wide short sleeves, laced over a dirty undershirt and tied with a sash, and fingerless gloves.
     What hangs below the sash swings: a long torn piece in front and behind, over the end of the undershirt."""
     cloth = Cloth()
@@ -2152,10 +2152,13 @@ def ragged_tunic():
     opening = (((0, .160, 1.318), CHEST), ((.046, .135, 1.400), CHEST), ((.104, .070, 1.462), collar), ((.132, -.012, 1.500), collar), ((.098, -.095, 1.478), collar), ((0, -.112, 1.452), CHEST))
     throat = ((0, .100, 1.436), (.046, .088, 1.456), (.080, .046, 1.486), (.088, -.010, 1.514), (.066, -.082, 1.507), (0, -.102, 1.495))
     for i, ((at, weight), top) in enumerate(zip(opening, throat)):
-        cloth.add(f"neck{i}", off_skin(*at, .014), weight)
-        cloth.add(f"seam{i}", off_skin(*at, .007), weight)
-        cloth.add(f"collar{i}", Vector(top) + Vector((top[0], top[1] + .01, 0)).normalized() * .010 + Vector((0, 0, .004)), CHEST)
-        cloth.add(f"throat{i}", Vector(top) - Vector((top[0], top[1] + .01, 0)).normalized() * .020, CHEST)
+        cloth.add(f"neck{i}", off_skin(*at, .029 if roadworn else .014), weight)
+        cloth.add(f"seam{i}", off_skin(*at, .023 if roadworn else .007), weight)
+        out = Vector((top[0], top[1] + .01, 0)).normalized()
+        outer = Vector(top) + out * (.031 if roadworn else .010) + Vector((0, 0, .004))
+        inner = outer - out * .008 - Vector((0, 0, .005)) if roadworn else Vector(top) - out * .020
+        cloth.add(f"collar{i}", outer, CHEST)
+        cloth.add(f"throat{i}", inner, CHEST)
     for i in range(5):
         quad(f"neck{i} neck{i + 1} seam{i + 1} seam{i}", TUNIC, cloth.points[f"neck{i}"] - Vector((0, 0, 1)))
         quad(f"seam{i} seam{i + 1} collar{i + 1} collar{i}", SHIRT)
@@ -2179,7 +2182,7 @@ def ragged_tunic():
     # The shoulders move exactly like his skin.
     for name in "pec1 pec2 under2 clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
         by = {"arm1r": .009, "arm1s": .007, "clav2": .015, "arm1p": .018, "arm0q": .014, "under2": .018, "pec2": .020}.get(name, .012)
-        cloth.add(name, let_out(name, by), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[body.points[name]])
+        cloth.add(name, let_out(name, by + (.008 if roadworn else 0)), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else body.weights[body.points[name]])
     core = {}
 
     def ring(name, source, by, towards=None, t=0.0, weight=None, torn=None, outer=0.0):
@@ -2200,8 +2203,8 @@ def ragged_tunic():
             if torn:
                 cloth.add(name + k + "_in", p - way * .004, held)
 
-    ring("arm2", "arm2", .012)
-    cloth.points["arm2v"] = body.verts[body.points["arm2v"]] + Vector((.006, 0, -.019))  # Straight below his armpit, so that no skin shows there.
+    ring("arm2", "arm2", .021 if roadworn else .012)
+    cloth.points["arm2v"] = body.verts[body.points["arm2v"]] + Vector((.006, 0, -.028 if roadworn else -.019))  # Straight below his armpit, so that no skin shows there.
     cloth.points["arm2p"] += Vector((-.003, .009, -.003))
     for line in """
 neck0 neck1 arm1p pec1
@@ -2256,10 +2259,11 @@ blade0 blade2 blade3 blade1
     ring("under1", "arm3", .006)
     ring("under2", "arm3", .013, "arm4", .60, body.UPPER)
     ring("under3", "arm4", .008)
-    ring("under4", "arm4", .014, "arm5", .50, body.FORE)
-    line_ring("under4", .006)
-    ring("under5", "arm4", .011, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
-    sleeve(["under1", "under2", "under3", "under4", "under5"], SHIRT, SHIRT)
+    if not roadworn:
+        ring("under4", "arm4", .014, "arm5", .50, body.FORE)
+        line_ring("under4", .006)
+        ring("under5", "arm4", .011, "arm5", .92, body.FORE, torn=(0, .010, -.006, .008, 0, .006, -.014, .016, -.010, .020, -.012, .014))
+        sleeve(["under1", "under2", "under3", "under4", "under5"], SHIRT, SHIRT)
 
     # The trunk, loose above the sash and pulled in under it.
     LEVELS = ((1.215, .191, .162, .124), (1.110, .170, .155, .104), (1.070, .172, .157, .108), (1.035, .166, .152, .098), (.985, .184, .158, .128),
@@ -2280,6 +2284,9 @@ blade0 blade2 blade3 blade1
             at = spot(turn, z, (0, .005, -.002, .004, -.002, .005, 0)[i] if name == "blouse" else 0)
             sag = (.006, -.004, .008, 0, .008, -.004, .004)[i] if name == "blouse" else 0
             own = body.weights[body.points[f"rib{i}"]] if name == "ribs" else weight
+            if roadworn and name in ("blouse", "tucked"):
+                at = waist(turn, z - sag, .020)
+                own = waist_weight(z - sag)
             cloth.add(f"{name}{i}", (0 if turn in (0, 180) else at.x, at.y, z - sag), own)
     for line in ("neck0 pec1 ribs1 ribs0", "pec1 pec2 under2 ribs2 ribs1", "under2 arm2v ribs3 ribs2", "arm2v arm2t ribs4 ribs3", "arm2t blade2 ribs5 ribs4", "blade2 blade3 ribs6 ribs5"):
         quad(line, TUNIC, (.06, -.01, 1.25))
@@ -2289,28 +2296,44 @@ blade0 blade2 blade3 blade1
             quad(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", TUNIC, (0, 0, cloth.points[low + "0"].z))
 
     # Gloves without fingertips, and a strap round each wrist.
-    title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
-    hand = [f for f in body.faces if all(called[v].startswith(("arm6", "palm", "index", "middle", "ring", "little", "thumb")) for v in f)]
-    middles = {}
-    for f in hand:
-        for v in f:
-            middles.setdefault(title(called[v]), set()).add(v)
-    middles = {name: sum((body.verts[v] for v in own), Vector()) / len(own) for name, own in middles.items()}
-    for f in hand:
-        own = title(called[f[0]])
-        if own != "hand" and any({"tips", "thumb"} & set(body.weights[v]) for v in f):
-            continue
-        for v in f:
-            if "glove_" + called[v] not in cloth.points:
-                cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .005, lambda at: middles[own]), body.weights[v])
-        quad(["glove_" + called[v] for v in f], GLOVE, middles[own])
-    ring("wrap0", "arm5", .008, "arm6", .62, body.FORE)
-    ring("wrap1", "arm5", .007, "arm6", .80, body.FORE)
-    ring("wrapin", "arm5", -.002, "arm6", .62, body.FORE)
-    for a, b in zip(letters, letters[1:] + letters[:1]):
-        quad(f"wrap0{a} wrap0{b} wrapin{b} wrapin{a}", GLOVE, core["wrap0"] + Vector((.03, .04, -.12)))
-        quad(f"wrap0{a} wrap0{b} wrap1{b} wrap1{a}", GLOVE, (core["wrap0"] + core["wrap1"]) / 2)
-        quad(f"wrap1{a} wrap1{b} glove_arm6{b} glove_arm6{a}", GLOVE, core["wrap1"] + Vector((.008, .012, -.035)))
+    if roadworn:
+        # The undersleeve flows into the bindings. Stop at the wrist so hand poses stay clear.
+        ring("wrap0", "arm4", .019, "arm5", .36, body.FORE)
+        ring("wrapmid", "arm5", .018, "arm6", .14, body.FORE)
+        ring("wrap1", "arm5", .015, "arm6", .75, body.FORE)
+        ring("wrapend", "arm5", .014, "arm6", .93, body.FORE)
+        ring("wrapin", "arm5", .004, "arm6", .89, body.FORE)
+        for rows, material in ((("under1", "under2", "under3", "wrap0"), SHIRT),
+                               (("wrap0", "wrapmid", "wrap1", "wrapend"), GLOVE)):
+            for high, low in zip(rows, rows[1:]):
+                middle = (core[high] + core[low]) / 2
+                for a, b in zip(letters, letters[1:] + letters[:1]):
+                    quad(f"{high}{a} {high}{b} {low}{b} {low}{a}", material, middle)
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            quad(f"wrapend{a} wrapend{b} wrapin{b} wrapin{a}", GLOVE, core["wrap1"])
+    else:
+        title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
+        hand = [f for f in body.faces if all(called[v].startswith(("arm6", "palm", "index", "middle", "ring", "little", "thumb")) for v in f)]
+        middles = {}
+        for f in hand:
+            for v in f:
+                middles.setdefault(title(called[v]), set()).add(v)
+        middles = {name: sum((body.verts[v] for v in own), Vector()) / len(own) for name, own in middles.items()}
+        for f in hand:
+            own = title(called[f[0]])
+            if own != "hand" and any({"tips", "thumb"} & set(body.weights[v]) for v in f):
+                continue
+            for v in f:
+                if "glove_" + called[v] not in cloth.points:
+                    cloth.add("glove_" + called[v], let_out(called[v], .003 if "_" in called[v] else .005, lambda at: middles[own]), body.weights[v])
+            quad(["glove_" + called[v] for v in f], GLOVE, middles[own])
+        ring("wrap0", "arm5", .008, "arm6", .62, body.FORE)
+        ring("wrap1", "arm5", .007, "arm6", .80, body.FORE)
+        ring("wrapin", "arm5", -.002, "arm6", .62, body.FORE)
+        for a, b in zip(letters, letters[1:] + letters[:1]):
+            quad(f"wrap0{a} wrap0{b} wrapin{b} wrapin{a}", GLOVE, core["wrap0"] + Vector((.03, .04, -.12)))
+            quad(f"wrap0{a} wrap0{b} wrap1{b} wrap1{a}", GLOVE, (core["wrap0"] + core["wrap1"]) / 2)
+            quad(f"wrap1{a} wrap1{b} glove_arm6{b} glove_arm6{a}", GLOVE, core["wrap1"] + Vector((.008, .012, -.035)))
 
     # The laces across the V, and their ends.
     def on_edge(t):
@@ -2331,10 +2354,14 @@ blade0 blade2 blade3 blade1
     lace("cross", [holes[0], over(holes[1])])
     lace("cross_", [holes[1], over(holes[2])])
     lace("end", [holes[2], off_skin(.064, .13, 1.360, .019), off_skin(.058, .13, 1.290, .018)])
-    cloth.mirror()
+    if roadworn:
+        cloth.mirror()
+        return finish_roadworn_tunic(cloth, (TUNIC, SHIRT, GLOVE, LACE, LINING), core)
 
+    cloth.mirror()
     cloth.clear(SHIRT, 1.38, 1.50, .003, arms=False)
     cloth.clear(TUNIC, 1.04, 1.50, .006, arms=False)
+
     # Below the sash: ten strips of bones, as Drape wants them.
     JOINTS = (.915, .625)  # One stiff length, or it folds up in front of him as he runs. Short enough for Drape to start it at the crease of a raised leg.
 
@@ -3648,7 +3675,7 @@ blade0 blade2 blade3 blade1
     return cloth.result(paint)
 
 
-def scout_trousers():
+def scout_trousers(roadworn=False):
     """Baggy trousers that fall straight, with a high belt and a pouch, square steel knee pads that hang on a single bone each, and leather boots
     with a dark band round the top."""
     legs = [("hem", .765, (.119, .000), .108, .122, body.THIGH),
@@ -3660,6 +3687,13 @@ def scout_trousers():
             ("tuck", .366, (.156, -.034), .093, .102, body.SHIN),
             ("band", .360, (.156, -.036), .099, .108, body.SHIN)]
     folds = [(.268, .095, .104, 0, 90, ()), (.262, .072, .082, 0, 90, ()), (.205, .063, .073, 0, 90, ()), (.160, .059, .068, 0, 90, ())]
+    if roadworn:
+        legs[-3:] = [
+            ("bunch", .416, (.153, -.023), .101, .110, body.SHIN),
+            ("tuck", .409, (.155, -.028), .093, .105, body.SHIN),
+            ("band", .401, (.155, -.030), .114, .124, body.SHIN),
+        ]
+        folds[:2] = [(.277, .109, .119, .008, 60, ()), (.263, .078, .087, 0, 90, ())]
     points, polygons, _, boots, weights = trousers(legs, folds, None)
     cloth = Cloth()
     PANTS, BOOT, STRAP, HIDE, BUCKLE, PAD = range(6)
@@ -3671,7 +3705,14 @@ def scout_trousers():
     # Knee pads: a raised block on a flat rim, bent a little round the knee.
     middle, knee = Vector((.146, .095, .510)), Vector((.146, .0, .510))
     outline = ((1, 0), (1, .74), (.74, 1), (0, 1), (-.74, 1), (-1, .74), (-1, 0), (-1, -.74), (-.74, -1), (0, -1), (.74, -1), (1, -.74))
-    pad = [[middle + Vector((x * wide, out - 4.5 * (x * wide)**2, z * tall)) for x, z in outline] for wide, tall, out in ((.060, .078, .000), (.054, .072, .012), (.044, .060, .012), (.034, .048, .021), (.0006, .0010, .024))]
+    if roadworn:
+        middle.y += .028
+        outline = tuple((math.sin(k * math.tau / 12), math.cos(k * math.tau / 12)) for k in range(12))
+        profiles = ((.078, .097, -.005), (.076, .094, .005), (.064, .081, .009), (.049, .063, .023),
+                    (.026, .039, .031), (.0006, .001, .034))
+    else:
+        profiles = ((.060, .078, .000), (.054, .072, .012), (.044, .060, .012), (.034, .048, .021), (.0006, .0010, .024))
+    pad = [[middle + Vector((x * wide, out - 4.5 * (x * wide)**2, z * tall)) for x, z in outline] for wide, tall, out in profiles]
     cloth.plate("pad", pad, {"knee": 1}, PAD, lambda at: knee, closed=True, lip=.014, rims=(0,))
     cloth.mirror()
 
@@ -3684,7 +3725,7 @@ def scout_trousers():
         for k in range(ROUND):
             j = (k + 1) % ROUND
             cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", PANTS, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
-    spot = lambda turn, z, out: waist(turn, z, .009 + out)
+    spot = lambda turn, z, out: waist(turn, z, (.025 if roadworn else .009) + out)
     BELT = 1.044
     HELD = waist_weight(BELT)
     for k in range(24):
@@ -3702,7 +3743,7 @@ def scout_trousers():
     for c in range(8):
         d = (c + 1) % 8
         cloth.face([f"buckle{c}", f"buckle{d}", f"buckle{d}_in", f"buckle{c}_in"], BUCKLE, (0, ahead, BELT))
-    TURN = 74
+    TURN = 53 if roadworn else 74
     out, aside = Vector((math.sin(math.radians(TURN)), math.cos(math.radians(TURN)), 0)), Vector((math.cos(math.radians(TURN)), -math.sin(math.radians(TURN)), 0))
     base = spot(TURN, .965, .000)
     for r, (z, wide, deep) in enumerate(((1.022, .038, .010), (1.006, .045, .028), (.955, .050, .038), (.912, .048, .034), (.900, .038, .020))):
@@ -3714,6 +3755,8 @@ def scout_trousers():
             cloth.face(f"bag{r}_{c} bag{r}_{c + 1} bag{r + 1}_{c + 1} bag{r + 1}_{c}", HIDE, hub)
     for r in (0, 4):
         cloth.face([f"bag{r}_{c}" for c in range(4)], HIDE, hub)
+
+    pad_edges = cloth.edges[PAD]
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -3733,16 +3776,27 @@ def scout_trousers():
         creased = slashes(q, front, (((.030, .850), (.115, .800)), ((.040, .800), (.105, .735)), ((.085, .440), (.170, .420)), ((.120, .392), (.215, .408)), ((.150, .620), (.225, .600))), .006)
         creased |= slashes(q, back, (((.030, .815), (.120, .770)), ((.080, .520), (.190, .502)), ((.090, .478), (.170, .452)), ((.100, .420), (.190, .400))), .006)
         creased |= outside & (deep == 0) & within(z, .37, 1.02) | (column == 0) & within(z, .84, 1.02)
-        tone = np.where(creased, 0, tone)
-        tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
+        tone = np.where(creased, 1 if roadworn else 0, tone)
+        if not roadworn:
+            tone = np.where(front & (np.abs(z - .668) < .004), np.where(np.mod(column, 3) == 0, 0, 3), tone)
         tone = np.where(within(z, BELT - .028, BELT - .015), 0, tone)
-        cloth = pick(10, tone, 4)
+        if roadworn:
+            wool = dye(ROADWORN_WOOL, tone + 1)
+            wool_wear = np.maximum(0, (cloth_wear(p, seed=1.7) - .39) * .64)
+            rubbed = dye(ROADWORN_WOOL, tone + 2)
+            cloth = np.round(wool + wool_wear[:, None] * (rubbed - wool))
+        else:
+            cloth = pick(10, tone, 4)
         # Straps that hold the knee pads, and the band over the boots.
         strapped = within(z, .372, .60) & ((np.abs(z - .545) < .0095) | (np.abs(z - .474) < .0095))
+        if roadworn:
+            slant = .10 * np.minimum(forward, .07)
+            strapped = (np.abs(z - .556 - slant) < .0105) | (np.abs(z - .464 + slant) < .0105)
         cloth = np.where(strapped[:, None], dye(GAMBESON_DARK, 1 + (np.abs(row - np.where(z > .51, 70, 61)) < 1)), cloth)
-        banded = within(z, .263, .3635)
-        tone = np.where((z > .350) | (z < .274), 3, 2 - (np.mod(column + deep, 9) == 0))
-        cloth = np.where(banded[:, None], dye(GAMBESON_DARK, tone), cloth)
+        banded = within(z, .263, .406 if roadworn else .3635)
+        if not roadworn:
+            tone = np.where((z > .350) | (z < .274), 3, 2 - (np.mod(column + deep, 9) == 0))
+            cloth = np.where(banded[:, None], dye(GAMBESON_DARK, tone), cloth)
 
         # The boots.
         tone = 2 + (n[:, 2] > .45) - (n[:, 2] < -.35)
@@ -3750,8 +3804,19 @@ def scout_trousers():
         tone = np.where((np.floor((forward - .120) * DENSITY + .5) == 0) & within(z, .026, .09), 1, tone)
         tone = np.where((np.floor((forward + .062) * DENSITY + .5) == 0) & within(z, .026, .085), 1, tone)
         tone = np.where(within(z, .250, .263), 0, np.where(z < .0245, 0, tone))
-        boots = pick(10, tone, 4)
-        result = np.where(((stuff == BOOT) | (z < .263))[:, None], boots, cloth)
+        boots = dye(ROADWORN_HIDE, tone + 1) if roadworn else pick(10, tone, 4)
+        if roadworn:
+            cuff_edge = z - (.277 - .008 * np.cos(np.arctan2(forward + .05, side - .166) - math.radians(60)))
+            cuff_rim = np.abs(cuff_edge - .010) < .005
+            cuff_stitch = cuff_rim & (np.mod(column + deep, 3) != 0)
+            cuffs = 3 + shade + (cuff_edge < .018) - (np.abs(z - .393) < .005)
+            cuffs = np.where(cuff_stitch, cuffs - 2, cuffs)
+            boots = np.where(banded[:, None], dye(ROADWORN_HIDE, cuffs), boots)
+            mud_height = np.where(forward > .055, .047, .035)
+            caked = z < mud_height + .041 * cloth_wear(q, seed=2.4)
+            boots = np.where(caked[:, None], dye(ROADWORN_DIRT, tone - 1), boots)
+        boot_region = (stuff == BOOT) | (z < .263) | (banded & roadworn)
+        result = np.where(boot_region[:, None], boots, cloth)
 
         # Belt, buckle, pouch and pads.
         tone = np.where(np.abs(z - BELT) > .011, 1, 2)
@@ -3765,7 +3830,728 @@ def scout_trousers():
         result = np.where((stuff == HIDE)[:, None], np.where(button[:, None], dye(PLATE, np.full(len(p), 4)), pick(10, tone, 4)), result)
         far = np.maximum(np.abs(side - .146) / .060, np.abs(z - .510) / .078)
         tone = np.where(far > .88, 4, np.where(far > .74, 1, np.where(n[:, 2] > .30, 4, np.where(n[:, 2] < -.30, 1, 3 - (far > .5)))))
+        if roadworn:
+            wool = (stuff == PANTS) & ~banded & ~strapped & (z > .37) & (z < 1.02)
+            dust_line = .407 + .069 * cloth_wear(p, seed=.4)
+            dust = np.clip((dust_line - z) / .046, 0, .62) * wool
+            result = np.round(result + dust[:, None] * (dye(ROADWORN_DIRT, 1 + shade) - result))
+            result = roadworn_patch(result, p, wool & front, (-.171, .670), (.034, .043), ROADWORN_WOOL)
+            result = roadworn_patch(result, p, wool & back, (.115, .674), (.034, .040), ROADWORN_WOOL)
+            far = plate_edge(q, pad_edges)
+            iron = roadworn_iron(q, n, far)
+            return np.where((stuff == PAD)[:, None], iron, result)
         return np.where((stuff == PAD)[:, None], pick(5, tone, 4), result)
+
+    return cloth.result(paint)
+
+
+ROADWORN_LINEN = ["493d2f", "645441", "7c6b53", "988468", "b39f80", "c4b294"]
+ROADWORN_WOOL = ["191d24", "262e3a", "333e4e", "434f60", "546374", "667484"]
+ROADWORN_HIDE = ["251b17", "36261f", "4a352b", "604639", "795b47", "95765b"]
+ROADWORN_DIRT = ["342820", "4a3b2c", "62503b", "7c674d", "998465"]
+ROADWORN_IRON = ["2d2d32", "43434b", "5a5a63", "797981", "98989b", "aeadae"]
+
+
+def cloth_wear(p, seed):
+    """Small broad patches with pixel-stepped edges at the scale of the other clothes."""
+    sample = np.floor(p * DENSITY + .5) / DENSITY
+    return (.46 + .23 * np.sin(sample @ (46, 38, 61) + seed)
+            + .16 * np.sin(sample @ (-75, 57, 26) - seed) + .10 * np.cos(sample @ (127, 76, -97)))
+
+
+def roadworn_patch(result, p, where, centre, size, palette):
+    """A skewed cloth repair with roughly spaced stitches and a dark seam."""
+    x, z = p[:, 0] - centre[0], p[:, 2] - centre[1]
+    u, v = (x + .18 * z) / size[0], (z - .16 * x) / size[1]
+    edge = np.maximum(np.abs(u), np.abs(v))
+    panel = dye(palette, 3 + threads(*(np.floor(p.T * DENSITY + .5))))
+    along = np.where(np.abs(u) > np.abs(v), v * size[1], u * size[0])
+    stitched = (np.abs(edge - .92) < .12) & (np.mod(along * DENSITY, 2.7) < 1)
+    panel = np.where((edge > .84)[:, None], dye(palette, np.ones(len(p))), panel)
+    thread = np.round(.53 * np.array(rgb(palette[4])) + .47 * np.array(rgb("aa9271")))
+    panel = np.where(stitched[:, None], thread, panel)
+    return np.where((where & (edge < 1.05))[:, None], panel, result)
+
+
+def roadworn_iron(p, n, edge):
+    """A broad highlight, rolled edge and a few scratches, like the scout's plate."""
+    shade = np.where(n[:, 2] > .32, 4, np.where(n[:, 2] < -.16, 1, 2))
+    shade += ((n[:, 1] > .55) & (n[:, 2] > .04) & (n[:, 2] <= .32)).astype(int)
+    wear = cloth_wear(p, seed=1.1)
+    shade = np.where(wear < .19, shade - 1, shade)
+    shade = np.where(edge < .008, 4 + (n[:, 2] > .38), np.where(edge < .017, 1, shade))
+    scratches = slashes(p, n[:, 1] > .3, (((.254, 1.484), (.310, 1.457)), ((.267, 1.468), (.297, 1.454)),
+                                          ((.119, .552), (.164, .536)), ((.139, .517), (.167, .506))), .004)
+    return dye(ROADWORN_IRON, np.where(scratches, np.maximum(shade, 4), shade))
+
+
+def finish_roadworn_tunic(cloth, materials, core):
+    """Finish the short linen tunic with a riven hem, harness and a single pauldron."""
+    LINEN, COLLAR, WRAPS, CORD, LINING = materials
+    STRAP, IRON, PAD = range(7, 10)
+    # Stay above the thigh crease and leave room over the waistband and seat.
+    count = 36
+    hem = [.965 + .006 * math.cos(k * math.tau / count) + (.003, -.003, .002, .007, -.004, .002)[k % 6]
+           for k in range(count)]
+    for c, low in enumerate(hem):
+        turn = c * 360 / count
+        pleat = (.000, .005, .002, -.003, .002, .004)[c % 6]
+        for r, (z, out) in enumerate(((1.035, .018), (1.018, .025), (.995, .043 + pleat),
+                                      (low, .062 + pleat), (low + .004, .053 + pleat))):
+            cloth.add(f"roadhem{r}_{c}", waist(turn, z, out), waist_weight(z))
+    for c in range(count):
+        d = (c + 1) % count
+        for r in range(4):
+            centre = (0, .005, hem[c] + .06 if r == 3 else 1)
+            cloth.face(f"roadhem{r}_{c} roadhem{r}_{d} roadhem{r + 1}_{d} roadhem{r + 1}_{c}", LINING if r == 3 else LINEN, centre)
+
+    order = {name: i for i, name in enumerate(cloth.points)}
+    shirt = BVHTree.FromPolygons(list(cloth.points.values()), [[order[name] for name in face] for face in cloth.polygons])
+    strap_edges, fastener = [], []
+    for side in (1, -1):
+        path = ((-.127, 1.044), (-.091, 1.112), (-.047, 1.174), (.006, 1.241),
+                (.059, 1.298), (.105, 1.356), (.143, 1.416), (.162, 1.469))
+        width = .018
+        for r, (x, z) in enumerate(path):
+            held = {"hips": 1} if r == 0 else {"spine": 1} if r == 1 else (
+                {"spine": .55, "chest": .45} if r == 2 else {"chest": 1} if r < 6 else {"chest": .55, "clavicle_r": .45})
+            for c, across in enumerate((-width, width)):
+                cx = x + across
+                ray = (cx, side * .50, z - across * .67)
+                hit = shirt.ray_cast(ray, (0, -side, 0))[0]
+                if hit is None:
+                    hit = cloth.points["clav2"].copy()
+                    hit.x, hit.z = ray[0], ray[2] - .008
+                hit.y += side * (.022 if r == 0 else .012)
+                cloth.add(f"roadstrap{side}_{r}_{c}", hit, held)
+        for r in range(len(path) - 1):
+            a, b = f"roadstrap{side}_{r}_", f"roadstrap{side}_{r + 1}_"
+            cloth.face([a + "0", a + "1", b + "1", b + "0"], STRAP, (0, 0, 1.20))
+            strap_edges.extend((cloth.points[a + c], cloth.points[b + c]) for c in "01")
+        if side == 1:
+            fastener = [cloth.points[f"roadstrap1_{r}_{c}"].copy() for r in (3, 4) for c in (0, 1)]
+    cloth.face(["roadstrap1_7_0", "roadstrap1_7_1", "roadstrap-1_7_1", "roadstrap-1_7_0"], STRAP, (0, 0, 1.36))
+    a, b, c, d = fastener
+    centre = (a + b + c + d) / 4 + Vector((0, .005, 0))
+    along, across = ((c + d - a - b) / 2).normalized(), ((b - a + d - c) / 2).normalized()
+    for r, (wide, tall) in enumerate(((.019, .022), (.012, .015))):
+        for k, (u, v) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+            cloth.add(f"roadbuckle{r}_{k}", centre + along * v * tall + across * u * wide, {"chest": 1})
+    for k in range(4):
+        d = (k + 1) % 4
+        cloth.face(f"roadbuckle0_{k} roadbuckle0_{d} roadbuckle1_{d} roadbuckle1_{k}", IRON, centre - Vector((0, .10, 0)))
+
+    def pauldrons_rows(profiles):
+        return [[Vector((x + math.cos(t) * radius * dx, -.020 + math.sin(t) * wide,
+                         z + math.cos(t) * radius * dz)) for t in np.linspace(-1.54, 1.54, 9)]
+                for x, z, dx, dz, radius, wide in profiles]
+
+    dome = ((.143, 1.437, .13, .99, .099, .097), (.189, 1.417, .50, .88, .136, .117),
+            (.223, 1.390, .78, .65, .143, .131), (.245, 1.354, .96, .30, .138, .132),
+            (.257, 1.320, .99, .12, .129, .119))
+    under = lambda at: Vector((.226, -.020, min(1.36, at.z - .035)))
+    cloth.plate("roadshoulder", pauldrons_rows(dome), {"shoulder": 1}, IRON, under, lining=PAD)
+    cuff = ((.244, 1.340, .98, .15, .117, .114), (.262, 1.305, .99, .12, .116, .114),
+            (.277, 1.281, 1, .07, .107, .108))
+    cloth.plate("roadshoulderpad", pauldrons_rows(cuff), {"upper_arm": 1}, PAD, under, lining=LINING)
+
+    used = {name for f in cloth.polygons for name in f}
+    for data in (cloth.points, cloth.weights, cloth.sway):
+        for name in set(data) - used:
+            del data[name]
+    iron_edges = cloth.edges[IRON]
+    sleeve_end = np.array(core["capehem"])
+    elbow, wrist = np.array(body.ELBOW), np.array(core["wrap1"])
+    axis = (wrist - elbow) / np.linalg.norm(wrist - elbow)
+
+    def paint(p, n, stuff):
+        x, y, z = p.T
+        side = np.abs(x)
+        q = np.stack((side, y, z), axis=1)
+        front, back = n[:, 1] > .36, n[:, 1] < -.36
+        column, deep, row = np.floor(p.T * DENSITY + .5)
+        weave = threads(column, deep, row)
+        shade = (n[:, 2] > .40).astype(int) - (n[:, 2] < -.30)
+        sleeve = (side > .22) & (z > 1.19)
+        hem_line = np.interp(np.mod(np.degrees(np.arctan2(x, y)), 360),
+                             np.linspace(0, 360, count + 1), (*hem, hem[0]))
+        end = np.where(sleeve, np.maximum((q - sleeve_end) @ -axis, 0), z - hem_line)
+        folds = (((.173, 1.326), (.101, 1.259)), ((.189, 1.279), (.114, 1.218)),
+                 ((.150, 1.144), (.100, 1.079)), ((.065, 1.151), (.050, 1.104)))
+        back_folds = (((.175, 1.326), (.117, 1.273)), ((.142, 1.239), (.089, 1.166)),
+                      ((.120, 1.143), (.110, 1.079)))
+        shadow = slashes(q, front, folds, .008) | slashes(q, back, back_folds, .007)
+        raised = q + (0, 0, -.011)
+        ridge = slashes(raised, front, folds, .006) | slashes(raised, back, back_folds, .005)
+        wear = cloth_wear(p, seed=.3)
+        tone = 4 + shade - weave - shadow + ridge - ((wear < .23) & (end < .12))
+        worn_edge = end < .009 + .013 * wear
+        stitching = (np.abs(end - .026) < .005) & (np.mod(column + deep, 3) == 0)
+        result = dye(ROADWORN_LINEN, tone - worn_edge - stitching)
+        dusty = (end < .045 * wear) & (wear > .42)
+        result = np.where(dusty[:, None], dye(ROADWORN_LINEN, tone - 2), result)
+        tear = (((-.143, 1.226), (-.110, 1.203)), ((.117, 1.107), (.153, 1.084)))
+        ripped = slashes(p, front & ~sleeve, tear, .0045)
+        loose_thread = slashes(p + (0, 0, .009), front & ~sleeve, tear, .0055)
+        result = np.where(loose_thread[:, None], dye(ROADWORN_LINEN, tone + 1), result)
+        result = np.where(ripped[:, None], dye(ROADWORN_DIRT, shade + 1), result)
+        result = roadworn_patch(result, p, front & (stuff == LINEN), (-.120, 1.167), (.035, .030), ROADWORN_LINEN)
+
+        wraps = np.mod((q - elbow) @ axis * DENSITY + .32 * deep, 4.8)
+        undersleeve = (stuff == COLLAR) & (side > .23)
+        gathered = undersleeve & (np.mod(deep + .31 * column, 5) < 1.1)
+        result = np.where(undersleeve[:, None], dye(OLD_LINEN, 4 + shade - gathered - weave), result)
+        strap_edge = plate_edge(p, strap_edges)
+        leather = np.where(strap_edge < .006, 4, 2 + shade)
+        leather = np.where((strap_edge < .010) & (np.mod(row + column, 3) < 1), 5, leather)
+        for material, colors, index in (
+            (CORD, ROADWORN_HIDE, 4 + shade),
+            (WRAPS, ROADWORN_HIDE, 2 + shade + (wraps > 3.7) - (wraps < .85)),
+            (LINING, OLD_LINEN, 1 + shade), (PAD, ROADWORN_HIDE, 2 + shade - weave),
+            (STRAP, ROADWORN_HIDE, leather),
+        ):
+            result = np.where((stuff == material)[:, None], dye(colors, index), result)
+        collar = (stuff == COLLAR) & ~undersleeve
+        result = np.where(collar[:, None], dye(OLD_LINEN, 3 + shade - weave - (wear < .23)), result)
+        return np.where((stuff == IRON)[:, None], roadworn_iron(p, n, plate_edge(p, iron_edges)), result)
+
+    return cloth.result(paint)
+
+
+def roadworn_tunic():
+    return ragged_tunic(roadworn=True)
+
+
+def roadworn_trousers():
+    return scout_trousers(roadworn=True)
+
+
+EMBER_WOOL = ["221416", "371b1d", "4c2426", "612c2d", "7a3c38", "96514a"]
+EMBER_LINEN = ["594f46", "7a6e5e", "9f9180", "b9ae9a", "d2c7b5", "e1d7c7"]
+EMBER_HIDE = ["211b1b", "302524", "453430", "5c4540", "765a4d"]
+EMBER_IRON = ["222529", "30353c", "414953", "555f6b", "727d87", "969a9a"]
+EMBER_PEWTER = ["51473c", "786858", "a18b71", "c3ad8e", "dac6a9"]
+
+
+def emberguard_iron(p, n, edge):
+    """Blackened plate with a broad bevel and rubbed corners."""
+    shade = np.where(n[:, 2] > .36, 3, np.where(n[:, 2] < -.22, 1, 2))
+    shade = np.where(edge < .009, 4 + (n[:, 2] > .63), np.where(edge < .017, 1, shade))
+    return dye(EMBER_IRON, shade - (cloth_wear(p, seed=2.1) < .13))
+
+
+def emberguard_mantle():
+    """A riding mantle over a buff split coat, with one pauldron and a lined cape."""
+    cloth = Cloth()
+    LINEN, BINDING, VEST, MANTLE, CAPE, REVERSE, TAIL, LEATHER, IRON, PAD, PEWTER = range(11)
+    CUIRASS, CHEST_PLATE, HARNESS, POUCH = range(11, 15)
+    chest = {"chest": 1}
+    collar = {"chest": .75, "clavicle": .25}
+    neck = [((0, .099, 1.449), chest), ((.044, .087, 1.452), chest), ((.073, .042, 1.488), collar),
+            ((.094, -.009, 1.511), collar), ((.066, -.084, 1.500), collar), ((0, -.106, 1.486), chest)]
+    sleeves = [("arm2", "arm2", .018), ("arm3", "arm3", .028), ("elbow", "arm4", .024),
+               ("full", "arm4", .038, body.FORE, "arm5", .38),
+               ("gather", "arm4", .022, body.FORE, "arm5", .76),
+               ("binding", "arm5", .017), ("bracer", "arm5", .016, body.FORE, "arm6", .55),
+               ("wrist", "arm5", .013, body.FORE, "arm6", .91),
+               ("inner", "arm5", .005, body.FORE, "arm6", .88)]
+    hang = [("ribs", 1.215, .202, .178, -.140, [{"chest": .65, "spine": .35}] * 7),
+            ("belly", 1.112, .187, .163, -.121, [{"spine": .91, "hips": .09}] * 7),
+            ("belt", 1.049, .183, .163, -.123, [waist_weight(1.049)] * 7),
+            ("hem", .982, .213, .184, -.162, [waist_weight(.982)] * 7)]
+    points, faces, _, weights = loose_shirt(neck, sleeves, hang, {}, laced=False)
+    order = list(points)
+    for name in order:
+        cloth.add(name, points[name], weights[name])
+    for face in faces:
+        names = [order[i] for i in face]
+        wrap = all(name.startswith(("gather", "binding", "bracer", "wrist", "inner")) for name in names)
+        cloth.polygons.append(names)
+        cloth.stuff.append(BINDING if wrap else LINEN)
+
+    def arm_plate():
+        """Ridge at the crown, and a second plate attached to the upper arm."""
+        def arc(x, z, dx, dz, radius, width):
+            return [Vector((x + math.cos(t) * dx * radius, -.021 + math.sin(t) * width,
+                            z + math.cos(t) * dz * radius)) for t in np.linspace(-1.50, 1.50, 9)]
+        profiles = ((.157, 1.453, .14, .99, .098, .093), (.202, 1.436, .54, .84, .125, .115),
+                    (.231, 1.397, .83, .60, .130, .126), (.246, 1.350, .97, .25, .125, .118))
+        cuff = ((.243, 1.370, .94, .27, .108, .113), (.258, 1.335, .96, .22, .111, .115),
+                (.273, 1.302, .99, .14, .114, .108))
+        below = lambda at: Vector((.230, -.020, min(1.367, at.z - .04)))
+        cloth.plate("emberpauldron", [arc(*profile) for profile in profiles], {"shoulder": 1}, IRON, below, lining=PAD)
+        cloth.plate("emberlame", [arc(*profile) for profile in cuff], body.UPPER, IRON, below, lining=PAD)
+
+    # Bracer plates follow the same forearm bone as the wraps.
+    rows = []
+    for t, by in ((.12, .027), (.24, .035), (.61, .031), (.88, .020)):
+        hand = [body.verts[body.points["arm5" + letter]].lerp(body.verts[body.points["arm6" + letter]], t)
+                for letter in "pqrstv"]
+        axis = sum(hand, Vector()) / len(hand)
+        rows.append([p + (p - axis).normalized() * by for p in hand[1:5]])
+    cloth.plate("emberbracer", rows, body.FORE, IRON, lambda at: Vector((.360, .036, at.z)), lining=PAD)
+    cloth.mirror()
+    arm_plate()
+
+    # The cuirass follows the shirt, with a pointed oxblood body and a steel plate over the left chest.
+    order = {name: i for i, name in enumerate(cloth.points)}
+    shirt = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                  for f, material in zip(cloth.polygons, cloth.stuff) if material == LINEN])
+
+    def shirt_front(x, z):
+        hit = shirt.ray_cast((x, .45, z), (0, -1, 0))[0]
+        return hit.y if hit is not None else .099
+
+    def chest_panel(name, outline, profiles, material, base):
+        cx = sum(x for x, _ in outline) / len(outline)
+        cz = sum(z for _, z in outline) / len(outline)
+        rows = []
+        for scale, lift in profiles:
+            ring = []
+            for vx, vz in outline:
+                x, z = cx + (vx - cx) * scale, cz + (vz - cz) * scale
+                ring.append(Vector((x, base(x, z) + lift, z)))
+            rows.append(ring)
+        cloth.plate(name, rows, chest, material, lambda at: Vector((cx, 0, cz)),
+                    closed=True, lining=PAD, thick=.006, rims=(0,))
+        cloth.face([f"{name}{len(rows) - 1}_{k}" for k in range(len(outline))], material, (cx, 0, cz))
+
+    cuirass = ((-.169, 1.279), (-.150, 1.372), (-.105, 1.429), (-.052, 1.416), (.010, 1.383),
+               (.076, 1.425), (.132, 1.413), (.167, 1.359), (.174, 1.282), (.143, 1.217),
+               (.057, 1.208), (.045, 1.173), (-.007, 1.159), (-.051, 1.177), (-.059, 1.211), (-.134, 1.221))
+    chest_panel("cuirass", cuirass, ((1, .010), (.96, .022), (.89, .026), (.55, .031), (.12, .032)), CUIRASS, shirt_front)
+    order = {name: i for i, name in enumerate(cloth.points)}
+    cuirass_surface = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                           for f, material in zip(cloth.polygons, cloth.stuff) if material == CUIRASS])
+
+    def over_cuirass(x, z):
+        hit = cuirass_surface.ray_cast((x, .45, z), (0, -1, 0))[0]
+        return max(shirt_front(x, z), hit.y) if hit is not None else shirt_front(x, z)
+
+    # Each strap crosses the chest, passes over a shoulder and returns around the opposite ribs.
+    torso = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                for f, material in zip(cloth.polygons, cloth.stuff)
+                                if material == LINEN and max(abs(cloth.points[n].x) for n in f) < .222])
+    return_path = (
+        ((.132, .029, 1.485), (0, .28, 1)), ((.132, -.054, 1.484), (0, -.29, 1)),
+        ((.128, -.098, 1.469), (0, -.93, .36)), ((.087, -.124, 1.402), (.10, -1, 0)),
+        ((.018, -.131, 1.356), (0, -1, 0)), ((-.065, -.130, 1.319), (-.18, -1, 0)),
+        ((-.147, -.102, 1.275), (-.57, -.83, 0)), ((-.181, -.052, 1.254), (-.90, -.44, 0)),
+        ((-.193, .012, 1.249), (-1, 0, 0)), ((-.186, .072, 1.250), (-.83, .55, 0)),
+    )
+    strap_edges = []
+    for name, front, width, lift, side in (
+        ("crosslow", ((-.175, 1.258), (-.107, 1.285), (-.017, 1.317), (.076, 1.371), (.116, 1.427)), .044, .008, 1),
+        ("crosshigh", ((.166, 1.258), (.096, 1.274), (.006, 1.313), (-.079, 1.356), (-.135, 1.419)), .050, .015, -1),
+    ):
+        route = [(Vector((x, over_cuirass(x, z), z)), Vector((0, 1, 0))) for x, z in front]
+        route += [(Vector((side * x, y, z)), Vector((side * dx, dy, dz)).normalized())
+                  for (x, y, z), (dx, dy, dz) in return_path]
+        for i, (at, out) in enumerate(route):
+            tangent = route[(i + 1) % len(route)][0] - route[i - 1][0]
+            normal = tangent.cross(out).normalized()
+            for k, across in enumerate((-.5, -.38, .38, .5)):
+                pos = at + normal * (across * width)
+                if i < len(front):
+                    pos.y = over_cuirass(pos.x, pos.z)
+                elif i >= len(front) + 2:  # The two shoulder points tuck under the cowl.
+                    hit = torso.ray_cast(pos + out * .21, -out, .27)[0]
+                    if hit is not None:
+                        pos += out * max(0, (hit - pos).dot(out))
+                pos += out * (lift + (.005 if k in (1, 2) else 0))
+                cloth.add(f"{name}{i}_{k}", pos, chest)
+        for i, (at, outward) in enumerate(route):
+            j = (i + 1) % len(route)
+            below = at.lerp(route[j][0], .5) - (outward + route[j][1]).normalized() * .12
+            for k in range(3):
+                cloth.face(f"{name}{i}_{k} {name}{i}_{k+1} {name}{j}_{k+1} {name}{j}_{k}", HARNESS, below)
+            strap_edges.extend((cloth.points[f"{name}{i}_{k}"], cloth.points[f"{name}{j}_{k}"]) for k in (0, 3))
+
+    badge_center = (-.089, 1.324)
+    badge_scale = .72
+    shield_outline = ((-.112, 1.407), (-.174, 1.346), (-.169, 1.318), (-.093, 1.248),
+                      (-.065, 1.251), (-.005, 1.301), (-.005, 1.327), (-.083, 1.404))
+    shield = [(badge_center[0] + (x - badge_center[0]) * badge_scale,
+               badge_center[1] + (z - badge_center[1]) * badge_scale) for x, z in shield_outline]
+    chest_panel("chestshield", shield, ((1, .018), (.98, .023), (.83, .027), (.67, .031), (.19, .034)), CHEST_PLATE, over_cuirass)
+
+    # Turn a wide fold down over the shoulder seams and over the upper edge of the hanging cloak.
+    turns = np.linspace(0, math.tau, 40, endpoint=False)
+    collar_rows = (
+        # Half width, front/back depth, and height at the side, clasp and nape.
+        (.077, .101, .093, 1.548, 1.486, 1.559),
+        (.112, .132, .121, 1.573, 1.503, 1.582),
+        (.147, .149, .146, 1.550, 1.474, 1.563),
+        (.181, .163, .168, 1.521, 1.449, 1.532),
+        (.211, .186, .186, 1.518, 1.440, 1.521),
+        (.249, .205, .203, 1.492, 1.419, 1.495),
+        (.280, .210, .216, 1.461, 1.398, 1.462),
+        (.284, .206, .214, 1.448, 1.390, 1.449),
+        (.271, .196, .201, 1.447, 1.398, 1.455),
+    )
+    order = {name: i for i, name in enumerate(cloth.points)}
+    shoulders = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f]
+                                    for f, material in zip(cloth.polygons, cloth.stuff)
+                                    if material in (LINEN, CUIRASS, HARNESS, CHEST_PLATE)])
+    for r, (wide, ahead, behind, height, low_front, low_back) in enumerate(collar_rows):
+        for c, turn in enumerate(turns):
+            side, front = math.sin(turn), math.cos(turn)
+            gathers = math.sin(3 * turn + .21) * math.sin(turn / 2 + .24)**2
+            x = wide * side
+            y = -.013 + (ahead if front > 0 else behind) * front
+            z = height + (low_front - height) * max(0, front)**2.1 + (low_back - height) * max(0, -front)**1.6
+            if r >= 2:
+                x *= 1 - .10 * max(0, side)
+                x += .011 * gathers
+                y += .011 * gathers * front
+                z += .014 * gathers
+                # Fit over the sleeves and tuck the right fold under the pauldron.
+                tuck = max(0, (side - .52) / .48)**2 * min(1, (r - 2) / 3)
+                z -= .022 * tuck
+                at = Vector((x, y, z))
+                out = Vector((.24 * side, .86 * front, .85 - .49 * abs(front))).normalized()
+                hit = shoulders.ray_cast(at + out * .22, -out, .28)[0]
+                if hit is not None:
+                    clearance = (.013, .012, .026, .023, .016, .014, .007)[r - 2]
+                    at += out * max(0, (hit - at).dot(out) + clearance)
+                x, y, z = at
+            load = float(np.interp(r, (2, 8), (0, .44))) * abs(side)**2
+            suffix = "_r" if side > 0 else "_l"
+            held = {"chest": 1 - load, "clavicle" + suffix: .71 * load, "shoulder" + suffix: .29 * load} if load > .001 else chest
+            cloth.add(f"cowl{r}_{c}", (x, y, z), held)
+    collar_faces = []
+    for r in range(len(collar_rows) - 1):
+        for c in range(len(turns)):
+            d = (c + 1) % len(turns)
+            face = [f"cowl{r}_{c}", f"cowl{r}_{d}", f"cowl{r+1}_{d}", f"cowl{r+1}_{c}"]
+            centre = sum((cloth.points[n] for n in face), Vector()) / 4
+            radial = Vector((centre.x, centre.y + .013, 0)).normalized()
+            up = Vector((0, 0, 1))
+            outward = up - radial if r == 0 else -up if r == 7 else up + radial
+            cloth.face(face, MANTLE, centre - outward)
+            collar_faces.append(face)
+    fold_edges = [(cloth.points[f"cowl{r}_{c}"], cloth.points[f"cowl{r}_{(c+1) % len(turns)}"])
+                  for r in (3, 6) for c in range(len(turns))]
+    lip_edges = [(cloth.points[f"cowl7_{c}"], cloth.points[f"cowl7_{(c+1) % len(turns)}"]) for c in range(len(turns))]
+    order = {name: i for i, name in enumerate(cloth.points)}
+    folded_collar = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in collar_faces])
+    clasp = Vector((-.036, .208, 1.408))
+    snug = folded_collar.ray_cast((clasp.x, .48, clasp.z), (0, -1, 0))[0]
+    if snug is not None:
+        clasp.y = snug.y + .008
+    for r, (radius, depth) in enumerate(((.017, -.009), (.019, 0), (.012, .003))):
+        for c in range(8):
+            angle = c * math.tau / 8
+            cloth.add(f"mantlepin{r}_{c}", clasp + Vector((radius * math.sin(angle), depth, radius * math.cos(angle))), chest)
+    for c in range(8):
+        d = (c + 1) % 8
+        for r in (0, 1):
+            cloth.face(f"mantlepin{r}_{c} mantlepin{r}_{d} mantlepin{r + 1}_{d} mantlepin{r + 1}_{c}", PEWTER, clasp - Vector((0, 1, 0)))
+    cloth.face([f"mantlepin2_{c}" for c in range(8)], IRON, clasp - Vector((0, 1, 0)))
+
+    order = {name: i for i, name in enumerate(cloth.points)}
+    waistband = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in cloth.polygons
+                                      if all(n.startswith(("belly", "belt", "hem", "under")) for n in f)])
+
+    def coat(turn, z, extra=0):
+        angle = math.radians(turn)
+        s, c = math.sin(angle), math.cos(angle)
+        shape = (abs(s)**2.45 + abs(c)**2.45)**(-1 / 2.45)
+        wide = float(np.interp(z, (.51, .67, .85, 1.008), (.268, .253, .235, .204)))
+        deep = float(np.interp(z, (.51, .67, .85, 1.008), (.209, .205, .199, .178)))
+        loose = Vector((s * wide * shape, c * deep * shape, z))
+        direction = Vector((s, c, 0))
+        if z > .945:
+            centre = Vector((0, -.012, max(z, .989)))
+            hit = waistband.ray_cast(centre + direction * .32, -direction)[0]
+            if hit is not None:
+                snug = Vector((hit.x, hit.y, z)) + direction * .004
+                loose = loose.lerp(snug, min(1, (z - .945) / .057))
+        return loose + direction * extra
+
+    # Split knees free for running. Adjacent strips share skin weights and use the game's cloth solver.
+    joints = (.938, .761, .607, .513)
+    for k in range(10):
+        cloth.strip(f"skirtember{k}", [coat(36 * k, z) for z in joints])
+
+    def fold_weights(turn, z):
+        loose = float(np.interp(z, (.896, .961), (1, 0)))
+        if not loose:
+            return waist_weight(z)
+        strip = turn % 360 / 36
+        first, fraction = int(strip), strip % 1
+        a = float(np.interp(z, (.735, .797), (1, 0)))
+        b = float(np.interp(z, (.579, .638), (1, 0)))
+        weights = {"hips": 1 - loose} if loose < 1 else {}
+        for k, blend in ((first, 1 - fraction), ((first + 1) % 10, fraction)):
+            for j, span in enumerate((1 - a, a * (1 - b), a * b)):
+                own = blend * span * loose
+                if own > .001:
+                    weights[f"skirtember{k}_{j}"] = own
+        return weights
+
+    hem_edges = []
+    for title, start, stop, lows, stuff in (
+        ("coatright", 5, 68, (.548, .548, .555, .563, .580, .593, .608, .634, .645), TAIL),
+        ("coatleft", -6, -64, (.535, .534, .543, .551, .566, .580, .595, .614, .637), TAIL),
+        ("coatback", 75, 285, (.606, .595, .566, .562, .552, .552, .562, .566, .591, .606), VEST),
+    ):
+        count = len(lows)
+        for c, low in enumerate(lows):
+            angle = start + (stop - start) * c / (count - 1)
+            for r in range(8):
+                f = r / 7
+                turn = angle + (1 if start > 0 else -1) * (4 * f if abs(angle) < 15 else 0)
+                z = 1.010 + (low - 1.010) * f
+                offset = .017 * f * math.sin(c * 2.2)
+                at = coat(turn, z, offset)
+                weight = fold_weights(turn, z)
+                sway = max(0, (f - .48) * .009)
+                cloth.add(f"{title}{r}_{c}", at, weight, sway)
+                cloth.add(f"{title}{r}_{c}_in", coat(turn, z, offset - .008), weight, sway)
+        for r in range(7):
+            for c in range(count - 1):
+                names = [f"{title}{r}_{c}", f"{title}{r}_{c+1}", f"{title}{r+1}_{c+1}", f"{title}{r+1}_{c}"]
+                centre = (0, 0, cloth.points[names[-1]].z)
+                cloth.face(names, stuff, centre)
+                cloth.face([n + "_in" for n in names], VEST, centre, True)
+        rim = ([f"{title}7_{c}" for c in range(count)] + [f"{title}{r}_{count-1}" for r in range(6, -1, -1)]
+               + [f"{title}0_{c}" for c in range(count - 2, -1, -1)] + [f"{title}{r}_0" for r in range(1, 7)])
+        for a, b in zip(rim, rim[1:] + rim[:1]):
+            middle = (cloth.points[a] + cloth.points[b]) / 2
+            cloth.face([a, b, b + "_in", a + "_in"], stuff, middle + (Vector((0, 0, .1)) if a.startswith(title + "7") else Vector()))
+            if stuff == TAIL:
+                hem_edges.append((cloth.points[a], cloth.points[b]))
+
+    # A close waist belt built on the same contour as the roots of the coat tails.
+    belt_z = 1.040
+    belt_profile = ((.038, -.002), (.038, .010), (.031, .018), (-.031, .019), (-.038, .012), (-.038, -.002))
+    for r, (height, extra) in enumerate(belt_profile):
+        z = belt_z + height
+        for c in range(36):
+            cloth.add(f"emberbelt{r}_{c}", coat(c * 10, z, extra), waist_weight(z))
+    for r in range(len(belt_profile) - 1):
+        for c in range(36):
+            d = (c + 1) % 36
+            level, _ = belt_profile[r]
+            hub = (0, 0, belt_z + level + (.1 if r >= 3 else -.1))
+            cloth.face(f"emberbelt{r}_{c} emberbelt{r}_{d} emberbelt{r+1}_{d} emberbelt{r+1}_{c}", LEATHER, hub)
+
+    frame = ((-.70, 1), (.70, 1), (1, .70), (1, -.70), (.70, -1), (-.70, -1), (-1, -.70), (-1, .70))
+    buckle_x = .021
+    for r, (width, height, depth) in enumerate(((.043, .036, .024), (.042, .035, .033), (.029, .024, .035),
+                                               (.027, .022, .025))):
+        for c, (u, v) in enumerate(frame):
+            x, z = buckle_x + u * width, belt_z + v * height
+            cloth.add(f"beltframe{r}_{c}", (x, shirt_front(x, z) + depth, z), waist_weight(z))
+    for r in range(3):
+        for c in range(8):
+            d = (c + 1) % 8
+            cloth.face(f"beltframe{r}_{c} beltframe{r}_{d} beltframe{r+1}_{d} beltframe{r+1}_{c}", PEWTER, (buckle_x, 0, belt_z))
+    for c, (x, z) in enumerate(((-.013, -.006), (.032, -.005), (.037, .001), (.028, .006), (-.013, .006))):
+        x, z = x + buckle_x, z + belt_z
+        cloth.add(f"belttongue{c}", (x, shirt_front(x, z) + .043, z), waist_weight(z))
+    cloth.face([f"belttongue{c}" for c in range(5)], PEWTER, (0, 0, belt_z))
+
+    # The pouch hangs from the new belt and follows the coat at the hip.
+    turn = -53
+    bearing = math.radians(turn)
+    outward = Vector((math.sin(bearing), math.cos(bearing), 0))
+    across_hip = Vector((math.cos(bearing), -math.sin(bearing), 0))
+    for r, (z, width, depth) in enumerate(((1.055, .037, .012), (1.022, .043, .035), (.955, .047, .043), (.928, .036, .030))):
+        anchor = coat(turn, z, .016)
+        for c, (u, v) in enumerate(((-1, 0), (-.79, 1), (.79, 1), (1, 0))):
+            cloth.add(f"emberbag{r}_{c}", anchor + across_hip * (u * width) + outward * (v * depth), waist_weight(z))
+    for r in range(3):
+        for c in range(3):
+            cloth.face(f"emberbag{r}_{c} emberbag{r}_{c+1} emberbag{r+1}_{c+1} emberbag{r+1}_{c}",
+                       POUCH, coat(turn, .975) - outward * .028)
+    for r in (0, 3):
+        cloth.face([f"emberbag{r}_{c}" for c in range(4)], POUCH, coat(turn, .988) - outward * .018)
+
+    # A merlot riding cape, with a blue-grey lining. Its upper piece follows the torso.
+    cape_rows = ((1.497, .187, -.195), (1.403, .208, -.215), (1.275, .240, -.227), (1.115, .261, -.242),
+                 (.966, .285, -.253), (.798, .307, -.276), (.665, .321, -.287), (.537, .326, -.296),
+                 (.433, .333, -.318), (.300, .337, -.337))
+    cape_rag = (.026, -.022, .018, -.008, .024, .045, .004, .019, .008, .049, .030, -.008, .027, -.017, .021)
+    columns = len(cape_rag)
+
+    def cape_point(r, c):
+        z, wide, y = cape_rows[r]
+        u = (2 * c / (columns - 1) - 1)
+        fold = math.cos(c * math.pi * .61) * (.003 + .013 * r / 9)
+        arc = (.064 if r == 0 else .034 + .046 * r / 9) * u**2
+        worn = cape_rag[c] - .040 * max(0, u) if r == 9 else 0
+        return Vector((wide * u, y + arc + fold, z - (.010 * u**2 if r < 3 else 0) + worn))
+
+    for i in range(5):
+        c = round(i * (columns - 1) / 4)
+        cloth.strip(f"embercape{i}", [cape_point(r, c) for r in (4, 6, 8, 9)])
+    for r in range(len(cape_rows)):
+        for c in range(columns):
+            p = cape_point(r, c)
+            if r < 4:
+                spine = (0, .13, .58, .79)[r]
+                weights = {"chest": 1} if not spine else {"chest": 1 - spine, "spine": spine}
+            else:
+                segment = (0, 0, 1, 1, 2, 2)[r - 4]
+                k = 4 * c / (columns - 1)
+                base = min(int(k), 3)
+                weights = {f"embercape{base+i}_{segment}": w for i, w in enumerate((1 - (k - base), k - base)) if w > .001}
+            sway = max(0, r - 2) * .0017
+            cloth.add(f"embercape{r}_{c}", p, weights, sway)
+            cloth.add(f"embercape{r}_{c}_in", p + Vector((0, .009, 0)), weights, sway)
+    cape_edges = []
+    for r in range(9):
+        for c in range(columns - 1):
+            names = [f"embercape{r}_{c}", f"embercape{r}_{c+1}", f"embercape{r+1}_{c+1}", f"embercape{r+1}_{c}"]
+            cloth.face(names, CAPE, (0, .25, 1))
+            cloth.face([n + "_in" for n in names], REVERSE, (0, -.75, 1))
+    rim = ([f"embercape9_{c}" for c in range(columns)] + [f"embercape{r}_{columns-1}" for r in range(8, -1, -1)]
+           + [f"embercape0_{c}" for c in range(columns - 2, -1, -1)] + [f"embercape{r}_0" for r in range(1, 9)])
+    for a, b in zip(rim, rim[1:] + rim[:1]):
+        cloth.face([a, b, b + "_in", a + "_in"], MANTLE, (0, -.24, .89))
+        cape_edges.append((cloth.points[a], cloth.points[b]))
+
+    iron_edges = cloth.edges[IRON]
+    pin = np.array(clasp)
+    cloak_wool = ["140b10", "200e16", "2e141c", "3b1b25", "4b2330", "5a2c38"]
+    cloak_lining = ["192124", "243235", "303f42", "3c4f51", "526563"]
+
+    def paint(p, n, stuff):
+        x, y, z = p.T
+        q = np.stack([np.abs(x), y, z], axis=1)
+        shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.27)
+        row = np.round(z * DENSITY)
+        across = np.round((x + .6 * y) * DENSITY)
+        weave = threads(np.round(x * DENSITY), np.round(y * DENSITY), row)
+        front = n[:, 1] > .34
+        fold = slashes(q, front, (((.172, 1.330), (.113, 1.258)), ((.160, 1.254), (.111, 1.178)),
+                                 ((.148, 1.113), (.104, 1.061)), ((.077, .946), (.101, .614)), ((.164, .895), (.142, .619))), .007)
+        shade_cloth = shade - weave - fold
+        edge = plate_edge(p, hem_edges)
+        hem = (stuff == TAIL) & (edge < .027)
+        ivory = dye(EMBER_LINEN, 4 + shade_cloth - ((z < .70) & (cloth_wear(p, 1.6) > .66)))
+        trim = dye(EMBER_PEWTER, np.where(edge < .009, 1, 3) - (np.mod(row + across, 5) == 0))
+        result = np.where(hem[:, None], trim, ivory)
+
+        vest = dye(EMBER_WOOL, 2 + shade_cloth - (z < 1.252))
+        result = np.where((stuff == VEST)[:, None], vest, result)
+        rim = plate_edge(p, cloth.edges[CUIRASS])
+        engraved = slashes(q, front, (((.079, 1.374), (.141, 1.288)), ((.142, 1.288), (.098, 1.237)),
+                                      ((.039, 1.204), (.018, 1.180))), .006)
+        shell = np.where(rim < .010, 1, np.where(rim < .017, 4, 2 + shade - engraved))
+        shell = dye(EMBER_WOOL, shell)
+        edge_strap = plate_edge(p, strap_edges)
+        saddle_stitch = (edge_strap > .004) & (edge_strap < .012) & (np.mod(across + row, 4) < 1)
+        straps = dye(EMBER_HIDE, 2 + shade - (edge_strap < .006) + saddle_stitch)
+        shield_edge = plate_edge(p, cloth.edges[CHEST_PLATE])
+        shield_tone = np.where(shield_edge < .007, 1, np.where(shield_edge < .014, 4, 2 + shade))
+        shield_color = dye(EMBER_IRON, shield_tone)
+        # A small stylized ember set into the plate.
+        u, v = (x - badge_center[0]) / badge_scale, (z - badge_center[1]) / badge_scale
+        ember = (np.abs(u + .20 * v) < .020 - 5.5 * v**2) & (v > -.021) & (v < .034)
+        hollow = (np.abs(u - .002) < .006) & (v > -.018) & (v < .008)
+        emblem = ember & ~hollow & (shield_edge > .015)
+        shield_color = np.where(emblem[:, None], dye(EMBER_PEWTER, 1 + shade), shield_color)
+        lap = np.mod(np.round((z + .36 * y + .19 * np.abs(x)) * DENSITY), 6)
+        binding = dye(EMBER_HIDE, 2 + shade - (lap == 0) + (lap == 3))
+        result = np.where((stuff == BINDING)[:, None], binding, result)
+
+        over = plate_edge(p, cape_edges)
+        pleat = np.cos(x * (39 + 11 * (1 - z)) + 3.4 * z + .47 * np.sin(x * 43 - z * 4))
+        faded = (over < .035) & (z < .55) & (cloth_wear(p, 4.3) > .28)
+        crease = plate_edge(p, fold_edges)
+        lip = plate_edge(p, lip_edges)
+        folds = 3 + shade + (n[:, 2] > .54) - 2 * (crease < .012) - (lip < .005)
+        fold_ridge = (crease > .014) & (crease < .024) & (n[:, 2] > .20)
+        mantle = dye(cloak_wool, folds + fold_ridge)
+        cloth_color = dye(cloak_wool, 3 + shade - faded)
+        fold_color = dye(cloak_wool, 3 + shade - faded + np.sign(pleat).astype(int))
+        outward = np.round(cloth_color + (.63 * np.abs(pleat))[:, None] * (fold_color - cloth_color))
+        inward = dye(cloak_lining, 3 + shade + (pleat < -.5) - (pleat > .5))
+        outward = np.where(((over > .014) & (over < .024))[:, None], dye(cloak_wool, 4 + shade), outward)
+        inward = np.where((over < .022)[:, None], dye(cloak_wool, 1 + shade), inward)
+        belt_edge = np.abs(z - belt_z)
+        belt_stitch = (np.abs(belt_edge - .026) < .004) & (np.mod(across, 3) == 0)
+        belt = dye(EMBER_HIDE, 2 + shade + belt_stitch - (belt_edge > .033))
+        flap_line = .996 + .14 * (x + .15)
+        pouch = dye(EMBER_HIDE, 2 + shade + (z > flap_line) - (np.abs(z - flap_line) < .005))
+        clasp_at = np.abs(p - pin)
+        device = (clasp_at[:, 0] + .70 * clasp_at[:, 2] < .0085) & (clasp_at[:, 1] < .010)
+        iron = np.where(device[:, None], dye(EMBER_PEWTER, 3 + shade), emberguard_iron(q, n, plate_edge(q, iron_edges)))
+        for material, color in ((MANTLE, mantle), (CAPE, outward), (REVERSE, inward), (IRON, iron), (LEATHER, belt),
+                                (PEWTER, dye(EMBER_PEWTER, 3 + shade)), (PAD, dye(EMBER_HIDE, 1 + shade)),
+                                (CUIRASS, shell), (CHEST_PLATE, shield_color), (HARNESS, straps), (POUCH, pouch)):
+            result = np.where((stuff == material)[:, None], color, result)
+        return result
+
+    return cloth.result(paint)
+
+
+def emberguard_breeches():
+    """Fitted wine breeches, fluted knee plates and oxblood leather boot panels."""
+    legs = [("hem", .765, (.117, .000), .096, .104, body.THIGH),
+            ("thigh", .648, (.130, -.003), .084, .099, body.THIGH),
+            ("over", .562, (.142, -.004), .076, .094, body.THIGH),
+            ("knee", .510, (.147, -.005), .075, .088, KNEE_WEIGHTS),
+            ("under", .462, (.150, -.013), .075, .087, body.SHIN),
+            ("calf", .403, (.156, -.025), .077, .089, body.SHIN),
+            ("tuck", .349, (.160, -.039), .071, .084, body.SHIN)]
+    folds = [(.273, .062, .075, .005, 55, ()), (.218, .061, .071, 0, 90, ()),
+             (.169, .054, .065, 0, 90, ())]
+    points, faces, _, boots, weights = trousers(legs, folds, None)
+    cloth = Cloth()
+    WOOL, LEATHER, KNEE, BOOT_GUARD, LINING = range(5)
+    for i, (at, held) in enumerate(zip(points, weights)):
+        cloth.add(f"p{i}", at, held)
+    for f, leather in zip(faces, boots):
+        cloth.polygons.append([f"p{i}" for i in f])
+        cloth.stuff.append(LEATHER if leather else WOOL)
+
+    outline = ((0, 1), (.61, .92), (.97, .53), (1, -.21), (.69, -.75), (0, -1), (-.69, -.75), (-1, -.21), (-.97, .53), (-.61, .92))
+    centre = Vector((.149, .103, .508))
+    rows = [[centre + Vector((u * w, forward - 3 * (u * w)**2, v * h)) for u, v in outline]
+            for w, h, forward in ((.076, .091, 0), (.073, .086, .008), (.061, .072, .015),
+                                   (.036, .048, .027), (.001, .001, .034))]
+    cloth.plate("embercop", rows, {"knee": 1}, KNEE, lambda at: Vector((.147, 0, .513)), closed=True, rims=(0,), lip=.012)
+
+    rows = []
+    for z, x, width, y, deep in ((.386, .157, .091, -.031, .104), (.366, .158, .090, -.036, .101),
+                                 (.299, .164, .077, -.047, .092), (.205, .167, .066, -.044, .077),
+                                 (.159, .169, .062, -.042, .072)):
+        rows.append([Vector((x + width * math.sin(t), y + deep * math.cos(t),
+                             z - .013 * abs(math.sin(t)) if z > .36 else z)) for t in np.linspace(-1.32, 1.32, 9)])
+    cloth.plate("bootguard", rows, body.SHIN, BOOT_GUARD, lambda at: Vector((.164, -.047, at.z)), lining=LINING, thick=.006)
+    cloth.mirror()
+    rim = cloth.edges[BOOT_GUARD]
+    knee = cloth.edges[KNEE]
+
+    def paint(p, n, stuff):
+        x, y, z = p.T
+        q = np.stack((np.abs(x), y, z), axis=1)
+        side = q[:, 0]
+        shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.26)
+        front = n[:, 1] > .36
+        row = np.round(z * DENSITY)
+        thread = threads(np.round(x * DENSITY), np.round(y * DENSITY), row)
+        creases = slashes(q, front, (((.033, .818), (.110, .763)), ((.162, .709), (.214, .652)),
+                                     ((.125, .594), (.194, .572)), ((.121, .451), (.191, .427))), .006)
+        wool = dye(EMBER_WOOL, 2 + shade - thread - creases)
+        kneestrap = (np.abs(z - .554 + .06 * y) < .012) | (np.abs(z - .460 - .09 * y) < .012)
+        wool = np.where(kneestrap[:, None], dye(EMBER_HIDE, 1 + shade), wool)
+        hide = dye(EMBER_HIDE, 2 + shade - (z < .029) - (np.abs(z - .216 - .18 * y) < .007))
+        toe = front & (y > .103) & (z > .026)
+        hide = np.where(toe[:, None], dye(EMBER_WOOL, 2 + shade), hide)
+        result = np.where(((stuff == LEATHER) | (z < .374))[:, None], hide, wool)
+        edge = plate_edge(q, rim)
+        ridge = np.abs(side - .162) < .012
+        panel = dye(EMBER_WOOL, 2 + shade + ridge - (cloth_wear(p, 2.6) > .71))
+        piping = np.where(edge < .009, 3, 1)
+        guard = np.where((edge < .020)[:, None], dye(EMBER_HIDE, piping), panel)
+        result = np.where((stuff == BOOT_GUARD)[:, None], guard, result)
+        result = np.where((stuff == LINING)[:, None], dye(EMBER_HIDE, 1 + shade), result)
+        return np.where((stuff == KNEE)[:, None], emberguard_iron(q, n, plate_edge(q, knee)), result)
 
     return cloth.result(paint)
 
@@ -4918,6 +5704,224 @@ def close_helm():
     return points_, polygons, painted, second, None, None, None, None, False
 
 
+def rooster_hat():
+    """A hand-stitched rooster hood with a stuffed comb, felt patches and a folded beak."""
+    cloth = Cloth()
+    CANVAS, HEM, COMB, CHEEK, EYE, BILL, WATTLE, PATCH = range(8)
+    canvas = ["75634e", "988266", "b8a387", "d3c2a6", "e7dbc3", "f0e5d1"]
+    red = ["4a252a", "703238", "93454b", "ab575b", "c66e6c", "d6857d"]
+    yellow = ["674527", "8a6332", "af8541", "cfa251", "e9bc62", "f0ca7d"]
+    eye = ["171319", "272027", "392c31", "4e393b"]
+    mend = ["686154", "837867", "a1917b", "bcaa90", "d3c0a4"]
+    stitch_runs = {material: [] for material in (CANVAS, HEM, COMB)}
+    bill_edges = []
+    attachment_stitches = []
+
+    def sew(strokes, path, count, length):
+        """Space running stitches along a path on the cloth."""
+        points = np.array(path)
+        along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+        for t in (np.arange(count) + .5) * along[-1] / count:
+            ends = np.array([np.interp((t - length / 2, t + length / 2), along, axis) for axis in points.T]).T
+            strokes.append(ends)
+
+    centre = Vector((0, -.002, 1.694))
+    angles = np.linspace(0, math.tau, 24, endpoint=False)
+
+    # A full cloth head, open and lined at the neck. The panels clear the face and ears.
+    rows = (
+        (1.510, .110, .142, .105), (1.536, .110, .142, .105), (1.611, .110, .142, .105),
+        (1.663, .114, .151, .109), (1.724, .109, .154, .113), (1.773, .100, .145, .105),
+        (1.818, .077, .115, .090), (1.843, .043, .073, .052), (1.850, .012, .028, .021),
+    )
+    for r, (z, wide, front, back) in enumerate(rows):
+        for c, angle in enumerate(angles):
+            span, face = math.sin(angle), math.cos(angle)
+            x = span * wide
+            y = -.004 + face * (front if face >= 0 else back)
+            cloth.add(f"hood{r}_{c}", (x, y, z), body.HEAD)
+            if r == 0:
+                cloth.add(f"necklining{c}", (x * .83, y * .85, z), body.HEAD)
+                cloth.add(f"neckturn{c}", (x * .83, y * .85, z + .019), body.HEAD)
+    for c in range(len(angles)):
+        d = (c + 1) % len(angles)
+        for r in range(len(rows) - 1):
+            cloth.face(f"hood{r}_{c} hood{r}_{d} hood{r+1}_{d} hood{r+1}_{c}", HEM if r == 0 else CANVAS, centre)
+        cloth.face(f"hood0_{c} hood0_{d} necklining{d} necklining{c}", HEM, centre)
+        cloth.face(f"necklining{c} necklining{d} neckturn{d} neckturn{c}", HEM, (0, -.004, 1.52), inwards=True)
+    cloth.face([f"hood8_{c}" for c in range(len(angles))], CANVAS, centre)
+    hem_trace = [cloth.points[f"hood0_{c}"].lerp(cloth.points[f"hood1_{c}"], .57) for c in range(len(angles))]
+    sew(stitch_runs[HEM], hem_trace + hem_trace[:1], 12, .028)
+    for c, top, count in ((0, 7, 5), (12, 7, 5), (6, 6, 4), (18, 6, 4)):
+        sew(stitch_runs[CANVAS], [cloth.points[f"hood{r}_{c}"] for r in range(2, top + 1)], count, .027)
+
+    order = {name: i for i, name in enumerate(cloth.points)}
+    hood = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f in cloth.polygons])
+
+    def on_hood(at, out):
+        hit = hood.ray_cast(Vector(at) + out * .105, -out, .21)[0]
+        return hit if hit is not None else Vector(at)
+
+    front_normal = Vector((0, 1, 0))
+
+    # Seat the comb into the canvas from brow to nape, even where the tips sweep back.
+    comb_rows = (
+        (12, .142, 1.803, .010), (21, .127, 1.857, .017), (30, .108, 1.826, .021),
+        (39, .093, 1.886, .025), (48, .073, 1.909, .026), (57, .059, 1.873, .024),
+        (66, .044, 1.934, .029), (75, .019, 1.980, .029), (84, -.002, 1.976, .027),
+        (94, -.017, 1.925, .028), (104, -.035, 1.951, .030), (114, -.060, 1.992, .026),
+        (124, -.086, 2.018, .028), (135, -.104, 2.012, .026), (146, -.115, 1.950, .024),
+        (158, -.128, 1.920, .022), (170, -.141, 1.916, .021), (181, -.147, 1.867, .018),
+        (191, -.150, 1.823, .012),
+    )
+    shape = ((0, 0), (-.73, .07), (-1, .37), (-.70, .72), (-.27, .93), (0, 1),
+             (.28, .93), (.75, .73), (1, .37), (.73, .07))
+    comb_centres = []
+    comb_seat = ([], [])
+    for i, (degrees, y, tip, width) in enumerate(comb_rows):
+        angle = math.radians(degrees)
+        out = Vector((0, math.cos(angle), math.sin(angle)))
+        for sign, trace in zip((-1, 1), comb_seat):
+            hem = hood.ray_cast((sign * (width + .013), -.004, 1.736), out, .30)[0]
+            assert hem is not None, "comb seam misses the hood"
+            trace.append(hem)
+        for c, (u, v) in enumerate(shape):
+            x = u * width
+            sewn_to = hood.ray_cast((x, -.004, 1.736), out, .30)[0]
+            assert sewn_to is not None, "comb section misses the hood"
+            root = sewn_to - out * .008
+            crest = Vector((x + .006 * math.sin(i * .54), y - .019, tip))
+            cloth.add(f"comb{i}_{c}", root.lerp(crest, v), body.HEAD)
+        comb_centres.append(sum((cloth.points[f"comb{i}_{c}"] for c in range(len(shape))), Vector()) / len(shape))
+    for i in range(len(comb_rows) - 1):
+        middle = comb_centres[i].lerp(comb_centres[i+1], .5)
+        for c in range(len(shape)):
+            d = (c + 1) % len(shape)
+            cloth.face(f"comb{i}_{c} comb{i}_{d} comb{i+1}_{d} comb{i+1}_{c}", COMB, middle)
+    for trace in comb_seat:
+        sew(attachment_stitches, trace, 14, .012)
+    for seam in (2, 8):
+        sew(stitch_runs[COMB], [cloth.points[f"comb{i}_{seam}"] for i in range(1, len(comb_rows) - 1)], 4, .032)
+    for i, beside in ((0, 1), (len(comb_rows) - 1, len(comb_rows) - 2)):
+        cloth.face([f"comb{i}_{c}" for c in range(len(shape))], COMB, comb_centres[beside])
+
+    # The red binding and the recessed dark eye share one outline.
+    eye_outline = ((-.038, -.056), (-.055, -.033), (-.057, .009), (-.039, .042), (-.006, .061),
+                   (.030, .055), (.056, .028), (.059, -.001), (.041, -.036), (.007, -.053))
+    eye_rings = ((1, .002), (.93, .015), (.71, .020), (.65, .010))
+    for sign in (-1, 1):
+        tag = "left" if sign > 0 else "right"
+        face_normal = Vector((sign * .66, .75, 0)).normalized()
+        right = Vector((sign * .75, -.66, 0))
+        eye_base = Vector((sign * .071, .121, 1.711))
+
+        def cheek_point(u, v):
+            return on_hood(eye_base + right * u + Vector((0, 0, v)), face_normal)
+
+        for r, (scale, depth) in enumerate(eye_rings):
+            for c, (u, v) in enumerate(eye_outline):
+                cloth.add(f"eye_{tag}{r}_{c}", cheek_point(u * scale, v * scale) + face_normal * depth, body.HEAD)
+        for r in range(len(eye_rings) - 1):
+            for c in range(len(eye_outline)):
+                d = (c + 1) % len(eye_outline)
+                cloth.face(f"eye_{tag}{r}_{c} eye_{tag}{r}_{d} eye_{tag}{r+1}_{d} eye_{tag}{r+1}_{c}", CHEEK, eye_base - face_normal)
+        cloth.face([f"eye_{tag}3_{c}" for c in range(len(eye_outline))], EYE, eye_base - face_normal)
+        trace = [cheek_point(u * 1.18, v * 1.18) for u, v in eye_outline]
+        sew(attachment_stitches, trace + trace[:1], 14, .011)
+
+    # A mustard canvas beak with a tucked lower bill and a folded crease on each side.
+    bill_rows = ((.117, 1.648, .066, .044, .032), (.158, 1.651, .069, .042, .036),
+                 (.201, 1.640, .057, .034, .026), (.242, 1.624, .033, .021, .015), (.267, 1.617, .009, .009, .007))
+    profile = ((0, 1), (.74, .70), (1, .04), (.73, -.71), (0, -1), (-.75, -.68), (-1, .04), (-.70, .70))
+    for r, (y, z, width, dome, jaw) in enumerate(bill_rows):
+        for c, (u, v) in enumerate(profile):
+            cloth.add(f"bill{r}_{c}", (u * width, y, z + (dome if v > 0 else jaw) * v), body.HEAD)
+    for r in range(len(bill_rows) - 1):
+        for c in range(len(profile)):
+            d = (c + 1) % len(profile)
+            cloth.face(f"bill{r}_{c} bill{r}_{d} bill{r+1}_{d} bill{r+1}_{c}", BILL, (0, bill_rows[r][0], bill_rows[r][1]))
+        for c in (2, 6):
+            bill_edges.append((cloth.points[f"bill{r}_{c}"], cloth.points[f"bill{r+1}_{c}"]))
+    cloth.face([f"bill4_{c}" for c in range(len(profile))], BILL, (0, .219, 1.630))
+    bill_seat = [on_hood((u * .076, .143, 1.649 + v * (.053 if v > 0 else .042)), front_normal) for u, v in profile]
+    sew(attachment_stitches, bill_seat + bill_seat[:1], 14, .012)
+
+    # Padded wattles hang just under the beak. Stuffed fabric feathers fan out behind the head.
+    for side in (-1, 1):
+        tag = "r" if side > 0 else "l"
+        low = 1.534 if side > 0 else 1.546
+        loops = ((1.636, .128, .024, .016, .012), (1.603, .141, .027, .021, .014),
+                 (1.565, .153, .031, .021, .013), (low + .021, .151, .035, .017, .010), (low, .149, .034, .007, .006))
+        for r, (z, y, x, wide, thick) in enumerate(loops):
+            for c, angle in enumerate(np.linspace(0, math.tau, 10, endpoint=False)):
+                cloth.add(f"wattle{tag}{r}_{c}", (side * x + wide * math.sin(angle), y + thick * math.cos(angle), z), body.HEAD)
+        for r in range(4):
+            for c in range(10):
+                d = (c + 1) % 10
+                cloth.face(f"wattle{tag}{r}_{c} wattle{tag}{r}_{d} wattle{tag}{r+1}_{d} wattle{tag}{r+1}_{c}",
+                           WATTLE, (side * loops[r][2], loops[r][1], loops[r][0]))
+        cloth.face([f"wattle{tag}4_{c}" for c in range(10)], WATTLE, (side * .034, .15, low + .1))
+        wattle_seat = [on_hood((side * x, .14, z), front_normal)
+                       for x, z in ((.058, 1.626), (.055, 1.608), (.047, 1.588), (.031, 1.578))]
+        sew(attachment_stitches, wattle_seat, 4, .011)
+
+        feather_seat = Vector((side * .065, -.077, 1.665))
+        outward = Vector((side * .66, -.75, 0)).normalized()
+        tangent = Vector((side * .75, .66, 0))
+        trace = [on_hood(feather_seat + tangent * (.034 * math.cos(t)) + Vector((0, 0, .063 * math.sin(t))), outward)
+                 for t in np.linspace(0, math.tau, 25)]
+        sew(attachment_stitches, trace, 13, .012)
+        for i, (root, tip, size) in enumerate((
+            ((.065, -.073, 1.698), (.109, -.155, 1.714), .90),
+            ((.065, -.077, 1.666), (.119, -.177, 1.660), 1.0),
+            ((.064, -.079, 1.625), (.112, -.166, 1.596), .92),
+        )):
+            origin, end = (Vector((side * x, y, z)) for x, y, z in (root, tip))
+            along = (end - origin).normalized()
+            upright = Vector((0, 0, 1))
+            around = along.cross(upright).normalized()
+            across = around.cross(along).normalized()
+            title = f"feather{tag}{i}"
+            rings = ((0, .019, .008), (.30, .032, .016), (.58, .031, .019), (.82, .021, .014), (1, .006, .006))
+            for j, (t, wide, thick) in enumerate(rings):
+                middle = origin.lerp(end, t)
+                for c, angle in enumerate(np.linspace(0, math.tau, 8, endpoint=False)):
+                    at = middle + size * (across * (math.cos(angle) * wide) + around * (math.sin(angle) * thick))
+                    cloth.add(f"{title}{j}_{c}", at, body.HEAD)
+            for j in range(len(rings) - 1):
+                inside = origin.lerp(end, (rings[j][0] + rings[j + 1][0]) / 2)
+                for c in range(8):
+                    d = (c + 1) % 8
+                    cloth.face(f"{title}{j}_{c} {title}{j}_{d} {title}{j+1}_{d} {title}{j+1}_{c}", PATCH, inside)
+            cloth.face([f"{title}4_{c}" for c in range(8)], PATCH, origin)
+
+    def paint(p, n, stuff):
+        shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.29)
+        base = 3 + shade
+        result = np.zeros((len(p), 3), dtype=int)
+        for own, palette, tone in (
+            (CANVAS, canvas, base + 1), (HEM, canvas, base - 1), (COMB, red, base),
+            (CHEEK, red, base - 1), (EYE, eye, 1 + shade), (BILL, yellow, base - (n[:, 2] < -.1)),
+            (WATTLE, red, base - 1), (PATCH, mend, base + 1),
+        ):
+            mask = stuff == own
+            result[mask] = dye(palette, tone[mask])
+        bill = stuff == BILL
+        crease = plate_edge(p[bill], bill_edges) < .009
+        result[bill] = dye(yellow, (base - (n[:, 2] < -.1))[bill] - crease)
+        for own, color in ((CANVAS, "7f5c3f"), (HEM, "75573d"), (COMB, "ebba99")):
+            mask = stuff == own
+            strand = plate_edge(p[mask], stitch_runs[own]) < .008
+            result[mask] = np.where(strand[:, None], rgb(color), result[mask])
+        canvas_mask = stuff == CANVAS
+        tacking = plate_edge(p[canvas_mask], attachment_stitches) < .0055
+        result[canvas_mask] = np.where(tacking[:, None], rgb("ad8964"), result[canvas_mask])
+        return result
+
+    points, faces, painted, second, *_ = cloth.result(paint)
+    return points, faces, painted, second, None, None, None, None, False
+
+
 def bunny_ears():
     """Tall sculpted rabbit ears on a slim skull-hugging headband. Built as a loose hat so thick hair stays un-squished and mostly hides the band."""
     cloth = Cloth()
@@ -5045,5 +6049,5 @@ def bunny_ears():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana"]:
         build(name, *globals()[name]())

@@ -46,6 +46,8 @@ extends Resource
 ## The Princess: an animal that stands, keeps away from danger and hardly wanders, and goes over the shoulder like a body.
 ## Once someone brings her to the finish alive, her prop is empty for good. Its scene uses princess_model.gd.
 @export var is_person := false
+## A rideable animal: pressing E while awake mounts it for speed and jump height; crouch dismounts. Knocked out or dead, it is carried like a pig and drops when it wakes up.
+@export var is_mount := false
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
 @export var complaint := &"" ## What it says when someone picks it up awake, if anything.
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
@@ -55,9 +57,18 @@ extends Resource
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
-## If set, left click shoots an arrow, and this is the item it turns into once all its `shots` are gone.
-@export var spent := &""
+## Held out in one hand instead of two, when `is_aimed` is set.
+@export var is_pistol := false
+## True for ranged weapons that track loaded ammo and max ammo instead of disappearing when empty.
+@export var uses_ammo := false
+## Loaded capacity / shots (0 = infinite).
 @export var shots := 1
+## Seconds it takes to reload in modes where reloading is allowed.
+@export var reload_seconds := 1.5
+## If above 0, holding right click zooms into a scope at this vertical FOV.
+@export var scope_fov := 0.0
+## Optional model shown while an ammo weapon has 0 loaded ammo.
+@export var empty_scene: PackedScene
 ## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
 ## They start each round stuck in their board.
 @export var is_dart := false
@@ -65,6 +76,14 @@ extends Resource
 @export var is_slingshot := false
 ## A slingshot's stone. If set, it shoots these instead of arrows, which fall like darts but are gone once they hit something.
 @export var stone: PackedScene
+## A bullet: flies dead straight, much faster than an arrow, and is gone once it hits something.
+@export var bullet: PackedScene
+## A jetpack: worn on the back, fires upward and directional thrust using `shots`% fuel.
+@export var is_jetpack := false
+## Propane jetpack: fires automatically whenever selected in the active slot (weaker and sputters).
+@export var jetpack_auto := false
+## Chance (0..1) to explode when fuel hits 0% (requires `blast`).
+@export var jetpack_explode_chance := 0.0
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03
@@ -100,12 +119,17 @@ func is_c4() -> bool:
 
 ## Whether using it leaves this other item in the hand.
 func turns_into(other: StringName) -> bool:
-	return other != &"" and other in [spent, trigger]
+	return other != &"" and other == trigger
 
 
 ## Whether left click uses up one of its shots.
 func shoots() -> bool:
-	return spent != &"" or is_dart
+	return uses_ammo or is_dart
+
+
+## The 3D scene to show, using `empty_scene` when an ammo weapon has 0 loaded ammo.
+func model_scene(empty := false) -> PackedScene:
+	return empty_scene if empty and empty_scene else scene
 
 
 ## Whether right click throws it, as it does a knife.
@@ -113,8 +137,10 @@ func is_thrown_heavily() -> bool:
 	return heavy != null and heavy.throw_speed > 0.0
 
 
-## One dart, flying towards -Z with its tip at the origin, or a stone.
+## One dart, flying towards -Z with its tip at the origin, or a stone or bullet.
 func dart_model() -> Node3D:
+	if bullet:
+		return bullet.instantiate()
 	if stone:
 		return stone.instantiate()
 	var model: Node3D = scene.instantiate()
@@ -135,9 +161,12 @@ func lay_out(at: Vector3, yaw: float, side := 0, fired := 0) -> Node3D:
 			dart.transform = Transform3D(tilt, DART_SPOTS[i] + Vector3.DOWN * DART_DEPTH) * dart.transform
 			bunch.add_child(dart)
 		return bunch
-	var model: Node3D = scene.instantiate()
+	var model: Node3D = model_scene(uses_ammo and shots > 0 and fired >= shots).instantiate()
 	if in_arms: # Standing up, square with the prop it comes on.
 		model.transform = Transform3D(Basis(Vector3.UP, yaw + PI / 4.0), at)
+		return model
+	if is_jetpack:
+		model.transform = Transform3D(Basis(Vector3.UP, yaw), at)
 		return model
 	var box: AABB = (model.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).get_aabb()
 	if not drinks.is_empty():

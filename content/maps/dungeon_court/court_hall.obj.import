@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dfvg7glf27dms"
+path="res://.godot/imported/court_hall.obj-7b9a1ef9bf510ddec90970ce5bb38aca.mesh"
+
+[deps]
+
+files=["res://.godot/imported/court_hall.obj-7b9a1ef9bf510ddec90970ce5bb38aca.mesh"]
+
+source_file="res://content/maps/dungeon_court/court_hall.obj"
+dest_files=["res://.godot/imported/court_hall.obj-7b9a1ef9bf510ddec90970ce5bb38aca.mesh", "res://.godot/imported/court_hall.obj-7b9a1ef9bf510ddec90970ce5bb38aca.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

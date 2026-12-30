@@ -8,17 +8,24 @@ const SHOULDER := 0.7
 const SIZE := 0.18 ## How far the camera keeps from walls. Less than a body does, so the head is always a clear place to start.
 const SOLID_MASK := 0b101
 const LET_OUT_SPEED := 8.0 ## It pulls in at once, but eases back out.
+const SCOPE_SPEED := 22.0
 const CLICK_DELAY := 0.7 ## So that a last swing doesn't skip past your own body.
 
 var first_person := false
+var scope_fov := 0.0 ## Above 0 while holding right click on a scoped weapon.
 var watched: Player ## Whoever the camera follows.
 
 var _player: Player
 var _eye := Player.EYE_HEIGHT
 var _watch_time := 0.0
 var _length := THIRD_PERSON_LENGTH
+var _default_fov := 75.0
 
 @onready var _camera: Camera3D = $Camera
+
+
+func _ready() -> void:
+	_default_fov = _camera.fov
 
 
 func setup(player: Player) -> void:
@@ -30,6 +37,15 @@ func setup(player: Player) -> void:
 
 func toggle_mode() -> void:
 	first_person = not first_person
+
+
+func is_scoped() -> bool:
+	return scope_fov > 0.0 and not _player.is_spectating()
+
+
+## Mouse sensitivity scale so aiming through a zoomed scope stays smooth.
+func aim_scale() -> float:
+	return _camera.fov / _default_fov if _default_fov > 0.0 else 1.0
 
 
 ## The spot under the crosshair, at most `reach` metres past the character, pulled
@@ -48,12 +64,14 @@ func _process(delta: float) -> void:
 	_watch_time = _watch_time + delta if watching else 0.0
 	if not watching or not is_instance_valid(watched):
 		watched = _player
+	var target_fov := scope_fov if is_scoped() else _default_fov
+	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-SCOPE_SPEED * delta))
 	_eye = lerpf(_eye, watched.eye_height(), 1.0 - exp(-12.0 * delta))
 	global_position = watched.global_position + Vector3.UP * _eye
 	if watching:
 		global_position.y = maxf(global_position.y, _player.lowest_view())
 	rotation = Vector3(_player.input.pitch, _player.input.yaw, 0)
-	if first_person and not watching:
+	if (first_person or is_scoped()) and not watching:
 		_camera.position = Vector3.ZERO
 		return
 	var room := room_for_camera(get_world_3d().direct_space_state, global_transform, _player.form == Player.Form.GHOST)
@@ -68,7 +86,7 @@ func aside() -> float:
 
 ## True when it is pulled in so far that your own body would block the view.
 func is_inside_head() -> bool:
-	return first_person and not _player.is_spectating() or _camera.position.length() < 0.6
+	return (first_person or is_scoped()) and not _player.is_spectating() or _camera.position.length() < 0.6
 
 
 ## Where the camera fits behind a head, relative to it: first out to the shoulder, then back from there.

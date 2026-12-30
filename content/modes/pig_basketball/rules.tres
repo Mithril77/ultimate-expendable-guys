@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="MatchRules" format=3]
+
+[ext_resource type="Script" path="res://core/match/match_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+min_players = 2
+win_score = 10
+rounds = 0
+placement_rounds = 0
+fight_seconds = 180.0
+countdown_seconds = 3.0
+score_seconds = 4.0
+over_seconds = 8.0
+win_points = 1
+pig_basketball = true
+gear_from_round = 5

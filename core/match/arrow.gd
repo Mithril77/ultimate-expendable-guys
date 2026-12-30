@@ -10,16 +10,22 @@ const STUCK_TIME := 1.0 ## How long it stays in whatever it hit, if a prop shot 
 
 const DART_SPEED := 22.0
 const SLINGSHOT_SPEED := 48.0
+const BULLET_SPEED := 180.0
+const BULLET_MUZZLE_AHEAD := 0.65 ## How far ahead of the eye plane a hand-fired bullet tracer starts.
+const BULLET_STREAK_LENGTH := 0.9 ## Matches the Streak cylinder height in bullet.tscn.
 const DART_FALL := 9.8
 const ARROW_DEPTH := 0.08 ## How far past the middle of a bone an arrow's gets.
 const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
 var by_hand := false
-var dart: ItemDef ## Or a slingshot, whose stones fly the same way. Null for arrows.
+var dart: ItemDef ## Or a slingshot or flintlock, whose shots fly the same way. Null for arrows.
 var attack: AttackDef
 var _game: Match
 var _velocity := Vector3.ZERO
+var _origin := Vector3.ZERO
+var _model: Node3D
+var _streak: Node3D
 ## What it is stuck in, the bone if that is a player, and where in there.
 var _holder: Node3D
 var _bone := -1
@@ -32,13 +38,18 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 	var arrow := Arrow.new()
 	arrow.dart = Registry.items.get(kind)
 	arrow.attack = arrow.dart.light if arrow.dart else Match.ARROW_HIT
-	arrow.add_child(arrow.dart.dart_model() if arrow.dart else MODEL.instantiate())
-	var speed := SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else SPEED
+	arrow._model = arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
+	arrow.add_child(arrow._model)
+	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else SPEED
 	arrow._velocity = -from.basis.z * speed
+	arrow._origin = from.origin
 	arrow.transform = from
 	arrow.by = shot_by
 	arrow.by_hand = shot_by_hand
 	arrow._game = game
+	if arrow.dart and arrow.dart.bullet:
+		arrow._streak = arrow._model.get_node_or_null(^"Streak")
+		arrow._update_tracer()
 	return arrow
 
 
@@ -82,7 +93,7 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 
 
 func _stay_in(holder: Node3D, inside: Transform3D) -> void:
-	if dart and dart.stone:
+	if dart and (dart.stone or dart.bullet):
 		queue_free()
 		return
 	_is_stuck = true
@@ -98,7 +109,7 @@ func _physics_process(delta: float) -> void:
 	if _is_stuck or is_queued_for_deletion():
 		return
 	var from := position
-	if dart:
+	if dart and not dart.bullet:
 		_velocity += Vector3.DOWN * DART_FALL * delta
 		if absf(_velocity.normalized().y) < 0.999:
 			basis = Basis.looking_at(_velocity)
@@ -107,6 +118,8 @@ func _physics_process(delta: float) -> void:
 	if not hit.is_empty():
 		to = hit.position
 	position = to
+	if dart and dart.bullet:
+		_update_tracer()
 	if multiplayer.is_server() and _game.hit_with_arrow(self, from, to):
 		return
 	if not hit.is_empty() and hit.collider.get_parent().is_in_group(&"swallows"):
@@ -115,6 +128,16 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif not hit.is_empty():
 		_stay_in(hit.collider, hit.collider.global_transform)
-		Sfx.play(&"slingshot_land" if dart and dart.stone else &"arrow_land", position)
+		Sfx.play(&"bullet_land" if dart and dart.bullet else &"slingshot_land" if dart and dart.stone else &"arrow_land", position)
 		if multiplayer.is_server():
 			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE, by)
+
+
+func _update_tracer() -> void:
+	var start := BULLET_MUZZLE_AHEAD if by_hand else 0.0
+	var ahead := _origin.distance_to(position) - start
+	_model.visible = ahead > 0.0
+	if _streak and ahead > 0.0:
+		var share := clampf(ahead / BULLET_STREAK_LENGTH, 0.0, 1.0)
+		_streak.scale.y = share
+		_streak.position.z = BULLET_STREAK_LENGTH * 0.5 * share

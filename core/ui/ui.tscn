@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
 [ext_resource type="Script" path="res://core/ui/health_bar.gd" id="health_bar"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/health_frame.png" id="health_frame"]
+[ext_resource type="Script" path="res://core/ui/scope_overlay.gd" id="scope_overlay"]
 
 [sub_resource type="StyleBoxFlat" id="slot"]
 content_margin_left = 6.0
@@ -74,6 +75,14 @@ size_flags_horizontal = 6
 theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 8
 columns = 5
+
+[node name="ScopeOverlay" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("scope_overlay")
 
 [node name="PropHealth" type="Control" parent="."]
 anchors_preset = 15
@@ -146,6 +155,28 @@ offset_bottom = -64.0
 mouse_filter = 2
 theme_override_constants/separation = 6
 script = ExtResource("status_bar")
+
+[node name="Ammo" type="Label" parent="."]
+visible = false
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -64.0
+offset_right = -24.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme = ExtResource("theme")
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="Crosshair" type="Label" parent="."]
 anchors_preset = 8

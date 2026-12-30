@@ -73,6 +73,11 @@ var score_goal := 0
 var runner_offers: Array = []
 var runner_pick_left := 0.0
 var builder_weapon_pick := false
+## Pig Basketball: [Red, Blue] scores and score histories, and which team scored this round (-1 until someone does).
+var team_scores: Array = [0, 0]
+var teams_earned: Array = [[], []]
+var scored_team := -1
+var scored_points := 0
 ## Server only: how many players this fight began with.
 var fighters := 0
 ## Server only. 0 until someone finishes this round.
@@ -94,7 +99,7 @@ func _init(match_rules: MatchRules = null, match_objective: Objective = null) ->
 func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAULT) -> void:
 	# Anyone joining mid-match waits for the next round.
 	players[id] = {
-		name = player_name, score = 0, earned = [], health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
+		name = player_name, score = 0, earned = [], team = -1, health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, ready = false, back = 0.0,
@@ -130,6 +135,18 @@ func runner_ids() -> Array:
 	return players.keys().filter(is_runner)
 
 
+func team_of(id: int) -> int:
+	return players.get(id, {}).get("team", -1)
+
+
+func team_ids(team: int) -> Array:
+	return players.keys().filter(func(id: int) -> bool: return players[id].get("team", -1) == team)
+
+
+static func team_name(team: int) -> String:
+	return "Red" if team == 0 else "Blue"
+
+
 func placement_limit() -> int:
 	return maxi(1, runner_ids().size()) if rules.builder_vs_runners else rules.placement_rounds
 
@@ -154,6 +171,52 @@ func award_team(kind: StringName, points: int) -> void:
 		team_earned.append([round_number, kind, points])
 
 
+func award_basketball(team: int, points: int) -> void:
+	if points > 0 and team in [0, 1]:
+		team_scores[team] += points
+		teams_earned[team].append([round_number, &"pig", points])
+
+
+## Records a basket for `team` (0 = Red, 1 = Blue) during a Pig Basketball fight.
+func score_basket(team: int, points := 1) -> bool:
+	if not rules.pig_basketball or phase != Phase.FIGHT or hold_left > 0.0 or scored_team >= 0 or team not in [0, 1]:
+		return false
+	scored_team = team
+	scored_points = maxi(1, points)
+	return true
+
+
+## Spawns a live wandering pig at `at` (ground level), used at the start of each Pig Basketball round.
+func spawn_pig(at: Vector3, yaw := 0.0) -> void:
+	_add_item(&"pig", at + Vector3.UP * PIG_MIDDLE, yaw)
+	_loosen(items[-1], Vector3.ZERO)
+
+
+## Spawns one random weapon or potion at each spot once `round_number >= rules.gear_from_round`.
+func spawn_court_gear(prop_defs: Dictionary, spots: Array[Vector3]) -> void:
+	if rules.gear_from_round <= 0 or round_number < rules.gear_from_round or spots.is_empty():
+		return
+	var gear := {}
+	for id: StringName in prop_defs:
+		if is_runner_gear(prop_defs[id]):
+			gear[id] = prop_defs[id]
+	if gear.is_empty():
+		return
+	for spot in spots:
+		var prop_id := _random_prop(gear)
+		_add_item(prop_defs[prop_id].item, spot + Vector3.UP * LAID_MIDDLE, 0.0)
+		_loosen(items[-1], Vector3.ZERO)
+
+
+## Which team leads in Pig Basketball, or -1 if tied.
+func winning_team() -> int:
+	if team_scores[0] > team_scores[1]:
+		return 0
+	if team_scores[1] > team_scores[0]:
+		return 1
+	return -1
+
+
 ## Who has the most points, or 0 if that is a draw or nobody has any.
 func winner() -> int:
 	var best := 0
@@ -176,6 +239,11 @@ func winners() -> Array[int]:
 		elif players.has(builder_id):
 			result.append(builder_id)
 		return result
+	if rules.pig_basketball:
+		var lead := winning_team()
+		if lead >= 0:
+			result.assign(team_ids(lead))
+		return result
 	var leader := winner()
 	if leader != 0:
 		result.append(leader)
@@ -185,6 +253,8 @@ func winners() -> Array[int]:
 func has_winner() -> bool:
 	if rules.builder_vs_runners:
 		return team_score >= score_goal
+	if rules.pig_basketball:
+		return team_scores[0] >= rules.win_score or team_scores[1] >= rules.win_score
 	return players.values().any(func(p: Dictionary) -> bool: return p.score >= rules.win_score)
 
 
@@ -204,10 +274,15 @@ func open_lobby() -> void:
 	team_score = 0
 	team_earned.clear()
 	score_goal = 0
+	team_scores = [0, 0]
+	teams_earned = [[], []]
+	scored_team = -1
+	scored_points = 0
 	_joined.clear()
 	_anchors.clear()
 	called = false
 	for player: Dictionary in players.values():
+		player.team = -1
 		_wake_in_lobby(player)
 	_set_phase(Phase.LOBBY, 0.0)
 
@@ -286,6 +361,10 @@ func start_match(prop_defs: Dictionary) -> bool:
 	round_number = 0
 	team_score = 0
 	team_earned.clear()
+	team_scores = [0, 0]
+	teams_earned = [[], []]
+	scored_team = -1
+	scored_points = 0
 	runner_offers.clear()
 	runner_pick_left = 0.0
 	builder_weapon_pick = false
@@ -299,6 +378,16 @@ func start_match(prop_defs: Dictionary) -> bool:
 	for player: Dictionary in players.values():
 		player.score = 0
 		player.earned = []
+		player.team = -1
+	if rules.pig_basketball:
+		var ids := players.keys()
+		for i in range(ids.size() - 1, 0, -1):
+			var j := _rng.randi_range(0, i)
+			var swap: Variant = ids[i]
+			ids[i] = ids[j]
+			ids[j] = swap
+		for i in ids.size():
+			players[ids[i]].team = i % 2
 	_begin_pick(prop_defs)
 	return true
 
@@ -424,9 +513,13 @@ func pick_runner_item(player_id: int, index: int) -> bool:
 
 
 func _grant_gear(player_id: int, prop_id: StringName) -> void:
+	_grant_item(player_id, Registry.props[prop_id].item)
+
+
+func _grant_item(player_id: int, item_id: StringName) -> void:
 	var player: Dictionary = players[player_id]
 	player.picked_item = true
-	player.slots[0] = Registry.props[prop_id].item
+	player.slots[0] = item_id
 	player.fired[0] = 0
 	player.active = 0
 
@@ -776,8 +869,19 @@ func held_item(player_id: int) -> ItemDef:
 
 ## What a player attacks with: the item in hand, or their fists.
 func attack_of(player_id: int, heavy: bool) -> AttackDef:
+	if is_riding(player_id):
+		return null
 	var held := held_item(player_id)
+	if held and held.uses_ammo and held.shots > 0 and not heavy and ammo_of(player_id) <= 0:
+		return null
 	return (held if held else UNARMED).attack(heavy)
+
+
+func is_riding(player_id: int) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	return held != null and held.is_mount and bool(players[player_id].pig.get("ridden", false))
 
 
 func is_holding_hat(player_id: int) -> bool:
@@ -922,9 +1026,12 @@ func throw_item(player_id: int, at: Vector3, push: Vector3, yaw := 0.0) -> bool:
 	if not can_act(player_id) or held == null or not (held.is_thrown() or held.is_thrown_heavily()) or held.is_body:
 		return false
 	var player: Dictionary = players[player_id]
-	if not player.pig.is_empty():
+	var was_pig: bool = not player.pig.is_empty()
+	if was_pig:
 		player.pig.out = rules.knockout_seconds
 	_let_go(player, player.active, at, yaw, push)
+	if was_pig:
+		items[-1].thrown_from = at
 	if held.is_grenade: # The throw lights it. It bounces until the fuse runs out.
 		items[-1].merge({fuse = held.fuse_seconds, by = player_id})
 	elif items[-1].has("fuse"):
@@ -967,16 +1074,99 @@ func blow_up(player_id: int) -> Dictionary:
 	return blast
 
 
+## Loaded ammo in `slot` of `player_id` (active slot by default), or 0 if not an ammo weapon.
+func ammo_of(player_id: int, slot := -1) -> int:
+	var player: Dictionary = players[player_id]
+	var index: int = player.active if slot < 0 else slot
+	var item: ItemDef = Registry.items.get(player.slots[index])
+	if item == null or not item.uses_ammo:
+		return 0
+	return maxi(0, item.shots - player.fired[index])
+
+
+## Remaining jetpack fuel percentage (0..100) in `slot` of `player_id` (active slot by default).
+func jetpack_fuel_of(player_id: int, slot := -1) -> int:
+	if not players.has(player_id):
+		return 0
+	var player: Dictionary = players[player_id]
+	var index: int = player.active if slot < 0 else slot
+	var item: ItemDef = Registry.items.get(player.slots[index])
+	if item == null or not item.is_jetpack:
+		return 0
+	return clampi(item.shots - int(player.fired[index]), 0, item.shots)
+
+
+## Updates remaining jetpack fuel percentage on the active jetpack. Returns true if it changed.
+## When fuel drops from above 0 to 0, rolls `held.jetpack_explode_chance` to blow up the jetpack.
+func set_jetpack_fuel(player_id: int, fuel: int, blasts: Array[Dictionary] = [], roll := -1.0) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	if held == null or not held.is_jetpack:
+		return false
+	var player: Dictionary = players[player_id]
+	var prev_fuel := clampi(held.shots - int(player.fired[player.active]), 0, held.shots)
+	var used := clampi(held.shots - fuel, 0, held.shots)
+	if int(player.fired[player.active]) == used:
+		return false
+	player.fired[player.active] = used
+	if prev_fuel > 0 and used >= held.shots and held.blast != null and held.jetpack_explode_chance > 0.0:
+		var chance := randf() if roll < 0.0 else roll
+		if chance < held.jetpack_explode_chance:
+			player.slots[player.active] = &""
+			player.fired[player.active] = 0
+			blasts.append({id = held.id, by = player_id, holder = player_id})
+	return true
+
+
+func _can_player_reload(player_id: int) -> bool:
+	if rules.allow_reload:
+		return true
+	var map_def: MapDef = Registry.maps.get(next_map)
+	return map_def != null and map_def.builder_allow_reload and is_builder(player_id)
+
+
+## Max ammo for `item` under the current mode and map rules (0 when reloading is off).
+func max_ammo_of(item: ItemDef, player_id := 0) -> int:
+	return item.shots if item != null and item.uses_ammo and _can_player_reload(player_id) else 0
+
+
+## Whether `player_id` can reload the ammo weapon in their hand.
+func can_reload(player_id: int) -> bool:
+	var held := held_item(player_id)
+	if not can_act(player_id) or held == null or not held.uses_ammo:
+		return false
+	var max_ammo := max_ammo_of(held, player_id)
+	return max_ammo > 0 and ammo_of(player_id) < max_ammo
+
+
+## Refills the ammo weapon in hand up to its max ammo. Returns true if it did.
+func reload(player_id: int) -> bool:
+	if not can_reload(player_id):
+		return false
+	var player: Dictionary = players[player_id]
+	var held := held_item(player_id)
+	player.fired[player.active] = maxi(0, held.shots - max_ammo_of(held, player_id))
+	return true
+
+
 ## Uses up a shot of what a player has in hand. Returns true if it had one.
 func shoot(player_id: int) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or not held.shoots():
 		return false
+	if held.shots <= 0:
+		return true
 	var player: Dictionary = players[player_id]
+	if held.uses_ammo:
+		if ammo_of(player_id) <= 0:
+			return false
+		player.fired[player.active] += 1
+		return true
 	player.fired[player.active] += 1
 	if player.fired[player.active] >= held.shots:
 		player.fired[player.active] = 0
-		player.slots[player.active] = held.spent
+		player.slots[player.active] = &""
 	return true
 
 
@@ -1071,7 +1261,12 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	player.fired[slot] = fired
 	if chest_from != 0:
 		player.chest_from = chest_from
-	player.pig = pig if not pig.is_empty() else player.pig
+	if not pig.is_empty():
+		if Registry.items[id].is_mount and pig.health > 0 and pig.out <= 0.0:
+			pig.ridden = true
+		else:
+			pig.erase("ridden")
+		player.pig = pig
 	if fuse > 0.0 and not Registry.items[id].is_grenade: # Picking it up lights it. Whoever had it last gets the credit.
 		player.bomb = {fuse = fuse, by = player_id}
 		if health > 0:
@@ -1121,14 +1316,27 @@ func drop_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
 	return true
 
 
+## Forces a held item (such as a mount) onto the ground even when the holder is knocked out or dead.
+func release_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
+	if not players.has(player_id):
+		return false
+	var held := held_item(player_id)
+	if held == null or held.is_body:
+		return false
+	_drop_held(player_id, spot, yaw)
+	return true
+
+
 func _drop_held(player_id: int, spot: Vector3, yaw: float) -> void:
 	var player: Dictionary = players[player_id]
 	_drop(player, player.active, spot, yaw)
 
 
-## Falls from about the height of their hands.
+## Falls from about the height of their hands, or ground level when dismounting.
 func _drop(player: Dictionary, slot: int, spot: Vector3, yaw: float) -> void:
-	_let_go(player, slot, spot + Vector3.UP * LOOSE_DROP_HEIGHT, yaw)
+	var id: StringName = player.slots[slot]
+	var height := PIG_MIDDLE if id != &"" and Registry.items.has(id) and Registry.items[id].is_mount and player.pig.get("ridden", false) else LOOSE_DROP_HEIGHT
+	_let_go(player, slot, spot + Vector3.UP * height, yaw)
 
 
 ## Match puts bodies down itself, once it sees that they are no longer in hand.
@@ -1149,6 +1357,7 @@ func _let_go(player: Dictionary, slot: int, at: Vector3, yaw: float, push := Vec
 		items[-1].merge(player.bomb, true)
 		player.bomb = {}
 	if Registry.items[id].animal_health > 0:
+		player.pig.erase("ridden")
 		items[-1].pig = player.pig
 		player.pig = {}
 
@@ -1232,6 +1441,7 @@ func to_dict() -> Dictionary:
 		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, called = called,
 		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, builder_weapon_pick = builder_weapon_pick,
+		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
 		players = players.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
@@ -1253,6 +1463,10 @@ func from_dict(data: Dictionary) -> void:
 	runner_offers = data.get("runner_offers", [])
 	runner_pick_left = data.get("runner_pick_left", 0.0)
 	builder_weapon_pick = data.get("builder_weapon_pick", false)
+	team_scores = data.get("team_scores", [0, 0])
+	teams_earned = data.get("teams_earned", [[], []])
+	scored_team = data.get("scored_team", -1)
+	scored_points = data.get("scored_points", 0)
 	players = data.players
 	props = data.props
 	offers = data.offers
@@ -1288,11 +1502,13 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.brought = &""
 		player.statuses = {}
 		player.hat = player.outfit.hat
+		if rules.pig_basketball and player.get("team", -1) < 0:
+			player.team = 0 if team_ids(0).size() <= team_ids(1).size() else 1
 	items.clear()
 	runner_offers.clear()
 	runner_pick_left = 0.0
 	builder_weapon_pick = false
-	if rules.deal_seconds > 0.0:
+	if rules.deal_seconds > 0.0 or rules.pig_basketball:
 		props.clear()
 		offers.clear()
 		_joined.clear()
@@ -1322,8 +1538,13 @@ func _deal_runner_gear(prop_defs: Dictionary) -> void:
 	runner_pick_left = rules.roll_seconds + rules.pick_seconds
 
 
-## Fills the tray with weapons for the builder after their prop rounds.
+## Fills the tray with weapons for the builder after their prop rounds, or grants the map's fixed weapon.
 func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
+	var fixed: StringName = Registry.maps[next_map].builder_weapon if Registry.maps.has(next_map) else &""
+	if fixed != &"" and Registry.items.has(fixed):
+		if players.has(builder_id):
+			_grant_item(builder_id, fixed)
+		return false
 	var weapons := {}
 	for id: StringName in prop_defs:
 		if is_builder_weapon(prop_defs[id]):
@@ -1383,6 +1604,8 @@ func _begin_fight() -> void:
 		runner_offers.clear()
 		runner_pick_left = 0.0
 		builder_weapon_pick = false
+	scored_team = -1
+	scored_points = 0
 	fighters = players.size()
 	next_deal = 0.0
 	for player: Dictionary in players.values():

@@ -29,8 +29,14 @@ extends Resource
 ## One player is chosen at random to build and defend the finish; everyone else runs as a team, picking a weapon or
 ## potion each round while the builder places as many props as there are runners. `win_score` is points needed per runner.
 @export var builder_vs_runners := false
+## Two teams try to throw a pig through the opposing basketball hoop. No props or weapons; first team to `win_score` wins.
+@export var pig_basketball := false
+## From this round onward (0 = never), spawn a random weapon or potion at each map GearSpawn.
+@export var gear_from_round := 0
 ## How many items a player can carry.
 @export var slots := 2
+## Whether ammo weapons have their max ammo and can be reloaded. When false, their max ammo is 0.
+@export var allow_reload := false
 @export var score_seconds := 8.0
 ## Once everyone in the lobby is ready.
 @export var start_seconds := 5.0

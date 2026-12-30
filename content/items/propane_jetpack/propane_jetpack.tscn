@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/items/jetpack/jetpack_model.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/items/propane_jetpack/propane_jetpack.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/items/propane_jetpack/propane_jetpack.png" id="texture"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="CylinderMesh" id="outer_flame"]
+top_radius = 0.056
+bottom_radius = 0.0
+height = 0.44
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="outer_mat"]
+shading_mode = 0
+albedo_color = Color(1, 0.42, 0.08, 1)
+
+[sub_resource type="CylinderMesh" id="inner_flame"]
+top_radius = 0.032
+bottom_radius = 0.0
+height = 0.25
+radial_segments = 8
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="inner_mat"]
+shading_mode = 0
+albedo_color = Color(1, 0.92, 0.48, 1)
+
+[node name="PropaneJetpack" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Flames" type="Node3D" parent="."]
+visible = false
+
+[node name="Main" type="Node3D" parent="Flames"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, 0.018)
+
+[node name="Outer" type="MeshInstance3D" parent="Flames/Main"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.22, 0)
+mesh = SubResource("outer_flame")
+surface_material_override/0 = SubResource("outer_mat")
+
+[node name="Inner" type="MeshInstance3D" parent="Flames/Main"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.125, 0)
+mesh = SubResource("inner_flame")
+surface_material_override/0 = SubResource("inner_mat")

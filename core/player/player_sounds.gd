@@ -12,6 +12,7 @@ const HARD_LANDING := 14.0 ## Metres per second for a landing at full volume.
 var _player: Player
 var _slide: AudioStreamPlayer3D
 var _fly: AudioStreamPlayer3D
+var _jetpack: AudioStreamPlayer3D
 var _stance := Player.Stance.STAND
 var _was_on_floor := true
 var _air_time := 0.0
@@ -25,6 +26,8 @@ func _ready() -> void:
 	_player = get_parent()
 	_slide = Sfx.loop(&"slide_loop", self)
 	_slide.stream_paused = true
+	_jetpack = Sfx.loop(&"jetpack_loop", self)
+	_jetpack.stream_paused = true
 	if _player.is_local():
 		_fly = Sfx.loop(&"ghost_fly_loop", self)
 		_fly.stream_paused = true
@@ -37,6 +40,7 @@ func _physics_process(delta: float) -> void:
 		_fly.volume_db = lerpf(_fly.volume_db, lerpf(-24.0, 0.0, minf(_player.velocity.length() / Player.GHOST_SPEED, 1.0)), 0.15)
 	_listen_for_carrying()
 	var walking := _player.form == Player.Form.ALIVE and _player.alive and not _player.is_knocked_out()
+	_jetpack.stream_paused = not (walking and _player.jetpacking)
 	var sliding := walking and _player.stance == Player.Stance.SLIDE
 	_slide.stream_paused = not sliding and not (walking and _player.wall_slide != Vector3.ZERO)
 	if not _slide.stream_paused:

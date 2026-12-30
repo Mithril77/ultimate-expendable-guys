@@ -6,6 +6,8 @@ extends Resource
 ## Its sound, from content/sounds, and with "_hit" added for when it lands. The same as `move` if left empty.
 @export var sound := &""
 @export var damage := 35
+## Damage on a headshot, if above 0; otherwise uses `damage`.
+@export var head_damage := 0
 ## How many times that it does to placed props.
 @export var prop_damage_scale := 1.0
 ## If set, it lets go of the item at this speed, in metres per second, and whoever that hits first takes the damage.
@@ -24,6 +26,8 @@ extends Resource
 @export var cooldown := 0.0
 ## How hard it throws whoever it hits, in metres per second. Dead bodies too.
 @export var knockback := 7.0
+## Throws whoever fired this back with the same `knockback`, opposite to the shot.
+@export var self_knockback := false
 ## The chance that a hit knocks someone out, from 0 to 1.
 @export var knockout_chance := 0.0
 ## The same for a thrown hat that hits the head.

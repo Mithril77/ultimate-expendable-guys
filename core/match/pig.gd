@@ -35,6 +35,7 @@ var def: ItemDef
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
 var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
+var thrown_from := Vector3.INF ## Server only: where it was thrown from, for 2-point baskets.
 
 var _model: PigModel
 var _looks := StatusLooks.new()
@@ -61,6 +62,7 @@ var _fall_top := -INF
 static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	var loose := Pig.new()
 	loose.def = Registry.items[item.id]
+	loose.thrown_from = item.get("thrown_from", Vector3.INF)
 	loose._model = loose.def.scene.instantiate()
 	loose._model.position = Vector3.DOWN * MatchState.PIG_MIDDLE
 	loose.add_child(loose._model)
@@ -84,7 +86,7 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 func _add_shapes() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = MatchState.PIG_MIDDLE
-	capsule.height = 1.0
+	capsule.height = 1.25 if def.is_mount else 1.0
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
 	if def.is_person: # Upright, with its bottom as low as a pig's.
@@ -93,9 +95,9 @@ func _add_shapes() -> void:
 		_standing.rotation.x = 0.0
 		_standing.position.y = 0.8 - MatchState.PIG_MIDDLE
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
+	box.size = Vector3(0.48, 0.56, 0.96) if def.is_mount else Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
-	_lying.position = Vector3(0, 0.07, 0.06)
+	_lying.position = Vector3(0, 0.22, 0.0) if def.is_mount else Vector3(0, 0.07, 0.06)
 	if def.is_person:
 		var body := CapsuleShape3D.new() # Across, or it would stick in the ground when she drops.
 		body.radius = LimpBody.RADIUS

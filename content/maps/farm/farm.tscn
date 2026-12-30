@@ -38,6 +38,9 @@ size = Vector3(1, 60, 78)
 [sub_resource type="BoxShape3D" id="edge_z"]
 size = Vector3(46, 60, 1)
 
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(46, 1, 78)
+
 [sub_resource type="ShaderMaterial" id="ground_mat"]
 shader = ExtResource("ground")
 
@@ -105,6 +108,10 @@ shape = SubResource("edge_z")
 [node name="South" type="CollisionShape3D" parent="Edge"]
 position = Vector3(0, 28, 38.6)
 shape = SubResource("edge_z")
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 58.5, 0)
+shape = SubResource("edge_top")
 
 [node name="Shed" type="StaticBody3D" parent="."]
 position = Vector3(4, 0, 24)

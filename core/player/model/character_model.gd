@@ -33,6 +33,8 @@ var _half_turns := HalfTurns.new() ## Only needed while getting up.
 var _held: ItemDef
 var _stowed: ItemDef
 var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
+var _held_empty := false
+var _stowed_empty := false
 var _heading := 0.0 ## The body's turn away from the aim.
 var _last_yaw := 0.0
 var _stepping_round := false
@@ -186,19 +188,24 @@ func put_on(slot: StringName, id: StringName) -> void:
 
 
 ## Shows what is in the player's hand and on their back. Either can be null.
-func carry(held: ItemDef, stowed: ItemDef) -> void:
-	if held == _held and stowed == _stowed:
+func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := false) -> void:
+	if held == _held and stowed == _stowed and held_empty == _held_empty and stowed_empty == _stowed_empty:
 		return
+	var same_held := held == _held
 	_held = held
 	_stowed = stowed
+	_held_empty = held_empty
+	_stowed_empty = stowed_empty
 	for holder in _carried:
 		holder.queue_free()
 	_carried.clear()
-	_arm.item = null if held and (held.is_body or held.is_person) else held
+	_arm.riding = false
+	if not same_held:
+		_arm.item = null if held and (held.is_body or held.is_person or held.is_jetpack) else held
 	if held and not held.is_body:
-		_carried.append(_hold(_skeleton, held))
+		_carried.append(_hold(_skeleton, held, held_empty))
 	if stowed:
-		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed)))
+		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed), stowed_empty))
 
 
 ## Shows the bomb in their arms burning, with this many seconds to go.
@@ -210,26 +217,41 @@ func burn(seconds: float) -> void:
 
 ## Shows whether the pig in their arms is awake, knocked out or dead.
 func hold_pig(pig: Dictionary) -> void:
-	for holder in _carried:
+	var riding := _held != null and _held.is_mount and bool(pig.get("ridden", false))
+	_arm.riding = riding
+	if riding:
+		_arm.item = null
+	for i in _carried.size():
+		var holder := _carried[i]
 		var model := holder.get_child(0) as PigModel
 		if model:
-			model.held = true
+			if riding and holder is BoneAttachment3D:
+				holder.remove_child(model)
+				holder.queue_free()
+				var mount := Node3D.new()
+				mount.add_child(model)
+				add_child(mount)
+				model.transform = Transform3D.IDENTITY
+				_carried[i] = mount
+			model.held = not riding
 			if model is PrincessModel:
 				model.carrier = _player
 			model.show_pig(pig)
 
 
-func _hold(skeleton: Skeleton3D, item: ItemDef) -> Node3D:
+func _hold(skeleton: Skeleton3D, item: ItemDef, empty := false) -> Node3D:
 	if item.in_arms:
-		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS)
-	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP)
+		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS, empty)
+	if item.is_jetpack:
+		return _attach(skeleton, item, &"chest", ItemPose.ON_BACK_JETPACK, empty)
+	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP, empty)
 
 
-func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D) -> Node3D:
+func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D, empty := false) -> Node3D:
 	var holder := BoneAttachment3D.new()
 	skeleton.add_child(holder)
 	holder.bone_name = bone
-	var model: Node3D = item.scene.instantiate()
+	var model: Node3D = item.model_scene(empty).instantiate()
 	if item.is_hat:
 		Registry.cosmetics[item.id].paint(model)
 	if female and bone == &"hand_r":
@@ -307,6 +329,10 @@ func _process(delta: float) -> void:
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_half_turns.active = _get_up.active
+	var firing: bool = _held != null and _held.is_jetpack and _player.jetpacking and _player.form == Player.Form.ALIVE
+	for holder in _carried:
+		if holder.get_child(0) is JetpackModel:
+			holder.get_child(0).set_firing(firing)
 	if not is_visible_in_tree():
 		return
 	var heading := 0.0
@@ -315,8 +341,22 @@ func _process(delta: float) -> void:
 	# Turning the aim leaves the body where it was.
 	_heading = wrapf(_heading - wrapf(_player.rotation.y - _last_yaw, -PI, PI), -PI, PI)
 	_last_yaw = _player.rotation.y
+	_skeleton.position.y = lerpf(_skeleton.position.y, 0.14 if _arm.riding else 0.0, 1.0 - exp(-14.0 * delta))
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
+	elif _arm.riding:
+		_animation.play(&"idle", BLEND)
+		var local := _player.global_basis.inverse() * _player.velocity
+		local.y = 0.0
+		if local.length() >= 0.5:
+			var backwards := local.z > 0.5
+			if backwards:
+				local = -local
+			heading = atan2(-local.x, -local.z)
+		else:
+			planted = true
+		grounded = _player.ground_below(_player.collision_mask) != null
+		_air_time = 0.0
 	elif _player.stance == Player.Stance.MANTLE:
 		_play_once(&"mantle", 0.06, _animation.get_animation(&"mantle").length / _player.mantle_seconds())
 		var climb := _player.global_basis.inverse() * (_player.mantle_to - _player.mantle_from)

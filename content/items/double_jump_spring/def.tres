@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/double_jump_spring/spring.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/double_jump_spring/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Double Jump Spring"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+sound_material = &"metal"

@@ -31,7 +31,8 @@ static func create(item: Dictionary, simulated: bool) -> LooseItem:
 	loose.continuous_cd = true
 	loose.angular_damp = 1.0
 	var def: ItemDef = Registry.items[item.id]
-	var model: Node3D = (Registry.cosmetics[item.id].scene if def.is_hat else def.scene).instantiate()
+	var empty: bool = def.uses_ammo and def.shots > 0 and int(item.get("fired", 0)) >= def.shots
+	var model: Node3D = (Registry.cosmetics[item.id].scene if def.is_hat else def.model_scene(empty)).instantiate()
 	if def.is_hat:
 		Registry.cosmetics[item.id].paint(model)
 	if model is BombFuse and item.has("fuse"):

@@ -156,7 +156,7 @@ def color(p, n, soft, cloth):
     tone = np.where(cloth, CLOTH_TONE + .8 * weave, SKIN_TONE + skin)
     pick = lambda ramp: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ramp])[np.clip(tone, 0, len(ramp) - 1).astype(int)]
     blood = np.max([spot(.142, .08, .53, .035), spot(.47, .09, .82, .03), spot(0, .12, 1.641, .018)], 0)
-    nipple = front & (np.hypot(side - .122, z - 1.365) < .0155)
+    nipple = (soft[:, 1] > .25) & (np.hypot(side - .122, z - 1.365) < .0155)
     blood = np.where(nipple, .36, (blood > .45) * .22)[:, None]
     result = np.where(cloth[:, None], pick(CLOTH), pick(SKIN) * (1 - blood) + BLOOD * blood)
     column, row = np.floor(side * DENSITY + .5), np.floor(z * DENSITY + .5)
@@ -224,9 +224,10 @@ def closest(p, a, b, c):
     return best, far
 
 
-def unwrap(points, polygons, cloth, paint=color, width=SHEET):
-    """Returns the texture as rows from the bottom up, and each polygon's corners on it from 0 to 1."""
+def unwrap(points, polygons, cloth, paint=color, width=SHEET, atlas=None):
+    """Paint from the bottom up, packing new UVs or using an exported mesh's UVs and texture size."""
     points = np.array(points)
+    fixed, size = atlas if atlas is not None else (None, None)
     normals = []
     for f in polygons:
         q = points[list(f)]
@@ -244,8 +245,15 @@ def unwrap(points, polygons, cloth, paint=color, width=SHEET):
         for a, b in zip(f, f[1:] + f[:1]):
             at_edge.setdefault((min(a, b), max(a, b)), []).append(i)
     joined = {i: set() for i in range(len(polygons))}
-    for i, j in (pair for pair in at_edge.values() if len(pair) == 2):
-        if facing[i] == facing[j] and cloth[i] == cloth[j]:
+    for edge, pair in at_edge.items():
+        if len(pair) != 2:
+            continue
+        i, j = pair
+        if fixed is None:
+            joins = facing[i] == facing[j] and cloth[i] == cloth[j]
+        else:
+            joins = all(np.allclose(fixed[i][polygons[i].index(v)], fixed[j][polygons[j].index(v)]) for v in edge)
+        if joins:
             joined[i].add(j)
             joined[j].add(i)
     pieces, left = [], set(joined)
@@ -261,9 +269,15 @@ def unwrap(points, polygons, cloth, paint=color, width=SHEET):
     for piece in pieces:
         axes = [k for k in range(3) if k != facing[piece[0]][0]]
         # Half a pixel over, so the body's centre line runs down the middle of a pixel.
-        flat = {i: points[list(polygons[i])][:, axes] * DENSITY + .5 for i in piece}
+        if fixed is None:
+            flat = {i: points[list(polygons[i])][:, axes] * DENSITY + .5 for i in piece}
+        else:
+            flat = {i: np.round(fixed[i] * size, 4) for i in piece}
         low = np.floor(np.min([q.min(0) for q in flat.values()], 0)) - PAD
-        w, h = (np.ceil(np.max([q.max(0) for q in flat.values()], 0)) + PAD - low).astype(int)
+        high = np.ceil(np.max([q.max(0) for q in flat.values()], 0)) + PAD
+        if fixed is not None:
+            low, high = np.maximum(low, 0), np.minimum(high, size)
+        w, h = (high - low).astype(int)
         pixels = np.stack(np.meshgrid(np.arange(w) + .5, np.arange(h) + .5), -1).reshape(-1, 2) + low
         spot, way, smooth, stuff = np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros(w * h, bool)
         nearest = np.full(w * h, np.inf)
@@ -277,6 +291,15 @@ def unwrap(points, polygons, cloth, paint=color, width=SHEET):
                 smooth[closer] = weights[closer] @ soft[list(polygons[i])][[0, k, k + 1]]
                 way[closer], stuff[closer] = normals[i], cloth[i]
         painted.append((piece, flat, low, paint(spot, way, smooth, stuff).reshape(h, w, 3)))
+
+    if fixed is not None:
+        width, tall = size
+        sheet = np.zeros((tall, width, 3), np.uint8)
+        for _, _, low, image in painted:
+            x, y = low.astype(int)
+            h, w = image.shape[:2]
+            sheet[y:y + h, x:x + w] = image
+        return sheet, fixed
 
     # Pack the pieces in rows, tallest first.
     x = y = row = 0

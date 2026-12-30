@@ -29,6 +29,9 @@ const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
 const CHEST := -1 ## In `carrying`, for a chest or pig.
 const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
+const MOUNT := -3 ## And for riding a pony: faster and jumps higher.
+const MOUNT_SPEED := 1.45 ## Share of the normal speed while riding a pony.
+const MOUNT_JUMP := 1.32 ## Share of the normal jump speed while riding a pony.
 const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
 const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
@@ -96,6 +99,30 @@ const LIMP_REBOUND_MIN := 4.0 ## when they hit it at least this fast.
 const SPRINGING_SHARE := 0.9 ## Rising at this much of a bounce's speed means still coming off the pad.
 const SPRINGING := BOUNCE_SPEED * SPRINGING_SHARE
 
+const JETPACK_UP_ACCEL := 105.0 ## Beats GRAVITY (39.0) by 66 m/s^2 for strong, wild lift.
+const JETPACK_MAX_UP := 34.0 ## Much faster than a bouncy pad.
+const JETPACK_SIDE_ACCEL := 70.0 ## Strong directional rocket acceleration while holding a move key.
+const JETPACK_MAX_SPEED := 36.0 ## High top speed; momentum makes it hard to control.
+const JETPACK_CLICK_UP := 14.0 ## Strong initial upward kick on left click.
+const JETPACK_CLICK_SIDE := 14.0 ## Strong initial sideways kick on left click while moving.
+const JETPACK_CLICK_FUEL := 3.0 ## Extra fuel burst on ignition so tap-spamming still costs fuel.
+const JETPACK_BURN_RATE := 25.0 ## Percent of fuel burned per second (4 seconds total).
+const PROPANE_UP_ACCEL := 72.0 ## Half the net lift of the rare jetpack (72 - 39 = 33 m/s^2).
+const PROPANE_MAX_UP := 18.0
+const PROPANE_SIDE_ACCEL := 35.0 ## Half the sideways acceleration of the rare jetpack.
+const PROPANE_MAX_SPEED := 19.0
+const PROPANE_SPUTTER_SECONDS := 0.18 ## Length of each deterministic sputter window.
+const PROPANE_SPUTTER_CHANCE := 0.18 ## Share of windows where the propane jetpack briefly cuts out.
+
+const GRAPPLE_MIN_LENGTH := 1.8 ## Shortest the rope can be reeled in, in metres.
+const GRAPPLE_ATTACH_HEIGHT := 1.1 ## Chest height where the rope pulls on the player.
+const GRAPPLE_SWING_ACCEL := 26.0 ## Air steering acceleration to pump a swing with WASD.
+const GRAPPLE_REEL_SPEED := 11.0 ## How fast holding sprint shortens the rope.
+const GRAPPLE_PULL_MAX := 22.0 ## Max speed the rope pulls to take up slack or reel in.
+const GRAPPLE_MAX_SPEED := 32.0 ## Speed cap while swinging.
+const GRAPPLE_INITIAL_TUG := 6.0 ## Small pull toward the anchor when latching on.
+const GRAPPLE_RELEASE_BOOST := 5.5 ## Extra upward kick when jumping off a swing.
+
 const BODY_MEMORY := 128 ## Ticks. Replays never go back this far.
 const FLOOR_REACH := 0.35 ## This close to the ground still looks and sounds like standing on it.
 
@@ -137,6 +164,13 @@ var quick_until := 0
 var air_jump_until := 0 ## While a status lets the player jump again in the air.
 var air_jumped := false ## Since the feet last touched the ground.
 var inside_until := 0 ## While something has swallowed the player: out of sight, out of reach and not moving.
+var jetpack_fuel := -1.0 ## Remaining jetpack fuel (0..100) while holding one, or -1 when not.
+var jetpacking := false ## True on ticks where the jetpack is actively firing.
+var jetpack_mode := 0 ## 0: none, 1: rare jetpack (click), 2: propane jetpack (auto, weaker, sputters).
+var fire_held := false ## Whether fire was held on the previous tick (for jetpack click impulse).
+var grapple_active := false ## True while tethered to world geometry on a grapple rope.
+var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
+var grapple_length := 0.0 ## Current rope length in metres.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -264,22 +298,29 @@ func apply_data(data: Dictionary) -> void:
 			Sfx.play(&"fall_death" if fell else &"death", global_position + Vector3.UP * (6.0 if fell else 1.0))
 	alive = data.alive
 	_looks.follow(data.statuses)
-	visual.carry(Registry.items.get(data.slots[data.active]), _on_back(data))
+	var held_item: ItemDef = Registry.items.get(data.slots[data.active])
+	var held_empty: bool = held_item != null and held_item.uses_ammo and held_item.shots > 0 and int(data.fired[data.active]) >= held_item.shots
+	var stowed_slot := _on_back_slot(data)
+	var stowed_item: ItemDef = Registry.items.get(data.slots[stowed_slot]) if stowed_slot >= 0 else null
+	var stowed_empty: bool = stowed_item != null and stowed_item.uses_ammo and stowed_item.shots > 0 and int(data.fired[stowed_slot]) >= stowed_item.shots
+	visual.carry(held_item, stowed_item, held_empty, stowed_empty)
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():
 		visual.hold_pig(data.pig)
 	name_label.text = "%s (Builder)" % data.name if _match.state.is_builder(player_id) else data.name
+	var team := _match.state.team_of(player_id)
+	name_label.modulate = Color(1.0, 0.38, 0.32) if _match.state.rules.pig_basketball and team == 0 else Color(0.38, 0.68, 1.0) if _match.state.rules.pig_basketball and team == 1 else Color.WHITE
 	_shape.set_deferred(&"disabled", not alive and _ragdoll == null)
 
 
-## The first item in their other slots that shows there. Props are small enough to put away.
-func _on_back(data: Dictionary) -> ItemDef:
+## The index of the first item in their other slots that shows on their back, or -1. Props are small enough to put away.
+func _on_back_slot(data: Dictionary) -> int:
 	for i: int in data.slots.size():
 		var item: ItemDef = Registry.items.get(data.slots[i])
 		if i != data.active and item and item.places == &"":
-			return item
-	return null
+			return i
+	return -1
 
 
 ## Server only. Takes effect on the next simulated tick.
@@ -364,7 +405,7 @@ func put_down_spot(lift := 0.0) -> Vector3:
 func knock_back(push: Vector3, out_seconds := 0.0) -> void:
 	var flat := Vector3(push.x, 0, push.z)
 	var lift := (KNOCK_LIFT + flat.length() * KNOCK_LIFT_SHARE) * (LIMP_LIFT if out_seconds > 0.0 or is_limp() or not _match.state.players[player_id].alive else 1.0)
-	add_event({velocity = flat + Vector3.UP * lift, out = _to_ticks(out_seconds)})
+	add_event({velocity = flat + Vector3.UP * maxf(lift, push.y), out = _to_ticks(out_seconds)})
 
 
 ## Hides and freezes the player until the next respawn, or leaves their body lying there.
@@ -533,8 +574,14 @@ func is_settled() -> bool:
 	return spawn_count == _spawn_target
 
 
+## Server only: how many events have been scheduled on this player so far.
+func event_count() -> int:
+	return _events.size()
+
+
 func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	wall_slide = Vector3.ZERO
+	jetpacking = false
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
 	if multiplayer.is_server() and spawn_count != _spawn_target and tick >= _spawn_tick:
@@ -556,18 +603,28 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		air_jumped = false
 		carrying = 0
 		carried_by = 0
+		jetpack_fuel = -1.0
+		jetpacking = false
+		jetpack_mode = 0
+		fire_held = false
+		grapple_active = false
+		grapple_point = Vector3.ZERO
+		grapple_length = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
 	if form == Form.NONE:
 		velocity = Vector3.ZERO
+		grapple_active = false
 		return
 	var knocked := form != Form.GHOST and _take_events(tick)
 	_fit_collision(tick)
 	if carried_by != 0:
+		grapple_active = false
 		_step_carried()
 		return
 	if is_inside(tick):
+		grapple_active = false
 		velocity = Vector3.ZERO
 		fall_top = global_position.y
 		jump_tick = LONG_AGO
@@ -575,29 +632,39 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 			rotation.y = input.yaw
 			look_pitch = input.pitch
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	var ride := null if form == Form.GHOST else _ride(tick)
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
+		grapple_active = false
 		_step_stuck(delta, tick)
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	if form == Form.DEAD or form == Form.ALIVE and tick < out_until:
+		grapple_active = false
 		_step_limp(delta, tick, knocked)
 		jump_held = input.jump
+		fire_held = input.fire
 		return
 	rotation.y = input.yaw
 	look_pitch = input.pitch
 	if form == Form.GHOST:
+		grapple_active = false
 		_fly(delta)
 		return
 	if input.jump and not jump_held:
 		jump_tick = tick
 	if stance == Stance.MANTLE:
+		grapple_active = false
 		_step_mantle(tick)
+	elif grapple_active:
+		_step_grapple(delta, tick)
 	else:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
 	jump_held = input.jump
+	fire_held = input.fire
 
 
 ## Moves along with a flying platform during this tick, or gets shoved by one. Returns the one being ridden.
@@ -686,7 +753,79 @@ func _take_events(tick: int) -> bool:
 			quick_until = event.tick + event.quick
 		if event.has("air_jump"):
 			air_jump_until = event.tick + event.air_jump
+		if event.has("jetpack_fuel"):
+			jetpack_fuel = event.jetpack_fuel
+		if event.has("jetpack_mode"):
+			jetpack_mode = event.jetpack_mode
+		if event.has("grapple"):
+			if event.grapple is Vector3:
+				grapple_active = true
+				grapple_point = event.grapple
+				grapple_length = maxf(GRAPPLE_MIN_LENGTH, float(event.get("grapple_length", GRAPPLE_MIN_LENGTH)))
+				stance = Stance.STAND
+				ground_tick = LONG_AGO
+				var chest := global_position + Vector3.UP * GRAPPLE_ATTACH_HEIGHT
+				var to_anchor := grapple_point - chest
+				if to_anchor.length_squared() > 0.01:
+					velocity += to_anchor.normalized() * GRAPPLE_INITIAL_TUG
+					if is_on_floor() and velocity.y < 4.5:
+						velocity.y = 4.5
+			else:
+				grapple_active = false
 	return knocked
+
+
+## Swings from `grapple_point` on a rope of `grapple_length` while `fire` is held.
+## Releasing `fire` lets go cleanly, jump launches off, sprint reels in, and WASD pumps the swing.
+func _step_grapple(delta: float, tick: int) -> void:
+	_fit_shape()
+	_refresh_floor()
+	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
+	if jump_wanted:
+		grapple_active = false
+		jump_tick = LONG_AGO
+		ground_tick = LONG_AGO
+		fall_top = global_position.y
+		_move(Vector3(velocity.x, 0.0, velocity.z), maxf(velocity.y + GRAPPLE_RELEASE_BOOST, JUMP_SPEED))
+		return
+	if not input.fire or input.descend:
+		grapple_active = false
+		fall_top = global_position.y
+		_move(Vector3(velocity.x, 0.0, velocity.z), velocity.y - GRAVITY * delta)
+		return
+	if stance != Stance.STAND and _has_headroom():
+		stance = Stance.STAND
+	fall_top = global_position.y
+	wall_jumped = false
+	air_jumped = false
+	if input.sprint:
+		grapple_length = maxf(GRAPPLE_MIN_LENGTH, grapple_length - GRAPPLE_REEL_SPEED * delta)
+	var chest := global_position + Vector3.UP * GRAPPLE_ATTACH_HEIGHT
+	var to_anchor := grapple_point - chest
+	var dist := to_anchor.length()
+	var vel := velocity
+	var grounded := is_on_floor() and velocity.y < SPRINGING
+	vel.y -= GRAVITY * delta
+	var wish := (Basis(Vector3.UP, input.yaw) * input.movement).limit_length()
+	if not wish.is_zero_approx():
+		vel += wish * GRAPPLE_SWING_ACCEL * delta
+	if grounded and dist < grapple_length - 0.1:
+		var flat := _run(Vector3(vel.x, 0.0, vel.z), wish * _top_speed(), _grip() * delta)
+		vel = Vector3(flat.x, maxf(vel.y, 0.0), flat.z)
+	if dist > 0.01:
+		var dir := to_anchor / dist
+		var next_dist := (chest + vel * delta).distance_to(grapple_point)
+		if next_dist > grapple_length:
+			var outward := -vel.dot(dir)
+			if outward > 0.0:
+				vel += dir * outward
+		if dist > grapple_length:
+			var stretch := dist - grapple_length
+			vel += dir * minf(stretch / delta, GRAPPLE_PULL_MAX)
+		elif input.sprint:
+			vel += dir * minf(GRAPPLE_REEL_SPEED, dist / delta) * 0.35
+	vel = vel.limit_length(GRAPPLE_MAX_SPEED)
+	_move(Vector3(vel.x, 0.0, vel.z), vel.y)
 
 
 ## Held by the foot in a trap: can look around and fight, unless knocked out, but not go anywhere.
@@ -834,28 +973,48 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		wall_jumped = false
 		air_jumped = false
 
-	# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
-	var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
-	if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
+	var is_propane := jetpack_mode == 2
+	var wants_thrust := jetpack_fuel > 0.0 and (is_propane or input.fire)
+	var thrusting := wants_thrust and not (is_propane and _propane_sputters(tick))
+	var ignited := thrusting and not is_propane and not fire_held
+	if thrusting:
+		jetpacking = true
+		jetpack_fuel = maxf(0.0, jetpack_fuel - JETPACK_BURN_RATE * delta - (JETPACK_CLICK_FUEL if ignited else 0.0))
+		var base_rise := maxf(velocity.y, 0.0) if grounded else velocity.y
 		grounded = false
-		rise = JUMP_SPEED
-		jump_tick = LONG_AGO
 		ground_tick = LONG_AGO
-	elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
-		return
-	elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
-		var away := Vector3.ZERO if wall_jumped else _wall_beside()
-		if away != Vector3.ZERO:
-			flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
-			rise = WALL_JUMP_SPEED
-			wall_jumped = true
-			jump_tick = LONG_AGO
-		elif tick < air_jump_until and not air_jumped:
-			rise = JUMP_SPEED
-			air_jumped = true
-			jump_tick = LONG_AGO
+		var kick_up := JETPACK_CLICK_UP if ignited else 0.0
+		var up_accel := PROPANE_UP_ACCEL if is_propane else JETPACK_UP_ACCEL
+		var max_up := PROPANE_MAX_UP if is_propane else JETPACK_MAX_UP
+		rise = minf(base_rise + kick_up + (up_accel - GRAVITY) * delta, max_up)
+		if rise >= 0.0:
+			fall_top = global_position.y
+		if stance != Stance.STAND and _has_headroom():
+			stance = Stance.STAND
 
-	var low := grounded and input.descend
+	if not thrusting:
+		# Holding jump doesn't repeat it. Jumping out of a slide keeps the momentum.
+		var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
+		if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
+			grounded = false
+			rise = JUMP_SPEED * (MOUNT_JUMP if carrying == MOUNT else 1.0)
+			jump_tick = LONG_AGO
+			ground_tick = LONG_AGO
+		elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
+			return
+		elif not grounded and jump_wanted and carrying == 0 and not _is_landing():
+			var away := Vector3.ZERO if wall_jumped else _wall_beside()
+			if away != Vector3.ZERO:
+				flat = flat.slide(away) + away * maxf(flat.dot(away), WALL_JUMP_PUSH)
+				rise = WALL_JUMP_SPEED
+				wall_jumped = true
+				jump_tick = LONG_AGO
+			elif tick < air_jump_until and not air_jumped:
+				rise = JUMP_SPEED
+				air_jumped = true
+				jump_tick = LONG_AGO
+
+	var low := grounded and input.descend and carrying != MOUNT
 	if stance == Stance.SLIDE and not low:
 		slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	if not low:
@@ -867,7 +1026,13 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 			var boosted := maxf(flat.length(), minf(flat.length() + SLIDE_BOOST, SLIDE_BOOST_LIMIT))
 			flat = flat.normalized() * clampf(boosted, SLIDE_START_SPEED, SLIDE_MAX_START_SPEED)
 
-	if stance == Stance.SLIDE:
+	if thrusting:
+		if not wish.is_zero_approx():
+			var kick_side := JETPACK_CLICK_SIDE if ignited else 0.0
+			var side_accel := PROPANE_SIDE_ACCEL if is_propane else JETPACK_SIDE_ACCEL
+			var max_speed := PROPANE_MAX_SPEED if is_propane else JETPACK_MAX_SPEED
+			flat = (flat + wish * (kick_side + side_accel * delta)).limit_length(maxf(flat.length(), max_speed))
+	elif stance == Stance.SLIDE:
 		flat = _slide(flat, wish, grip, delta)
 		if flat.length() < SLIDE_END_SPEED:
 			stance = Stance.CROUCH
@@ -888,6 +1053,12 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 
 	_fit_shape()
 	_move(flat, rise)
+
+
+## Deterministic per-window sputter for the propane jetpack so rollback replays agree.
+func _propane_sputters(tick: int) -> bool:
+	var window := tick / maxi(1, _to_ticks(PROPANE_SPUTTER_SECONDS))
+	return rand_from_seed(hash([player_id, window, 77]))[0] / float(0xffffffff) < PROPANE_SPUTTER_CHANCE
 
 
 ## Server only. Whether landing now knocks the player out. The roll depends only on the tick,
@@ -922,7 +1093,7 @@ func _wall_beside() -> Vector3:
 
 
 func _carry_share() -> float:
-	return 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
+	return MOUNT_SPEED if carrying == MOUNT else 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
 
 
 ## Sprinting only works forwards, straight or diagonally.
