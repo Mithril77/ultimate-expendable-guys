@@ -5948,16 +5948,15 @@ def rooster_hat():
 
 
 def patchwork_pig():
-    """The pig swatch of the patchwork hood, with a padded snout and folded ears."""
+    """A patchwork pig hood with a padded snout and folded ears."""
     cloth = Cloth()
-    CLOTH, HEM, EAR, SNOUT, EYE_RIM, EYE = range(6)
+    CLOTH, HEM, EAR, SNOUT, EYE_RIM, EYE, NOSTRIL = range(7)
     pink = ["82525a", "a56a70", "c3898b", "dca2a2", "efb9b4", "f5ccc3"]
     lining = ["673d50", "914e60", "b16b7a", "cc8590", "e09ba3"]
     muzzle = ["7f4455", "a85d6c", "c67882", "dd9299", "eeb0ad"]
     dark = ["241d25", "392a32", "52343e", "62434b"]
-    centre = Vector((0, -.002, 1.694))
     hem = patchwork_hood(cloth, CLOTH, HEM)
-    stitches, tacks = [], []
+    stitches, tacks, eye_tacks = [], [], []
     patchwork_stitches(stitches, hem + hem[:1], 12, .028)
 
     order = {name: i for i, name in enumerate(cloth.points)}
@@ -5993,25 +5992,29 @@ def patchwork_pig():
         # Dark fabric eyes inset into a smaller, matching oval patch.
         normal = Vector((sign * .55, .84, 0)).normalized()
         across = Vector((sign * .84, -.55, 0))
-        base = Vector((sign * .073, .119, 1.733))
-        outline = [(math.cos(t) * .034, math.sin(t) * .039) for t in np.linspace(0, math.tau, 10, endpoint=False)]
+        base = Vector((sign * .076, .119, 1.741))
+        outline = [(math.cos(t) * .044, math.sin(t) * .050) for t in np.linspace(0, math.tau, 16, endpoint=False)]
 
         def eye_point(u, v):
             return on_canvas(base + across * u + Vector((0, 0, v)), normal)
 
         title = "pigeye" + tag
-        for r, (size, depth) in enumerate(((1, .001), (.90, .013), (.68, .015), (.56, .009))):
+        for r, (size, depth) in enumerate(((1, .002), (.94, .013), (.82, .016), (.73, .010))):
             for c, (u, v) in enumerate(outline):
                 cloth.add(f"{title}{r}_{c}", eye_point(u * size, v * size) + normal * depth, body.HEAD)
         for r in range(3):
             for c in range(len(outline)):
                 d = (c + 1) % len(outline)
                 cloth.face(f"{title}{r}_{c} {title}{r}_{d} {title}{r+1}_{d} {title}{r+1}_{c}", EYE_RIM, base - normal)
-        cloth.face([f"{title}3_{c}" for c in range(len(outline))], EYE, base - normal)
-        trace = [eye_point(u * 1.24, v * 1.23) for u, v in outline]
-        patchwork_stitches(tacks, trace + trace[:1], 10, .011)
+        centre = title + "_centre"
+        cloth.add(centre, eye_point(0, 0) + normal * .013, body.HEAD)
+        for c in range(len(outline)):
+            d = (c + 1) % len(outline)
+            cloth.face([f"{title}3_{c}", f"{title}3_{d}", centre], EYE, base - normal)
+        trace = [eye_point(.051 * math.cos(t), .058 * math.sin(t)) for t in np.linspace(-1.06, 1.78, 13)]
+        patchwork_stitches(eye_tacks, trace, 6, .011)
 
-    # The snout is a short, broad cushion. Its front panel carries embroidered nostrils.
+    # The snout is a short, broad cushion with two inset nostrils on its front panel.
     front = Vector((0, 1, 0))
     snout_z = 1.651
     outline = [(math.sin(t), math.cos(t)) for t in np.linspace(0, math.tau, 16, endpoint=False)]
@@ -6026,31 +6029,50 @@ def patchwork_pig():
         for c in range(len(outline)):
             d = (c + 1) % len(outline)
             cloth.face(f"snout{r}_{c} snout{r}_{d} snout{r+1}_{d} snout{r+1}_{c}", SNOUT, (0, .162, snout_z))
-    cloth.face([f"snout4_{c}" for c in range(len(outline))], SNOUT, (0, .163, snout_z))
+    # Join each half of the front to an oval rim, then turn that rim into the snout.
+    divider = []
+    for c, offset in enumerate((-.018, 0, .018)):
+        name = f"snout_divide{c}"
+        cloth.add(name, (0, .226, snout_z + offset), body.HEAD)
+        divider.append(name)
+    for side, tag in ((1, "r"), (-1, "l")):
+        edge = [f"snout4_{(side * c) % len(outline)}" for c in range(9)] + divider
+        middle = Vector((side * .031, .226, snout_z - .002))
+        inside = middle - Vector((0, .060, 0))
+        for c, vertex in enumerate(edge):
+            heading = cloth.points[vertex] - middle
+            angle = math.atan2(heading.z, heading.x)
+            for r, (wide, tall, depth) in enumerate(((.016, .021, 0), (.012, .016, -.008))):
+                oval = Vector((wide * math.cos(angle), depth, tall * math.sin(angle)))
+                cloth.add(f"nostril{tag}{r}_{c}", middle + oval, body.HEAD)
+        for c, vertex in enumerate(edge):
+            d = (c + 1) % len(edge)
+            cloth.face([vertex, edge[d], f"nostril{tag}0_{d}", f"nostril{tag}0_{c}"], SNOUT, inside)
+            cloth.face(f"nostril{tag}0_{c} nostril{tag}0_{d} nostril{tag}1_{d} nostril{tag}1_{c}", SNOUT, inside)
+        cloth.face([f"nostril{tag}1_{c}" for c in range(len(edge))], NOSTRIL, inside)
     seam = [cloth.points[f"snout3_{c}"] for c in range(len(outline))]
     patchwork_stitches(stitches, seam + seam[:1], 14, .014)
     rim = [on_canvas((u * .082, .14, snout_z + .005 + v * .054), front) for u, v in outline]
     patchwork_stitches(tacks, rim + rim[:1], 15, .011)
 
     def paint(p, n, stuff):
-        x, y, z = p.T
         shade = (n[:, 2] > .32).astype(int) - (n[:, 2] < -.28)
         result = np.zeros((len(p), 3), dtype=int)
         for own, colors, tone in ((CLOTH, pink, 3 + shade), (HEM, pink, 1 + shade),
                                   (EAR, lining, 3 + shade), (SNOUT, muzzle, 3 + shade),
-                                  (EYE_RIM, lining, 2 + shade), (EYE, dark, 1 + shade)):
+                                  (EYE_RIM, lining, np.full(len(p), 3)), (EYE, dark, np.full(len(p), 1)),
+                                  (NOSTRIL, dark, np.full(len(p), 2))):
             mask = stuff == own
             result[mask] = dye(colors, tone[mask])
         ear = stuff == EAR
         piping = plate_edge(p[ear], ear_piping) < .010
         result[ear] = np.where(piping[:, None], dye(pink, 4 + shade[ear]), result[ear])
-        oval = ((np.abs(x) - .032) / .015)**2 + ((z - snout_z + .004) / .019)**2
-        nostrils = (stuff == SNOUT) & (y > .218) & (oval < 1)
-        result[nostrils] = dye(dark, 2 + shade[nostrils])
-        main_threads = plate_edge(p, stitches) < .007
-        base_threads = ((stuff == CLOTH) & (plate_edge(p, tacks) < .005))
+        main_threads = np.isin(stuff, (HEM, EAR, SNOUT)) & (plate_edge(p, stitches) < .007)
+        base_threads = (stuff == CLOTH) & (plate_edge(p, tacks) < .005)
+        eye_threads = (stuff == CLOTH) & (plate_edge(p, eye_tacks) < .0055)
         thread = np.where((stuff == HEM)[:, None], rgb("70444f"), rgb("a06569"))
         result = np.where(main_threads[:, None], thread, result)
+        result = np.where(eye_threads[:, None], rgb("b78185"), result)
         return np.where(base_threads[:, None], rgb("af7276"), result)
 
     points, faces, painted, second, *_ = cloth.result(paint)
