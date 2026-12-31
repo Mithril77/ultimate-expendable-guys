@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/hi_vis_vest/hi_vis_vest.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hi_vis_vest/hi_vis_vest_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hi-Vis Vest"
+slot = &"upper"
+rarity = 0
+bone = &""
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(0.541, 0.941, 0.102, 1), Color(1.000, 0.416, 0.071, 1)])

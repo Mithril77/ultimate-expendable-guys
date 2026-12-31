@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/traffic_cone/traffic_cone.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/traffic_cone/traffic_cone_1.png" id="color_1"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Traffic Cone"
+slot = &"hat"
+shared = true
+rarity = 1
+hair_fit = 1
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1")])
+swatches = Array[Color]([Color(1.000, 0.416, 0.071, 1), Color(0.541, 0.941, 0.102, 1)])
