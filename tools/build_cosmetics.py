@@ -135,16 +135,16 @@ SKATE = ["16282b", "22403f", "315a58", "437572", "5b908a", "7dada4"] + ["17181a"
 COLORS["skate_helmet"] = ("SKATE", [["0e0e10", "18181b", "242428", "323237", "44444a", "5c5c63"] + SKATE[6:], ["35120f", "511c18", "712a23", "8f3a31", "a85147", "c0736a"] + SKATE[6:], ["2f2d29", "7f796e", "9b9589", "b0a99c", "c3bdb0", "d5d0c5"] + SKATE[6:]])  # Black, red, bone.
 TEAM = "GOOSEFIST"  # Whose hockey jersey, pants and helmet.
 COLORS |= {name: ("TEAM", [team for team in HOCKEY_TEAMS if team != TEAM]) for name in ("hockey_jersey", "hockey_pants", "hockey_helmet")}
-# The construction worker: neon cloth (0-5), the strips under the tape (6-8), the tape (9-12), and black hems with a pen (13-14, 14 is lighter).
-NEON_GREEN = ["2c5a06", "4b930a", "6cc50f", "8af01a", "a9ff45", "c8ff7a"]
-NEON_ORANGE = ["7a2503", "b03a05", "e0520a", "ff6a12", "ff8636", "ffa765"]
-TAPE = ["77797a", "9c9e9e", "c0c2c0", "dcdedb"] + ["1a1a1c", "2b2b2e"]
-HI_VIS = NEON_GREEN + ["b03a05", "ff6a12", "ff8636"] + TAPE
-COLORS["hi_vis_vest"] = ("HI_VIS", [NEON_ORANGE + ["86a80a", "c6ee1e", "dcff55"] + TAPE])
+# The construction worker: faded neon cloth (0-5), the strips under the tape (6-8), the tape (9-12), and black hems with a pen (13-14, 14 is lighter).
+NEON_GREEN = ["2a3313", "46541b", "667826", "84973a", "9daf52", "b3c270"]
+NEON_ORANGE = ["3f1a0d", "6b2d15", "95441f", "b55a2c", "c87443", "d69264"]
+TAPE = ["55534d", "74716a", "918d84", "a8a49a"] + ["1a1a1c", "2b2b2e"]
+HI_VIS = NEON_GREEN + NEON_ORANGE[1:4] + TAPE
+COLORS["hi_vis_vest"] = ("HI_VIS", [NEON_ORANGE + ["6b7a2c", "93a447", "a9b862"] + TAPE])
 # The hard hat: shell (0-5), and lining (6-8). The cone: plastic (0-5), its inside (6-7), and the bands (8-10).
-HARD_HAT = ["5e4406", "96700c", "c99a14", "e8b81e", "f5cc3e", "fbe07c"] + ["121213", "1d1d1f", "2a2a2d"]
-COLORS["hard_hat"] = ("HARD_HAT", [NEON_ORANGE + HARD_HAT[6:], NEON_GREEN + HARD_HAT[6:], ["5b5b58", "8c8c88", "b7b7b2", "d6d6d0", "e6e6e1", "f4f4f0"] + HARD_HAT[6:]])  # Orange, green, white.
-CONE_TONES = NEON_ORANGE + ["1c0b04", "3a1506"] + ["9c9e9e", "cfd1ce", "ecedea"]
+HARD_HAT = ["3f2c0f", "6a4b18", "957026", "b28b36", "c2a04f", "cfb471"] + ["121213", "1d1d1f", "2a2a2d"]
+COLORS["hard_hat"] = ("HARD_HAT", [NEON_ORANGE + HARD_HAT[6:], NEON_GREEN + HARD_HAT[6:], ["4a4740", "7a756a", "9b9589", "b0a99c", "c3bdb0", "d0cabd"] + HARD_HAT[6:]])  # Orange, green, white.
+CONE_TONES = NEON_ORANGE + ["1c0b04", "3a1506"] + ["77736a", "a39f95", "b8b3a7"]
 COLORS["traffic_cone"] = ("CONE_TONES", [NEON_GREEN + ["0c1604", "1c3207"] + CONE_TONES[8:]])
 BRASS = ["4a3518", "7a5b2a", "a08044"]
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
@@ -8021,6 +8021,8 @@ blade2 rib5 rib6 blade3
         tone = np.where(front & (np.abs(x - .132) < .0040) & (z > 1.247) & (z < 1.290), 14, tone)
         hem = plate_edge(q, hems)
         tone = np.where(hem < .0085, 13 + (shade > 0), tone)
+        dirt = grime(p, z - .925, .11) & (tone < 13) & ~np.isin(tone, (0, 6, 9))
+        tone = np.where(dirt, tone - 1, tone)
         lining = np.where(hem < .0085, 13, 1 + (np.mod(across + row, 4) == 0))
         return dye(HI_VIS, np.select([stuff == LINING, stuff == EDGE], [lining, 13], tone))
 
@@ -8096,13 +8098,14 @@ def hard_hat():
         turn = np.degrees(np.arctan2(side, ahead / 1.09))
         above = z - (1.722 - .012 * (1 - np.cos(np.radians(turn))) / 2)
         tone = 3 + (n[:, 2] > .62).astype(int) - (n[:, 2] < .1)
-        tone = np.where((n[:, 2] > .40) & (n[:, 2] < .72) & (np.abs(turn - 40) < 14) & (above > .05), 5, tone)  # A dull shine.
+        tone = np.where(grime(p, above - .012, .060) & (n[:, 2] > -.5), tone - 1, tone)  # Dirt that gathers above the brim.
         tone = np.where(stuff == CREASE, 1, tone)  # Where the brim starts.
         tone = np.where((n[:, 2] < -.5), 1, tone)
         # Scuffs, and a slot in each side.
         tone = np.where((np.hypot(ahead + .02, (z - 1.752) * 2.2) < .016) & (np.abs(n[:, 0]) > .6), 0, tone)
-        tone = np.where((np.hypot(p[:, 0] - .085, (ahead - .05) * .5) < .009) & (n[:, 2] > .3), 2, tone)
-        ridge = 4 + (n[:, 2] > .75) - 2 * (n[:, 2] < .2)
+        tone = np.where((np.hypot(p[:, 0] - .085, (ahead - .05) * .5) < .009) & (n[:, 2] > .3), 1, tone)
+        tone = np.where((np.hypot(p[:, 0] + .060, (ahead - .085) * .6) < .008) & (n[:, 2] > .3), 1, tone)
+        ridge = 3 + (n[:, 2] > .75) - (n[:, 2] < .2)
         lining = 6 + (z < 1.742) + (n[:, 2] > -.2)
         return dye(HARD_HAT, np.select([stuff == LINING, stuff == RIDGE], [lining, ridge], tone))
 
@@ -8172,7 +8175,7 @@ def traffic_cone():
                 moved[name] = Vector((0, MIDDLE, BASE)) + Vector(middles[k]) + up * (h - STEPS[k]) + Vector((0, 0, 1)).rotation_difference(up) @ flat
         return moved
 
-    REST, FURTHER = (26, -20), 62
+    REST, FURTHER = (26, -20), 40
     shapes = {f"cone_{title}": bent(REST[0] + right * FURTHER, REST[1] + ahead * FURTHER) for title, right, ahead in (("left", -1, 0), ("right", 1, 0), ("forward", 0, 1), ("back", 0, -1))}
     cloth.points.update(bent(*REST))
     middles, ups, _ = spine(*REST)
@@ -8189,9 +8192,10 @@ def traffic_cone():
         # Tyre marks and scrapes from a hard life.
         tone = np.where((np.abs(h - .100 - .0009 * np.abs(turn - 60)) < .0055) & (np.abs(turn - 60) < 34), 2 - (np.mod(np.floor(turn / 5), 3) == 0), tone)
         tone = np.where((np.abs(h - .290 + .0010 * (turn + 100)) < .0045) & (np.abs(turn + 100) < 22), 2, tone)
-        tone = np.where(h > TALL - .008, 4, tone)
+        tone = np.where(grime(p, h - .040, .13) & (tone != 8), tone - 1, tone)
         foot = 3 + (n[:, 2] > .5) - (np.abs(n[:, 2]) < .4) - 2 * (n[:, 2] < -.5)
-        foot = np.where((n[:, 2] > .5) & (np.maximum(side, np.abs(ahead)) > .194), 5, foot)
+        foot = np.where((n[:, 2] > .5) & (np.maximum(side, np.abs(ahead)) > .194), 4, foot)
+        foot = np.where(grime(p, .205 - np.maximum(side, np.abs(ahead)), .06), foot - 1, foot)
         return dye(CONE_TONES, np.select([stuff == LINING, stuff == FOOT], [np.where(n[:, 2] < -.5, 6, 7), foot], tone))
 
     points, polygons, painted, second, *_ = cloth.result(paint)

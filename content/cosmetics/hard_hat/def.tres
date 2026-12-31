@@ -16,4 +16,4 @@ hair_fit = 1
 bone = &"head"
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
-swatches = Array[Color]([Color(0.910, 0.722, 0.118, 1), Color(1.000, 0.416, 0.071, 1), Color(0.541, 0.941, 0.102, 1), Color(0.839, 0.839, 0.816, 1)])
+swatches = Array[Color]([Color(0.698, 0.545, 0.212, 1), Color(0.710, 0.353, 0.173, 1), Color(0.518, 0.592, 0.227, 1), Color(0.690, 0.663, 0.612, 1)])
