@@ -54,7 +54,7 @@ func test_cosmetics_fit_the_body() -> void:
 	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():
 		var skeleton: Skeleton3D = bodies[int(def.female)].find_child("Skeleton3D")
-		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face", &"skin"]) and (def.her_skin != null) == (def.slot == &"skin") and def.display_name != "", "%s: missing scene, skin or name" % def.id)
+		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face", &"skin"] and def.bones == null) and (def.her_skin != null) == (def.slot == &"skin" and def.bones == null) and (def.her_bones != null) == (def.bones != null) and (def.bones == null or def.slot == &"skin") and def.display_name != "", "%s: missing scene, skin or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
 		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
 		if def.slot == &"hair" and def.scene and not def.base in [&"shaved", &"buzz_cut", &"female/shaved"]: # Those are too thin to need it.

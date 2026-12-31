@@ -27,7 +27,7 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Undergarments** (slot `under`) are always painted on the body, never a 3D piece, so they have no scene. Their `skin` and `colors` hold only the cloth, see-through elsewhere, and go over the skin colour. They are made by `tools/build_undergarments.py` for both. Run it again after changing a body or its paint. A new one, and a new face, needs `mipmaps/generate=true` in its `.png.import`, or it shimmers from afar.
 
-**Skin colours** (slot `skin`) are for both bodies, like hats: a cosmetic each in `content/cosmetics/`, with `shared`, `skin` for his bare body and `her_skin` for hers. To add one, add its palette to `SKINS` in `tools/build_undergarments.py`, run that, and copy `bronze/def.tres`. Never paint skin into anything else: hair that it shows through goes in `ON_SKIN` in `tools/build_cosmetics.py` and sets `on_skin`.
+**Skin colours** (slot `skin`) are for both bodies, like hats: a cosmetic each in `content/cosmetics/`, with `shared`, `skin` for his bare body and `her_skin` for hers. To add one, add its palette to `SKINS` in `tools/build_undergarments.py`, run that, and copy `bronze/def.tres`. One that replaces the whole body has `bones` and `her_bones` instead: see `skeleton`, made by `tools/build_skeleton.py`. Never paint skin into anything else: hair that it shows through goes in `ON_SKIN` in `tools/build_cosmetics.py` and sets `on_skin`.
 
 **Eye colours** (slot `eyes`) are for both bodies too, and set `shared`. The four in `eyes` are starters; one to unlock is a cosmetic of its own, with only a swatch.
 

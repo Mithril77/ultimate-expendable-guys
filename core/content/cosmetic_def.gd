@@ -15,6 +15,8 @@ enum HairFit { LOOSE, SQUEEZED, BUZZED }
 const HIS_HAIR: Array[Color] = [Color8(43, 28, 21), Color8(59, 40, 29), Color8(76, 53, 39), Color8(93, 67, 50)]
 const HER_HAIR: Array[Color] = [Color8(50, 28, 21), Color8(72, 41, 29), Color8(97, 58, 41), Color8(124, 79, 56)]
 const SKIN := preload("res://core/player/model/skin.gdshader")
+const SKIN_HOLLOW := preload("res://core/player/model/skin_hollow.gdshader")
+const BODY_PARTS: Array[NodePath] = [^"Body", ^"Torso", ^"Legs"]
 ## From the male's head to the female's, for hats picked up from him. Scaled about HEAD_BASE like hers in tools/build_character_female.py.
 const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0), Vector3(0, 0, 1.023)), Vector3(0, 0.001, 0.0392)) ## Hers is narrower, but as deep.
 
@@ -28,6 +30,8 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.
 @export var skin_upper: Texture2D ## Optional upper half for split undergarments, hidden when an upper item is worn with hide_under.
 @export var her_skin: Texture2D ## Only for skin colours: the same for the female.
+@export var bones: PackedScene ## Only for skin colours: a skeleton in place of the body, for the male. Only the eyes and undergarments of the body still show.
+@export var her_bones: PackedScene ## The same for the female.
 @export var on_skin := false ## Only for thin hair: its textures are see-through where the skin shows.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
 @export var painted_lids := false ## Only for faces: closed eyes have the swatch's colour, so each colour has its own.
@@ -67,8 +71,10 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 		skeleton.set_meta(&"hair_color", self)
 	elif slot == &"face":
 		_paint_face(skeleton)
-	elif skin:
+	elif skin or bones:
 		_paint_body(skeleton, on_female)
+		if bones:
+			return _attach_skinned(skeleton, her_bones if on_female else bones)
 	if scene == null:
 		var nothing := Node3D.new()
 		skeleton.add_child(nothing)
@@ -192,21 +198,26 @@ func _paint_body(skeleton: Skeleton3D, on_female: bool) -> void:
 	var layer := &"albedo" if slot == &"skin" else &"under"
 	var own := her_skin if slot == &"skin" and on_female else texture if texture else skin
 	var upper := texture_upper if texture_upper else skin_upper
-	for part: NodePath in [^"Body", ^"Torso", ^"Legs"]:
+	for part in BODY_PARTS:
 		var mesh: MeshInstance3D = skeleton.get_node(part)
 		for surface in mesh.mesh.get_surface_count():
 			if not mesh.get_surface_override_material(surface): # An own copy, or everyone would change.
 				mesh.set_surface_override_material(surface, mesh.mesh.surface_get_material(surface).duplicate())
 			var mat := mesh.get_surface_override_material(surface) as ShaderMaterial
 			mat.set_shader_parameter(layer, own)
+			if slot == &"skin":
+				mat.set_shader_parameter(&"hollow", bones != null)
 			if slot == &"under":
 				mat.set_shader_parameter(&"under_upper", upper)
 	if slot == &"skin": # Also for the eyelids, and hair that is already on.
 		skeleton.set_meta(&"skin_tone", swatch)
+		skeleton.set_meta(&"hollow", bones != null)
 		for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 			var material := mesh.get_surface_override_material(0) as ShaderMaterial
 			if material:
 				material.set_shader_parameter(&"skin_tone", swatch)
+				if material.shader in [SKIN, SKIN_HOLLOW]:
+					material.shader = shader_on(skeleton)
 
 
 func _paint_face(skeleton: Skeleton3D) -> void:
@@ -220,8 +231,13 @@ func _paint_face(skeleton: Skeleton3D) -> void:
 	material.set_shader_parameter(&"drawn_brows", drawn_brows)
 
 
-func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
-	var model: Node = scene.instantiate()
+## For the body and clothes. On a skeleton there is no body to fill the clothes, so their insides show too.
+static func shader_on(skeleton: Skeleton3D) -> Shader:
+	return SKIN_HOLLOW if skeleton.get_meta(&"hollow", false) else SKIN
+
+
+func _attach_skinned(skeleton: Skeleton3D, from := scene) -> MeshInstance3D:
+	var model: Node = from.instantiate()
 	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
 	mesh.owner = null
 	mesh.get_parent().remove_child(mesh)
@@ -234,7 +250,7 @@ func _attach_skinned(skeleton: Skeleton3D) -> MeshInstance3D:
 	for surface in mesh.mesh.get_surface_count():
 		var painted: BaseMaterial3D = mesh.mesh.surface_get_material(surface)
 		var material := ShaderMaterial.new() # Keeps bent polygons flat, like the body's.
-		material.shader = SKIN
+		material.shader = shader_on(skeleton)
 		if on_skin:
 			material.set_shader_parameter(&"under", texture if texture else painted.albedo_texture)
 			material.set_shader_parameter(&"on_skin", true)

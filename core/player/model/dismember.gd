@@ -30,6 +30,7 @@ static func cut(skeleton: Skeleton3D, bones: Array[int]) -> void:
 			up = skeleton.get_bone_parent(up)
 		piece_of.append(bones.find(up) + 1)
 
+	var hollow: bool = skeleton.get_meta(&"hollow", false)
 	var flesh := SurfaceTool.new()
 	flesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var body_edges := {} # The parts of the body share their wounds; clothes have their own.
@@ -39,8 +40,10 @@ static func cut(skeleton: Skeleton3D, bones: Array[int]) -> void:
 		var is_body := mesh.name in [&"Body", &"Torso", &"Legs"]
 		var edges := body_edges if is_body else {}
 		_split(mesh, skeleton, bones, piece_of, edges)
-		if not is_body:
+		if not is_body and not hollow:
 			_close(flesh, edges, skeleton, bones)
+	if hollow: # A skeleton has no flesh to close.
+		return
 	_close(flesh, body_edges, skeleton, bones)
 
 	var wounds := MeshInstance3D.new()

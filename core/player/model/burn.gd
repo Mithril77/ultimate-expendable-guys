@@ -13,6 +13,8 @@ static func blacken(model: Node3D) -> void:
 			var old := mesh.get_active_material(surface)
 			var texture: Texture2D
 			if old is ShaderMaterial:
+				if old.get_shader_parameter(&"hollow"): # Only undergarments round a skeleton, and those burn up.
+					mesh.hide()
 				texture = old.get_shader_parameter(&"albedo")
 				if texture == null: # Thin hair.
 					texture = old.get_shader_parameter(&"under")

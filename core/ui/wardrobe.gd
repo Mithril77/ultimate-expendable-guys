@@ -26,6 +26,7 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 ## Slot -> [its choice, its swatches]
 var _rows: Dictionary[StringName, Array] = {}
 var _beard: Control ## Its whole section. Only for the male.
+var _face: Control ## Its whole section. Not for a skeleton.
 var _hide_under: CheckBox
 
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
@@ -126,6 +127,8 @@ func _add_section(slot: StringName, page: Container) -> void:
 	_rows[slot] = [choice, swatches]
 	if slot == &"beard":
 		_beard = section
+	elif slot == &"face":
+		_face = section
 
 
 func _set_hide_under(hide: bool) -> void:
@@ -217,6 +220,8 @@ func _choose(slot: StringName, id: StringName) -> void:
 			for color in Outfit.colors(base):
 				swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
 	stage.model.put_on(slot, id)
+	if slot == &"skin":
+		_face.visible = def.bones == null
 	if id != _outfit[slot]:
 		_outfit[slot] = id
 		for cover: StringName in [&"upper", &"lower"]: # Out of the way while they choose what is under them.
