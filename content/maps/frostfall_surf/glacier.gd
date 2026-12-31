@@ -13,11 +13,21 @@ const LOOKS: Array[Array] = [ # Texture and tint of each.
 const TEXTURE_SIZE := 4.0 ## Metres.
 const LIGHT := Vector3(0.55, 0.76, 0.35)
 const SIDES := 9
-const PLATEAUS := [
-	Vector3(-20, 96, 72), Vector3(20, 84, 52),
-	Vector3(-20, 68, 24), Vector3(20, 56, 0),
-	Vector3(-20, 40, -24), Vector3(20, 32, -44),
-	Vector3(-20, 16, -68), Vector3(20, 8, -88),
+const Course := preload("res://content/maps/frostfall_surf/course.gd")
+const FLOOR := -32.0 ## Where the ice goes down to, below the clouds.
+## Middles of the tops people can stand and build on, and their sizes. All in line with the tiles.
+const TERRACES: Array[Array] = [
+	[Vector3(0, 32, 102), Vector2(16, 12)], # The start
+	[Vector3(0, 20, 32), Vector2(24, 16)],
+	[Vector3(0, 12, -32), Vector2(24, 16)],
+	[Vector3(0, 0, -114), Vector2(16, 20)], # The finish
+]
+const PLATEAUS: Array[Vector3] = [
+	Vector3(-20, 28, 72), Vector3(20, 28, 72),
+	Vector3(-20, 20, 32), Vector3(20, 20, 32),
+	Vector3(-20, 16, 4),
+	Vector3(-20, 12, -32), Vector3(20, 12, -32),
+	Vector3(-20, 8, -72), Vector3(20, 8, -72),
 ]
 
 var _rng := RandomNumberGenerator.new()
@@ -38,22 +48,32 @@ func _ready() -> void:
 	for i in 32:
 		var angle := TAU * i / 32
 		var foot := Vector3(157 * cos(angle), -32, 228 * sin(angle))
-		_peak(foot, _rng.randf_range(43, 74), _rng.randf_range(105, 203))
+		_peak(foot, _rng.randf_range(43, 74), _rng.randf_range(80, 150))
 	for side: int in [-1, 1]:
 		for i in 11:
 			var z := 140.0 - i * 29 + _rng.randf_range(-7, 7)
 			var width := _rng.randf_range(26, 45)
 			var foot := Vector3(side * (width + _rng.randf_range(28, 40)), -32, z)
-			_peak(foot, width, 94 + z * 0.5 + _rng.randf_range(0, 52))
-	_peak(Vector3(-9, -32, 153), 46, 174)
+			_peak(foot, width, 52 + z * 0.15 + _rng.randf_range(0, 45))
+	_peak(Vector3(-9, -32, 160), 46, 112)
 	_peak(Vector3(7, -32, -181), 47, 88)
-	_peak(Vector3(-18, -32, -144), 21, 55)
-	_peak(Vector3(3, -32, -140), 16, 48)
-	_peak(Vector3(-7, -32, -138), 13, 42)
-	_outcrop(104, 102, -1)
-	_outcrop(-120, -2, 1)
-	for center: Vector3 in PLATEAUS:
-		_plateau(center)
+	_peak(Vector3(-18, -32, -148), 21, 55)
+	_peak(Vector3(3, -32, -146), 16, 52)
+	_peak(Vector3(-7, -32, -143), 13, 46)
+	for terrace in TERRACES:
+		_shelf(terrace[0], terrace[1])
+	for center in PLATEAUS:
+		_shelf(center, Vector2(8, 8))
+		# Fins beyond the perimeter join the shelf to the mountain backdrop.
+		for i in 3:
+			var tip := center + Vector3(signf(center.x) * (9 + i), 3 + i * 3, (i - 1) * 5)
+			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
+	# Pillars of ice hold up the tracks.
+	for track in Course.TRACKS:
+		for stretch in Course.stretches(track):
+			var z: float = (stretch[0] + stretch[1]) / 2.0
+			var top := Vector3(Course.middle(track, z), Course.height(track, z) - 1.6, z)
+			_spire(top, 2.6, 2.6, 1.0, top.y - FLOOR)
 	var built := ArrayMesh.new()
 	for i in LOOKS.size():
 		_surfaces[i].set_material(_material(LOOKS[i][0], true))
@@ -81,12 +101,11 @@ func _flight_limits() -> void:
 	var limits := StaticBody3D.new()
 	limits.name = "FlightLimits"
 	limits.collision_mask = 0
-	limits.position = -position
 	add_child(limits)
 	for side: int in [-1, 1]:
-		_barrier(limits, Vector3(side * 27, 52, -8), Vector3(2, 136, 244))
-		_barrier(limits, Vector3(0, 52, -8 + side * 121), Vector3(52, 136, 2))
-	_barrier(limits, Vector3(0, 121, -8), Vector3(56, 2, 244))
+		_barrier(limits, Vector3(side * 27, 26, -8), Vector3(2, 84, 244))
+		_barrier(limits, Vector3(0, 26, -8 + side * 121), Vector3(52, 84, 2))
+	_barrier(limits, Vector3(0, 69, -8), Vector3(56, 2, 244))
 
 
 func _barrier(limits: StaticBody3D, at: Vector3, size: Vector3) -> void:
@@ -106,30 +125,30 @@ func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> CollisionShape3D:
 	return collision
 
 
-func _plateau(center: Vector3) -> void:
-	# Layout is in map coordinates. The glacier itself is offset from the grid.
-	var top := center - position
-	var depth := center.y + 32.0
+## A solid block of glacier with snow on top.
+func _shelf(top: Vector3, size: Vector2) -> void:
+	var depth := top.y - FLOOR
 	var body := StaticBody3D.new()
-	body.name = "Plateau%d" % int(center.y)
+	body.name = "Shelf%d" % get_child_count()
 	body.position = top
 	body.collision_mask = 0
 	add_child(body)
-	_box(body, Vector3.DOWN * depth * 0.5, Vector3(8, depth, 8))
+	_box(body, Vector3.DOWN * depth * 0.5, Vector3(size.x, depth, size.y))
 
-	# One continuous collision surface under four subtly alternating snow tiles.
-	var corner := top + Vector3(-4, 0, -4)
+	# One continuous collision surface under subtly alternating snow tiles.
+	var corner := top - Vector3(size.x, 0, size.y) / 2
 	var x := Vector3.RIGHT * 4
 	var z := Vector3.BACK * 4
-	for i in 2:
-		for j in 2:
+	var tiles := Vector2i(size / 4)
+	for i in tiles.x:
+		for j in tiles.y:
 			var a := corner + x * i + z * j
 			for corner_at: Vector3 in [a, a + x, a + x + z, a, a + x + z, a + z]:
 				_tops.set_normal(Vector3.UP)
-				_tops.set_color(Color.WHITE if i == j else Color("e2eaf4"))
+				_tops.set_color(Color.WHITE if (i + j) % 2 == 0 else Color("e2eaf4"))
 				_tops.set_uv(Vector2(corner_at.x, corner_at.z) / TEXTURE_SIZE)
 				_tops.add_vertex(corner_at)
-	var corners := [corner, corner + 2 * x, corner + 2 * (x + z), corner + 2 * z]
+	var corners := [corner, corner + tiles.x * x, corner + tiles.x * x + tiles.y * z, corner + tiles.y * z]
 	for i in 4:
 		var a: Vector3 = corners[i]
 		var b: Vector3 = corners[(i + 1) % 4]
@@ -139,10 +158,6 @@ func _plateau(center: Vector3) -> void:
 		_panel(a, b, b + lip, a + lip, SNOW, FROST)
 		_panel(a + lip, b + lip, b + seam, a + seam, ICE, FROST)
 		_panel(a + seam, b + seam, b + base, a + base, BLUE, ROCK)
-	# Fins beyond the perimeter join the shelf to the mountain backdrop.
-	for i in 3:
-		var tip := top + Vector3(signf(center.x) * (9 + i), 3 + i * 3, (i - 1) * 5)
-		_spire(tip, 5 + i, 6, 2, depth + 12)
 
 
 func _peak(base: Vector3, radius: float, height: float) -> void:
@@ -165,32 +180,6 @@ func _peak(base: Vector3, radius: float, height: float) -> void:
 		_panel(a[0], b[0], b[1], a[1], ROCK, BLUE)
 		_panel(a[1], b[1], b[2], a[2], BLUE, ICE)
 		_tri(a[2], b[2], tip, SNOW)
-
-
-func _outcrop(z: float, low: float, into: int) -> void:
-	# Continue the underside of the terrace into a fluted glacier face.
-	var lip := Vector3(-0.5, low - 0.72, z)
-	var across := Vector3(-12, 0, 0)
-	var along := Vector3(0, 0, into * 12)
-	var bottom := Vector3(0, -low - 27, 0)
-	_panel(lip, lip + across, lip + across + bottom, lip + bottom, ICE, BLUE)
-	_panel(lip + along, lip, lip + bottom, lip + along + bottom, BLUE, ROCK)
-	_panel(lip + across, lip + across + along, lip + across + along + bottom,
-		lip + across + bottom, BLUE, ROCK)
-	for i in 6:
-		var edge := Vector3(-1.5 - i * 2, low, z)
-		var inset := _rng.randf_range(5, 9)
-		var top := edge + Vector3(0, -1.5, into * inset)
-		_spire(top, 1.6, 1.6, 0.7, top.y + 32)
-		var back := edge + Vector3(0, -1.6, -into * 2.0)
-		_spire(back, 2.2, 2.2, 1.0, back.y + 32)
-	for side: int in [-1, 1]:
-		var x := -6.5 + side * 10
-		var level := low
-		for j in 7:
-			var foot := Vector3(x + side * _rng.randf_range(0, 2), level, z + into * (j * 2 - 5))
-			var rise := _rng.randf_range(3, 11) * (1.0 - j * 0.09)
-			_spire(foot + Vector3.UP * rise, 3.4, 3.6, 1.8, level + rise + 32)
 
 
 func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> void:

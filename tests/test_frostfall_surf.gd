@@ -3,6 +3,7 @@ extends TestSuite
 const Map := preload("res://content/maps/frostfall_surf/frostfall_surf.tscn")
 
 const Course := preload("res://content/maps/frostfall_surf/course.gd")
+const Glacier := preload("res://content/maps/frostfall_surf/glacier.gd")
 
 
 func test_recovery_only_starts_below_slide_end_speed() -> void:
@@ -26,22 +27,74 @@ func test_recovery_restores_slide_speed_without_overwriting_steering() -> void:
 		check(speed.length() >= Player.SLIDE_MIN_SPEED and speed.length() < Player.SLIDE_START_SPEED, "Expected slide entry speed")
 
 
-func test_side_walls_are_quarter_metre_and_leave_the_ridge_open() -> void:
-	var map := Map.instantiate()
-	var course: Node3D = map.get_node("Course")
-	course.call(&"_ready")
-	var rails := 0
-	for body in course.get_children():
-		if not body is StaticBody3D or body.is_in_group(&"frostfall_ice"):
-			continue
-		var shape := (body.get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D
-		if shape == null:
-			continue
-		rails += 1
-		check_equal(shape.points.size(), 8)
-		for i in 4:
-			check_equal(shape.points[i + 4] - shape.points[i], Vector3.UP * 0.25)
-		if body.position.z == 22:
-			check(absf(body.position.x) >= 8, "Keep the central spine open")
-	check_equal(rails, 12)
+func test_crouching_on_the_ice_gets_help_right_away() -> void:
+	var slow := Vector3.FORWARD * 6.0
+	check_equal(Course._recovery_push(slow, false), Vector3.ZERO)
+	check(Course._recovery_push(slow, true).z < 0.0, "Expected a push for someone who crouches")
+
+
+func test_ice_is_never_too_steep_to_ride() -> void:
+	for track in Course.TRACKS:
+		var steepest := 0.0
+		for stretch in Course.stretches(track):
+			var rows := Course.corners(track, stretch[0], stretch[1])
+			for i in rows.size() - 1:
+				for j in Course.COLUMNS.size() - 1:
+					var a := rows[i][j]
+					var c := rows[i + 1][j + 1]
+					for other: Vector3 in [rows[i][j + 1], rows[i + 1][j]]:
+						steepest = maxf(steepest, (c - a).cross(other - a).abs().normalized().angle_to(Vector3.UP))
+		check(steepest < deg_to_rad(42), "%.1f degrees on the track from %s; 45 is a wall" % [rad_to_deg(steepest), track.from])
+
+
+## Jumping as fast as a slide can get there, from anywhere, must land short of the fall that knocks people out.
+func test_jumps_on_the_course_do_not_knock_out() -> void:
+	var limit := MatchRules.new().fall_knockout_height
+	for track in Course.TRACKS:
+		var entry := 12.0 if track.from == 96.0 else 24.0 # The terrace before it takes some speed off.
+		var worst := 0.0
+		var worst_at := 0.0
+		for z in range(int(track.from), int(track.to), -1):
+			if _ground(track, z) == -INF:
+				continue
+			var speed := minf(Player.SLIDE_MAX_SPEED, sqrt(entry * entry + 2.0 * Player.SLIDE_SLOPE_PULL * (track.top - Course.height(track, z))))
+			var at := Vector2(z, Course.height(track, z))
+			var rise := Player.JUMP_SPEED
+			var highest := at.y
+			while at.y >= _ground(track, at.x) and at.y > -20.0:
+				rise -= Player.GRAVITY / 60.0
+				at += Vector2(-speed, rise) / 60.0
+				highest = maxf(highest, at.y)
+			check(at.y > -20.0, "A jump from %d flies off the map" % z)
+			if highest - at.y > worst:
+				worst = highest - at.y
+				worst_at = z
+		check(worst < limit, "A jump from %s falls %.1f m" % [worst_at, worst])
+
+
+## Along the middle of a track and the terrace after it.
+func _ground(track: Dictionary, z: float) -> float:
+	for stretch in Course.stretches(track):
+		if z <= stretch[0] and z >= stretch[1]:
+			return Course.height(track, z)
+	for terrace in Glacier.TERRACES:
+		if absf(z - terrace[0].z) <= terrace[1].y / 2.0:
+			return terrace[0].y
+	for next in Course.TRACKS:
+		if next.from < track.to and z <= next.from and z >= next.to:
+			return _ground(next, z) if next != track else -INF
+	# Nobody gets past the wall behind the finish.
+	return 0.0 if z < -124.0 else -INF
+
+
+func test_props_can_be_built_on_every_terrace() -> void:
+	var map: MapRoot = Map.instantiate()
+	map.get_node("Glacier").call(&"_ready")
+	map.get_node("Course").call(&"_ready")
+	for terrace in Glacier.TERRACES:
+		var cell := Vector3i(terrace[0] / Grid.SMALL)
+		check(FlatSurfaces.carries(map.solid_boxes(), cell), "Nothing can stand on the terrace at %s" % terrace[0])
+	for spawn in map.spawn_transforms():
+		check(FlatSurfaces.carries(map.solid_boxes(), Vector3i((spawn.origin / Grid.SMALL).floor())), "A spawn has no ground")
+	check(FlatSurfaces.carries(map.solid_boxes(), Vector3i(map.get_node("Finish").position)), "The finish has no ground")
 	map.free()

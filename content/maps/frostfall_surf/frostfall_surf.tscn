@@ -44,27 +44,25 @@ fog_sky_affect = 0.0
 
 [node name="FrostfallSurf" type="Node3D"]
 script = ExtResource("root")
-build_min = Vector3i(-12, -2, -62)
-build_max = Vector3i(12, 56, 54)
+build_min = Vector3i(-12, 0, -62)
+build_max = Vector3i(12, 32, 54)
 kill_height = -6.0
 
 [node name="Glacier" type="MeshInstance3D" parent="."]
-position = Vector3(0.5, 2, 0)
 cast_shadow = 0
 script = ExtResource("glacier")
 
 [node name="Course" type="Node3D" parent="."]
-position = Vector3(0.5, 2, 0)
 script = ExtResource("course")
 
 [node name="Start" parent="." instance=ExtResource("start")]
-position = Vector3(-6, 104, 98)
+position = Vector3(0, 32, 102)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
-position = Vector3(-6, 0, -114)
+position = Vector3(0, 0, -112)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
-position = Vector3(-6, 104.05, 98)
+position = Vector3(0, 32.05, 102)
 
 [node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
 position = Vector3(1.4, 0, 0.6)

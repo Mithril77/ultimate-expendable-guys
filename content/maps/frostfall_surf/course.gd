@@ -1,7 +1,10 @@
 @tool
 extends Node3D
-## Each strip uses the same four corners for its riding surface and collision.
-## Travel is toward -Z.
+## Winding tracks of ice between the snowy shelves that glacier.gd builds. Travel is toward -Z.
+## Each track is one mesh, seen and stood on alike, so no hidden edge can catch a rider.
+
+## Gully: both sides curl up. Spine: a ridge to ride on either side of. Snake: only the outside of each bend curls up.
+enum Shape {GULLY, SPINE, SNAKE}
 
 const ICE := preload("res://content/maps/frostfall_surf/ice.png")
 const SNOW := preload("res://content/maps/frostfall_surf/snow.png")
@@ -11,6 +14,22 @@ const EDGE := Color("8a94ac") ## The dark sides of the banks.
 const FOOT := Color("5c6684")
 const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
+
+## From terrace to terrace. `from` and `to` are the ends in Z. `gaps` are [start, end, drop] in Z and metres.
+## Slopes ease off toward the bottom: a jump at full speed must not become a fall that knocks people out.
+const TRACKS: Array[Dictionary] = [
+	{shape = Shape.GULLY, x = 0.0, half = 5.5, bend = -6.0, from = 96.0, to = 43.0, top = 32.0, drop = 10.0, gaps = []},
+	{shape = Shape.SPINE, x = -5.24, half = 5.0, bend = 0.0, from = 24.0, to = -21.0, top = 20.0, drop = 6.0, gaps = []},
+	{shape = Shape.GULLY, x = 5.24, half = 5.0, bend = 6.0, from = 24.0, to = -21.0, top = 20.0, drop = 6.0, gaps = []},
+	{shape = Shape.SNAKE, x = 0.0, half = 5.5, bend = 4.5, from = -40.0, to = -101.0, top = 12.0, drop = 8.0,
+		gaps = [[-58.0, -60.5, 0.5], [-79.0, -81.5, 0.5]]},
+]
+const COLUMNS: Array[float] = [-1.0, -0.68, -0.36, 0.0, 0.36, 0.68, 1.0] ## Across, in half widths.
+const ROW := 3.0 ## Metres.
+const EASE := 0.6 ## How much steeper than the average a track starts, and how much flatter it ends.
+const BANK := 1.7 ## How high the sides curl up.
+const RIDGE := 1.5 ## How far the sides of the spine fall away.
+const FADE := 8.0 ## Metres in which a track takes its shape.
 
 const ASSIST_INTERVAL := 0.15
 const ASSIST_STEP := 1.65
@@ -31,18 +50,13 @@ func _ready() -> void:
 	for surface in [_frost, _snow, _blocks]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# Each transfer between the banks spans three metres.
-	_bank(84, 97, -1)
-	_bank(53, 80, 1)
-	# Two mirrored faces share one high spine.
-	_face(Vector3(-8, 61, 22), Vector3(8, 3, 0), -1)
-	_face(Vector3(0, 64, 22), Vector3(8, -3, 0), 1)
-	_bank(-9, 46, -1)
-	_bank(-40, 29, 1)
-	_bank(-71, 12, -1)
-
-	_terrace(102, 92, 1)
-	_terrace(-2, -108, -1)
+	for track in TRACKS:
+		_track(track)
+	# Low walls round the start and finish, open toward the course.
+	_walls(Vector3(0, 32, 102), Vector2(16, 12), 1, 1.0, 1.0)
+	_arrow(Vector3(0, 32, 98), Vector3.RIGHT, Vector3.FORWARD, EDGE)
+	# The one behind the finish is tall enough to stop anyone who comes in flying.
+	_walls(Vector3(0, 0, -114), Vector2(16, 20), -1, 1.25, 7.0)
 	_finish(_frost, ICE, "Ice")
 	_finish(_snow, SNOW, "Snow")
 	_finish(_blocks, GLACIER, "Blocks")
@@ -68,7 +82,7 @@ func _assist_riders() -> void:
 		if not player.is_on_floor() or player.velocity.y > 0.1 or player.input.jump:
 			continue
 		var id := player.get_instance_id()
-		var push := _recovery_push(player.velocity, _recovering.has(id))
+		var push := _recovery_push(player.velocity, _recovering.has(id) or player.input.descend)
 		if push == Vector3.ZERO:
 			continue
 		var floor_body := player.ground_below(Player.SOLID_MASK) as StaticBody3D
@@ -79,10 +93,11 @@ func _assist_riders() -> void:
 	_recovering = recovering
 
 
-## All banks descend toward -Z. Keep lateral steering and stop once sliding is possible.
-static func _recovery_push(speed: Vector3, recovering: bool) -> Vector3:
+## All tracks descend toward -Z. Keep lateral steering and stop once sliding is possible.
+## `helping` is for those already being pushed, or crouching because they want to slide.
+static func _recovery_push(speed: Vector3, helping: bool) -> Vector3:
 	var flat := Vector2(speed.x, speed.z).length()
-	var threshold := Player.SLIDE_MIN_SPEED if recovering else Player.SLIDE_END_SPEED
+	var threshold := Player.SLIDE_MIN_SPEED if helping else Player.SLIDE_END_SPEED
 	if flat >= threshold or is_equal_approx(flat, threshold):
 		return Vector3.ZERO
 	var target := Player.SLIDE_MIN_SPEED + 0.6
@@ -105,35 +120,133 @@ func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
 	add_child(visual)
 
 
-func _bank(z: float, height: float, side: int) -> void:
-	var low := Vector3(0.5 * side, height, z)
-	var rise := Vector3(12 * side, 5, 0)
-	_face(low + rise if side < 0 else low, Vector3(12, 5 * side, 0))
+## How far a track's middle is to the side at this Z.
+static func middle(track: Dictionary, z: float) -> float:
+	var t: float = inverse_lerp(track.from, track.to, z)
+	var swing := sin(TAU * t) if track.shape == Shape.SNAKE else pow(sin(PI * t), 2.0)
+	return track.x + track.bend * swing
 
 
-func _face(at: Vector3, across: Vector3, outer_side := 0) -> void:
-	var down := Vector3(0, -14, -28)
-	_strip(at, across, down)
-	# The two middle faces meet at an open ridge.
-	if outer_side <= 0:
-		_rail(at, down, -1)
-	if outer_side >= 0:
-		_rail(at + across, down, 1)
+## How high the middle of a track is at this Z.
+static func height(track: Dictionary, z: float) -> float:
+	var t: float = inverse_lerp(track.from, track.to, z)
+	var y: float = track.top - track.drop * t * (1.0 + EASE - EASE * t)
+	for gap: Array in track.gaps:
+		if z < gap[0]:
+			y -= gap[2]
+	return y
 
 
-func _rail(edge: Vector3, down: Vector3, side: int) -> void:
-	# Build outside the bank to keep the full riding width and both ends open.
-	var across := Vector3.RIGHT * 0.24
-	var at := edge - across if side < 0 else edge
-	var up := Vector3.UP * RAIL_HEIGHT
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = PackedVector3Array([Vector3.ZERO, across, down, down + across,
-		up, up + across, up + down, up + down + across])
-	_collider(at, hull, false)
-	_quad(_snow, at + up, across, down)
-	_quad(_blocks, at, down, across, EDGE)
-	for pair in [[at, across], [at + across, down], [at + across + down, -across], [at + down, -down]]:
-		_quad(_blocks, pair[0], pair[1], up)
+## The unbroken stretches of a track, as [from, to] in Z.
+static func stretches(track: Dictionary) -> Array[Array]:
+	var result: Array[Array] = []
+	var from: float = track.from
+	for gap: Array in track.gaps:
+		result.append([from, gap[0]])
+		from = gap[1]
+	result.append([from, track.to])
+	return result
+
+
+## The corners of a stretch, row by row.
+static func corners(track: Dictionary, from: float, to: float) -> Array[PackedVector3Array]:
+	var rows: Array[PackedVector3Array] = []
+	var count := roundi((from - to) / ROW)
+	for i in count + 1:
+		var z := lerpf(from, to, float(i) / count)
+		var shaped := smoothstep(0.0, FADE, from - z)
+		var swing := sin(TAU * inverse_lerp(track.from, track.to, z))
+		var row := PackedVector3Array()
+		for u in COLUMNS:
+			var curl: float = [0.0, 0.0, 0.35, 1.0][absi(COLUMNS.find(u) - 3)]
+			var rise := BANK * curl
+			if track.shape == Shape.SPINE:
+				rise = -RIDGE * absf(u)
+			elif track.shape == Shape.SNAKE:
+				rise *= clampf(swing * signf(u) * 1.5, 0.0, 1.0)
+			row.append(Vector3(middle(track, z) + u * track.half, height(track, z) + rise * shaped, z))
+		rows.append(row)
+	return rows
+
+
+func _track(track: Dictionary) -> void:
+	for stretch in stretches(track):
+		var rows := corners(track, stretch[0], stretch[1])
+		var faces := PackedVector3Array()
+		var body := StaticBody3D.new()
+		body.name = "Track%d" % get_child_count()
+		body.collision_mask = 0
+		body.physics_material_override = _ice
+		body.add_to_group(&"frostfall_ice")
+		add_child(body)
+		var last := COLUMNS.size() - 1
+		var drop := Vector3.DOWN * DEPTH
+		for i in rows.size() - 1:
+			var near := rows[i]
+			var far := rows[i + 1]
+			for j in last:
+				var a := near[j]
+				var b := near[j + 1]
+				var c := far[j + 1]
+				var d := far[j]
+				_patch(_frost, faces, [a, b, c, d], Vector3.UP, Color.WHITE if (i + j) % 2 else Color("e2eaf4"))
+				_patch(_blocks, faces, [a + drop, b + drop, c + drop, d + drop], Vector3.DOWN, FOOT)
+				# Props go by these volumes. Players don't bump into them, or their joins would catch.
+				var volume := CollisionShape3D.new()
+				var hull := ConvexPolygonShape3D.new()
+				hull.points = PackedVector3Array([a, b, c, d, a + drop, b + drop, c + drop, d + drop])
+				volume.shape = hull
+				volume.disabled = true
+				body.add_child(volume)
+			for side: int in [-1, 1]:
+				var j := 0 if side < 0 else last
+				# The rail grows out of the ice, so that nobody runs into its end.
+				var up_near := Vector3.UP * (0.0 if i == 0 else RAIL_HEIGHT)
+				var up_far := Vector3.UP * RAIL_HEIGHT
+				var out := Vector3.RIGHT * side
+				var wide := out * 0.24
+				_patch(_blocks, faces, [near[j], far[j], far[j] + up_far, near[j] + up_near], -out, Color.WHITE)
+				_patch(_snow, faces, [near[j] + up_near, far[j] + up_far, far[j] + up_far + wide, near[j] + up_near + wide], Vector3.UP, Color.WHITE)
+				_patch(_blocks, faces, [near[j] + up_near + wide, far[j] + up_far + wide, far[j] + drop, near[j] + drop], out, EDGE)
+		for j in last:
+			var end := rows[-1]
+			_patch(_blocks, faces, [end[j], end[j + 1], end[j + 1] + drop, end[j] + drop], Vector3.FORWARD, EDGE)
+			# Where a track leaves a terrace, a face in the seam could trip people.
+			var start := rows[0]
+			if stretch[0] != track.from:
+				_patch(_blocks, faces, [start[j], start[j + 1], start[j + 1] + drop, start[j] + drop], Vector3.BACK, EDGE)
+		var skin := ConcavePolygonShape3D.new()
+		skin.set_faces(faces)
+		var collision := CollisionShape3D.new()
+		collision.shape = skin
+		body.add_child(collision)
+
+
+## Four corners in order, as two triangles that face `toward`, to see and to stand on.
+func _patch(surface: SurfaceTool, faces: PackedVector3Array, at: Array[Vector3], toward: Vector3, tint: Color) -> void:
+	for corner: Array[Vector3] in [[at[0], at[1], at[2]], [at[0], at[2], at[3]]] as Array[Array]:
+		var normal := (corner[2] - corner[0]).cross(corner[1] - corner[0]).normalized()
+		if normal == Vector3.ZERO:
+			continue
+		if normal.dot(toward) < 0:
+			normal = -normal
+			corner.reverse()
+		for point in corner:
+			faces.append(point)
+			surface.set_color(tint)
+			surface.set_normal(normal)
+			var flat := Vector2(point.x, point.z)
+			if absf(normal.y) < 0.5:
+				flat = Vector2(point.z if absf(normal.x) > 0.7 else point.x, -point.y)
+			surface.set_uv(flat / TEXTURE_SIZE)
+			surface.add_vertex(point)
+
+
+## Walls just inside the edges of a terrace, all but the one toward the course. `back` is where the back one is in Z.
+func _walls(center: Vector3, size: Vector2, back: int, side_height: float, back_height: float) -> void:
+	for hand: int in [-1, 1]:
+		_wall(center + Vector3.RIGHT * hand * (size.x / 2 - 0.4), Vector3.BACK, size.y, side_height)
+	_wall(center + Vector3.BACK * back * (size.y / 2 - 0.4), Vector3.RIGHT, size.x - 1.6, back_height)
 
 
 func _arrow(at: Vector3, lateral: Vector3, forward: Vector3, tint: Color) -> void:
@@ -150,77 +263,12 @@ func _stripe(at: Vector3, width: Vector3, length: Vector3, tint: Color) -> void:
 		_quad(_blocks, at, width, length, tint)
 
 
-func _terrace(height: float, mouth: float, side: int) -> void:
-	var center := Vector3(-6.5, height, mouth + side * 6)
-	# Exact binary fractions keep the finish top at zero when Grid floors its Y.
-	_box(center - Vector3.UP * 0.375, Vector3(12, 0.75, 12), Color("c8d2e0"), _snow)
-	if side > 0:
-		_arrow(center + Vector3.FORWARD * 3.5, Vector3.RIGHT, Vector3.FORWARD, EDGE)
-	# Leave the entire edge facing the course open.
-	var wall_height := 1.0 if side > 0 else 1.25
-	for hand: int in [-1, 1]:
-		_wall(center + Vector3.RIGHT * hand * 5.6, Vector3.BACK, 12.0, wall_height)
-	_wall(center + Vector3.BACK * side * 5.6, Vector3.RIGHT, 10.4, wall_height)
-	# Ease the cross slope in over the transition, matching both edges of the bank.
-	var faces := PackedVector3Array()
-	var apron := StaticBody3D.new()
-	apron.name = "StartApron" if side > 0 else "FinishApron"
-	apron.collision_mask = 0
-	apron.physics_material_override = _ice
-	add_child(apron)
-	apron.add_to_group(&"frostfall_ice")
-	for row in 4:
-		for col in 3:
-			var a := _join_point(height, mouth, side, col, row)
-			var b := _join_point(height, mouth, side, col + 1, row)
-			var c := _join_point(height, mouth, side, col + 1, row + 1)
-			var d := _join_point(height, mouth, side, col, row + 1)
-			_wedge(apron, faces, a, b, c)
-			_wedge(apron, faces, a, c, d)
-			if col == 0:
-				_quad(_blocks, a, d - a, Vector3.DOWN * DEPTH, EDGE)
-			if col == 2:
-				_quad(_blocks, c, b - c, Vector3.DOWN * DEPTH, EDGE)
-	# A continuous skin avoids catching the player on internal wedge edges.
-	var skin := ConcavePolygonShape3D.new()
-	skin.set_faces(faces)
-	var collision := CollisionShape3D.new()
-	collision.shape = skin
-	apron.add_child(collision)
-
-
-func _join_point(height: float, mouth: float, side: int, col: int, row: int) -> Vector3:
-	var fall := col if side > 0 else 3 - col
-	var bank_z := 84.0 if side > 0 else -99.0
-	var z := lerpf(mouth, bank_z, row / 4.0)
-	return Vector3(-12.5 + col * 4, height - side * 5.0 * fall * row / 12.0, z)
-
-
-func _wedge(apron: StaticBody3D, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var drop := Vector3.DOWN * DEPTH
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = PackedVector3Array([a, b, c, a + drop, b + drop, c + drop])
-	# FlatSurfaces reads convex volumes for prop placement, even when disabled.
-	var volume := CollisionShape3D.new()
-	volume.shape = hull
-	volume.disabled = true
-	apron.add_child(volume)
-	var normal := (c - a).cross(b - a).normalized()
-	var points := [a, b, c] if normal.y > 0 else [a, c, b]
-	for point: Vector3 in points:
-		faces.append(point)
-		_frost.set_color(Color.WHITE)
-		_frost.set_normal(normal if normal.y > 0 else -normal)
-		_frost.set_uv(Vector2(point.x, point.z) / TEXTURE_SIZE)
-		_frost.add_vertex(point)
-
-
 func _wall(center: Vector3, axis: Vector3, length: float, height: float) -> void:
 	var width := Vector3(axis.z, 0, axis.x)
 	# One continuous collider beneath the individual ice blocks and snow cap.
 	var shape := BoxShape3D.new()
 	shape.size = axis * length + width * 0.8 + Vector3.UP * height
-	_collider(center + Vector3.UP * height * 0.5, shape, false)
+	_collider(center + Vector3.UP * height * 0.5, shape)
 	var block_height := height - 0.24
 	var step := length / 6.0
 	for i in 6:
@@ -228,13 +276,6 @@ func _wall(center: Vector3, axis: Vector3, length: float, height: float) -> void
 		var at := center + axis * (i - 2.5) * step
 		_block(at + Vector3.UP * block_height * 0.5, axis * (step - 0.025) + width * 0.7 + Vector3.UP * block_height, tint, _blocks)
 	_block(center + Vector3.UP * (height - 0.12), axis * length + width * 0.8 + Vector3.UP * 0.24, Color.WHITE, _snow, _snow)
-
-
-func _box(center: Vector3, size: Vector3, side: Color, top: SurfaceTool) -> void:
-	var box := BoxShape3D.new()
-	box.size = size
-	_collider(center, box, false)
-	_block(center, size, side, top)
 
 
 func _block(center: Vector3, size: Vector3, side: Color, top: SurfaceTool, sides := _blocks) -> void:
@@ -248,40 +289,15 @@ func _block(center: Vector3, size: Vector3, side: Color, top: SurfaceTool, sides
 		_quad(sides, edge[0], edge[1], drop, side)
 
 
-func _collider(at: Vector3, volume: Shape3D, icy: bool) -> void:
+func _collider(at: Vector3, volume: Shape3D) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Section%d" % get_child_count()
 	body.collision_mask = 0
-	if icy:
-		body.physics_material_override = _ice
-		body.add_to_group(&"frostfall_ice")
 	var shape := CollisionShape3D.new()
 	shape.shape = volume
 	body.position = at
 	body.add_child(shape)
 	add_child(body)
-
-
-func _strip(at: Vector3, across: Vector3, down: Vector3) -> void:
-	var drop := Vector3.DOWN * DEPTH
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = PackedVector3Array([Vector3.ZERO, across, down, across + down,
-		drop, drop + across, drop + down, drop + across + down])
-	_collider(at, hull, true)
-
-	var cols := roundi(across.x / 4)
-	var rows := roundi(-down.z / 4)
-	var u := across / cols
-	var v := down / rows
-	for col in cols:
-		for row in rows:
-			var tile := at + u * col + v * row
-			var tint := Color.WHITE if (row + col) % 2 == 0 else Color("e2eaf4")
-			_quad(_frost, tile, u, v, tint)
-	for edge in [[at, down], [at + down, across], [at + down + across, -down], [at + across, -across]]:
-		_quad(_blocks, edge[0], edge[1], drop * 0.78, EDGE)
-		_quad(_blocks, edge[0] + drop * 0.78, edge[1], drop * 0.22, FOOT)
-	_quad(_blocks, at + drop, down, across, EDGE)
 
 
 func _quad(surface: SurfaceTool, at: Vector3, u: Vector3, v: Vector3, tint := Color.WHITE) -> void:
