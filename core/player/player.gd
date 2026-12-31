@@ -177,8 +177,8 @@ var grapple_length := 0.0 ## Current rope length in metres.
 var skate := 0 ## Flags from Skating while standing on a skateboard, or 0.
 var skate_heading := 0.0 ## Which way the board points, however the player looks.
 var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
-var skate_turn := 0.0 ## How fast they are steering round, in radians per second.
-var skate_spun := 0.0 ## How far they have spun since taking off, whichever way.
+var skate_turn := 0.0 ## How fast they are steering round, or spinning in a grab, in radians per second.
+var skate_spun := 0.0 ## How far they have spun since taking off.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match

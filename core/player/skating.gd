@@ -6,7 +6,7 @@ extends RefCounted
 ## Flags in Player.skate, which is 0 off the board.
 const ON := 1
 const PUMP := 2 ## Knees bent.
-const GRAB := 4 ## Holding the board in the air, and spinning.
+const GRAB := 4 ## Holding the board in the air. Only then can they spin.
 const PUSH := 8 ## Kicking off with one foot.
 const AIR := 16
 const GRIND := 32 ## Sliding along an edge, with the board across it.
@@ -34,6 +34,8 @@ const CHARGE_FADE := 0.25 ## and how long that lasts after letting go.
 const JUMP_SPEED := 11.5 ## 2.2 m high,
 const CHARGED_JUMP := 1.35 ## and with this much more speed 4 m.
 const SPIN_SPEED := 7.0 ## Half a turn fits in a plain jump, and a full one in a charged jump. Faster makes the view dizzying.
+const SPIN_EASE := 45.0 ## How quickly a spin gets going,
+const SPIN_STOP := 90.0 ## and stops, in radians per second, per second.
 const SETTLE_RATE := 11.0 ## Straightening out after a good landing: the share per second of what is left.
 const LANDING_SLACK := deg_to_rad(55.0) ## Landing a spin further off than this from the way they are going, or straight backwards, throws them off,
 const LANDING_SPEED := 2.0 ## unless they are slower than this.
@@ -108,14 +110,16 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 			player.skate_heading = wrapf(player.skate_heading + PI, -PI, PI)
 			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
 		player.skate_spin = _settle(player.skate_spin, delta)
-	if grounded and player.skate_spun > 0.0:
-		var halves := floorf((player.skate_spun + LANDING_SLACK) / PI)
+	if grounded and player.skate_spun != 0.0:
+		var halves := floorf((absf(player.skate_spun) + LANDING_SLACK) / PI)
 		var fast := flat.length()
 		if fast > LANDING_SPEED:
 			flat *= maxf(minf(fast + halves * TRICK_BOOST, TRICK_SPEED), fast) / fast
 		player.skate_spun = 0.0
 
 	var steer := -input.movement.x
+	if was_grabbing and (grounded or not input.fire): # Letting go ends the spin, and it never turns into steering.
+		player.skate_turn = 0.0
 	var rise := player.velocity.y
 	if grounded:
 		player.ground_tick = tick
@@ -130,10 +134,13 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		if not knocked:
 			rise -= GRAVITY * delta
 		if input.fire and (was_grabbing or not player.fire_held):
-			player.skate = (player.skate | GRAB) & ~STRAIGHTEN
-			player.skate_spun += SPIN_SPEED * delta
-			player.skate_turn = 0.0
-			player.skate_spin = wrapf(player.skate_spin + (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta, -PI, PI)
+			player.skate |= GRAB
+			var want := signf(steer) * SPIN_SPEED if absf(steer) > Player.STEP_DEADZONE else 0.0
+			if want != 0.0:
+				player.skate &= ~STRAIGHTEN
+			player.skate_turn = move_toward(player.skate_turn if was_grabbing else 0.0, want, (SPIN_EASE if want != 0.0 else SPIN_STOP) * delta)
+			player.skate_spun += player.skate_turn * delta
+			player.skate_spin = wrapf(player.skate_spin + player.skate_turn * delta, -PI, PI)
 		else:
 			player.skate_turn = move_toward(player.skate_turn, steer * TURN_AIR, TURN_EASE * delta)
 			var turn := player.skate_turn * delta
