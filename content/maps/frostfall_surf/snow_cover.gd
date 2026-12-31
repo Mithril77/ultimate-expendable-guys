@@ -272,13 +272,7 @@ func ground_at(at: Vector2) -> float:
 		if absf(at.x - center.x) <= 4.0 and absf(at.y - center.z) <= 4.0:
 			return center.y
 	for rows in _tracks:
-		var along: float = inverse_lerp(rows[0][0].z, rows[-1][0].z, at.y) * (rows.size() - 1)
-		if along < 0.0 or along > rows.size() - 1:
-			continue
-		var i := mini(int(along), rows.size() - 2)
-		for j in Course.COLUMNS.size() - 1:
-			var left: Vector3 = rows[i][j].lerp(rows[i + 1][j], along - i)
-			var right: Vector3 = rows[i][j + 1].lerp(rows[i + 1][j + 1], along - i)
-			if at.x >= left.x and at.x <= right.x:
-				return lerpf(left.y, right.y, inverse_lerp(left.x, right.x, at.x))
+		var ice := Course.ice_at(rows, at)
+		if ice > -INF:
+			return ice
 	return -INF

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostbite_descent/course.gd" id="course"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/footing.gd" id="footing"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="snowfall"]
 [ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flakes"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
@@ -519,6 +520,9 @@ shape = SubResource("builder_tower_box")
 [node name="BuilderSpawn" type="Marker3D" parent="."]
 position = Vector3(0, 24.15, -181.5)
 rotation = Vector3(0, 3.1416, 0)
+
+[node name="Footing" type="StaticBody3D" parent="."]
+script = ExtResource("footing")
 
 [node name="Snowfall" type="MeshInstance3D" parent="."]
 material_override = SubResource("flakes_mat")

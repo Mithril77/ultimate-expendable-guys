@@ -119,3 +119,35 @@ func test_plateaus_stay_clear_of_the_ice() -> void:
 						var gap: float = absf(center.x - Course.middle(track, z)) - 4.0 - track.half
 						check(gap >= 0.24, "The plateau at %s is %.2f m from the ice" % [center, gap])
 		map.free()
+
+
+func test_spires_are_solid_and_stay_out_of_the_way_of_riders() -> void:
+	for scene in MAPS:
+		var map := scene.instantiate()
+		map.get_node("Glacier").call(&"_ready")
+		var spires := map.get_node(^"Glacier").get_children().filter(func(node: Node) -> bool: return node.name.begins_with("Spire"))
+		check(not spires.is_empty(), "No spire is solid")
+		check(map.get_node(^"Glacier").get_children().any(func(node: Node) -> bool: return node.name.begins_with("Peak")), "No mountain is solid")
+		for spire: Node in spires:
+			for point: Vector3 in (spire.get_child(0) as CollisionShape3D).shape.points:
+				for track: Dictionary in map.get_node(^"Course").tracks:
+					if point.z <= track.from and point.z >= track.to and point.y > Course.height(track, point.z):
+						var gap: float = absf(point.x - Course.middle(track, point.z)) - track.half
+						check(gap >= 0.24, "%s reaches %.2f m into the ice at %s" % [spire.name, -gap, point])
+		map.free()
+
+
+func test_anything_fits_in_a_tile_with_ice_but_traps_need_a_floor() -> void:
+	for scene in MAPS:
+		var map: MapRoot = scene.instantiate()
+		for part: String in ["Glacier", "Course", "Footing"]:
+			map.get_node(part).call(&"_ready")
+		var state := MatchState.new(MatchRules.new())
+		for prop: StringName in [&"box", &"stone_floor", &"stone_half_wall", &"claymore"]:
+			var def: PropDef = Registry.props[prop]
+			for track: Dictionary in map.get_node(^"Course").tracks:
+				for stretch in Course.stretches(track):
+					for z in range(ceili(stretch[1]) + 5, floori(stretch[0]) - 5, 7):
+						var at := Vector3(Course.middle(track, z), Course.height(track, z) - 0.01, z)
+						check(state.can_place(def, def.cell_at(at), 0, map) != def.needs_floor, "%s on the ice of %s at %s" % [prop, map.name, at])
+		map.free()

@@ -15,6 +15,7 @@ const EDGE := Color("8a94ac") ## The dark sides of the banks.
 const FOOT := Color("5c6684")
 const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
+const SKIN := 0.04 ## How thick the ice is to the building rules: thin, so that being partly in it never rules a prop out.
 
 ## From terrace to terrace. `from` and `to` are the ends in Z. `gaps` are [start, end, drop] in Z and metres.
 ## Slopes ease off toward the bottom: a jump at full speed must not become a fall that knocks people out.
@@ -61,6 +62,13 @@ func _ready() -> void:
 	_finish(_blocks, GLACIER, "Blocks")
 	if not Engine.is_editor_hint():
 		NetworkTime.after_tick_loop.connect(_assist_riders)
+
+
+## The map leaves the tree before it is freed. On a client, ticks can still run in between, and without the tree
+## there is no `multiplayer`: asking that anything crashes a released game.
+func _exit_tree() -> void:
+	if not Engine.is_editor_hint() and NetworkTime.after_tick_loop.is_connected(_assist_riders):
+		NetworkTime.after_tick_loop.disconnect(_assist_riders)
 
 
 func _furnish() -> void:
@@ -183,6 +191,20 @@ static func corners(track: Dictionary, from: float, to: float) -> Array[PackedVe
 	return rows
 
 
+## How high the ice of one stretch, as its `corners`, is at this X and Z, or -INF beside it.
+static func ice_at(rows: Array, at: Vector2) -> float:
+	var along: float = inverse_lerp(rows[0][0].z, rows[-1][0].z, at.y) * (rows.size() - 1)
+	if along < 0.0 or along > rows.size() - 1:
+		return -INF
+	var i := mini(int(along), rows.size() - 2)
+	for j in COLUMNS.size() - 1:
+		var left: Vector3 = rows[i][j].lerp(rows[i + 1][j], along - i)
+		var right: Vector3 = rows[i][j + 1].lerp(rows[i + 1][j + 1], along - i)
+		if at.x >= left.x and at.x <= right.x:
+			return lerpf(left.y, right.y, inverse_lerp(left.x, right.x, at.x))
+	return -INF
+
+
 func _track(track: Dictionary) -> void:
 	for stretch in stretches(track):
 		var rows := corners(track, stretch[0], stretch[1])
@@ -206,12 +228,13 @@ func _track(track: Dictionary) -> void:
 				_patch(_frost, faces, [a, b, c, d], Vector3.UP, Color.WHITE)
 				_patch(_blocks, faces, [a + drop, b + drop, c + drop, d + drop], Vector3.DOWN, FOOT)
 				# Props go by these volumes. Players don't bump into them, or their joins would catch.
-				var volume := CollisionShape3D.new()
-				var hull := ConvexPolygonShape3D.new()
-				hull.points = PackedVector3Array([a, b, c, d, a + drop, b + drop, c + drop, d + drop])
-				volume.shape = hull
-				volume.disabled = true
-				body.add_child(volume)
+				for corner: PackedVector3Array in [[a, b, c], [a, c, d]] as Array[PackedVector3Array]:
+					var volume := CollisionShape3D.new()
+					var hull := ConvexPolygonShape3D.new()
+					hull.points = corner + Transform3D(Basis.IDENTITY, Vector3.DOWN * SKIN) * corner
+					volume.shape = hull
+					volume.disabled = true
+					body.add_child(volume)
 			for side: int in [-1, 1]:
 				var j := 0 if side < 0 else last
 				# The rail grows out of the ice, so that nobody runs into its end.
