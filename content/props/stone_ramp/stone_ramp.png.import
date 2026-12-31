@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dflxwbhnx8ugf"
-path="res://.godot/imported/stone_ramp.png-88ed0f300a8546d2c311fe4d3ad86069.ctex"
+uid="uid://cquw1svmjerae"
+path="res://.godot/imported/stone_ramp.png-d61411b9ab8baaf1d3f74d1e2df895cd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/maps/sky_switchback/stone_ramp.png"
-dest_files=["res://.godot/imported/stone_ramp.png-88ed0f300a8546d2c311fe4d3ad86069.ctex"]
+source_file="res://content/props/stone_ramp/stone_ramp.png"
+dest_files=["res://.godot/imported/stone_ramp.png-d61411b9ab8baaf1d3f74d1e2df895cd.ctex"]
 
 [params]
 

@@ -946,7 +946,7 @@ def stone_floor(wide=2, seed=25, at=HERE, old=False):
 
 
 def stone_ramp():
-    """Stone Ramp: Stone Floor flagstones on a slope, the same size and shape as the Wood Ramp. Only for maps."""
+    """Stone Ramp: Stone Floor flagstones on a slope, the same size and shape as the Wood Ramp."""
     rng = np.random.default_rng(27)
     long = 4 * 2 ** .5
     x = 2 - 42 / DENSITY
@@ -959,7 +959,7 @@ def stone_ramp():
         a, b = sorted((s * 2, s * x))
         boards.append(Board([(a, 0), (b, 0), (b, long), (a, long)], -.11, 30 / DENSITY - .11, 0, stamp="border", spin=2, stone="stack"))
     slope = np.array([[1, 0, 0], [0, .5 ** .5, .5 ** .5], [0, -.5 ** .5, .5 ** .5]])
-    return [(boards, [], slope, np.array([0, .1, 2]) - slope @ [0, 0, .1])], False, PROPS.parent / "maps/sky_switchback"
+    return [(boards, [], slope, np.array([0, .1, 2]) - slope @ [0, 0, .1])], False
 
 
 RUNES = ["10010 10100 11001 10010 11100 10000 10000", "11000 10100 10010 10010 10010 10010 10010", "11100 10010 10010 11100 10100 10010 10010",
