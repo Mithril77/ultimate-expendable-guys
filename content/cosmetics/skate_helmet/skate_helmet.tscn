@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/skate_helmet/skate_helmet.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="SkateHelmet" instance=ExtResource("model")]
+
+[node name="dangle" parent="skate_helmet" index="0"]
+script = ExtResource("dangle")
