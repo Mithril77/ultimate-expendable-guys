@@ -92,6 +92,16 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	return holder
 
 
+## Frees what attach() returned. Godot logs errors for something put on and taken off within one frame if its materials go
+## along with it, so it lets go of them first, and leaves the body before anything gives it new ones.
+static func detach(holder: Node3D) -> void:
+	holder.get_parent().remove_child(holder)
+	for mesh: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false) + ([holder] if holder is MeshInstance3D else []):
+		for surface in mesh.get_surface_override_material_count():
+			mesh.set_surface_override_material(surface, null)
+	holder.queue_free()
+
+
 ## Squeezes thick hair under a hat that asks for it, and widens a close-fitting hat over thick hair.
 ## Either can be null. Hair is thick if it has a shape for being squeezed. Returns whether it is.
 static func fit_together(hair: Node3D, hat: Node3D, fit: HairFit) -> bool:
