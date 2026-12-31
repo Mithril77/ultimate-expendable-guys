@@ -494,7 +494,6 @@ func _skate_along(delta: float) -> void:
 	var grinding := _player.skate & Skating.GRIND != 0
 	var travel := Skating.forward(_player.skate_heading)
 	var tip := 0.0
-	_skate.backwards = Skating.is_backwards(_player)
 	if grinding:
 		var edge := Skating.edge_under(_player, travel)
 		_skate.thin = not edge.is_empty() and edge.thin
@@ -508,14 +507,14 @@ func _skate_along(delta: float) -> void:
 	var steer := signf(_player.steps & Player.Step.RIGHT) - signf(_player.steps & Player.Step.LEFT)
 	_board_lean = lerpf(_board_lean, 0.0 if airborne else steer * 0.24, 1.0 - exp(-8.0 * delta))
 	_board_yaw = lerp_angle(_board_yaw, _player.skate_heading + _player.skate_spin, 1.0 - exp(-25.0 * delta))
-	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(travel, _board_tip) * Basis(Skating.forward(_board_yaw), _board_lean * cos(_board_yaw - _player.skate_heading))
+	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(travel, _board_tip) * Basis(Skating.forward(_board_yaw), _board_lean)
 	var body_yaw := _board_yaw - PI / 2.0
 	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, body_yaw)
 	position = Vector3.ZERO if grinding else Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
 	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.24, SkatePose.DECK - 0.012 + _skate.lift, 0.112))
 	_last_yaw = _player.rotation.y
 	# In a spin everything turns, eyes ahead over the front foot. Otherwise the head and chest follow the aim.
-	var spinning := not grinding and airborne and (_player.skate & Skating.GRAB != 0 or absf(sin(_player.skate_spin)) > 0.1)
+	var spinning := not grinding and airborne and (_player.skate & Skating.GRAB != 0 or absf(_player.skate_spin) > 0.1)
 	var look := -PI / 2.0 if spinning else clampf(wrapf(body_yaw - _last_yaw, -PI, PI), -1.7, 1.7)
 	_heading = lerpf(_heading, look, 1.0 - exp(-TURN_RATE * delta))
 	_twist.follow = 0.55

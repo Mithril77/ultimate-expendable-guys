@@ -32,6 +32,7 @@ const SPIN_SPEED := 12.0 ## Just fast enough for a full turn in a plain jump.
 const SETTLE_SPEED := 12.0 ## Straightening out after a good landing.
 const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going, or straight backwards, throws them off,
 const LANDING_SPEED := 2.0 ## unless they are slower than this.
+const CRASH_SPEED := 6.0 ## Riding straight into something at this speed throws them off.
 const GRIND_REACH := 0.75 ## How far to the side of the feet an edge may be,
 const GRIND_SNAP := 8.0 ## and how quickly they are pulled onto it, in m/s.
 const GRIND_DRAG := 1.0
@@ -88,22 +89,16 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		player.fall_top = player.global_position.y
 	if grounded and player.skate_spin != 0.0 and player.skate & STRAIGHTEN == 0:
 		if was_airborne and _lands_badly(flat, player.skate_heading + player.skate_spin, player.skate_spin):
-			# Match sees them knocked out and off the board, and drops it.
-			player.skate = 0
-			player.skate_spin = 0.0
-			player.skate_charge = 0.0
-			player.out_until = tick + player._to_ticks(player._match.state.rules.knockout_seconds)
+			_fall_off(player, tick)
 			player._step_limp(delta, tick, false)
 			return
-		if was_airborne and flat.length() < LANDING_SPEED and not is_equal_approx(absf(player.skate_spin), PI):
-			# Hardly moving, so they just face the new way.
+		if flat.length() < LANDING_SPEED: # Hardly moving, so they just face the new way.
 			player.skate_heading = wrapf(player.skate_heading + player.skate_spin, -PI, PI)
 			player.skate_spin = 0.0
-		elif was_airborne and is_backwards(player) and flat.dot(forward(player.skate_heading)) < 0.0: # Took off backwards, and lands forwards.
+		elif absf(player.skate_spin) > PI / 2.0: # Half a turn: they roll on the same way, facing back, until they push off.
 			player.skate_heading = wrapf(player.skate_heading + PI, -PI, PI)
 			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
-		# After half a turn they ride on backwards: the heading stays the way they are going, and the spin stays at PI.
-		player.skate_spin = move_toward(player.skate_spin, signf(player.skate_spin) * PI if is_backwards(player) else 0.0, SETTLE_SPEED * delta)
+		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
 
 	var steer := -input.movement.x
 	var rise := player.velocity.y
@@ -137,6 +132,9 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		player.ground_tick = Player.LONG_AGO
 		player.skate_charge = 0.0
 	player._move(flat, rise)
+	if not knocked and _crashes(player, flat):
+		_fall_off(player, tick)
+		return
 	if rise == 0.0 and grounded and player.velocity.y < 1.0: # Keeps going up when the slope ends.
 		player.velocity.y = maxf(_climb(player.velocity, normal), 0.0)
 
@@ -235,9 +233,26 @@ static func _side_of(player: Player, top: Dictionary, out: Vector3) -> Dictionar
 	return hit if not hit.is_empty() and absf(hit.normal.y) < 0.3 else {}
 
 
-## Whether rider and board face back from where they are heading, after half a turn.
-static func is_backwards(player: Player) -> bool:
-	return absf(player.skate_spin) > PI / 2.0
+## Knocks them out. Match sees that, and that they are off the board, and drops it.
+static func _fall_off(player: Player, tick: int) -> void:
+	player.skate = 0
+	player.skate_spin = 0.0
+	player.skate_charge = 0.0
+	player.out_until = tick + player._to_ticks(player._match.state.rules.knockout_seconds)
+
+
+## Whether moving like `flat` just now ended against something upright. Other players don't count, because where they are is a guess
+## until the server says so.
+static func _crashes(player: Player, flat: Vector3) -> bool:
+	for i in player.get_slide_collision_count():
+		var hit := player.get_slide_collision(i)
+		var normal := hit.get_normal()
+		if hit.get_collider() is Player or absf(normal.y) > 0.5:
+			continue
+		var into := -Vector3(normal.x, 0.0, normal.z).normalized()
+		if (flat - player.velocity).dot(into) >= CRASH_SPEED and flat.dot(into) >= CRASH_SPEED:
+			return true
+	return false
 
 
 ## Whether someone who comes down facing `facing`, after turning by `spin`, has the board across the way they are going.
