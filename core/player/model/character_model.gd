@@ -149,7 +149,7 @@ func _update_under() -> void:
 ## Makes room for the hat. Only thick hair has the shape for it.
 func _fit_hair() -> void:
 	if _buzz_cut:
-		_buzz_cut.queue_free()
+		CosmeticDef.detach(_buzz_cut)
 		_buzz_cut = null
 	var hat: CosmeticDef = _worn.get(&"hat")
 	if _holders.has(&"beard"):
@@ -174,7 +174,7 @@ func take_off(slot: StringName) -> void:
 		for part in _worn[slot].hides:
 			(_skeleton.get_node(NodePath(part)) as Node3D).show()
 		_worn.erase(slot)
-		_holders[slot].queue_free()
+		CosmeticDef.detach(_holders[slot])
 		_holders.erase(slot)
 		_fit_hair()
 		if slot == &"face":
