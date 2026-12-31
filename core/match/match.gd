@@ -50,6 +50,7 @@ const BRICK_ON_SKIN := 0.17 ## How far from the middle of whoever it is stuck to
 const BRICK_FEEL := 0.25 ## How far from its middle C4 finds what it touches.
 const STUCK_DEPTH := 0.12 ## How far from there an arrow or a dart ends up.
 const ARROW_REACH := 0.45 ## From the middle of a pig or the line up the middle of a player.
+const MOUNT_MIDDLE := 0.55 ## Of an animal being ridden, above its rider's feet.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
@@ -749,6 +750,18 @@ func _commit_jetpack_fuel(id: int) -> void:
 			_explode(blast)
 
 
+## Hurts the animal a player rides, if any. Returns true if it did.
+func hurt_mount(rider: Player, amount: int, death := MatchState.Death.NORMAL, status := &"") -> bool:
+	if not state.is_riding(rider.player_id):
+		return false
+	var mount: Dictionary = state.players[rider.player_id].pig
+	if not hurt_pig(mount, null, rider.global_position + Vector3.UP * MOUNT_MIDDLE, amount, false, death):
+		return false
+	if status != &"":
+		state.give_status(mount, status)
+	return true
+
+
 ## Shows whoever landed a hit a hit marker, if they are still here.
 func _confirm_hit(by: int) -> void:
 	if state.players.has(by):
@@ -808,7 +821,7 @@ func _pigs() -> Array[Dictionary]:
 			found.append({pig = item.pig, body = body, at = body.position, holder = 0})
 	for id: int in state.players:
 		if not state.players[id].pig.is_empty() and get_player(id):
-			var height := 0.55 if state.is_riding(id) else 1.0
+			var height := MOUNT_MIDDLE if state.is_riding(id) else 1.0
 			found.append({pig = state.players[id].pig, body = null, at = get_player(id).global_position + Vector3.UP * height, holder = id})
 	return found
 
@@ -841,10 +854,8 @@ func _destructible_items() -> Array[Dictionary]:
 		if node == null:
 			continue
 		var def: ItemDef = Registry.items[item.id]
-		var middle := MatchState.BOMB_MIDDLE if def.in_arms else MatchState.LAID_MIDDLE
-		var at := node.position if node is LooseItem else node.position + Vector3.UP * middle
-		var radius := MatchState.BOMB_RADIUS if def.in_arms else MatchState.SMALL_ITEM_RADIUS
-		found.append({uid = item.uid, id = item.id, node = node, at = at, middle = middle, radius = radius, tall = def.in_arms})
+		var at := node.position if node is LooseItem else node.position + Vector3.UP * def.middle()
+		found.append({uid = item.uid, id = item.id, node = node, at = at, middle = def.middle(), radius = def.radius(), tall = def.in_arms})
 	return found
 
 
@@ -1242,7 +1253,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			nearest = from.distance_to(near[0])
 			var on_head := not target.is_limp() and near[0].y > feet.y + target.eye_height() - NECK_DROP
 			var ko := maxf(arrow.attack.head_knockout_chance, arrow.attack.knockout_chance) if on_head else arrow.attack.knockout_chance
-			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE, on_head)
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head)
 			struck = target
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
@@ -1256,11 +1267,10 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 		var near := Geometry3D.get_closest_points_between_segments(from, to, found.at + Vector3.DOWN * 0.2, found.at + Vector3.UP * 0.2) if found.tall else PackedVector3Array([Geometry3D.get_closest_point_to_segment(found.at, from, to), found.at])
 		if near[0].distance_to(near[1]) < found.radius and from.distance_to(near[0]) < nearest:
 			nearest = from.distance_to(near[0])
-			var dmg := arrow.attack.damage if arrow.dart else ARROW_PROP_DAMAGE
 			strike = func() -> bool:
-				if _hurt_item(found.uid, dmg, arrow.by, found.at):
+				if _hurt_item(found.uid, arrow.prop_damage(), arrow.by, found.at):
 					_dirty = true
-				hear(&"bullet_land" if arrow.dart and arrow.dart.bullet else &"slingshot_land" if arrow.dart and arrow.dart.stone else &"arrow_land", near[0])
+				hear(arrow.land_sound(), near[0])
 				return false
 			struck = found.node
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
@@ -1458,13 +1468,7 @@ func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 
 func _respawn_runners() -> void:
 	_forget_fight()
-	var spawns := map.spawn_transforms()
-	spawns.shuffle()
-	var runners := state.runner_ids()
-	for i in runners.size():
-		var player := get_player(runners[i])
-		if player:
-			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE)
+	_respawn_at(state.runner_ids(), map.spawn_transforms())
 
 
 func _respawn_bvr_fight() -> void:
@@ -1472,25 +1476,23 @@ func _respawn_bvr_fight() -> void:
 	var builder := get_player(state.builder_id)
 	if builder:
 		builder.respawn(map.builder_spawn_transform(), Player.Form.ALIVE)
-	var spawns := map.spawn_transforms()
-	spawns.shuffle()
-	var runners := state.runner_ids()
-	for i in runners.size():
-		var player := get_player(runners[i])
-		if player and player.form != Player.Form.ALIVE:
-			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE)
+	# The other runners have been waiting at the start since the round began.
+	_respawn_at(state.runner_ids().filter(func(id: int) -> bool: return get_player(id) and get_player(id).form != Player.Form.ALIVE), map.spawn_transforms())
 
 
 func _respawn_teams(hold_seconds := 0.0) -> void:
 	_forget_fight()
 	for team in 2:
-		var spawns := map.team_spawn_transforms(team)
-		spawns.shuffle()
-		var members := state.team_ids(team)
-		for i in members.size():
-			var player := get_player(members[i])
-			if player:
-				player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE, hold_seconds)
+		_respawn_at(state.team_ids(team), map.team_spawn_transforms(team), hold_seconds)
+
+
+## Brings these players to life, each at a random one of `spawns`.
+func _respawn_at(ids: Array, spawns: Array[Transform3D], hold_seconds := 0.0) -> void:
+	spawns.shuffle()
+	for i in ids.size():
+		var player := get_player(ids[i])
+		if player:
+			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE, hold_seconds)
 
 
 ## Server only. Called by BasketballHoop when a pig (alive or dead) is sucked through the rim.
@@ -1599,12 +1601,13 @@ func _receive_hat(id: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _receive_state(mode: StringName, map_name: StringName, data: Dictionary) -> void:
 	if not multiplayer.is_server():
+		var known := state.players # set_mode() starts a new state, and most snapshots leave out the outfits.
 		if mode != mode_id:
 			set_mode(mode)
 		set_map(map_name)
 		for id: int in data.players:
 			if not data.players[id].has("outfit"):
-				data.players[id].outfit = state.players[id].outfit if state.players.has(id) else Outfit.DEFAULT
+				data.players[id].outfit = known[id].outfit if known.has(id) else Outfit.DEFAULT
 		state.from_dict(data)
 	if state.phase not in [MatchState.Phase.FIGHT, MatchState.Phase.SCORE]:
 		new_hat = &""
@@ -1811,11 +1814,7 @@ func _on_session_ended(_reason: String) -> void:
 	set_mode(DEFAULT_MODE)
 	set_map(LOBBY_MAP)
 	_arriving.clear()
-	_carrying.clear()
-	_hauling.clear()
-	_jetpacking.clear()
-	_jetpack_event.clear()
-	_swings.clear()
+	_forget_fight()
 	_sync_players()
 	_sync_props()
 	_sync_items()

@@ -267,6 +267,17 @@ func open_lobby() -> void:
 	props.clear()
 	items.clear()
 	offers.clear()
+	_forget_teams()
+	_joined.clear()
+	_anchors.clear()
+	called = false
+	for player: Dictionary in players.values():
+		_wake_in_lobby(player)
+	_set_phase(Phase.LOBBY, 0.0)
+
+
+## Clears everything that only the modes with teams use.
+func _forget_teams() -> void:
 	runner_offers.clear()
 	runner_pick_left = 0.0
 	builder_weapon_pick = false
@@ -278,13 +289,8 @@ func open_lobby() -> void:
 	teams_earned = [[], []]
 	scored_team = -1
 	scored_points = 0
-	_joined.clear()
-	_anchors.clear()
-	called = false
 	for player: Dictionary in players.values():
 		player.team = -1
-		_wake_in_lobby(player)
-	_set_phase(Phase.LOBBY, 0.0)
 
 
 func _wake_in_lobby(player: Dictionary) -> void:
@@ -359,26 +365,14 @@ func start_match(prop_defs: Dictionary) -> bool:
 	_joined.clear()
 	_anchors.clear()
 	round_number = 0
-	team_score = 0
-	team_earned.clear()
-	team_scores = [0, 0]
-	teams_earned = [[], []]
-	scored_team = -1
-	scored_points = 0
-	runner_offers.clear()
-	runner_pick_left = 0.0
-	builder_weapon_pick = false
+	_forget_teams()
 	if rules.builder_vs_runners:
 		var ids := players.keys()
 		builder_id = ids[_rng.randi_range(0, ids.size() - 1)]
 		score_goal = rules.win_score * maxi(1, runner_ids().size())
-	else:
-		builder_id = 0
-		score_goal = 0
 	for player: Dictionary in players.values():
 		player.score = 0
 		player.earned = []
-		player.team = -1
 	if rules.pig_basketball:
 		var ids := players.keys()
 		for i in range(ids.size() - 1, 0, -1):
@@ -743,7 +737,7 @@ func damage_item(uid: int, amount: int, by := 0, at := Vector3.INF, blasts: Arra
 		items.remove_at(index)
 		var def: ItemDef = Registry.items[item.id]
 		if def.blast:
-			var spot: Vector3 = at if at.is_finite() else item.at + (Vector3.ZERO if item.has("turn") else Vector3.UP * (BOMB_MIDDLE if def.in_arms else LAID_MIDDLE))
+			var spot: Vector3 = at if at.is_finite() else item.at + (Vector3.ZERO if item.has("turn") else Vector3.UP * def.middle())
 			blasts.append({id = item.id, by = by if by != 0 else item.get("by", item.get("owner", 0)), at = spot})
 	return true
 
