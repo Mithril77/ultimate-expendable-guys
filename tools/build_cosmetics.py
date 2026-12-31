@@ -129,8 +129,8 @@ COLORS["bomber_jacket"] = (None, [
 OVERSIZED = ["171d27", "222b38", "303b4b", "3e4b5e", "4b5a6e", "5b6b80"] + ["141922", "1c232e"] + ["a9a498", "5d626c"]
 OTHER_OVERSIZED = [["34201f", "4b3130", "664544", "7f5a58", "926b68", "a57e7a"] + ["2b1a1a", "3a2524"] + ["cfc6b8", "5d626c"], ["0f0f11", "19191c", "242428", "2f2f34", "3a3a40", "47474e"] + ["0b0b0d", "121215"] + ["a9a498", "5d626c"]]  # Faded rose, charcoal.
 COLORS["oversized_hoodie"] = ("OVERSIZED", OTHER_OVERSIZED)
-# The skate helmet: shell (0-5), lining (6-7), and the rubber edge, strap and buckle (8-10).
-SKATE = ["16282b", "22403f", "315a58", "437572", "5b908a", "7dada4"] + ["17181a", "26282b"] + ["141416", "222326", "35373b"]
+# The skate helmet: shell (0-5), lining (6-7), and the rubber edge (8-9).
+SKATE = ["16282b", "22403f", "315a58", "437572", "5b908a", "7dada4"] + ["17181a", "26282b"] + ["141416", "222326"]
 COLORS["skate_helmet"] = ("SKATE", [["0e0e10", "18181b", "242428", "323237", "44444a", "5c5c63"] + SKATE[6:], ["35120f", "511c18", "712a23", "8f3a31", "a85147", "c0736a"] + SKATE[6:], ["2f2d29", "7f796e", "9b9589", "b0a99c", "c3bdb0", "d5d0c5"] + SKATE[6:]])  # Black, red, bone.
 BRASS = ["4a3518", "7a5b2a", "a08044"]
 LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
@@ -6627,10 +6627,10 @@ def rider_helmet():
 
 
 def skate_helmet():
-    """A plain helmet for a skateboard or a bicycle: a round shell with a rubber edge, that comes down behind the ears, with vents
-    and a strap in a loose loop under the chin. As roomy as the bucket."""
+    """A plain helmet for a skateboard or a bicycle: a round shell with a rubber edge, that comes down behind the ears, with vents.
+    As roomy as the bucket."""
     cloth = Cloth()
-    LINING, SHELL, STRAP = range(3)
+    LINING, SHELL = range(2)
     HEAD, MIDDLE, WIDEST = {"head": 1}, .010, 1.786
     core = lambda at: Vector((0, MIDDLE, min(at.z, 1.78)))
     turns = (0, 22, 45, 67, 90, 112, 135, 157, 180)
@@ -6648,19 +6648,6 @@ def skate_helmet():
     cloth.add("top", (0, MIDDLE, 1.900), HEAD)
     for c in range(8):
         cloth.face(f"shell{len(rows) - 1}_{c} shell{len(rows) - 1}_{c + 1} top", SHELL, (0, MIDDLE, 1.7))
-
-    # The strap, on a hinge on both sides, like that of the kettle helm.
-    hinge = Vector((0, .070, 1.716))
-    path = [Vector((x, -down)) for x, down in ((.1130, -.012), (.1060, .058), (.0860, .110), (.0480, .150), (0, .162))]
-    for i, at in enumerate(path):
-        along = Vector((-1, 0)) if i == 4 else (path[i + 1] - path[max(i - 1, 0)]).normalized()
-        out = Vector((-along.y, along.x)) * -.0026
-        for j, (s, w) in enumerate(((1, .009), (1, -.009), (-1, -.009), (-1, .009))):
-            cloth.add(f"strap{i}_{j}", hinge + Vector((0 if i == 4 else at.x + s * out.x, w, at.y + s * out.y)), HEAD)
-    for i in range(4):
-        ring = [f"strap{k}_{j}" for k in (i, i + 1) for j in range(4)]
-        for j in range(4):
-            cloth.face(f"strap{i}_{j} strap{i}_{(j + 1) % 4} strap{i + 1}_{(j + 1) % 4} strap{i + 1}_{j}", STRAP, sum((cloth.points[n] for n in ring), Vector()) / 8)
     cloth.mirror()
 
     def paint(p, n, stuff):
@@ -6680,14 +6667,11 @@ def skate_helmet():
             away = lambda by: np.hypot(reach - .137 * np.radians(at), z - level + by)
             tone = np.where(~up & (away(0) < .0170), 5, tone)
             tone = np.where(~up & (away(-.002) < .0132), 0, tone)
-        for at in (76, 133):  # Rivets that hold the strap.
-            tone = np.where(np.hypot(reach - .137 * np.radians(at), above - .029) < .0056, 10, tone)
         tone = np.where(above < .0135, np.where(above > .009, 9, 8), tone)
-        strap = np.where((z < 1.600) & (z > 1.576) & (p[:, 0] > 0), 10, np.where(np.abs(p[:, 1] - hinge.y) > .0065, 8, 9))  # With its buckle on one side.
-        return dye(SKATE, np.select([stuff == LINING, stuff == STRAP], [6 + (n[:, 2] < -.5), strap], tone))
+        return dye(SKATE, np.where(stuff == LINING, 6 + (n[:, 2] < -.5), tone))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
-    return points, polygons, painted, second, None, None, [("dangle", lambda at: at.z < 1.708 and at.y > .045, hinge, None)], None, False
+    return points, polygons, painted, second, None, None, None, None, False
 
 
 def rider_edges(p, edges, plain):
