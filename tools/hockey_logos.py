@@ -48,18 +48,21 @@ def logo(team):
         for k in range(3):
             d.line(((16 + k * 2, 21 - k), (22 + k, 14 + k * 2)), LIGHT)
         return _edged(image, (LIGHT, SECOND))
-    if team == "SIR MILDEW":  # An angry mushroom in front of the moon.
-        d.ellipse((1, 1, 20, 22), LIGHT)
-        d.ellipse((8, -1, 25, 18), 0)
-        stick((25, 4), (9, 25), (3, 25), MORE)
-        d.rectangle((11, 16, 20, 25), LIGHT)
-        d.pieslice((5, 5, 26, 28), 180, 360, SECOND)
-        d.rectangle((5, 15, 26, 17), SECOND)
-        for x, y in ((9, 12), (15, 8), (21, 12)):
-            d.rectangle((x, y, x + 1, y + 1), LIGHT)
-        d.line(((11, 18), (14, 20)), DARK, 2)
-        d.line(((20, 18), (17, 20)), DARK, 2)
-        d.line(((13, 23), (18, 23)), DARK)
+    if team == "SIR MILDEW":  # A mushroom that scowls from under its cap, over crossed sticks.
+        stick((14, 16), (6, 25), (1, 25), MORE)
+        stick((13, 16), (21, 25), (26, 25), MORE)
+        d.polygon([(7, 11), (20, 11), (20, 21), (17, 25), (10, 25), (7, 21)], LIGHT)
+        d.pieslice((1, 0, 26, 22), 180, 360, SECOND)
+        d.rectangle((2, 11, 25, 12), SECOND)
+        d.line(((4, 13), (23, 13)), DARK)
+        for box in ((12, 2, 15, 5), (5, 7, 7, 9), (20, 7, 22, 9), (10, 8, 11, 9), (16, 8, 17, 9)):
+            d.rectangle(box, LIGHT)
+        d.polygon([(8, 14), (12, 16), (12, 17), (8, 16)], DARK)
+        d.polygon([(19, 14), (15, 16), (15, 17), (19, 16)], DARK)
+        d.rectangle((9, 17, 11, 18), MORE)
+        d.rectangle((16, 17, 18, 18), MORE)
+        d.rectangle((10, 21, 17, 23), DARK)
+        d.point(((11, 21), (13, 21), (14, 21), (16, 21), (12, 23), (15, 23)), LIGHT)
         return _edged(image, (DARK, LIGHT))
     if team == "VOID CASSEROLE":  # The eye, flying ahead of its own flames.
         for y, x in ((3, 25), (8, 27), (13, 26), (18, 27), (23, 25)):
@@ -109,4 +112,7 @@ def sticker(team):
             found = rows[y * 2:y * 2 + 2, x * 2:x * 2 + 2].ravel()
             if (found > 0).sum() >= 2:
                 result[y, x] = np.bincount(found[found > 0]).argmax()
+    if team == "SIR MILDEW":  # Its scowl is too thin to last.
+        result[8, 4:10] = 3, 4, 3, 3, 4, 3
+        result[10, 5:9] = 4
     return result
