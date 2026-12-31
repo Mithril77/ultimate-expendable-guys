@@ -25,6 +25,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var rarity := PropDef.Rarity.COMMON ## The same tiers as props.
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var archived := false ## Out of the loot chests, so only the debug key gives it. Whoever has it already keeps it.
+@export var achievement := &"" ## What unlocks it, instead of the loot chests. Match gives it out, through Collection.achieve().
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, hair colours, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.

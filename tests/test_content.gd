@@ -50,6 +50,11 @@ func test_maps_have_spawns() -> void:
 		root.free()
 
 
+func test_achievement_cosmetics_stay_out_of_chests() -> void:
+	for id in Collection.missing():
+		check_equal(Registry.cosmetics[id].achievement, &"")
+
+
 func test_cosmetics_fit_the_body() -> void:
 	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():

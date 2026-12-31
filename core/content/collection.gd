@@ -18,12 +18,12 @@ static func owns(id: StringName) -> bool:
 	return owned.any(func(entry: StringName) -> bool: return String(entry).get_slice(".", 0) == base_name)
 
 
-## For the body they have selected. Leaves out what is archived.
+## For the body they have selected. Leaves out what is archived, and what only an achievement gives.
 static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	var female := Outfit.female_selected()
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.id == def.base and def.suits(female) and not def.archived and not owns(def.id):
+		if def.id == def.base and def.suits(female) and not def.archived and def.achievement == &"" and not owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -60,6 +60,15 @@ static func unlock(id: StringName) -> bool:
 	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [base])
 	file.save(FILE)
 	return true
+
+
+## Unlocks whatever this achievement gives. Returns what is new, or &"".
+static func achieve(achievement: StringName) -> StringName:
+	var found := &""
+	for def: CosmeticDef in Registry.cosmetics.values():
+		if def.achievement == achievement and def.id == def.base and unlock(def.id):
+			found = def.id
+	return found
 
 
 ## Uses up a chest and unlocks something new. Returns what, or &"" if there is no chest or nothing left to get.

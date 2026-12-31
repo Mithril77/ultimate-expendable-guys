@@ -7,7 +7,7 @@ extends Node3D
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
 
-var new_hat := &"" ## The one the local player has just unlocked by finishing in it, until the round is over.
+var new_hat := &"" ## The hat the local player has just unlocked by finishing, until the round is over.
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
 const GRAPPLE := preload("res://content/items/grapple_hook/grapple.gd")
@@ -593,6 +593,8 @@ func _finish(id: int) -> void:
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if state.players[id].alive and state.stolen_hat(id) != &"":
 			_receive_hat.rpc_id(id, state.stolen_hat(id))
+		if state.players[id].alive and state.players[id].brought == &"pig":
+			_receive_achievement.rpc_id(id, &"extract_pig")
 		if _carrying.has(id):
 			_finish(_carrying[id])
 
@@ -1649,6 +1651,13 @@ func _receive_chest(id: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _receive_hat(id: StringName) -> void:
 	if Collection.unlock(id):
+		new_hat = id
+
+
+@rpc("authority", "call_local", "reliable")
+func _receive_achievement(achievement: StringName) -> void:
+	var id := Collection.achieve(achievement)
+	if id != &"":
 		new_hat = id
 
 
