@@ -7,6 +7,7 @@ extends CharacterBody3D
 enum Form { NONE, GHOST, ALIVE, DEAD, FINISHED }
 ## What a living character's body is doing.
 enum Stance { STAND, CROUCH, SLIDE, MANTLE }
+enum Step { FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, SPRINT = 16 }
 
 # Movement started out as StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
 # Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
@@ -90,6 +91,7 @@ const KNOCK_LIFT_SHARE := 0.25 ## Extra lift per m/s of push.
 const LIMP_LIFT := 0.6 ## Share of the lift for the knocked out, who fall more slowly.
 
 const ICE_GRIP := 0.08 ## Share of the normal control on ice.
+const STEP_DEADZONE := 0.3 ## How far a stick must lean to count as a held key.
 const ICE_FRICTION := 0.1 ## Anything whose physics material has less friction than this is ice.
 const BOUNCE_SPEED := 22.0 ## Off a bouncy pad: 6 m high.
 const BOUNCE_MIN_FALL := 3.0
@@ -147,6 +149,7 @@ var stance := Stance.STAND
 var jump_held := false
 var jump_tick := LONG_AGO ## When jump was last pressed, unless that press has been used.
 var wall_slide := Vector3.ZERO ## Which way the wall being slid down faces, or zero.
+var steps := 0 ## Movement keys held while free to walk, as Step flags. Synced for show: clients never get each other's input.
 var fall_top := 0.0 ## Where the current fall began.
 var wall_jumped := false ## Since the feet last touched the ground.
 var ground_tick := LONG_AGO ## When the feet were last on the ground, unless they jumped off it.
@@ -249,6 +252,7 @@ func _set_sync_schema() -> void:
 		":wall_jumped": NetworkSchemas.bool8(),
 		":fall_top": NetworkSchemas.float32(),
 		":wall_slide": NetworkSchemas.vec3f16(),
+		":steps": NetworkSchemas.uint8(),
 		":slide_ready_tick": NetworkSchemas.int32(),
 		":mantle_tick": NetworkSchemas.int32(),
 		":mantle_from": NetworkSchemas.vec3f32(),
@@ -318,6 +322,35 @@ func ground_below(mask: int) -> Node:
 	query.transform.origin = global_position + Vector3.UP * (_feet.radius - FLOOR_REACH)
 	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
 	return null if hits.is_empty() else hits[0].collider
+
+
+## How the legs should move, in m/s, seen from the body: with the ground, or on ice with
+## the movement keys, however the player is really sliding.
+func stride() -> Vector3:
+	if _grip() >= 1.0:
+		var local := global_basis.inverse() * velocity
+		return Vector3(local.x, 0.0, local.z)
+	var way := Vector3(
+		signf(steps & Step.RIGHT) - signf(steps & Step.LEFT), 0.0,
+		signf(steps & Step.BACK) - signf(steps & Step.FORWARD))
+	var pace := CROUCH_SPEED if stance == Stance.CROUCH else SPRINT_SPEED if steps & Step.SPRINT else SPEED
+	return way.normalized() * pace * _carry_share()
+
+
+func _steps_held() -> int:
+	var way := input.movement
+	var held := 0
+	if way.x < -STEP_DEADZONE:
+		held |= Step.LEFT
+	elif way.x > STEP_DEADZONE:
+		held |= Step.RIGHT
+	if way.z < -STEP_DEADZONE:
+		held |= Step.FORWARD
+	elif way.z > STEP_DEADZONE:
+		held |= Step.BACK
+	if input.sprint and held & Step.FORWARD:
+		held |= Step.SPRINT
+	return held
 
 
 func eye_height() -> float:
@@ -629,6 +662,7 @@ func event_count() -> int:
 
 func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 	wall_slide = Vector3.ZERO
+	steps = 0
 	jetpacking = false
 	# Server decisions are keyed by tick: netfox replays old ticks when late input
 	# arrives, and each replay has to reach the same answer.
@@ -701,6 +735,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		grapple_active = false
 		_fly(delta)
 		return
+	steps = _steps_held()
 	if input.jump and not jump_held:
 		jump_tick = tick
 	if stance == Stance.MANTLE:
