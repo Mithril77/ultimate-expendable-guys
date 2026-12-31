@@ -3,15 +3,15 @@ extends Control
 ## The scoreboard: a scroll that unrolls after each round. Every player has a bar of drawn
 ## blocks, each as wide as the points it was worth, and this round's are drawn in one kind at a time. Only for show.
 
-## In the order they are drawn in. Kinds with `rare` are only in the legend once somebody has some.
+## In the order they are drawn in.
 const KINDS: Dictionary[StringName, Dictionary] = {
 	&"finish": {label = "Finished", art = preload("res://core/ui/theme/score_finish.png")},
 	&"post_mortem": {label = "Post-mortem", art = preload("res://core/ui/theme/score_post_mortem.png")},
 	&"first": {label = "First", art = preload("res://core/ui/theme/score_first.png")},
 	&"pig": {label = "Pig", art = preload("res://core/ui/theme/score_pig.png")},
-	&"princess": {label = "Princess", art = preload("res://core/ui/theme/score_princess.png"), rare = true},
+	&"princess": {label = "Princess", art = preload("res://core/ui/theme/score_princess.png")},
 	&"kill": {label = "Kill", art = preload("res://core/ui/theme/score_kill.png")},
-	&"win": {label = "Last standing", art = preload("res://core/ui/theme/score_win.png"), rare = true},
+	&"win": {label = "Last standing", art = preload("res://core/ui/theme/score_win.png")},
 }
 const PAPER := preload("res://core/ui/theme/scroll_paper.png")
 const ROD := preload("res://core/ui/theme/scroll_rod.png")
@@ -41,7 +41,6 @@ var _title := ""
 var _subtitle := ""
 var _win_score := 1
 var _columns := 1
-var _legend: Array[StringName] = []
 ## [{name, blocks: [{kind, points, at}]}], where `at` is when the block starts being drawn.
 var _rows: Array[Dictionary] = []
 var _unheard: Array[float] = []
@@ -77,12 +76,6 @@ func _read(state: MatchState) -> void:
 	_columns = _win_score + SPARE_COLUMNS
 	_rows.clear()
 	_unheard.clear()
-	_legend.assign(KINDS.keys().filter(func(kind: StringName) -> bool:
-		if state.rules.pig_basketball:
-			return kind == &"pig"
-		if state.rules.race:
-			return kind in [&"finish", &"first"]
-		return not KINDS[kind].has("rare") and (not state.rules.builder_vs_runners or kind != &"first")))
 	var sources: Array[Dictionary] = []
 	if state.rules.builder_vs_runners:
 		sources.append({name = "Runners", earned = state.team_earned})
@@ -118,8 +111,6 @@ func _read(state: MatchState) -> void:
 
 func _add_block(blocks: Array[Dictionary], entry: Array, at: float) -> void:
 	blocks.append({kind = entry[1], points = entry[2], at = at})
-	if entry[1] not in _legend:
-		_legend.append(entry[1])
 
 
 func _write_title(state: MatchState) -> void:
@@ -251,12 +242,19 @@ func _draw_block(kind: StringName, points: int, at: Vector2, cell: float, drawn:
 			_paper.draw_texture_rect_region(art, Rect2(at.x + part.x * squeeze, at.y, width * squeeze, BLOCK.y), Rect2(part.y, 0, width, BLOCK.y))
 
 
+## Only names the kinds whose blocks are on the scoreboard by now.
 func _draw_legend(y: float) -> void:
-	var widths := _legend.map(func(kind: StringName) -> float:
+	var legend := KINDS.keys().filter(func(kind: StringName) -> bool:
+		return _rows.any(func(row: Dictionary) -> bool:
+			return row.blocks.any(func(block: Dictionary) -> bool:
+				return block.kind == kind and block.at <= _time)))
+	if legend.is_empty():
+		return
+	var widths := legend.map(func(kind: StringName) -> float:
 		return BLOCK.x + 9.0 + TEXT_FONT.get_string_size(KINDS[kind].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 	var gap := 36.0
 	var x: float = (_paper.size.x - widths.reduce(func(sum: float, w: float) -> float: return sum + w) - gap * (widths.size() - 1)) / 2.0
-	for i in _legend.size():
-		_draw_block(_legend[i], 1, Vector2(x, y).snappedf(PIXEL), BLOCK.x, 1.0)
-		_paper.draw_string(TEXT_FONT, Vector2(x + BLOCK.x + 9.0, y + 26.0), KINDS[_legend[i]].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+	for i in legend.size():
+		_draw_block(legend[i], 1, Vector2(x, y).snappedf(PIXEL), BLOCK.x, 1.0)
+		_paper.draw_string(TEXT_FONT, Vector2(x + BLOCK.x + 9.0, y + 26.0), KINDS[legend[i]].label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 		x += widths[i] + gap
