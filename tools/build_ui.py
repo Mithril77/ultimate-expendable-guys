@@ -165,14 +165,15 @@ def health_bar():
 def score_block(name, color, symbol):
     """Points on the scoreboard, as if inked and coloured in by hand. Side by side: a block for
     its two ends, a middle that repeats to make it wider, and the symbol."""
-    ink = (42, 29, 23)
+    edge = tuple(int(c * 0.5) for c in color)
     image = np.zeros((12, 24, 4), np.uint8)
     for y, x in np.ndindex(12, 16):
-        side = x in (0, 7)
-        if side and y in (0, 11):
+        dx = min(x, 7 - x) if x < 8 else 8  # From the block's sides; the middle has none.
+        dy = min(y, 11 - y)
+        if dx + dy < 2:
             continue  # Rounded corners.
         shade = 0.82 if (x + y) % 4 == 0 else 1.12 if y < 4 else 1.0  # Slanted pencil strokes.
-        image[y, x] = (*ink, 255) if side or y in (0, 11) else (*(min(255, int(c * shade)) for c in color), 255)
+        image[y, x] = (*edge, 255) if dx == 0 or dy == 0 or (dx, dy) == (1, 1) else (*(min(255, int(c * shade)) for c in color), 255)
     for y, row in enumerate(symbol):
         for x, dot in enumerate(row):
             if dot == "#":

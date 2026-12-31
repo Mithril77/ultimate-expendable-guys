@@ -23,6 +23,7 @@ const RED_INK := Color("9c2f24")
 
 const PIXEL := 3.0 ## Screen pixels per painted pixel, as in tools/build_ui.py.
 const BLOCK := Vector2(24, 36) ## One point.
+const END := 9.0 ## The widest a block's rounded end gets.
 const OPEN_SECONDS := 0.7
 const CLOSE_SECONDS := 0.3
 const POINT_SECONDS := 0.13 ## How long one point takes to draw.
@@ -223,20 +224,22 @@ func _draw_row(row: Dictionary, y: float, height: float, cell: float) -> void:
 	_paper.draw_string(TEXT_FONT, Vector2(BARS_X + BARS_WIDTH + 6.0, baseline + 3.0), str(total), HORIZONTAL_ALIGNMENT_CENTER, 72, 39, INK)
 
 
-## Drawn from left to right, `drawn` points of it so far. Each picture holds a block's two ends,
-## a middle that repeats, and the symbol that goes in the centre. A squeezed block is narrower
-## but its pixels stay square: it shows less of the middle, and drops what no longer fits.
+## Drawn from left to right, `drawn` points of it so far. Each picture holds a block's two rounded
+## ends, a middle that repeats, and the symbol that goes in the centre. A squeezed block is
+## narrower but its pixels stay square: it shows less of each, and drops what no longer fits.
 func _draw_block(kind: StringName, points: int, at: Vector2, cell: float, drawn: float) -> void:
 	var art: Texture2D = KINDS[kind].art
 	var left := snappedf(at.x, PIXEL)
 	var full := maxf(snappedf(at.x + points * cell, PIXEL) - left, PIXEL)
 	var shown := full if drawn >= points else minf(snappedf(drawn * cell, PIXEL), full)
+	# Narrower ends round less, and under three pixels there is only colour.
+	var end := minf(END, floorf(full / 2.0 / PIXEL) * PIXEL) if full >= PIXEL * 3.0 else 0.0
 	var parts: Array[Vector3] = [] # Where it goes, where it is in the picture, and its width.
 	for i in ceili(full / BLOCK.x):
-		parts.append(Vector3(i * BLOCK.x, BLOCK.x, minf(BLOCK.x, full - i * BLOCK.x)))
-	if full >= PIXEL * 3.0: # Any narrower and the ends would hide the colour.
-		parts.append(Vector3(0, 0, PIXEL))
-		parts.append(Vector3(full - PIXEL, BLOCK.x - PIXEL, PIXEL))
+		var from := maxf(i * BLOCK.x, end)
+		parts.append(Vector3(from, BLOCK.x + from - i * BLOCK.x, minf((i + 1) * BLOCK.x, full - end) - from))
+	parts.append(Vector3(0, 0, end))
+	parts.append(Vector3(full - end, BLOCK.x - end, end))
 	if full >= BLOCK.x:
 		parts.append(Vector3(snappedf((full - BLOCK.x) / 2.0, PIXEL), BLOCK.x * 2.0, BLOCK.x))
 	for part in parts:
