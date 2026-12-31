@@ -1902,10 +1902,10 @@ def band_tee():
                 "top": (1.316, {"chest": 1}, ((0, .084), (.036, .092), (.072, .095), (.108, .086))),
                 "bust": (1.262, {"chest": 1}, ((0, .1250), (.036, .1272), (.080, .1282), (.1280, .0935))),
                 "low": (1.215, {"chest": .9, "spine": .1}, ((0, .1120), (.037, .1135), (.088, .1090), (.123, .080), (.126, -.012), (.118, -.076), (.070, -.090), (0, -.086))),
-                "rib": (1.165, {"chest": .55, "spine": .45}, ((0, .0955), (.036, .0940), (.066, .0850), (.094, .048), (.102, -.008), (.092, -.046), (.058, -.064), (0, -.060))),
-                "mid": (1.120, {"spine": 1}, ((0, .0945), (.036, .0920), (.060, .0830), (.084, .046), (.0925, -.008), (.081, -.037), (.050, -.053), (0, -.050))),
-                "hip": (1.078, {"hips": .15, "spine": .85}, ((0, .1095), (.040, .1050), (.078, .0905), (.106, .052), (.1145, -.008), (.100, -.048), (.066, -.076), (0, -.068))),
-                "over": (1.030, {"hips": .45, "spine": .55}, ((0, .1175), (.044, .1160), (.088, .1040), (.122, .060), (.1345, -.008), (.120, -.060), (.076, -.096), (0, -.088))),
+                "rib": (1.165, {"chest": .55, "spine": .45}, ((0, .1030), (.036, .1020), (.074, .0940), (.104, .056), (.111, -.008), (.101, -.054), (.062, -.074), (0, -.070))),
+                "mid": (1.120, {"spine": 1}, ((0, .1045), (.038, .1020), (.072, .0930), (.097, .054), (.1055, -.008), (.093, -.046), (.057, -.066), (0, -.061))),
+                "hip": (1.078, {"hips": .15, "spine": .85}, ((0, .1125), (.042, .1090), (.084, .0970), (.113, .056), (.1220, -.008), (.108, -.054), (.071, -.083), (0, -.074))),
+                "over": (1.030, {"hips": .45, "spine": .55}, ((0, .1180), (.046, .1170), (.094, .1060), (.127, .063), (.1390, -.008), (.125, -.064), (.079, -.100), (0, -.090))),
                 "lap": (1.002, {"hips": .6, "spine": .4}, ((0, .1225), (.046, .1215), (.100, .1130), (.136, .071), (.1510, -.008), (.137, -.073), (.084, -.114), (0, -.103))),
                 "hem": (.966, {"hips": .75, "spine": .25}, ((0, .1225), (.050, .1245), (.110, .1200), (.144, .082), (.158, -.007), (.146, -.080), (.087, -.127), (0, -.112)))}
         for row, (z, weight, spots) in rows.items():
@@ -4604,6 +4604,17 @@ blade2 blade3 low7 low6
         (.064, -.026, 1.398), (.063, -.062, 1.414), (.049, -.095, 1.419),
         (.026, -.110, 1.415), (0.0, -.113, 1.413),
     ]
+    hide = BVHTree.FromPolygons(body.verts, body.faces)
+
+    def on_top(at, off=.004):
+        """The same spot, but no longer sunk into her skin."""
+        start = Vector((max(at[0], 1e-4), -.048, at[2]))
+        way = (Vector((start.x, at[1], at[2])) - start).normalized()
+        far = max((hide.ray_cast(start + way * .20, -way)[3] or 9, 0))
+        return tuple(start + way * max((Vector(at) - start).length, .20 - far + off))[0:3] if far < .20 else at
+
+    collar_chain = [Vector(a).lerp(Vector(b), t) for a, b in zip(collar_chain, collar_chain[1:]) for t in (0, .5)] + [Vector(collar_chain[-1])]
+    collar_chain = [(0.0 if i in (0, len(collar_chain) - 1) else at[0], at[1], at[2]) for i, at in enumerate(map(on_top, collar_chain))]
     add_necklace(collar_chain, radius=.0042)
     # 3. Longer thin chain draping down over the upper chest (outside neckline/bust) and looping around the back.
     drop_chain = [
@@ -4662,6 +4673,7 @@ blade2 blade3 low7 low6
         sym_p = np.stack([side, forward, z], axis=1)
         # Keep the top of the shoulder (z >= 1.36) in torso territory so straps stay distinct from sleeves.
         sleeve = side > np.interp(z, (1.10, 1.21, 1.26, 1.34, 1.375, 1.415), (.115, .123, .131, .124, .126, .138))
+        sleeve |= (n[:, 0] * np.sign(p[:, 0]) < -.2) & (side > .105) & (z < 1.30)  # The inside of the arm, next to the tank.
         round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
         shade = (n[:, 2] > .55).astype(int) - (n[:, 2] < -.35).astype(int)
         hash_n = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
