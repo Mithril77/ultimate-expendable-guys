@@ -4,6 +4,7 @@
 
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/course.gd" id="course"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
 [ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
@@ -54,6 +55,9 @@ script = ExtResource("glacier")
 
 [node name="Course" type="Node3D" parent="."]
 script = ExtResource("course")
+
+[node name="SnowCover" type="Node3D" parent="."]
+script = ExtResource("cover")
 
 [node name="Start" parent="." instance=ExtResource("start")]
 position = Vector3(0, 32, 102)

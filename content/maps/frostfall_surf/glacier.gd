@@ -88,7 +88,7 @@ func _material(texture: Texture2D, baked: bool) -> StandardMaterial3D:
 	if baked:
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	else:
-		material.albedo_color = Color(0.72, 0.74, 0.78) # As in course.gd.
+		material.albedo_color = Color(0.96, 0.98, 1.0) # As in course.gd.
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS

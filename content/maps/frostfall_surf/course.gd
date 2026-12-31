@@ -109,7 +109,7 @@ func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
-	material.albedo_color = Color(0.72, 0.74, 0.78) # Full sun would bleach the snow white.
+	material.albedo_color = Color(0.96, 0.98, 1.0) # Pick it by the Forward+ renderer: others show it far brighter.
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	material.metallic_specular = 0.15
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
