@@ -318,7 +318,8 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 	ragdoll.mark(not carrying)
 	if carrying:
 		var body: Skeleton3D = head.get_parent()
-		if _held and not _held.is_body:
+		var fell_off := _board != null and _player.skate == 0 # And lost the board.
+		if _held and not _held.is_body and not fell_off:
 			ragdoll.loose.append(_hold(body, _held))
 		if _stowed:
 			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed)))
@@ -470,9 +471,12 @@ func _skate_along(delta: float) -> void:
 	var body_yaw := _board_yaw - PI / 2.0
 	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, body_yaw)
 	position = Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
-	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.34, SkatePose.DECK - 0.012 + _skate.lift, 0.0))
+	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.24, SkatePose.DECK - 0.012 + _skate.lift, 0.112))
 	_last_yaw = _player.rotation.y
-	_heading = lerp_angle(_heading, clampf(wrapf(body_yaw - _last_yaw, -PI, PI), -1.7, 1.7), 1.0 - exp(-TURN_RATE * delta))
+	# In a spin everything turns, eyes ahead over the front foot. Otherwise the head and chest follow the aim.
+	var spinning := airborne and (_player.skate & Skating.GRAB != 0 or absf(_player.skate_spin) > 0.1)
+	var look := -PI / 2.0 if spinning else clampf(wrapf(body_yaw - _last_yaw, -PI, PI), -1.7, 1.7)
+	_heading = lerpf(_heading, look, 1.0 - exp(-TURN_RATE * delta))
 	_twist.follow = 0.55
 	_twist.angle = -_heading
 	_twist.pitch = _player.look_pitch

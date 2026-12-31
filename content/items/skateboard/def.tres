@@ -7,7 +7,8 @@
 
 [sub_resource type="Resource" id="swing"]
 script = ExtResource("attack")
-move = &"swing"
+move = &"board_swing"
+sound = &"swing"
 damage = 10
 reach = 2.4
 arc_degrees = 120.0

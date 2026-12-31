@@ -729,7 +729,8 @@ func _check_carriers() -> void:
 		var player := get_player(id)
 		var held := state.held_item(id)
 		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
-		if drop_heavy or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
+		var fell_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0 # After a bad landing.
+		if drop_heavy or fell_off or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
 				_let_fall(id, last)

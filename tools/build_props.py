@@ -1883,9 +1883,12 @@ def sledgehammer():
 
 
 def skateboard():
-    """The Skateboard item, pointing up +Y with its grip at the origin, in its tail, and the top of its deck towards +z:
-    three planks on iron axles, with wooden wheels in iron rims."""
+    """The Skateboard item, pointing up +Y with its grip at the origin, on one edge near its tail, and the top of its deck towards +z:
+    three planks on iron axles, with wooden wheels in iron rims. The other hand holds the opposite edge."""
+    grip = np.array([.112, -.1, 0])
+
     def emblem(image, at):  # Two worn red chevrons under the deck.
+        at = at - grip
         way = at[..., 1] - .36 + abs(at[..., 0]) * .8
         on = (at[..., 2] < -.0115) & ((abs(way) < .035) | (abs(way + .11) < .035)) & (np.sin(at[..., 0] * 90) + np.sin(at[..., 1] * 71) < 1.35)
         image[on] = np.array([rgb(CLOTH["red"][4]), rgb(CLOTH["red"][5])])[(np.floor(at[..., 1] * 40) % 3 == 0).astype(int)][on]
@@ -1908,6 +1911,7 @@ def skateboard():
             for four in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)):
                 parts.append(([Board([corner(i, .044) for i in four], -.021, .021, -.12, stone="iron")], [], across, np.array([x, y, -.068])))
                 parts.append(([Board([corner(i, .03) for i in four], -.025, .025, .12)], [], across, np.array([x, y, -.068])))
+    parts = [(boards, nails, turn, offset + grip) for boards, nails, turn, offset in parts]
     return parts, False, PROPS.parent / "items/skateboard", 512
 
 
@@ -3102,6 +3106,6 @@ if __name__ == "__main__":
         if name == "skateboard":
             a, b = np.radians(-45), np.radians(145)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([0, .34, -.03]))
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
         if name == "saw_blade":
             half_blades()

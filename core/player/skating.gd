@@ -26,8 +26,9 @@ const CHARGE_TIME := 0.4 ## Seconds of bent knees on the flat for the highest ju
 const CHARGE_FADE := 0.25 ## and how long that lasts after letting go.
 const JUMP_SPEED := 12.0 ## 1.8 m high,
 const CHARGED_JUMP := 1.45 ## and with this much more speed 3.9 m.
-const SPIN_SPEED := 9.0
-const SETTLE_SPEED := 12.0 ## Turning on to the nearest half turn after a grab.
+const SPIN_SPEED := 12.0 ## Just fast enough for a full turn in a plain jump.
+const SETTLE_SPEED := 12.0 ## Straightening out after a good landing.
+const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going throws them off.
 const LAUNCH := 2.0 ## Rising this much faster than the ground does means leaving it.
 const GROUND_REACH := 0.35
 const STEEPEST := 0.6 ## Cosine. Anything steeper is a wall.
@@ -66,6 +67,19 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		return
 	if grounded or player.velocity.y >= 0.0:
 		player.fall_top = player.global_position.y
+	if grounded and player.skate_spin != 0.0:
+		if _lands_badly(flat, player.skate_heading + player.skate_spin, player.skate_spin):
+			# Match sees them knocked out and off the board, and drops it.
+			player.skate = 0
+			player.skate_spin = 0.0
+			player.skate_charge = 0.0
+			player.out_until = tick + player._to_ticks(player._match.state.rules.knockout_seconds)
+			player._step_limp(delta, tick, false)
+			return
+		if absf(player.skate_spin) > PI / 2.0: # Took off backwards, and lands forwards.
+			player.skate_heading = wrapf(player.skate_heading + PI, -PI, PI)
+			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
+		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
 
 	var steer := -input.movement.x
 	var rise := player.velocity.y
@@ -83,13 +97,11 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 			rise -= Player.GRAVITY * delta
 		if input.fire and (was_grabbing or not player.fire_held):
 			player.skate |= GRAB
-			player.skate_spin += (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta
+			player.skate_spin = wrapf(player.skate_spin + (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta, -PI, PI)
 		else:
 			var turn := steer * TURN_AIR * delta
 			player.skate_heading = wrapf(player.skate_heading + turn, -PI, PI)
 			flat = flat.rotated(Vector3.UP, turn)
-	if player.skate & GRAB == 0: # Either end of the board can lead, so it lands on whichever is nearer.
-		player.skate_spin = wrapf(move_toward(player.skate_spin, roundf(player.skate_spin / PI) * PI, SETTLE_SPEED * delta), -PI, PI + 0.001)
 
 	if player._is_tangled():
 		flat = flat.move_toward(flat.limit_length(Player.TANGLE_SPEED), Player.TANGLE_BRAKE * delta)
@@ -103,6 +115,13 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	player._move(flat, rise)
 	if rise == 0.0 and grounded and player.velocity.y < 1.0: # Keeps going up when the slope ends.
 		player.velocity.y = maxf(_climb(player.velocity, normal), 0.0)
+
+
+## Whether someone who comes down facing `facing`, after turning by `spin`, points another way than they are going.
+static func _lands_badly(flat: Vector3, facing: float, spin: float) -> bool:
+	if absf(spin) <= LANDING_SLACK:
+		return false
+	return flat.length() < 1.0 or flat.normalized().dot(forward(facing)) < cos(LANDING_SLACK)
 
 
 ## Pushing, steering, slowing down and pumping. The wheels only roll the way they point.
