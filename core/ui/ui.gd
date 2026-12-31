@@ -411,7 +411,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
 	var local_id := multiplayer.get_unique_id()
 	var is_bvr := state.rules.builder_vs_runners
-	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr else "Round %d" % state.round_number
+	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr or state.rules.race else "Round %d" % state.round_number
 	var limit := state.placement_limit()
 	if limit > 1 and not state.is_builder_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
 		round_name += ", prop %d of %d" % [state.placement_round, limit]
@@ -452,6 +452,13 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
 			if me.brought != &"":
 				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pig and all!  %d") % clock
+			if state.rules.race and state.hold_left <= 0.0:
+				if not me.alive:
+					return "You're out!  %d" % clock
+				var place := game.race_place(local_id)
+				if me.finished:
+					return "You finished %s!  +%d  %d" % [_ordinal(place), state.points_for_place(place), clock]
+				return "%s of %d  %d" % [_ordinal(place), state.players.values().filter(func(player: Dictionary) -> bool: return player.in_round).size(), clock]
 			if me.finished:
 				return ("You made it!  %d" if me.alive else "You made it, post-mortem!  %d") % clock
 			if state.hold_left > 0.0:
@@ -461,7 +468,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				if state.rules.pig_basketball:
 					var target := "Blue" if state.team_of(local_id) == 0 else "Red"
 					return "Throw the pig into the %s hoop!\nStarting in %d" % [target, ceili(state.hold_left)]
-				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
+				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "First to the finish line!" if state.rules.race else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
 				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
@@ -475,6 +482,10 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 		MatchState.Phase.SCORE:
 			return "Round over!" if game.new_hat == &"" else "Round over!  The %s is yours to keep!" % Registry.cosmetics[game.new_hat].display_name
 	return ""
+
+
+func _ordinal(place: int) -> String:
+	return ["1st", "2nd", "3rd"][place - 1] if place <= 3 else "%dth" % place
 
 
 func _runner_build_headline(state: MatchState, me: Dictionary, round_name: String) -> String:

@@ -82,6 +82,8 @@ var scored_points := 0
 var fighters := 0
 ## Server only. 0 until someone finishes this round.
 var first_finisher := 0
+## Everyone who has finished this round alive, in order.
+var finishers: Array = []
 
 ## Server only: prop uid -> the uids of the props touching it.
 var _joined: Dictionary[int, Array] = {}
@@ -260,6 +262,11 @@ func has_winner() -> bool:
 
 func is_last_round() -> bool:
 	return rules.rounds > 0 and round_number >= rules.rounds
+
+
+## What finishing a race in this place is worth, counting from 1.
+func points_for_place(place: int) -> int:
+	return rules.place_points[mini(place, rules.place_points.size()) - 1]
 
 
 ## Clears the board and brings everyone to the lobby.
@@ -805,11 +812,13 @@ func finish(player_id: int) -> bool:
 	var player: Dictionary = players[player_id]
 	# Without a prop (or not in this round) they joined too late to be in this round.
 	var joined_late: bool = not player.get("in_round", false) if rules.builder_vs_runners else player.prop == &""
-	if player.finished or not player.alive and joined_late:
+	if player.finished or not player.alive and (joined_late or rules.race):
 		return false
 	player.finished = true
 	if first_finisher == 0 and player.alive:
 		first_finisher = player_id
+	if player.alive:
+		finishers.append(player_id)
 	var held := held_item(player_id)
 	if held and held.is_loot:
 		player.looted = held.id
@@ -1456,7 +1465,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 
 func to_dict() -> Dictionary:
 	return {
-		phase = phase, round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, called = called,
+		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, called = called,
 		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, builder_weapon_pick = builder_weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
@@ -1485,6 +1494,7 @@ func from_dict(data: Dictionary) -> void:
 	teams_earned = data.get("teams_earned", [[], []])
 	scored_team = data.get("scored_team", -1)
 	scored_points = data.get("scored_points", 0)
+	finishers = data.get("finishers", [])
 	players = data.players
 	props = data.props
 	offers = data.offers
@@ -1538,6 +1548,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		placed.health = Registry.props[placed.id].health
 		_lay_out_item(placed)
 	first_finisher = 0
+	finishers.clear()
 	if rules.builder_vs_runners:
 		_deal_runner_gear(prop_defs)
 	_deal(prop_defs)
@@ -1589,6 +1600,12 @@ func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
 func _deal(prop_defs: Dictionary) -> void:
 	builder_weapon_pick = false
 	placement_round += 1
+	if rules.race:
+		var pieces := {}
+		for id: StringName in prop_defs:
+			if prop_defs[id].item == &"":
+				pieces[id] = prop_defs[id]
+		prop_defs = pieces
 	offers.clear()
 	if rules.pick_any:
 		for id: StringName in prop_defs:
@@ -1630,6 +1647,8 @@ func _begin_fight() -> void:
 		player.health = rules.max_health
 		player.alive = true
 		player.in_round = true
+		if rules.race:
+			player.slots[0] = Registry.maps[next_map].race_board if Registry.maps.has(next_map) else &"skateboard"
 	for item: Dictionary in items:
 		if item.has("pig") and not item.has("loaded"):
 			loosen(item)

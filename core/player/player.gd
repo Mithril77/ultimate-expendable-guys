@@ -485,6 +485,10 @@ func add_event(event: Dictionary) -> void:
 	_events.append(event)
 
 
+func held() -> ItemDef:
+	return _match.state.held_item(player_id) if _match.state.players.has(player_id) else null
+
+
 ## Where someone this player carries goes, `lift` above the floor.
 func put_down_spot(lift := 0.0) -> Vector3:
 	var up := Vector3.UP * lift

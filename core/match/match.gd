@@ -78,6 +78,7 @@ var _jetpack_event: Dictionary[int, int] = {}
 var _skating: Dictionary[int, bool] = {} ## Server only: whether a player was last told they are on a skateboard.
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
+var _on_the_line: Array = [] ## Server only: who has yet to step on their board at the start of a race.
 var _arrows_shot := 0
 var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 
@@ -125,6 +126,8 @@ func _physics_process(delta: float) -> void:
 				state.spawn_court_gear(Registry.props, map.gear_spawn_positions())
 			else:
 				_respawn_everyone(Player.Form.ALIVE, state.hold_left)
+				if state.rules.race:
+					_on_the_line = state.players.keys()
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			if state.rules.builder_vs_runners:
 				var builder := get_player(state.builder_id)
@@ -177,6 +180,10 @@ func _physics_process(delta: float) -> void:
 	if state.hand_out(delta, Registry.props, spots):
 		_dirty = true
 	_settle_items()
+	for id: int in _on_the_line.duplicate():
+		if get_player(id) == null or state.can_act(id) and not get_player(id).is_stuck():
+			_on_the_line.erase(id)
+			_dirty = state.players.has(id) and state.toggle_skating(id) or _dirty
 	_check_carriers()
 	for id in state.revive(delta):
 		_arriving.append(id)
@@ -737,7 +744,7 @@ func _check_carriers() -> void:
 		var player := get_player(id)
 		var held := state.held_item(id)
 		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
-		var fell_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0 # After a bad landing.
+		var fell_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0 and not state.rules.race # After a bad landing. Racers keep hold of their board.
 		if drop_heavy or fell_off or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
@@ -1480,13 +1487,16 @@ func _forget_fight() -> void:
 	_jetpacking.clear()
 	_jetpack_event.clear()
 	_skating.clear()
+	_on_the_line.clear()
 
 
 func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 	_forget_fight()
 	var spawns := map.spawn_transforms()
-	spawns.shuffle()
 	var ids := state.players.keys()
+	if state.rules.race: # Side by side in the middle, however few they are.
+		spawns = spawns.slice(0, ids.size())
+	spawns.shuffle()
 	if Registry.modes[mode_id].last_standing: # Spread evenly round the ring instead.
 		spawns = map.spawn_transforms()
 		ids.shuffle()
@@ -1494,6 +1504,18 @@ func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 		spawns.assign(range(ids.size()).map(func(i: int) -> Transform3D: return spawns[(first + i * spawns.size() / ids.size()) % spawns.size()]))
 	for i in ids.size():
 		get_player(ids[i]).respawn(spawns[i % spawns.size()], form, hold_seconds)
+
+
+## Which place someone is in during a race, or finished in, counting from 1.
+func race_place(id: int) -> int:
+	var place := state.finishers.find(id) + 1
+	if place > 0:
+		return place
+	place = state.finishers.size() + 1
+	for other: int in state.living_ids():
+		if other not in state.finishers and other != id and get_player(other) and get_player(id) and get_player(other).global_position.z < get_player(id).global_position.z:
+			place += 1
+	return place
 
 
 func _respawn_runners() -> void:

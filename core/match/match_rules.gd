@@ -31,6 +31,11 @@ extends Resource
 @export var builder_vs_runners := false
 ## Two teams try to throw a pig through the opposing basketball hoop. No props or weapons; first team to `win_score` wins.
 @export var pig_basketball := false
+## A race on boards, on maps of its own: only building pieces and traps are dealt, everyone starts in a row on the board that the
+## map gives them, and only the order in which they finish counts. The most points after `rounds` wins.
+@export var race := false
+## In a race, for coming first, second and so on. The last one is for everybody after that.
+@export var place_points: Array[int] = [5, 3, 2, 1]
 ## From this round onward (0 = never), spawn a random weapon or potion at each map GearSpawn.
 @export var gear_from_round := 0
 ## How many items a player can carry.

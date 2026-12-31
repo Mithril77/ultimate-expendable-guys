@@ -25,4 +25,8 @@ extends Resource
 ## For Pig Basketball: a court with two team sides, two hoops, and a center pig spawn.
 @export var pig_basketball := false
 
+## For races: a long course from a starting row to a finish line, and the item that everyone rides on it.
+@export var race := false
+@export var race_board := &"skateboard"
+
 var id := &""

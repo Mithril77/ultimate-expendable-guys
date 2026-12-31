@@ -1,4 +1,4 @@
-"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, and the textures of Frostfall Surf, into content/maps: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, and the textures of Frostfall Surf and Downtown Dash, into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
@@ -2370,7 +2370,102 @@ def frost(name):
     print(f"{name}: {n}x{n} texture")
 
 
+DOWNTOWN = PROPS.parent / "maps/downtown_dash"
+STREET_TEXTURES = ["asphalt", "pavement", "flats", "shops", "paint"]
+PALE = ["2c2a2b", "4a4748", "6b6766", "8b8683", "a8a29d", "c2bcb5", "d9d4cc", "eeeae3"]  # For what the map tints.
+TAR = ["191a1d", "212226", "292b2f", "313338", "3a3c42", "45474d", "53555b", "65676c"]
+
+
+def street(name):
+    """The road, sidewalks and house fronts of Downtown Dash: pictures 4 m wide that repeat, in a few flat tones."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    gap = lambda a, b: (a - b + n / 2) % n - n / 2
+    tone, ramp = np.full((n, n), 5), np.array([rgb(c) for c in (TAR if name == "asphalt" else PALE)], np.uint8)
+    colors = {}  # Tone -> a colour of its own.
+
+    def chips(count, wide, tall, step, where=None):
+        for _ in range(count):
+            x, y, w, h = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(*wide), rng.uniform(*tall)
+            on = abs(gap(X, x)) / w + abs(gap(Y, y)) / h < 1
+            tone[on if where is None else on & where] += step
+
+    def rect(x0, y0, x1, y1, value):  # In metres from the top left.
+        tone[int(y0 * DENSITY):int(y1 * DENSITY), int(x0 * DENSITY):int(x1 * DENSITY)] = value
+
+    def bricks():
+        course = Y // 16
+        joint = (Y % 16 < 2) | ((X + (course % 2) * 21) % 43 < 2)
+        shade = rng.integers(0, 6, (n // 16 + 1, n // 43 + 3))[course, (X + (course % 2) * 21) // 43]
+        tone[:] = np.where(joint, 3, np.where(shade == 0, 4, np.where(shade == 5, 6, 5)))
+
+    if name == "asphalt":
+        tone[:] = 3
+        chips(34, (14, 60), (14, 60), -1)
+        chips(300, (1.5, 3.5), (1.5, 3.5), 1)
+        chips(160, (1.5, 3), (1.5, 3), -1)
+        for _ in range(7):  # Cracks.
+            x, y, way = *rng.uniform(0, n, 2), rng.uniform(0, 6.28)
+            for _ in range(rng.integers(60, 200)):
+                tone[int(y) % n, int(x) % n] = 0
+                way += rng.uniform(-.4, .4)
+                x, y = x + np.cos(way), y + np.sin(way)
+    elif name == "pavement":
+        slab = rng.integers(0, 4, (4, 4))[Y // DENSITY, X // DENSITY]
+        tone[:] = np.where(slab == 0, 4, 5)
+        chips(60, (5, 26), (3, 12), -1)
+        chips(90, (1.5, 3), (1.5, 3), -1)
+        tone[(X % DENSITY < 3) | (Y % DENSITY < 3)] = 2
+        tone[((X % DENSITY >= 3) & (X % DENSITY < 5)) | ((Y % DENSITY >= 3) & (Y % DENSITY < 5))] = 6
+    elif name == "flats":  # Two sash windows on each floor.
+        bricks()
+        chips(18, (16, 50), (8, 24), -1)
+        rect(0, 3.8, 4, 4, 6)
+        rect(0, 3.94, 4, 4, 3)
+        for x in (.42, 2.42):
+            rect(x - .12, .62, x + 1.28, .84, 7)
+            rect(x - .16, 2.74, x + 1.32, 2.92, 7)
+            rect(x - .16, 2.86, x + 1.32, 2.92, 3)
+            rect(x, .84, x + 1.16, 2.74, 6)
+            for y0, y1 in ((.92, 1.74), (1.84, 2.66)):
+                rect(x + .08, y0, x + 1.08, y1, 8)
+                pane = (X > (x + .08) * DENSITY) & (X < (x + 1.08) * DENSITY) & (Y > y0 * DENSITY) & (Y < y1 * DENSITY)
+                tone[pane & ((X + Y) % 150 < 26)] = 9
+            side = x + .08 if x < 1 else x + .74
+            rect(side, .92, side + .34, 1.74, 10)  # A curtain.
+        colors = {8: "26323f", 9: "3d5161", 10: "b9a98c"}
+    elif name == "shops":  # A wide window and a door under a sign.
+        bricks()
+        rect(0, .3, 4, .95, 2)
+        rect(0, .3, 4, .36, 6)
+        rect(0, .89, 4, .95, 6)
+        for i, x in enumerate(np.arange(.5, 3.4, .3)):  # Letters nobody can read.
+            rect(x, .5, x + (.2 if i % 3 else .1), .76, 7)
+        rect(.2, 1.15, 2.6, 3.4, 6)
+        rect(.3, 1.25, 2.5, 3.3, 8)
+        rect(1.36, 1.25, 1.44, 3.3, 6)
+        rect(2.8, 1.15, 3.8, 4, 6)
+        rect(2.92, 1.27, 3.68, 3.1, 8)
+        rect(2.92, 3.1, 3.68, 4, 3)
+        glass = tone == 8
+        tone[glass & ((X + Y) % 170 < 34)] = 9
+        for x in (.4, .75, 1.1, 1.6, 1.95, 2.2):
+            rect(x, 2.75 - (x * 7 % 3) * .12, x + .24, 3.3, 10)
+        rect(.2, 3.4, 2.6, 4, 3)
+        colors = {8: "26323f", 9: "44596a", 10: "9a7a55"}
+    else:  # Worn paint, on cars and everything else.
+        tone[:] = 7
+        chips(26, (10, 60), (3, 14), -1)
+        chips(20, (2, 5), (2, 5), -2)
+    image = ramp[np.clip(tone, 0, 7)]
+    for value, color in colors.items():
+        image[tone == value] = rgb(color)
+    Image.fromarray(image).save(DOWNTOWN / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
 if __name__ == "__main__":
+    DOWNTOWN.mkdir(exist_ok=True)
     FROST.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
@@ -2380,11 +2475,13 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
             frost(name)
+        elif name in STREET_TEXTURES:
+            street(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:
