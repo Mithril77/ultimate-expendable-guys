@@ -387,8 +387,7 @@ func _process(delta: float) -> void:
 			_landing = LAND_TIME
 		_air_time = 0.0
 		var crouched := _player.stance == Player.Stance.CROUCH
-		var local := _player.global_basis.inverse() * _player.velocity
-		local.y = 0.0
+		var local := _player.stride()
 		if local.length() < 0.5:
 			if _landing > 0.0 and not crouched:
 				_play_once(&"land", 0.05)
