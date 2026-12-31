@@ -31,6 +31,10 @@ const PLATEAUS: Array[Vector3] = [
 	Vector3(-16, 4, -88), Vector3(8, 4, -88),
 ]
 
+var terraces := TERRACES ## Frostbite Descent has its own of these three.
+var plateaus := PLATEAUS
+var fins_at := 29.0 ## How far to the side the fins beyond the perimeter stand.
+
 var _rng := RandomNumberGenerator.new()
 var _surfaces: Array[SurfaceTool] = []
 var _tops := SurfaceTool.new() ## The snow people stand on, which takes shadows.
@@ -45,6 +49,32 @@ func _ready() -> void:
 		_surfaces.append(SurfaceTool.new())
 	for surface: SurfaceTool in _surfaces + [_tops]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_mountains()
+	for terrace in terraces:
+		_shelf(terrace[0], terrace[1])
+	for center in plateaus:
+		_shelf(center, Vector2(8, 8))
+		# Fins beyond the perimeter are part of the mountain backdrop.
+		for i in 3:
+			var tip := Vector3(signf(center.x) * (fins_at + i), center.y + 3 + i * 3, center.z + (i - 1) * 5)
+			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
+	# Pillars of ice hold up the tracks.
+	for track: Dictionary in get_parent().get_node(^"Course").tracks:
+		for stretch in Course.stretches(track):
+			var pillars := maxi(1, roundi((stretch[0] - stretch[1]) / 45.0))
+			for i in pillars:
+				var z := lerpf(stretch[0], stretch[1], (i + 0.5) / pillars)
+				var top := Vector3(Course.middle(track, z), Course.height(track, z) - 1.6, z)
+				_spire(top, 2.6, 2.6, 1.0, top.y - FLOOR)
+	var built := ArrayMesh.new()
+	for i in LOOKS.size():
+		_surfaces[i].set_material(_material(LOOKS[i][0], true))
+		_surfaces[i].commit(built)
+	_tops.set_material(_material(LOOKS[SNOW][0], false))
+	mesh = _tops.commit(built)
+
+
+func _mountains() -> void:
 	# A distant skyline, then nearer peaks following the descent.
 	for i in 32:
 		var angle := TAU * i / 32
@@ -61,26 +91,6 @@ func _ready() -> void:
 	_peak(Vector3(-18, -32, -148), 21, 55)
 	_peak(Vector3(3, -32, -146), 16, 52)
 	_peak(Vector3(-7, -32, -143), 13, 46)
-	for terrace in TERRACES:
-		_shelf(terrace[0], terrace[1])
-	for center in PLATEAUS:
-		_shelf(center, Vector2(8, 8))
-		# Fins beyond the perimeter are part of the mountain backdrop.
-		for i in 3:
-			var tip := Vector3(signf(center.x) * (29 + i), center.y + 3 + i * 3, center.z + (i - 1) * 5)
-			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
-	# Pillars of ice hold up the tracks.
-	for track in Course.TRACKS:
-		for stretch in Course.stretches(track):
-			var z: float = (stretch[0] + stretch[1]) / 2.0
-			var top := Vector3(Course.middle(track, z), Course.height(track, z) - 1.6, z)
-			_spire(top, 2.6, 2.6, 1.0, top.y - FLOOR)
-	var built := ArrayMesh.new()
-	for i in LOOKS.size():
-		_surfaces[i].set_material(_material(LOOKS[i][0], true))
-		_surfaces[i].commit(built)
-	_tops.set_material(_material(LOOKS[SNOW][0], false))
-	mesh = _tops.commit(built)
 
 
 func _material(texture: Texture2D, baked: bool) -> StandardMaterial3D:

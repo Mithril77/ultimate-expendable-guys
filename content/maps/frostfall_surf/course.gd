@@ -4,7 +4,8 @@ extends Node3D
 ## Each track is one mesh, seen and stood on alike, so no hidden edge can catch a rider.
 
 ## Gully: both sides curl up. Spine: a ridge to ride on either side of. Snake: only the outside of each bend curls up.
-enum Shape {GULLY, SPINE, SNAKE}
+## Curve: a snake that sets off and arrives straight ahead.
+enum Shape {GULLY, SPINE, SNAKE, CURVE}
 
 const ICE := preload("res://content/maps/frostfall_surf/ice.png")
 const SNOW := preload("res://content/maps/frostfall_surf/snow.png")
@@ -34,6 +35,8 @@ const FADE := 8.0 ## Metres in which a track takes its shape.
 const ASSIST_INTERVAL := 0.15
 const ASSIST_STEP := 1.65
 
+var tracks := TRACKS ## Frostbite Descent has others.
+
 var _next_assist := 0
 var _recovering: Dictionary[int, bool] = {}
 
@@ -50,18 +53,22 @@ func _ready() -> void:
 	for surface in [_frost, _snow, _blocks]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	for track in TRACKS:
+	for track in tracks:
 		_track(track)
-	# Low walls round the start and finish, open toward the course.
-	_walls(Vector3(0, 32, 102), Vector2(16, 12), 1, 1.0, 1.0)
-	_arrow(Vector3(0, 32, 98), Vector3.RIGHT, Vector3.FORWARD, EDGE)
-	# The one behind the finish is tall enough to stop anyone who comes in flying.
-	_walls(Vector3(0, 0, -114), Vector2(16, 20), -1, 1.25, 7.0)
+	_furnish()
 	_finish(_frost, ICE, "Ice")
 	_finish(_snow, SNOW, "Snow")
 	_finish(_blocks, GLACIER, "Blocks")
 	if not Engine.is_editor_hint():
 		NetworkTime.after_tick_loop.connect(_assist_riders)
+
+
+func _furnish() -> void:
+	# Low walls round the start and finish, open toward the course.
+	_walls(Vector3(0, 32, 102), Vector2(16, 12), 1, 1.0, 1.0)
+	_arrow(Vector3(0, 32, 98), Vector3.RIGHT, Vector3.FORWARD, EDGE)
+	# The one behind the finish is tall enough to stop anyone who comes in flying.
+	_walls(Vector3(0, 0, -114), Vector2(16, 20), -1, 1.25, 7.0)
 
 
 # Decide once on the server, after rollback. Player.add_event schedules the
@@ -123,7 +130,11 @@ func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
 ## How far a track's middle is to the side at this Z.
 static func middle(track: Dictionary, z: float) -> float:
 	var t: float = inverse_lerp(track.from, track.to, z)
-	var swing := sin(TAU * t) if track.shape == Shape.SNAKE else pow(sin(PI * t), 2.0)
+	var swing := pow(sin(PI * t), 2.0)
+	if track.shape == Shape.SNAKE:
+		swing = sin(TAU * t)
+	elif track.shape == Shape.CURVE:
+		swing = sin(TAU * t) * sin(PI * t) * 1.3
 	return track.x + track.bend * swing
 
 
@@ -155,15 +166,18 @@ static func corners(track: Dictionary, from: float, to: float) -> Array[PackedVe
 	for i in count + 1:
 		var z := lerpf(from, to, float(i) / count)
 		var shaped := smoothstep(0.0, FADE, from - z)
-		var swing := sin(TAU * inverse_lerp(track.from, track.to, z))
+		var t: float = inverse_lerp(track.from, track.to, z)
+		var bending := sin(TAU * t)
+		if track.shape == Shape.CURVE:
+			bending = (cos(PI * t) - 9.0 * cos(3.0 * PI * t)) / 9.5
 		var row := PackedVector3Array()
 		for u in COLUMNS:
 			var curl: float = [0.0, 0.0, 0.35, 1.0][absi(COLUMNS.find(u) - 3)]
 			var rise := BANK * curl
 			if track.shape == Shape.SPINE:
 				rise = -RIDGE * absf(u)
-			elif track.shape == Shape.SNAKE:
-				rise *= clampf(swing * signf(u) * 1.5, 0.0, 1.0)
+			elif track.shape != Shape.GULLY:
+				rise *= clampf(bending * signf(u) * 1.5, 0.0, 1.0)
 			row.append(Vector3(middle(track, z) + u * track.half, height(track, z) + rise * shaped, z))
 		rows.append(row)
 	return rows

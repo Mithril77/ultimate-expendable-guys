@@ -7,8 +7,6 @@ const Glacier := preload("res://content/maps/frostfall_surf/glacier.gd")
 const SHADER := preload("res://content/maps/frostfall_surf/snow_cover.gdshader")
 const SNOW := preload("res://content/maps/frostfall_surf/snow.png")
 
-const AREA := Rect2(-28, -126, 56, 236) ## Everywhere there is snow, in X and Z.
-const PIXELS := 16 ## Of the picture, per metre.
 const REACH := 0.35 ## How far above the ground something can be and still touch the snow.
 const STEP := 0.15 ## Metres between two marks of a trail.
 const JUMP := 5.0 ## Anything that moves further than this in a frame was put there.
@@ -23,6 +21,9 @@ const SLIDE_LEAST := 0.4 ## Metres per second.
 const LYING := 0.12 ## How far above the ground the bottom of a loose thing can be and still drag through the snow.
 const SPRAY_SPEED := 4.0
 
+@export var area := Rect2(-28, -126, 56, 236) ## Everywhere there is snow, in X and Z.
+@export var pixels := 16 ## Of the picture, per metre.
+
 var _picture := SubViewport.new()
 var _painter := Node2D.new()
 var _brush: ImageTexture
@@ -31,6 +32,8 @@ var _tracks: Array[Array] = [] ## The rows of corners of each stretch of ice.
 var _last: Dictionary[int, Vector3] = {} ## Instance id -> where its last mark is.
 var _sprays: Dictionary[int, CPUParticles3D] = {}
 var _game: Match
+
+@onready var _glacier: Glacier = get_parent().get_node(^"Glacier")
 var _round := -1
 var _wipes := true ## Whether all trails go.
 var _paints := false ## Whether the picture is due to be drawn. Godot also asks for it by itself, when nobody would see it.
@@ -40,7 +43,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		set_process(false)
 		return
-	_picture.size = Vector2i(AREA.size * PIXELS)
+	_picture.size = Vector2i(area.size * pixels)
 	_picture.disable_3d = true
 	_picture.transparent_bg = true
 	_picture.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
@@ -54,10 +57,9 @@ func _ready() -> void:
 	_picture.add_child(_painter)
 	_brush = _make_brush()
 	# The ground is there already; this only repaints it.
-	var glacier: MeshInstance3D = get_parent().get_node(^"Glacier")
-	glacier.set_surface_override_material(glacier.mesh.get_surface_count() - 1, _make_material(false))
+	_glacier.set_surface_override_material(_glacier.mesh.get_surface_count() - 1, _make_material(false))
 	(get_parent().get_node(^"Course/Ice") as MeshInstance3D).material_override = _make_material(true)
-	for track in Course.TRACKS:
+	for track: Dictionary in get_parent().get_node(^"Course").tracks:
 		for stretch in Course.stretches(track):
 			_tracks.append(Course.corners(track, stretch[0], stretch[1]))
 
@@ -69,7 +71,7 @@ func _make_material(on_ice: bool) -> ShaderMaterial:
 	material.set_shader_parameter(&"snow", SNOW)
 	material.set_shader_parameter(&"ice", Course.ICE)
 	material.set_shader_parameter(&"on_ice", on_ice)
-	material.set_shader_parameter(&"area", Vector4(AREA.position.x, AREA.position.y, AREA.size.x, AREA.size.y))
+	material.set_shader_parameter(&"area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 	return material
 
 
@@ -203,7 +205,7 @@ func _paint() -> void:
 	if not _paints:
 		return
 	_paints = false
-	_painter.draw_set_transform_matrix(Transform2D(0.0, Vector2.ONE * PIXELS, 0.0, -AREA.position * PIXELS))
+	_painter.draw_set_transform_matrix(Transform2D(0.0, Vector2.ONE * pixels, 0.0, -area.position * pixels))
 	for mark in _marks:
 		_painter.draw_texture_rect(_brush, mark, false)
 	_marks.clear()
@@ -263,10 +265,10 @@ func _make_spray() -> CPUParticles3D:
 
 ## How high the solid ground is here, or -INF where there is none.
 func ground_at(at: Vector2) -> float:
-	for terrace in Glacier.TERRACES:
+	for terrace: Array in _glacier.terraces:
 		if absf(at.x - terrace[0].x) <= terrace[1].x / 2.0 and absf(at.y - terrace[0].z) <= terrace[1].y / 2.0:
 			return terrace[0].y
-	for center in Glacier.PLATEAUS:
+	for center: Vector3 in _glacier.plateaus:
 		if absf(at.x - center.x) <= 4.0 and absf(at.y - center.z) <= 4.0:
 			return center.y
 	for rows in _tracks:
