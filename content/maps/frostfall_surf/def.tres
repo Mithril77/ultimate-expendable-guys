@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Frostfall Surf"
+display_name = "Frostbite Run"
 scene = ExtResource("scene")
 sound_material = &"stone"
 ambience = &"wind_loop"
