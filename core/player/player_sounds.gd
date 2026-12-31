@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	_slide.stream_paused = not sliding and not (walking and _player.wall_slide != Vector3.ZERO)
 	if not _slide.stream_paused:
 		_slide.volume_db = lerpf(-14.0, 0.0, clampf(speed / Player.SLIDE_START_SPEED, 0.0, 1.0))
-	_listen_for_skating(walking, speed)
+	_listen_for_skating(walking or _player.form == Player.Form.FINISHED, speed)
 	if not walking:
 		_was_on_floor = true
 		_air_time = 0.0

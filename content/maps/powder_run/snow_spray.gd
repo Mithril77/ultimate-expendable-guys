@@ -23,7 +23,7 @@ func _process(_delta: float) -> void:
 		return
 	for player: Player in game.player_holder.get_children():
 		var speed := player.velocity.length()
-		var flying := player.is_seen() and player.form == Player.Form.ALIVE and speed > LEAST_SPEED and player.skate & Skating.GRIND == 0 and player.ground_below(Player.SOLID_MASK) != null
+		var flying := player.is_seen() and player.form in [Player.Form.ALIVE, Player.Form.FINISHED] and speed > LEAST_SPEED and player.skate & Skating.GRIND == 0 and player.ground_below(Player.SOLID_MASK) != null
 		if not _sprays.has(player):
 			if not flying:
 				continue

@@ -179,6 +179,7 @@ var skate_heading := 0.0 ## Which way the board points, however the player looks
 var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
 var skate_turn := 0.0 ## How fast they are steering round, or spinning in a grab, in radians per second.
 var skate_spun := 0.0 ## How far they have spun since taking off.
+var crashed := false ## Server only: whether they last fell off the board by hitting something, not by a bad landing.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match
@@ -734,6 +735,12 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		fire_held = input.fire
 		return
 	var ride := null if form == Form.GHOST else _ride(tick)
+	if form == Form.FINISHED and _match.state.rules.race and tick >= stuck_until:
+		grapple_active = false
+		_coast(delta)
+		jump_held = input.jump
+		fire_held = input.fire
+		return
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		grapple_active = false
 		_step_stuck(delta, tick)
@@ -956,6 +963,22 @@ func _step_stuck(delta: float, tick: int) -> void:
 	_fit_shape()
 	_refresh_floor()
 	_move(Vector3.ZERO, 0.0 if is_on_floor() else minf(velocity.y, 0.0) - GRAVITY * delta)
+
+
+## Over the line in a race: nobody steers any more, but they keep the speed they had until it runs out.
+func _coast(delta: float) -> void:
+	if _has_headroom():
+		stance = Stance.STAND
+	jump_tick = LONG_AGO
+	fall_top = global_position.y
+	_fit_shape()
+	_refresh_floor()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if is_on_floor():
+		flat = flat.move_toward(Vector3.ZERO, (Skating.DRAG if skate else LIMP_DECEL * _grip()) * delta)
+	if skate:
+		Skating.coast(self, delta)
+	_move(flat, 0.0 if is_on_floor() and velocity.y <= 0.0 else velocity.y - GRAVITY * delta)
 
 
 ## Server only. Holds the player at `at` for `seconds`, or lets go if that is 0.

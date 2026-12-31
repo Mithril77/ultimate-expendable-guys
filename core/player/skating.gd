@@ -41,7 +41,8 @@ const LANDING_SLACK := deg_to_rad(55.0) ## Landing a spin further off than this 
 const LANDING_SPEED := 2.0 ## unless they are slower than this.
 const TRICK_BOOST := 1.5 ## Speed gained by landing each half turn of a spin, and for jumping off a grind,
 const TRICK_SPEED := 18.0 ## up to this.
-const CRASH_SPEED := 8.0 ## Riding straight into something at this speed throws them off.
+const CRASH_SPEED := 8.0 ## Riding straight into something at this speed throws them off,
+const CRASH_DAMAGE := 10 ## and hurts this much.
 const DEFLECT_RATE := 12.0 ## How quickly the board turns along a wall that it scrapes past.
 const GRIND_REACH := 1.2 ## How far to the side of the feet an edge may be,
 const GRIND_SNAP := 12.0 ## and how quickly they are pulled onto it, in m/s.
@@ -53,6 +54,15 @@ const GRIND_DROP := 0.25 ## Lower steps than this aren't edges.
 const LAUNCH := 2.0 ## Rising this much faster than the ground does means leaving it.
 const GROUND_REACH := 0.35
 const STEEPEST := 0.6 ## Cosine. Anything steeper is a wall.
+
+
+## Rolls on after the finish of a race, whatever they press.
+static func coast(player: Player, delta: float) -> void:
+	player.skate = ON if player.is_on_floor() else ON | AIR
+	player.skate_spin = _settle(player.skate_spin, delta)
+	player.skate_charge = 0.0
+	player.skate_turn = 0.0
+	player.skate_spun = 0.0
 
 
 static func forward(heading: float) -> Vector3:
@@ -158,7 +168,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		player.skate_charge = 0.0
 	player._move(flat, rise)
 	if not knocked and _crashes(player, flat):
-		_fall_off(player, tick)
+		_fall_off(player, tick, true)
 		return
 	if not knocked:
 		_deflect(player, flat, delta)
@@ -273,7 +283,8 @@ static func _side_of(player: Player, top: Dictionary, out: Vector3) -> Dictionar
 
 
 ## Knocks them out. Match sees that, and that they are off the board, and drops it.
-static func _fall_off(player: Player, tick: int) -> void:
+static func _fall_off(player: Player, tick: int, crashed := false) -> void:
+	player.crashed = crashed
 	player.skate = 0
 	player.skate_spin = 0.0
 	player.skate_charge = 0.0

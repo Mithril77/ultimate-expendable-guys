@@ -339,7 +339,7 @@ func _process(delta: float) -> void:
 	_arm.carrying = _player.carrying > 0 or _held != null and _held.is_person
 	_arm.advance(delta)
 	_get_up.advance(delta)
-	_skate.skate = _player.skate if _player.form == Player.Form.ALIVE else 0
+	_skate.skate = _player.skate if _player.form in [Player.Form.ALIVE, Player.Form.FINISHED] else 0
 	_skate.speed = _player.velocity.dot(Skating.forward(_player.skate_heading))
 	_skate.rise = _player.velocity.y
 	_skate.advance(delta)

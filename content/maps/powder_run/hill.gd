@@ -35,6 +35,8 @@ const ROLLERS: Array[Array] = [[-96, 3], [-244, 3], [-404, 3]]
 const HUMP := 11.0
 const HUMP_HEIGHT := 0.42
 
+const SPIKED_AT := 3.0 ## Coming down on the points of a barricade this fast kills. Less than on spikes on the ground, as they are higher up.
+
 const PLANK := Color.WHITE
 const BARK := Color("9a8a7c")
 const OLD_STONE := Color("c9cdd6")
@@ -60,7 +62,7 @@ const WATCHTOWERS: Array[Array] = [[17.5, -72], [-17.5, -146], [17.5, -206], [-1
 func _init() -> void:
 	top = 84.0
 	soften = 3.0
-	profile = [[24, 0], [52, 11], [24, 0], [56, 12], [24, 0], [52, 12], [24, 0], [52, 11], [24, 0], [52, 11], [24, 0], [52, 12], [24, 0], [52, 15], [64, 0]]
+	profile = [[24, 0], [52, 12], [24, 0], [56, 12], [24, 0], [52, 12], [24, 0], [52, 12], [24, 0], [52, 12], [24, 0], [52, 12], [24, 0], [52, 12], [64, 0]]
 
 
 func _ready() -> void:
@@ -82,7 +84,7 @@ func _ready() -> void:
 		_model(LOOKOUT, _spot(spot[0], spot[1]) + Vector3.UP * 2.0)
 	kit.finish(self)
 	_plant()
-	add_footing(FENCE, FLAT, 4.0)
+	add_footing(FENCE, FLAT + 1.0, 2.0) # The banks begin so gently that the first metre still looks flat.
 
 
 # --- The ground ------------------------------------------------------------
@@ -209,10 +211,11 @@ func _ramp(place: Transform3D) -> void:
 func _boards(place: Transform3D, wide: float, long: float, tall: float) -> void:
 	wedge(&"timber", place.translated_local(Vector3.DOWN * 0.03), wide, long, tall, PLANK)
 	var slope := place * Transform3D(Basis(Vector3.RIGHT, atan(tall / long)), Vector3.ZERO)
+	var deep := depth(place, wide, 0.0, -long)
 	var far := sqrt(long * long + tall * tall)
 	for side: int in [-1, 1]:
 		kit.box(&"timber", slope, Vector3(side * (wide / 2.0 + 0.06), -0.25, -far / 2.0), Vector3(0.2, 0.3, far), BARK)
-		kit.box(&"timber", place, Vector3(side * (wide / 2.0 + 0.06), -0.4, -long + 0.12), Vector3(0.24, tall + 0.36, 0.24), BARK)
+		kit.box(&"timber", place, Vector3(side * (wide / 2.0 + 0.06), -deep, -long + 0.12), Vector3(0.24, tall + deep - 0.04, 0.24), BARK)
 
 
 ## Up, along and down again, or right over it.
@@ -220,8 +223,9 @@ func _bridge(place: Transform3D) -> void:
 	_boards(place, 4.4, 6.5, 1.7)
 	var deck := Vector3(4.4, 0.25, 5.0)
 	kit.box(&"timber", place, Vector3(0, 1.45, -9.0), deck, PLANK)
-	kit.solid_box(place, Vector3(0, -0.5, -9.0), Vector3(4.4, 2.2, 5.0))
-	kit.box(&"masonry", place, Vector3(0, -0.6, -9.0), Vector3(4.0, 2.05, 4.8), OLD_STONE)
+	var deep := depth(place, 4.4, -6.5, -11.5)
+	kit.solid_box(place, Vector3(0, -deep, -9.0), Vector3(4.4, 1.7 + deep, 5.0))
+	kit.box(&"masonry", place, Vector3(0, -deep, -9.0), Vector3(4.0, 1.45 + deep, 4.8), OLD_STONE)
 	_boards(place * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -18.0)), 4.4, 6.5, 1.7)
 
 
@@ -276,6 +280,20 @@ func _barricade(line: Array) -> void:
 		kit.solid_box(place, Vector3.DOWN * 0.3, Vector3(long, 1.5, 0.2))
 		kit.block(&"snow", place, PackedVector3Array([Vector3(-0.55, 0.12, 0.24), Vector3(0.35, 0.3, 0.24), Vector3(0.35, 0.3, -0.24), Vector3(-0.55, 0.12, -0.24),
 			Vector3(-0.6, 0.84, 0.22), Vector3(0.6, 0.84, 0.22), Vector3(0.6, 0.84, -0.22), Vector3(-0.6, 0.84, -0.22)]), Color("a8322a"))
+		var points_on_top := HazardArea.new() # As wide as what people stand on up there, so that nobody at its side touches it.
+		points_on_top.collision_layer = 0
+		points_on_top.collision_mask = 2 # Players.
+		points_on_top.damage = 1000
+		points_on_top.min_fall_speed = SPIKED_AT
+		points_on_top.impales = true
+		var top_shape := BoxShape3D.new()
+		top_shape.size = Vector3(long, 0.6, 0.2)
+		var top_collision := CollisionShape3D.new()
+		top_collision.shape = top_shape
+		top_collision.position.y = 1.4
+		points_on_top.add_child(top_collision)
+		points_on_top.transform = place
+		add_child(points_on_top)
 		var area := Barricade.new()
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(long + 0.1, 1.2, 1.7)

@@ -7,7 +7,7 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Racers"
+display_name = "Skate Racers"
 description = "Place a trap, hop on your board and be the first one down the hill!"
 icon = ExtResource("icon")
 order = 40

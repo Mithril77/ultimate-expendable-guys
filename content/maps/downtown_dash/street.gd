@@ -286,13 +286,13 @@ func _vehicle(place: Transform3D, tint: Color) -> void:
 func _van(place: Transform3D, paint: int) -> void:
 	kit.box(&"paint", place, Vector3(0, 0.6, 0.9), Vector3(2.2, 2.5, 4.4), Color("dcd7cb"))
 	kit.box(&"paint", place, Vector3(0, 1.5, 0.9), Vector3(2.24, 0.5, 4.0), PAINTS[paint])
-	kit.box(&"paint", place, Vector3(0, 0.4, 0.2), Vector3(2.0, 0.3, 5.8), IRON)
+	kit.box(&"paint", place, Vector3(0, 0.4, 0.1), Vector3(1.9, 0.3, 5.7), IRON) # Smaller than what is round it, or the two flicker.
 	var cab := Kit.corners_of(Vector3(2.0, 1.7, 1.7), Vector2(1.9, 1.1), Vector2(0, 0.3))
 	kit.block(&"paint", place.translated_local(Vector3(0, 0.5, -2.2)), cab, PAINTS[paint])
 	kit.block(&"paint", place * Transform3D(Basis(Vector3.RIGHT, 0.34), Vector3(0, 1.35, -2.83)), Kit.corners_of(Vector3(1.6, 0.65, 0.05)), GLASS)
 	for z: float in [-2.1, 1.9]:
 		for side: int in [-1, 1]:
-			kit.drum(&"paint", place.translated_local(Vector3(side * 0.95, 0.45, z)), 0.45, 0.3, DARK)
+			kit.drum(&"paint", place.translated_local(Vector3(side * 0.98, 0.45, z)), 0.45, 0.3, DARK)
 	kit.solid_box(place, Vector3(0, 0, 0.9), Vector3(2.2, 3.1, 4.4))
 	kit.solid_box(place, Vector3(0, 0, -2.2), Vector3(2.0, 2.2, 1.8))
 
@@ -391,7 +391,7 @@ func _stand(place: Transform3D, _paint: int) -> void:
 	kit.box(&"paint", place, Vector3(0, 0.35, 0), Vector3(1.1, 0.75, 2.0), CONCRETE.lightened(0.3))
 	kit.box(&"paint", place, Vector3(0, 0.6, 0), Vector3(1.14, 0.25, 2.04), PAINTS[0])
 	for side: int in [-1, 1]:
-		kit.drum(&"paint", place.translated_local(Vector3(side * 0.5, 0.3, 0.5)), 0.3, 0.1, DARK)
+		kit.drum(&"paint", place.translated_local(Vector3(side * 0.53, 0.3, 0.5)), 0.3, 0.1, DARK)
 	kit.box(&"paint", place, Vector3(0, 1.1, 0), Vector3(0.07, 1.4, 0.07), IRON)
 	kit.block(&"paint", place.translated_local(Vector3.UP * 2.3), Kit.corners_of(Vector3(2.4, 0.6, 2.4), Vector2(0.2, 0.2)), YELLOW)
 	kit.solid_box(place, Vector3.ZERO, Vector3(1.1, 1.1, 2.0))

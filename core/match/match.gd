@@ -740,9 +740,12 @@ func _check_carriers() -> void:
 	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts, jetpacks and skateboards.
 	for id: int in state.players:
 		var player := get_player(id)
+		var threw_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0
+		if threw_off and player.crashed:
+			damage(id, Skating.CRASH_DAMAGE)
 		var held := state.held_item(id)
 		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
-		var fell_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0 and not state.rules.race # After a bad landing. Racers keep hold of their board.
+		var fell_off := threw_off and state.is_skating(id) and not state.rules.race # After a bad landing. Racers keep hold of their board.
 		if drop_heavy or fell_off or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
@@ -761,7 +764,8 @@ func _check_carriers() -> void:
 			_jetpack_event[id] = player.event_count()
 		elif jp_slot >= 0:
 			_commit_jetpack_fuel(id)
-		var skating := player != null and state.can_act(id) and state.is_skating(id) and not player.is_knocked_out() and not player.is_inside() and not player.is_stuck()
+		var coasting: bool = state.rules.race and state.players[id].alive and state.players[id].finished # They roll on after the finish.
+		var skating := player != null and (state.can_act(id) or coasting) and state.is_skating(id) and not player.is_knocked_out() and not player.is_inside() and not player.is_stuck()
 		if state.players[id].skating and not skating:
 			state.players[id].skating = false
 			_dirty = true

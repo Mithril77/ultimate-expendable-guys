@@ -31,5 +31,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var seconds: float = game.state.rules.knockout_seconds
 		_ready_at[player.player_id] = _clock + seconds + REST
+		if player.skate:
+			game.damage(player.player_id, Skating.CRASH_DAMAGE)
 		player.knock_back(out * (PUSH - player.velocity.dot(out)), seconds)
 		game.hear(&"knockout", player.global_position + Vector3.UP)

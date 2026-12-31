@@ -7,6 +7,7 @@ const Lights := preload("res://content/modes/racers/start_lights.gd")
 const Footing := preload("res://content/maps/frostfall_surf/footing.gd")
 const PAINT := preload("res://content/maps/downtown_dash/paint.png")
 const DARK := Color("2b2d33")
+const SPARE := 0.6 ## How far above the ground the bottom of a building piece may be and still count as touching it.
 
 ## From the top down: [length, drop] in metres. Those without a drop are level.
 var profile: Array[Array] = []
@@ -70,10 +71,22 @@ func rail(place: Transform3D, long: float, tall: float, tint: Color) -> void:
 	kit.solid_box(place, Vector3.DOWN * 0.2, Vector3(0.24, tall + 0.2, long))
 
 
+## How far down something standing here has to go so that no gap shows under it where the ground falls away. It reaches from `near`
+## to `far` in the Z of `place`.
+func depth(place: Transform3D, wide: float, near: float, far: float) -> float:
+	var gap := 0.0
+	for i in 5:
+		for j in 9:
+			var at := place * Vector3((i / 4.0 - 0.5) * wide, 0.0, lerpf(near, far, j / 8.0))
+			gap = maxf(gap, at.y - ground(at.x, at.z))
+	return gap / place.basis.y.normalized().y + 0.4
+
+
 ## A wedge that rises ahead. Its origin is the middle of its foot.
 func wedge(look: StringName, place: Transform3D, wide: float, long: float, tall: float, tint := Color.WHITE) -> void:
 	var half := wide / 2.0
-	var corners := PackedVector3Array([Vector3(-half, -0.3, 0), Vector3(half, -0.3, 0), Vector3(half, -0.3, -long), Vector3(-half, -0.3, -long),
+	var deep := depth(place, wide, 0.0, -long)
+	var corners := PackedVector3Array([Vector3(-half, -deep, 0), Vector3(half, -deep, 0), Vector3(half, -deep, -long), Vector3(-half, -deep, -long),
 		Vector3(-half, 0, 0), Vector3(half, 0, 0), Vector3(half, tall, -long), Vector3(-half, tall, -long)])
 	kit.block(look, place, corners, tint)
 	kit.solid(place, corners)
@@ -112,15 +125,15 @@ func barrier(at: Vector3, size: Vector3) -> void:
 	collision.add_to_group(FlatSurfaces.BULK)
 
 
-## Makes this build-friendly: anything fits in a tile that the ground passes through, as on Frostbite Run, and traps can stand on the
+## Makes this build-friendly: anything fits in a tile that the ground passes through or nearly reaches, as on Frostbite Run, and traps can stand on the
 ## level parts. `half` is how far to either side of `middle` that goes, and `flat_half` how far the level parts are flat.
 func add_footing(half: float, flat_half: float, spare := 0.0) -> void:
 	var levels := stretches(true)
 	for level in levels:
-		for z in range(int(level[1] + spare), int(level[0] - spare), 4):
-			var left := ceili(maxf(middle(z), middle(z + 4)) - flat_half)
-			var right := floori(minf(middle(z), middle(z + 4)) + flat_half)
-			var box := kit.solid_box(Transform3D.IDENTITY, Vector3((left + right) / 2.0, level[2] - 1.0, z + 2.0), Vector3(right - left, 1.0, 4.0))
+		for z in range(int(level[1] + spare), int(level[0] - spare)):
+			var left := ceili(maxf(middle(z), middle(z + 1)) - flat_half)
+			var right := floori(minf(middle(z), middle(z + 1)) + flat_half)
+			var box := kit.solid_box(Transform3D.IDENTITY, Vector3((left + right) / 2.0, level[2] - 1.0, z + 0.5), Vector3(right - left, 1.0, 1.0))
 			box.disabled = true # The ground itself is what people stand on.
 			box.add_to_group(FlatSurfaces.BULK) # Only for what needs a flat surface. The rest just has to touch the ground.
 	var footing := StaticBody3D.new()
@@ -137,7 +150,8 @@ func add_footing(half: float, flat_half: float, spare := 0.0) -> void:
 				var at := Vector3(x + spot.x, 0.0, z + spot.y)
 				at.y = ground(at.x, at.z) + 0.001 # So that level ground is in the tile on top of it.
 				for i in Footing.TILES.size():
-					plates[i][Vector3i((at / Footing.TILES[i]).floor())] = true
+					for above: float in [0.0, SPARE]:
+						plates[i][Vector3i(((at + Vector3.UP * above) / Footing.TILES[i]).floor())] = true
 	for i in Footing.TILES.size():
 		for tiles in Footing._merged(plates[i]):
 			var shape := BoxShape3D.new()
