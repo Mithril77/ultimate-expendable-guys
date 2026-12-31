@@ -17,6 +17,7 @@ const TUCK := 0.22 ## How far the board comes up to the hands meanwhile.
 
 var skate := 0 ## Player.skate.
 var lift := 0.0 ## How far the board is off the ground because of the tuck, or below it in a grind.
+var backwards := false ## Riding with the back foot in front.
 var thin := false ## Grinding on something narrow, that fits between the wheels.
 
 var _pump := 0.0
@@ -88,7 +89,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 
 ## Where the back foot is as it kicks: down beside the board, back along the ground, and round again.
 func _kick() -> Vector3:
-	var phase := fposmod(_time / PUSH_SECONDS, 1.0)
+	var phase := fposmod((-_time if backwards else _time) / PUSH_SECONDS, 1.0)
 	if phase < 0.5:
 		return Vector3(lerpf(-0.12, 0.5, phase * 2.0), 0.0, -0.24)
 	var back := phase * 2.0 - 1.0

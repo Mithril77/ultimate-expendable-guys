@@ -30,7 +30,8 @@ const JUMP_SPEED := 12.0 ## 1.8 m high,
 const CHARGED_JUMP := 1.45 ## and with this much more speed 3.9 m.
 const SPIN_SPEED := 12.0 ## Just fast enough for a full turn in a plain jump.
 const SETTLE_SPEED := 12.0 ## Straightening out after a good landing.
-const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going throws them off.
+const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going, or straight backwards, throws them off,
+const LANDING_SPEED := 2.0 ## unless they are slower than this.
 const GRIND_REACH := 0.75 ## How far to the side of the feet an edge may be,
 const GRIND_SNAP := 8.0 ## and how quickly they are pulled onto it, in m/s.
 const GRIND_DRAG := 1.0
@@ -61,6 +62,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	var input := player.input
 	var was_grabbing := player.skate & GRAB != 0
 	var was_grinding := player.skate & GRIND != 0
+	var was_airborne := player.skate & AIR != 0
 	player.skate = ON | player.skate & STRAIGHTEN
 	player.stance = Player.Stance.STAND if player.stance == Player.Stance.STAND or player._has_headroom() else Player.Stance.CROUCH
 	player._fit_shape()
@@ -85,7 +87,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	if grounded or player.velocity.y >= 0.0:
 		player.fall_top = player.global_position.y
 	if grounded and player.skate_spin != 0.0 and player.skate & STRAIGHTEN == 0:
-		if _lands_badly(flat, player.skate_heading + player.skate_spin, player.skate_spin):
+		if was_airborne and _lands_badly(flat, player.skate_heading + player.skate_spin, player.skate_spin):
 			# Match sees them knocked out and off the board, and drops it.
 			player.skate = 0
 			player.skate_spin = 0.0
@@ -93,10 +95,15 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 			player.out_until = tick + player._to_ticks(player._match.state.rules.knockout_seconds)
 			player._step_limp(delta, tick, false)
 			return
-		if absf(player.skate_spin) > PI / 2.0: # Took off backwards, and lands forwards.
+		if was_airborne and flat.length() < LANDING_SPEED and not is_equal_approx(absf(player.skate_spin), PI):
+			# Hardly moving, so they just face the new way.
+			player.skate_heading = wrapf(player.skate_heading + player.skate_spin, -PI, PI)
+			player.skate_spin = 0.0
+		elif was_airborne and is_backwards(player) and flat.dot(forward(player.skate_heading)) < 0.0: # Took off backwards, and lands forwards.
 			player.skate_heading = wrapf(player.skate_heading + PI, -PI, PI)
 			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
-		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
+		# After half a turn they ride on backwards: the heading stays the way they are going, and the spin stays at PI.
+		player.skate_spin = move_toward(player.skate_spin, signf(player.skate_spin) * PI if is_backwards(player) else 0.0, SETTLE_SPEED * delta)
 
 	var steer := -input.movement.x
 	var rise := player.velocity.y
@@ -228,11 +235,16 @@ static func _side_of(player: Player, top: Dictionary, out: Vector3) -> Dictionar
 	return hit if not hit.is_empty() and absf(hit.normal.y) < 0.3 else {}
 
 
-## Whether someone who comes down facing `facing`, after turning by `spin`, points another way than they are going.
+## Whether rider and board face back from where they are heading, after half a turn.
+static func is_backwards(player: Player) -> bool:
+	return absf(player.skate_spin) > PI / 2.0
+
+
+## Whether someone who comes down facing `facing`, after turning by `spin`, has the board across the way they are going.
 static func _lands_badly(flat: Vector3, facing: float, spin: float) -> bool:
-	if absf(spin) <= LANDING_SLACK:
+	if absf(cos(spin)) >= cos(LANDING_SLACK) or flat.length() < LANDING_SPEED:
 		return false
-	return flat.length() < 1.0 or flat.normalized().dot(forward(facing)) < cos(LANDING_SLACK)
+	return absf(flat.normalized().dot(forward(facing))) < cos(LANDING_SLACK)
 
 
 ## Pushing, steering, slowing down and pumping. The wheels only roll the way they point.
