@@ -135,3 +135,24 @@ func test_spires_are_solid_and_stay_out_of_the_way_of_riders() -> void:
 						var gap: float = absf(point.x - Course.middle(track, point.z)) - track.half
 						check(gap >= 0.24, "%s reaches %.2f m into the ice at %s" % [spire.name, -gap, point])
 		map.free()
+
+
+func test_props_can_stand_on_the_sloping_ice() -> void:
+	for scene in MAPS:
+		var map: MapRoot = scene.instantiate()
+		for part: String in ["Glacier", "Course", "Footing"]:
+			map.get_node(part).call(&"_ready")
+		var state := MatchState.new(MatchRules.new())
+		for prop: StringName in [&"claymore", &"spikes", &"box"]:
+			var def: PropDef = Registry.props[prop]
+			var good := 0
+			var tries := 0
+			for track: Dictionary in map.get_node(^"Course").tracks:
+				for z in range(int(track.to) + 12, int(track.from) - 12, 7):
+					var ice := Course.height(track, z)
+					var cells := range(-1, 3).map(func(up: int) -> Vector3i: return def.cell_at(Vector3(Course.middle(track, z), ice + up, z)))
+					tries += 1
+					if cells.any(func(cell: Vector3i) -> bool: return state.can_place(def, cell, 0, map)):
+						good += 1
+			check(good >= tries * 0.6, "%s fits in only %d of %d places on the ice of %s" % [prop, good, tries, map.name])
+		map.free()

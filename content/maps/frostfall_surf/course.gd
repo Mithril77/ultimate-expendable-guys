@@ -183,6 +183,20 @@ static func corners(track: Dictionary, from: float, to: float) -> Array[PackedVe
 	return rows
 
 
+## How high the ice of one stretch, as its `corners`, is at this X and Z, or -INF beside it.
+static func ice_at(rows: Array, at: Vector2) -> float:
+	var along: float = inverse_lerp(rows[0][0].z, rows[-1][0].z, at.y) * (rows.size() - 1)
+	if along < 0.0 or along > rows.size() - 1:
+		return -INF
+	var i := mini(int(along), rows.size() - 2)
+	for j in COLUMNS.size() - 1:
+		var left: Vector3 = rows[i][j].lerp(rows[i + 1][j], along - i)
+		var right: Vector3 = rows[i][j + 1].lerp(rows[i + 1][j + 1], along - i)
+		if at.x >= left.x and at.x <= right.x:
+			return lerpf(left.y, right.y, inverse_lerp(left.x, right.x, at.x))
+	return -INF
+
+
 func _track(track: Dictionary) -> void:
 	for stretch in stretches(track):
 		var rows := corners(track, stretch[0], stretch[1])

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/course.gd" id="course"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/footing.gd" id="footing"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="snowfall"]
 [ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flakes"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
@@ -63,6 +64,9 @@ script = ExtResource("course")
 
 [node name="SnowCover" type="Node3D" parent="."]
 script = ExtResource("cover")
+
+[node name="Footing" type="Node3D" parent="."]
+script = ExtResource("footing")
 
 [node name="Snowfall" type="MeshInstance3D" parent="."]
 material_override = SubResource("flakes_mat")
