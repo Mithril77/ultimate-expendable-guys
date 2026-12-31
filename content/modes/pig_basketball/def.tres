@@ -9,4 +9,3 @@ script = ExtResource("script")
 display_name = "Pig Basketball"
 rules = ExtResource("rules")
 objective = ExtResource("objective")
-pig_basketball = true

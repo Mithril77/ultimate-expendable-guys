@@ -117,6 +117,16 @@ func is_c4() -> bool:
 	return trigger != &"" or is_trigger
 
 
+## For items with `health`: how high their middle is as they stand or lie,
+func middle() -> float:
+	return MatchState.BOMB_MIDDLE if in_arms else MatchState.LAID_MIDDLE
+
+
+## and how far from it they can be hit.
+func radius() -> float:
+	return MatchState.BOMB_RADIUS if in_arms else MatchState.SMALL_ITEM_RADIUS
+
+
 ## Whether using it leaves this other item in the hand.
 func turns_into(other: StringName) -> bool:
 	return other != &"" and other == trigger
