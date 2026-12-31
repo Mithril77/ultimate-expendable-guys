@@ -30,10 +30,12 @@ var round_number := 0
 var placement_round := 0
 ## Seconds left in the phase. Zero or less means the phase has no timer.
 var time_left := 0.0
-## In the lobby: the map the host has chosen, and whether they have started the match, which begins once everyone is ready.
+## In the lobby: the map the host has chosen, and what they have changed in the rules, by name.
 var next_map := &""
-var called := false
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, ready, back}
+var settings: Dictionary[StringName, float] = {}
+## The host has pressed start, so the next tick begins the match. Only the server knows.
+var starting := false
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, back}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the items they carry, as many as `rules.slots`, &"" for none. fired: how many shots, or placements of a prop, each of them has used, or the uid of the brick that a C4 trigger sets off. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
@@ -104,7 +106,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		name = player_name, score = 0, earned = [], team = -1, health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, ready = false, back = 0.0, skating = false,
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, back = 0.0, skating = false,
 	}
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
@@ -154,6 +156,8 @@ func placement_limit() -> int:
 
 
 func win_goal() -> int:
+	if rules.race: # Only winning every round gets there, so all of them are raced.
+		return rules.place_points[0] * rules.rounds
 	return score_goal if rules.builder_vs_runners else rules.win_score
 
 
@@ -257,7 +261,7 @@ func has_winner() -> bool:
 		return team_score >= score_goal
 	if rules.pig_basketball:
 		return team_scores[0] >= rules.win_score or team_scores[1] >= rules.win_score
-	return players.values().any(func(p: Dictionary) -> bool: return p.score >= rules.win_score)
+	return players.values().any(func(p: Dictionary) -> bool: return p.score >= win_goal())
 
 
 func is_last_round() -> bool:
@@ -277,7 +281,7 @@ func open_lobby() -> void:
 	_forget_teams()
 	_joined.clear()
 	_anchors.clear()
-	called = false
+	starting = false
 	for player: Dictionary in players.values():
 		_wake_in_lobby(player)
 	_set_phase(Phase.LOBBY, 0.0)
@@ -302,16 +306,24 @@ func _forget_teams() -> void:
 
 func _wake_in_lobby(player: Dictionary) -> void:
 	player.merge({health = rules.max_health, alive = true, finished = false, prop = &"", placed = true, picked_item = false, in_round = false, slots = _per_slot(&""), fired = _per_slot(0),
-		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, ready = false, back = 0.0}, true)
+		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, back = 0.0}, true)
 
 
-## Has everyone press the button before the match starts, except `host`. Or takes that back.
-func call_match(host: int, wanted := true) -> bool:
-	if phase != Phase.LOBBY or called == wanted or wanted and not can_start():
+## Changes one of MatchRules.SETTINGS for as long as the host stays in this mode.
+func change_setting(setting: StringName, value: float) -> void:
+	if settings.get(setting) == value:
+		return
+	if settings.is_empty():
+		rules = rules.duplicate() # The mode's own stay as they are.
+	settings[setting] = value
+	rules.set(setting, value)
+
+
+## Starts the match with the next tick.
+func request_start() -> bool:
+	if phase != Phase.LOBBY or starting or not can_start():
 		return false
-	called = wanted
-	for id: int in players:
-		players[id].ready = wanted and id == host
+	starting = true
 	return true
 
 
@@ -321,13 +333,6 @@ func dress(player_id: int, outfit: Dictionary) -> bool:
 		return false
 	players[player_id].outfit = outfit
 	players[player_id].hat = outfit.hat
-	return true
-
-
-func set_ready(player_id: int) -> bool:
-	if phase != Phase.LOBBY or not called or not players.has(player_id) or not players[player_id].alive or players[player_id].ready:
-		return false
-	players[player_id].ready = true
 	return true
 
 
@@ -342,16 +347,9 @@ func revive(delta: float) -> Array[int]:
 			continue
 		player.back -= delta
 		if player.back <= 0.0:
-			var was_ready: bool = player.ready
 			_wake_in_lobby(player)
-			player.ready = was_ready
 			revived.append(id)
 	return revived
-
-
-## Whether everyone in the lobby is ready, so that `time_left` counts down to the match. Anyone who joins stops it.
-func is_starting() -> bool:
-	return phase == Phase.LOBBY and called and can_start() and players.values().all(func(player: Dictionary) -> bool: return player.ready)
 
 
 ## How dark the screen is after a fight, from 0 to 1. The scores come up once it is 1.
@@ -396,15 +394,10 @@ func start_match(prop_defs: Dictionary) -> bool:
 ## Advances timers. Returns true when something changed that clients must hear about.
 func tick(delta: float, prop_defs: Dictionary) -> bool:
 	if phase == Phase.LOBBY:
-		if not is_starting():
-			var was_starting := time_left > 0.0
-			time_left = 0.0
-			return was_starting
-		if time_left <= 0.0:
-			time_left = maxf(rules.start_seconds, 0.01)
-			return true
-		time_left -= delta
-		return time_left <= 0.0 and start_match(prop_defs)
+		if not starting:
+			return false
+		starting = false
+		return start_match(prop_defs)
 	if players.size() < rules.min_players or rules.builder_vs_runners and not players.has(builder_id):
 		open_lobby()
 		return true
@@ -1465,7 +1458,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 
 func to_dict() -> Dictionary:
 	return {
-		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, called = called,
+		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, settings = settings.duplicate(),
 		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, builder_weapon_pick = builder_weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
@@ -1482,7 +1475,8 @@ func from_dict(data: Dictionary) -> void:
 	next_deal = data.next_deal
 	hold_left = data.hold_left
 	next_map = data.next_map
-	called = data.called
+	for setting: StringName in data.settings:
+		change_setting(setting, data.settings[setting])
 	builder_id = data.get("builder_id", 0)
 	team_score = data.get("team_score", 0)
 	team_earned = data.get("team_earned", [])

@@ -39,7 +39,7 @@ New UI colours come only from these tables. A few one-off tones in the game, suc
 
 ## Typography
 
-No other fonts in the UI. They are in `core/ui/theme/fonts/`.
+No other fonts in the UI, except on the laptop (see Visual style). They are in `core/ui/theme/fonts/`.
 
 | Use | Font | Size |
 |---|---|---|
@@ -82,6 +82,7 @@ No other fonts in the UI. They are in `core/ui/theme/fonts/`.
 ## Visual style
 
 - Low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look (settled in `docs/DECISIONS.md`).
+- The website on the lobby's laptop is the one exception to the palette, fonts, sizes and spacing here, by the owner's choice (2026-12-31): an early 2000s homepage in loud colours, with bevelled buttons, Comic Neue on the page and Arimo in the browser round it. Its looks are in `core/ui/website/` and `tools/build_website.py`, and stay on the laptop.
 - Menus look like carved wood with steel trim, scores like ink on a paper scroll, and picking like a dice tray.
 - UI pixel art is drawn sharp, never blurred: nearest filtering.
 - The build scripts in `tools/` make the UI art, props and cosmetics. Reuse the colour sets in them before adding one.

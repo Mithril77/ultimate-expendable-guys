@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 	var ticking_runner_gear := runner and state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE] and can_pick
 	var active_timer := state.hold_left if holding else state.runner_pick_left if ticking_runner_gear else state.time_left
 	var clock := ceili(active_timer)
-	var should_tick := (state.phase in TIMED or state.is_starting()) and (can_pick or state.phase != MatchState.Phase.PICK)
+	var should_tick := state.phase in TIMED and (can_pick or state.phase != MatchState.Phase.PICK)
 	if runner and state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE]:
 		should_tick = ticking_runner_gear
 	if clock != _clock and clock > 0 and clock <= COUNTDOWN and should_tick:

@@ -22,7 +22,8 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
-| `core/ui/` | Placeholder laptop, outfit screen and HUD |
+| `core/ui/website/` | The website on the lobby's laptop, where the host sets up and starts a match |
+| `core/ui/` | Outfit screen and HUD |
 
 ## What travels over the network
 

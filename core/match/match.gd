@@ -17,7 +17,7 @@ const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const LOBBY_MAP := &"lobby"
 const CANNON_REACH := 2.4 ## From the middle of a player to the pig in it.
-const LOBBY_REACH := 2.4 ## For the laptop and the button.
+const LOBBY_REACH := 2.4 ## For the laptop, the wardrobe and the chests.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
@@ -250,30 +250,34 @@ func local_player_data() -> Dictionary:
 
 # --- Requests from clients -------------------------------------------------
 
-## These three are for the host only. Settings are fixed while everyone gets ready.
+## These four are for the host only.
 func choose_map(id: StringName) -> void:
-	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and id in Registry.playable_maps(mode_id):
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and id in Registry.playable_maps(mode_id):
 		state.next_map = id
 		_dirty = true
 
 
 func choose_mode(id: StringName) -> void:
-	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and Registry.modes.has(id):
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and id != mode_id and Registry.modes.has(id):
 		mode_id = id
 		state.rules = _rules_of(id)
+		state.settings.clear()
 		state.objective = Registry.modes[id].objective.new()
 		if state.next_map not in Registry.playable_maps(id):
 			state.next_map = Registry.playable_maps(id)[0]
 		_dirty = true
 
 
-## Asks everyone to get ready, or takes that back. `at_once` doesn't wait for them, for automated tests.
-func request_start(wanted := true, at_once := false) -> void:
-	if multiplayer.is_server() and state.call_match(multiplayer.get_unique_id(), wanted):
+func change_setting(setting: StringName, value: float) -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and setting in Registry.modes[mode_id].settings:
+		state.change_setting(setting, value)
 		_dirty = true
-		for id: int in state.players if at_once else {}:
-			state.set_ready(id)
-			state.time_left = 0.01 # No countdown.
+
+
+## Starts the match for everyone in the lobby.
+func request_start() -> void:
+	if multiplayer.is_server():
+		state.request_start()
 
 
 ## For the host only, who can type a new name on the laptop.
@@ -287,10 +291,6 @@ func change_name() -> void:
 ## Puts on what was chosen at the wardrobe.
 func change_outfit() -> void:
 	_server_dress.rpc_id(1, Outfit.load_saved())
-
-
-func ready_up() -> void:
-	_server_ready.rpc_id(1)
 
 
 func request_pick(index: int) -> void:
@@ -353,14 +353,6 @@ func _server_dress(outfit: Dictionary) -> void:
 	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.cleaned(outfit)):
 		_outfits_dirty = true
 		_dirty = true
-
-
-@rpc("any_peer", "call_local", "reliable")
-func _server_ready() -> void:
-	var id := multiplayer.get_remote_sender_id()
-	if multiplayer.is_server() and get_player(id) and lobby_spot(get_player(id)) == &"ReadyButton" and state.set_ready(id):
-		_dirty = true
-		hear(&"click", get_player(id).global_position + Vector3.UP)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -1785,12 +1777,12 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
-## What a player in the lobby can reach: Laptop, ReadyButton, Wardrobe, Chests or nothing.
+## What a player in the lobby can reach: Laptop, Wardrobe, Chests or nothing.
 func lobby_spot(player: Player) -> StringName:
 	var nearest := &""
 	var distance := LOBBY_REACH
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
-		for spot: StringName in [&"Laptop", &"ReadyButton", &"Wardrobe", &"Chests"]:
+		for spot: StringName in [&"Laptop", &"Wardrobe", &"Chests"]:
 			var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
 			if gap < distance:
 				nearest = spot
@@ -1800,9 +1792,7 @@ func lobby_spot(player: Player) -> StringName:
 
 ## Whether the local player can do anything with one of those now.
 func has_use_for(spot: StringName) -> bool:
-	if spot == &"Laptop":
-		return multiplayer.is_server()
-	return spot != &"ReadyButton" or state.called and not local_player_data().get("ready", false)
+	return spot != &"Laptop" or multiplayer.is_server()
 
 
 ## The nearest item a player could pick up, or an empty dictionary.

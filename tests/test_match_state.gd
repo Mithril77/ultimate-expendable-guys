@@ -1023,26 +1023,21 @@ func test_rare_chests_hold_no_commons() -> void:
 		check(Registry.cosmetics[id].rarity != PropDef.Rarity.COMMON, "%s is common" % id)
 
 
-func test_match_starts_once_everyone_is_ready() -> void:
+func test_match_starts_when_the_host_says_so() -> void:
 	var state := _match_with(3)
-	check(not state.set_ready(2), "the host has not started it yet")
-	check(state.call_match(1), "the host starts it")
-	check(not state.tick(0.1, Registry.props) and state.set_ready(2), "two still have to press the button")
-	state.tick(0.1, Registry.props)
-	check_equal(state.phase, Phase.LOBBY)
-	check(state.call_match(1, false) and not state.players[2].ready, "taking it back clears who was ready")
-	state.call_match(1)
-	state.set_ready(2)
-	state.remove_player(3)
-	check(state.tick(0.1, Registry.props) and state.is_starting(), "the countdown starts")
-	state.tick(state.rules.start_seconds - 1.0, Registry.props)
-	check_equal(state.phase, Phase.LOBBY)
-	state.add_player(3, "P3", OUTFIT)
-	check(state.tick(0.1, Registry.props) and state.time_left == 0.0, "someone new stops it")
-	state.set_ready(3)
-	state.tick(0.1, Registry.props)
-	state.tick(state.rules.start_seconds + 0.1, Registry.props)
+	check(not state.tick(0.1, Registry.props) and state.phase == Phase.LOBBY, "nobody has started it yet")
+	check(state.request_start() and state.tick(0.1, Registry.props), "the host starts it")
 	check_equal(state.phase, Phase.PICK)
+
+
+func test_settings_reach_everyone_and_leave_the_mode_alone() -> void:
+	var state := MatchState.new(Registry.modes[&"normal"].rules)
+	var before := state.rules.win_score
+	state.change_setting(&"win_score", 5)
+	var other := MatchState.new(Registry.modes[&"normal"].rules)
+	other.from_dict(state.to_dict())
+	check(state.rules.win_score == 5 and other.rules.win_score == 5, "both play to 5")
+	check_equal(Registry.modes[&"normal"].rules.win_score, before)
 
 
 func test_the_screen_goes_dark_before_the_scores() -> void:
@@ -1056,12 +1051,10 @@ func test_the_screen_goes_dark_before_the_scores() -> void:
 
 func test_falling_out_of_the_lobby_is_not_for_long() -> void:
 	var state := _match_with(2)
-	state.call_match(1)
-	state.set_ready(2)
 	check(state.damage(2, 999) and not state.players[2].alive, "the fall kills")
 	check(state.revive(state.LOBBY_RESPAWN / 2.0).is_empty(), "not back yet")
 	check_equal(state.revive(state.LOBBY_RESPAWN), [2] as Array[int])
-	check(state.players[2].alive and state.players[2].ready, "back, and still ready")
+	check(state.players[2].alive, "back")
 
 
 func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
@@ -1073,7 +1066,7 @@ func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
 	check_equal(state.phase, Phase.MATCH_OVER)
 	state.tick(state.rules.over_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.LOBBY)
-	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.called, "a clean lobby")
+	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.starting, "a clean lobby")
 
 
 func test_outfits_change_only_in_the_lobby() -> void:

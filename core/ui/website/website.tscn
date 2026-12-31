@@ -1,0 +1,268 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/ui/website/website.gd" id="script"]
+[ext_resource type="FontFile" path="res://core/ui/website/fonts/comic_neue_bold.ttf" id="font"]
+[ext_resource type="FontFile" path="res://core/ui/website/fonts/arimo.ttf" id="browser_font"]
+[ext_resource type="Texture2D" path="res://core/ui/website/stars.png" id="stars"]
+[ext_resource type="Texture2D" path="res://core/ui/website/title_bar.png" id="title_bar"]
+[ext_resource type="Texture2D" path="res://core/ui/website/button_gray.png" id="gray"]
+[ext_resource type="Texture2D" path="res://core/ui/website/button_gray_hover.png" id="gray_hover"]
+[ext_resource type="Texture2D" path="res://core/ui/website/button_gray_pressed.png" id="gray_pressed"]
+
+[sub_resource type="StyleBoxTexture" id="gray"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+texture = ExtResource("gray")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="gray_hover"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+texture = ExtResource("gray_hover")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="gray_pressed"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+texture = ExtResource("gray_pressed")
+texture_margin_left = 3.0
+texture_margin_top = 3.0
+texture_margin_right = 3.0
+texture_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxTexture" id="title"]
+content_margin_left = 10.0
+content_margin_top = 0.0
+content_margin_right = 3.0
+content_margin_bottom = 0.0
+texture = ExtResource("title_bar")
+texture_margin_left = 0.0
+texture_margin_top = 0.0
+texture_margin_right = 0.0
+texture_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxFlat" id="disabled"]
+bg_color = Color(0.55, 0.55, 0.55, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.35, 0.35, 0.35, 1)
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="field"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(1, 1, 1, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.5, 0.5, 0.5, 1)
+
+[sub_resource type="StyleBoxFlat" id="window"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.753, 0.753, 0.753, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.04, 0.31, 0.85, 1)
+
+[sub_resource type="StyleBoxFlat" id="tools"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.753, 0.753, 0.753, 1)
+
+[sub_resource type="StyleBoxFlat" id="address"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(1, 1, 1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.5, 0.5, 1)
+
+[sub_resource type="StyleBoxFlat" id="status"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.753, 0.753, 0.753, 1)
+
+[sub_resource type="StyleBoxFlat" id="track"]
+content_margin_left = 10.0
+content_margin_top = 0.0
+content_margin_right = 10.0
+content_margin_bottom = 0.0
+bg_color = Color(0.87, 0.87, 0.87, 1)
+
+[sub_resource type="Theme" id="theme"]
+default_font = ExtResource("font")
+default_font_size = 24
+Button/colors/font_color = Color(1, 1, 1, 1)
+Button/colors/font_disabled_color = Color(0.8, 0.8, 0.8, 1)
+Button/colors/font_focus_color = Color(1, 1, 1, 1)
+Button/colors/font_hover_color = Color(1, 1, 0, 1)
+Button/colors/font_hover_pressed_color = Color(1, 1, 0, 1)
+Button/colors/font_outline_color = Color(0, 0, 0, 1)
+Button/colors/font_pressed_color = Color(1, 1, 0, 1)
+Button/constants/outline_size = 8
+Button/styles/disabled = SubResource("disabled")
+Button/styles/focus = SubResource("focus")
+CheckBox/font_sizes/font_size = 24
+Label/colors/font_outline_color = Color(0, 0, 0, 1)
+Label/constants/outline_size = 6
+LineEdit/colors/caret_color = Color(0, 0, 0, 1)
+LineEdit/colors/font_color = Color(0, 0, 0, 1)
+LineEdit/colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+LineEdit/colors/font_selected_color = Color(1, 1, 1, 1)
+LineEdit/colors/selection_color = Color(0.04, 0.31, 0.85, 1)
+LineEdit/constants/outline_size = 0
+LineEdit/styles/focus = SubResource("focus")
+LineEdit/styles/normal = SubResource("field")
+VScrollBar/styles/grabber = SubResource("gray")
+VScrollBar/styles/grabber_highlight = SubResource("gray_hover")
+VScrollBar/styles/grabber_pressed = SubResource("gray_pressed")
+VScrollBar/styles/scroll = SubResource("track")
+
+[sub_resource type="Theme" id="browser_theme"]
+default_font = ExtResource("browser_font")
+default_font_size = 18
+Button/colors/font_color = Color(0, 0, 0, 1)
+Button/colors/font_disabled_color = Color(0.5, 0.5, 0.5, 1)
+Button/colors/font_focus_color = Color(0, 0, 0, 1)
+Button/colors/font_hover_color = Color(0, 0, 0, 1)
+Button/colors/font_pressed_color = Color(0, 0, 0, 1)
+Button/constants/outline_size = 0
+Button/styles/disabled = SubResource("gray")
+Button/styles/hover = SubResource("gray_hover")
+Button/styles/normal = SubResource("gray")
+Button/styles/pressed = SubResource("gray_pressed")
+Label/colors/font_color = Color(0, 0, 0, 1)
+Label/constants/outline_size = 0
+
+[node name="Website" type="Control"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = SubResource("theme")
+script = ExtResource("script")
+
+[node name="Window" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 80.0
+offset_top = 24.0
+offset_right = -80.0
+offset_bottom = -24.0
+theme_override_styles/panel = SubResource("window")
+
+[node name="Box" type="VBoxContainer" parent="Window"]
+theme_override_constants/separation = 0
+
+[node name="TitleBar" type="PanelContainer" parent="Window/Box"]
+custom_minimum_size = Vector2(0, 34)
+theme = SubResource("browser_theme")
+theme_override_styles/panel = SubResource("title")
+
+[node name="Row" type="HBoxContainer" parent="Window/Box/TitleBar"]
+
+[node name="Title" type="Label" parent="Window/Box/TitleBar/Row"]
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+clip_text = true
+
+[node name="Close" type="Button" parent="Window/Box/TitleBar/Row"]
+custom_minimum_size = Vector2(34, 28)
+size_flags_vertical = 4
+text = "X"
+
+[node name="Tools" type="PanelContainer" parent="Window/Box"]
+theme = SubResource("browser_theme")
+theme_override_styles/panel = SubResource("tools")
+
+[node name="Row" type="HBoxContainer" parent="Window/Box/Tools"]
+theme_override_constants/separation = 6
+
+[node name="Back" type="Button" parent="Window/Box/Tools/Row"]
+custom_minimum_size = Vector2(84, 34)
+text = "< Back"
+
+[node name="Home" type="Button" parent="Window/Box/Tools/Row"]
+custom_minimum_size = Vector2(84, 34)
+text = "Home"
+
+[node name="Hint" type="Label" parent="Window/Box/Tools/Row"]
+text = "Address"
+
+[node name="Address" type="Label" parent="Window/Box/Tools/Row"]
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("address")
+clip_text = true
+
+[node name="View" type="Control" parent="Window/Box"]
+size_flags_vertical = 3
+clip_contents = true
+
+[node name="Stars" type="TextureRect" parent="Window/Box/View"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("stars")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Scroll" type="ScrollContainer" parent="Window/Box/View"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_scroll_mode = 0
+
+[node name="Margin" type="MarginContainer" parent="Window/Box/View/Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 12
+
+[node name="Body" type="VBoxContainer" parent="Window/Box/View/Scroll/Margin"]
+theme_override_constants/separation = 14
+
+[node name="Status" type="Label" parent="Window/Box"]
+theme = SubResource("browser_theme")
+theme_override_styles/normal = SubResource("status")
+clip_text = true

@@ -135,3 +135,10 @@ func test_ghosts_can_carry_meshes_without_a_material() -> void:
 	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
 		modifier.free()
 	model.free()
+
+
+func test_modes_have_what_the_website_shows() -> void:
+	for mode: GameMode in Registry.modes.values():
+		check(mode.description != "" and mode.icon != null, "%s: no description or icon" % mode.id)
+		for setting in mode.settings:
+			check(int(mode.rules.get(setting)) in MatchRules.SETTINGS[setting].choices, "%s: its own %s is not a choice" % [mode.id, setting])

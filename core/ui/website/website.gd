@@ -1,0 +1,346 @@
+class_name Website
+extends Control
+## What is on the lobby's laptop: a web browser, open on the game's own website, in the taste of the early 2000s.
+## Its looks are its own, not the menu theme's. Only the host uses it. Tells ui.gd what was pressed.
+
+signal closed
+signal start_pressed
+signal host_pressed
+signal join_pressed
+signal name_typed(text: String)
+
+const FOLDER := "res://core/ui/website/"
+const FONT := preload("res://core/ui/website/fonts/comic_neue_bold.ttf")
+const BROWSER_FONT := preload("res://core/ui/website/fonts/arimo.ttf")
+const NAME_LENGTH := 20
+const ADDRESS := "http://www.ultimate-expendable-guys.web/"
+const NEWS := "*** WELCOME to the OFFICIAL homepage of ULTIMATE EXPENDABLE GUYS!!! ***   Place props!   Dodge props!   Get flattened by props!   ***   Tell all your friends!   ***"
+const NEWS_SPEED := 110.0 ## Pixels a second.
+const YELLOW := Color("ffff00")
+const CYAN := Color("00ffff")
+const PINK := Color("ff66cc")
+const LIME := Color("00ff00")
+const MODE_COLORS: Array[String] = ["blue", "pink", "green", "orange", "purple"]
+
+var game: Match
+## Whether to host over Steam.
+var over_steam := true
+## What was typed to join: a room code or an address.
+var address := "127.0.0.1"
+## Shown at the bottom of the browser.
+var status := ""
+
+var _page := &"index"
+var _history: Array[StringName] = []
+var _shown := [] ## What the page was built from. It is built again once that changes.
+var _news: Label
+var _sticker: Control
+
+@onready var _title: Label = $Window/Box/TitleBar/Row/Title
+@onready var _back: Button = $Window/Box/Tools/Row/Back
+@onready var _address_bar: Label = $Window/Box/Tools/Row/Address
+@onready var _scroll: ScrollContainer = $Window/Box/View/Scroll
+@onready var _body: VBoxContainer = $Window/Box/View/Scroll/Margin/Body
+@onready var _status: Label = $Window/Box/Status
+
+
+func _ready() -> void:
+	$Window/Box/TitleBar/Row/Close.pressed.connect(closed.emit)
+	_back.pressed.connect(func() -> void: _page = _history.pop_back())
+	$Window/Box/Tools/Row/Home.pressed.connect(_go.bind(&"index"))
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			get_viewport().gui_release_focus())
+
+
+## Back to the main page, as when the laptop is opened.
+func open() -> void:
+	_page = &"index"
+	_history.clear()
+	_shown = []
+
+
+func _go(page: StringName) -> void:
+	if page != _page:
+		_history.append(_page)
+		_page = page
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	var state := game.state
+	var now := [_page, game.mode_id, state.next_map, state.settings.duplicate(), state.players.size(), Session.alone, Session.lobby_code]
+	if now != _shown:
+		var same_page: bool = not _shown.is_empty() and _shown[0] == _page
+		_shown = now
+		_build()
+		if not same_page:
+			_scroll.scroll_vertical = 0
+	_status.text = status.replace("\n", " ") if status != "" else "Done"
+	if is_instance_valid(_news):
+		_news.position.x -= NEWS_SPEED * delta
+		if _news.position.x < -_news.size.x:
+			_news.position.x = _news.get_parent().size.x
+	if is_instance_valid(_sticker):
+		_sticker.visible = Time.get_ticks_msec() % 1000 < 700
+
+
+func _build() -> void:
+	for old in _body.get_children():
+		_body.remove_child(old)
+		old.queue_free()
+	_back.disabled = _history.is_empty()
+	var mode: GameMode = Registry.modes[game.mode_id]
+	match _page:
+		&"index":
+			_open_page("Welcome!!", "index.html")
+			_build_index(mode)
+		&"modes":
+			_open_page("Select Mode", "modes.html")
+			_build_modes()
+		&"mode":
+			_open_page(mode.display_name, "modes/%s.html" % game.mode_id)
+			_build_mode(mode)
+		&"host":
+			_open_page("Host a Game", "host.html")
+			_build_host()
+		&"join":
+			_open_page("Join a Game", "join.html")
+			_build_join()
+	_add_footer()
+
+
+func _open_page(title: String, file: String) -> void:
+	_title.text = "%s - Ultimate Expendable Guys Official Homepage" % title
+	_address_bar.text = ADDRESS + file
+
+
+# --- Pages -----------------------------------------------------------------
+
+func _build_index(mode: GameMode) -> void:
+	_add_news()
+	var top := _row(_body, 24)
+	var logo := TextureRect.new()
+	logo.texture = preload("res://core/ui/theme/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(252, 180)
+	top.add_child(logo)
+	var choice := VBoxContainer.new()
+	choice.alignment = BoxContainer.ALIGNMENT_CENTER
+	choice.custom_minimum_size.x = 420
+	top.add_child(choice)
+	_text(choice, "~ Now playing ~", 22, PINK)
+	_text(choice, mode.display_name, 40, YELLOW)
+	_text(choice, "on %s" % Registry.maps[game.state.next_map].display_name, 26, CYAN)
+	var plays := _row(_body, 24)
+	_add_start(plays, Vector2(380, 96))
+	var select := _button(plays, "SELECT MODE", "pink", 40, Vector2(380, 96))
+	select.pressed.connect(_go.bind(&"modes"))
+	_sticker = TextureRect.new()
+	_sticker.texture = preload("res://core/ui/website/new.png")
+	_sticker.position = Vector2(326, -40)
+	_sticker.mouse_filter = MOUSE_FILTER_IGNORE
+	select.add_child(_sticker)
+	_warn_if_short()
+	if Session.alone:
+		var online := _row(_body, 24)
+		_button(online, "HOST A GAME", "orange", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"host"))
+		_button(online, "JOIN A GAME", "blue", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"join"))
+	else:
+		_text(_body, "You are HOSTING!  %s" % ("Room code: %s" % Session.lobby_code if Session.lobby_code != "" else "Friends can join by your address"), 28, LIME)
+	var guestbook := _row(_body, 12)
+	_text(guestbook, "Sign the guestbook!  Your name:", 22, Color.WHITE)
+	var field := _field(guestbook, Session.player_name, "Your name", 280)
+	field.max_length = NAME_LENGTH
+	field.text_changed.connect(name_typed.emit)
+
+
+func _build_modes() -> void:
+	_heading("SELECT MODE")
+	_text(_body, "Click on a game mode to visit its page!", 22, Color.WHITE)
+	var ids := Registry.modes.keys()
+	for i in ids.size():
+		var mode: GameMode = Registry.modes[ids[i]]
+		var button := _button(_body, "", MODE_COLORS[i % MODE_COLORS.size()], 20, Vector2(880, 144))
+		button.pressed.connect(func() -> void:
+			game.choose_mode(ids[i])
+			_go(&"mode"))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", 24)
+		row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
+		button.add_child(row)
+		var icon := TextureRect.new()
+		icon.texture = mode.icon
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size.x = 112
+		row.add_child(icon)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(words)
+		var title := mode.display_name + ("   << SELECTED!" if ids[i] == game.mode_id else "")
+		for line: Label in [_text(words, title, 38, YELLOW), _text(words, mode.description, 22, Color.WHITE)]:
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for part: Control in [row, icon, words]:
+			part.mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _build_mode(mode: GameMode) -> void:
+	_heading(mode.display_name)
+	_text(_body, mode.description, 22, Color.WHITE)
+	_text(_body, "~ Pick a map ~", 28, PINK)
+	var maps := HFlowContainer.new()
+	maps.alignment = FlowContainer.ALIGNMENT_CENTER
+	maps.add_theme_constant_override(&"h_separation", 12)
+	maps.add_theme_constant_override(&"v_separation", 12)
+	_body.add_child(maps)
+	for id in Registry.playable_maps(game.mode_id):
+		var chosen := id == game.state.next_map
+		_button(maps, ("> %s <" if chosen else "%s") % Registry.maps[id].display_name, "orange" if chosen else "blue", 24, Vector2(280, 56)).pressed.connect(game.choose_map.bind(id))
+	if not mode.settings.is_empty():
+		_text(_body, "~ Settings ~", 28, PINK)
+	for setting in mode.settings:
+		var choices: Array = MatchRules.SETTINGS[setting].choices
+		var now := choices.find(int(game.state.rules.get(setting)))
+		var row := _row(_body, 12)
+		var title := _text(row, MatchRules.SETTINGS[setting].name + (" per runner" if setting == &"win_score" and game.state.rules.builder_vs_runners else ""), 24, CYAN)
+		title.custom_minimum_size.x = 300
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_step_button(row, "<", setting, choices, now - 1)
+		_text(row, str(int(game.state.rules.get(setting))), 28, YELLOW).custom_minimum_size.x = 80
+		_step_button(row, ">", setting, choices, now + 1)
+	_warn_if_short()
+	_add_start(_row(_body, 0), Vector2(380, 96))
+
+
+func _build_host() -> void:
+	_heading("HOST A GAME")
+	if not Session.alone:
+		_text(_body, "You are HOSTING!", 28, LIME)
+		return
+	_text(_body, "Open your lobby and let your friends in!", 24, Color.WHITE)
+	var steam := CheckBox.new()
+	steam.text = "Play over Steam (gives you a room code to share)"
+	steam.button_pressed = over_steam
+	steam.size_flags_horizontal = SIZE_SHRINK_CENTER
+	steam.toggled.connect(func(on: bool) -> void: over_steam = on)
+	_body.add_child(steam)
+	_button(_row(_body, 0), "HOST!", "orange", 40, Vector2(380, 96)).pressed.connect(host_pressed.emit)
+
+
+func _build_join() -> void:
+	_heading("JOIN A GAME")
+	if not Session.alone:
+		_text(_body, "You are HOSTING!", 28, LIME)
+		return
+	_text(_body, "Type in your friend's room code or address:", 24, Color.WHITE)
+	var field := _field(_row(_body, 0), address, "Code or address", 380)
+	field.text_changed.connect(func(text: String) -> void: address = text)
+	field.text_submitted.connect(join_pressed.emit.unbind(1))
+	_button(_row(_body, 0), "JOIN!", "blue", 40, Vector2(380, 96)).pressed.connect(join_pressed.emit)
+
+
+# --- Parts -----------------------------------------------------------------
+
+func _add_news() -> void:
+	var strip := Panel.new()
+	strip.add_theme_stylebox_override(&"panel", _flat(Color("cc0000"), YELLOW, 3))
+	strip.custom_minimum_size.y = 36
+	strip.clip_contents = true
+	_body.add_child(strip)
+	_news = _text(strip, NEWS, 22, YELLOW)
+	_news.position = Vector2(40, 3)
+
+
+func _add_start(parent: Control, least: Vector2) -> void:
+	var start := _button(parent, "START", "green", 52, least)
+	start.disabled = not game.state.can_start()
+	start.pressed.connect(start_pressed.emit)
+
+
+func _warn_if_short() -> void:
+	if not game.state.can_start():
+		_text(_body, "!! This mode needs at least %d players !!" % game.state.rules.min_players, 24, PINK)
+
+
+func _step_button(parent: Control, text: String, setting: StringName, choices: Array, to: int) -> void:
+	var button := _button(parent, text, "purple", 26, Vector2(56, 48))
+	button.disabled = to < 0 or to >= choices.size()
+	if not button.disabled:
+		button.pressed.connect(game.change_setting.bind(setting, float(choices[to])))
+
+
+func _add_footer() -> void:
+	for picture: Texture2D in [preload("res://core/ui/website/rainbow.png"), preload("res://core/ui/website/construction.png")]:
+		var strip := TextureRect.new()
+		strip.texture = picture
+		strip.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		strip.stretch_mode = TextureRect.STRETCH_TILE
+		strip.custom_minimum_size.y = picture.get_height()
+		_body.add_child(strip)
+	var row := _row(_body, 12)
+	_text(row, "You are visitor number", 18, Color.WHITE)
+	var counter := _text(row, " 0 0 1 3 3 7 ", 20, LIME)
+	counter.add_theme_stylebox_override(&"normal", _flat(Color.BLACK, Color("808080"), 2))
+	_text(row, "Best viewed with a sword in one hand", 18, Color.WHITE)
+
+
+func _heading(text: String) -> void:
+	var label := _text(_body, text, 56, YELLOW)
+	label.add_theme_color_override(&"font_shadow_color", Color("ff0066"))
+	label.add_theme_constant_override(&"shadow_offset_x", 4)
+	label.add_theme_constant_override(&"shadow_offset_y", 4)
+
+
+func _row(parent: Control, gap: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", gap)
+	parent.add_child(row)
+	return row
+
+
+func _text(parent: Control, text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", font_size)
+	label.add_theme_color_override(&"font_color", color)
+	parent.add_child(label)
+	return label
+
+
+func _button(parent: Control, text: String, color: String, font_size: int, least: Vector2) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = least
+	button.size_flags_horizontal = SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override(&"font_size", font_size)
+	for look: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxTexture.new()
+		box.texture = load(FOLDER + "button_%s%s.png" % [color, "" if look == "normal" else "_" + look])
+		box.set_texture_margin_all(5)
+		button.add_theme_stylebox_override(look, box)
+	parent.add_child(button)
+	return button
+
+
+func _field(parent: Control, text: String, hint: String, width: float) -> LineEdit:
+	var field := LineEdit.new()
+	field.text = text
+	field.placeholder_text = hint
+	field.custom_minimum_size = Vector2(width, 44)
+	parent.add_child(field)
+	return field
+
+
+func _flat(color: Color, border: Color, width: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.border_color = border
+	box.set_border_width_all(width)
+	return box

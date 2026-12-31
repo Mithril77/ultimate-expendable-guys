@@ -1126,7 +1126,7 @@ PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873
 
 def room():
     """The lobby: one big eight-sided room high up in a tower, with barred windows and a balcony on -Z. The laptop's desk is on
-    the side to the right of that and the ready button on the left. What moves or lights up on those two is in lobby.tscn.
+    the side to the right of that. Its screen is in lobby.tscn.
     Also writes room.tscn, with the matching collision."""
     h, far, high = House(), 9.0, 8
     half = far * np.tan(np.pi / 8)
@@ -1187,9 +1187,6 @@ def room():
     h.put([Board(box(-.32, .32, 1, 1.035), z - .28, z + .16, stone="dark iron"), Board(box(-.27, .27, 1.035, 1.045), z - .12, z + .12, stone="black")], turn=turn)
     lean = np.radians(14)
     h.put([Board(box(-.32, .32, 0, .44), 0, .03, stone="dark iron")], turn @ np.array([0, 1.03, z + .14]), turn @ np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]]))
-
-    # The plate and sign of the ready button.
-    h.put([Board(box(-.32, .32, 1.33, 1.97), .15 - far, .3 - far, stone="iron"), Board(box(-.85, .85, 2.2, 2.7), .15 - far, .28 - far, .05)], turn=facing(45))
 
     h.table(-4.2, .1, 4)
     h.scene("room", [(3.9, 3.4, -5.2, 1.7, 9.0), (-3.9, 3.4, -5.2, 1.7, 9.0), (5.2, 3.4, 4.6, 1.7, 9.0), (-5.2, 3.4, 4.6, 1.7, 9.0)], LOBBY)
@@ -1490,7 +1487,7 @@ def decor():
     c = corner(6)
     crate(c, -.35, 0, -8.6, .8, 10), crate(c, .65, 0, -8.5, .7, -16), carton(c, -.3, .8, -8.6, .6, .4, .45, -10, True), books(c, .65, .7, -8.5, 5), trash(c, 1.3, 0, -8.05, .8), cask(c, -1.2, 0, -8.15), potion(on(c, -1.15, .9, -8.1), 0, "brew", 1.3)
 
-    # More along the walls: speakers round the television, a band's corner by the ready button and a fridge.
+    # More along the walls: speakers round the television, a band's corner and a fridge.
     for x in (-1.72, 1.72):
         speaker(inward(2), x, 0, -8.5, 1.1, -8 if x > 0 else 8)
     skull(spot(2, -1.72, 1.2, -8.5), -90)

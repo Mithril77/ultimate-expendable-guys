@@ -5,6 +5,15 @@ extends Resource
 
 @export var min_players := 2
 @export var max_players := 8
+## What a host can change on the laptop, if the mode lists it in its `settings`: what it is called there, and what there is to choose from.
+const SETTINGS: Dictionary[StringName, Dictionary] = {
+	win_score = {name = "Points to win", choices = [5, 10, 15, 20, 25, 30, 40, 50]},
+	rounds = {name = "Number of rounds", choices = [3, 5, 10, 15, 20]},
+	placement_rounds = {name = "Props each per round", choices = [1, 2, 3, 4]},
+	fight_seconds = {name = "Seconds per round", choices = [60, 120, 180, 300, 600]},
+	deal_seconds = {name = "Seconds between items", choices = [5, 10, 15, 20, 30]},
+}
+
 ## The match ends after a round in which someone has this many points, or after `rounds`, unless that is 0.
 @export var win_score := 25
 @export var rounds := 0
@@ -43,8 +52,6 @@ extends Resource
 ## Whether ammo weapons have their max ammo and can be reloaded. When false, their max ammo is 0.
 @export var allow_reload := false
 @export var score_seconds := 8.0
-## Once everyone in the lobby is ready.
-@export var start_seconds := 5.0
 ## From the end of the fight until the scores come up, while the screen goes dark.
 @export var fade_seconds := 2.0
 ## How long the final scores show before everyone is back in the lobby.

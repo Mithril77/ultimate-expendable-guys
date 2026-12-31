@@ -13,12 +13,8 @@ var _dark := ColorRect.new()
 
 @onready var _stage: Control = $Stage
 @onready var _logo: Control = $Logo
-@onready var _online: Control = $Terminal/Panel/Box/Online
-@onready var _name: LineEdit = $Terminal/Panel/Box/Online/Name
-@onready var _address: LineEdit = $Terminal/Panel/Box/Online/JoinRow/Address
-@onready var _steam: CheckBox = $Terminal/Panel/Box/Online/Steam
 @onready var _status: Label = $Status
-@onready var _terminal: Control = $Terminal
+@onready var _website: Website = $Website
 @onready var _wardrobe: Control = $Wardrobe
 @onready var _loot: Control = $LootScreen
 @onready var _scroll: ScoreScroll = $ScoreScroll
@@ -46,23 +42,21 @@ func _ready() -> void:
 		file.load(NAME_FILE)
 		var last: String = file.get_value("player", "name", "")
 		if last.strip_edges() != "":
-			Session.player_name = last.left(_name.max_length)
-	_name.text = Session.player_name
-	_name.text_changed.connect(_save_name)
+			Session.player_name = last.left(Website.NAME_LENGTH)
 	_wardrobe.closed.connect(_leave_wardrobe)
 	_loot.closed.connect(func() -> void: _looting = false)
 	_leave.pressed.connect(Session.leave)
 	_esc_menu.closed.connect(func() -> void:
 		if _in_body():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
-	$Terminal/Panel/Box/Online/Host.pressed.connect(_host)
-	$Terminal/Panel/Box/Online/JoinRow/Join.pressed.connect(_join)
-	$Terminal/Panel/Box/Back.pressed.connect(func() -> void: _using_terminal = false)
-	$Terminal/Panel/Box/Start.pressed.connect(_start_or_cancel)
-	$Terminal/Panel/Box/Map/Previous.pressed.connect(_step_map.bind(-1))
-	$Terminal/Panel/Box/Map/Next.pressed.connect(_step_map.bind(1))
-	$Terminal/Panel/Box/Mode/Previous.pressed.connect(_step_mode.bind(-1))
-	$Terminal/Panel/Box/Mode/Next.pressed.connect(_step_mode.bind(1))
+	_website.game = game
+	_website.name_typed.connect(_save_name)
+	_website.host_pressed.connect(_host)
+	_website.join_pressed.connect(_join)
+	_website.closed.connect(func() -> void: _using_laptop = false)
+	_website.start_pressed.connect(func() -> void:
+		game.request_start()
+		_using_laptop = false)
 	game.changed.connect(_refresh_slots)
 	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
@@ -74,17 +68,17 @@ func _ready() -> void:
 		_close_screens())
 	Session.opened.connect(func() -> void:
 		_status.text = ""
-		_using_terminal = false)
+		_using_laptop = false)
 	Session.connecting.connect(func() -> void: _status.text = "Connecting...")
 	Session.failed.connect(func(reason: String) -> void: _status.text = reason)
 	Session.ended.connect(func(reason: String) -> void:
 		_status.text = reason
 		_close_screens())
 	if Session.options.has("host"):
-		_steam.button_pressed = Session.has_steam()
+		_website.over_steam = Session.has_steam()
 		_host()
 	elif Session.options.has("join"):
-		_address.text = Session.options.join
+		_website.address = Session.options.join
 		_join()
 	Session.play_alone()
 
@@ -97,18 +91,8 @@ func _save_name(text: String) -> void:
 	file.save(NAME_FILE)
 
 
-func _step_map(by: int) -> void:
-	var ids := Registry.playable_maps(game.mode_id)
-	game.choose_map(ids[posmod(ids.find(game.state.next_map) + by, ids.size())])
-
-
-func _step_mode(by: int) -> void:
-	var ids := Registry.modes.keys()
-	game.choose_mode(ids[posmod(ids.find(game.mode_id) + by, ids.size())])
-
-
 func _host() -> void:
-	if _steam.button_pressed:
+	if _website.over_steam:
 		if not Session.find_steam():
 			_status.text = "No room code without Steam. Start Steam and press Host again.\n(%s)" % Session.steam_problem
 			return
@@ -119,13 +103,8 @@ func _host() -> void:
 	_status.text = "" if error == OK else "Could not host: %s" % error_string(error)
 
 
-func _start_or_cancel() -> void:
-	game.request_start(not game.state.called)
-	_using_terminal = false
-
-
 func _join() -> void:
-	var error := Session.join(_address.text)
+	var error := Session.join(_website.address)
 	_status.text = "Connecting..." if error == OK else "Codes need Steam to be running" if error == ERR_UNAVAILABLE else error_string(error)
 
 
@@ -135,8 +114,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if _esc_menu.visible:
 			_esc_menu.back()
-		elif _using_terminal:
-			_using_terminal = false
+		elif _using_laptop:
+			_using_laptop = false
 		elif Session.is_online() and _dressing:
 			_leave_wardrobe()
 		elif Session.is_online() and _looting:
@@ -154,14 +133,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"pick_up") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		match _lobby_spot():
 			&"Laptop":
-				_using_terminal = true
+				_using_laptop = true
+				_website.open()
 				_status.text = ""
 			&"Wardrobe":
 				_dressing = true
 			&"Chests":
 				_looting = true
-			&"ReadyButton":
-				game.ready_up()
 
 
 func _leave_wardrobe() -> void:
@@ -175,7 +153,7 @@ func _close_screens() -> void:
 	_looting = false
 
 
-## What E would do in the lobby. The laptop or the button, if the local player is near it and has a use for it.
+## What E would do in the lobby. The laptop, the wardrobe or the chests, if the local player is near it and has a use for it.
 func _lobby_spot() -> StringName:
 	var player := game.get_player(multiplayer.get_unique_id())
 	var spot := game.lobby_spot(player) if player else &""
@@ -185,7 +163,7 @@ func _lobby_spot() -> StringName:
 ## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_terminal or _dressing or _looting or $PropTray.is_open())
+	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_laptop or _dressing or _looting or $PropTray.is_open())
 
 
 func _prompt_for(player: Player) -> String:
@@ -195,7 +173,7 @@ func _prompt_for(player: Player) -> String:
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if game.state.phase == MatchState.Phase.LOBBY:
-		return {&"Laptop": "E  Use the laptop", &"ReadyButton": "E  Ready up", &"Wardrobe": "E  Change your look",
+		return {&"Laptop": "E  Use the laptop", &"Wardrobe": "E  Change your look",
 			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests()}.get(_lobby_spot(), "")
 	if player.is_knocked_out():
 		return ""
@@ -290,7 +268,7 @@ func _show_prop_in(slot: Control, id: StringName) -> void:
 		picture.show_prop(id)
 
 
-var _using_terminal := false
+var _using_laptop := false
 var _dressing := false
 var _looting := false
 var _was_in_body := false
@@ -301,7 +279,7 @@ func _process(delta: float) -> void:
 	var me := game.local_player_data()
 	var online := not me.is_empty()
 	var in_lobby := state.phase == MatchState.Phase.LOBBY
-	_using_terminal = _using_terminal and online and in_lobby
+	_using_laptop = _using_laptop and online and in_lobby
 	if online and not in_lobby: # The match has begun without them.
 		_looting = false
 		if _dressing:
@@ -315,12 +293,13 @@ func _process(delta: float) -> void:
 	var scoring := state.darkness() >= 1.0
 	_darken(state.darkness() if online else 0.0, delta if online else INF)
 	_stage.visible = not online or _dressing or _looting
-	_logo.visible = Session.alone and in_lobby and not _stage.visible and not _using_terminal
-	_status.visible = not online or in_lobby and not _stage.visible
+	_logo.visible = Session.alone and in_lobby and not _stage.visible and not _using_laptop
+	_status.visible = not online or in_lobby and not _stage.visible and not _using_laptop
 	_esc_menu.can_leave = not (Session.alone and in_lobby)
 	_wardrobe.visible = _dressing
 	_loot.visible = _looting
-	_terminal.visible = _using_terminal and not _esc_menu.visible
+	_website.visible = _using_laptop and not _esc_menu.visible
+	_website.status = _status.text
 	_scroll.follow(state, online)
 	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
 	_top.visible = online and not scoring and not _stage.visible
@@ -357,14 +336,6 @@ func _process(delta: float) -> void:
 	_crosshair.visible = in_body and not watching and not scoped
 	if not online:
 		return
-	if _using_terminal:
-		_online.visible = Session.alone
-		$Terminal/Panel/Box/Map/Name.text = Registry.maps[state.next_map].display_name
-		$Terminal/Panel/Box/Mode/Name.text = Registry.modes[game.mode_id].display_name
-		for button: String in ["Map/Previous", "Map/Next", "Mode/Previous", "Mode/Next"]:
-			$Terminal/Panel/Box.get_node(button).disabled = state.called
-		$Terminal/Panel/Box/Start.text = "Cancel start" if state.called else "Start"
-		$Terminal/Panel/Box/Start.disabled = not state.can_start()
 	if _prompt.visible:
 		var held_for: float = $"../ItemController".give_up_time
 		if held_for > 0.0:
@@ -394,7 +365,7 @@ func _process(delta: float) -> void:
 	else:
 		for player: Dictionary in state.players.values():
 			if in_lobby:
-				lines.append(player.name + ("  (ready)" if state.called and player.ready else ""))
+				lines.append(player.name)
 				continue
 			lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
@@ -418,11 +389,6 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	match state.phase:
 		MatchState.Phase.LOBBY:
 			var next := "%s, %s" % [Registry.maps[state.next_map].display_name, Registry.modes[game.mode_id].display_name]
-			if state.called:
-				var left: int = state.players.values().filter(func(player: Dictionary) -> bool: return not player.ready).size()
-				if state.is_starting():
-					return "%s\nStarting in %d" % [next, clock]
-				return "%s\n%s" % [next, "Press the red button on the wall to ready up!" if not me.ready else "Waiting for %d more to ready up" % left]
 			if state.players.size() < state.rules.min_players:
 				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
 			if Session.alone:

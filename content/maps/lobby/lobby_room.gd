@@ -1,17 +1,11 @@
 extends MapRoot
-## The room players wait in between matches. Lights up its button once the host has called for everyone, pushes it
-## in once the local player is ready, and shows the settings on the laptop.
-
-const PUSHED := 0.08 ## How far in the button goes.
+## The room players wait in between matches. Shows the settings on the laptop.
 
 ## The wardrobe and the laptop are part of bigger models. These boxes hold just them, so that they can get outlines of their own.
 const WARDROBE := AABB(Vector3(-1.1, 0.11, -0.42), Vector3(1.95, 2.8, 1.45))
 const LAPTOP := AABB(Vector3(-0.34, 1.001, -0.35), Vector3(0.68, 0.55, 0.7))
 
-var _was_called := false
-
 @onready var _game: Match = get_tree().get_first_node_in_group(&"match")
-@onready var _cap: MeshInstance3D = $ReadyButton/Cap
 @onready var _text: Label3D = $ScreenText
 
 
@@ -46,15 +40,6 @@ func _cut_out(source: MeshInstance3D, where: Transform3D, box: AABB, parent: Nod
 		half[0].set_surface_override_material(0, material)
 
 
-func _process(delta: float) -> void:
-	if _game == null:
-		return
-	var state := _game.state
-	var ready_up: bool = state.called and _game.local_player_data().get("ready", false)
-	var calling := state.called and not ready_up
-	if state.called and not _was_called:
-		Sfx.play(&"tray_ready", $ReadyButton.global_position)
-	_was_called = state.called
-	(_cap.get_active_material(0) as StandardMaterial3D).emission_energy_multiplier = 1.2 + 0.7 * sin(Time.get_ticks_msec() * 0.006) if calling else 0.0
-	_cap.position.z = move_toward(_cap.position.z, -PUSHED if ready_up else 0.0, delta)
-	_text.text = "%s\n%s\n%s" % [Registry.maps[state.next_map].display_name, Registry.modes[_game.mode_id].display_name, "Waiting for players" if state.called else "> Start"]
+func _process(_delta: float) -> void:
+	if _game:
+		_text.text = "%s\n%s\n> Start" % [Registry.maps[_game.state.next_map].display_name, Registry.modes[_game.mode_id].display_name]

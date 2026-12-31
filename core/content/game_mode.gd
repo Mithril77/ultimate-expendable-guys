@@ -1,8 +1,12 @@
 class_name GameMode
 extends Resource
-## One button on the host's setup page. Lives at content/modes/<id>/def.tres
+## One big button on the laptop's website, and a page of its own there. Lives at content/modes/<id>/def.tres
 
 @export var display_name := ""
+@export var description := ""
+@export var icon: Texture2D
+## Which of MatchRules.SETTINGS the host can change.
+@export var settings: Array[StringName] = []
 @export var rules: MatchRules
 ## A script extending Objective: decides when a fight ends and who scores.
 @export var objective: Script
