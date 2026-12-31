@@ -65,7 +65,7 @@ var next_deal := 0.0
 ## Seconds left before players may move or act at the start of a fight.
 var hold_left := 0.0
 ## Builder vs Runners: peer id of the builder, the runners' collective score and history, the target score,
-## and this round's weapon/potion pool for runners.
+## and this round's gear pool for runners.
 var builder_id := 0
 var team_score := 0
 var team_earned: Array = []
@@ -198,7 +198,7 @@ func spawn_court_gear(prop_defs: Dictionary, spots: Array[Vector3]) -> void:
 		return
 	var gear := {}
 	for id: StringName in prop_defs:
-		if is_runner_gear(prop_defs[id]):
+		if is_weapon_or_potion(prop_defs[id]):
 			gear[id] = prop_defs[id]
 	if gear.is_empty():
 		return
@@ -462,17 +462,22 @@ func can_pick_runner() -> bool:
 	return rules.builder_vs_runners and phase in [Phase.PICK, Phase.PLACE] and not runner_offers.is_empty() and runner_pick_left <= rules.pick_seconds
 
 
-## Whether this prop brings a weapon or a potion that can drop straight into a runner's inventory.
+## Whether this prop brings something that can drop straight into a runner's inventory: a weapon, a potion, or something
+## to get around with, like a jetpack.
 func is_runner_gear(def: PropDef) -> bool:
 	if def.weight <= 0.0 or def.item == &"" or not Registry.items.has(def.item):
 		return false
 	var item: ItemDef = Registry.items[def.item]
-	return not item.in_arms and not item.is_loot and item.animal_health <= 0 and (item.light != null or not item.drinks.is_empty())
+	return not item.in_arms and not item.is_loot and item.animal_health <= 0
+
+
+func is_weapon_or_potion(def: PropDef) -> bool:
+	return is_runner_gear(def) and (Registry.items[def.item].light != null or not Registry.items[def.item].drinks.is_empty())
 
 
 ## Whether this prop brings a weapon (not a potion) for the builder's weapon roll.
 func is_builder_weapon(def: PropDef) -> bool:
-	return is_runner_gear(def) and Registry.items[def.item].drinks.is_empty()
+	return is_weapon_or_potion(def) and Registry.items[def.item].drinks.is_empty()
 
 
 ## First come, first served. Returns false if the choice isn't allowed.
@@ -1538,7 +1543,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 	_deal(prop_defs)
 
 
-## Fills the runners' special weapon and potion pool at the start of a Builder vs Runners round.
+## Fills the runners' special pool of weapons, potions and ways to get around at the start of a Builder vs Runners round.
 func _deal_runner_gear(prop_defs: Dictionary) -> void:
 	var gear := {}
 	for id: StringName in prop_defs:
