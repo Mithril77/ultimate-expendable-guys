@@ -175,15 +175,34 @@ func _build_index(mode: GameMode) -> void:
 	field.text_changed.connect(name_typed.emit)
 
 
+func _visit_mode(id: StringName) -> void:
+	game.choose_mode(id)
+	_go(&"mode")
+
+
+## The last one before Debug Testing, as they are in the order they were added.
+func _newest_mode() -> StringName:
+	var newest := Match.DEFAULT_MODE
+	for id in Registry.modes:
+		if Registry.modes[id].order > Registry.modes[newest].order and Registry.modes[id].order < GameMode.LAST:
+			newest = id
+	return newest
+
+
 func _show_ad(ad: Dictionary) -> void:
 	var button := _button(_sidebar, "", ad.color, 20, AD_SIZE)
-	button.pressed.connect(func() -> void: ad_clicked.emit(ad.effect))
+	if ad.has("newest_mode"):
+		var id := _newest_mode()
+		ad = ad.merged({picture = Registry.modes[id].icon, bottom = Registry.modes[id].display_name})
+		button.pressed.connect(_visit_mode.bind(id))
+	else:
+		button.pressed.connect(func() -> void: ad_clicked.emit(ad.effect))
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
 	words.mouse_filter = MOUSE_FILTER_IGNORE
 	button.add_child(words)
-	_text(words, ad.top, 32, YELLOW)
+	_text(words, ad.top, 32, YELLOW).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var picture := TextureRect.new()
 	picture.texture = ad.picture
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -206,9 +225,7 @@ func _build_modes() -> void:
 	for i in ids.size():
 		var mode: GameMode = Registry.modes[ids[i]]
 		var button := _button(_body, "", MODE_COLORS[i % MODE_COLORS.size()], 20, Vector2(880, 144))
-		button.pressed.connect(func() -> void:
-			game.choose_mode(ids[i])
-			_go(&"mode"))
+		button.pressed.connect(_visit_mode.bind(ids[i]))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override(&"separation", 24)
 		row.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
