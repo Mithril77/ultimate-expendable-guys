@@ -139,7 +139,8 @@ cosmetics.COLORS |= {
     "alchemist_dress": ("ALCHEMIST", OTHER_ALCHEMISTS),
     "alchemist_boots": ("ALCHEMIST", OTHER_ALCHEMISTS),
 }
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots"]  # Laid out on her finished body instead of the upright one.
+cosmetics.COLORS |= {name: ("RIDER", cosmetics.OTHER_RIDERS) for name in ("rider_jacket", "rider_pants")}
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -5753,6 +5754,33 @@ def alchemist_boots():
         return result
 
     return points, polygons, paint, [False] * len(polygons), weights
+
+
+def rider_jacket():
+    """His racing jacket, cut for her."""
+    chest, collar, share = {"chest": 1}, {"chest": .75, "clavicle": .25}, cosmetics.RIDER_SHARE
+    return cosmetics.rider_jacket(dict(
+        trunk=Vector((.04, -.030, 1.300)), ball=Vector((.136, -.045, 1.320)), arm_from=.114, thick=.010, cuff=.72, band=1.262,
+        neck=(((0, .050, 1.352), chest), ((.034, .042, 1.360), chest), ((.062, .012, 1.386), collar), ((.078, -.045, 1.416), collar), ((.056, -.100, 1.412), collar), ((0, -.112, 1.402), chest)),
+        collar=((0, .024, 1.402), (.030, .018, 1.407), (.053, -.012, 1.425), (.063, -.050, 1.448), (.050, -.102, 1.451), (0, -.118, 1.447)),
+        own={"pec0": Vector((0, .131, 1.262)), "pec1": Vector((.076, .134, 1.262)), "pec2": Vector((.130, .088, 1.262))}, more={"arm1p": .016, "arm0q": .013, "clav2": .017, "trap0": .013, "trap1": .013},
+        rows=[("ribs", 1.200, ((0, .122), (.066, .122), (.120, .074), (.126, -.010), (.113, -.074), (.070, -.112), (0, -.106)), [{"chest": .85, "spine": .15}] * 7),
+              ("belly", 1.105, ((0, .107), (.060, .101), (.092, .055), (.099, -.008), (.090, -.046), (.053, -.068), (0, -.062)), [{"spine": 1}] * 7),
+              ("belt", 1.030, ((0, .117), (.080, .110), (.123, .062), (.133, -.006), (.121, -.064), (.070, -.099), (0, -.087)), [{"spine": .6, "hips": .4}] * 7),
+              ("hem", .945, ((0, .129), (.096, .123), (.146, .078), (.170, -.006), (.156, -.080), (.090, -.137), (0, -.119)), [share(x) for x in (0, .06, .08, .08, .05, .03, 0)]),
+              ("band", .912, ((0, .131), (.098, .126), (.151, .081), (.177, -.006), (.161, -.083), (.093, -.141), (0, -.123)), [share(x) for x in (0, .15, .2, .15, .08, .05, 0)])]))
+
+
+def rider_pants():
+    """His racing pants and boots, cut for her."""
+    return cosmetics.rider_pants(dict(
+        thick=(.005, .007), waist=1.000, stripe=.022, knee=((.560, .002), (.540, .008), (.508, .012), (.474, .008), (.450, .002)),
+        middle=((0, .045, .020), (.155, .043, -.024), (.400, .050, -.042), (.506, .044, -.012), (.680, .060, 0), (.850, .080, 0)),
+        sole=((.006, .150), (.030, .168), (.062, .160), (.090, .136), (.093, .060), (.086, -.015), (.076, -.070), (.046, -.086), (.017, -.074), (.004, -.026), (.003, .060), (.003, .120)), centre=(.046, .040),
+        tops=(.048, .048, .048, .052, .066, .072, .076, .078, .076, .072, .066, .052), welt=.022, ground=-.006,
+        ankle=((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), tongue=((.026, .092, .074), (.066, .088, .074)),
+        shaft=((.365, .049, -.040, .059, .066), (.345, .049, -.040, .057, .064), (.285, .048, -.036, .051, .058), (.205, .045, -.030, .042, .050), (.145, .045, -.025, .039, .048), (.098, .045, -.019, .043, .058))))
+
 
 
 if __name__ == "__main__":

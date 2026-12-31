@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/rider_jacket/rider_jacket.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/rider_jacket/rider_jacket_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/rider_jacket/rider_jacket_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Motorcycle Jacket & Gloves"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.173, 0.173, 0.188, 1), Color(0.322, 0.208, 0.141, 1), Color(0.588, 0.596, 0.608, 1)])
