@@ -12,4 +12,4 @@
 
 **State:** On `next`. Steam hosting, joining and invites from a lobby alone are untested: they need Steam.
 
-**Next steps:** Verte tries it. There is no Quit button, and there was none before.
+**Next steps:** Verte tries it. **Quit game** is in the Escape menu, added on request.

@@ -1,6 +1,6 @@
 class_name EscMenu
 extends Control
-## The menu behind Escape: resume, settings, or leave the game. A game goes on meanwhile.
+## The menu behind Escape: resume, settings, leave the game, or quit to the desktop. A game goes on meanwhile.
 ## Also applies the settings when the game starts.
 
 signal closed
@@ -20,6 +20,7 @@ func _ready() -> void:
 	$Center/Main/Box/Resume.pressed.connect(close)
 	$Center/Main/Box/Settings.pressed.connect(_show_settings.bind(true))
 	_leave.pressed.connect(Session.leave)
+	$Center/Main/Box/Quit.pressed.connect(func() -> void: get_tree().quit())
 	Session.ended.connect(hide.unbind(1))
 	$Center/Settings/Box/Back.pressed.connect(_show_settings.bind(false))
 	_volume.value_changed.connect(_set_volume)
