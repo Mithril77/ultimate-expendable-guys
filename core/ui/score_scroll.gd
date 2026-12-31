@@ -224,22 +224,25 @@ func _draw_row(row: Dictionary, y: float, height: float, cell: float) -> void:
 
 
 ## Drawn from left to right, `drawn` points of it so far. Each picture holds a block's two ends,
-## a middle that repeats, and the symbol that goes in the centre.
+## a middle that repeats, and the symbol that goes in the centre. A squeezed block is narrower
+## but its pixels stay square: it shows less of the middle, and drops what no longer fits.
 func _draw_block(kind: StringName, points: int, at: Vector2, cell: float, drawn: float) -> void:
 	var art: Texture2D = KINDS[kind].art
-	var full := points * BLOCK.x
-	var shown := snappedf(drawn * BLOCK.x, PIXEL)
-	var parts: Array[Vector3] = [Vector3(0, 0, PIXEL)] # Where it goes, where it is in the picture, and its width.
-	for i in points:
-		var from := PIXEL if i == 0 else 0.0
-		parts.append(Vector3(i * BLOCK.x + from, BLOCK.x + from, BLOCK.x - from - (PIXEL if i == points - 1 else 0.0)))
-	parts.append(Vector3(full - PIXEL, BLOCK.x - PIXEL, PIXEL))
-	parts.append(Vector3(snappedf((full - BLOCK.x) / 2.0, PIXEL), BLOCK.x * 2.0, BLOCK.x))
-	var squeeze := cell / BLOCK.x
+	var left := snappedf(at.x, PIXEL)
+	var full := maxf(snappedf(at.x + points * cell, PIXEL) - left, PIXEL)
+	var shown := full if drawn >= points else minf(snappedf(drawn * cell, PIXEL), full)
+	var parts: Array[Vector3] = [] # Where it goes, where it is in the picture, and its width.
+	for i in ceili(full / BLOCK.x):
+		parts.append(Vector3(i * BLOCK.x, BLOCK.x, minf(BLOCK.x, full - i * BLOCK.x)))
+	if full >= PIXEL * 3.0: # Any narrower and the ends would hide the colour.
+		parts.append(Vector3(0, 0, PIXEL))
+		parts.append(Vector3(full - PIXEL, BLOCK.x - PIXEL, PIXEL))
+	if full >= BLOCK.x:
+		parts.append(Vector3(snappedf((full - BLOCK.x) / 2.0, PIXEL), BLOCK.x * 2.0, BLOCK.x))
 	for part in parts:
 		var width := minf(part.z, shown - part.x)
 		if width > 0.0:
-			_paper.draw_texture_rect_region(art, Rect2(at.x + part.x * squeeze, at.y, width * squeeze, BLOCK.y), Rect2(part.y, 0, width, BLOCK.y))
+			_paper.draw_texture_rect_region(art, Rect2(left + part.x, at.y, width, BLOCK.y), Rect2(part.y, 0, width, BLOCK.y))
 
 
 ## Only names the kinds whose blocks are on the scoreboard by now.
