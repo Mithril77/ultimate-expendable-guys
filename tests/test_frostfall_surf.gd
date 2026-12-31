@@ -156,3 +156,15 @@ func test_props_can_stand_on_the_sloping_ice() -> void:
 						good += 1
 			check(good >= tries * 0.6, "%s fits in only %d of %d places on the ice of %s" % [prop, good, tries, map.name])
 		map.free()
+
+
+## A client's ticks still run between the map leaving the tree and being freed, which crashed every client.
+func test_course_lets_go_of_the_ticks_when_the_map_is_swapped() -> void:
+	for scene in MAPS:
+		var map := scene.instantiate()
+		NetworkTime.add_child(map) # Only to be in the tree: its root is still busy here.
+		var course := map.get_node(^"Course")
+		check(NetworkTime.after_tick_loop.is_connected(course._assist_riders), "Expected help on the ice while playing")
+		NetworkTime.remove_child(map)
+		check(not NetworkTime.after_tick_loop.is_connected(course._assist_riders), "Expected none after the map is gone")
+		map.free()

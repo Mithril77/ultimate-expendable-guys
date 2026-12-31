@@ -63,6 +63,13 @@ func _ready() -> void:
 		NetworkTime.after_tick_loop.connect(_assist_riders)
 
 
+## The map leaves the tree before it is freed. On a client, ticks can still run in between, and without the tree
+## there is no `multiplayer`: asking that anything crashes a released game.
+func _exit_tree() -> void:
+	if not Engine.is_editor_hint() and NetworkTime.after_tick_loop.is_connected(_assist_riders):
+		NetworkTime.after_tick_loop.disconnect(_assist_riders)
+
+
 func _furnish() -> void:
 	# Low walls round the start and finish, open toward the course.
 	_walls(Vector3(0, 32, 102), Vector2(16, 12), 1, 1.0, 1.0)
