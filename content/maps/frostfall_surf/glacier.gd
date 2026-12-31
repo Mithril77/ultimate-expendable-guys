@@ -136,7 +136,7 @@ func _shelf(top: Vector3, size: Vector2) -> void:
 	add_child(body)
 	_box(body, Vector3.DOWN * depth * 0.5, Vector3(size.x, depth, size.y))
 
-	# One continuous collision surface under subtly alternating snow tiles.
+	# One continuous collision surface under the snow.
 	var corner := top - Vector3(size.x, 0, size.y) / 2
 	var x := Vector3.RIGHT * 4
 	var z := Vector3.BACK * 4
@@ -146,7 +146,7 @@ func _shelf(top: Vector3, size: Vector2) -> void:
 			var a := corner + x * i + z * j
 			for corner_at: Vector3 in [a, a + x, a + x + z, a, a + x + z, a + z]:
 				_tops.set_normal(Vector3.UP)
-				_tops.set_color(Color.WHITE if (i + j) % 2 == 0 else Color("e2eaf4"))
+				_tops.set_color(Color.WHITE)
 				_tops.set_uv(Vector2(corner_at.x, corner_at.z) / TEXTURE_SIZE)
 				_tops.add_vertex(corner_at)
 	var corners := [corner, corner + tiles.x * x, corner + tiles.x * x + tiles.y * z, corner + tiles.y * z]

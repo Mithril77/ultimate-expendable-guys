@@ -189,7 +189,7 @@ func _track(track: Dictionary) -> void:
 				var b := near[j + 1]
 				var c := far[j + 1]
 				var d := far[j]
-				_patch(_frost, faces, [a, b, c, d], Vector3.UP, Color.WHITE if (i + j) % 2 else Color("e2eaf4"))
+				_patch(_frost, faces, [a, b, c, d], Vector3.UP, Color.WHITE)
 				_patch(_blocks, faces, [a + drop, b + drop, c + drop, d + drop], Vector3.DOWN, FOOT)
 				# Props go by these volumes. Players don't bump into them, or their joins would catch.
 				var volume := CollisionShape3D.new()
