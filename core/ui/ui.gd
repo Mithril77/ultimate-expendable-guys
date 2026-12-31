@@ -425,7 +425,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			if me.looted != &"":
 				return "You made it, and the %s is yours!  %d" % [Registry.items[me.looted].display_name, clock]
 			if me.brought != &"":
-				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pig and all!  %d") % clock
+				return ("You saved the Princess!  %d" if me.brought == &"princess" else "You made it, pony and all!  %d" if me.brought == &"pony" else "You made it, pig and all!  %d") % clock
 			if state.rules.race and state.hold_left <= 0.0:
 				if not me.alive:
 					return "You're out!  %d" % clock

@@ -867,6 +867,12 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.players[1].brought == &"", "a dead pig is worth nothing")
 
 
+func test_every_animal_that_can_be_brought_to_the_finish_has_a_score_block() -> void:
+	for id: StringName in Registry.items:
+		if Registry.items[id].animal_health > 0:
+			check(ScoreScroll.KINDS.has(id), "no score block for %s" % id)
+
+
 func test_ponies_can_be_ridden_dismounted_and_carried_when_out() -> void:
 	var state := _match_with(2)
 	_start_placing(state)
