@@ -1425,46 +1425,109 @@ def axe_trap():
     return [(boards, [], STANDING, HERE), ([axle], [], across, (0, .34, -.29))], True
 
 
+def axe_trap_outline():
+    """The head of the Axe Trap from the side, as rows across it from the bottom horn to the top one: (how far along, back, edge).
+    BladeProfile in axe_trap.tscn goes round the same points."""
+    rows = []
+    for t in np.sin(np.linspace(-np.pi / 2, np.pi / 2, 15)):
+        s, up = abs(t), 1 if t > 0 else -1
+        edge = np.array([1.21 - .53 * s ** 2.3, 1.93 + t * (.87 if t > 0 else .98)])
+        if s <= .3:  # The neck, where it meets the haft.
+            back = np.array([.06, 1.93 + t / .3 * .2])
+        else:  # From there it sweeps out to the horn in one hollow curve.
+            u = ((s - .3) / .7) ** .8
+            neck, bow, horn = np.array([.06, 1.93 + up * .2]), np.array([.66, 1.93 + up * .16]), np.array([.68, 2.80 if up > 0 else .95])
+            back = (1 - u) ** 2 * neck + 2 * u * (1 - u) * bow + u ** 2 * horn
+        rows.append((t, back, edge))
+    return rows
+
+
 def axe_trap_blade():
-    """A bearded axe, standing upright with the bottom of its haft on the hinge."""
-    forward = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    """A great bearded axe, standing upright with the bottom of its haft on the hinge."""
     haft = Loft([(y, 0, ahead, radius) for y, ahead, radius in (
         (.05, 0, .105), (.20, -.019, .089), (.55, -.035, .064), (1.0, -.028, .060),
         (1.48, .011, .069), (1.81, .02, .082), (2.23, .01, .095), (2.34, .01, .078),
     )], .08, None, wide=.82)
     eye = Loft([(x, 0, 0, radius) for x, radius in ((-.136, .092), (-.112, .128), (.112, .128), (.136, .092))], -.09, "dark iron")
-    socket = Loft([(1.64, 0, .012, .096), (1.71, 0, .026, .128), (2.13, 0, .016, .142),
-                   (2.24, 0, .01, .123), (2.28, 0, .006, .103)], -.02, "cast iron", wide=.9)
-    # The crescent is forged in seven broad flats. The two tips turn back toward the eye.
-    profile = [
-        ((0.64, 0.99), (0.665, 0.98)), ((0.69, 1.19), (0.95, 1.22)),
-        ((0.51, 1.39), (1.14, 1.56)), ((0.04, 1.57), (1.21, 1.79)),
-        ((0.04, 2.16), (1.21, 2.1)), ((0.46, 2.29), (1.1, 2.39)),
-        ((0.72, 2.52), (0.94, 2.63)), ((0.74, 2.79), (0.758, 2.8)),
-    ]
-    plates = []
-    for i, (lower, upper) in enumerate(zip(profile, profile[1:])):
-        shoulder0, rim0 = np.asarray(lower)
-        shoulder1, rim1 = np.asarray(upper)
-        bevel0 = shoulder0 + .76 * (rim0 - shoulder0)
-        bevel1 = shoulder1 + .76 * (rim1 - shoulder1)
-        ends = (2,) * (i == 0) + (4,) * (i == len(profile) - 2)
-        plates.append(Board([shoulder0, bevel0, bevel1, shoulder1], -.082, .082, -.03,
-                            keep=(0, 1, 5) + ends, stone="dark iron", swatch=("axe_bit", 1.30, 2.00, .05, -.90)))
-        bevel = Board([bevel0, rim0, rim1, bevel1], -.082, .082, .2, keep=(0, 1, 3) + ends, stone="steel")
-        for face, _ in bevel.faces:
-            lip = np.all(np.isclose(face[:, :2], rim0), axis=1) | np.all(np.isclose(face[:, :2], rim1), axis=1)
-            face[lip, 2] *= .1
-        plates.append(bevel)
+    socket = Loft([(1.66, 0, .012, .118), (1.72, 0, .018, .128), (2.14, 0, .016, .134), (2.20, 0, .01, .122)], -.02, "dark iron", wide=.9)
+    bands = [Loft([(y, 0, .016, r - .012), (y + .012, 0, .016, r), (y + .058, 0, .016, r), (y + .07, 0, .016, r - .012)], .1, "steel", wide=.92)
+        for y, r in ((1.66, .146), (2.13, .148))]
 
-    # Raised iron cheeks on both faces, with a broken ridge like the plate in the reference.
-    ridge = [(.54, 1.51), (.43, 1.75), (.69, 1.88), (.44, 2.04), (.54, 2.25)]
-    for (x0, y0), (x1, y1) in zip(ridge, ridge[1:]):
-        cheek = Board([(.045, y0), (x0, y0), (x1, y1), (.045, y1)], -.117, .117, -.06, stone="iron")
-        for face, _ in cheek.faces:
-            face[face[:, 0] > .05, 2] *= .72
-        plates.append(cheek)
-    return [([haft, socket], [], LAID, HERE), ([eye, *plates], [], forward, HERE)], False, PROPS / "axe_trap"
+    # Every row runs from the back over the thick of the blade to where it was ground, and thins out to the edge.
+    rows, columns = axe_trap_outline(), []
+    for t, back, edge in rows:
+        long = np.linalg.norm(edge - back)
+        ground = edge + (back - edge) * min(.19, .5 * long) / max(long, 1e-6)
+        thin = 1 - .72 * abs(t) ** 1.5
+        columns.append([(back, .078 * thin), ((back + ground) / 2, .066 * thin), (ground, .05 * thin), (edge, .005)])
+    lines = [np.array([row[k][0] for row in columns]) for k in (0, 2, 3)]
+
+    def far(at, line):
+        """How far each spot is from a line through these points."""
+        spot, gap = np.stack([-at[..., 2], at[..., 1]], -1), np.full(at.shape[:-1], 9.0)
+        for a, b in zip(line, line[1:]):
+            along = np.clip((spot - a) @ (b - a) / max((b - a) @ (b - a), 1e-9), 0, 1)
+            gap = np.minimum(gap, np.linalg.norm(spot - a - along[..., None] * (b - a), axis=-1))
+        return gap
+
+    noise = lambda a, b: np.modf(np.abs(np.sin(np.floor(a) * 12.9898 + np.floor(b) * 78.233) * 43758.5453))[0]
+
+    def forged(image, at):
+        """Dark hammered iron, with a groove that follows the edge and a bright worn back."""
+        z, y = -at[..., 2] * DENSITY, at[..., 1] * DENSITY
+        tone = 4 - (noise(z / 9 + np.floor(y / 5) * .5, y / 5) > .86) + (noise(z / 6, y / 4 + 40) > .93)
+        groove = far(at, lines[1])
+        tone = np.where((groove > .045) & (groove < .062), 1, np.where((groove >= .062) & (groove < .072), 5, tone))
+        tone = np.where(groove < .010, 1, tone)
+        tone = np.where(far(at, lines[0]) < .014, 5, tone)
+        image[:] = np.array([rgb(c) for c in PLAIN["dark iron"]])[tone]
+        rust = (noise(z / 3, y / 4 + 9) > .93) & (z < .4 * DENSITY)
+        image[rust] = np.array([rgb(c) for c in RUSTY])[tone - 1][rust]
+
+    def ground(image, at):
+        """The bevel: bright steel, brightest at the edge, with scratches from the whetstone and a few chips."""
+        z, y = -at[..., 2] * DENSITY, at[..., 1] * DENSITY
+        rim = far(at, lines[2])
+        tone = 5 + (rim < .085) - (noise((z + y) / 2, (y - z * .3) / 14) > .86) + (noise((z + y) / 2 + 60, (y - z * .3) / 18) > .92)
+        tone = np.where(rim < .016, 7, tone)
+        tone = np.where((rim < .035) & (noise(3, y / 5) > .90), 3, tone)
+        tone = np.where(far(at, lines[1]) < .010, 7, tone)
+        image[:] = np.array([rgb(c) for c in STEEL])[np.clip(tone, 0, 7)]
+
+    def metal(quads, paint):
+        plate = Loft([(0, 0, 0, 1), (1, 0, 0, 1)], 0, "steel", paint)
+        plate.faces = [(np.array(quad), False) for quad in quads]
+        return [plate], [], STANDING, HERE
+
+    place = lambda spot, side: np.array([side * spot[1], spot[0][1], -spot[0][0]])
+    body, bevel = [], []
+    for low, high in zip(columns, columns[1:]):
+        for k in range(3):
+            for side in (1, -1):
+                quad = [place(low[k], side), place(low[k + 1], side), place(high[k + 1], side), place(high[k], side)]
+                spread = np.linalg.norm(np.cross(quad[2] - quad[0], quad[3] - quad[1]))
+                if spread > 1e-6:
+                    (bevel if k == 2 else body).append(tidy(quad[::side]))
+        body.append(tidy([place(low[0], 1), place(high[0], 1), place(high[0], -1), place(low[0], -1)]))
+        bevel.append(tidy([place(low[3], -1), place(high[3], -1), place(high[3], 1), place(low[3], 1)]))
+    parts = [([haft, socket, *bands], [], LAID, HERE), ([eye], [], np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), HERE), metal(body, forged), metal(bevel, ground)]
+
+    parts.append(limb((0, 1.93, .10), (0, 1.93, .20), (.07, .085), .11, -.05, "dark iron", (0, 1, 0)))  # The hammer at the back.
+    parts.append(limb((0, 1.93, .195), (0, 1.93, .225), .092, .122, .05, "steel", (0, 1, 0)))
+    for side in (-1, 1):  # Iron straps down the haft.
+        parts.append(limb((side * .056, 1.18, .018), (side * .072, 1.68, -.012), (.022, .034), .012, .02, "dark iron", (side, 0, 0)))
+        for y in (1.26, 1.44, 1.60):
+            x = np.interp(y, (1.18, 1.68), (.056, .072)) + .012
+            z = np.interp(y, (1.18, 1.68), (.018, -.012))
+            parts.append(limb((side * x, y - .013, z), (side * x, y + .013, z), .013, .009, .2, "steel", (side, 0, 0)))
+    return parts, False, PROPS / "axe_trap"
+
+
+def tidy(quad):
+    """The same quad, turned so that its first two sides aren't in line: the painter measures a face by them."""
+    quad = [np.array(p, float) for p in quad]
+    size = lambda q: np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0]))
+    return max((quad[i:] + quad[:i] for i in range(4)), key=size)
 
 
 def spike_trap_points():
