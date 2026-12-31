@@ -16,3 +16,5 @@
 **Next steps:** Verte tries it.
 
 **Merged with Racers:** it got a page too. As its rounds can be changed, its goal is now the points for winning them all (`MatchState.win_goal()`), which is still 15 for 3 rounds.
+
+**Added after:** modes are sorted by `order` in their `def.tres`. A random ad from `core/ui/website/ads.gd` pops up beside the main page; its `effect` is handled in `ui.gd` (`_click_ad`). The first one sets off a real bomb where the host stands, so friends close by are hit too.

@@ -5,6 +5,8 @@ extends Resource
 @export var display_name := ""
 @export var description := ""
 @export var icon: Texture2D
+## Where it comes on the page of all modes, lowest first. Normal is always first, at 0, and Debug Testing last, at 100.
+@export var order := 50
 ## Which of MatchRules.SETTINGS the host can change.
 @export var settings: Array[StringName] = []
 @export var rules: MatchRules

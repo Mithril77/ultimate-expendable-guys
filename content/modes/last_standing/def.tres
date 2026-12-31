@@ -10,6 +10,7 @@ script = ExtResource("script")
 display_name = "Last One Standing"
 description = "No rounds and no finish. Random items drop into your hands until one player is left!"
 icon = ExtResource("icon")
+order = 10
 settings = Array[StringName]([&"deal_seconds"])
 rules = ExtResource("rules")
 objective = ExtResource("objective")

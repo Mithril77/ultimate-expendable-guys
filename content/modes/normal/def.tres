@@ -10,6 +10,7 @@ script = ExtResource("script")
 display_name = "Normal mode"
 description = "Everyone places props, then everyone runs for the finish. Try to get there alive!"
 icon = ExtResource("icon")
+order = 0
 settings = Array[StringName]([&"win_score", &"placement_rounds", &"fight_seconds"])
 rules = ExtResource("rules")
 objective = ExtResource("objective")

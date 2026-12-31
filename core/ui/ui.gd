@@ -54,6 +54,7 @@ func _ready() -> void:
 	_website.host_pressed.connect(_host)
 	_website.join_pressed.connect(_join)
 	_website.closed.connect(func() -> void: _using_laptop = false)
+	_website.ad_clicked.connect(_click_ad)
 	_website.start_pressed.connect(func() -> void:
 		game.request_start()
 		_using_laptop = false)
@@ -81,6 +82,13 @@ func _ready() -> void:
 		_website.address = Session.options.join
 		_join()
 	Session.play_alone()
+
+
+func _click_ad(effect: StringName) -> void:
+	match effect:
+		&"blow_up":
+			_using_laptop = false
+			game.blow_up_host()
 
 
 func _save_name(text: String) -> void:

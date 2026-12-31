@@ -274,6 +274,12 @@ func change_setting(setting: StringName, value: float) -> void:
 		_dirty = true
 
 
+## What comes of clicking the wrong ad on the laptop: a bomb goes off where the host stands. They are back like after a fall.
+func blow_up_host() -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and get_player(multiplayer.get_unique_id()):
+		_explode({id = &"bomb", by = 0, holder = multiplayer.get_unique_id()})
+
+
 ## Starts the match for everyone in the lobby.
 func request_start() -> void:
 	if multiplayer.is_server():

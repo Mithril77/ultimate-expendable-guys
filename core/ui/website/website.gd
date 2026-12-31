@@ -8,6 +8,7 @@ signal start_pressed
 signal host_pressed
 signal join_pressed
 signal name_typed(text: String)
+signal ad_clicked(effect: StringName)
 
 const FOLDER := "res://core/ui/website/"
 const FONT := preload("res://core/ui/website/fonts/comic_neue_bold.ttf")
@@ -15,6 +16,9 @@ const BROWSER_FONT := preload("res://core/ui/website/fonts/arimo.ttf")
 const NAME_LENGTH := 20
 const ADDRESS := "http://www.ultimate-expendable-guys.web/"
 const NEWS := "*** WELCOME to the OFFICIAL homepage of ULTIMATE EXPENDABLE GUYS!!! ***   Place props!   Dodge props!   Get flattened by props!   ***   Tell all your friends!   ***"
+const Ads := preload("res://core/ui/website/ads.gd")
+const AD_SIZE := Vector2(200, 420)
+const AD_AFTER := 1.0 ## Seconds on the main page before one pops up.
 const NEWS_SPEED := 110.0 ## Pixels a second.
 const YELLOW := Color("ffff00")
 const CYAN := Color("00ffff")
@@ -35,6 +39,8 @@ var _history: Array[StringName] = []
 var _shown := [] ## What the page was built from. It is built again once that changes.
 var _news: Label
 var _sticker: Control
+var _sidebar: Control ## Where the ads pop up.
+var _ad_wait := 0.0
 
 @onready var _title: Label = $Window/Box/TitleBar/Row/Title
 @onready var _back: Button = $Window/Box/Tools/Row/Back
@@ -77,6 +83,7 @@ func _process(delta: float) -> void:
 		_build()
 		if not same_page:
 			_scroll.scroll_vertical = 0
+			_ad_wait = AD_AFTER
 	_status.text = status.replace("\n", " ") if status != "" else "Done"
 	if is_instance_valid(_news):
 		_news.position.x -= NEWS_SPEED * delta
@@ -84,6 +91,9 @@ func _process(delta: float) -> void:
 			_news.position.x = _news.get_parent().size.x
 	if is_instance_valid(_sticker):
 		_sticker.visible = Time.get_ticks_msec() % 1000 < 700
+	_ad_wait -= delta
+	if is_instance_valid(_sidebar) and _sidebar.get_child_count() == 0 and _ad_wait <= 0.0:
+		_show_ad(Ads.LIST.pick_random())
 
 
 func _build() -> void:
@@ -120,7 +130,15 @@ func _open_page(title: String, file: String) -> void:
 
 func _build_index(mode: GameMode) -> void:
 	_add_news()
-	var top := _row(_body, 24)
+	var columns := _row(_body, 24)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override(&"separation", 14)
+	page.size_flags_horizontal = SIZE_EXPAND_FILL
+	columns.add_child(page)
+	_sidebar = Control.new()
+	_sidebar.custom_minimum_size = AD_SIZE
+	columns.add_child(_sidebar)
+	var top := _row(page, 24)
 	var logo := TextureRect.new()
 	logo.texture = preload("res://core/ui/theme/logo.png")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -134,33 +152,57 @@ func _build_index(mode: GameMode) -> void:
 	_text(choice, "~ Now playing ~", 22, PINK)
 	_text(choice, mode.display_name, 40, YELLOW)
 	_text(choice, "on %s" % Registry.maps[game.state.next_map].display_name, 26, CYAN)
-	var plays := _row(_body, 24)
+	var plays := _row(page, 24)
 	_add_start(plays, Vector2(380, 96))
 	var select := _button(plays, "SELECT MODE", "pink", 40, Vector2(380, 96))
 	select.pressed.connect(_go.bind(&"modes"))
 	_sticker = TextureRect.new()
 	_sticker.texture = preload("res://core/ui/website/new.png")
-	_sticker.position = Vector2(326, -40)
+	_sticker.position = Vector2(300, -40)
 	_sticker.mouse_filter = MOUSE_FILTER_IGNORE
 	select.add_child(_sticker)
-	_warn_if_short()
+	_warn_if_short(page)
 	if Session.alone:
-		var online := _row(_body, 24)
+		var online := _row(page, 24)
 		_button(online, "HOST A GAME", "orange", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"host"))
 		_button(online, "JOIN A GAME", "blue", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"join"))
 	else:
-		_text(_body, "You are HOSTING!  %s" % ("Room code: %s" % Session.lobby_code if Session.lobby_code != "" else "Friends can join by your address"), 28, LIME)
-	var guestbook := _row(_body, 12)
+		_text(page, "You are HOSTING!  %s" % ("Room code: %s" % Session.lobby_code if Session.lobby_code != "" else "Friends can join by your address"), 28, LIME)
+	var guestbook := _row(page, 12)
 	_text(guestbook, "Sign the guestbook!  Your name:", 22, Color.WHITE)
 	var field := _field(guestbook, Session.player_name, "Your name", 280)
 	field.max_length = NAME_LENGTH
 	field.text_changed.connect(name_typed.emit)
 
 
+func _show_ad(ad: Dictionary) -> void:
+	var button := _button(_sidebar, "", ad.color, 20, AD_SIZE)
+	button.pressed.connect(func() -> void: ad_clicked.emit(ad.effect))
+	var words := VBoxContainer.new()
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
+	words.mouse_filter = MOUSE_FILTER_IGNORE
+	button.add_child(words)
+	_text(words, ad.top, 32, YELLOW)
+	var picture := TextureRect.new()
+	picture.texture = ad.picture
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size.y = 150
+	picture.mouse_filter = MOUSE_FILTER_IGNORE
+	words.add_child(picture)
+	_text(words, ad.bottom, 40, Color.WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text(words, ad.small, 20, YELLOW)
+	button.pivot_offset = AD_SIZE / 2.0
+	button.scale = Vector2.ZERO
+	button.create_tween().tween_property(button, ^"scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _build_modes() -> void:
 	_heading("SELECT MODE")
 	_text(_body, "Click on a game mode to visit its page!", 22, Color.WHITE)
 	var ids := Registry.modes.keys()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return Registry.modes[a].order < Registry.modes[b].order)
 	for i in ids.size():
 		var mode: GameMode = Registry.modes[ids[i]]
 		var button := _button(_body, "", MODE_COLORS[i % MODE_COLORS.size()], 20, Vector2(880, 144))
@@ -213,7 +255,7 @@ func _build_mode(mode: GameMode) -> void:
 		_step_button(row, "<", setting, choices, now - 1)
 		_text(row, str(int(game.state.rules.get(setting))), 28, YELLOW).custom_minimum_size.x = 80
 		_step_button(row, ">", setting, choices, now + 1)
-	_warn_if_short()
+	_warn_if_short(_body)
 	_add_start(_row(_body, 0), Vector2(380, 96))
 
 
@@ -262,9 +304,9 @@ func _add_start(parent: Control, least: Vector2) -> void:
 	start.pressed.connect(start_pressed.emit)
 
 
-func _warn_if_short() -> void:
+func _warn_if_short(parent: Control) -> void:
 	if not game.state.can_start():
-		_text(_body, "!! This mode needs at least %d players !!" % game.state.rules.min_players, 24, PINK)
+		_text(parent, "!! This mode needs at least %d players !!" % game.state.rules.min_players, 24, PINK)
 
 
 func _step_button(parent: Control, text: String, setting: StringName, choices: Array, to: int) -> void:
