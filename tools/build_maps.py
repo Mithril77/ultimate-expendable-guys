@@ -1983,6 +1983,23 @@ def portcullis():
     return [(boards, [], STANDING, HERE)]
 
 
+SKY = PROPS.parent / "maps/sky_switchback"
+SKY_MODELS = {"parapet": 1024}
+
+
+def parapet():
+    """One 4 m side of the battlements on the runners' tower, over a Stone Wall. Keep it in step with parapets.tscn."""
+    boards = [Board(box(-2, 2, 0, .9), -.2, .2, keep=(0, 1), stone=masonry(91, 2, .9)),
+        Board(box(-2, 2, .86, 1.0), -.26, .26, .1, keep=(0, 1, 2, 4), stone="stack")]
+    for x in (-.68, .68):
+        boards.append(Board(box(x - .4, x + .4, .98, 1.7), -.2, .2, stamp="skymerlon", stone="stack"))
+        boards.append(Board(box(x - .46, x + .46, 1.68, 1.82), -.26, .26, .12, stamp="skycap", stone="block"))
+    for x in (-2, 2):
+        boards.append(Board(box(x - .3, x + .3, 0, 1.95), -.3, .3, stamp="skypost", stone="stack"))
+        boards.append(Board(box(x - .37, x + .37, 1.93, 2.09), -.37, .37, .12, stamp="skypostcap", stone="block"))
+    return [(boards, [], STANDING, HERE)]
+
+
 COURT = PROPS.parent / "maps/dungeon_court"
 COURT_MODELS = {"court_hall": 4096, "court_glow": 512}
 
@@ -2363,7 +2380,7 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *COURT_MODELS, *FROST_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -2374,6 +2391,8 @@ if __name__ == "__main__":
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
         elif name in DUNGEON_MODELS:
             build(name, globals()[name](), False, DUNGEON, DUNGEON_MODELS[name])
+        elif name in SKY_MODELS:
+            build(name, globals()[name](), False, SKY, SKY_MODELS[name])
         elif name in COURT_MODELS:
             build(name, globals()[name](), False, COURT, COURT_MODELS[name])
         elif name == "dressing_room":
