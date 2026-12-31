@@ -11,31 +11,39 @@ const PUSH := 8 ## Kicking off with one foot.
 const AIR := 16
 const GRIND := 32 ## Sliding along an edge, with the board across it.
 const STRAIGHTEN := 64 ## Turning back in line with the way they are going, after a grind.
+const BRAKE := 128 ## Skidding to a stop.
 
 const PUSH_SPEED := 12.0 ## The fastest that pushing gets anyone. Slopes and pumping go beyond it,
 const MAX_SPEED := 26.0 ## up to this.
-const PUSH_ACCEL := 8.0
-const BRAKE := 16.0
+const PUSH_ACCEL := 11.0 ## From a standstill,
+const PUSH_ACCEL_FAST := 5.0 ## and close to PUSH_SPEED.
+const BRAKING := 16.0
+const SKID_SPEED := 3.0 ## Slower than this they just stop.
 const DRAG := 0.8 ## Rolling on without a push.
 const SIDE_GRIP := 38.0 ## How quickly the wheels stop it from drifting sideways.
 const TURN_SLOW := 2.8 ## Radians per second, standing still
 const TURN_FAST := 1.5 ## and at MAX_SPEED.
-const TURN_AIR := 0.8
+const TURN_AIR := 1.0
+const TURN_EASE := 13.0 ## How quickly they lean into a turn and out of it, in radians per second, per second.
+const GRAVITY := 30.0 ## Less than on foot, for time to do something up there.
 const SLOPE_PULL := 26.0
 const SLOPE_FLATNESS := 0.985 ## Cosine of 10 degrees: anything steeper is a slope to pump on.
 const PUMP_ACCEL := 9.0
 const CHARGE_TIME := 0.4 ## Seconds of bent knees on the flat for the highest jump,
 const CHARGE_FADE := 0.25 ## and how long that lasts after letting go.
-const JUMP_SPEED := 12.0 ## 1.8 m high,
-const CHARGED_JUMP := 1.45 ## and with this much more speed 3.9 m.
+const JUMP_SPEED := 11.5 ## 2.2 m high,
+const CHARGED_JUMP := 1.35 ## and with this much more speed 4 m.
 const SPIN_SPEED := 7.0 ## Half a turn fits in a plain jump, and a full one in a charged jump. Faster makes the view dizzying.
-const SETTLE_SPEED := 12.0 ## Straightening out after a good landing.
-const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going, or straight backwards, throws them off,
+const SETTLE_RATE := 11.0 ## Straightening out after a good landing: the share per second of what is left.
+const LANDING_SLACK := deg_to_rad(55.0) ## Landing a spin further off than this from the way they are going, or straight backwards, throws them off,
 const LANDING_SPEED := 2.0 ## unless they are slower than this.
-const CRASH_SPEED := 6.0 ## Riding straight into something at this speed throws them off.
+const TRICK_BOOST := 1.5 ## Speed gained by landing each half turn of a spin, and for jumping off a grind,
+const TRICK_SPEED := 18.0 ## up to this.
+const CRASH_SPEED := 8.0 ## Riding straight into something at this speed throws them off.
+const DEFLECT_RATE := 12.0 ## How quickly the board turns along a wall that it scrapes past.
 const GRIND_REACH := 1.2 ## How far to the side of the feet an edge may be,
 const GRIND_SNAP := 12.0 ## and how quickly they are pulled onto it, in m/s.
-const GRIND_DRAG := 1.0
+const GRIND_DRAG := 0.5
 const GRIND_MIN_SPEED := 2.0
 const GRIND_ALONG := 0.5 ## Cosine of how far off the edge's direction they may be going.
 const GRIND_TURN := deg_to_rad(30.0) ## How far the board has to be turned from the way they are going.
@@ -75,7 +83,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	if was_grinding: # Off its end, or stopped.
 		player.skate |= STRAIGHTEN
 	if player.skate & STRAIGHTEN:
-		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
+		player.skate_spin = _settle(player.skate_spin, delta)
 		if player.skate_spin == 0.0:
 			player.skate &= ~STRAIGHTEN
 	var under := slope_under(player)
@@ -99,7 +107,13 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		elif absf(player.skate_spin) > PI / 2.0: # Half a turn: they roll on the same way, facing back, until they push off.
 			player.skate_heading = wrapf(player.skate_heading + PI, -PI, PI)
 			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
-		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
+		player.skate_spin = _settle(player.skate_spin, delta)
+	if grounded and player.skate_spun > 0.0:
+		var halves := floorf((player.skate_spun + LANDING_SLACK) / PI)
+		var fast := flat.length()
+		if fast > LANDING_SPEED:
+			flat *= maxf(minf(fast + halves * TRICK_BOOST, TRICK_SPEED), fast) / fast
+		player.skate_spun = 0.0
 
 	var steer := -input.movement.x
 	var rise := player.velocity.y
@@ -114,12 +128,15 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		if knocked or rise > JUMP_SPEED * CHARGED_JUMP: # Thrown or bounced off the ground.
 			player.ground_tick = Player.LONG_AGO
 		if not knocked:
-			rise -= Player.GRAVITY * delta
+			rise -= GRAVITY * delta
 		if input.fire and (was_grabbing or not player.fire_held):
 			player.skate = (player.skate | GRAB) & ~STRAIGHTEN
+			player.skate_spun += SPIN_SPEED * delta
+			player.skate_turn = 0.0
 			player.skate_spin = wrapf(player.skate_spin + (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta, -PI, PI)
 		else:
-			var turn := steer * TURN_AIR * delta
+			player.skate_turn = move_toward(player.skate_turn, steer * TURN_AIR, TURN_EASE * delta)
+			var turn := player.skate_turn * delta
 			player.skate_heading = wrapf(player.skate_heading + turn, -PI, PI)
 			flat = flat.rotated(Vector3.UP, turn)
 
@@ -136,6 +153,8 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	if not knocked and _crashes(player, flat):
 		_fall_off(player, tick)
 		return
+	if not knocked:
+		_deflect(player, flat, delta)
 	if rise == 0.0 and grounded and player.velocity.y < 1.0: # Keeps going up when the slope ends.
 		player.velocity.y = maxf(_climb(player.velocity, normal), 0.0)
 
@@ -179,11 +198,13 @@ static func _grind(player: Player, flat: Vector3, was_grinding: bool, delta: flo
 	player.fall_top = goal.y
 	player.skate |= GRIND
 	player.skate_charge = 0.0
+	player.skate_turn = 0.0
+	player.skate_spun = 0.0
 	player.wall_jumped = false
 	player.air_jumped = false
 	player.ground_tick = Player.LONG_AGO
 	if tick - player.jump_tick <= player._to_ticks(Player.JUMP_BUFFER) and player._has_headroom():
-		player.velocity.y = JUMP_SPEED + player.velocity.y * 0.5
+		player.velocity = along * maxf(minf(speed + TRICK_BOOST, TRICK_SPEED), speed) + Vector3.UP * (JUMP_SPEED + player.velocity.y * 0.5)
 		player.jump_tick = Player.LONG_AGO
 		player.skate = ON | AIR | STRAIGHTEN
 	return true
@@ -249,21 +270,41 @@ static func _fall_off(player: Player, tick: int) -> void:
 	player.skate = 0
 	player.skate_spin = 0.0
 	player.skate_charge = 0.0
+	player.skate_turn = 0.0
+	player.skate_spun = 0.0
 	player.out_until = tick + player._to_ticks(player._match.state.rules.knockout_seconds)
 
 
 ## Whether moving like `flat` just now ended against something upright. Other players don't count, because where they are is a guess
 ## until the server says so.
 static func _crashes(player: Player, flat: Vector3) -> bool:
+	var into := _wall_hit(player)
+	return (flat - player.velocity).dot(into) >= CRASH_SPEED and flat.dot(into) >= CRASH_SPEED
+
+
+## Turns the board along a wall that they scrape past, or the wheels would stop them there.
+static func _deflect(player: Player, flat: Vector3, delta: float) -> void:
+	var along := Vector3(player.velocity.x, 0.0, player.velocity.z)
+	if flat.dot(_wall_hit(player)) < 0.3 or along.length() < 1.0:
+		return
+	if along.dot(forward(player.skate_heading)) < 0.0: # Rolling backwards.
+		along = -along
+	player.skate_heading = wrapf(rotate_toward(player.skate_heading, atan2(-along.x, -along.z), DEFLECT_RATE * delta), -PI, PI)
+
+
+## The level direction into the upright thing that they just moved against, or zero.
+static func _wall_hit(player: Player) -> Vector3:
 	for i in player.get_slide_collision_count():
 		var hit := player.get_slide_collision(i)
 		var normal := hit.get_normal()
-		if hit.get_collider() is Player or absf(normal.y) > 0.5:
-			continue
-		var into := -Vector3(normal.x, 0.0, normal.z).normalized()
-		if (flat - player.velocity).dot(into) >= CRASH_SPEED and flat.dot(into) >= CRASH_SPEED:
-			return true
-	return false
+		if not hit.get_collider() is Player and absf(normal.y) < 0.5:
+			return -Vector3(normal.x, 0.0, normal.z).normalized()
+	return Vector3.ZERO
+
+
+## Quick at first, and then ever slower.
+static func _settle(spin: float, delta: float) -> float:
+	return move_toward(spin, 0.0, maxf(absf(spin) * SETTLE_RATE, 1.0) * delta)
 
 
 ## Whether someone who comes down facing `facing`, after turning by `spin`, has the board across the way they are going.
@@ -279,17 +320,20 @@ static func _roll(player: Player, flat: Vector3, normal: Vector3, steer: float, 
 	var speed := flat.dot(forward(player.skate_heading))
 	var side := flat - forward(player.skate_heading) * speed
 	side = side.move_toward(Vector3.ZERO, SIDE_GRIP * player._grip() * delta)
-	var turn := steer * lerpf(TURN_SLOW, TURN_FAST, minf(absf(speed) / MAX_SPEED, 1.0)) * delta
-	player.skate_heading = wrapf(player.skate_heading + turn, -PI, PI)
+	player.skate_turn = move_toward(player.skate_turn, steer * lerpf(TURN_SLOW, TURN_FAST, minf(absf(speed) / MAX_SPEED, 1.0)), TURN_EASE * delta)
+	player.skate_heading = wrapf(player.skate_heading + player.skate_turn * delta, -PI, PI)
 	var ahead := forward(player.skate_heading)
 	speed += Vector3(normal.x, 0.0, normal.z).dot(ahead) * normal.y * SLOPE_PULL * delta
 
 	var push_speed := PUSH_SPEED * (player.speed_scale if tick < player.quick_until else 1.0)
 	if input.movement.z > Player.STEP_DEADZONE:
-		speed = move_toward(speed, 0.0, BRAKE * delta)
+		if absf(speed) > SKID_SPEED:
+			player.skate |= BRAKE
+		speed = move_toward(speed, 0.0, BRAKING * delta)
 	elif input.movement.z < -Player.STEP_DEADZONE and speed < push_speed + 0.05 and not input.fire:
-		player.skate |= PUSH
-		speed = minf(speed + PUSH_ACCEL * delta, push_speed)
+		speed = minf(speed + lerpf(PUSH_ACCEL, PUSH_ACCEL_FAST, clampf(speed / push_speed, 0.0, 1.0)) * delta, push_speed)
+		if speed < push_speed - 0.2: # Then they just roll along.
+			player.skate |= PUSH
 	else:
 		speed = move_toward(speed, 0.0, DRAG * delta)
 

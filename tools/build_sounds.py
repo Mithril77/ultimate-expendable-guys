@@ -202,6 +202,15 @@ def _(i):
 @sound("skate_pop", 0.5, 2)
 def _(i): return Mix(0.35).put(knock("wood", near(330), 0.16), 0, 1).put(burst(0.06, 900, 5000, 80), 0, 0.5).put(thump(0.12, 80, 60, 40), 0, 0.5).done()
 
+@sound("skate_land", 0.5, 2)
+def _(i): return Mix(0.4).put(knock("wood", near(240), 0.18), 0, 1).put(burst(0.05, 700, 3800, 90), 0, 0.5).put(knock("wood", near(300), 0.14), 0.035, 0.6).put(thump(0.14, 75, 50, 35), 0, 0.7).done()
+
+@sound("skate_skid_loop", 0.34)
+def _(i):
+    """Wheels dragged sideways."""
+    x = looped(1.2, lambda f: peak(f, 900, 0.35) + 0.5 * peak(f, 2100, 0.4) + 0.4 * peak(f, 300, 0.7))
+    return x * (1 + 0.5 * looped(1.2, lambda f: (f < 60) * (f > 14)))
+
 @sound("ghost", 0.45)
 def _(i):
     t = tt(1.1)

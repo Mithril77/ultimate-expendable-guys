@@ -62,17 +62,17 @@ const HAMMER_SWING := {
 	0.68: {turn = 55.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.75, 0.1, -0.55), item = Vector3(-0.9, 0.2, 0.2), face = Vector3(0.2, 0.0, 0.9), two = 1.0},
 	1.0: HAMMER_HOLD,
 }
-## A skateboard, by both edges near its tail, up beside the shoulder. The left hand reaches across it,
-## towards its +X, instead of down a handle. It comes down from over the right
-## shoulder to the left hip, with the flat of the deck.
-const BOARD_HOLD := {turn = -10.0, arm = Vector3(0.3, -0.9, -0.15), fore = Vector3(-0.1, 0.2, -0.95), item = Vector3(0.45, 0.88, 0.1), face = Vector3(-0.85, 0.45, -0.25), two = 1.0}
+## A skateboard, by both edges near its tail, up beside the shoulder. The left hand reaches across it, towards its +X, instead of
+## down a handle. It is swung from the right to the left, flat side first, and the hands always stay out in front of the chest, or
+## the arms would go through it.
+const BOARD_HOLD := {turn = -14.0, arm = Vector3(0.3, -0.85, -0.45), fore = Vector3(-0.3, 0.12, -0.95), item = Vector3(0.62, 0.78, -0.05), face = Vector3(-0.75, 0.6, -0.2), two = 1.0}
 const BOARD_SWING := {
 	0.0: BOARD_HOLD,
-	0.2: {turn = -38.0, arm = Vector3(0.55, 0.1, -0.5), fore = Vector3(0.1, 0.95, 0.15), item = Vector3(0.45, 0.6, 0.7), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
-	0.27: {turn = -42.0, arm = Vector3(0.55, 0.15, -0.45), fore = Vector3(0.1, 0.95, 0.2), item = Vector3(0.45, 0.45, 0.8), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
-	0.38: {turn = 8.0, arm = Vector3(0.25, -0.45, -0.85), fore = Vector3(-0.1, 0.0, -1.0), item = Vector3(0.1, 0.1, -1.0), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
-	0.5: {turn = 40.0, arm = Vector3(0.1, -0.85, -0.5), fore = Vector3(-0.35, -0.45, -0.8), item = Vector3(-0.6, -0.55, -0.6), face = Vector3(-0.6, 0.8, 0.0), two = 1.0},
-	0.66: {turn = 42.0, arm = Vector3(0.1, -0.88, -0.45), fore = Vector3(-0.4, -0.45, -0.75), item = Vector3(-0.7, -0.6, -0.4), face = Vector3(-0.6, 0.8, 0.0), two = 1.0},
+	0.2: {turn = -56.0, arm = Vector3(0.6, -0.75, -0.2), fore = Vector3(0.45, 0.3, -0.85), item = Vector3(0.8, 0.6, 0.3), face = Vector3(-0.45, -0.35, -0.85), two = 1.0},
+	0.27: {turn = -62.0, arm = Vector3(0.65, -0.75, -0.15), fore = Vector3(0.5, 0.35, -0.8), item = Vector3(0.75, 0.55, 0.45), face = Vector3(-0.45, -0.4, -0.8), two = 1.0},
+	0.38: {turn = 0.0, arm = Vector3(0.25, -0.55, -0.8), fore = Vector3(-0.3, 0.05, -0.95), item = Vector3(0.25, 0.05, -0.95), face = Vector3(-0.45, -0.9, -0.15), two = 1.0},
+	0.5: {turn = 52.0, arm = Vector3(-0.35, -0.6, -0.75), fore = Vector3(-0.9, 0.05, -0.4), item = Vector3(-0.95, -0.15, -0.25), face = Vector3(-0.1, -1.0, 0.1), two = 1.0},
+	0.64: {turn = 60.0, arm = Vector3(-0.4, -0.65, -0.7), fore = Vector3(-0.95, 0.1, -0.25), item = Vector3(-0.9, -0.05, 0.25), face = Vector3(-0.1, -1.0, 0.0), two = 1.0},
 	1.0: BOARD_HOLD,
 }
 const BOARD_WIDTH := 0.224 ## From one hand to the other.
@@ -303,10 +303,15 @@ func _reach_handle(skeleton: Skeleton3D, apart: Vector3, weight: float) -> void:
 	var reach := clampf(gap.length() - GRIP.origin.y, absf(upper - lower) + 0.01, upper + lower - 0.01) # The wrist stops short of it.
 	var way := gap.normalized()
 	var along := (upper * upper - lower * lower + reach * reach) / (2.0 * reach)
-	var out := (facing * Vector3(-0.6, -1.0, 0.0)).slide(way).normalized() # Where the elbow goes.
+	var out := (facing * _elbow_way()).slide(way).normalized() # Where the elbow goes.
 	var elbow := way * along + out * sqrt(maxf(upper * upper - along * along, 0.0))
 	_pose_arm(skeleton, "_l", facing.inverse() * elbow, facing.inverse() * (way * reach - elbow), weight, false)
 	_pose_fingers(skeleton, "_l", WRAP, weight)
+
+
+## A board is held close across the chest, so there the left elbow stays well out in front of it.
+func _elbow_way() -> Vector3:
+	return Vector3(-0.6, -1.0, 0.0) if not item.is_skateboard else Vector3(-0.75, -0.7, -0.7)
 
 
 ## Points one arm. `weight` is how far to go there from the playing animation. `palm_out` turns

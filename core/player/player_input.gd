@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 		_board_yaw = player.skate_heading + player.skate_spin
 	_on_board = player.skate != 0
 	if _on_board:
-		var turn := wrapf(player.skate_heading + player.skate_spin - _board_yaw, -PI, PI) * (1.0 - exp(-14.0 * delta))
+		var turn := wrapf(player.skate_heading + player.skate_spin - _board_yaw, -PI, PI) * (1.0 - exp(-10.0 * delta))
 		_board_yaw += turn
 		yaw = wrapf(yaw + turn, -PI, PI)
 

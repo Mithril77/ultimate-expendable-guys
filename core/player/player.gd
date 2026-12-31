@@ -177,6 +177,8 @@ var grapple_length := 0.0 ## Current rope length in metres.
 var skate := 0 ## Flags from Skating while standing on a skateboard, or 0.
 var skate_heading := 0.0 ## Which way the board points, however the player looks.
 var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
+var skate_turn := 0.0 ## How fast they are steering round, in radians per second.
+var skate_spun := 0.0 ## How far they have spun since taking off, whichever way.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match
@@ -282,6 +284,8 @@ func _set_sync_schema() -> void:
 		":skate_heading": NetworkSchemas.float32(),
 		":skate_spin": NetworkSchemas.float32(),
 		":skate_charge": NetworkSchemas.float32(),
+		":skate_turn": NetworkSchemas.float32(),
+		":skate_spun": NetworkSchemas.float32(),
 		"Input:movement": NetworkSchemas.vec3f16(),
 		"Input:yaw": NetworkSchemas.float32(),
 		"Input:pitch": NetworkSchemas.float16(),
@@ -703,6 +707,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		skate = 0
 		skate_spin = 0.0
 		skate_charge = 0.0
+		skate_turn = 0.0
+		skate_spun = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
@@ -858,6 +864,8 @@ func _take_events(tick: int) -> bool:
 			skate_heading = Skating.heading_for(velocity, rotation.y)
 			skate_spin = 0.0
 			skate_charge = 0.0
+			skate_turn = 0.0
+			skate_spun = 0.0
 			if event.skate and stance == Stance.MANTLE:
 				stance = Stance.CROUCH # Stands up if there is headroom.
 		if event.has("grapple"):

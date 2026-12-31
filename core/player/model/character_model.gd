@@ -20,6 +20,8 @@ const LEAN := 0.032 ## Radians per m/s of recent speed change.
 const MAX_LEAN := 0.24
 const LEAN_RATE := 7.0
 const TURN_RATE := 12.0
+const LEAN_SPEED := 22.0 ## On a skateboard: a speed at which turning at one radian per second takes the full lean,
+const MAX_BOARD_LEAN := 0.3 ## which is this much.
 const WHOOSH_TIME := 0.18 ## How far into its sound an attack is loudest.
 
 var female := false ## Set with set_body().
@@ -52,6 +54,7 @@ var _landing := 0.0
 var _board: Node3D ## The skateboard under their feet.
 var _board_yaw := 0.0
 var _board_lean := 0.0
+var _board_skid := 0.0 ## Turned across to brake.
 var _board_slope := Vector3.UP
 var _board_tip := 0.0 ## Hanging over the side of what they grind on.
 var _sparks: CPUParticles3D
@@ -338,6 +341,8 @@ func _process(delta: float) -> void:
 	_arm.advance(delta)
 	_get_up.advance(delta)
 	_skate.skate = _player.skate if _player.form == Player.Form.ALIVE else 0
+	_skate.speed = _player.velocity.dot(Skating.forward(_player.skate_heading))
+	_skate.rise = _player.velocity.y
 	_skate.advance(delta)
 	_half_turns.active = _get_up.active or _skate.influence > 0.0
 	var firing: bool = _held != null and _held.is_jetpack and _player.jetpacking and _player.form == Player.Form.ALIVE
@@ -453,6 +458,7 @@ func _stand_on_board() -> void:
 		_board_yaw = _player.skate_heading
 		_board_slope = Vector3.UP
 		_board_lean = 0.0
+		_board_skid = 0.0
 		_carried[0].visible = false
 	else:
 		_board.queue_free()
@@ -504,14 +510,19 @@ func _skate_along(delta: float) -> void:
 	_sparks.direction = _board.global_basis.inverse() * (Vector3.UP - travel * 1.2)
 	var slope := Vector3.ZERO if airborne else Skating.slope_under(_player)
 	_board_slope = _board_slope.slerp(slope if slope != Vector3.ZERO else Vector3.UP, 1.0 - exp((-4.0 if airborne else -16.0) * delta)).normalized()
-	var steer := signf(_player.steps & Player.Step.RIGHT) - signf(_player.steps & Player.Step.LEFT)
-	_board_lean = lerpf(_board_lean, 0.0 if airborne else steer * 0.24, 1.0 - exp(-8.0 * delta))
-	_board_yaw = lerp_angle(_board_yaw, _player.skate_heading + _player.skate_spin, 1.0 - exp(-25.0 * delta))
-	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(travel, _board_tip) * Basis(Skating.forward(_board_yaw), _board_lean)
-	var body_yaw := _board_yaw - PI / 2.0
+	# The faster and sharper the turn, the further they lean into it.
+	var speed := _skate.speed
+	var turning := _player.skate_turn * (speed / LEAN_SPEED + 0.15)
+	_board_lean = lerpf(_board_lean, 0.0 if airborne else clampf(turning, -1.0, 1.0), 1.0 - exp(-9.0 * delta))
+	_board_skid = lerpf(_board_skid, 1.0 if _player.skate & Skating.BRAKE else 0.0, 1.0 - exp(-11.0 * delta))
+	_board_yaw = lerp_angle(_board_yaw, _player.skate_heading + _player.skate_spin, 1.0 - exp(-22.0 * delta))
+	_skate.lean = _board_lean
+	var skid := Basis(travel.cross(Vector3.UP) * (1.0 if speed >= 0.0 else -1.0), 0.24 * _board_skid) # Leaning back against it.
+	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(travel, _board_tip) * skid * Basis(Skating.forward(_board_yaw), -MAX_BOARD_LEAN * _board_lean)
+	var body_yaw := _board_yaw - PI / 2.0 + 1.2 * _board_skid * (1.0 if speed >= 0.0 else -1.0)
 	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, body_yaw)
 	position = Vector3.ZERO if grinding else Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
-	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.24, SkatePose.DECK - 0.012 + _skate.lift, 0.112))
+	_board.transform = _skate.board() * Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.24, SkatePose.DECK - 0.012, 0.112))
 	_last_yaw = _player.rotation.y
 	# In a spin everything turns, eyes ahead over the front foot. Otherwise the head and chest follow the aim.
 	var spinning := not grinding and airborne and (_player.skate & Skating.GRAB != 0 or absf(_player.skate_spin) > 0.1)
