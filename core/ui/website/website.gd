@@ -115,6 +115,9 @@ func _build() -> void:
 		&"host":
 			_open_page("Host a Game", "host.html")
 			_build_host()
+		&"achievements":
+			_open_page("Achievements", "achievements.html")
+			_build_achievements()
 		&"join":
 			_open_page("Join a Game", "join.html")
 			_build_join()
@@ -164,15 +167,21 @@ func _build_index(mode: GameMode) -> void:
 	_warn_if_short(page)
 	if Session.alone:
 		var online := _row(page, 24)
-		_button(online, "HOST A GAME", "orange", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"host"))
-		_button(online, "JOIN A GAME", "blue", 30, Vector2(300, 64)).pressed.connect(_go.bind(&"join"))
+		_button(online, "HOST A GAME", "orange", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"host"))
+		_button(online, "JOIN A GAME", "blue", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"join"))
+		_add_achievements(online)
 	else:
 		_text(page, "You are HOSTING!  %s" % ("Room code: %s" % Session.lobby_code if Session.lobby_code != "" else "Friends can join by your address"), 28, LIME)
+		_add_achievements(_row(page, 0))
 	var guestbook := _row(page, 12)
 	_text(guestbook, "Sign the guestbook!  Your name:", 22, Color.WHITE)
 	var field := _field(guestbook, Session.player_name, "Your name", 280)
 	field.max_length = NAME_LENGTH
 	field.text_changed.connect(name_typed.emit)
+
+
+func _add_achievements(parent: Control) -> void:
+	_button(parent, "ACHIEVEMENTS", "purple", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"achievements"))
 
 
 func _visit_mode(id: StringName) -> void:
@@ -301,6 +310,29 @@ func _build_join() -> void:
 	field.text_changed.connect(func(text: String) -> void: address = text)
 	field.text_submitted.connect(join_pressed.emit.unbind(1))
 	_button(_row(_body, 0), "JOIN!", "blue", 40, Vector2(380, 96)).pressed.connect(join_pressed.emit)
+
+
+## One bar each. Until it is earned, it is grey and only says its name.
+func _build_achievements() -> void:
+	_heading("ACHIEVEMENTS")
+	for id in Collection.ACHIEVEMENTS:
+		var done := Collection.achieved(id)
+		var bar := PanelContainer.new()
+		bar.custom_minimum_size = Vector2(880, 96)
+		bar.size_flags_horizontal = SIZE_SHRINK_CENTER
+		var box := _flat(Color("5a1e8c") if done else Color("4a4a4a"), YELLOW if done else Color("808080"), 3)
+		box.set_content_margin_all(12)
+		bar.add_theme_stylebox_override(&"panel", box)
+		_body.add_child(bar)
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		bar.add_child(words)
+		_text(words, Collection.ACHIEVEMENTS[id].title, 34, YELLOW if done else Color("a0a0a0"))
+		if not done:
+			continue
+		_text(words, Collection.ACHIEVEMENTS[id].description, 22, Color.WHITE)
+		var rewards := Registry.cosmetics.values().filter(func(def: CosmeticDef) -> bool: return def.achievement == id and def.id == def.base)
+		_text(words, "Unlocked: %s" % ", ".join(rewards.map(func(def: CosmeticDef) -> String: return def.display_name)), 22, LIME)
 
 
 # --- Parts -----------------------------------------------------------------

@@ -55,6 +55,11 @@ func test_achievement_cosmetics_stay_out_of_chests() -> void:
 		check_equal(Registry.cosmetics[id].achievement, &"")
 
 
+func test_achievement_cosmetics_are_listed() -> void:
+	for def: CosmeticDef in Registry.cosmetics.values():
+		check(def.achievement == &"" or Collection.ACHIEVEMENTS.has(def.achievement), "%s: no such achievement" % def.id)
+
+
 func test_cosmetics_fit_the_body() -> void:
 	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():

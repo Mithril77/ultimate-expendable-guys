@@ -5,6 +5,10 @@ extends RefCounted
 ## cosmetic are unlocked together.
 
 const FILE := "user://collection.cfg"
+## What the website on the laptop lists. A cosmetic's `achievement` is one of these.
+const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
+	&"extract_pig": {title = "Bring Home the Bacon", description = "Reach the finish alive with the pig."},
+}
 
 
 static func owns(id: StringName) -> bool:
@@ -62,8 +66,16 @@ static func unlock(id: StringName) -> bool:
 	return true
 
 
-## Unlocks whatever this achievement gives. Returns what is new, or &"".
+static func achieved(achievement: StringName) -> bool:
+	return achievement in _load().get_value("collection", "achieved", [])
+
+
+## Notes it down and unlocks whatever it gives. Returns what is new, or &"".
 static func achieve(achievement: StringName) -> StringName:
+	if not achieved(achievement):
+		var file := _load()
+		file.set_value("collection", "achieved", file.get_value("collection", "achieved", []) + [achievement])
+		file.save(FILE)
 	var found := &""
 	for def: CosmeticDef in Registry.cosmetics.values():
 		if def.achievement == achievement and def.id == def.base and unlock(def.id):
