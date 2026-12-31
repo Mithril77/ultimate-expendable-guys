@@ -1286,10 +1286,13 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
 	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
 	check(not state.players[b].alive and runners.all(func(id: int) -> bool: return state.players[id].alive), "runners wait alive in clearing while builder picks")
-	# Runner pool contains only weapons and potions.
+	# Runners can also get ways to get around, which are no weapons for the builder.
+	for id: StringName in [&"grapple_hook_crate", &"double_jump_spring_crate", &"propane_jetpack_crate"]:
+		check(state.is_runner_gear(Registry.props[id]) and not state.is_builder_weapon(Registry.props[id]), "%s is only for runners" % id)
+	check(state.is_runner_gear(Registry.props[&"skateboard_crate"]) and not state.is_runner_gear(Registry.props[&"pony"]), "a pony fits in no pocket")
 	check_equal(state.runner_offers.size(), runners.size() + 2)
 	for offer: Dictionary in state.runner_offers:
-		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is weapon or potion" % offer.id)
+		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is gear" % offer.id)
 	# Roll finishes; builder picks prop 1 and starts placing while runners can still pick gear.
 	state.tick(state.rules.roll_seconds, Registry.props)
 	check(state.pick_prop(b, 0), "builder picks first prop")
