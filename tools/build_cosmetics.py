@@ -6753,7 +6753,7 @@ def rider_jacket(shape=HIS_RIDER_JACKET):
     # The collar stands up from the base of the neck, and its lining goes back down to the skin.
     for i, ((at, weight), high) in enumerate(zip(shape["neck"], shape["collar"])):
         high = Vector(high)
-        cloth.add(f"neck{i}", off_skin(*at, thick), weight)
+        cloth.add(f"neck{i}", off_skin(*at, shape["more"].get(f"neck{i}", thick)), weight)
         cloth.add(f"collar{i}", high, weight)
         cloth.add(f"throat{i}", high - Vector((high.x, high.y - shape["trunk"].y + .010, 0)).normalized() * .009, weight)
         cloth.add(f"deep{i}", off_skin(*at, -.004), weight)
@@ -6829,7 +6829,7 @@ arm1s arm2s arm2t arm1t
             quad(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", BODY, (0, -.01, cloth.points[low + "0"].z))
     for i in range(6):
         quad(f"{last}{i} {last}{i + 1} under{i + 1} under{i}", LINING, (0, 0, 2))
-    cloth.clear(BODY, shape["rows"][1][1], shape["neck"][3][0][2] - .01, .006, arms=False)
+    cloth.clear(BODY, shape["rows"][1][1], shape["neck"][3][0][2] - .01, shape.get("close", .006), arms=False)
 
     # Gloves: the whole hand, let out a little, with a gauntlet over the end of the sleeve.
     title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
