@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/patchwork_pig/patchwork_pig.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics/patchwork_pig/ear_motion.gd" id="motion"]
+
+[node name="PatchworkPigHat" instance=ExtResource("model")]
+
+[node name="EarR" type="Node3D" parent="patchwork_pig" index="0"]
+position = Vector3(0.072, 1.796, -0.002)
+script = ExtResource("motion")
+ear = "r"
+limits = Vector2(-28, 28)
+worn_limits = Vector2(-28, 28)
+side_limits = Vector2(-28, 28)
+drag = 3.2
+wind = 0.4
+
+[node name="EarL" type="Node3D" parent="patchwork_pig" index="1"]
+position = Vector3(-0.072, 1.796, -0.002)
+script = ExtResource("motion")
+ear = "l"
+limits = Vector2(-28, 28)
+worn_limits = Vector2(-28, 28)
+side_limits = Vector2(-28, 28)
+drag = 4.0
+wind = 0.4

@@ -5982,6 +5982,23 @@ def rooster_hat():
     return points, faces, painted, second, None, None, None, None, False, None, None, morphs
 
 
+def floppy_ears(cloth, ears, forward=40):
+    """Shapes that ear_motion.gd bends the ears of an animal hat with, more towards the tip, and `forward` by that many degrees. `ears` are side -> (start of its points' names, root, tip)."""
+    shapes = {}
+    for side, (title, root, tip) in ears.items():
+        root, tip = Vector(root), Vector(tip)
+        outward = 1 if tip.x > 0 else -1
+        for way, axis, degrees in (("forward", "X", -forward), ("back", "X", 40), ("left", "Y", -14 if outward > 0 else -36), ("right", "Y", 36 if outward > 0 else 14)):
+            moved = []
+            for name, at in cloth.points.items():
+                if name.startswith(title):
+                    flex = min(1, max(0, (at - root).dot(tip - root) / (tip - root).length_squared))
+                    at = root + Matrix.Rotation(math.radians(degrees) * flex, 3, axis) @ (at - root)
+                moved.append(at)
+            shapes[f"ear_{side}_{way}"] = moved
+    return shapes
+
+
 def patchwork_pig():
     """A patchwork pig hood with a padded snout and folded ears."""
     cloth = Cloth()
@@ -6113,7 +6130,8 @@ def patchwork_pig():
         return np.where(base_threads[:, None], rgb("6f3a3b"), result)
 
     points, faces, painted, second, *_ = cloth.result(paint)
-    return points, faces, painted, second, None, None, None, None, False
+    morphs = floppy_ears(cloth, {side: ("pigear" + side, (sign * .072, .002, 1.796), (sign * .149, .090, 1.917)) for sign, side in ((1, "r"), (-1, "l"))}, 18)
+    return points, faces, painted, second, None, None, None, None, False, None, None, morphs
 
 
 def patchwork_horse():
@@ -6400,7 +6418,8 @@ def patchwork_rat():
         return np.where(small_stitches[:, None], rgb("2b2422"), result)
 
     points, faces, painted, second, *_ = cloth.result(paint)
-    return points, faces, painted, second, None, None, None, None, False
+    morphs = floppy_ears(cloth, {side: ("ratear" + side, (sign * .098, .002, 1.790), (sign * .136, .002, 1.940)) for sign, side in ((1, "r"), (-1, "l"))})
+    return points, faces, painted, second, None, None, None, None, False, None, None, morphs
 
 
 def bunny_ears():
