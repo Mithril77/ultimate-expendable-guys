@@ -5,10 +5,15 @@
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/course.gd" id="course"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="snowfall"]
+[ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flakes"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
 [ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
+
+[sub_resource type="ShaderMaterial" id="flakes_mat"]
+shader = ExtResource("flakes")
 
 [sub_resource type="ShaderMaterial" id="cloud_mat"]
 shader = ExtResource("clouds")
@@ -58,6 +63,11 @@ script = ExtResource("course")
 
 [node name="SnowCover" type="Node3D" parent="."]
 script = ExtResource("cover")
+
+[node name="Snowfall" type="MeshInstance3D" parent="."]
+material_override = SubResource("flakes_mat")
+cast_shadow = 0
+script = ExtResource("snowfall")
 
 [node name="Start" parent="." instance=ExtResource("start")]
 position = Vector3(0, 32, 102)
