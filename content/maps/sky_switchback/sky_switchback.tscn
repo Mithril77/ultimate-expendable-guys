@@ -15,7 +15,8 @@
 [ext_resource type="Texture2D" path="res://content/props/stone_wall/stone_wall.png" id="wall_png"]
 [ext_resource type="ArrayMesh" path="res://content/props/stone_window/stone_window.obj" id="window_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/stone_window/stone_window.png" id="window_png"]
-[ext_resource type="ArrayMesh" path="res://content/props/ramp/ramp.obj" id="ramp_mesh"]
+[ext_resource type="ArrayMesh" path="res://content/maps/sky_switchback/stone_ramp.obj" id="ramp_mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/sky_switchback/stone_ramp.png" id="ramp_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/dungeon/portcullis.obj" id="portcullis_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
@@ -45,10 +46,8 @@ metallic_specular = 0.1
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="ramp_mat"]
-albedo_texture = ExtResource("floor_png")
+albedo_texture = ExtResource("ramp_png")
 metallic_specular = 0.1
-uv1_scale = Vector3(0.25, 0.25, 0.25)
-uv1_triplanar = true
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="portcullis_mat"]
