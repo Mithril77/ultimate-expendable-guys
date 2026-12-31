@@ -2,54 +2,90 @@
 
 Read this before any visual or design work. Every rule here can be checked with yes or no.
 
-- **Fill in** marks a value only the owner decides. Until it is filled in, match what the game already does, and never invent a value.
-- **Example** marks a value the owner suggested but has not confirmed. Ask before building on it.
+- The values are what the game used on 2026-12-31, taken from the code. They stand until the owner changes them here. When one changes, change the game to match.
+- **Open** marks what the game doesn't settle. Ask the owner, and never invent a value.
 - If a request breaks a rule here, say so and ask before going ahead.
 
 ## Color palette
 
-UI colours come only from this table. Today's live in `core/ui/theme/menu_theme.tres`.
+New UI colours come only from these tables. A few one-off tones in the game, such as the sniper scope's, are not listed. Most live in `core/ui/theme/menu_theme.tres`, and the painted parts in `tools/build_ui.py`.
 
 | Role | Hex | Used for |
 |---|---|---|
-| Primary | `#XXXXXX` (fill in) | Main buttons, selected things |
-| Secondary | `#XXXXXX` (fill in) | Other buttons, borders |
-| Background | `#XXXXXX` (fill in) | Panels and menus |
-| Text | `#XXXXXX` (fill in) | Body text and labels |
-| Text, disabled | `#XXXXXX` (fill in) | Anything that can't be used now |
-| Danger | `#XXXXXX` (fill in) | Damage, low health, destructive buttons |
-| Success | `#XXXXXX` (fill in) | Confirmations, healing |
+| Text, borders of what is chosen | `#DED1B8` | Labels, buttons, focus and the active slot |
+| Text, highlighted | `#FFF5DB` | A button under the mouse or in focus |
+| Text, pressed | `#BAA887` | A button held down |
+| Text, disabled | `#857359` | Anything that can't be used now |
+| Outline | `#17110F` | Round button text in the menus, 6 px |
+| Background | `#211A17` | Popups |
+| Background, hovered row | `#5C4233` | The row under the mouse |
+| Border, scroll bar | `#6B4F3B` | Popup borders; `#99785C` when hovered |
+| Slider fill | `#9E733D` | How far a slider is set |
+| Danger | `#B02A22` | Health at 20% or less (its middle tone) |
+| Health | `#43902D` | Health above 20% (its middle tone) |
+| Call to act | `#FFD959` | "Pick a Prop!" |
+
+| Set | Hex, dark to light |
+|---|---|
+| Wood: buttons, panels, frames | `#17110F` `#271C19` `#3A2A24` `#4E3A30` `#654C3C` `#7D604A` `#96775B` `#B09371` |
+| Steel: metal trim | `#16161A` `#25272C` `#383B41` `#4D5157` `#656A70` `#81868B` |
+| Cream | `#2A241B` `#473D2D` `#665842` `#857459` `#A28F70` `#BBA888` `#CFBEA0` `#DFD1B7` |
+| Score scroll ink | `#2A1D17` normal, `#9C2F24` red |
+
+- Rarity: common `#FFFFFF`, uncommon `#4DE659`, rare `#5999FF`. Always read it from `PropDef.RARITY_COLORS`.
+- Each status has its own colour in its `def.tres`.
+- HUD text over the game has a black `#000000` outline, so it can be read on any map.
+- **Open:** one colour for destructive buttons, such as Leave. They look like every other button now.
 
 ## Typography
 
-No other fonts or sizes in the UI. Today's fonts are in `core/ui/theme/fonts/`.
+No other fonts in the UI. They are in `core/ui/theme/fonts/`.
 
 | Use | Font | Size |
 |---|---|---|
-| Titles | [font name] (fill in) | [size] px (fill in) |
-| Headers | [font name] (fill in) | [size] px (fill in) |
-| Body and buttons | [font name] (fill in) | [size] px (fill in) |
-| Small labels | [font name] (fill in) | [size] px (fill in) |
+| Screen titles | Pirata One | 48 px |
+| Body and buttons | Jersey 15 | 30 px, the default |
+| Big calls and the lobby code | Jersey 15 | 72 px |
+| Name of what a loot chest gave | Jersey 15 | 52 px |
+| Ammo | Jersey 15 | 36 px |
+| HUD text, health number, statuses | Jersey 15 | 24 px |
+| Small hints | Jersey 15 | 20 px |
+| Names and keys on slots | Jersey 15 | 14 px |
+
+- The score scroll draws its own text, in sizes set in `core/ui/score_scroll.gd`.
+- Sizes are for a 1280 x 720 window; the game scales them up.
+- **Open:** whether to cut these down to fewer sizes.
 
 ## UI spacing
 
-- Margins, padding and gaps are multiples of [N] px only (fill in). Example: 8 px. Today's theme is painted in pixels 3 screen pixels wide, and most of its margins are multiples of 3, so choosing 8 means redoing it.
-- Smallest gap between two things that can be clicked: [N] px (fill in).
-- Smallest distance from the edge of the screen: [N] px (fill in).
+- UI art is painted in pixels 3 screen pixels wide (`SCALE` in `tools/build_ui.py`). Every painted edge, border and texture margin is a multiple of 3 px.
+- Menu buttons are 48 px high, and small square ones 48 x 48 px. Item slots are 96 x 96 px.
+- Lists of buttons have 12 px between them.
+- HUD parts stay 16 px from the edge of the screen. Only the ammo count is 24 px from the right.
+- **Open:** one step for all gaps. The game mixes 6, 8, 10, 12, 16, 18 and 20 px. The owner suggested multiples of 8, which doesn't divide by the 3 px art. Until this is settled, copy the gap of the nearest similar screen.
 
 ## Animation timing
 
 | What | Duration | Easing |
 |---|---|---|
-| UI transitions | 0.2 s (example) | ease-out (example) |
-| Character movement animations | 0.15 s (example) | linear (example) |
-| Button hover and press | [N] s (fill in) | [easing] (fill in) |
+| Things popping up, like the dice tray | 0.35 s | Back, ease-out |
+| Menu camera moving between screens | 0.6 s | Cubic, ease-out |
+| Score scroll | 0.7 s to open, 0.3 s to close | |
+| Dark after a round clearing | 0.6 s | |
+| Hit marker | 0.25 s | |
+| Button hover and press | Instant, the picture is swapped | None |
+| Character going from one animation to another | 0.15 s | Linear |
 
-Character timing is for how a body looks only. How fast players really move is a gameplay number, and changing it follows the multiplayer rules in `AGENTS.md`.
+- **Open:** one timing for plain UI transitions. The owner suggested 0.2 s ease-out; nothing uses it yet.
+- Character timing is for how a body looks only. How fast players really move is a gameplay number, and changing it follows the multiplayer rules in `AGENTS.md`.
 
 ## Visual style
 
-- Settled in `docs/DECISIONS.md`: low-poly models, pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look.
+- Low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look (settled in `docs/DECISIONS.md`).
+- Menus look like carved wood with steel trim, scores like ink on a paper scroll, and picking like a dice tray.
+- UI pixel art is drawn sharp, never blurred: nearest filtering.
+- The build scripts in `tools/` make the UI art, props and cosmetics. Reuse the colour sets in them before adding one.
 - Still placeholder: whatever `docs/DECISIONS.md` lists under "Open", such as the character and map art. Don't polish it unless asked.
-- Never: [things that must not appear] (fill in).
-- References: [games or images to match] (fill in).
+- Gore is part of the look: blood sprays, and some deaths take limbs off.
+- **Open:** what must never appear.
+- **Open:** reference games or images for the look. `docs/DECISIONS.md` names inspirations for how it plays, not how it looks.
