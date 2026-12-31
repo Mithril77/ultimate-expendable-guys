@@ -269,6 +269,14 @@ func request_start(wanted := true, at_once := false) -> void:
 			state.time_left = 0.01 # No countdown.
 
 
+## For the host only, who can type a new name on the laptop.
+func change_name() -> void:
+	var me := local_player_data()
+	if multiplayer.is_server() and not me.is_empty():
+		me.name = Session.player_name.strip_edges().left(20)
+		_dirty = true
+
+
 ## Puts on what was chosen at the wardrobe.
 func change_outfit() -> void:
 	_server_dress.rpc_id(1, Outfit.load_saved())

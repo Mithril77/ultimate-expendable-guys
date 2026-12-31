@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Placeholder menu, lobby and HUD. Reads Match; never changes game state itself.
+## Placeholder lobby, laptop and HUD. The lobby is the main menu. Reads Match; never changes game state itself.
 
 const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 
@@ -12,10 +12,12 @@ const CLEAR_SECONDS := 0.6 ## For the dark after a round to go away.
 var _dark := ColorRect.new()
 
 @onready var _stage: Control = $Stage
-@onready var _menu: Control = $Menu
-@onready var _name: LineEdit = $Menu/Box/Name
-@onready var _address: LineEdit = $Menu/Box/JoinRow/Address
-@onready var _status: Label = $Menu/Status
+@onready var _logo: Control = $Logo
+@onready var _online: Control = $Terminal/Panel/Box/Online
+@onready var _name: LineEdit = $Terminal/Panel/Box/Online/Name
+@onready var _address: LineEdit = $Terminal/Panel/Box/Online/JoinRow/Address
+@onready var _steam: CheckBox = $Terminal/Panel/Box/Online/Steam
+@onready var _status: Label = $Status
 @onready var _terminal: Control = $Terminal
 @onready var _wardrobe: Control = $Wardrobe
 @onready var _loot: Control = $LootScreen
@@ -47,18 +49,14 @@ func _ready() -> void:
 			Session.player_name = last.left(_name.max_length)
 	_name.text = Session.player_name
 	_name.text_changed.connect(_save_name)
-	$Menu/Box/Character.pressed.connect(func() -> void: _dressing = true)
 	_wardrobe.closed.connect(_leave_wardrobe)
-	$Menu/Box/LootChests.pressed.connect(func() -> void: _looting = true)
 	_loot.closed.connect(func() -> void: _looting = false)
-	_menu.visibility_changed.connect(_count_chests)
-	_count_chests()
 	_leave.pressed.connect(Session.leave)
 	_esc_menu.closed.connect(func() -> void:
 		if _in_body():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
-	$Menu/Box/Host.pressed.connect(_host)
-	$Menu/Box/JoinRow/Join.pressed.connect(_join)
+	$Terminal/Panel/Box/Online/Host.pressed.connect(_host)
+	$Terminal/Panel/Box/Online/JoinRow/Join.pressed.connect(_join)
 	$Terminal/Panel/Box/Back.pressed.connect(func() -> void: _using_terminal = false)
 	$Terminal/Panel/Box/Start.pressed.connect(_start_or_cancel)
 	$Terminal/Panel/Box/Map/Previous.pressed.connect(_step_map.bind(-1))
@@ -70,28 +68,33 @@ func _ready() -> void:
 	$PropTray.setup(game)
 	$PropPicker.setup(game)
 	$PropHealth.game = game
-	Session.started.connect(_close_screens)
+	Session.started.connect(func() -> void:
+		if not Session.alone: # Back alone, it still says why.
+			_status.text = ""
+		_close_screens())
+	Session.opened.connect(func() -> void:
+		_status.text = ""
+		_using_terminal = false)
+	Session.connecting.connect(func() -> void: _status.text = "Connecting...")
+	Session.failed.connect(func(reason: String) -> void: _status.text = reason)
 	Session.ended.connect(func(reason: String) -> void:
 		_status.text = reason
 		_close_screens())
 	if Session.options.has("host"):
-		$Menu/Box/Steam.button_pressed = Session.has_steam()
+		_steam.button_pressed = Session.has_steam()
 		_host()
 	elif Session.options.has("join"):
 		_address.text = Session.options.join
 		_join()
+	Session.play_alone()
 
 
 func _save_name(text: String) -> void:
-	Session.player_name = text # For joining by a Steam invite, which skips the menu.
+	Session.player_name = text # For joining by a Steam invite, which skips the laptop.
+	game.change_name()
 	var file := ConfigFile.new()
 	file.set_value("player", "name", text)
 	file.save(NAME_FILE)
-
-
-func _count_chests() -> void:
-	var chests := Collection.all_chests()
-	$Menu/Box/LootChests.text = "Loot Chests (%d)" % chests if chests > 0 else "Loot Chests"
 
 
 func _step_map(by: int) -> void:
@@ -105,8 +108,7 @@ func _step_mode(by: int) -> void:
 
 
 func _host() -> void:
-	Session.player_name = _name.text
-	if $Menu/Box/Steam.button_pressed:
+	if _steam.button_pressed:
 		if not Session.find_steam():
 			_status.text = "No room code without Steam. Start Steam and press Host again.\n(%s)" % Session.steam_problem
 			return
@@ -123,7 +125,6 @@ func _start_or_cancel() -> void:
 
 
 func _join() -> void:
-	Session.player_name = _name.text
 	var error := Session.join(_address.text)
 	_status.text = "Connecting..." if error == OK else "Codes need Steam to be running" if error == ERR_UNAVAILABLE else error_string(error)
 
@@ -154,6 +155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match _lobby_spot():
 			&"Laptop":
 				_using_terminal = true
+				_status.text = ""
 			&"Wardrobe":
 				_dressing = true
 			&"Chests":
@@ -313,15 +315,17 @@ func _process(delta: float) -> void:
 	var scoring := state.darkness() >= 1.0
 	_darken(state.darkness() if online else 0.0, delta if online else INF)
 	_stage.visible = not online or _dressing or _looting
-	_menu.visible = not online and not _dressing and not _looting
+	_logo.visible = Session.alone and in_lobby and not _stage.visible and not _using_terminal
+	_status.visible = not online or in_lobby and not _stage.visible
+	_esc_menu.can_leave = not (Session.alone and in_lobby)
 	_wardrobe.visible = _dressing
 	_loot.visible = _looting
 	_terminal.visible = _using_terminal and not _esc_menu.visible
 	_scroll.follow(state, online)
 	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
 	_top.visible = online and not scoring and not _stage.visible
-	_scores.visible = _top.visible
-	_code.visible = _top.visible and in_lobby
+	_scores.visible = _top.visible and not (Session.alone and in_lobby)
+	_code.visible = _top.visible and in_lobby and not Session.alone
 	_code.text = "Room code: " + Session.lobby_code if Session.lobby_code != "" else "No room code: not on Steam"
 	_top.position.y = 92.0 if _code.visible else 16.0
 	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
@@ -354,6 +358,7 @@ func _process(delta: float) -> void:
 	if not online:
 		return
 	if _using_terminal:
+		_online.visible = Session.alone
 		$Terminal/Panel/Box/Map/Name.text = Registry.maps[state.next_map].display_name
 		$Terminal/Panel/Box/Mode/Name.text = Registry.modes[game.mode_id].display_name
 		for button: String in ["Map/Previous", "Map/Next", "Mode/Previous", "Mode/Next"]:
@@ -420,6 +425,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "%s\n%s" % [next, "Press the red button on the wall to ready up!" if not me.ready else "Waiting for %d more to ready up" % left]
 			if state.players.size() < state.rules.min_players:
 				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
+			if Session.alone:
+				return "%s\nUse the laptop to play alone, host or join" % next
 			return "%s\n%s" % [next, "Use the laptop to start the match" if multiplayer.is_server() else "Waiting for the host to start"]
 		MatchState.Phase.PICK:
 			if is_bvr and state.is_runner(local_id):

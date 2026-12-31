@@ -7,6 +7,12 @@ extends Node
 
 signal started
 signal ended(reason: String)
+## The game that was played alone goes on, and now others can join it.
+signal opened
+## The game alone is over, and the one to join has yet to answer.
+signal connecting
+## Hosting or joining didn't work out. Whatever was going on still is.
+signal failed(reason: String)
 
 const PORT := 24565
 ## Valve's public test ID. Replace it with the game's own once it has one.
@@ -29,6 +35,8 @@ var options: Dictionary[String, String] = {}
 var lobby_code := ""
 ## Why Steam can't be used, in Steam's own words.
 var steam_problem := ""
+## True in the game everyone starts in, that nobody can join.
+var alone := false
 
 ## The add-on's Steam singleton, or null when Steam can't be used.
 var _steam: Object
@@ -71,16 +79,35 @@ func is_online() -> bool:
 		and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
+## Starts a game for one, unless there is a game already. It is a real server, only
+## closed to everyone else, so that nothing in the game has to know the difference.
+func play_alone() -> void:
+	for i in 2: # netfox has to see the last game end first.
+		await get_tree().process_frame
+	if not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return
+	var peer := ENetMultiplayerPeer.new()
+	peer.set_bind_ip("127.0.0.1")
+	var error := peer.create_server(0, 1) # On any free port.
+	if error != OK:
+		failed.emit("Could not start: %s" % error_string(error))
+		return
+	peer.refuse_new_connections = true
+	multiplayer.multiplayer_peer = peer
+	alone = true
+	started.emit()
+
+
+## Opens the game played alone to others, or starts one.
 func host(max_players: int, port := PORT) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var error := peer.create_server(port, max_players - 1)
 	if error == OK:
-		multiplayer.multiplayer_peer = peer
-		started.emit()
+		_serve(peer)
 	return error
 
 
-## Opens a Steam lobby. "started" follows once Steam has made it, or "ended" if it can't.
+## Opens a Steam lobby. "opened" follows once Steam has made it, or "failed" if it can't.
 func host_on_steam(max_players: int) -> void:
 	_steam.call(&"createLobby", _LOBBY_PUBLIC, max_players)
 
@@ -101,19 +128,40 @@ func join(address: String) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var error := peer.create_client(parts[0], port)
 	if error == OK:
+		_end("")
+		connecting.emit()
 		multiplayer.multiplayer_peer = peer
 	return error
 
 
+## Back to a game alone.
 func leave(reason := "") -> void:
+	_end(reason)
+	play_alone()
+
+
+func _end(reason: String) -> void:
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		return
+	alone = false
 	multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_leave_lobby()
 	# netfox only notices when the host goes away, not when we leave.
 	NetworkTime.stop()
 	ended.emit(reason)
+
+
+## The one hosting keeps their id, so a game played alone just goes on with the new connection.
+func _serve(peer: MultiplayerPeer) -> void:
+	var before := multiplayer.multiplayer_peer
+	multiplayer.multiplayer_peer = peer
+	if alone:
+		alone = false
+		before.close()
+		opened.emit()
+	else:
+		started.emit()
 
 
 static func is_code(text: String) -> bool:
@@ -158,8 +206,9 @@ func _on_lobby_created(result: int, lobby: int) -> void:
 	lobby_code = make_code()
 	_steam.call(&"setLobbyData", lobby, "game", STEAM_GAME)
 	_steam.call(&"setLobbyData", lobby, "code", lobby_code)
-	if _use_steam_peer(&"host_with_lobby"):
-		started.emit()
+	var peer := _make_steam_peer(&"host_with_lobby")
+	if peer:
+		_serve(peer)
 
 
 func _on_lobbies_found(lobbies: Array) -> void:
@@ -174,25 +223,29 @@ func _on_lobby_joined(lobby: int, _permissions: int, _locked: bool, response: in
 	if response != _OK:
 		_fail("Could not join. The game may be full")
 	elif _steam.call(&"getLobbyOwner", lobby) != _steam.call(&"getSteamID"):
+		_end("")
+		connecting.emit()
 		_lobby = lobby
 		lobby_code = _steam.call(&"getLobbyData", lobby, "code")
-		_use_steam_peer(&"connect_to_lobby")
+		var peer := _make_steam_peer(&"connect_to_lobby")
+		if peer:
+			multiplayer.multiplayer_peer = peer
 
 
 ## "Join game" on a friend, or an accepted invite, while the game is running.
 func _on_join_requested(lobby: int, _friend: int) -> void:
-	leave()
+	if not alone:
+		leave()
 	_steam.call(&"joinLobby", lobby)
 
 
-func _use_steam_peer(method: StringName) -> bool:
+func _make_steam_peer(method: StringName) -> MultiplayerPeer:
 	var peer: MultiplayerPeer = ClassDB.instantiate(&"SteamMultiplayerPeer")
 	var error: Error = peer.call(method, _lobby)
 	if error != OK:
 		_fail("Could not connect over Steam: %s" % error_string(error))
-		return false
-	multiplayer.multiplayer_peer = peer
-	return true
+		return null
+	return peer
 
 
 func _leave_lobby() -> void:
@@ -205,4 +258,5 @@ func _leave_lobby() -> void:
 ## For when it goes wrong before there is a connection to leave.
 func _fail(reason: String) -> void:
 	_leave_lobby()
-	ended.emit(reason)
+	failed.emit(reason)
+	play_alone()

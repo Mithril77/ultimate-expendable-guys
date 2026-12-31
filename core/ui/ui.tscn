@@ -324,81 +324,32 @@ texture_filter = 1
 theme = ExtResource("theme")
 text = "Main menu"
 
-[node name="Menu" type="Control" parent="."]
+[node name="Logo" type="TextureRect" parent="."]
+visible = false
 texture_filter = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 427.0
+offset_bottom = 310.0
 mouse_filter = 2
-theme = ExtResource("theme")
-
-[node name="Box" type="VBoxContainer" parent="Menu"]
-anchors_preset = 9
-anchor_bottom = 1.0
-offset_left = 72.0
-offset_top = 40.0
-offset_right = 472.0
-offset_bottom = -40.0
-theme_override_constants/separation = 12
-alignment = 1
-
-[node name="Logo" type="TextureRect" parent="Menu/Box"]
 texture = ExtResource("logo")
-stretch_mode = 2
 
-[node name="Gap" type="Control" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 8)
-
-[node name="Name" type="LineEdit" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 48)
-placeholder_text = "Your name"
-max_length = 20
-
-[node name="Character" type="Button" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 48)
-text = "Character"
-
-[node name="LootChests" type="Button" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 48)
-text = "Loot Chests"
-
-[node name="Host" type="Button" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 48)
-text = "Host game"
-
-[node name="Steam" type="CheckBox" parent="Menu/Box"]
-custom_minimum_size = Vector2(0, 40)
-button_pressed = true
-text = "Play over Steam"
-
-[node name="JoinRow" type="HBoxContainer" parent="Menu/Box"]
-theme_override_constants/separation = 12
-
-[node name="Address" type="LineEdit" parent="Menu/Box/JoinRow"]
-custom_minimum_size = Vector2(0, 48)
-size_flags_horizontal = 3
-text = "127.0.0.1"
-placeholder_text = "Code or address"
-
-[node name="Join" type="Button" parent="Menu/Box/JoinRow"]
-custom_minimum_size = Vector2(0, 48)
-text = "Join game"
-
-[node name="Status" type="Label" parent="Menu"]
-anchors_preset = 12
+[node name="Status" type="Label" parent="."]
+texture_filter = 1
+anchors_preset = 2
 anchor_top = 1.0
-anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 510.0
+offset_left = 16.0
 offset_top = -130.0
-offset_right = -30.0
+offset_right = 404.0
 offset_bottom = -16.0
 grow_vertical = 0
-autowrap_mode = 2
-vertical_alignment = 2
-theme_override_font_sizes/font_size = 24
+theme = ExtResource("theme")
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
-theme_override_colors/font_outline_color = Color(0.09, 0.067, 0.059, 1)
+theme_override_font_sizes/font_size = 24
+vertical_alignment = 2
+autowrap_mode = 2
 
 [node name="Terminal" type="Control" parent="."]
 visible = false
@@ -466,6 +417,39 @@ custom_minimum_size = Vector2(0, 12)
 [node name="Start" type="Button" parent="Terminal/Panel/Box"]
 custom_minimum_size = Vector2(0, 48)
 text = "Start"
+
+[node name="Online" type="VBoxContainer" parent="Terminal/Panel/Box"]
+theme_override_constants/separation = 12
+
+[node name="Gap" type="Control" parent="Terminal/Panel/Box/Online"]
+custom_minimum_size = Vector2(0, 12)
+
+[node name="Name" type="LineEdit" parent="Terminal/Panel/Box/Online"]
+custom_minimum_size = Vector2(0, 48)
+placeholder_text = "Your name"
+max_length = 20
+
+[node name="Host" type="Button" parent="Terminal/Panel/Box/Online"]
+custom_minimum_size = Vector2(0, 48)
+text = "Host game"
+
+[node name="Steam" type="CheckBox" parent="Terminal/Panel/Box/Online"]
+custom_minimum_size = Vector2(0, 40)
+button_pressed = true
+text = "Play over Steam"
+
+[node name="JoinRow" type="HBoxContainer" parent="Terminal/Panel/Box/Online"]
+theme_override_constants/separation = 12
+
+[node name="Address" type="LineEdit" parent="Terminal/Panel/Box/Online/JoinRow"]
+custom_minimum_size = Vector2(0, 48)
+size_flags_horizontal = 3
+text = "127.0.0.1"
+placeholder_text = "Code or address"
+
+[node name="Join" type="Button" parent="Terminal/Panel/Box/Online/JoinRow"]
+custom_minimum_size = Vector2(0, 48)
+text = "Join game"
 
 [node name="Back" type="Button" parent="Terminal/Panel/Box"]
 custom_minimum_size = Vector2(0, 48)

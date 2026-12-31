@@ -19,6 +19,7 @@ var _ambience_map: MapDef
 func _ready() -> void:
 	game.changed.connect(_compare)
 	Session.ended.connect(_on_session_ended)
+	Session.failed.connect(_on_session_ended)
 
 
 func _process(_delta: float) -> void:

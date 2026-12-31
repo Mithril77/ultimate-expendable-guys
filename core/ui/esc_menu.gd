@@ -5,6 +5,9 @@ extends Control
 
 signal closed
 
+## Off where there is nothing to leave.
+var can_leave := false
+
 const FILE := "user://settings.cfg"
 
 @onready var _main: Control = $Center/Main
@@ -29,7 +32,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_leave.disabled = not Session.is_online()
+	_leave.disabled = not can_leave
 
 
 func open() -> void:
