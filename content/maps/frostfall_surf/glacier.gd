@@ -54,12 +54,12 @@ func _ready() -> void:
 		_shelf(terrace[0], terrace[1])
 	for center in plateaus:
 		_shelf(center, Vector2(8, 8))
+		if center.x == 0.0: # Between the bends, where they would stand in the way.
+			continue
 		# Fins beyond the perimeter are part of the mountain backdrop.
 		for i in 3:
 			var tip := Vector3(signf(center.x) * (fins_at + i), center.y + 3 + i * 3, center.z + (i - 1) * 5)
-			var wide := minf(5 + i, _room(tip, 6.0))
-			if wide > 1.0:
-				_spire(tip, wide, 6, 2, tip.y - FLOOR)
+			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
 	# Pillars of ice hold up the tracks.
 	for track: Dictionary in get_parent().get_node(^"Course").tracks:
 		for stretch in Course.stretches(track):
@@ -119,17 +119,6 @@ func _flight_limits() -> void:
 		_barrier(limits, Vector3(side * 27, 26, -8), Vector3(2, 84, 244))
 		_barrier(limits, Vector3(0, 26, -8 + side * 121), Vector3(52, 84, 2))
 	_barrier(limits, Vector3(0, 69, -8), Vector3(56, 2, 244))
-
-
-## How far something can reach to either side of here without getting into the ice. `along` is half its length in Z.
-func _room(at: Vector3, along: float) -> float:
-	var room := INF
-	for track: Dictionary in get_parent().get_node(^"Course").tracks:
-		for step in range(-ceili(along), ceili(along) + 1):
-			var z := at.z + step
-			if z <= track.from and z >= track.to:
-				room = minf(room, absf(at.x - Course.middle(track, z)) - track.half - 0.4)
-	return room
 
 
 func _barrier(limits: StaticBody3D, at: Vector3, size: Vector3) -> void:
