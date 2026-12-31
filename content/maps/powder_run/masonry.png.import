@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0n1s3t3x50e7"
-path="res://.godot/imported/snowboard.png-49083d3dab20d4f11577c737c6193dba.ctex"
+uid="uid://d2auwvklpsypr"
+path="res://.godot/imported/masonry.png-e7093ab68b1abbc1f179f26b52ba2c0c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/snowboard/snowboard.png"
-dest_files=["res://.godot/imported/snowboard.png-49083d3dab20d4f11577c737c6193dba.ctex"]
+source_file="res://content/maps/powder_run/masonry.png"
+dest_files=["res://.godot/imported/masonry.png-e7093ab68b1abbc1f179f26b52ba2c0c.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fms2rmg531j"
-path="res://.godot/imported/icon.png-a8e7f3e52ffc2257bff2da5649eb7c22.ctex"
+uid="uid://p0sls7h5hm0n"
+path="res://.godot/imported/timber.png-f2ddb03b61fae5b852471d5d645dda02.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/items/snowboard/icon.png"
-dest_files=["res://.godot/imported/icon.png-a8e7f3e52ffc2257bff2da5649eb7c22.ctex"]
+source_file="res://content/maps/powder_run/timber.png"
+dest_files=["res://.godot/imported/timber.png-f2ddb03b61fae5b852471d5d645dda02.ctex"]
 
 [params]
 

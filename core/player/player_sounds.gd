@@ -99,11 +99,7 @@ func _physics_process(delta: float) -> void:
 ## Wheels on the ground, and the tail knocking against it for a jump.
 func _listen_for_skating(walking: bool, speed: float) -> void:
 	var skate := _player.skate if walking else 0
-	var held := _player.held()
-	if skate and held and held.glides:
-		_slide.stream_paused = skate & (Skating.AIR | Skating.GRIND) != 0 or speed < 0.4
-		_slide.volume_db = lerpf(-20.0, -4.0, clampf(speed / Skating.PUSH_SPEED, 0.0, 1.0))
-	_roll.stream_paused = skate == 0 or held and held.glides or skate & (Skating.AIR | Skating.GRIND) or speed < 0.4
+	_roll.stream_paused = skate == 0 or skate & (Skating.AIR | Skating.GRIND) or speed < 0.4
 	_grind.stream_paused = skate & Skating.GRIND == 0
 	_skid.stream_paused = skate & Skating.BRAKE == 0
 	if not _skid.stream_paused:

@@ -1642,7 +1642,7 @@ func _begin_fight() -> void:
 		player.alive = true
 		player.in_round = true
 		if rules.race:
-			player.slots[0] = Registry.maps[next_map].race_board if Registry.maps.has(next_map) else &"skateboard"
+			player.slots[0] = &"skateboard"
 	for item: Dictionary in items:
 		if item.has("pig") and not item.has("loaded"):
 			loosen(item)

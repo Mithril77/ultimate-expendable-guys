@@ -27,17 +27,16 @@ func test_only_pieces_and_traps_are_dealt() -> void:
 		state._deal(Registry.props)
 
 
-func test_everyone_starts_with_the_board_of_the_map() -> void:
+func test_everyone_starts_with_a_skateboard() -> void:
 	for map: StringName in Registry.playable_maps(&"racers"):
 		var state := _race(2)
 		state.next_map = map
 		state.start_match(Registry.props)
 		_to_start(state)
 		for id: int in state.players:
-			check(state.held_item(id).id == Registry.maps[map].race_board and state.toggle_skating(id), "nothing to ride on %s" % map)
+			check(state.held_item(id).id == &"skateboard" and state.toggle_skating(id), "nothing to ride on %s" % map)
 	check_equal(Registry.playable_maps(&"racers").size(), 2)
 	check(not Registry.playable_maps(&"normal").has(&"powder_run"), "a race map in normal mode")
-	check(not Registry.props.values().any(func(def: PropDef) -> bool: return def.item == &"snowboard"), "the snowboard is only for its map")
 
 
 func test_places_score_and_kills_do_not() -> void:
@@ -75,10 +74,10 @@ func test_maps_can_be_ridden_and_built_on() -> void:
 		var end: float = map.get_node(^"Finish").position.z
 		var steepest := 0.0
 		for z in range(10, int(end), -1):
-			for u in range(-16, 17) if id == &"powder_run" else [0]:
+			for u in range(-14, 15) if id == &"powder_run" else [0]:
 				var up: Vector3 = course.on_ground(course.middle(z) + u, z).basis.y
 				steepest = maxf(steepest, up.angle_to(Vector3.UP))
-		check(steepest < deg_to_rad(45), "%.1f degrees on %s; 45 is a wall" % [rad_to_deg(steepest), id])
+		check(steepest < acos(Skating.STEEPEST) - deg_to_rad(5), "%.1f degrees on %s, close to what a skateboard takes for a wall" % [rad_to_deg(steepest), id])
 		var state := _race(1)
 		for prop: StringName in [&"box", &"stone_half_wall", &"ramp", &"bear_trap"]:
 			var def: PropDef = Registry.props[prop]

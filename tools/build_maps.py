@@ -2461,6 +2461,60 @@ def street(name):
     print(f"{name}: {n}x{n} texture")
 
 
+GORGE = PROPS.parent / "maps/powder_run"
+GORGE_TEXTURES = ["timber", "masonry"]
+
+
+def gorge(name):
+    """The planks and old walls of Powder Run: pictures 4 m wide that repeat, in the tones of the other wood and stone."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    tone = np.full((n, n), 4)
+    if name == "timber":  # Boards along Y.
+        ramp = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
+        wide = n // 12
+        board = np.minimum(X // wide, 11)
+        tone = rng.integers(3, 6, 12)[board]
+        for _ in range(420):  # Grain.
+            x, y, long = rng.integers(0, n), rng.integers(0, n), rng.integers(20, 130)
+            tone[(y + np.arange(long)) % n, x] += rng.choice([-1, -1, 1])
+        for i in range(12):
+            left, joint = i * wide, rng.integers(0, n)
+            tone[:, left:left + 3] = 1
+            tone[:, left + 3:left + 5] += 1
+            for y, value in ((0, 1), (1, 1), (2, 1), (12, 0), (13, 0), (-10, 0), (-11, 0)):
+                if value:
+                    tone[(joint + y) % n, left:left + wide] = value
+                else:
+                    for nail in (9, wide - 9):
+                        tone[(joint + y) % n, left + nail:left + nail + 2] = 1
+    else:
+        ramp = STONE
+        y = 0
+        while y < n:  # Courses of blocks, all but touching.
+            tall = min(int(rng.integers(30, 46)), n - y)
+            tall = n - y if n - y - tall < 24 else tall
+            x = start = int(rng.integers(0, 40))
+            while x < start + n:
+                long = int(rng.integers(38, 84))
+                long = start + n - x if start + n - x - long < 30 else long
+                across = np.arange(x, x + long) % n
+                block = np.full((tall, long), rng.integers(3, 6))
+                for _ in range(3):
+                    a, b = rng.integers(0, tall), rng.integers(0, long)
+                    block[a:a + 5, b:b + 12] -= 1
+                block[:, -5:-2] -= 1
+                block[-5:-2] -= 1
+                block[:2] += 1
+                block[-3:], block[:, -3:] = 1, 1
+                tone[y:y + tall, across] = block
+                x += long
+            y += tall
+    image = np.array([rgb(c) for c in ramp], np.uint8)[np.clip(tone, 0, 7)]
+    Image.fromarray(image).save(GORGE / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
 if __name__ == "__main__":
     DOWNTOWN.mkdir(exist_ok=True)
     FROST.mkdir(exist_ok=True)
@@ -2472,13 +2526,15 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
             frost(name)
         elif name in STREET_TEXTURES:
             street(name)
+        elif name in GORGE_TEXTURES:
+            gorge(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:

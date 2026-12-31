@@ -1,79 +1,91 @@
 extends "res://content/modes/racers/course.gd"
-## A snowboard hill: a winding half-pipe with ramps, rollers and rails, and orange fences that guide the turns.
-## The snow is one surface: ground() says how high it is anywhere. U is how far somewhere is from the middle of the pipe.
+## An old road of ice down a gorge: a narrow winding chute with steep banks, timber ramps, fallen logs, and barricades of
+## stakes that guide the turns. Its looks are those of Frostbite Run and the castles.
+## The ground is one surface: ground() says how high it is anywhere. U is how far somewhere is from the middle of the chute.
 
-const Fence := preload("res://content/maps/powder_run/stun_fence.gd")
+const Barricade := preload("res://content/maps/powder_run/stun_fence.gd")
 const Peaks := preload("res://content/maps/powder_run/peaks.gd")
 const SNOW := preload("res://content/maps/frostfall_surf/snow.png")
+const ICE := preload("res://content/maps/frostfall_surf/ice.png")
+const ROCK := preload("res://content/maps/frostfall_surf/rock.png")
+const GLACIER := preload("res://content/maps/frostfall_surf/glacier.png")
+const TIMBER := preload("res://content/maps/powder_run/timber.png")
+const MASONRY := preload("res://content/maps/powder_run/masonry.png")
+const TURRET := preload("res://content/maps/cloud_turrets/turret.obj")
+const LOOKOUT := preload("res://content/maps/cloud_turrets/lookout.obj")
+const START := preload("res://content/banners/start_banner/start_banner.tscn")
+const FINISH_BANNER := preload("res://content/banners/finish_banner/finish_banner.tscn")
 
 const FINISH := -556.0
-const FLAT := 7.0 ## Half as wide as the bottom of the pipe.
-const CURVE_END := 16.0 ## Up to here the sides get steeper,
-const LIP := 17.2 ## and here they end in a ledge
-const LEDGE := 20.5 ## this wide. Behind it the snow goes up to the net.
-const NET := 27.0
-const WALL := 0.85 ## How steep the sides get. Beyond 1 nobody can ride there.
-const SWING := 12.0 ## How far the turns go to the side,
+const FLAT := 3.5 ## Half as wide as the bottom of the chute.
+const CURVE_END := 8.5 ## Up to here the banks get steeper,
+const LIP := 11.0 ## and here they end in a ledge of snow.
+const FENCE := 14.5 ## Nobody gets past this.
+const CLIFF := 16.0 ## The sides of the gorge, from here
+const CLIFF_END := 19.0 ## to here.
+const BANK := 0.9 ## How steep the banks get. Beyond 1 nobody can ride there.
+const SWING := 13.0 ## How far the turns go to the side,
 const TURN := 150.0 ## and how long a left and a right one are together.
 const ROW := 2.0
-const COLUMNS: Array[float] = [-78.0, -58.0, -42.0, -33.0, -27.0, -20.5, -17.2, -16.0, -14.0, -12.0, -9.5, -7.0, 0.0, 7.0, 9.5, 12.0, 14.0, 16.0, 17.2, 20.5, 27.0, 33.0, 42.0, 58.0, 78.0]
+const COLUMNS: Array[float] = [-78.0, -58.0, -42.0, -30.0, -19.0, -16.0, -14.5, -11.6, -11.0, -8.5, -6.8, -5.2, -3.5, 0.0, 3.5, 5.2, 6.8, 8.5, 11.0, 11.6, 14.5, 16.0, 19.0, 30.0, 42.0, 58.0, 78.0]
 const PIECE := 40 ## Rows in one mesh.
 
 ## Rows of humps right across the bottom: [first Z, how many]. Each is HUMP long.
-const ROLLERS: Array[Array] = [[-96, 3], [-248, 4], [-404, 3]]
+const ROLLERS: Array[Array] = [[-96, 3], [-244, 3], [-404, 3]]
 const HUMP := 11.0
 const HUMP_HEIGHT := 0.42
 
-const ORANGE := Color("f0641e")
-const BLUE := Color("2f6fb5")
-const RED := Color("c93a34")
-const PACKED := Color("a4c6e6") ## Ice that is ridden smooth: the sides of the pipe and the ramps, so that their shape shows.
+const PLANK := Color.WHITE
+const BARK := Color("9a8a7c")
+const OLD_STONE := Color("c9cdd6")
+const DEEP := Color("9fb6cc") ## The banks, a little darker than the bottom, so that their shape shows.
 
 ## [what, U, Z].
 const THINGS: Array[Array] = [
-	["kicker", 0, -22], ["rail", -4, -40], ["rail", 4, -40],
-	["kicker", -4.5, -84], ["box", 4, -86], ["kicker", 0, -134],
-	["rail", 0, -166], ["rail", 5, -178], ["box", 0, -206],
-	["kicker", 0, -240], ["kicker", -4.5, -268], ["rail", -5, -300], ["rail", 5, -300],
-	["table", 0, -322], ["rail", -4, -350], ["box", 0, -366], ["kicker", 3, -380],
-	["rail", 0, -396], ["kicker", 4.5, -438], ["box", -4, -440],
-	["table", 0, -457], ["rail", -4.5, -496], ["rail", 0, -500], ["rail", 4.5, -496], ["kicker", 0, -512],
+	["ramp", 1.3, -18], ["log", -2.3, -38], ["log", 2.3, -38],
+	["wall", 2.0, -84], ["ramp", -1.0, -134], ["log", 2.0, -174],
+	["ramp", 1.6, -236], ["log", -2.4, -290], ["log", 2.4, -290],
+	["bridge", -1.0, -306], ["wall", 0, -392], ["wall", 2.2, -438],
+	["bridge", 1.0, -450], ["log", -2.4, -502], ["log", 2.4, -502], ["ramp", 0, -514],
 ]
-## Fences that reach in from the side: [U and Z of its outer end, U and Z of its inner end].
-const FENCES: Array[Array] = [
-	[-10.0, -56.0, -1.0, -68.0], [10.0, -108.0, 1.0, -120.0], [-10.0, -190.0, -0.5, -203.0], [10.0, -216.0, 1.0, -228.0],
-	[-10.0, -268.0, 0.0, -282.0], [10.0, -346.0, 1.0, -357.0], [-10.0, -366.0, -1.0, -378.0], [10.0, -412.0, 1.0, -425.0], [-10.0, -478.0, -1.0, -490.0],
+## Barricades that reach in from the side: [U and Z of the outer end, U and Z of the inner end].
+const BARRICADES: Array[Array] = [
+	[-9.5, -56.0, -1.8, -68.0], [9.5, -108.0, 1.8, -120.0], [-9.5, -190.0, -1.8, -203.0], [9.5, -216.0, 1.8, -228.0],
+	[-9.5, -266.0, -1.8, -278.0], [9.5, -346.0, 1.8, -357.0], [-9.5, -368.0, -1.8, -380.0], [9.5, -412.0, 1.8, -425.0], [-9.5, -478.0, -1.8, -490.0],
 ]
+## Ruined watchtowers along the edge of the gorge: [U, Z].
+const WATCHTOWERS: Array[Array] = [[17.5, -72], [-17.5, -146], [17.5, -206], [-17.5, -262], [17.5, -330], [-17.5, -398], [17.5, -462]]
 
 
 func _init() -> void:
-	top = 92.0
+	top = 84.0
 	soften = 3.0
-	profile = [[24, 0], [56, 12], [16, 0], [64, 12], [12, 0], [64, 16], [16, 0], [64, 12], [12, 0], [64, 12], [16, 0], [56, 12], [16, 0], [64, 16], [56, 0]]
+	profile = [[24, 0], [52, 11], [24, 0], [56, 12], [24, 0], [52, 12], [24, 0], [52, 11], [24, 0], [52, 11], [24, 0], [52, 12], [24, 0], [52, 15], [64, 0]]
 
 
 func _ready() -> void:
-	kit = Kit.new({snow = SNOW, paint = PAINT})
+	kit = Kit.new({snow = SNOW, ice = ICE, rock = ROCK, glacier = GLACIER, timber = TIMBER, masonry = MASONRY})
 	add_child(kit.body)
 	add_child(Peaks.new())
-	_lay_snow()
+	_lay_ground()
 	for thing in THINGS:
 		call("_" + thing[0], _at(thing[1], thing[2]))
-	for fence in FENCES:
-		_fence(_spot(fence[0], fence[1]), _spot(fence[2], fence[3]))
+	for line in BARRICADES:
+		_barricade(line)
 	kit.finish(self)
-	_nets()
+	_fences()
 	kit.finish(self, false)
-	_lift()
-	gate(0.0, 12.0, ORANGE, middle(0.0))
-	start_lights(0.0, middle(0.0))
-	gate(FINISH, 12.0, BLUE, middle(FINISH))
+	_gatehouse(0.0, START, 0.35)
+	start_lights(0.6, middle(0.0)) # In front of the beams.
+	_gatehouse(FINISH, FINISH_BANNER, 0.35)
+	for spot in WATCHTOWERS:
+		_model(LOOKOUT, _spot(spot[0], spot[1]) + Vector3.UP * 2.0)
 	kit.finish(self)
-	_plant_trees()
-	add_footing(LEDGE, FLAT, 4.0)
+	_plant()
+	add_footing(FENCE, FLAT, 4.0)
 
 
-# --- The snow --------------------------------------------------------------
+# --- The ground ------------------------------------------------------------
 
 func middle(z: float) -> float:
 	return SWING * sin(TAU * (z + 30.0) / TURN) * smoothstep(-30.0, -80.0, z) * smoothstep(FINISH, FINISH + 70.0, z)
@@ -92,16 +104,16 @@ func ground(x: float, z: float) -> float:
 func _snow_at(u: float, z: float) -> float:
 	var a := absf(u)
 	var y := height(z)
-	var tall := lerpf(0.35, 1.0, smoothstep(0.0, -36.0, z) * smoothstep(FINISH - 8.0, FINISH + 40.0, z))
+	var tall := smoothstep(-2.0, -34.0, z) * smoothstep(FINISH, FINISH + 36.0, z) # Level at the start and the finish.
 	if a > FLAT:
-		var up := WALL * pow(minf(a, CURVE_END) - FLAT, 2.0) / (2.0 * (CURVE_END - FLAT))
-		up += WALL * clampf(a - CURVE_END, 0.0, LIP - CURVE_END)
-		up += 0.42 * maxf(a - LEDGE, 0.0)
-		if a > NET:
-			up += (a - NET) * (0.12 + 0.1 * sin(z * 0.05 + signf(u) * 2.0))
-		y += up * tall
-	if a < 9.5:
-		y += _hump(z) * (1.0 - smoothstep(FLAT, 9.5, a))
+		var up := BANK * pow(minf(a, CURVE_END) - FLAT, 2.0) / (2.0 * (CURVE_END - FLAT))
+		up += BANK * clampf(a - CURVE_END, 0.0, LIP - CURVE_END)
+		y += (up + 0.3 * clampf(a - LIP, 0.0, 0.6)) * tall
+	if a > CLIFF: # In uneven steps, with snow on top.
+		y += clampf((a - CLIFF) / (CLIFF_END - CLIFF), 0.0, 1.0) * (6.0 + 2.5 * sin(z * 0.11 + signf(u)) + 1.5 * sin(z * 0.37 + a))
+		y += maxf(a - CLIFF_END, 0.0) * (0.3 + 0.12 * sin(z * 0.05 + signf(u) * 2.0))
+	if a < FLAT + 2.5:
+		y += _hump(z) * (1.0 - smoothstep(FLAT, FLAT + 2.5, a))
 	return y
 
 
@@ -123,7 +135,7 @@ func _at(u: float, z: float) -> Transform3D:
 	return on_ground(spot.x, z, atan2(middle(z + 0.5) - middle(z - 0.5), 1.0))
 
 
-func _lay_snow() -> void:
+func _lay_ground() -> void:
 	var rows: Array[PackedVector3Array] = []
 	var end: float = stretches(true)[-1][1]
 	for i in int((from - end) / ROW) + 1:
@@ -133,35 +145,43 @@ func _lay_snow() -> void:
 			row.append(_spot(u, z))
 		rows.append(row)
 	var body := StaticBody3D.new()
-	body.name = "Snow"
+	body.name = "Ground"
 	body.collision_mask = 0
 	add_child(body)
-	var net_left := COLUMNS.find(-NET)
-	var net_right := COLUMNS.find(NET)
+	var left := COLUMNS.find(-FENCE)
+	var right := COLUMNS.find(FENCE)
 	for first in range(0, rows.size() - 1, PIECE):
 		var faces := PackedVector3Array()
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		surface.set_smooth_group(0)
+		var surfaces: Dictionary[Texture2D, SurfaceTool] = {}
+		for look: Texture2D in [ICE, SNOW, GLACIER, ROCK]:
+			surfaces[look] = SurfaceTool.new()
+			surfaces[look].begin(Mesh.PRIMITIVE_TRIANGLES)
+			surfaces[look].set_smooth_group(0 if look == ICE else -1) # The rest is faceted, like the mountains.
 		for i in range(first, mini(first + PIECE, rows.size() - 1)):
 			for j in COLUMNS.size() - 1:
 				var at: Array[Vector3] = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]
+				var u := (COLUMNS[j] + COLUMNS[j + 1]) / 2.0
+				var cliff := absf(u) > CLIFF and absf(u) < CLIFF_END
+				var look := ICE if absf(u) < LIP else (GLACIER if (i / 7 + j) % 3 else ROCK) if cliff else SNOW
 				for k: int in [0, 2, 1, 0, 3, 2]:
-					var u := COLUMNS[j + (1 if k in [1, 2] else 0)]
-					surface.set_color(Color.WHITE.lerp(PACKED, smoothstep(FLAT, CURVE_END, absf(u)) if absf(u) <= LIP else 0.0))
-					surface.set_uv(Vector2(at[k].x, at[k].z) / Kit.TEXTURE_SIZE)
-					surface.add_vertex(at[k])
-					if j >= net_left and j < net_right:
+					var edge := absf(COLUMNS[j + (1 if k in [1, 2] else 0)])
+					surfaces[look].set_color(Color.WHITE.lerp(DEEP, smoothstep(FLAT, CURVE_END, edge)) if look == ICE else OLD_STONE if look == ROCK else Color.WHITE)
+					surfaces[look].set_uv(Vector2(at[k].z, -at[k].y) / Kit.TEXTURE_SIZE if cliff else Vector2(at[k].x, at[k].z) / Kit.TEXTURE_SIZE)
+					surfaces[look].add_vertex(at[k])
+					if j >= left and j < right:
 						faces.append(at[k])
-			for j: int in [net_left, net_right]: # Nobody gets over the nets.
+			for j: int in [left, right]: # Nobody gets over the fences.
 				var a := rows[i][j]
 				var b := rows[i + 1][j]
 				var up := Vector3.UP * 30.0
 				faces.append_array([a, b, b + up, a, b + up, a + up])
-		surface.generate_normals()
-		surface.set_material(Kit._material(SNOW))
+		var mesh := ArrayMesh.new()
+		for look in surfaces:
+			surfaces[look].generate_normals()
+			surfaces[look].set_material(Kit._material(look))
+			surfaces[look].commit(mesh)
 		var visual := MeshInstance3D.new()
-		visual.mesh = surface.commit()
+		visual.mesh = mesh
 		add_child(visual)
 		var skin := ConcavePolygonShape3D.new()
 		skin.set_faces(faces)
@@ -170,178 +190,194 @@ func _lay_snow() -> void:
 		collision.shape = skin
 		body.add_child(collision)
 	for z: float in [from, end]:
-		barrier(Vector3(0, height(z) + 15.0, z), Vector3(NET * 2.5, 40.0, 1.0))
-		for i in 14: # A bank of snow behind it.
-			var x := (i - 6.5) * 4.2
-			kit.block(&"snow", Transform3D(Basis.IDENTITY, Vector3(x, ground(x, z) - 0.5, z + signf(z) * 0.8)), Kit.corners_of(Vector3(4.3, 2.2 + (i * 7 % 3) * 0.4, 3.0), Vector2(3.4, 1.2)))
+		barrier(Vector3(0, height(z) + 15.0, z), Vector3(FENCE * 2.5, 40.0, 1.0))
+		for i in 12: # Fallen rocks close off the road.
+			var x := (i - 5.5) * 3.2
+			var tall := 3.5 + (i * 7 % 4) * 0.9
+			var place := Transform3D(Basis(Vector3.UP, i * 0.7), Vector3(x, ground(x, z) - 0.6, z + signf(z) * 1.6))
+			kit.block(&"rock", place, Kit.corners_of(Vector3(4.4, tall, 3.6), Vector2(2.8, 2.0), Vector2(0.4, 0.2)), OLD_STONE)
+			kit.block(&"snow", place, Transform3D(Basis.IDENTITY, Vector3(0.4, tall - 0.05, 0.2)) * Kit.corners_of(Vector3(2.9, 0.35, 2.1), Vector2(2.3, 1.5)))
 
 
 # --- What to ride on -------------------------------------------------------
 
-func _kicker(place: Transform3D) -> void:
-	wedge(&"snow", place.translated_local(Vector3.DOWN * 0.03), 4.6, 5.5, 1.5, PACKED)
-	_edge_paint(place, 4.6, 5.5, 1.5, BLUE)
+## Planks on a frame of beams.
+func _ramp(place: Transform3D) -> void:
+	_boards(place, 3.4, 5.5, 1.5)
 
 
-## A line of paint at the top of a ramp, so that people see it coming.
-func _edge_paint(place: Transform3D, wide: float, long: float, tall: float, tint: Color) -> void:
+func _boards(place: Transform3D, wide: float, long: float, tall: float) -> void:
+	wedge(&"timber", place.translated_local(Vector3.DOWN * 0.03), wide, long, tall, PLANK)
 	var slope := place * Transform3D(Basis(Vector3.RIGHT, atan(tall / long)), Vector3.ZERO)
+	var far := sqrt(long * long + tall * tall)
 	for side: int in [-1, 1]:
-		kit.box(&"paint", slope, Vector3(side * (wide / 2.0 - 0.1), -0.02, -long / 2.0), Vector3(0.14, 0.03, long), tint)
-	kit.box(&"paint", slope, Vector3(0, -0.02, -sqrt(long * long + tall * tall) + 0.25), Vector3(wide, 0.03, 0.4), tint)
+		kit.box(&"timber", slope, Vector3(side * (wide / 2.0 + 0.06), -0.25, -far / 2.0), Vector3(0.2, 0.3, far), BARK)
+		kit.box(&"timber", place, Vector3(side * (wide / 2.0 + 0.06), -0.4, -long + 0.12), Vector3(0.24, tall + 0.36, 0.24), BARK)
 
 
 ## Up, along and down again, or right over it.
-func _table(place: Transform3D) -> void:
-	place = place.translated_local(Vector3.DOWN * 0.03)
-	wedge(&"snow", place, 7.0, 6.5, 1.7, PACKED)
-	_edge_paint(place, 7.0, 6.5, 1.7, RED)
-	kit.box(&"snow", place, Vector3(0, -0.5, -9.0), Vector3(7.0, 2.2, 5.0), PACKED)
-	kit.solid_box(place, Vector3(0, -0.5, -9.0), Vector3(7.0, 2.2, 5.0))
-	wedge(&"snow", place * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -18.0)), 7.0, 6.5, 1.7, PACKED)
+func _bridge(place: Transform3D) -> void:
+	_boards(place, 4.4, 6.5, 1.7)
+	var deck := Vector3(4.4, 0.25, 5.0)
+	kit.box(&"timber", place, Vector3(0, 1.45, -9.0), deck, PLANK)
+	kit.solid_box(place, Vector3(0, -0.5, -9.0), Vector3(4.4, 2.2, 5.0))
+	kit.box(&"masonry", place, Vector3(0, -0.6, -9.0), Vector3(4.0, 2.05, 4.8), OLD_STONE)
+	_boards(place * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -18.0)), 4.4, 6.5, 1.7)
 
 
-func _rail(place: Transform3D) -> void:
-	rail(place, 9.0, 0.65, ORANGE)
+## A fallen tree without its branches, with snow left on top of its ends.
+func _log(place: Transform3D) -> void:
+	var trunk := place * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3.UP * 0.34)
+	kit.drum(&"timber", trunk, 0.34, 9.0, BARK)
+	for x: float in [-2.6, 0.9, 3.0]:
+		kit.box(&"timber", trunk, Vector3(x, -0.1, 0.3), Vector3(0.16, 0.2, 0.42), BARK)
+	kit.solid_box(place, Vector3.DOWN * 0.2, Vector3(0.36, 0.88, 9.0))
+	_way_up(place, 4.5, 0.68)
 
 
-## A wide wooden box to slide along.
-func _box(place: Transform3D) -> void:
-	kit.box(&"paint", place, Vector3.DOWN * 0.3, Vector3(1.2, 0.85, 7.0), BLUE)
-	kit.box(&"paint", place, Vector3.UP * 0.55, Vector3(1.24, 0.06, 7.04), Color.WHITE)
-	kit.solid_box(place, Vector3.DOWN * 0.3, Vector3(1.2, 0.91, 7.0))
+## What is left of a wall, just high enough to hop on.
+func _wall(place: Transform3D) -> void:
+	kit.box(&"masonry", place, Vector3.DOWN * 0.3, Vector3(1.0, 0.85, 7.0), OLD_STONE)
+	kit.box(&"masonry", place, Vector3.UP * 0.55, Vector3(1.16, 0.12, 7.1), Color.WHITE)
+	for i in 3: # Stones that came off.
+		var stone := place.translated_local(Vector3(0.95 if i % 2 else -0.95, -0.08, 2.4 - i * 2.3)).rotated_local(Vector3.UP, i * 0.8)
+		kit.box(&"masonry", stone, Vector3.ZERO, Vector3(0.5, 0.34, 0.4), OLD_STONE)
+	kit.solid_box(place, Vector3.DOWN * 0.3, Vector3(1.0, 0.97, 7.0))
+	_way_up(place, 3.5, 0.67)
 
 
-## Orange netting between poles with flags, from one spot to another.
-func _fence(a: Vector3, b: Vector3) -> void:
-	var tall := 1.2
+## A few planks up onto the near end of something, so that nobody at speed runs into it head on.
+func _way_up(place: Transform3D, near: float, tall: float) -> void:
+	wedge(&"timber", place.translated_local(Vector3(0, -0.03, near + 2.6)), 1.3, 2.7, tall + 0.04, PLANK)
+
+
+## Sharpened stakes, tied to a beam, with torn red cloth so that people see them coming.
+func _barricade(line: Array) -> void:
+	var a := _spot(line[0], line[1])
+	var b := _spot(line[2], line[3])
 	var flat := Vector3(b.x - a.x, 0, b.z - a.z)
-	var count := roundi(flat.length() / 2.2)
 	var turn := Basis(Vector3.UP, atan2(-flat.z, flat.x))
+	var count := roundi(flat.length() / 0.75)
 	var points: Array[Vector3] = []
 	for i in count + 1:
 		var at := a.lerp(b, float(i) / count)
 		points.append(Vector3(at.x, ground(at.x, at.z), at.z))
-	for i in count:
-		var from_here := points[i] - turn.z * 0.08
-		var to_there := points[i + 1] - turn.z * 0.08
-		var low := Vector3.DOWN * 0.2
-		var up := Vector3.UP * tall
-		var thick := turn.z * 0.16
-		kit.solid(Transform3D.IDENTITY, PackedVector3Array([from_here + low, to_there + low, from_here + up, to_there + up,
-			from_here + low + thick, to_there + low + thick, from_here + up + thick, to_there + up + thick]))
-		_netting(points[i], points[i + 1], tall, ORANGE)
-	for i in count + 1:
-		var place := Transform3D(turn, points[i])
-		kit.box(&"paint", place, Vector3.DOWN * 0.2, Vector3(0.09, tall + 0.35, 0.09), DARK)
-		if i % 2 == 0 or i == count:
-			_flag(points[i], ORANGE, 3.0 if i == count else 2.3)
-	var area := Fence.new()
-	var shape := BoxShape3D.new()
-	var slant := Basis.looking_at(b - a, Vector3.UP) * Basis(Vector3.UP, PI / 2.0) # Its X goes along the fence, up and down hill too.
-	shape.size = Vector3(a.distance_to(b) + 0.3, tall, 1.7)
-	var collision := CollisionShape3D.new()
-	collision.shape = shape
-	collision.position.y = tall / 2.0 - 0.15
-	area.add_child(collision)
-	area.transform = Transform3D(slant, (a + b) / 2.0)
-	add_child(area)
-
-
-## Bands with gaps, which look like a net from any distance.
-func _netting(a: Vector3, b: Vector3, tall: float, tint: Color) -> void:
-	var side := (b - a).cross(Vector3.UP).normalized() * 0.03
-	for i in 4:
-		var low := Vector3.UP * (0.12 + i * (tall - 0.12) / 4.0)
-		var high := low + Vector3.UP * (tall - 0.12) / 4.0 * 0.72
-		for hand: float in [-1.0, 1.0]:
-			kit.face(&"paint", [a + low + side * hand, b + low + side * hand, b + high + side * hand, a + high + side * hand], side * hand, tint,
-				[Vector2(0, 0), Vector2(2, 0), Vector2(2, 0.3), Vector2(0, 0.3)])
-
-
-func _flag(at: Vector3, tint: Color, tall: float) -> void:
-	var place := Transform3D(Basis.IDENTITY, at)
-	kit.box(&"paint", place, Vector3.DOWN * 0.2, Vector3(0.07, tall + 0.2, 0.07), Color.WHITE)
-	kit.block(&"paint", place.translated_local(Vector3(0.45, tall - 0.62, 0)), PackedVector3Array([Vector3(-0.42, 0, 0.02), Vector3(0.4, 0.22, 0.02), Vector3(0.4, 0.22, -0.02), Vector3(-0.42, 0, -0.02),
-		Vector3(-0.42, 0.6, 0.02), Vector3(0.4, 0.4, 0.02), Vector3(0.4, 0.4, -0.02), Vector3(-0.42, 0.6, -0.02)]), tint)
-
-
-## Along both sides of the whole hill, with flags in turn.
-func _nets() -> void:
-	var step := 8.0
-	for side: int in [-1, 1]:
-		for i in int((from - FINISH) / step) + 3:
-			var z := from - i * step
-			var a := _spot(side * (NET - 0.1), z)
-			_netting(a, _spot(side * (NET - 0.1), z - step), 1.5, ORANGE)
-			kit.box(&"paint", Transform3D(Basis.IDENTITY, a), Vector3.DOWN * 0.3, Vector3(0.1, 1.9, 0.1), DARK)
-			if i % 3 == 0:
-				_flag(_spot(side * LEDGE, z), RED if side < 0 else BLUE, 2.6)
+		var tall := 1.25 + (i * 5 % 4) * 0.13
+		var stake := Transform3D(turn * Basis(Vector3.BACK, (i * 7 % 5 - 2) * 0.05) * Basis(Vector3.RIGHT, 0.12 if i % 2 else -0.12), points[i] + Vector3.DOWN * 0.3)
+		kit.box(&"timber", stake, Vector3.ZERO, Vector3(0.26, tall, 0.26), BARK)
+		kit.block(&"timber", stake.translated_local(Vector3.UP * tall), Kit.corners_of(Vector3(0.26, 0.42, 0.26), Vector2.ONE * 0.03), PLANK)
+	for i in range(0, count, 4):
+		var c := points[i]
+		var d := points[mini(i + 4, count)]
+		var slant := Basis.looking_at(d - c, Vector3.UP) * Basis(Vector3.UP, PI / 2.0) # Its X goes along the stakes, up and down hill too.
+		var long := c.distance_to(d)
+		var place := Transform3D(slant, (c + d) / 2.0)
+		kit.box(&"timber", place, Vector3(0, 0.62, 0), Vector3(long + 0.2, 0.18, 0.4), PLANK)
+		kit.solid_box(place, Vector3.DOWN * 0.3, Vector3(long, 1.5, 0.2))
+		kit.block(&"snow", place, PackedVector3Array([Vector3(-0.55, 0.12, 0.24), Vector3(0.35, 0.3, 0.24), Vector3(0.35, 0.3, -0.24), Vector3(-0.55, 0.12, -0.24),
+			Vector3(-0.6, 0.84, 0.22), Vector3(0.6, 0.84, 0.22), Vector3(0.6, 0.84, -0.22), Vector3(-0.6, 0.84, -0.22)]), Color("a8322a"))
+		var area := Barricade.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(long + 0.1, 1.2, 1.7)
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		collision.position.y = 0.45
+		area.add_child(collision)
+		area.transform = place
+		add_child(area)
 
 
 # --- The surroundings ------------------------------------------------------
 
-## A chairlift up the side of the hill.
-func _lift() -> void:
-	var tops: Array[Vector3] = []
-	for i in 10:
-		var z := 10.0 - i * 64.0
-		var foot := _spot(38.0, z)
-		foot.x = 44.0
-		foot.y = ground(44.0, z)
-		var place := Transform3D(Basis.IDENTITY, foot)
-		kit.box(&"paint", place, Vector3.DOWN, Vector3(0.6, 12.0, 0.6), Color("6d7681"))
-		kit.box(&"paint", place, Vector3(0, 10.8, 0), Vector3(5.4, 0.35, 0.45), Color("6d7681"))
-		tops.append(foot + Vector3.UP * 11.2)
-	for i in tops.size() - 1:
-		for side: int in [-1, 1]:
-			var out := Vector3.RIGHT * side * 2.5
-			var a := tops[i] + out
-			var b := tops[i + 1] + out
-			var place := Transform3D(Basis.looking_at(b - a), a)
-			kit.box(&"paint", place, Vector3(0, 0, -a.distance_to(b) / 2.0), Vector3(0.07, 0.07, a.distance_to(b)), DARK, [1])
-			for j in 3:
-				var chair := Transform3D(Basis.IDENTITY, a.lerp(b, (j + 0.5) / 3.0))
-				kit.box(&"paint", chair, Vector3.DOWN * 2.2, Vector3(0.07, 2.2, 0.07), DARK)
-				kit.box(&"paint", chair, Vector3.DOWN * 2.3, Vector3(1.8, 0.1, 0.6), RED)
-				kit.box(&"paint", chair, Vector3(0, -2.2, 0.3), Vector3(1.8, 0.7, 0.08), RED)
-	kit.finish(self, false)
+## Rough posts and rails along both edges.
+func _fences() -> void:
+	var step := 5.0
+	for side: int in [-1, 1]:
+		for i in int((from - FINISH) / step) + 4:
+			var z := from - i * step
+			var a := _spot(side * FENCE, z)
+			var b := _spot(side * FENCE, z - step)
+			var lean := Transform3D(Basis(Vector3.BACK, (i * 5 % 7 - 3) * 0.03), a)
+			kit.box(&"timber", lean, Vector3.DOWN * 0.3, Vector3(0.24, 1.7, 0.24), BARK)
+			kit.block(&"snow", lean.translated_local(Vector3.UP * 1.38), Kit.corners_of(Vector3(0.34, 0.16, 0.34), Vector2.ONE * 0.16))
+			var way := Transform3D(Basis.looking_at(b - a), (a + b) / 2.0)
+			for y: float in [0.45, 1.0]:
+				kit.box(&"timber", way, Vector3(0, y, 0), Vector3(0.1, 0.16, a.distance_to(b) + 0.3), PLANK)
 
 
-## One mesh of a snowy fir, drawn wherever there is room outside the nets.
-func _plant_trees() -> void:
-	var tree := Kit.new({snow = SNOW, paint = PAINT})
+## Two towers with a bridge of beams between them, and a banner on it.
+func _gatehouse(z: float, banner: PackedScene, forward: float) -> void:
+	var x := middle(z)
+	var y := height(z)
+	for side: int in [-1, 1]:
+		var at := Vector3(x + side * 15.4, y + 6.0, z)
+		_model(TURRET, at)
+		kit.solid_box(Transform3D(Basis.IDENTITY, at), Vector3.DOWN * 8.0, Vector3(11.0, 12.0, 11.0))
+	var place := Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+	for back: float in [-0.7, 0.7]:
+		kit.box(&"timber", place, Vector3(0, 5.6, back), Vector3(20.0, 0.45, 0.35), BARK)
+		kit.box(&"timber", place, Vector3(0, 7.0, back), Vector3(20.0, 0.25, 0.25), BARK)
+		for i in 9:
+			kit.box(&"timber", place, Vector3((i - 4) * 2.4, 6.0, back), Vector3(0.22, 1.05, 0.22), BARK)
+	for i in 5: # The deck, in lengths of plank.
+		kit.box(&"timber", place, Vector3((i - 2) * 4.0, 6.0, 0), Vector3(3.96, 0.12, 1.7), PLANK)
+	for side: int in [-1, 1]:
+		var flag := banner.instantiate() as Node3D
+		flag.position = Vector3(x + side * 7.6, y, z + forward)
+		add_child(flag)
+	for i in 24: # The line itself, laid in stone.
+		kit.ground(&"masonry", [place * Vector3(i * 0.8 - 9.6, 0.03, 0.4), place * Vector3(i * 0.8 - 8.8, 0.03, 0.4),
+			place * Vector3(i * 0.8 - 8.8, 0.03, -0.4), place * Vector3(i * 0.8 - 9.6, 0.03, -0.4)], Color.WHITE if i % 2 else Color("6f7078"))
+
+
+func _model(mesh: Mesh, at: Vector3) -> void:
+	var visual := MeshInstance3D.new()
+	visual.mesh = mesh
+	visual.material_override = Kit._material(load(mesh.resource_path.replace(".obj", ".png")))
+	visual.position = at
+	add_child(visual)
+
+
+## Dark firs and boulders on top of the gorge.
+func _plant() -> void:
+	var tree := Kit.new({snow = SNOW, timber = TIMBER, rock = ROCK})
 	tree.body.free()
-	tree.box(&"paint", Transform3D.IDENTITY, Vector3.DOWN * 0.6, Vector3(0.45, 1.8, 0.45), Color("4b3629"))
-	for i in 3:
-		var place := Transform3D(Basis(Vector3.UP, i * 0.6), Vector3.UP * (0.9 + i * 1.5))
-		var wide := 3.4 - i * 0.85
-		tree.block(&"paint", place, Kit.corners_of(Vector3(wide, 1.5, wide), Vector2.ONE * wide * 0.42), Color("2f4a3c"))
-		tree.block(&"snow", place.translated_local(Vector3.UP * 1.1), Kit.corners_of(Vector3(wide * 0.62, 0.75, wide * 0.62), Vector2.ONE * wide * (0.3 if i < 2 else 0.03)))
+	tree.box(&"timber", Transform3D.IDENTITY, Vector3.DOWN * 0.6, Vector3(0.45, 1.8, 0.45), BARK)
+	for i in 4:
+		var place := Transform3D(Basis(Vector3.UP, i * 0.6), Vector3.UP * (0.9 + i * 1.15))
+		var wide := 3.2 - i * 0.68
+		tree.block(&"rock", place, Kit.corners_of(Vector3(wide, 1.5, wide), Vector2.ONE * wide * (0.38 if i < 3 else 0.02)), Color("5c7a66"))
+		tree.block(&"snow", place.translated_local(Vector3(0.1, 0.98, 0.1)), Kit.corners_of(Vector3(wide * 0.56, 0.56, wide * 0.56), Vector2.ONE * wide * (0.34 if i < 3 else 0.02)))
+	_scatter(tree, 230, Vector2(21.0, 74.0), Vector2(1.1, 2.3), 5)
+	var boulder := Kit.new({snow = SNOW, rock = ROCK})
+	boulder.body.free()
+	boulder.block(&"rock", Transform3D.IDENTITY, Kit.corners_of(Vector3(2.4, 1.6, 2.0), Vector2(1.4, 1.0), Vector2(0.3, -0.1)), OLD_STONE)
+	boulder.block(&"rock", Transform3D(Basis(Vector3.UP, 0.7), Vector3(1.2, 0, 0.5)), Kit.corners_of(Vector3(1.5, 0.9, 1.4), Vector2(0.8, 0.7)), OLD_STONE)
+	boulder.block(&"snow", Transform3D(Basis.IDENTITY, Vector3(0.3, 1.55, -0.1)), Kit.corners_of(Vector3(1.5, 0.22, 1.1), Vector2(1.1, 0.7)))
+	_scatter(boulder, 90, Vector2(20.0, 44.0), Vector2(0.8, 2.2), 9)
+
+
+## Draws one mesh in many places outside the fences, between these distances from the middle.
+func _scatter(what: Kit, count: int, away: Vector2, sizes: Vector2, seed_number: int) -> void:
 	var holder := Node3D.new()
-	var mesh := tree.finish(holder).mesh
+	var mesh := what.finish(holder).mesh
 	holder.free()
 	var random := RandomNumberGenerator.new()
-	random.seed = 5
+	random.seed = seed_number
 	var spots: Array[Transform3D] = []
-	for i in 260:
-		var z := random.randf_range(from, stretches(true)[-1][1])
-		var u := random.randf_range(31.0, 74.0) * (1 if i % 2 else -1)
-		var at := _spot(u, z)
-		if absf(at.x - 44.0) < 5.0:
-			continue
-		at.y -= 0.6
-		spots.append(Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(1.1, 2.3)), at))
+	for i in count:
+		var at := _spot(random.randf_range(away.x, away.y) * (1 if i % 2 else -1), random.randf_range(from, stretches(true)[-1][1]))
+		spots.append(Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(sizes.x, sizes.y)), at + Vector3.DOWN * 0.5))
 	# In a few groups, so that those out of sight aren't drawn.
 	spots.sort_custom(func(a: Transform3D, b: Transform3D) -> bool: return a.origin.z > b.origin.z)
 	for first in range(0, spots.size(), 50):
 		var group := spots.slice(first, first + 50)
-		var trees := MultiMesh.new()
-		trees.transform_format = MultiMesh.TRANSFORM_3D
-		trees.mesh = mesh
-		trees.instance_count = group.size()
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = mesh
+		many.instance_count = group.size()
 		for i in group.size():
-			trees.set_instance_transform(i, group[i])
+			many.set_instance_transform(i, group[i])
 		var visual := MultiMeshInstance3D.new()
-		visual.multimesh = trees
+		visual.multimesh = many
 		add_child(visual)

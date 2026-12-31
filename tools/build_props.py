@@ -1915,28 +1915,6 @@ def skateboard():
     return parts, False, PROPS.parent / "items/skateboard", 512
 
 
-def snowboard():
-    """The Snowboard item, held and ridden like the Skateboard: one long plank on the snow, with bindings as high as the wheels are there."""
-    grip = np.array([.112, -.1, 0])
-
-    def paint_job(image, at):  # Stripes on the bottom and the top: worn paint over the wood.
-        at = at - grip
-        worn = np.sin(at[..., 0] * 90) + np.sin(at[..., 1] * 71) < 1.5
-        y = at[..., 1] - .34
-        image[worn] = np.array([rgb(c) for c in ("2d5a80", "e07a35", "ddd6c6")])[np.where(abs(y) > .5, 1, np.where(abs(y + at[..., 0] * .8) < .05, 2, np.where(abs(y + at[..., 0] * .8) < .11, 1, 0)))][worn]
-
-    parts = [limb((0, -.16, -.098), (0, .84, -.098), .135, .014, 0, None, decal=paint_job)]
-    for end, way in ((.84, 1), (-.16, -1)):  # The turned-up ends.
-        parts.append(limb((0, end, -.098), (0, end + way * .13, -.078), (.135, .12), .014, .03, None, decal=paint_job))
-        parts.append(limb((0, end + way * .13, -.078), (0, end + way * .22, -.04), (.12, .055), .014, .05, None, decal=paint_job))
-    for y in (.13, .55):  # The bindings.
-        parts.append(limb((-.105, y, -.045), (.105, y, -.045), .055, .042, -.1, "black"))
-        parts.append(limb((-.105, y, .0), (.105, y, .0), .06, .012, .05, "steel"))
-        parts.append(limb((-.12, y, .0), (-.12, y, .13), .05, .012, -.05, "black", (1, 0, 0)))
-    parts = [(boards, nails, turn, offset + grip) for boards, nails, turn, offset in parts]
-    return parts, False, PROPS.parent / "items/snowboard", 512
-
-
 def item_icon(name, turn, scale, middle):
     """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left."""
     folder = PROPS.parent / "items" / name
@@ -3116,7 +3094,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "snowboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
@@ -3125,9 +3103,9 @@ if __name__ == "__main__":
         build(name, *globals()[name]())
         if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))
-        if name in ("skateboard", "snowboard"):
+        if name == "skateboard":
             a, b = np.radians(-45), np.radians(145)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62 if name == "skateboard" else 44, np.array([.112, .24, -.03]))
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
         if name == "saw_blade":
             half_blades()

@@ -9,4 +9,3 @@ display_name = "Powder Run"
 scene = ExtResource("scene")
 ambience = &"wind_loop"
 race = true
-race_board = &"snowboard"
