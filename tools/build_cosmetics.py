@@ -6634,23 +6634,23 @@ def skate_helmet():
     As roomy as the bucket."""
     cloth = Cloth()
     LINING, SHELL = range(2)
-    HEAD, MIDDLE, WIDEST = {"head": 1}, .010, 1.786
-    core = lambda at: Vector((0, MIDDLE, min(at.z, 1.78)))
+    HEAD, MIDDLE, WIDEST = {"head": 1}, .010, 1.760
+    core = lambda at: Vector((0, MIDDLE, min(at.z, 1.754)))
     turns = (0, 22, 45, 67, 90, 112, 135, 157, 180)
-    edge = lambda turn: np.interp(turn, (0, 45, 67, 90, 112, 135, 180), (1.750, 1.746, 1.732, 1.714, 1.690, 1.670, 1.660))
+    edge = lambda turn: np.interp(turn, (0, 45, 67, 90, 112, 135, 180), (1.724, 1.720, 1.706, 1.688, 1.664, 1.644, 1.634))
 
     def spot(turn, z, out=0.0):
-        wide = float(np.interp(z, (1.655, 1.700, 1.740, WIDEST, 1.818, 1.846, 1.870, 1.888, 1.898), (.128, .132, .1345, .1350, .1275, .1100, .0810, .0470, .0180))) + out
+        wide = float(np.interp(z, (1.629, 1.674, 1.714, WIDEST, 1.792, 1.820, 1.844, 1.862, 1.872), (.128, .132, .1345, .1350, .1275, .1100, .0810, .0470, .0180))) + out
         a = math.radians(turn)
         return Vector((0 if turn in (0, 180) else math.sin(a) * wide, MIDDLE + math.cos(a) * wide * 1.09, z))
 
     rows = [[spot(turn, edge(turn) + up, out) for turn in turns] for up, out in ((0, .002), (.004, .005), (.012, .005), (.015, .001))]
     rows += [[spot(turn, edge(turn) + (WIDEST - edge(turn)) * .62) for turn in turns]]
-    rows += [[spot(turn, z) for turn in turns] for z in (WIDEST, 1.818, 1.846, 1.870, 1.888, 1.898)]
+    rows += [[spot(turn, z) for turn in turns] for z in (WIDEST, 1.792, 1.820, 1.844, 1.862, 1.872)]
     cloth.plate("shell", rows, HEAD, SHELL, core, lining=LINING, rims=(0,), thick=.007)
-    cloth.add("top", (0, MIDDLE, 1.900), HEAD)
+    cloth.add("top", (0, MIDDLE, 1.874), HEAD)
     for c in range(8):
-        cloth.face(f"shell{len(rows) - 1}_{c} shell{len(rows) - 1}_{c + 1} top", SHELL, (0, MIDDLE, 1.7))
+        cloth.face(f"shell{len(rows) - 1}_{c} shell{len(rows) - 1}_{c + 1} top", SHELL, (0, MIDDLE, 1.674))
     cloth.mirror()
 
     def paint(p, n, stuff):
@@ -6666,7 +6666,7 @@ def skate_helmet():
             tone = np.where(up & long(x, y, half, .0125, 0), 5 if y > 0 else 4, tone)
             tone = np.where(up & long(x, y, half, .0095, .002), 0, tone)
         reach = .137 * np.radians(turn)
-        for at, level in ((62, 1.790), (90, 1.783), (118, 1.776)):
+        for at, level in ((62, 1.764), (90, 1.757), (118, 1.750)):
             away = lambda by: np.hypot(reach - .137 * np.radians(at), z - level + by)
             tone = np.where(~up & (away(0) < .0170), 5, tone)
             tone = np.where(~up & (away(-.002) < .0132), 0, tone)
