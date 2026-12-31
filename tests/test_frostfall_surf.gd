@@ -98,3 +98,12 @@ func test_props_can_be_built_on_every_terrace() -> void:
 		check(FlatSurfaces.carries(map.solid_boxes(), Vector3i((spawn.origin / Grid.SMALL).floor())), "A spawn has no ground")
 	check(FlatSurfaces.carries(map.solid_boxes(), Vector3i(map.get_node("Finish").position)), "The finish has no ground")
 	map.free()
+
+
+func test_plateaus_stay_clear_of_the_ice() -> void:
+	for center in Glacier.PLATEAUS:
+		for track in Course.TRACKS:
+			for z in range(int(center.z) - 4, int(center.z) + 5):
+				if z <= track.from and z >= track.to:
+					var gap: float = absf(center.x - Course.middle(track, z)) - 4.0 - track.half
+					check(gap >= 0.24, "The plateau at %s is %.2f m from the ice" % [center, gap])

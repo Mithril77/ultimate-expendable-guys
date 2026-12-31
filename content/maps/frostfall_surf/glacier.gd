@@ -22,12 +22,13 @@ const TERRACES: Array[Array] = [
 	[Vector3(0, 12, -32), Vector2(24, 16)],
 	[Vector3(0, 0, -114), Vector2(16, 20)], # The finish
 ]
+## Close beside the tracks, about level with their edges.
 const PLATEAUS: Array[Vector3] = [
-	Vector3(-20, 28, 72), Vector3(20, 28, 72),
-	Vector3(-20, 20, 32), Vector3(20, 20, 32),
-	Vector3(-20, 16, 4),
-	Vector3(-20, 12, -32), Vector3(20, 12, -32),
-	Vector3(-20, 8, -72), Vector3(20, 8, -72),
+	Vector3(-16, 28, 72), Vector3(8, 28, 72),
+	Vector3(-16, 16, 4),
+	Vector3(20, 20, 16), Vector3(20, 16, -12),
+	Vector3(-8, 8, -60), Vector3(16, 8, -60),
+	Vector3(-16, 4, -88), Vector3(8, 4, -88),
 ]
 
 var _rng := RandomNumberGenerator.new()
@@ -64,9 +65,9 @@ func _ready() -> void:
 		_shelf(terrace[0], terrace[1])
 	for center in PLATEAUS:
 		_shelf(center, Vector2(8, 8))
-		# Fins beyond the perimeter join the shelf to the mountain backdrop.
+		# Fins beyond the perimeter are part of the mountain backdrop.
 		for i in 3:
-			var tip := center + Vector3(signf(center.x) * (9 + i), 3 + i * 3, (i - 1) * 5)
+			var tip := Vector3(signf(center.x) * (29 + i), center.y + 3 + i * 3, center.z + (i - 1) * 5)
 			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
 	# Pillars of ice hold up the tracks.
 	for track in Course.TRACKS:
@@ -155,9 +156,10 @@ func _shelf(top: Vector3, size: Vector2) -> void:
 		var lip := Vector3.DOWN * 0.6
 		var seam := Vector3.DOWN * 6.0
 		var base := Vector3.DOWN * depth
-		_panel(a, b, b + lip, a + lip, SNOW, FROST)
-		_panel(a + lip, b + lip, b + seam, a + seam, ICE, FROST)
-		_panel(a + seam, b + seam, b + base, a + base, BLUE, ROCK)
+		# One look on each flat side, or it would show the two triangles it is made of.
+		_panel(a, b, b + lip, a + lip, SNOW, SNOW)
+		_panel(a + lip, b + lip, b + seam, a + seam, ICE, ICE)
+		_panel(a + seam, b + seam, b + base, a + base, BLUE, BLUE)
 
 
 func _peak(base: Vector3, radius: float, height: float) -> void:
