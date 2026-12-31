@@ -6753,7 +6753,7 @@ def rider_jacket(shape=HIS_RIDER_JACKET):
     # The collar stands up from the base of the neck, and its lining goes back down to the skin.
     for i, ((at, weight), high) in enumerate(zip(shape["neck"], shape["collar"])):
         high = Vector(high)
-        cloth.add(f"neck{i}", off_skin(*at, shape["more"].get(f"neck{i}", thick)), weight)
+        cloth.add(f"neck{i}", off_skin(*at, thick), weight)
         cloth.add(f"collar{i}", high, weight)
         cloth.add(f"throat{i}", high - Vector((high.x, high.y - shape["trunk"].y + .010, 0)).normalized() * .009, weight)
         cloth.add(f"deep{i}", off_skin(*at, -.004), weight)
@@ -6783,6 +6783,11 @@ def rider_jacket(shape=HIS_RIDER_JACKET):
     for name, by in (("arm3", thick + .002), ("arm4", thick), ("arm5", thick)):
         ring(name, name, by)
     ring("end", "arm5", .009, "arm6", .60, body.FORE)
+    # Her chest has a finer shape of its own, in place of the polygons between these points.
+    bust, bust_lines = shape.get("bust", ({}, ""))
+    for name, (at, weight) in bust.items():
+        cloth.add(name, at, weight)
+    plain = lambda line: not (bust and {"pec0", "pec1", "pec2"} & set(line.split()))
     for line in """
 neck0 pec1 pec0
 neck0 neck1 pec1
@@ -6810,7 +6815,8 @@ arm1q arm2q arm2r arm1r
 arm1r arm2r arm2s arm1s
 arm1s arm2s arm2t arm1t
 """.strip().splitlines():
-        quad(line, SLEEVE if all(n.startswith("arm") for n in line.split()) else BODY)
+        if plain(line):
+            quad(line, SLEEVE if all(n.startswith("arm") for n in line.split()) else BODY)
     sleeve(["arm2", "arm3", "arm4", "arm5", "end"], SLEEVE)
 
     # The trunk, down over the top of the pants, where a wide band closes it.
@@ -6822,6 +6828,9 @@ arm1s arm2s arm2t arm1t
         x, y, z = cloth.points[f"{last}{i}"]
         cloth.add(f"under{i}", (x * .90, y * .90, z + .014), cloth.weights[f"{last}{i}"])
     for line in "pec0 pec1 ribs1 ribs0\npec1 pec2 ribs2 ribs1\npec2 arm2p arm2v ribs3 ribs2\narm2v arm2t ribs4 ribs3\narm2t blade2 ribs5 ribs4\nblade2 blade3 ribs6 ribs5".splitlines():
+        if plain(line):
+            quad(line, BODY, Vector((shape["trunk"].x, shape["trunk"].y, 1.25)))
+    for line in bust_lines.strip().splitlines():
         quad(line, BODY, Vector((shape["trunk"].x, shape["trunk"].y, 1.25)))
     names = [row[0] for row in shape["rows"]]
     for high, low in zip(names, names[1:]):

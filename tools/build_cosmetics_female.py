@@ -5804,15 +5804,42 @@ def alchemist_boots():
     return points, polygons, paint, [False] * len(polygons), weights
 
 
+# Her breasts under the leather, each with its own shape and a shallow dip between them: height, and from her middle to her side.
+RIDER_BUST = {"up": (1.318, ((0, .082), (.032, .091), (.064, .095), (.098, .068))),
+              "mid": (1.290, ((0, .095), (.032, .110), (.067, .1165), (.104, .102))),
+              "tip": (1.258, ((0, .102), (.032, .120), (.067, .1275), (.104, .1160), (.128, .086))),
+              "low": (1.232, ((0, .099), (.032, .1165), (.067, .1240), (.102, .1110), (.122, .076))),
+              "fold": (1.203, ((0, .095), (.033, .0975), (.066, .0995), (.098, .075), (.113, .046)))}
+
+
 def rider_jacket():
-    """His racing jacket, cut for her: skintight down to the waist, and just wide enough at the hips to go over any pants."""
+    """His racing jacket, cut for her: it follows her breasts, ribs and waist, and is just wide enough at the hips to go over any pants."""
     chest, collar, share = {"chest": 1}, {"chest": .75, "clavicle": .25}, cosmetics.RIDER_SHARE
+    bust = {f"{row}{i}": (Vector((x, y, z)), chest if row != "fold" else {"chest": .9, "spine": .1}) for row, (z, spots) in RIDER_BUST.items() for i, (x, y) in enumerate(spots)}
+    lines = """
+neck0 neck1 up1 up0
+neck1 up2 up1
+neck1 arm1p up2
+arm1p up3 up2
+up3 arm1p arm2p mid3
+mid3 arm2p tip4
+mid3 tip4 tip3
+tip4 arm2p low4
+arm2p arm2v ribs3 low4
+low4 ribs3 ribs2 fold4
+tip3 tip4 low4 low3
+low3 low4 fold4 fold3
+fold0 fold1 ribs0
+fold1 fold2 ribs1 ribs0
+fold2 fold3 ribs1
+fold3 fold4 ribs2 ribs1
+""" + "\n".join(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}" for high, low in zip(RIDER_BUST, list(RIDER_BUST)[1:]) for i in range(3))
     return cosmetics.rider_jacket(dict(
-        trunk=Vector((.04, -.030, 1.300)), ball=Vector((.136, -.045, 1.320)), arm_from=.114, thick=.005, close=.004, cuff=.72, band=1.262,
+        trunk=Vector((.04, -.030, 1.300)), ball=Vector((.136, -.045, 1.320)), arm_from=.114, thick=.010, close=.004, cuff=.72, band=1.262,
         neck=(((0, .050, 1.352), chest), ((.034, .042, 1.360), chest), ((.062, .012, 1.386), collar), ((.078, -.045, 1.416), collar), ((.056, -.100, 1.412), collar), ((0, -.112, 1.402), chest)),
-        collar=((0, .020, 1.402), (.029, .014, 1.407), (.051, -.014, 1.425), (.061, -.050, 1.448), (.049, -.100, 1.451), (0, -.116, 1.447)),
-        own={"pec0": Vector((0, .123, 1.262)), "pec1": Vector((.072, .1265, 1.262)), "pec2": Vector((.127, .086, 1.262))}, more={"arm1p": .010, "arm0q": .008, "clav2": .010, "trap0": .009, "trap1": .013, "blade0": .013, "blade1": .010, "neck4": .010, "neck5": .010},
-        rows=[("ribs", 1.200, ((0, .104), (.062, .105), (.109, .066), (.112, -.009), (.102, -.066), (.062, -.084), (0, -.080)), [{"chest": .85, "spine": .15}] * 7),
+        collar=((0, .024, 1.402), (.030, .018, 1.407), (.053, -.012, 1.425), (.063, -.050, 1.448), (.050, -.102, 1.451), (0, -.118, 1.447)),
+        own={}, more={"arm1p": .013, "arm0q": .013, "clav2": .015, "trap0": .013, "trap1": .013}, bust=(bust, lines),
+        rows=[("ribs", 1.172, ((0, .0985), (.060, .0920), (.096, .052), (.107, -.009), (.102, -.066), (.062, -.084), (0, -.080)), [{"chest": .85, "spine": .15}] * 7),
               ("belly", 1.105, ((0, .1015), (.058, .093), (.086, .052), (.0955, -.008), (.086, -.043), (.050, -.063), (0, -.058)), [{"spine": 1}] * 7),
               ("belt", 1.030, ((0, .117), (.080, .110), (.123, .062), (.133, -.006), (.121, -.064), (.070, -.099), (0, -.087)), [{"spine": .6, "hips": .4}] * 7),
               ("hem", .945, ((0, .129), (.096, .123), (.146, .078), (.170, -.006), (.156, -.080), (.090, -.137), (0, -.119)), [share(x) for x in (0, .06, .08, .08, .05, .03, 0)]),
