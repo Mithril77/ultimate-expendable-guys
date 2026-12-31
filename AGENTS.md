@@ -61,7 +61,7 @@ Finished changes gather on the branch `next`, where the owner tries them. `main`
 
 ## Handoff
 
-Before ending a task chat, write a brief handoff to `.claude/handoffs/YYYY-MM-DD-task-name.md` covering: task, decisions made (and why), files touched, current state, next steps, dead ends. Keep it under 600 words. Write it before running `tools/ship.sh`, so that it ships with the change. New chats read the most recent handoff first.
+Only for big tasks (a new system, a style change, a major refactor, or work that another chat has to finish): before ending the chat, write a brief handoff to `.claude/handoffs/YYYY-MM-DD-task-name.md` covering: task, decisions made (and why), files touched, current state, next steps, dead ends. Keep it under 600 words. Write it before running `tools/ship.sh`, so that it ships with the change. New chats read the most recent handoff first.
 
 ## Read when needed
 
