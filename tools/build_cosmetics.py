@@ -5720,6 +5720,28 @@ def patchwork_stitches(strokes, path, count, length):
         strokes.append(ends)
 
 
+def patchwork_cloth(p, tone, patches, hem=1.545):
+    """Wears in the canvas of an animal hat like the other clothes: pulled threads, grubby at the neck, and mended with sewn-on patches.
+
+    `patches` are (degrees round the head from the front, height, half width, half height, tone).
+    Returns the new tones, and where the patches' thread shows."""
+    round_, z = np.arctan2(p[:, 0], p[:, 1] + .004), p[:, 2]
+    column, row = (np.floor(v * DENSITY + .5) for v in (round_ * .115, z))
+    noise = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+    long = np.floor((column + 5 * np.mod(row, 3)) / 5)
+    tone = tone - (noise(long, row) > .90) + (noise(long + 31, row) > .95)
+    tone = tone - (z < hem + .022 * noise(np.floor(column / 3), 7) + .012)
+    thread = np.zeros(len(p), bool)
+    for degrees, high, wide, tall, shade in patches:
+        u, v = (round_ - math.radians(degrees) + math.pi) % math.tau - math.pi, z - high
+        u, v = np.abs(u * .115), np.abs(v)
+        inside = (u < wide) & (v < tall)
+        rim = np.maximum(u - wide, v - tall)
+        tone = np.where(inside, 3 + shade - (noise(column, np.floor(row / 4)) > .86), np.where((rim < .009) & (rim >= 0), tone - 1, tone))
+        thread |= (np.abs(rim) < .0085) & (np.mod(np.where(u - wide > v - tall, row, column), 5) < 1) & (np.minimum(wide - u, tall - v) < .004) & ((u < wide - .006) | (v < tall - .006))
+    return tone, thread
+
+
 def patchwork_hood(cloth, canvas, hem):
     """Build the straight canvas hood used by both animal hats."""
     centre = Vector((0, -.002, 1.694))
@@ -5922,9 +5944,10 @@ def rooster_hat():
     def paint(p, n, stuff):
         shade = (n[:, 2] > .38).astype(int) - (n[:, 2] < -.29)
         base = 3 + shade
+        worn, mended = patchwork_cloth(p, base + 1, ((66, 1.590, .044, .032, -1), (-72, 1.60, .038, .040, -1)))
         result = np.zeros((len(p), 3), dtype=int)
         for own, palette, tone in (
-            (CANVAS, canvas, base + 1), (HEM, canvas, base - 1), (COMB, red, base),
+            (CANVAS, canvas, worn), (HEM, canvas, base - 1), (COMB, red, base),
             (CHEEK, red, base - 1), (EYE, eye, 1 + shade), (BILL, yellow, base - (n[:, 2] < -.1)),
             (WATTLE, red, base - 1), (PATCH, mend, base + 1),
         ):
@@ -5938,6 +5961,7 @@ def rooster_hat():
             strand = plate_edge(p[mask], stitch_runs[own]) < .008
             result[mask] = np.where(strand[:, None], rgb(color), result[mask])
         canvas_mask = stuff == CANVAS
+        result[canvas_mask & mended] = rgb("7f5c3f")
         tacking = plate_edge(p[canvas_mask], attachment_stitches) < .0055
         result[canvas_mask] = np.where(tacking[:, None], rgb("ad8964"), result[canvas_mask])
         return result
@@ -5951,9 +5975,9 @@ def patchwork_pig():
     """A patchwork pig hood with a padded snout and folded ears."""
     cloth = Cloth()
     CLOTH, HEM, EAR, SNOUT, EYE_RIM, EYE, NOSTRIL = range(7)
-    pink = ["82525a", "a56a70", "c3898b", "dca2a2", "efb9b4", "f5ccc3"]
-    lining = ["673d50", "914e60", "b16b7a", "cc8590", "e09ba3"]
-    muzzle = ["7f4455", "a85d6c", "c67882", "dd9299", "eeb0ad"]
+    pink = ["5c302d", "824944", "a5645c", "c07f74", "d3988b", "e3b0a2"]  # The Pig's own, from build_props.py.
+    lining = ["4a2628", "6f3a3b", "8f5250", "aa6a64", "c07f74"]
+    muzzle = ["5c302d", "824944", "a5645c", "b87368", "cd9084"]
     dark = ["241d25", "392a32", "52343e", "62434b"]
     hem = patchwork_hood(cloth, CLOTH, HEM)
     stitches, tacks, eye_tacks = [], [], []
@@ -6057,8 +6081,9 @@ def patchwork_pig():
 
     def paint(p, n, stuff):
         shade = (n[:, 2] > .32).astype(int) - (n[:, 2] < -.28)
+        worn, mended = patchwork_cloth(p, 3 + shade, ((112, 1.625, .048, .046, -1), (-140, 1.71, .050, .040, -1), (-66, 1.595, .034, .030, 1)))
         result = np.zeros((len(p), 3), dtype=int)
-        for own, colors, tone in ((CLOTH, pink, 3 + shade), (HEM, pink, 1 + shade),
+        for own, colors, tone in ((CLOTH, pink, worn), (HEM, pink, 1 + shade),
                                   (EAR, lining, 3 + shade), (SNOUT, muzzle, 3 + shade),
                                   (EYE_RIM, lining, np.full(len(p), 3)), (EYE, dark, np.full(len(p), 1)),
                                   (NOSTRIL, dark, np.full(len(p), 2))):
@@ -6067,13 +6092,14 @@ def patchwork_pig():
         ear = stuff == EAR
         piping = plate_edge(p[ear], ear_piping) < .010
         result[ear] = np.where(piping[:, None], dye(pink, 4 + shade[ear]), result[ear])
+        result[(stuff == CLOTH) & mended] = rgb("e3c9b0")
         main_threads = np.isin(stuff, (HEM, EAR, SNOUT)) & (plate_edge(p, stitches) < .007)
         base_threads = (stuff == CLOTH) & (plate_edge(p, tacks) < .005)
         eye_threads = (stuff == CLOTH) & (plate_edge(p, eye_tacks) < .0055)
-        thread = np.where((stuff == HEM)[:, None], rgb("70444f"), rgb("a06569"))
+        thread = np.where((stuff == HEM)[:, None], rgb("d9b8a0"), rgb("824944"))
         result = np.where(main_threads[:, None], thread, result)
-        result = np.where(eye_threads[:, None], rgb("b78185"), result)
-        return np.where(base_threads[:, None], rgb("af7276"), result)
+        result = np.where(eye_threads[:, None], rgb("6f3a3b"), result)
+        return np.where(base_threads[:, None], rgb("6f3a3b"), result)
 
     points, faces, painted, second, *_ = cloth.result(paint)
     return points, faces, painted, second, None, None, None, None, False
@@ -6083,7 +6109,7 @@ def patchwork_horse():
     """A chestnut fabric horse hood with a blaze and a stuffed mane."""
     cloth = Cloth()
     CANVAS, HEM, BRIDGE, NOSE, EAR, MANE, EYE_RIM, EYE, NOSTRIL = range(9)
-    chestnut = ["4b3028", "714832", "9a6241", "b87c50", "cf9a6b", "e1b580"]
+    chestnut = ["422313", "5c321b", "774224", "91542f", "a9683d", "be7f50"]  # The Pony's own, from build_props.py.
     tan = ["514035", "6b5041", "8c6b57", "ae8a70", "c5a489"]
     mane = ["221a1c", "332622", "46332b", "594337", "725648"]
     dark = ["1c161a", "2f2326", "493134"]
@@ -6208,8 +6234,9 @@ def patchwork_horse():
     def paint(p, n, stuff):
         x, y, z = p.T
         shade = (n[:, 2] > .36).astype(int) - (n[:, 2] < -.29)
+        worn, mended = patchwork_cloth(p, 3 + shade, ((104, 1.625, .046, .046, -1), (-100, 1.66, .044, .040, 1), (-62, 1.585, .032, .026, -1)))
         tones = (
-            (CANVAS, chestnut, 3 + shade), (HEM, chestnut, 1 + shade), (BRIDGE, chestnut, 3 + shade),
+            (CANVAS, chestnut, worn), (HEM, chestnut, 1 + shade), (BRIDGE, chestnut, 3 + shade),
             (NOSE, tan, 3 + shade), (EAR, tan, 2 + shade), (MANE, mane, 2 + shade),
             (EYE_RIM, chestnut, np.full(len(p), 1)), (EYE, dark, np.ones(len(p))), (NOSTRIL, dark, np.full(len(p), 2)),
         )
@@ -6222,6 +6249,7 @@ def patchwork_horse():
         width = np.interp(z, (1.637, 1.688, 1.752, 1.797, 1.828), (.008, .018, .027, .018, .004))
         blaze = np.isin(stuff, (CANVAS, BRIDGE)) & (y > .078) & (z > 1.637) & (z < 1.828) & (np.abs(x - offset) < width)
         result = np.where(blaze[:, None], dye(ivory, 3 + shade), result)
+        result[(stuff == CANVAS) & mended & ~blaze] = rgb("c9a57e")
         sewn = np.isin(stuff, (HEM, EAR, MANE, NOSE)) & (plate_edge(p, stitches) < .007)
         thread = np.where((stuff == HEM)[:, None], rgb("af8262"), rgb("9e775a"))
         result = np.where(sewn[:, None], thread, result)

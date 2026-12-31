@@ -3,9 +3,12 @@ extends Node3D
 ## Each strip uses the same four corners for its riding surface and collision.
 ## Travel is toward -Z.
 
-const ICE := preload("res://content/props/ice_floor/ice_floor.png")
-const SNOW := Color("e7ffff")
-const EDGE := Color("204364")
+const ICE := preload("res://content/maps/frostfall_surf/ice.png")
+const SNOW := preload("res://content/maps/frostfall_surf/snow.png")
+const GLACIER := preload("res://content/maps/frostfall_surf/glacier.png")
+const TEXTURE_SIZE := 4.0 ## Metres. Every texture here has the usual 128 pixels per metre.
+const EDGE := Color("8a94ac") ## The dark sides of the banks.
+const FOOT := Color("5c6684")
 const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
 
@@ -16,7 +19,8 @@ var _next_assist := 0
 var _recovering: Dictionary[int, bool] = {}
 
 var _frost := SurfaceTool.new()
-var _paint := SurfaceTool.new()
+var _snow := SurfaceTool.new()
+var _blocks := SurfaceTool.new()
 var _ice := PhysicsMaterial.new()
 
 
@@ -24,7 +28,7 @@ func _ready() -> void:
 	if has_node("Ice"):
 		return
 	_ice.friction = 0.02
-	for surface in [_frost, _paint]:
+	for surface in [_frost, _snow, _blocks]:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	# Each transfer between the banks spans three metres.
@@ -40,7 +44,8 @@ func _ready() -> void:
 	_terrace(102, 92, 1)
 	_terrace(-2, -108, -1)
 	_finish(_frost, ICE, "Ice")
-	_finish(_paint, null, "Markings")
+	_finish(_snow, SNOW, "Snow")
+	_finish(_blocks, GLACIER, "Blocks")
 	if not Engine.is_editor_hint():
 		NetworkTime.after_tick_loop.connect(_assist_riders)
 
@@ -89,6 +94,7 @@ func _finish(surface: SurfaceTool, texture: Texture2D, label: String) -> void:
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = texture
+	material.albedo_color = Color(0.72, 0.74, 0.78) # Full sun would bleach the snow white.
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	material.metallic_specular = 0.15
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -124,10 +130,10 @@ func _rail(edge: Vector3, down: Vector3, side: int) -> void:
 	hull.points = PackedVector3Array([Vector3.ZERO, across, down, down + across,
 		up, up + across, up + down, up + down + across])
 	_collider(at, hull, false)
-	_quad(_paint, at + up, across, down, SNOW)
-	_quad(_paint, at, down, across, EDGE)
+	_quad(_snow, at + up, across, down)
+	_quad(_blocks, at, down, across, EDGE)
 	for pair in [[at, across], [at + across, down], [at + across + down, -across], [at + down, -down]]:
-		_quad(_paint, pair[0], pair[1], up, Color("89bad0"))
+		_quad(_blocks, pair[0], pair[1], up)
 
 
 func _arrow(at: Vector3, lateral: Vector3, forward: Vector3, tint: Color) -> void:
@@ -139,15 +145,15 @@ func _arrow(at: Vector3, lateral: Vector3, forward: Vector3, tint: Color) -> voi
 func _stripe(at: Vector3, width: Vector3, length: Vector3, tint: Color) -> void:
 	at += Vector3.UP * 0.025
 	if width.cross(length).y < 0:
-		_quad(_paint, at, length, width, tint)
+		_quad(_blocks, at, length, width, tint)
 	else:
-		_quad(_paint, at, width, length, tint)
+		_quad(_blocks, at, width, length, tint)
 
 
 func _terrace(height: float, mouth: float, side: int) -> void:
 	var center := Vector3(-6.5, height, mouth + side * 6)
 	# Exact binary fractions keep the finish top at zero when Grid floors its Y.
-	_box(center - Vector3.UP * 0.375, Vector3(12, 0.75, 12), Color("739ebf"), SNOW)
+	_box(center - Vector3.UP * 0.375, Vector3(12, 0.75, 12), Color("c8d2e0"), _snow)
 	if side > 0:
 		_arrow(center + Vector3.FORWARD * 3.5, Vector3.RIGHT, Vector3.FORWARD, EDGE)
 	# Leave the entire edge facing the course open.
@@ -172,9 +178,9 @@ func _terrace(height: float, mouth: float, side: int) -> void:
 			_wedge(apron, faces, a, b, c)
 			_wedge(apron, faces, a, c, d)
 			if col == 0:
-				_quad(_paint, a, d - a, Vector3.DOWN * DEPTH, EDGE)
+				_quad(_blocks, a, d - a, Vector3.DOWN * DEPTH, EDGE)
 			if col == 2:
-				_quad(_paint, c, b - c, Vector3.DOWN * DEPTH, EDGE)
+				_quad(_blocks, c, b - c, Vector3.DOWN * DEPTH, EDGE)
 	# A continuous skin avoids catching the player on internal wedge edges.
 	var skin := ConcavePolygonShape3D.new()
 	skin.set_faces(faces)
@@ -205,7 +211,7 @@ func _wedge(apron: StaticBody3D, faces: PackedVector3Array, a: Vector3, b: Vecto
 		faces.append(point)
 		_frost.set_color(Color.WHITE)
 		_frost.set_normal(normal if normal.y > 0 else -normal)
-		_frost.set_uv(Vector2(0.006 + (point.x - a.x) * 0.054, 0.012 + absf(point.z - a.z) * 0.19))
+		_frost.set_uv(Vector2(point.x, point.z) / TEXTURE_SIZE)
 		_frost.add_vertex(point)
 
 
@@ -218,28 +224,28 @@ func _wall(center: Vector3, axis: Vector3, length: float, height: float) -> void
 	var block_height := height - 0.24
 	var step := length / 6.0
 	for i in 6:
-		var tint := Color("699fbd") if i % 2 else Color("89bad0")
+		var tint := Color("d4dce8") if i % 2 else Color.WHITE
 		var at := center + axis * (i - 2.5) * step
-		_block(at + Vector3.UP * block_height * 0.5, axis * (step - 0.025) + width * 0.7 + Vector3.UP * block_height, tint, tint)
-	_block(center + Vector3.UP * (height - 0.12), axis * length + width * 0.8 + Vector3.UP * 0.24, SNOW, Color.WHITE)
+		_block(at + Vector3.UP * block_height * 0.5, axis * (step - 0.025) + width * 0.7 + Vector3.UP * block_height, tint, _blocks)
+	_block(center + Vector3.UP * (height - 0.12), axis * length + width * 0.8 + Vector3.UP * 0.24, Color.WHITE, _snow, _snow)
 
 
-func _box(center: Vector3, size: Vector3, side: Color, top: Color) -> void:
+func _box(center: Vector3, size: Vector3, side: Color, top: SurfaceTool) -> void:
 	var box := BoxShape3D.new()
 	box.size = size
 	_collider(center, box, false)
 	_block(center, size, side, top)
 
 
-func _block(center: Vector3, size: Vector3, side: Color, top: Color) -> void:
+func _block(center: Vector3, size: Vector3, side: Color, top: SurfaceTool, sides := _blocks) -> void:
 	var a := center + Vector3(-size.x, size.y, size.z) * 0.5
 	var u := Vector3.RIGHT * size.x
 	var v := Vector3.FORWARD * size.z
 	var drop := Vector3.DOWN * size.y
-	_quad(_paint, a, u, v, top)
-	_quad(_paint, a + drop, v, u, side)
+	_quad(top, a, u, v, side if top == _blocks else Color.WHITE)
+	_quad(sides, a + drop, v, u, side)
 	for edge in [[a, v], [a + v, u], [a + v + u, -v], [a + u, -u]]:
-		_quad(_paint, edge[0], edge[1], drop, side)
+		_quad(sides, edge[0], edge[1], drop, side)
 
 
 func _collider(at: Vector3, volume: Shape3D, icy: bool) -> void:
@@ -270,20 +276,21 @@ func _strip(at: Vector3, across: Vector3, down: Vector3) -> void:
 	for col in cols:
 		for row in rows:
 			var tile := at + u * col + v * row
-			var tint := Color.WHITE if (row + col) % 2 == 0 else Color("d2ebff")
+			var tint := Color.WHITE if (row + col) % 2 == 0 else Color("e2eaf4")
 			_quad(_frost, tile, u, v, tint)
 	for edge in [[at, down], [at + down, across], [at + down + across, -down], [at + across, -across]]:
-		_quad(_paint, edge[0], edge[1], drop * 0.78, EDGE)
-		_quad(_paint, edge[0] + drop * 0.78, edge[1], drop * 0.22, Color("102440"))
-	_quad(_paint, at + drop, down, across, EDGE)
+		_quad(_blocks, edge[0], edge[1], drop * 0.78, EDGE)
+		_quad(_blocks, edge[0] + drop * 0.78, edge[1], drop * 0.22, FOOT)
+	_quad(_blocks, at + drop, down, across, EDGE)
 
 
-func _quad(surface: SurfaceTool, at: Vector3, u: Vector3, v: Vector3, tint: Color) -> void:
+func _quad(surface: SurfaceTool, at: Vector3, u: Vector3, v: Vector3, tint := Color.WHITE) -> void:
 	var normal := u.cross(v).normalized()
-	# Use the top tile from each existing atlas.
-	var uv_size := Vector2(0.217, 0.455) if surface == _frost else Vector2(0.24, 0.233)
+	# Every face starts somewhere else in the texture, by where it stands, so that neighbours don't look alike.
+	var start := Vector2(at.x + at.z, at.y + at.z) / TEXTURE_SIZE
+	var size := Vector2(u.length(), v.length()) / TEXTURE_SIZE
 	for corner: Vector2 in [Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.RIGHT]:
 		surface.set_normal(normal)
 		surface.set_color(tint)
-		surface.set_uv(Vector2(0.006, 0.012) + corner * uv_size)
+		surface.set_uv(start + corner * size)
 		surface.add_vertex(at + u * corner.x + v * corner.y)

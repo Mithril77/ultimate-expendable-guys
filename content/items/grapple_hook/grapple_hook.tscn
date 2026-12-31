@@ -1,10 +1,15 @@
 [gd_scene format=3]
 
-[ext_resource type="ArrayMesh" path="res://content/items/grapple_hook/held_grappler.obj" id="held"]
-[ext_resource type="Material" path="res://content/items/grapple_hook/finish.tres" id="finish"]
+[ext_resource type="ArrayMesh" path="res://content/items/grapple_hook/held_grappler.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/items/grapple_hook/held_grappler.png" id="texture"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
 
 [node name="GrappleHook" type="Node3D"]
 
 [node name="HeldGrappler" type="MeshInstance3D" parent="."]
-mesh = ExtResource("held")
-surface_material_override/0 = ExtResource("finish")
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

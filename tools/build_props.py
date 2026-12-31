@@ -1450,8 +1450,8 @@ def axe_trap_blade():
         bevel1 = shoulder1 + .76 * (rim1 - shoulder1)
         ends = (2,) * (i == 0) + (4,) * (i == len(profile) - 2)
         plates.append(Board([shoulder0, bevel0, bevel1, shoulder1], -.082, .082, -.03,
-                            keep=(0, 1, 5) + ends, stone="cast iron", swatch=("axe_bit", 1.30, 2.00, .05, -.90)))
-        bevel = Board([bevel0, rim0, rim1, bevel1], -.082, .082, .24, keep=(0, 1, 3) + ends, stone="polished steel")
+                            keep=(0, 1, 5) + ends, stone="dark iron", swatch=("axe_bit", 1.30, 2.00, .05, -.90)))
+        bevel = Board([bevel0, rim0, rim1, bevel1], -.082, .082, .2, keep=(0, 1, 3) + ends, stone="steel")
         for face, _ in bevel.faces:
             lip = np.all(np.isclose(face[:, :2], rim0), axis=1) | np.all(np.isclose(face[:, :2], rim1), axis=1)
             face[lip, 2] *= .1
@@ -1460,8 +1460,7 @@ def axe_trap_blade():
     # Raised iron cheeks on both faces, with a broken ridge like the plate in the reference.
     ridge = [(.54, 1.51), (.43, 1.75), (.69, 1.88), (.44, 2.04), (.54, 2.25)]
     for (x0, y0), (x1, y1) in zip(ridge, ridge[1:]):
-        cheek = Board([(.045, y0), (x0, y0), (x1, y1), (.045, y1)], -.117, .117, -.11,
-                      stone="dark iron", swatch=("axe_cheek", .77, .85, 0, -1.45))
+        cheek = Board([(.045, y0), (x0, y0), (x1, y1), (.045, y1)], -.117, .117, -.06, stone="iron")
         for face, _ in cheek.faces:
             face[face[:, 0] > .05, 2] *= .72
         plates.append(cheek)
@@ -2170,6 +2169,83 @@ def _propane_jetpack_icon(path):
     Image.fromarray(img).save(path)
 
 
+def grapple_prongs(at=HERE):
+    """The three-pronged steel hook of the Grapple Hook, pointing up +Y, with the foot of its shaft 0.235 m over `at`."""
+    parts = [([Loft([(.235, 0, 0, .026), (.43, 0, 0, .026)], -.1, "steel")], [], LAID, at),
+        ([Loft([(.36, 0, 0, .034), (.41, 0, 0, .034)], 0, "red potion")], [], LAID, at),
+        ([Loft([(.42, 0, 0, .036), (.45, 0, 0, .05), (.53, 0, 0, .05), (.566, 0, 0, .024)], -.05, "steel")], [], LAID, at)]
+    bend = [(.03, .52), (.125, .535), (.195, .475), (.222, .385)]  # How far out and how high.
+    for k in range(3):
+        turn = np.radians(20 + 120 * k)
+        out = np.array([np.cos(turn), 0, np.sin(turn)])
+        aside = np.array([-out[2], 0, out[0]])
+        spot = lambda reach, high: out * reach + [0, high, 0] + at
+        for i, (a, b) in enumerate(zip(bend, bend[1:])):
+            parts.append(limb(spot(*a), spot(*b), (.024 - .003 * i, .021 - .003 * i), .019, .05 - .06 * i, "steel", aside))
+        parts.append(limb(spot(.226, .40), spot(.232, .30), (.042, .003), .013, .2, "steel", aside))  # The barbed point.
+    return parts
+
+
+def hook():
+    """What the Grapple Hook shoots."""
+    return grapple_prongs(), False, PROPS.parent / "items/grapple_hook", 256
+
+
+def held_grappler():
+    """The Grapple Hook item, shooting towards +Y with its handle on the origin: a small cask with the hook sticking out of it."""
+    cask = np.array([.19, 0, 0])
+    parts = grapple_prongs(cask + [0, .025, 0])
+    around = [np.pi * k / 4 for k in range(8)]
+    rows = [(-.085, .083), (.02, .1), (.15, .1), (.255, .083)]
+    for (low, thin), (high, wide) in zip(rows, rows[1:]):  # Eight staves, bulging in the middle.
+        for k, turn in enumerate(around):
+            out = np.array([np.cos(turn), 0, np.sin(turn)])
+            half = np.tan(np.pi / 8)
+            parts.append(limb(cask + out * (thin - .012) + [0, low, 0], cask + out * (wide - .012) + [0, high, 0], (thin * half, wide * half), .012,
+                (-.06, .05, 0, .1)[k % 4], None, out, keep=(0, 1, 2, 4)))
+    parts.append(([Loft([(-.08, 0, 0, .075), (.215, 0, 0, .075)], -.35, "black")], [], LAID, cask))  # Dark inside.
+    for y, wide in ((-.075, .092), (.225, .094)):
+        parts.append(([Loft([(y, 0, 0, wide), (y + .03, 0, 0, wide + (.004 if y < 0 else -.004))], .05, "dark iron")], [], LAID, cask))
+    parts.append(([Loft([(.055, 0, 0, .108), (.115, 0, 0, .108)], 0, "rope")], [], LAID, cask))
+    top, front = (1, 0, 0), (0, 1, 0)
+    parts.append(limb((-.1, -.045, 0), (.1, .015, 0), .022, .024, -.08, None, front))  # The handle.
+    parts.append(limb((-.075, -.0375, 0), (.02, -.009, 0), .026, .028, 0, "red", front))
+    parts.append(limb((-.12, -.051, 0), (-.09, -.042, 0), .027, .029, 0, "iron", front))
+    parts.append(limb((.03, .085, 0), (.095, .1, 0), .008, .008, 0, "iron", front))  # The trigger guard.
+    parts.append(limb((.03, .005, 0), (.03, .092, 0), .008, .008, 0, "iron", top))
+    return parts, False, PROPS.parent / "items/grapple_hook", 512
+
+
+def spring():
+    """The Double Jump Spring item: a bare steel coil round the hand, along +Y with its grip at the origin."""
+    turns, sides, radius, half = 3, 10, .1, .015
+    count = turns * sides
+    low, high = -.045, .178
+    rings = []
+    for i in range(count + 1):
+        turn = 2 * np.pi * i / sides
+        out = np.array([np.cos(turn), 0, np.sin(turn)])
+        middle = out * radius + [0, low + (high - low) * i / count, 0]
+        rings.append([middle + out * a * half + np.array([0, b * half, 0]) for a, b in ((1, .45), (.45, 1), (-.45, 1), (-1, .45), (-1, -.45), (-.45, -1), (.45, -1), (1, -.45))])
+
+    def worn(image, at):
+        """Shiny along the outside of the wire and dark along the inside, with nicks, as on the other steel."""
+        steel, out = np.array([rgb(c) for c in STEEL]), np.hypot(at[..., 0], at[..., 2]) - radius
+        nicks = np.sin(np.floor(at[..., 0] * DENSITY) * 12.99 + np.floor(at[..., 1] * DENSITY) * 78.23 + np.floor(at[..., 2] * DENSITY) * 37.72) > .93
+        tone = np.where(out > .011, 6, np.where(out > .002, 5, np.where(out > -.01, 4, 2))) - nicks
+        image[:] = steel[tone]
+
+    parts = []
+    for i, (a, b) in enumerate(zip(rings, rings[1:])):
+        bit = Loft([(0, 0, 0, 1), (1, 0, 0, 1)], 0, "steel", worn)
+        bit.faces = [(np.array([a[k], a[(k + 1) % 8], b[(k + 1) % 8], b[k]]), False) for k in range(8)]
+        if i in (0, count - 1):  # The cut ends.
+            ring, way = (a, -1) if i == 0 else (b, 1)
+            bit.faces += [(np.array([ring[k] for k in quad][::way]), False) for quad in ([0, 1, 2, 3], [7, 0, 3, 4], [4, 5, 6, 7])]
+        parts.append(([bit], [], STANDING, HERE))
+    return parts, False, PROPS.parent / "items/double_jump_spring", 256
+
+
 def hunting_rifle():
     """The Hunting Rifle, shooting towards +Y with its top towards +X and its grip on the origin."""
     top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -2875,7 +2951,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):

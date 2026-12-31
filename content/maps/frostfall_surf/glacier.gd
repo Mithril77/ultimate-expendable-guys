@@ -2,11 +2,15 @@
 extends MeshInstance3D
 ## Faceted terrain, solid building shelves and the limits of the flight area.
 
-const ROCK := Color("39527c")
-const BLUE := Color("497da7")
-const ICE := Color("70cde0")
-const FROST := Color("b3ecf5")
-const SNOW := Color("f4fcff")
+enum {ROCK, BLUE, ICE, FROST, SNOW}
+const LOOKS: Array[Array] = [ # Texture and tint of each.
+	[preload("res://content/maps/frostfall_surf/rock.png"), Color("c4cbdc")],
+	[preload("res://content/maps/frostfall_surf/glacier.png"), Color("b4bccc")],
+	[preload("res://content/maps/frostfall_surf/glacier.png"), Color.WHITE],
+	[preload("res://content/maps/frostfall_surf/snow.png"), Color("ccd8e4")],
+	[preload("res://content/maps/frostfall_surf/snow.png"), Color.WHITE],
+]
+const TEXTURE_SIZE := 4.0 ## Metres.
 const LIGHT := Vector3(0.55, 0.76, 0.35)
 const SIDES := 9
 const PLATEAUS := [
@@ -17,7 +21,8 @@ const PLATEAUS := [
 ]
 
 var _rng := RandomNumberGenerator.new()
-var _surface := SurfaceTool.new()
+var _surfaces: Array[SurfaceTool] = []
+var _tops := SurfaceTool.new() ## The snow people stand on, which takes shadows.
 
 
 func _ready() -> void:
@@ -25,7 +30,10 @@ func _ready() -> void:
 		return
 	_flight_limits()
 	_rng.seed = 117
-	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for look in LOOKS:
+		_surfaces.append(SurfaceTool.new())
+	for surface: SurfaceTool in _surfaces + [_tops]:
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A distant skyline, then nearer peaks following the descent.
 	for i in 32:
 		var angle := TAU * i / 32
@@ -46,12 +54,26 @@ func _ready() -> void:
 	_outcrop(-120, -2, 1)
 	for center: Vector3 in PLATEAUS:
 		_plateau(center)
-	var ice := StandardMaterial3D.new()
-	ice.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ice.vertex_color_use_as_albedo = true
-	ice.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_surface.set_material(ice)
-	mesh = _surface.commit()
+	var built := ArrayMesh.new()
+	for i in LOOKS.size():
+		_surfaces[i].set_material(_material(LOOKS[i][0], true))
+		_surfaces[i].commit(built)
+	_tops.set_material(_material(LOOKS[SNOW][0], false))
+	mesh = _tops.commit(built)
+
+
+func _material(texture: Texture2D, baked: bool) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	if baked:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	else:
+		material.albedo_color = Color(0.72, 0.74, 0.78) # As in course.gd.
+	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = texture
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	material.metallic_specular = 0.1
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
 
 
 func _flight_limits() -> void:
@@ -102,8 +124,11 @@ func _plateau(center: Vector3) -> void:
 	for i in 2:
 		for j in 2:
 			var a := corner + x * i + z * j
-			var tint := SNOW if i == j else Color("daeff9")
-			_panel(a, a + x, a + x + z, a + z, tint, tint)
+			for corner_at: Vector3 in [a, a + x, a + x + z, a, a + x + z, a + z]:
+				_tops.set_normal(Vector3.UP)
+				_tops.set_color(Color.WHITE if i == j else Color("e2eaf4"))
+				_tops.set_uv(Vector2(corner_at.x, corner_at.z) / TEXTURE_SIZE)
+				_tops.add_vertex(corner_at)
 	var corners := [corner, corner + 2 * x, corner + 2 * (x + z), corner + 2 * z]
 	for i in 4:
 		var a: Vector3 = corners[i]
@@ -183,17 +208,21 @@ func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> v
 			top + a * 0.8 - Vector3.UP * depth, ICE, BLUE)
 
 
-func _panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, first: Color, second: Color) -> void:
+func _panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, first: int, second: int) -> void:
 	_tri(a, b, c, first)
 	_tri(a, c, d, second)
 
 
-func _tri(a: Vector3, b: Vector3, c: Vector3, tint: Color) -> void:
+func _tri(a: Vector3, b: Vector3, c: Vector3, look: int) -> void:
 	var normal := (b - a).cross(c - a).normalized()
 	if normal.y < 0:
 		normal = -normal
 	var shade := snappedf(clampf(normal.dot(LIGHT), 0, 1), 0.25)
-	_surface.set_color(tint.lerp(tint * Color("91acce"), 1.0 - shade))
-	_surface.add_vertex(a)
-	_surface.add_vertex(b)
-	_surface.add_vertex(c)
+	var tint: Color = LOOKS[look][1]
+	# Laid along the face, upright, and level with the faces beside it.
+	var along := Vector3.UP.cross(normal).normalized() if normal.y < 0.99 else Vector3.RIGHT
+	var up := normal.cross(along)
+	for point: Vector3 in [a, b, c]:
+		_surfaces[look].set_color(tint.lerp(tint * Color("91acce"), 1.0 - shade))
+		_surfaces[look].set_uv(Vector2(point.dot(along), -point.dot(up)) / TEXTURE_SIZE)
+		_surfaces[look].add_vertex(point)

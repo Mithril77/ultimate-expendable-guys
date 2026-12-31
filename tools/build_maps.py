@@ -1,14 +1,15 @@
-"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, into content/maps: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, and the textures of Frostfall Surf, into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
 """
 import sys
+import zlib
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from build_props import HERE, LAID, PLAIN, PROPS, STANDING, Board, Loft, Masonry, arch, build, level
+from build_props import DENSITY, HERE, LAID, PLAIN, PROPS, STANDING, STONE, Board, Loft, Masonry, arch, build, level, rgb
 
 OUT = PROPS.parent / "maps/cloud_turrets"
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
@@ -2290,7 +2291,70 @@ def court_glow():
     return court_hall.flames
 
 
+FROST = PROPS.parent / "maps/frostfall_surf"
+FROST_TEXTURES = ["snow", "ice", "glacier", "rock"]
+SNOW = ["5f7284", "76899a", "8c9fae", "a2b3bf", "b6c5ce", "c8d4da", "d8e1e5", "e6ecee"]
+GLACIER = ["1c3344", "28475b", "365d73", "47738a", "5a899e", "709fb1", "8ab5c3", "a9cbd4"]
+
+
+def frost(name):
+    """The snow, ice and rock of Frostfall Surf: pictures 4 m wide that repeat, in a few flat tones."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    gap = lambda a, b: (a - b + n / 2) % n - n / 2  # The short way round, so that the edges meet.
+    tone = np.full((n, n), {"snow": 5, "ice": 4, "glacier": 4, "rock": 4}[name])
+
+    def patches(count, wide, tall, step, lean=0.0):
+        """Flat chips of another tone, like those on the Ice Floor."""
+        for _ in range(count):
+            x, y, w, h = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(*wide), rng.uniform(*tall)
+            dy = gap(Y, y)
+            tone[abs(gap(X, x) - lean * dy) / w + abs(dy) / h < 1] += step
+
+    def cracks(count, long, step, turn, wide=1):
+        for _ in range(count):
+            x, y, way = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(0, 2 * np.pi)
+            for _ in range(rng.integers(*long)):
+                tone[int(y) % n:int(y) % n + wide, int(x) % n:int(x) % n + wide] = step
+                way += rng.uniform(-turn, turn)
+                x, y = x + np.cos(way), y + np.sin(way)
+
+    if name == "snow":  # Wind-blown drifts, with a few crumbs on them.
+        drift = 9 * np.sin(2 * np.pi * (2 * X / n + .16 * np.sin(4 * np.pi * Y / n))) + 5 * np.sin(2 * np.pi * (3 * X + Y) / n)
+        wave = np.mod(np.floor(Y + drift), 64)
+        tone[wave < 9] -= 1
+        tone[(wave >= 9) & (wave < 13)] += 1
+        patches(46, (8, 34), (3, 9), -1)
+        patches(30, (6, 24), (3, 7), 1)
+        patches(60, (1.5, 3), (1.5, 3), -2)
+        ramp = SNOW
+    elif name == "ice":
+        patches(16, (24, 70), (12, 34), -1)
+        patches(14, (10, 40), (6, 20), 1)
+        cracks(26, (30, 110), 7, .35)
+        ramp = PLAIN["ice"]
+    elif name == "glacier":  # Old ice seen from the side: long upright flutes and level seams.
+        patches(40, (6, 16), (60, 190), -1, .05)
+        patches(34, (4, 11), (50, 170), 1, -.04)
+        for y in (70, 215, 330, 460):
+            line = np.floor(gap(Y, y + 6 * np.sin(2 * np.pi * X / n * 2 + y) + 3 * np.sin(2 * np.pi * X / n * 7)))
+            tone[abs(line) < 2] = 1
+            tone[(line >= 2) & (line < 5)] += 1
+        cracks(12, (40, 120), 6, .3)
+        ramp = GLACIER
+    else:  # Bedrock, split into slanting slabs.
+        patches(60, (10, 44), (12, 60), -1, .5)
+        patches(48, (8, 32), (8, 40), 1, .5)
+        cracks(18, (60, 200), 1, .25, 2)
+        patches(50, (2, 7), (2, 5), -1)
+        ramp = STONE
+    image = np.array([rgb(c) for c in ramp], np.uint8)[np.clip(tone, 0, 7)]
+    Image.fromarray(image).save(FROST / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
 if __name__ == "__main__":
+    FROST.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
     TOWER.mkdir(exist_ok=True)
@@ -2299,9 +2363,11 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *COURT_MODELS, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *COURT_MODELS, *FROST_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
+        elif name in FROST_TEXTURES:
+            frost(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:
