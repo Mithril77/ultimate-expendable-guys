@@ -12,6 +12,7 @@ var _half := 0 ## 1 for another 45 degrees, for cannons and turrets.
 var _tilt := 0 ## For cannons, and the paths of flying platforms. See PropDef.
 var _cell := Vector3i.ZERO
 var _side := 0 ## For props that go on walls and ceilings too. See Grid.SIDES.
+var _paint := StandardMaterial3D.new() ## On the whole ghost.
 var _ghost: Node3D
 var _ghost_id := &""
 
@@ -109,9 +110,10 @@ func _set_ghost(prop_id: StringName) -> void:
 
 
 func _tint(root: Node, color: Color) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_paint.albedo_color = color
 	for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if not mesh.is_in_group(PropModel.HINT):
-			mesh.material_override = material
+			# Not with material_override: Godot loses track of the materials under it, and logs errors when they go.
+			for surface in mesh.get_surface_override_material_count():
+				mesh.set_surface_override_material(surface, _paint)
