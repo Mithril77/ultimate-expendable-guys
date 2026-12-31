@@ -6,7 +6,7 @@ extends "res://content/maps/frostfall_surf/glacier.gd"
 func _init() -> void:
 	fins_at = 38.0
 	terraces = [
-		[Vector3(0, 40, 158), Vector2(20, 20)], # The start, under the tower
+		[Vector3(0, 40, 156), Vector2(12, 16)], # The start, no wider than the tower on it, so nobody can walk round that
 		[Vector3(0, 20, 0), Vector2(24, 16)],
 		[Vector3(0, 0, -162), Vector2(16, 20)], # The finish
 	]

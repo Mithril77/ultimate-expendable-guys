@@ -12,6 +12,8 @@ func _init() -> void:
 
 
 func _furnish() -> void:
-	# Round the tower that the runners start in, and round the finish, as on Frostbite Run.
-	_walls(Vector3(0, 40, 158), Vector2(20, 20), 1, 1.0, 1.0)
+	# From the ice to the front corners of the runners' tower.
+	for hand: int in [-1, 1]:
+		_wall(Vector3(hand * 5.6, 40, 152), Vector3.BACK, 8.0, 1.0)
+	# Round the finish, as on Frostbite Run.
 	_walls(Vector3(0, 0, -162), Vector2(16, 20), -1, 1.25, 7.0)
