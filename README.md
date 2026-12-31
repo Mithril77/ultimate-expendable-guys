@@ -31,3 +31,5 @@ Over the internet, start Steam first, host with **Play over Steam** ticked and s
 - `AGENTS.md`: rules for everyone, human or AI. Read this first.
 - `docs/ARCHITECTURE.md`: how the pieces fit together.
 - `docs/DECISIONS.md`: what is settled and what is still open.
+- `docs/CONTENT_RULES.md`: how to add props, cosmetics, maps and other content.
+- `docs/VISION.md`: the design contract for anything visual.
