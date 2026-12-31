@@ -16,10 +16,7 @@ const STOP_DISTANCE := 1.15
 
 var _pending: Dictionary[int, float] = {}
 var _ready_at: Dictionary[int, int] = {}
-var _reeling: Dictionary[int, int] = {} # Shooter -> loose item uid.
-var _expires: Dictionary[int, int] = {}
-var _reel_started: Dictionary[int, int] = {}
-var _reel_held: Dictionary[int, bool] = {}
+var _reeling: Dictionary[int, Dictionary] = {} # Shooter -> {uid, started, expires, held}, in milliseconds.
 var _anchors: Dictionary[int, Dictionary] = {} # Shooter -> {collider, since_tick}
 var _cables: Dictionary[int, Dictionary] = {} # Non-swing cables (items, players, misses).
 var _swing_cables: Dictionary[int, Dictionary] = {} # Active geometry-swing ropes driven by Player.grapple_active.
@@ -33,14 +30,11 @@ func _reset(_reason: String) -> void:
 	_pending.clear()
 	_ready_at.clear()
 	_reeling.clear()
-	_expires.clear()
-	_reel_started.clear()
-	_reel_held.clear()
 	_anchors.clear()
 	for id: int in _cables.keys():
-		_cut(id)
+		_discard(_cables, id)
 	for id: int in _swing_cables.keys():
-		_free_swing_cable(id)
+		_discard(_swing_cables, id)
 
 
 func _active_player(id: int) -> Player:
@@ -52,14 +46,13 @@ func _active_player(id: int) -> Player:
 	return player
 
 
-func _holder(id: int) -> Player:
-	var player := _active_player(id)
-	if not player:
-		return null
+func _has_hook(id: int) -> bool:
 	var held := game.state.held_item(id)
-	if not held or held.id != &"grapple_hook" or game.state.ammo_of(id) <= 0:
-		return null
-	return player
+	return held != null and held.id == &"grapple_hook"
+
+
+func _holder(id: int) -> Player:
+	return _active_player(id) if _has_hook(id) and game.state.ammo_of(id) > 0 else null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -93,9 +86,6 @@ func _physics_process(delta: float) -> void:
 	for id: int in _reeling.keys():
 		if not _reel(id, delta):
 			_reeling.erase(id)
-			_expires.erase(id)
-			_reel_started.erase(id)
-			_reel_held.erase(id)
 			_cut.rpc(id)
 	for id: int in _anchors.keys():
 		var anchor: Dictionary = _anchors[id]
@@ -103,7 +93,7 @@ func _physics_process(delta: float) -> void:
 		if not player:
 			_anchors.erase(id)
 			continue
-		if not is_instance_valid(anchor.collider):
+		if not is_instance_valid(anchor.collider) or not _has_hook(id): # It broke, or the hook was dropped or put away.
 			player.add_event({grapple = false})
 			_anchors.erase(id)
 		elif NetworkTime.tick >= anchor.since_tick and not player.grapple_active:
@@ -115,17 +105,9 @@ func _ray(player: Player, start: Vector3, end: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
+## The body of an item that is already lying loose, if the grappler can pull it.
 func _loose(item: Dictionary) -> LooseItem:
-	if not item.has("turn") or item.has("loaded") or item.has("inside") or item.has("thrown"):
-		return null
-	if item.has("fuse") or item.has("armed") or item.get("pig", {}).has("caged"):
-		return null
-	var body := game.item_holder.get_node_or_null(str(item.uid)) as LooseItem
-	if not body or body.freeze or body.is_stuck or not body.visible:
-		return null
-	if body is Pig and body.stuck > 0.0:
-		return null
-	return body
+	return _pullable(item) as LooseItem if item.has("turn") else null
 
 
 ## Returns the scene node for any item the grappler can pull, including items
@@ -200,7 +182,7 @@ func _fire(player: Player, aside: float) -> void:
 		hit_item = item
 
 	var id := player.player_id
-	if uid >= 0 and uid in _reeling.values():
+	if uid >= 0 and _reeling.values().any(func(reel: Dictionary) -> bool: return reel.uid == uid):
 		return
 
 	# Spend one shot from the grappler's ammo pool (6 max), even on a miss.
@@ -215,10 +197,7 @@ func _fire(player: Player, aside: float) -> void:
 			hit_item.erase("side")
 			game._sync_items()
 		var now := Time.get_ticks_msec()
-		_reeling[id] = uid
-		_expires[id] = now + 1700
-		_reel_started[id] = now
-		_reel_held[id] = player.input.fire
+		_reeling[id] = {uid = uid, started = now, expires = now + 1700, held = player.input.fire}
 		_cast.rpc(id, target, uid, 0, 1.7, true)
 	elif not hit.is_empty() and hit.collider is Player and closest >= STOP_DISTANCE:
 		var victim := hit.collider as Player
@@ -252,15 +231,16 @@ func _anchor(body: LooseItem) -> Vector3:
 
 func _reel(id: int, delta: float) -> bool:
 	var player := _active_player(id)
+	var reel := _reeling[id]
 	var now := Time.get_ticks_msec()
-	if not player or now >= _expires[id]:
+	if not player or not _has_hook(id) or now >= reel.expires:
 		return false
 	if player.input.fire:
-		_reel_held[id] = true
-	elif _reel_held.get(id, false) or now - _reel_started.get(id, now) >= REEL_GRACE_MS:
+		reel.held = true
+	elif reel.held or now - reel.started >= REEL_GRACE_MS:
 		return false
 	for item: Dictionary in game.state.items:
-		if item.uid != _reeling[id]:
+		if item.uid != reel.uid:
 			continue
 		var body := _loose(item)
 		if not body:
@@ -354,21 +334,18 @@ func _cast(id: int, target: Vector3, uid: int, target_player: int, seconds: floa
 
 @rpc("authority", "call_local", "reliable")
 func _cut(id: int) -> void:
-	if _cables.has(id):
-		if is_instance_valid(_cables[id].get("reel")):
-			_cables[id].reel.queue_free()
-		_cables[id].rope.queue_free()
-		_cables[id].tip.queue_free()
-		_cables.erase(id)
+	_discard(_cables, id)
 
 
-func _free_swing_cable(id: int) -> void:
-	if _swing_cables.has(id):
-		if is_instance_valid(_swing_cables[id].get("reel")):
-			_swing_cables[id].reel.queue_free()
-		_swing_cables[id].rope.queue_free()
-		_swing_cables[id].tip.queue_free()
-		_swing_cables.erase(id)
+func _discard(cables: Dictionary[int, Dictionary], id: int) -> void:
+	if not cables.has(id):
+		return
+	var cable := cables[id]
+	if is_instance_valid(cable.get("reel")):
+		cable.reel.queue_free()
+	cable.rope.queue_free()
+	cable.tip.queue_free()
+	cables.erase(id)
 
 
 func _process(delta: float) -> void:
@@ -424,4 +401,4 @@ func _process(delta: float) -> void:
 		_position_cable(cable, start, end)
 	for id: int in _swing_cables.keys():
 		if not active_swingers.has(id):
-			_free_swing_cable(id)
+			_discard(_swing_cables, id)

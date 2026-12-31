@@ -1,0 +1,124 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/glacier.gd" id="glacier"]
+
+[ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/course.gd" id="course"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="snowfall"]
+[ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flakes"]
+[ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
+[ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
+[ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
+[ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
+
+[sub_resource type="ShaderMaterial" id="flakes_mat"]
+shader = ExtResource("flakes")
+
+[sub_resource type="ShaderMaterial" id="cloud_mat"]
+shader = ExtResource("clouds")
+shader_parameter/light = Color(0.94, 0.99, 1, 1)
+shader_parameter/middle = Color(0.76, 0.88, 0.97, 1)
+shader_parameter/dim = Color(0.53, 0.71, 0.88, 1)
+shader_parameter/dark = Color(0.36, 0.48, 0.72, 1)
+
+[sub_resource type="PlaneMesh" id="bottom"]
+material = SubResource("cloud_mat")
+size = Vector2(900, 900)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.18, 0.38, 0.66, 1)
+sky_horizon_color = Color(0.80, 0.91, 0.99, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.74, 0.81, 0.88, 1)
+ground_horizon_color = Color(0.80, 0.91, 0.99, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.76, 0.92, 1)
+ambient_light_energy = 0.65
+fog_enabled = true
+fog_light_color = Color(0.74, 0.81, 0.88, 1)
+fog_density = 0.0032
+fog_sky_affect = 0.0
+
+
+[node name="FrostfallSurf" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-12, 0, -62)
+build_max = Vector3i(12, 32, 54)
+kill_height = -6.0
+
+[node name="Glacier" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+script = ExtResource("glacier")
+
+[node name="Course" type="Node3D" parent="."]
+script = ExtResource("course")
+
+[node name="SnowCover" type="Node3D" parent="."]
+script = ExtResource("cover")
+
+[node name="Snowfall" type="MeshInstance3D" parent="."]
+material_override = SubResource("flakes_mat")
+cast_shadow = 0
+script = ExtResource("snowfall")
+
+[node name="Start" parent="." instance=ExtResource("start")]
+position = Vector3(0, 32, 102)
+
+[node name="Finish" parent="." instance=ExtResource("finish")]
+position = Vector3(0, 0, -112)
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(0, 32.05, 102)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.4, 0, 0.6)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.6, 0, 1.4)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.6, 0, 1.4)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.4, 0, 0.6)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-1.4, 0, -0.6)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-0.6, 0, -1.4)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0.6, 0, -1.4)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(1.4, 0, -0.6)
+
+[node name="CloudSea" type="MultiMeshInstance3D" parent="."]
+position = Vector3(0, -7, 0)
+material_override = SubResource("cloud_mat")
+cast_shadow = 0
+script = ExtResource("sea")
+
+[node name="Bottom" type="MeshInstance3D" parent="CloudSea"]
+position = Vector3(0, -16, 0)
+cast_shadow = 0
+mesh = SubResource("bottom")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-44, 52, 0)
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 210.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")

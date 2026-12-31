@@ -9,4 +9,3 @@ script = ExtResource("script")
 display_name = "Builder vs Runners"
 rules = ExtResource("rules")
 objective = ExtResource("objective")
-builder_vs_runners = true

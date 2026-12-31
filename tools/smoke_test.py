@@ -99,6 +99,9 @@ for i, game in enumerate(games):
 
 # Survivors are still running around, so machines may differ by a few network ticks.
 positions = [r.pop("positions") for r in results]
+for result in results:
+    for countdown in ("next_deal", "hold_left", "runner_pick_left"):
+        result.pop(countdown, None)  # Each machine counts these down by itself between snapshots.
 for other in positions[1:]:
     for player, at in positions[0].items():
         if min(at[1], other[player][1]) < -10:

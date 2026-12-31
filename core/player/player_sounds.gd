@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 		_air_time = 0.0
 		if not sliding:
 			var crouched := _stance == Player.Stance.CROUCH
-			_walked += speed * delta
+			_walked += _player.stride().length() * delta
 			if _walked > (CROUCH_STRIDE if crouched else STRIDE):
 				_walked = 0.0
 				Sfx.play("step_" + surface, global_position, CROUCH_VOLUME if crouched else 0.0)

@@ -6,7 +6,6 @@ extends Control
 ## Every machine rolls its own tray from the same seed, so they look about the same. Only an
 ## offer's number counts, never where it landed.
 
-const ROLL_AREA := Vector2(9.0, 5.5)
 ## Above this many props they shrink so that they still fit.
 const ROOMY_COUNT := 5.0
 const POP_SECONDS := 0.35

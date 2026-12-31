@@ -1,0 +1,248 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/maps/sky_switchback/parapet.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/maps/sky_switchback/parapet.png" id="texture"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="wall"]
+size = Vector3(4, 1, 0.4)
+
+[sub_resource type="BoxShape3D" id="merlon"]
+size = Vector3(0.8, 0.82, 0.4)
+
+[sub_resource type="BoxShape3D" id="post"]
+size = Vector3(0.6, 2.09, 0.6)
+
+[node name="Parapets" type="StaticBody3D"]
+collision_mask = 0
+metadata/sound_material = &"stone"
+
+[node name="SideN0" type="MeshInstance3D" parent="."]
+position = Vector3(-4, 0, -4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideN0Shape" type="CollisionShape3D" parent="."]
+position = Vector3(-4, 0.5, -4)
+shape = SubResource("wall")
+
+[node name="MerlonN0A" type="CollisionShape3D" parent="."]
+position = Vector3(-4.68, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="MerlonN0B" type="CollisionShape3D" parent="."]
+position = Vector3(-3.32, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="SideN1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, -4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideN1Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.5, -4)
+shape = SubResource("wall")
+
+[node name="MerlonN1A" type="CollisionShape3D" parent="."]
+position = Vector3(-0.68, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="MerlonN1B" type="CollisionShape3D" parent="."]
+position = Vector3(0.68, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="SideN2" type="MeshInstance3D" parent="."]
+position = Vector3(4, 0, -4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideN2Shape" type="CollisionShape3D" parent="."]
+position = Vector3(4, 0.5, -4)
+shape = SubResource("wall")
+
+[node name="MerlonN2A" type="CollisionShape3D" parent="."]
+position = Vector3(3.32, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="MerlonN2B" type="CollisionShape3D" parent="."]
+position = Vector3(4.68, 1.41, -4)
+shape = SubResource("merlon")
+
+[node name="SideS0" type="MeshInstance3D" parent="."]
+position = Vector3(-4, 0, 4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideS0Shape" type="CollisionShape3D" parent="."]
+position = Vector3(-4, 0.5, 4)
+shape = SubResource("wall")
+
+[node name="MerlonS0A" type="CollisionShape3D" parent="."]
+position = Vector3(-4.68, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="MerlonS0B" type="CollisionShape3D" parent="."]
+position = Vector3(-3.32, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="SideS1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideS1Shape" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.5, 4)
+shape = SubResource("wall")
+
+[node name="MerlonS1A" type="CollisionShape3D" parent="."]
+position = Vector3(-0.68, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="MerlonS1B" type="CollisionShape3D" parent="."]
+position = Vector3(0.68, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="SideS2" type="MeshInstance3D" parent="."]
+position = Vector3(4, 0, 4)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideS2Shape" type="CollisionShape3D" parent="."]
+position = Vector3(4, 0.5, 4)
+shape = SubResource("wall")
+
+[node name="MerlonS2A" type="CollisionShape3D" parent="."]
+position = Vector3(3.32, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="MerlonS2B" type="CollisionShape3D" parent="."]
+position = Vector3(4.68, 1.41, 4)
+shape = SubResource("merlon")
+
+[node name="SideW0" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0, -2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideW0Shape" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 0.5, -2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall")
+
+[node name="MerlonW0A" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.41, -2.68)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="MerlonW0B" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.41, -1.32)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="SideW1" type="MeshInstance3D" parent="."]
+position = Vector3(-6, 0, 2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideW1Shape" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 0.5, 2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall")
+
+[node name="MerlonW1A" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.41, 1.32)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="MerlonW1B" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.41, 2.68)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="SideE0" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0, -2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideE0Shape" type="CollisionShape3D" parent="."]
+position = Vector3(6, 0.5, -2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall")
+
+[node name="MerlonE0A" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.41, -2.68)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="MerlonE0B" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.41, -1.32)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="SideE1" type="MeshInstance3D" parent="."]
+position = Vector3(6, 0, 2)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="SideE1Shape" type="CollisionShape3D" parent="."]
+position = Vector3(6, 0.5, 2)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("wall")
+
+[node name="MerlonE1A" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.41, 1.32)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="MerlonE1B" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.41, 2.68)
+rotation_degrees = Vector3(0, 90, 0)
+shape = SubResource("merlon")
+
+[node name="Post0" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.04, -4)
+shape = SubResource("post")
+
+[node name="Post1" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.04, 0)
+shape = SubResource("post")
+
+[node name="Post2" type="CollisionShape3D" parent="."]
+position = Vector3(-6, 1.04, 4)
+shape = SubResource("post")
+
+[node name="Post3" type="CollisionShape3D" parent="."]
+position = Vector3(-2, 1.04, -4)
+shape = SubResource("post")
+
+[node name="Post4" type="CollisionShape3D" parent="."]
+position = Vector3(-2, 1.04, 4)
+shape = SubResource("post")
+
+[node name="Post5" type="CollisionShape3D" parent="."]
+position = Vector3(2, 1.04, -4)
+shape = SubResource("post")
+
+[node name="Post6" type="CollisionShape3D" parent="."]
+position = Vector3(2, 1.04, 4)
+shape = SubResource("post")
+
+[node name="Post7" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.04, -4)
+shape = SubResource("post")
+
+[node name="Post8" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.04, 0)
+shape = SubResource("post")
+
+[node name="Post9" type="CollisionShape3D" parent="."]
+position = Vector3(6, 1.04, 4)
+shape = SubResource("post")

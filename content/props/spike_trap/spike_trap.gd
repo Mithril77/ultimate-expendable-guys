@@ -20,9 +20,7 @@ func hurt(body: Node3D, game: Match) -> void:
 	if body is Pig:
 		is_hit = game.hurt_pig(body.pig, body, body.position, DAMAGE)
 	else:
-		if game.state.is_riding(body.player_id):
-			var mount: Dictionary = game.state.players[body.player_id].pig
-			is_hit = game.hurt_pig(mount, null, body.global_position + Vector3.UP * 0.55, DAMAGE)
+		is_hit = game.hurt_mount(body, DAMAGE)
 		is_hit = game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0)) or is_hit
 	if is_hit:
 		game.hear(&"spike", body.global_position)

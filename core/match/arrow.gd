@@ -128,9 +128,18 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 	elif not hit.is_empty():
 		_stay_in(hit.collider, hit.collider.global_transform)
-		Sfx.play(&"bullet_land" if dart and dart.bullet else &"slingshot_land" if dart and dart.stone else &"arrow_land", position)
+		Sfx.play(land_sound(), position)
 		if multiplayer.is_server():
-			_game.hit_prop_with_arrow(hit.collider, attack.damage if dart else Match.ARROW_PROP_DAMAGE, by)
+			_game.hit_prop_with_arrow(hit.collider, prop_damage(), by)
+
+
+## What it does to pieces and to items that can break.
+func prop_damage() -> int:
+	return attack.damage if dart else Match.ARROW_PROP_DAMAGE
+
+
+func land_sound() -> StringName:
+	return &"bullet_land" if dart and dart.bullet else &"slingshot_land" if dart and dart.stone else &"arrow_land"
 
 
 func _update_tracer() -> void:

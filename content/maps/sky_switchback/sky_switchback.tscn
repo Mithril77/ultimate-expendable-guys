@@ -6,6 +6,7 @@
 [ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
 [ext_resource type="PackedScene" path="res://content/banners/finish_banner/finish_banner.tscn" id="finish"]
+[ext_resource type="PackedScene" path="res://content/maps/sky_switchback/parapets.tscn" id="parapets"]
 [ext_resource type="ArrayMesh" path="res://content/props/stone_floor/stone_floor.obj" id="floor_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/stone_floor/stone_floor.png" id="floor_png"]
 [ext_resource type="ArrayMesh" path="res://content/props/magic_floor/magic_floor.obj" id="magic_mesh"]
@@ -15,7 +16,8 @@
 [ext_resource type="Texture2D" path="res://content/props/stone_wall/stone_wall.png" id="wall_png"]
 [ext_resource type="ArrayMesh" path="res://content/props/stone_window/stone_window.obj" id="window_mesh"]
 [ext_resource type="Texture2D" path="res://content/props/stone_window/stone_window.png" id="window_png"]
-[ext_resource type="ArrayMesh" path="res://content/props/ramp/ramp.obj" id="ramp_mesh"]
+[ext_resource type="ArrayMesh" path="res://content/props/stone_ramp/stone_ramp.obj" id="ramp_mesh"]
+[ext_resource type="Texture2D" path="res://content/props/stone_ramp/stone_ramp.png" id="ramp_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/dungeon/portcullis.obj" id="portcullis_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
@@ -45,10 +47,8 @@ metallic_specular = 0.1
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="ramp_mat"]
-albedo_texture = ExtResource("floor_png")
+albedo_texture = ExtResource("ramp_png")
 metallic_specular = 0.1
-uv1_scale = Vector3(0.25, 0.25, 0.25)
-uv1_triplanar = true
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="portcullis_mat"]
@@ -440,70 +440,6 @@ position = Vector3(8, 6, 50)
 rotation_degrees = Vector3(0, 90, 0)
 shape = SubResource("wall_box")
 
-[node name="CrownN_0" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-2, 8, 44)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownS_0" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-2, 8, 52)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownN_1" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(2, 8, 44)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownS_1" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(2, 8, 52)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownN_2" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(6, 8, 44)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownS_2" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(6, 8, 52)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownW_0" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-4, 8, 46)
-rotation_degrees = Vector3(0, 90, 0)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownE_0" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(8, 8, 46)
-rotation_degrees = Vector3(0, 90, 0)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownW_1" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(-4, 8, 50)
-rotation_degrees = Vector3(0, 90, 0)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
-[node name="CrownE_1" type="MeshInstance3D" parent="StartRoom"]
-position = Vector3(8, 8, 50)
-rotation_degrees = Vector3(0, 90, 0)
-scale = Vector3(1, 0.55, 1)
-mesh = ExtResource("portcullis_mesh")
-surface_material_override/0 = SubResource("portcullis_mat")
-
 [node name="StartTower" type="MeshInstance3D" parent="StartRoom"]
 position = Vector3(2, -0.1, 48)
 scale = Vector3(3.3, 1, 2.25)
@@ -519,6 +455,9 @@ position = Vector3(2, 6.2, 48)
 light_color = Color(1, 0.85, 0.65, 1)
 light_energy = 2.2
 omni_range = 16.0
+
+[node name="Parapets" parent="." instance=ExtResource("parapets")]
+position = Vector3(2, 8.1, 48)
 
 [node name="Portcullis" type="Node3D" parent="."]
 position = Vector3(2, 0, 44)

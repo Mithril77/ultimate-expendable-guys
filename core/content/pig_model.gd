@@ -5,8 +5,7 @@ extends Node3D
 
 enum Mood { AWAKE, OUT, DEAD }
 
-const STRIDE := 9.0 ## Radians of leg swing per metre.
-const KICKING := 16.0 ## And per second, in someone's arms.
+const KICKING := 16.0 ## Radians of leg swing per second, in someone's arms.
 const SWING := 0.6
 
 const MOST_CUT := 3 ## Legs, when it is dismembered.
@@ -19,6 +18,7 @@ const JUMPED := 0.6 ## If its body moves this far at once it was put there, so t
 @export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
 @export var idle_sound := &"pig_oink" ## Played now and then while awake.
 @export var leg_length := 0.24 ## Used for limp leg physics.
+@export var stride := 9.0 ## Radians of leg swing per metre. Less for longer steps.
 @export var swing_scale := 1.0 ## Multiplies leg swing range when walking or galloping.
 
 var mood := Mood.AWAKE
@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	var step := (global_position - _was_at) * Vector3(1, 0, 1) if _was_at.is_finite() else Vector3.ZERO
 	_was_at = global_position
 	_speed = lerpf(_speed, step.length() / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
-	_phase += delta * (KICKING if held else _speed * STRIDE)
+	_phase += delta * (KICKING if held else _speed * stride)
 	var motion := 1.0 if held else clampf(_speed / 1.5, 0.0, 1.25)
 	var swing := SWING * swing_scale * motion
 	for part in _limp:
