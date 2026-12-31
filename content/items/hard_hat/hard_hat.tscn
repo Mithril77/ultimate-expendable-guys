@@ -5,4 +5,4 @@
 [node name="HardHat" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("model")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.137, -1.72, 0.01)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.137, -1.704, 0.01)

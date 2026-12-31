@@ -8019,8 +8019,8 @@ blade2 rib5 rib6 blade3
 def hard_hat():
     """A construction worker's hard hat: a smooth dome with three ridges, and a brim that sticks out in front. As roomy as the bucket."""
     cloth = Cloth()
-    LINING, SHELL, RIDGE = range(3)
-    HEAD, MIDDLE = {"head": 1}, .010
+    LINING, SHELL, RIDGE, CREASE = range(4)
+    HEAD, MIDDLE, LOWER = {"head": 1}, .010, 2 / DENSITY  # LOWER: how much further down it sits than the heights below say, in whole pixels.
     core = lambda at: Vector((0, MIDDLE, min(at.z, 1.75)))
     turns = (0, 15, 30, 45, 60, 75, 90, 112, 135, 157, 180)
     level = lambda turn: 1.722 - .012 * (1 - math.cos(math.radians(turn))) / 2
@@ -8045,7 +8045,7 @@ def hard_hat():
             names = [f"shell{r}_{c}", f"shell{r}_{c + 1}", f"shell{r + 1}_{c + 1}", f"shell{r + 1}_{c}"]
             middle = sum((cloth.points[n] for n in names), Vector()) / 4
             under = r == 0
-            cloth.face(names, SHELL, middle + Vector((0, 0, 1)) if under else middle - Vector((0, 0, 1)) if r == 2 else core(middle))
+            cloth.face(names, CREASE if r == 3 else SHELL, middle + Vector((0, 0, 1)) if under else middle - Vector((0, 0, 1)) if r == 2 else core(middle))
     for c in range(len(turns) - 1):
         cloth.face(f"shell{len(rows) - 1}_{c} shell{len(rows) - 1}_{c + 1} top", SHELL, (0, MIDDLE, 1.7))
     inner = [[spot(turn, z if k else level(turn), -.007) - Vector((0, 0, .006 if k else 0)) for turn in turns] for k, z in enumerate((0, 1.756, 1.824, 1.866))]
@@ -8077,15 +8077,16 @@ def hard_hat():
             strip.append(row)
         cloth.plate(title, strip, HEAD, RIDGE, lambda at, x=x: Vector((x * .9, MIDDLE, 1.735)), rims=())
     cloth.mirror()
+    for at in cloth.points.values():
+        at.z -= LOWER
 
     def paint(p, n, stuff):
-        side, ahead, z = np.abs(p[:, 0]), p[:, 1] - MIDDLE, p[:, 2]
+        side, ahead, z = np.abs(p[:, 0]), p[:, 1] - MIDDLE, p[:, 2] + LOWER
         turn = np.degrees(np.arctan2(side, ahead / 1.09))
         above = z - (1.722 - .012 * (1 - np.cos(np.radians(turn))) / 2)
-        far = np.hypot(side, ahead / 1.09)
         tone = 3 + (n[:, 2] > .62).astype(int) - (n[:, 2] < .1)
         tone = np.where((n[:, 2] > .40) & (n[:, 2] < .72) & (np.abs(turn - 40) < 14) & (above > .05), 5, tone)  # A dull shine.
-        tone = np.where((above < .020) & (above > .006) & (far < .147), 1, tone)  # Where the brim starts.
+        tone = np.where(stuff == CREASE, 1, tone)  # Where the brim starts.
         tone = np.where((n[:, 2] < -.5), 1, tone)
         # Scuffs, and a slot in each side.
         tone = np.where((np.hypot(ahead + .02, (z - 1.752) * 2.2) < .016) & (np.abs(n[:, 0]) > .6), 0, tone)
@@ -8099,10 +8100,10 @@ def hard_hat():
 
 
 def traffic_cone():
-    """A traffic cone worn as a hat, with two reflective bands. As roomy as the bucket."""
+    """A soft, worn traffic cone as a hat, with two reflective bands. It leans over, and cone_motion.gd bends it further. As roomy as the bucket."""
     cloth = Cloth()
-    LINING, FOOT, CONE = range(3)
-    HEAD, MIDDLE, BASE, TALL = {"head": 1}, .010, 1.722, .500
+    LINING, FOOT, CONE, BAND = range(4)
+    HEAD, MIDDLE, BASE, TALL = {"head": 1}, .010, 1.706, .500
     turns = (0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180)
     radius = lambda h: .158 + (.030 - .158) * h / TALL
 
@@ -8115,7 +8116,7 @@ def traffic_cone():
         return Vector((0 if turn in (0, 180) else s * wide, MIDDLE + c * wide, BASE + h))
 
     foot = [[on(t, .1500, 0) for t in turns], [on(t, .208, 0, True) for t in turns], [on(t, .204, .020, True) for t in turns], [on(t, .172, .026) for t in turns], [on(t, radius(.040), .040) for t in turns]]
-    cone = [foot[-1]] + [[on(t, radius(h), h) for t in turns] for h in (.170, .335, TALL)]
+    cone = [foot[-1]] + [[on(t, radius(h), h) for t in turns] for h in (.100, .150, .200, .255, .290, .325, .385, .440, TALL)]  # The bands end at some of them.
     tip = [cone[-1], [on(t, .020, TALL + .004) for t in turns], [on(t, .018, TALL - .030) for t in turns]]
     inner = [foot[0]] + [[on(t, radius(h) - .008, h) for t in turns] for h in (.150, .300)]
     for title, rows, stuff in (("foot", foot, FOOT), ("cone", cone, CONE), ("tip", tip, CONE), ("in", inner, LINING)):
@@ -8130,19 +8131,50 @@ def traffic_cone():
                 if title == "foot":
                     way = Vector((middle.x, middle.y - MIDDLE, 0)).normalized()
                     centre = Vector((0, MIDDLE, BASE + .010)) + way * .165
-                cloth.face(names, LINING if title == "tip" and r == 1 else stuff, centre, inwards)
+                cloth.face(names, LINING if title == "tip" and r == 1 else BAND if title == "cone" and r in (2, 3, 6) else stuff, centre, inwards)
     cloth.face([f"tip2_{c}" for c in range(9)], LINING, (0, MIDDLE, 0))
     cloth.face([f"in2_{c}" for c in range(9)], LINING, (0, MIDDLE, 9))
     cloth.mirror()
 
+    STIFF, STEPS = .130, np.linspace(0, TALL + .02, 105)  # It bends from this height up, where his head ends.
+
+    def spine(right, ahead):
+        """Where the middle of the cone is at each of STEPS, and which way is up there, if its tip leans this many degrees."""
+        lean = np.clip((STEPS - STIFF) / (TALL - STIFF), 0, 1) ** 1.2 * math.radians(math.hypot(right, ahead))
+        way = Vector((right, ahead, 0)).normalized()
+        up = np.outer(np.sin(lean), way) + np.outer(np.cos(lean), (0, 0, 1))
+        return np.cumsum(up, 0) * STEPS[1] - up[0] * STEPS[1], up, way
+
+    def bent(right, ahead):
+        """Every point, with the cone leaning that way and the rubber foot hanging down at its corners, further on that side."""
+        middles, ups, way = spine(right, ahead)
+        moved = {}
+        for name, at in cloth.points.items():
+            flat, h = Vector((at.x, at.y - MIDDLE, 0)), at.z - BASE
+            if name.startswith("foot"):
+                sag = max(0, flat.length - .165)
+                side = flat.normalized().dot(Vector((right, ahead, 0)) / 60)
+                moved[name] = at - Vector((0, 0, sag * (.20 + .45 * side)))
+            else:
+                k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
+                up = Vector(ups[k])
+                moved[name] = Vector((0, MIDDLE, BASE)) + Vector(middles[k]) + up * (h - STEPS[k]) + Vector((0, 0, 1)).rotation_difference(up) @ flat
+        return moved
+
+    REST, FURTHER = (26, -20), 62
+    shapes = {f"cone_{title}": bent(REST[0] + right * FURTHER, REST[1] + ahead * FURTHER) for title, right, ahead in (("left", -1, 0), ("right", 1, 0), ("forward", 0, 1), ("back", 0, -1))}
+    cloth.points.update(bent(*REST))
+    middles, ups, _ = spine(*REST)
+
     def paint(p, n, stuff):
-        side, ahead, h = np.abs(p[:, 0]), p[:, 1] - MIDDLE, p[:, 2] - BASE
-        turn = np.degrees(np.arctan2(p[:, 0], ahead))
+        side, ahead = np.abs(p[:, 0]), p[:, 1] - MIDDLE
+        # How high each spot is on the cone while it is straight, and which way it faces from the middle.
+        away = p[:, None] - np.array((0, MIDDLE, BASE)) - middles[None]
+        k = np.argmin(np.abs((away * ups[None]).sum(2)), 1)
+        off = away[np.arange(len(p)), k]
+        h, turn = STEPS[k] + (off * ups[k]).sum(1), np.degrees(np.arctan2(off[:, 0], off[:, 1]))
         tone = 3 + (np.abs(turn + 35) < 24).astype(int) - (np.abs(turn) > 130)
-        band = (h > .150) & (h < .255) | (h > .325) & (h < .385)
-        tone = np.where(band, 9 + (np.abs(turn + 35) < 24) - (np.abs(turn) > 130), tone)
-        for edge in (.150, .255, .325, .385):
-            tone = np.where(np.abs(h - edge) < .0040, 1, tone)
+        tone = np.where(stuff == BAND, 9 + (np.abs(turn + 35) < 24) - (np.abs(turn) > 130), tone)
         # Tyre marks and scrapes from a hard life.
         tone = np.where((np.abs(h - .100 - .0009 * np.abs(turn - 60)) < .0055) & (np.abs(turn - 60) < 34), 2 - (np.mod(np.floor(turn / 5), 3) == 0), tone)
         tone = np.where((np.abs(h - .290 + .0010 * (turn + 100)) < .0045) & (np.abs(turn + 100) < 22), 2, tone)
@@ -8152,7 +8184,7 @@ def traffic_cone():
         return dye(CONE_TONES, np.select([stuff == LINING, stuff == FOOT], [np.where(n[:, 2] < -.5, 6, 7), foot], tone))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
-    return points, polygons, painted, second, None, None, None, None, False
+    return points, polygons, painted, second, None, None, None, None, False, None, None, {title: list(moved.values()) for title, moved in shapes.items()}
 
 
 if __name__ == "__main__":

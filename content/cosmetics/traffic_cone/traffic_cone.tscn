@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/traffic_cone/traffic_cone.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics/traffic_cone/cone_motion.gd" id="motion"]
+
+[node name="TrafficCone" instance=ExtResource("model")]
+
+[node name="ConeMotion" type="Node3D" parent="traffic_cone" index="0"]
+position = Vector3(0, 1.95, -0.01)
+script = ExtResource("motion")
+limits = Vector2(-50, 50)
+worn_limits = Vector2(-50, 50)
+side_limits = Vector2(-50, 50)
+drag = 2.5
+wind = 1.0
