@@ -193,6 +193,12 @@ def _(i):
         x[(at + np.arange(len(pop))) % len(x)] += pop
     return x
 
+@sound("skate_grind_loop", 0.36)
+def _(i):
+    """Iron axles scraping along an edge."""
+    x = looped(1.6, lambda f: peak(f, 1500, 0.5) + 0.7 * peak(f, 3400, 0.45) + 0.5 * peak(f, 420, 0.7))
+    return x * (1 + 0.45 * looped(1.6, lambda f: (f < 45) * (f > 9)))
+
 @sound("skate_pop", 0.5, 2)
 def _(i): return Mix(0.35).put(knock("wood", near(330), 0.16), 0, 1).put(burst(0.06, 900, 5000, 80), 0, 0.5).put(thump(0.12, 80, 60, 40), 0, 0.5).done()
 

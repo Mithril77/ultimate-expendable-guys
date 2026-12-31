@@ -14,6 +14,7 @@ var _slide: AudioStreamPlayer3D
 var _fly: AudioStreamPlayer3D
 var _jetpack: AudioStreamPlayer3D
 var _roll: AudioStreamPlayer3D
+var _grind: AudioStreamPlayer3D
 var _skate := 0
 var _stance := Player.Stance.STAND
 var _was_on_floor := true
@@ -32,6 +33,8 @@ func _ready() -> void:
 	_jetpack.stream_paused = true
 	_roll = Sfx.loop(&"skate_loop", self)
 	_roll.stream_paused = true
+	_grind = Sfx.loop(&"skate_grind_loop", self)
+	_grind.stream_paused = true
 	if _player.is_local():
 		_fly = Sfx.loop(&"ghost_fly_loop", self)
 		_fly.stream_paused = true
@@ -93,11 +96,14 @@ func _physics_process(delta: float) -> void:
 ## Wheels on the ground, and the tail knocking against it for a jump.
 func _listen_for_skating(walking: bool, speed: float) -> void:
 	var skate := _player.skate if walking else 0
-	_roll.stream_paused = skate == 0 or skate & Skating.AIR or speed < 0.4
+	_roll.stream_paused = skate == 0 or skate & (Skating.AIR | Skating.GRIND) or speed < 0.4
+	_grind.stream_paused = skate & Skating.GRIND == 0
 	if not _roll.stream_paused:
 		var share := clampf(speed / Skating.PUSH_SPEED, 0.0, 1.5)
 		_roll.volume_db = lerpf(-16.0, 0.0, minf(share, 1.0))
 		_roll.pitch_scale = 0.75 + 0.3 * share
+	if skate & Skating.GRIND and not _skate & Skating.GRIND:
+		Sfx.play(&"hit_metal", global_position, -6.0)
 	if skate and (_skate == 0 or skate & Skating.AIR and not _skate & Skating.AIR and _player.velocity.y > JUMP_RISE):
 		Sfx.play(&"skate_pop", global_position)
 	_skate = skate

@@ -210,7 +210,7 @@ func _prompt_for(player: Player) -> String:
 	elif held and (held.in_arms or held.is_body or held.is_grenade):
 		lines.append("Left click  Throw")
 	if game.state.is_skating(player.player_id):
-		lines.append("Left click  Grab and spin" if player.skate & Skating.AIR else "Left click  Pump")
+		lines.append("Space  Jump off" if player.skate & Skating.GRIND else "Left click  Grab and spin" if player.skate & Skating.AIR else "Left click  Pump")
 		lines.append("Right click  Get off")
 	elif held and held.is_skateboard:
 		lines.append("Right click  Ride")

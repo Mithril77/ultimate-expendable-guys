@@ -53,6 +53,8 @@ var _board: Node3D ## The skateboard under their feet.
 var _board_yaw := 0.0
 var _board_lean := 0.0
 var _board_slope := Vector3.UP
+var _board_tip := 0.0 ## Hanging over the side of what they grind on.
+var _sparks: CPUParticles3D
 
 
 func setup(player: Player) -> void:
@@ -446,6 +448,8 @@ func _stand_on_board() -> void:
 	if on:
 		_board = _held.scene.instantiate()
 		add_child(_board)
+		_sparks = _make_sparks()
+		_board.add_child(_sparks)
 		_board_yaw = _player.skate_heading
 		_board_slope = Vector3.UP
 		_board_lean = 0.0
@@ -458,23 +462,59 @@ func _stand_on_board() -> void:
 	_arm.item = null if on else _held
 
 
+## Iron scraping along an edge.
+func _make_sparks() -> CPUParticles3D:
+	var sparks := CPUParticles3D.new()
+	var bit := BoxMesh.new()
+	bit.size = Vector3(0.018, 0.018, 0.018)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color("ffc64a")
+	bit.material = glow
+	sparks.mesh = bit
+	sparks.position = Vector3(0.112, 0.24, -0.04) # Under the middle of the deck.
+	sparks.emitting = false
+	sparks.local_coords = false
+	sparks.amount = 28
+	sparks.lifetime = 0.35
+	sparks.randomness = 0.6
+	sparks.spread = 50.0
+	sparks.initial_velocity_min = 1.5
+	sparks.initial_velocity_max = 4.0
+	sparks.scale_amount_min = 0.5
+	sparks.scale_amount_max = 1.2
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sparks
+
+
 ## Turns body and board together: along the board, sideways to it, and square to the ground.
 func _skate_along(delta: float) -> void:
 	_animation.play(&"idle", BLEND)
 	var airborne := _player.skate & Skating.AIR != 0
+	var grinding := _player.skate & Skating.GRIND != 0
+	var travel := Skating.forward(_player.skate_heading)
+	var tip := 0.0
+	if grinding:
+		var edge := Skating.edge_under(_player, travel)
+		_skate.thin = not edge.is_empty() and edge.thin
+		if not edge.is_empty() and not edge.thin: # One end of the board hangs over the side.
+			tip = 0.26 * signf(travel.cross(Vector3.UP).dot(edge.out))
+	_board_tip = lerpf(_board_tip, tip, 1.0 - exp(-14.0 * delta))
+	_sparks.emitting = grinding
+	_sparks.direction = _board.global_basis.inverse() * (Vector3.UP - travel * 1.2)
 	var slope := Vector3.ZERO if airborne else Skating.slope_under(_player)
 	_board_slope = _board_slope.slerp(slope if slope != Vector3.ZERO else Vector3.UP, 1.0 - exp((-4.0 if airborne else -16.0) * delta)).normalized()
 	var steer := signf(_player.steps & Player.Step.RIGHT) - signf(_player.steps & Player.Step.LEFT)
 	_board_lean = lerpf(_board_lean, 0.0 if airborne else steer * 0.24, 1.0 - exp(-8.0 * delta))
 	_board_yaw = lerp_angle(_board_yaw, _player.skate_heading + _player.skate_spin, 1.0 - exp(-25.0 * delta))
-	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(Skating.forward(_board_yaw), _board_lean)
+	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(travel, _board_tip) * Basis(Skating.forward(_board_yaw), _board_lean)
 	var body_yaw := _board_yaw - PI / 2.0
 	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, body_yaw)
-	position = Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
+	position = Vector3.ZERO if grinding else Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
 	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.24, SkatePose.DECK - 0.012 + _skate.lift, 0.112))
 	_last_yaw = _player.rotation.y
 	# In a spin everything turns, eyes ahead over the front foot. Otherwise the head and chest follow the aim.
-	var spinning := airborne and (_player.skate & Skating.GRAB != 0 or absf(_player.skate_spin) > 0.1)
+	var spinning := not grinding and airborne and (_player.skate & Skating.GRAB != 0 or absf(_player.skate_spin) > 0.1)
 	var look := -PI / 2.0 if spinning else clampf(wrapf(body_yaw - _last_yaw, -PI, PI), -1.7, 1.7)
 	_heading = lerpf(_heading, look, 1.0 - exp(-TURN_RATE * delta))
 	_twist.follow = 0.55

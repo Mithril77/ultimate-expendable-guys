@@ -63,14 +63,16 @@ const HAMMER_SWING := {
 	1.0: HAMMER_HOLD,
 }
 ## A skateboard, by both edges near its tail, up beside the shoulder. The left hand reaches across it,
-## towards its +X, instead of down a handle. The flat of the deck hits.
+## towards its +X, instead of down a handle. It comes down from over the right
+## shoulder to the left hip, with the flat of the deck.
 const BOARD_HOLD := {turn = -10.0, arm = Vector3(0.3, -0.9, -0.15), fore = Vector3(-0.1, 0.2, -0.95), item = Vector3(0.45, 0.88, 0.1), face = Vector3(-0.85, 0.45, -0.25), two = 1.0}
 const BOARD_SWING := {
 	0.0: BOARD_HOLD,
-	0.17: {turn = -50.0, arm = Vector3(0.6, -0.75, 0.2), fore = Vector3(0.3, 0.3, -0.7), item = Vector3(0.8, 0.5, 0.45), face = Vector3(-0.4, 0.85, -0.3), two = 1.0},
-	0.3: {turn = 0.0, arm = Vector3(0.3, -0.65, -0.6), fore = Vector3(-0.1, 0.1, -1.0), item = Vector3(0.3, 0.0, -0.95), face = Vector3(0.0, 1.0, 0.0), two = 1.0},
-	0.43: {turn = 45.0, arm = Vector3(0.0, -0.55, -0.85), fore = Vector3(-0.6, 0.05, -0.75), item = Vector3(-0.9, 0.05, -0.3), face = Vector3(0.05, 1.0, 0.0), two = 1.0},
-	0.6: {turn = 50.0, arm = Vector3(0.0, -0.55, -0.85), fore = Vector3(-0.65, 0.1, -0.7), item = Vector3(-0.9, 0.2, 0.1), face = Vector3(0.2, 0.95, 0.0), two = 1.0},
+	0.2: {turn = -38.0, arm = Vector3(0.55, 0.1, -0.5), fore = Vector3(0.1, 0.95, 0.15), item = Vector3(0.45, 0.6, 0.7), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
+	0.27: {turn = -42.0, arm = Vector3(0.55, 0.15, -0.45), fore = Vector3(0.1, 0.95, 0.2), item = Vector3(0.45, 0.45, 0.8), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
+	0.38: {turn = 8.0, arm = Vector3(0.25, -0.45, -0.85), fore = Vector3(-0.1, 0.0, -1.0), item = Vector3(0.1, 0.1, -1.0), face = Vector3(-0.8, 0.6, 0.0), two = 1.0},
+	0.5: {turn = 40.0, arm = Vector3(0.1, -0.85, -0.5), fore = Vector3(-0.35, -0.45, -0.8), item = Vector3(-0.6, -0.55, -0.6), face = Vector3(-0.6, 0.8, 0.0), two = 1.0},
+	0.66: {turn = 42.0, arm = Vector3(0.1, -0.88, -0.45), fore = Vector3(-0.4, -0.45, -0.75), item = Vector3(-0.7, -0.6, -0.4), face = Vector3(-0.6, 0.8, 0.0), two = 1.0},
 	1.0: BOARD_HOLD,
 }
 const BOARD_WIDTH := 0.224 ## From one hand to the other.

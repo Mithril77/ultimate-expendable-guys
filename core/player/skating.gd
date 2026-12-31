@@ -3,12 +3,14 @@ extends RefCounted
 ## How a player moves while standing on a skateboard, in place of Player._step_body(). Called only from
 ## Player._rollback_tick(), so it follows the same rule: synced state, input and the tick number decide everything.
 
-## Flags in Player.skate, which is 0 off the board. All but ON are worked out again every tick, for show.
+## Flags in Player.skate, which is 0 off the board.
 const ON := 1
 const PUMP := 2 ## Knees bent.
 const GRAB := 4 ## Holding the board in the air, and spinning.
 const PUSH := 8 ## Kicking off with one foot.
 const AIR := 16
+const GRIND := 32 ## Sliding along an edge, with the board across it.
+const STRAIGHTEN := 64 ## Turning back in line with the way they are going, after a grind.
 
 const PUSH_SPEED := 12.0 ## The fastest that pushing gets anyone. Slopes and pumping go beyond it,
 const MAX_SPEED := 26.0 ## up to this.
@@ -29,6 +31,12 @@ const CHARGED_JUMP := 1.45 ## and with this much more speed 3.9 m.
 const SPIN_SPEED := 12.0 ## Just fast enough for a full turn in a plain jump.
 const SETTLE_SPEED := 12.0 ## Straightening out after a good landing.
 const LANDING_SLACK := deg_to_rad(45.0) ## Landing a spin further off than this from the way they are going throws them off.
+const GRIND_REACH := 0.75 ## How far to the side of the feet an edge may be,
+const GRIND_SNAP := 8.0 ## and how quickly they are pulled onto it, in m/s.
+const GRIND_DRAG := 1.0
+const GRIND_MIN_SPEED := 2.0
+const GRIND_ALONG := 0.6 ## Cosine of how far off the edge's direction they may be going.
+const GRIND_DROP := 0.25 ## Lower steps than this aren't edges.
 const LAUNCH := 2.0 ## Rising this much faster than the ground does means leaving it.
 const GROUND_REACH := 0.35
 const STEEPEST := 0.6 ## Cosine. Anything steeper is a wall.
@@ -52,11 +60,20 @@ static func slope_under(player: Player) -> Vector3:
 static func step(player: Player, delta: float, tick: int, knocked: bool) -> void:
 	var input := player.input
 	var was_grabbing := player.skate & GRAB != 0
-	player.skate = ON
+	var was_grinding := player.skate & GRIND != 0
+	player.skate = ON | player.skate & STRAIGHTEN
 	player.stance = Player.Stance.STAND if player.stance == Player.Stance.STAND or player._has_headroom() else Player.Stance.CROUCH
 	player._fit_shape()
 	player._refresh_floor()
 	var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
+	if not knocked and (was_grinding or _is_across(player, flat)) and _grind(player, flat, was_grinding, delta, tick):
+		return
+	if was_grinding: # Off its end, or stopped.
+		player.skate |= STRAIGHTEN
+	if player.skate & STRAIGHTEN:
+		player.skate_spin = move_toward(player.skate_spin, 0.0, SETTLE_SPEED * delta)
+		if player.skate_spin == 0.0:
+			player.skate &= ~STRAIGHTEN
 	var under := slope_under(player)
 	var normal := under if under != Vector3.ZERO else Vector3.UP
 	var leaving := knocked or player.velocity.y > maxf(_climb(flat, normal), 0.0) + LAUNCH
@@ -67,7 +84,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		return
 	if grounded or player.velocity.y >= 0.0:
 		player.fall_top = player.global_position.y
-	if grounded and player.skate_spin != 0.0:
+	if grounded and player.skate_spin != 0.0 and player.skate & STRAIGHTEN == 0:
 		if _lands_badly(flat, player.skate_heading + player.skate_spin, player.skate_spin):
 			# Match sees them knocked out and off the board, and drops it.
 			player.skate = 0
@@ -96,7 +113,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 		if not knocked:
 			rise -= Player.GRAVITY * delta
 		if input.fire and (was_grabbing or not player.fire_held):
-			player.skate |= GRAB
+			player.skate = (player.skate | GRAB) & ~STRAIGHTEN
 			player.skate_spin = wrapf(player.skate_spin + (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta, -PI, PI)
 		else:
 			var turn := steer * TURN_AIR * delta
@@ -115,6 +132,100 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	player._move(flat, rise)
 	if rise == 0.0 and grounded and player.velocity.y < 1.0: # Keeps going up when the slope ends.
 		player.velocity.y = maxf(_climb(player.velocity, normal), 0.0)
+
+
+## Whether they are coming down with the board across the way they are going, which starts a grind on an edge.
+static func _is_across(player: Player, flat: Vector3) -> bool:
+	return player.velocity.y <= 0.0 and player.skate & STRAIGHTEN == 0 and flat.length() > GRIND_MIN_SPEED \
+		and absf(flat.normalized().dot(forward(player.skate_heading + player.skate_spin))) < sin(LANDING_SLACK)
+
+
+## One tick of sliding along the nearest edge, or false if there is none, or it is time to get off.
+static func _grind(player: Player, flat: Vector3, was_grinding: bool, delta: float, tick: int) -> bool:
+	var way := forward(player.skate_heading) if was_grinding else flat.normalized()
+	var fall := maxf(-player.velocity.y, 0.0) * delta
+	var edge := edge_under(player, way, fall)
+	if edge.is_empty():
+		return false
+	var along: Vector3 = edge.along
+	var climb := _climb(along, edge.normal)
+	var speed: float = flat.length() - (GRIND_DRAG + climb * SLOPE_PULL * edge.normal.y * edge.normal.y) * delta
+	if speed < GRIND_MIN_SPEED:
+		return false
+	speed = minf(speed, MAX_SPEED)
+	var feet := player.global_position
+	var aside: Vector3 = edge.at - feet
+	aside = Vector3(aside.x, 0.0, aside.z).slide(along).limit_length(GRIND_SNAP * delta)
+	var goal: Vector3 = feet + aside + along * speed * delta
+	goal.y = edge.at.y + climb * speed * delta
+	if not player._is_clear(feet + Vector3.UP * 0.05, goal - feet):
+		return false # Something is in the way.
+	if not was_grinding:
+		player.skate_spin = PI / 2.0 if forward(player.skate_heading + player.skate_spin).dot(along.cross(Vector3.UP)) < 0.0 else -PI / 2.0
+	player.skate_heading = atan2(-along.x, -along.z)
+	player.global_position = goal
+	player.velocity = along * speed + Vector3.UP * maxf(climb * speed, 0.0)
+	player.fall_top = goal.y
+	player.skate |= GRIND
+	player.skate_charge = 0.0
+	player.wall_jumped = false
+	player.air_jumped = false
+	player.ground_tick = Player.LONG_AGO
+	if tick - player.jump_tick <= player._to_ticks(Player.JUMP_BUFFER) and player._has_headroom():
+		player.velocity.y = JUMP_SPEED + player.velocity.y * 0.5
+		player.jump_tick = Player.LONG_AGO
+		player.skate = ON | AIR | STRAIGHTEN
+	return true
+
+
+## The edge nearest to the feet of someone heading `way`, up to `fall` metres further down: {at, along, normal, out, thin}. `out` is the
+## side it drops off on. The top of a thin wall counts as one edge along its middle. Empty if there is none.
+static func edge_under(player: Player, way: Vector3, fall := 0.0) -> Dictionary:
+	var feet := player.global_position
+	var side := way.cross(Vector3.UP).normalized()
+	var top := {}
+	for aside: float in [0.0, 0.2, -0.2, 0.45, -0.45]:
+		var from := feet + side * aside
+		var hit := player._ray(from + Vector3.UP * 0.5, from + Vector3.DOWN * (GROUND_REACH + fall))
+		if not hit.is_empty() and hit.normal.y > STEEPEST:
+			top = hit
+			break
+	if top.is_empty():
+		return {}
+	var best := {}
+	var nearest := GRIND_REACH
+	for turn: float in [0.0, 0.5, -0.5]:
+		var out := side.rotated(Vector3.UP, turn)
+		var found: Array[Dictionary] = []
+		for sign_: float in [1.0, -1.0]:
+			var face := _side_of(player, top, out * sign_)
+			if not face.is_empty():
+				found.append(face)
+		for face in found:
+			var along: Vector3 = face.normal.cross(Vector3.UP).normalized()
+			along *= signf(along.dot(way))
+			var far := Vector2(face.position.x - feet.x, face.position.z - feet.z).length()
+			if absf(along.dot(way)) < GRIND_ALONG or far > nearest:
+				continue
+			nearest = far
+			var at: Vector3 = face.position
+			var thin: bool = found.size() == 2 and found[0].position.distance_to(found[1].position) < 0.45
+			if thin:
+				at = (found[0].position + found[1].position) / 2.0
+			at.y = top.position.y
+			best = {at = at, along = along, normal = top.normal, out = Vector3(face.normal.x, 0.0, face.normal.z).normalized(), thin = thin}
+	return best
+
+
+## The side that the floor at `top` has towards `out`, or empty if it goes on, or something stands on it there.
+static func _side_of(player: Player, top: Dictionary, out: Vector3) -> Dictionary:
+	var over: Vector3 = top.position + Vector3.UP * 0.25
+	var beyond := over + out * (GRIND_REACH + 0.45)
+	if not player._ray(over, beyond).is_empty() or not player._ray(beyond, beyond + Vector3.DOWN * (0.25 + GRIND_DROP)).is_empty():
+		return {}
+	var below := Vector3.DOWN * 0.31
+	var hit := player._ray(beyond + below, over + below)
+	return hit if not hit.is_empty() and absf(hit.normal.y) < 0.3 else {}
 
 
 ## Whether someone who comes down facing `facing`, after turning by `spin`, points another way than they are going.
