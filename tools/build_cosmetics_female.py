@@ -88,6 +88,7 @@ cosmetics.COLORS |= {
         {"KNIGHT_STEEL": cosmetics.GOLD_STEEL, "GAMBESON_DARK": ["080d16", "0f1826", "182438", "22324c", "2d4060"]},  # Burnished gold.
     ]),
 }
+cosmetics.COLORS |= {"oversized_hoodie": ("OVERSIZED", cosmetics.OTHER_OVERSIZED)}
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
 # Chained denim cutoffs: dark leather/denim (0-5), matte rubber sole (6-8), lace tights (9-10), hardware (11-13).
 LACED_HARDWARE = ["4c515a", "8c919b", "cfd3d8"]
@@ -140,7 +141,7 @@ cosmetics.COLORS |= {
     "alchemist_boots": ("ALCHEMIST", OTHER_ALCHEMISTS),
 }
 cosmetics.COLORS |= {name: ("RIDER", cosmetics.OTHER_RIDERS) for name in ("rider_jacket", "rider_pants")}
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -5781,6 +5782,40 @@ def rider_pants():
         ankle=((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), tongue=((.026, .092, .074), (.066, .088, .074)),
         shaft=((.365, .049, -.040, .059, .066), (.345, .049, -.040, .057, .064), (.285, .048, -.036, .051, .058), (.205, .045, -.030, .042, .050), (.145, .045, -.025, .039, .048), (.098, .045, -.019, .043, .058))))
 
+
+
+HER_HAND_ENDS = {"forearm": .5, "hand": .5}
+# Every length is in metres, on her upright. The rows go from the front centre round to the back centre.
+HER_HOODIE = dict(
+    trunk=(.04, -.030, 1.300), ball=(.136, -.045, 1.320), arm_from=.114, middle=-.045, thick=.018, clear=(.90, 1.40), skull=(1.42, 1.63),
+    more={"clav2": .022, "arm1p": .024, "arm1q": .022, "arm1r": .022, "arm1s": .020}, own={"pec0": (0, .147, 1.262), "pec1": (.080, .150, 1.262), "pec2": (.138, .104, 1.262)},
+    armpit={"arm2p": (0, .010, -.008), "arm2v": (0, 0, -.016)},
+    neck=[((0, .070, 1.352), {"chest": 1}), ((.044, .056, 1.362), {"chest": 1}), ((.074, .022, 1.390), {"chest": .75, "clavicle": .25}), ((.092, -.045, 1.418), {"chest": .75, "clavicle": .25}), ((.066, -.112, 1.414), {"chest": .75, "clavicle": .25}), ((0, -.130, 1.404), {"chest": 1})],
+    rows={"ribs": (1.200, ((0, .148), (.082, .148), (.136, .098), (.146, -.008), (.134, -.084), (.080, -.130), (0, -.124)), [{"chest": .85, "spine": .15}] * 7),
+            "belly": (1.100, ((0, .148), (.086, .145), (.142, .092), (.152, -.008), (.138, -.084), (.082, -.128), (0, -.120)), [{"spine": 1}] * 7),
+            "belt": (1.000, ((0, .153), (.096, .149), (.158, .094), (.176, -.006), (.160, -.090), (.094, -.146), (0, -.134)), [{"spine": .45, "hips": .55}] * 7),
+            "slack": (.905, ((0, .160), (.106, .155), (.172, .100), (.200, -.006), (.182, -.100), (.104, -.162), (0, -.148)), [cosmetics.RIDER_SHARE(x) for x in (0, .10, .14, .12, .08, .05, 0)]),
+            "gather": (.880, ((0, .148), (.099, .143), (.159, .091), (.186, -.006), (.170, -.091), (.097, -.150), (0, -.136)), [cosmetics.RIDER_SHARE(x) for x in (0, .14, .18, .15, .10, .06, 0)]),
+            "hem": (.832, ((0, .149), (.100, .144), (.161, .092), (.189, -.006), (.173, -.092), (.098, -.151), (0, -.137)), [cosmetics.RIDER_SHARE(x) for x in (0, .25, .30, .25, .16, .10, 0)])},
+    sleeves={"arm2": ("arm2", .028), "arm3": ("arm3", .036), "arm4": ("arm4", .042), "arm5": ("arm5", .048), "full": ("arm5", .054, "arm6", .44, body.FORE), "sag": ("arm5", .052, "arm6", .80, body.FORE, .014),
+             "tie": ("arm5", .015, "arm6", .90, body.FORE), "cuff": ("arm6", .013, "palm", .32, HER_HAND_ENDS), "wrist": ("arm6", .004, "palm", .26, HER_HAND_ENDS)},
+    # The hood over hair, and over a helmet: for each level its height, how wide, how far back, and where the rim is. Then the ridge on top.
+    over_hair=(((1.406, .108, .168, (0, .066, 1.374)), (1.448, .130, .194, (.066, .070, 1.424)), (1.490, .138, .216, (.098, .068, 1.488)), (1.548, .133, .212, (.106, .072, 1.548)),
+          (1.608, .122, .206, (.101, .080, 1.610)), (1.662, .100, .186, (.081, .090, 1.668)), (1.702, .064, .150, (.049, .096, 1.710))),
+               ((.098, 1.722), (.060, 1.730), (.004, 1.734), (-.056, 1.730), (-.098, 1.718), (-.128, 1.700))),
+    over_hat=(((1.405, .112, .184, (0, .066, 1.374)), (1.446, .144, .274, (.086, .060, 1.424)), (1.494, .149, .262, (.124, .044, 1.488)), (1.560, .154, .228, (.140, .034, 1.560)),
+            (1.630, .151, .232, (.137, .026, 1.632)), (1.692, .119, .212, (.107, .022, 1.696)), (1.736, .067, .160, (.060, .020, 1.742))),
+              ((.020, 1.758), (.002, 1.764), (-.030, 1.766), (-.076, 1.762), (-.116, 1.750), (-.142, 1.734))),
+    lying=((.014, .022, .030, .034, .034, .032), (.010, .018, .028, .032, .030, .026), (.010, .020, .034, .056, .090, .108)),
+    cords=((.030, 1.350), (.034, 1.310), (.038, 1.262), (.040, 1.200), (.041, 1.165)), pocket=(.915, 1.050, .066, .112),
+    creases=((((.130, 1.225), (.088, 1.180)), ((.138, 1.150), (.098, 1.120)), ((.150, 1.010), (.120, .950)), ((.060, .950), (.066, .895)), ((.128, .960), (.132, .895))),
+             (((.126, 1.240), (.070, 1.185)), ((.134, 1.140), (.080, 1.100)), ((.050, 1.010), (.058, .900)), ((.120, .990), (.126, .900)))),
+    folds=((1.235, .5), (1.170, -.5), (1.122, .5), (1.075, -.4), (1.030, .5), (.990, -.4), (.955, .4)))
+
+
+def oversized_hoodie():
+    """The baggy sweatshirt with its hood up, in her size."""
+    return cosmetics.oversized_hoodie(HER_HOODIE)
 
 
 if __name__ == "__main__":
