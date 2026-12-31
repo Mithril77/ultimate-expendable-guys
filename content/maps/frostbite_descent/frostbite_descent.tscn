@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/frostbite_descent/course.gd" id="course"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snow_cover.gd" id="cover"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="snowfall"]
+[ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flakes"]
 [ext_resource type="Script" path="res://content/maps/cloud_turrets/cloud_sea.gd" id="sea"]
 [ext_resource type="Shader" path="res://content/maps/cloud_turrets/clouds.gdshader" id="clouds"]
 [ext_resource type="PackedScene" path="res://content/banners/start_banner/start_banner.tscn" id="start"]
@@ -17,6 +19,11 @@
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
+
+[sub_resource type="ShaderMaterial" id="flakes_mat"]
+shader = ExtResource("flakes")
+shader_parameter/indoors_from = Vector3(-6, 39, 156)
+shader_parameter/indoors_to = Vector3(6, 48.1, 164)
 
 [sub_resource type="StandardMaterial3D" id="floor_mat"]
 albedo_texture = ExtResource("floor_png")
@@ -512,6 +519,11 @@ shape = SubResource("builder_tower_box")
 [node name="BuilderSpawn" type="Marker3D" parent="."]
 position = Vector3(0, 24.15, -181.5)
 rotation = Vector3(0, 3.1416, 0)
+
+[node name="Snowfall" type="MeshInstance3D" parent="."]
+material_override = SubResource("flakes_mat")
+cast_shadow = 0
+script = ExtResource("snowfall")
 
 [node name="Start" parent="." instance=ExtResource("start")]
 position = Vector3(0, 40.02, 160)

@@ -6,6 +6,8 @@ render_mode unshaded, skip_vertex_transform, cull_disabled, shadows_disabled;
 uniform vec3 box = vec3(36.0, 22.0, 36.0); // Metres.
 uniform vec3 wind = vec3(0.7, -1.7, 0.35); // Metres per second.
 uniform float size = 0.055;
+uniform vec3 indoors_from = vec3(0.0); // The corners of a room that no snow falls in.
+uniform vec3 indoors_to = vec3(0.0);
 uniform vec3 color : source_color = vec3(0.96, 0.98, 1.0);
 
 varying float seen;
@@ -18,6 +20,10 @@ void vertex() {
 	at = mod(at - CAMERA_POSITION_WORLD, box) - box * 0.5;
 	float away = length(at);
 	seen = smoothstep(0.6, 2.0, away) * (1.0 - smoothstep(box.y * 0.6, box.x * 0.5, away));
+	vec3 place = at + CAMERA_POSITION_WORLD;
+	if (all(greaterThan(place, indoors_from)) && all(lessThan(place, indoors_to))) {
+		seen = 0.0;
+	}
 	VERTEX = mat3(VIEW_MATRIX) * at + vec3((UV - 0.5) * size * (0.6 + 0.8 * fract(seed.x * 57.0)), 0.0);
 }
 
