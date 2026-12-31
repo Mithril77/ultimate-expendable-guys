@@ -17,7 +17,9 @@ const PLAYER_RADIUS := 0.4
 const LIMB_RADIUS := 0.13
 const TORSO_RADIUS := 0.2
 const PIG_RADIUS := 0.25
-const NO_WALK := 4.0 ## An animal on its feet that goes faster than this, in m/s, is sliding.
+const FASTER := 1.2 ## An animal on its feet that goes this many times as fast as it can walk is sliding,
+const ASTRAY := 0.8 ## and so is one that doesn't go where it faces: this is the cosine of the angle between.
+const SLIDE_LEAST := 0.4 ## Metres per second.
 const LYING := 0.12 ## How far above the ground the bottom of a loose thing can be and still drag through the snow.
 const SPRAY_SPEED := 4.0
 
@@ -172,10 +174,17 @@ func _drag(thing: Node3D) -> void:
 
 ## Pigs, ponies and the Princess, who leave no trail when they walk.
 func _drag_pig(pig: Pig) -> void:
-	if PigModel.mood_of(pig.pig) == PigModel.Mood.AWAKE and pig.speed().length() < NO_WALK:
+	if PigModel.mood_of(pig.pig) == PigModel.Mood.AWAKE and not _slips(pig):
 		_last.erase(pig.get_instance_id())
 	else:
 		_slide(pig, pig.global_position, MatchState.PIG_MIDDLE, PIG_RADIUS)
+
+
+## Whether an animal on its feet goes somewhere that it isn't walking to.
+func _slips(pig: Pig) -> bool:
+	var speed := pig.speed() * Vector3(1, 0, 1)
+	var walk := Pig.FLEE_SPEED if pig.def.is_person else Pig.WALK_SPEED
+	return speed.length() > walk * FASTER or speed.length() > SLIDE_LEAST and speed.normalized().dot(-pig.global_basis.z) < ASTRAY
 
 
 ## Each part of a limp body by itself, so that limbs draw lines of their own, also once they are cut off.
