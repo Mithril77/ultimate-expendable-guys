@@ -1,6 +1,6 @@
 # Working on Ultimate Expendable Guys
 
-One person, the owner, builds this with Claude; friends playtest the Windows builds. This is the only instruction file, and it loads at the start of every session.
+One person, the owner, builds this with Claude; friends playtest the Windows builds. This is the only instruction file to edit. `CLAUDE.md` only imports it: keep it, or cloud sessions start without these rules.
 
 ## Setup
 
