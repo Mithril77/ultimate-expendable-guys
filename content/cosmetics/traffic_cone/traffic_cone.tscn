@@ -11,5 +11,5 @@ script = ExtResource("motion")
 limits = Vector2(-50, 50)
 worn_limits = Vector2(-50, 50)
 side_limits = Vector2(-50, 50)
-drag = 4.0
+drag = 9.0
 wind = 1.0

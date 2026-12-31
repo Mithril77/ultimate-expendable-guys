@@ -403,8 +403,9 @@ class Cloth:
         self.stuff += self.stuff
         self.bones |= {left(bone): (left(parent), *(Vector((-x, y, z)) for x, y, z in ends)) for bone, (parent, *ends) in self.bones.items() if left(bone) != bone}
 
-    def result(self, paint):
-        """What build() needs. paint also gets what each spot is made of."""
+    def result(self, paint, exact=False):
+        """What build() needs. paint also gets what each spot is made of.
+        exact: takes that from the very polygon, and not from the nearest one. For cloth with a lining right behind it."""
         order = {n: i for i, n in enumerate(self.points)}
         points, polygons = list(self.points.values()), [tuple(order[n] for n in f) for f in self.polygons]
         tree, stuff = BVHTree.FromPolygons(points, polygons), np.array(self.stuff)
@@ -413,8 +414,9 @@ class Cloth:
             def under(at, way):  # Where polygons cross, the one that faces the right way.
                 return min(tree.find_nearest_range(Vector(at), .004) or [tree.find_nearest(Vector(at))], key=lambda hit: (round(1 - hit[1].dot(Vector(way)), 3) > .002, hit[3]))[2]
 
-            return paint(p, n, stuff[[under(at, way) for at, way in zip(p, n)]])
+            return paint(p, n, stuff[_] if exact else stuff[[under(at, way) for at, way in zip(p, n)]])
 
+        painted.by_polygon = exact
         return points, polygons, painted, [False] * len(polygons), list(self.weights.values()), None, None, None, False, list(self.sway.values()), self.bones
 
 
@@ -8175,7 +8177,7 @@ def traffic_cone():
                 moved[name] = Vector((0, MIDDLE, BASE)) + Vector(middles[k]) + up * (h - STEPS[k]) + Vector((0, 0, 1)).rotation_difference(up) @ flat
         return moved
 
-    REST, FURTHER = (26, -20), 40
+    REST, FURTHER = (12, -9), 12
     shapes = {f"cone_{title}": bent(REST[0] + right * FURTHER, REST[1] + ahead * FURTHER) for title, right, ahead in (("left", -1, 0), ("right", 1, 0), ("forward", 0, 1), ("back", 0, -1))}
     cloth.points.update(bent(*REST))
     middles, ups, _ = spine(*REST)

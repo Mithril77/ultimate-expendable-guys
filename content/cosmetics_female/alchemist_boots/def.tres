@@ -7,7 +7,7 @@
 
 [resource]
 script = ExtResource("script")
-display_name = "Alchemist's Boots & Lace"
+display_name = "Looking Glass Boots & Lace"
 slot = &"lower"
 rarity = 2
 bone = &""
