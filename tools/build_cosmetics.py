@@ -514,12 +514,12 @@ def squeeze(points):
     return squeezed
 
 
-def haircut(columns, rows, reach=None):
+def haircut(columns, rows):
     """Thick hair as one sheet, wrapped from its top edge down the outside and back up underneath.
 
     columns: degrees round the head, 90 at the front to -90 at the back. rows: for each, a function
     from the column's number to (how far down, thickness). How far down is a height, or degrees above
-    level if it is over 2. reach: for long hair, how low its locks hang out of the front of a hood that is up.
+    level if it is over 2.
     """
     middle = Vector((0, -.005, 1.70))
     ears = {i for name, i in body.points.items() if name.startswith("ear")}
@@ -575,25 +575,7 @@ def haircut(columns, rows, reach=None):
         tone = 1 + (n[:, 2] > .45) - (n[:, 2] < -.5) + (chance(length) > .74) - (chance(length + 40) > .84)
         return dye(HAIR, tone)
 
-    if reach is None:
-        return points, polygons, paint, None, None, squeezed
-    # In a hood: the locks at the temples come forward over its rim, and what is behind them stays inside.
-    in_hood, lowest = list(squeezed), min(p.z for p in points)
-    for line in grid:
-        for number, v in enumerate(line):
-            turn, z = columns[number], points[v].z
-            if turn <= -20:
-                in_hood[v] = Vector((*squeezed[v].xy, max(squeezed[v].z, 1.625)))  # Out of the way as the neck bends.
-            if z >= 1.66 or not -20 < turn < 40:
-                continue
-            if turn < -5:
-                in_hood[v] = Vector((.086, .070, max(z, 1.610)))
-                continue
-            t, outer = (1.66 - z) / (1.66 - lowest), (points[v] - middle).xy.length > .110
-            at = lambda *spots: float(np.interp(t, (0, .35, .7, 1), spots))
-            across = (16 - turn) / 16 * at(.012, .017, .016, .006)
-            in_hood[v] = Vector((at(.084, .083, .078, .070) + across, at(.080, .126, .146, .150) + (.007 if outer else -.007), at(1.650, 1.588, 1.588 + (reach - 1.588) * .55, reach) + (.016 if turn < 10 else 0) * t))
-    return points, polygons, paint, None, None, squeezed, None, None, True, None, None, {"in_hood": in_hood}
+    return points, polygons, paint, None, None, squeezed
 
 
 def monk_cut():
@@ -624,7 +606,7 @@ def shaggy_hair():
         between(.34, .031, .005), between(.60, .030, -.007), between(.82, .027, .007),
         lambda i: (ends[i], .013 if i < fringe else (.027 if i % 2 else .016)),
         lambda i: (ends[i] + .004, -.002 if i < fringe else .002),
-        lambda i: (ends[i] + .012 if i < fringe else 1.69, -.006)], reach=1.515)
+        lambda i: (ends[i] + .012 if i < fringe else 1.69, -.006)])
 
 
 def wolf_cut():
@@ -650,7 +632,7 @@ def wolf_cut():
         lambda i: (upper[i] + .008, -.004) if i < bangs else ((upper[i] + lower[i]) / 2, .010),
         lambda i: (upper[i] + .010, -.005) if i < bangs else (lower[i], .050 if i % 2 else .026),
         lambda i: (upper[i] + .011, -.005) if i < bangs else (lower[i] + .004, .002),
-        lambda i: (upper[i] + .012 if i < bangs else 1.69, -.006)], reach=1.445)
+        lambda i: (upper[i] + .012 if i < bangs else 1.69, -.006)])
 
 
 def stubbled(p, amount, patchy=.9):
@@ -7250,48 +7232,29 @@ blade2 blade3 ribs6 ribs5
     return points, polygons, dressed, *rest
 
 
-HIS_HAND_ENDS = {"forearm": .5, "hand": .5}
-# Every length is in metres. The rows go from the front centre round to the back centre. His head is hers made larger, and so are his hoods.
+# Every length is in metres. The rows go from the front centre round to the back centre.
 HIS_HOODIE = dict(
-    trunk=(.06, -.010, 1.400), ball=(.236, -.022, 1.400), arm_from=.19, middle=-.006, thick=.026, clear=(.90, 1.50), skull=(1.526, 1.752),
-    more={"clav2": .030, "arm1p": .036, "arm0q": .026, "arm1q": .028, "arm1r": .026, "arm1s": .024}, own={"pec0": (0, .194, 1.345), "pec1": (.122, .180, 1.335), "pec2": (.196, .126, 1.320)},
-    armpit={"arm2p": (0, .010, -.010), "arm2v": (0, 0, -.020)},
+    trunk=(.06, -.010, 1.400), ball=(.236, -.022, 1.400), arm_from=.19, middle=-.006, thick=.018, clear=(.94, 1.50),
+    more={"clav2": .024, "arm1p": .030, "arm0q": .018, "arm1q": .022, "arm1r": .020, "arm1s": .018}, own={"pec0": (0, .186, 1.340), "pec1": (.124, .172, 1.330), "pec2": (.192, .120, 1.317)},
+    armpit={"arm2p": (0, .008, -.010), "arm2v": (0, 0, -.024)},
     neck=[((0, 0.112, 1.452), {"chest": 1}), ((0.05, 0.103, 1.459), {"chest": 1}), ((0.082, 0.05, 1.506), {"chest": .75, "clavicle": .25}), ((0.102, -0.011, 1.535), {"chest": .75, "clavicle": .25}), ((0.072, -0.099, 1.52), {"chest": .75, "clavicle": .25}), ((0, -0.115, 1.493), {"chest": 1})],
-    rows={"ribs": (1.230, ((0, .200), (.118, .193), (.194, .124), (.222, -.004), (.200, -.106), (.116, -.158), (0, -.160)), [{"chest": .7, "spine": .3}] * 7),
-          "belly": (1.110, ((0, .198), (.120, .191), (.196, .124), (.226, -.004), (.202, -.106), (.118, -.156), (0, -.158)), [{"spine": .9, "hips": .1}] * 7),
-          "belt": (1.000, ((0, .202), (.126, .195), (.206, .126), (.238, -.004), (.214, -.118), (.124, -.176), (0, -.178)), [{"spine": .35, "hips": .65}] * 7),
-          "slack": (.905, ((0, .208), (.132, .201), (.216, .130), (.252, -.004), (.226, -.128), (.132, -.190), (0, -.192)), [RIDER_SHARE(x) for x in (0, .10, .14, .12, .08, .05, 0)]),
-          "gather": (.880, ((0, .195), (.124, .188), (.203, .121), (.237, -.004), (.213, -.118), (.124, -.177), (0, -.179)), [RIDER_SHARE(x) for x in (0, .14, .18, .15, .10, .06, 0)]),
-          "hem": (.830, ((0, .196), (.125, .189), (.205, .122), (.240, -.004), (.215, -.119), (.125, -.178), (0, -.180)), [RIDER_SHARE(x) for x in (0, .25, .30, .25, .16, .10, 0)])},
-    sleeves={"arm2": ("arm2", .032), "arm3": ("arm3", .040), "arm4": ("arm4", .046), "arm5": ("arm5", .050), "full": ("arm5", .056, "arm6", .44, body.FORE), "sag": ("arm5", .056, "arm6", .80, body.FORE, .014),
-             "tie": ("arm5", .016, "arm6", .90, body.FORE), "cuff": ("arm6", .014, "palm", .32, HIS_HAND_ENDS), "wrist": ("arm6", .004, "palm", .26, HIS_HAND_ENDS)},
-    # The hood over hair, and over a helmet: for each level its height, how wide, how far back, and where the rim is. Then the ridge on top.
-    over_hair=(((1.511, 0.116, 0.126, (0.0, 0.103, 1.476)),
-                (1.556, 0.14, 0.151, (0.071, 0.107, 1.53)),
-                (1.601, 0.148, 0.173, (0.105, 0.105, 1.599)),
-                (1.663, 0.143, 0.169, (0.114, 0.109, 1.663)),
-                (1.728, 0.131, 0.163, (0.109, 0.117, 1.73)),
-                (1.786, 0.108, 0.143, (0.087, 0.126, 1.792)),
-                (1.829, 0.069, 0.108, (0.053, 0.132, 1.838))),
-               ((0.134, 1.851), (0.097, 1.859), (0.042, 1.863), (-0.016, 1.859), (-0.057, 1.846), (-0.087, 1.827))),
-    over_hat=(((1.51, 0.12, 0.142, (0.0, 0.103, 1.476)),
-                (1.554, 0.155, 0.23, (0.092, 0.097, 1.53)),
-                (1.605, 0.16, 0.218, (0.133, 0.081, 1.599)),
-                (1.676, 0.166, 0.185, (0.151, 0.072, 1.676)),
-                (1.752, 0.162, 0.188, (0.147, 0.064, 1.754)),
-                (1.818, 0.128, 0.169, (0.115, 0.06, 1.823)),
-                (1.866, 0.072, 0.118, (0.065, 0.058, 1.872))),
-               ((0.058, 1.889), (0.04, 1.896), (0.009, 1.898), (-0.036, 1.894), (-0.075, 1.881), (-0.1, 1.863))),
-    lying=((.016, .026, .044, .068, .100, .112), (.011, .022, .034, .040, .040, .036), (.011, .022, .040, .066, .104, .124)),
-    cords=((.034, 1.438), (.038, 1.395), (.043, 1.340), (.045, 1.270), (.046, 1.232)), pocket=(.920, 1.080, .090, .150),
-    creases=((((.185, 1.270), (.125, 1.215)), ((.195, 1.180), (.138, 1.145)), ((.210, 1.020), (.165, .955)), ((.080, .955), (.088, .895)), ((.180, .965), (.186, .895))),
-             (((.180, 1.300), (.100, 1.230)), ((.190, 1.180), (.112, 1.130)), ((.070, 1.020), (.080, .900)), ((.170, 1.000), (.178, .900)))),
+    rows={"ribs": (1.230, ((0, .188), (.113, .181), (.183, .117), (.210, -.004), (.189, -.098), (.111, -.145), (0, -.148)), [{"chest": .7, "spine": .3}] * 7),
+          "belly": (1.110, ((0, .184), (.111, .178), (.179, .114), (.206, -.004), (.185, -.096), (.109, -.143), (0, -.146)), [{"spine": .9, "hips": .1}] * 7),
+          "belt": (1.010, ((0, .194), (.119, .187), (.191, .120), (.220, -.004), (.198, -.110), (.117, -.163), (0, -.166)), [{"spine": .35, "hips": .65}] * 7),
+          "slack": (.938, ((0, .204), (.127, .197), (.205, .126), (.236, -.004), (.212, -.121), (.125, -.180), (0, -.184)), [RIDER_SHARE(x) for x in (0, .06, .08, .07, .05, .03, 0)]),
+          "gather": (.918, ((0, .181), (.114, .175), (.184, .112), (.212, -.004), (.191, -.108), (.112, -.161), (0, -.164)), [RIDER_SHARE(x) for x in (0, .10, .13, .11, .07, .04, 0)]),
+          "hem": (.872, ((0, .179), (.113, .173), (.183, .111), (.210, -.004), (.189, -.108), (.111, -.161), (0, -.164)), [RIDER_SHARE(x) for x in (0, .18, .23, .18, .11, .06, 0)])},
+    sleeves={"arm2": ("arm2", .024), "arm3": ("arm3", .032), "arm4": ("arm4", .040), "arm5": ("arm5", .038), "full": ("arm5", .050, "arm6", .30, body.FORE, .006), "pinch": ("arm5", .032, "arm6", .50, body.FORE), "sag": ("arm5", .048, "arm6", .74, body.FORE, .016),
+             "tie": ("arm5", .012, "arm6", .86, body.FORE), "cuff": ("arm6", .010, "palm", .10, {"forearm": .8, "hand": .2}), "wrist": ("arm6", .003, "palm", .04, {"forearm": .8, "hand": .2})},
+    hood=((.018, .032, .052, .076, .108, .120), (.012, .024, .036, .044, .044, .040), (.012, .026, .044, .070, .110, .132)),
+    cords=((.034, 1.424), (.038, 1.390), (.043, 1.335), (.045, 1.270), (.046, 1.232)), pocket=(.952, 1.095, .088, .142),
+    creases=((((.185, 1.270), (.125, 1.215)), ((.195, 1.180), (.138, 1.145)), ((.205, 1.050), (.150, .990)), ((.080, .985), (.088, .925)), ((.178, 1.000), (.184, .925))),
+             (((.180, 1.300), (.100, 1.230)), ((.190, 1.180), (.112, 1.130)), ((.070, 1.040), (.080, .930)), ((.166, 1.020), (.174, .930)))),
     folds=((1.290, .5), (1.225, -.5), (1.170, .5), (1.120, -.4), (1.070, .5), (1.030, -.4), (.990, .4)))
 
 
 def oversized_hoodie(shape=HIS_HOODIE):
-    """A baggy sweatshirt with its hood up. The hood comes in three shapes, that hood.gd picks from: `hood_up` over hair, `over_hat` with
-    room for a helmet, and `hood_down` for hats that no hood goes over. The model itself has both hoods, so that both get painted.
+    """A baggy sweatshirt with its hood down: loose cloth that bunches up over a ribbed hem and cuffs.
     shape: everything that depends on the body, as in HIS_HOODIE above, and HER_HOODIE in build_cosmetics_female.py."""
     cloth = Cloth()
     BODY, SLEEVE, RIB, HOOD, LINING, CORD = range(6)
@@ -7410,40 +7373,8 @@ blade2 blade3 ribs6 ribs5
     for i in range(5):
         cloth.face(f"neck{i} neck{i + 1} deep{i + 1} deep{i}", LINING, (0, middle_y, neck[2][0][2] - .010), True)
 
-    # The hood, up. Each level goes from the rim in front round to the back: height, how wide, how far back, and where the rim is.
-    def hood(levels, ridge):
-        result = []
-        for z, wide, back, rim in levels:
-            rim, deep = Vector(rim), back + middle_y
-            result.append([rim, Vector((max(rim.x, wide * .93), (rim.y + middle_y) * .5 + .012, (z + rim.z) / 2)), Vector((wide, middle_y, z)), Vector((wide * .88, middle_y - deep * .60, z)), Vector((wide * .52, middle_y - deep * .92, z)), Vector((0, -back, z))])
-        return result + [[Vector((0, y, z)) for y, z in ridge]]
-
-    up, wide = hood(*shape["over_hair"]), hood(*shape["over_hat"])
-    weight = lambda r: chest if r == 0 else {"chest": .35, "head": .65} if r == 1 else body.HEAD
-    core_at = lambda at: Vector((0, middle_y, min(max(at.z, shape["skull"][0]), shape["skull"][1])))
-    shapes = {"hood_up": {}, "over_hat": {}, "hood_down": {}}
-    for r, (row, other) in enumerate(zip(up, wide)):
-        for c, (at, roomy) in enumerate(zip(row, other)):
-            name, away = f"hood{r}_{c}", neck[c]
-            cloth.add(name, at, weight(r))
-            inward = lambda at: at + (Vector((0, -1, 0)) if r == 0 and c < 2 else (core_at(at) - at).normalized()) * .007  # The throat faces forward.
-            cloth.add(name + "_in", inward(at), weight(r))
-            shapes["over_hat"][name], shapes["over_hat"][name + "_in"] = roomy, inward(roomy)
-            for n in (name, name + "_in"):
-                shapes["hood_down"][n] = cloth.points[f"deep{c}"].copy()
-    for c in range(5):
-        cloth.face(f"neck{c} neck{c + 1} hood0_{c + 1} hood0_{c}", HOOD, (0, middle_y, neck[2][0][2] + .080))
-    for r in range(7):
-        for c in range(5):
-            f = [f"hood{r}_{c}", f"hood{r}_{c + 1}", f"hood{r + 1}_{c + 1}", f"hood{r + 1}_{c}"]
-            for three in max(fold(way, core_at(middle(f))) for way in (f, f[::-1]))[1]:
-                cloth.face(three, HOOD, core_at(middle(f)))
-                cloth.face([n + "_in" for n in three], LINING, core_at(middle(f)), True)
-        a, b = f"hood{r}_0", f"hood{r + 1}_0"
-        cloth.face([a, b, b + "_in", a + "_in"], RIB, middle([a, b]) - Vector((0, .2, 0)))
-
-    # The hood, lying on her back like that of the cropped one: only for `hood_down`.
-    out, lift, drop = shape["lying"]
+    # The hood, lying on the back.
+    out, lift, drop = shape["hood"]
     lying = ["inner", "stand", "roll", "bag", "bottom", "beneath"]
     for i, (at, own) in enumerate(neck):
         at = Vector(at)
@@ -7451,7 +7382,6 @@ blade2 blade3 ribs6 ribs5
         for name, by, z in (("inner", -.006, .004), ("stand", out[i] * .30, lift[i]), ("roll", out[i] * .90, lift[i] * .72), ("bag", out[i] * 1.15, -drop[i] * .45), ("bottom", out[i] * .70, -drop[i]), ("beneath", .000, -drop[i] * .75)):
             spot = at + way * by + Vector((0, 0, z))
             cloth.add(f"{name}{i}", (0 if at.x == 0 else spot.x, spot.y, spot.z), own)
-            shapes["hood_up"][f"{name}{i}"] = shapes["over_hat"][f"{name}{i}"] = cloth.points[f"deep{i}"].copy()
     for i in range(5):
         core_ = sum((cloth.points[f"{name}{k}"] for name in lying for k in (i, i + 1)), Vector()) / 12
         for a, b in zip(lying, lying[1:]):
@@ -7474,17 +7404,13 @@ blade2 blade3 ribs6 ribs5
         for end in "ab":
             cloth.face(f"cord{i}{end} cord{i}{end}_in cord{i + 1}{end}_in cord{i + 1}{end}", CORD, core_)
     cloth.mirror()
-    for moved in shapes.values():
-        for n, at in list(moved.items()):
-            if n + "*" in cloth.points:
-                moved[n + "*"] = Vector((-at.x, at.y, at.z))
-    seam = [(cloth.points[a], cloth.points[b]) for a, b in zip(("neck0", "neck1", "neck2", "neck3", "neck4"), ("neck1", "neck2", "neck3", "neck4", "neck5"))]
-    rim = [(a, b) for a, b in zip([row[0] for row in up], [row[0] for row in up][1:])]
+    line = lambda name: [(cloth.points[f"{name}{i}"], cloth.points[f"{name}{i + 1}"]) for i in range(5)]
+    seam, rim, fullest = line("neck"), line("stand"), line("bag")
     tie = core["tie"]
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        slack, high_rim = rows["slack"][0], neck[0][0][2] + .045
+        slack = rows["slack"][0]
         column, deep, rows_ = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
         q = np.stack([side, forward, z], 1)
         round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
@@ -7513,22 +7439,19 @@ blade2 blade3 ribs6 ribs5
             bend = z - high - slant * (side - core["arm4"].x) - .3 * (forward - core["arm4"].y)
             arm = np.where(np.abs(bend) < .0045, 2, np.where((bend > .0045) & (bend < .0125), 4, arm))
         arm = np.where(z < tie.z + .014, 1, arm)
-        # The hood: a seam over the middle, a stitched rim, and folds where it bends at the neck.
+        # The hood: a seam down the middle, a stitched rim, and a fold under its fullest part.
         cap = 3 + shade
-        base = shape["over_hair"][0][1][0]
-        cap = np.where(crease(back | (np.abs(n[:, 0]) > .4), ((.060, base), (.120, base + .030)), ((.040, base + .060), (.110, base + .090))), 2, cap)
-        cap = np.where((np.abs(z - base - .012 + .25 * (forward - middle_y)) < .0045) & (np.abs(n[:, 0]) > .4), 2, cap)
+        cap = np.where((np.abs(plate_edge(q, fullest) - .016) < .0045) & (n[:, 2] < .3), 2, cap)
         cap = np.where((side < .0050) & back, 1, cap)
         far = plate_edge(q, rim)
-        cap = np.where((far > .020) & (far < .027) & (z > high_rim), 1, np.where((far <= .020), 4, cap))
+        cap = np.where((far > .014) & (far < .021), 1, np.where(far <= .014, 4, cap))
         rib = np.where(np.mod(round_, 2) == 0, 4, 2)
         rib = np.where((stuff == RIB) & (z > rows["ribs"][0]), 4, rib)
         lining = 6 + (np.mod(rows_ + round_, 5) != 0)
         cord = np.where(z < shape["cords"][-1][1] + .015, 9, 8)
         return dye(OVERSIZED, np.select([stuff == SLEEVE, stuff == RIB, stuff == HOOD, stuff == LINING, stuff == CORD], [arm, rib, cap, lining, cord], tone))
 
-    result = cloth.result(paint)
-    return *result, {title: [moved.get(n, at) for n, at in cloth.points.items()] for title, moved in shapes.items()}
+    return cloth.result(paint)
 
 
 if __name__ == "__main__":
