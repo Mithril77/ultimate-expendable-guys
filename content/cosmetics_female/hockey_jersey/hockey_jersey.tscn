@@ -8,4 +8,4 @@
 [node name="hockey_jersey" parent="Skeleton/Skeleton3D" index="0"]
 script = ExtResource("name")
 bottom = 1.224
-half_width = 0.098
+half_width = 0.088

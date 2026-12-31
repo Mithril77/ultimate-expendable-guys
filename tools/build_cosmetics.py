@@ -7592,13 +7592,13 @@ def hockey_jersey(shape=HIS_JERSEY):
         marks = np.where(on, picture[np.clip(r, 0, picture.shape[0] - 1), np.clip(c, 0, picture.shape[1] - 1)], 0)
         tone = np.where(marks > 0, 22 + marks, tone)
         high, wide, tall = shape["number"]
-        x, y = np.floor(side * DENSITY).astype(int) - 1, int(high * DENSITY) - row  # Two zeros, so both sides are alike.
+        x, y = column - 2, int(high * DENSITY) - row  # Two zeros, so both sides are alike.
         out = np.maximum(np.maximum(-x, x - wide + 1), np.maximum(-y, y - tall + 1))
         inner = np.minimum(np.minimum(x, wide - 1 - x), np.minimum(y, tall - 1 - y))
         corner = np.minimum(x, wide - 1 - x) + np.minimum(y, tall - 1 - y)
         ring = back & (out <= 0) & (corner >= 2)
         stroke = wide // 4
-        tone = np.where(ring & (inner < stroke + 1) | back & (out == 1) & (corner >= 0), 12, tone)
+        tone = np.where(ring & (inner < stroke + 1) | back & ((out == 1) & (corner >= 1) | (out <= 0) & (corner == 1)), 12, tone)
         tone = np.where(ring & (inner < stroke), 10 + (shade >= 0), tone)
         return dye(team_tones(), np.where(stuff == LINING, 0, tone))
 
