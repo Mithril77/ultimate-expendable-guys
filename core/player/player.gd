@@ -174,6 +174,10 @@ var fire_held := false ## Whether fire was held on the previous tick (for jetpac
 var grapple_active := false ## True while tethered to world geometry on a grapple rope.
 var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
 var grapple_length := 0.0 ## Current rope length in metres.
+var skate := 0 ## Flags from Skating while standing on a skateboard, or 0.
+var skate_heading := 0.0 ## Which way the board points, however the player looks.
+var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
+var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -274,6 +278,10 @@ func _set_sync_schema() -> void:
 		":grapple_active": NetworkSchemas.bool8(),
 		":grapple_point": NetworkSchemas.vec3f32(),
 		":grapple_length": NetworkSchemas.float32(),
+		":skate": NetworkSchemas.uint8(),
+		":skate_heading": NetworkSchemas.float32(),
+		":skate_spin": NetworkSchemas.float32(),
+		":skate_charge": NetworkSchemas.float32(),
 		"Input:movement": NetworkSchemas.vec3f16(),
 		"Input:yaw": NetworkSchemas.float32(),
 		"Input:pitch": NetworkSchemas.float16(),
@@ -692,6 +700,9 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		grapple_active = false
 		grapple_point = Vector3.ZERO
 		grapple_length = 0.0
+		skate = 0
+		skate_spin = 0.0
+		skate_charge = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
@@ -743,6 +754,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_mantle(tick)
 	elif grapple_active:
 		_step_grapple(delta, tick)
+	elif skate:
+		Skating.step(self, delta, tick, knocked)
 	else:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
@@ -840,6 +853,13 @@ func _take_events(tick: int) -> bool:
 			jetpack_fuel = event.jetpack_fuel
 		if event.has("jetpack_mode"):
 			jetpack_mode = event.jetpack_mode
+		if event.has("skate"):
+			skate = Skating.ON if event.skate else 0
+			skate_heading = Skating.heading_for(velocity, rotation.y)
+			skate_spin = 0.0
+			skate_charge = 0.0
+			if event.skate and stance == Stance.MANTLE:
+				stance = Stance.CROUCH # Stands up if there is headroom.
 		if event.has("grapple"):
 			if event.grapple is Vector3:
 				grapple_active = true

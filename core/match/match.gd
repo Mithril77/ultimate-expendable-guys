@@ -75,6 +75,7 @@ var _hauling: Dictionary[int, int] = {}
 ## Server only: active slot index when a player was last told they hold a jetpack, and the event count for that sync.
 var _jetpacking: Dictionary[int, int] = {}
 var _jetpack_event: Dictionary[int, int] = {}
+var _skating: Dictionary[int, bool] = {} ## Server only: whether a player was last told they are on a skateboard.
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
 var _arrows_shot := 0
@@ -310,6 +311,11 @@ func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
 
+## Steps on or off the skateboard in hand.
+func request_skate() -> void:
+	_server_skate.rpc_id(1)
+
+
 ## Dies on purpose, for anyone who is stuck.
 func request_give_up() -> void:
 	_server_give_up.rpc_id(1)
@@ -406,6 +412,13 @@ func _server_drop() -> void:
 	elif state.drop_held(id, get_player(id).global_position, get_player(id).rotation.y):
 		_jetpacking[id] = -2
 		_let_fall(id, last)
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_skate() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _is_able(id) and not get_player(id).is_stuck() and state.toggle_skating(id):
 		_dirty = true
 
 
@@ -711,7 +724,7 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
-	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts and jetpacks.
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts, jetpacks and skateboards.
 	for id: int in state.players:
 		var player := get_player(id)
 		var held := state.held_item(id)
@@ -734,6 +747,13 @@ func _check_carriers() -> void:
 			_jetpack_event[id] = player.event_count()
 		elif jp_slot >= 0:
 			_commit_jetpack_fuel(id)
+		var skating := player != null and state.can_act(id) and state.is_skating(id) and not player.is_knocked_out() and not player.is_inside() and not player.is_stuck()
+		if state.players[id].skating and not skating:
+			state.players[id].skating = false
+			_dirty = true
+		if player and skating != _skating.get(id, false):
+			_skating[id] = skating
+			player.add_event({skate = skating})
 
 
 ## Writes fuel burned in Player._rollback_tick back to MatchState so drops and swaps preserve it.
@@ -1450,6 +1470,7 @@ func _forget_fight() -> void:
 	_hauling.clear()
 	_jetpacking.clear()
 	_jetpack_event.clear()
+	_skating.clear()
 
 
 func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:

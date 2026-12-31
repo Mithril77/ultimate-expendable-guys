@@ -183,6 +183,19 @@ def _(i):
     x = looped(1.5, lambda f: peak(f, 900, 1.3) + 0.5 * peak(f, 3200, 0.8) + 0.8 * peak(f, 180, 0.7))
     return x * (1 + 0.25 * looped(1.5, lambda f: (f < 40) * (f > 3)))
 
+@sound("skate_loop", 0.34)
+def _(i):
+    """Wooden wheels with iron rims rumbling over the ground, with a rattle from the axles."""
+    x = looped(2.0, lambda f: peak(f, 150, 0.8) + 0.55 * peak(f, 620, 0.7) + 0.3 * peak(f, 2300, 0.6))
+    x = x * (1 + 0.35 * looped(2.0, lambda f: (f < 28) * (f > 8)))
+    for k in range(24):
+        at, pop = int((k + rg.uniform(-.2, .2)) * len(x) / 24), modes(0.05, [(near(410), 0.5, 90), (near(1240), 0.3, 130)]) * rg.uniform(0.3, 1.1)
+        x[(at + np.arange(len(pop))) % len(x)] += pop
+    return x
+
+@sound("skate_pop", 0.5, 2)
+def _(i): return Mix(0.35).put(knock("wood", near(330), 0.16), 0, 1).put(burst(0.06, 900, 5000, 80), 0, 0.5).put(thump(0.12, 80, 60, 40), 0, 0.5).done()
+
 @sound("ghost", 0.45)
 def _(i):
     t = tt(1.1)

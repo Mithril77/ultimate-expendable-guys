@@ -28,8 +28,9 @@ var _player: Player
 var _animation: AnimationPlayer
 var _twist := TorsoTwist.new()
 var _arm := ItemPose.new()
+var _skate := SkatePose.new()
 var _get_up := GetUp.new()
-var _half_turns := HalfTurns.new() ## Only needed while getting up.
+var _half_turns := HalfTurns.new() ## Only needed while getting up and on a skateboard.
 var _held: ItemDef
 var _stowed: ItemDef
 var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
@@ -48,6 +49,10 @@ var _ghost := false
 var _air_time := 0.0
 var _last_rise := 0.0
 var _landing := 0.0
+var _board: Node3D ## The skateboard under their feet.
+var _board_yaw := 0.0
+var _board_lean := 0.0
+var _board_slope := Vector3.UP
 
 
 func setup(player: Player) -> void:
@@ -60,7 +65,7 @@ func set_body(is_female: bool) -> void:
 	if female == is_female:
 		return
 	female = is_female
-	for modifier: Node in [_twist, _arm, _get_up, _half_turns]:
+	for modifier: Node in [_twist, _arm, _skate, _get_up, _half_turns]:
 		_skeleton.remove_child(modifier)
 	_worn.clear()
 	_holders.clear()
@@ -85,6 +90,7 @@ func _use_body() -> void:
 	_skeleton = $Model.find_child("Skeleton3D")
 	_skeleton.add_child(_twist)
 	_skeleton.add_child(_arm)
+	_skeleton.add_child(_skate)
 	_skeleton.add_child(_get_up)
 	_skeleton.add_child(_half_turns)
 
@@ -328,13 +334,20 @@ func _process(delta: float) -> void:
 	_arm.carrying = _player.carrying > 0 or _held != null and _held.is_person
 	_arm.advance(delta)
 	_get_up.advance(delta)
-	_half_turns.active = _get_up.active
+	_skate.skate = _player.skate if _player.form == Player.Form.ALIVE else 0
+	_skate.advance(delta)
+	_half_turns.active = _get_up.active or _skate.influence > 0.0
 	var firing: bool = _held != null and _held.is_jetpack and _player.jetpacking and _player.form == Player.Form.ALIVE
 	for holder in _carried:
 		if holder.get_child(0) is JetpackModel:
 			holder.get_child(0).set_firing(firing)
+	_stand_on_board()
 	if not is_visible_in_tree():
 		return
+	if _board:
+		_skate_along(delta)
+		return
+	position = Vector3.ZERO
 	var heading := 0.0
 	var grounded := false
 	var planted := false
@@ -420,6 +433,53 @@ func _process(delta: float) -> void:
 	_arm.facing = _twist.facing
 	_arm.pitch = _player.look_pitch
 	_arm.free = _player.form == Player.Form.ALIVE and _player.stance != Player.Stance.MANTLE
+
+
+## Moves the skateboard from the hand to under the feet, and back.
+func _stand_on_board() -> void:
+	var on := _skate.skate != 0 and _held != null and _held.is_skateboard
+	if on == (_board != null):
+		if on:
+			_carried[0].visible = false # Taking or dropping something else makes a new one.
+		return
+	if on:
+		_board = _held.scene.instantiate()
+		add_child(_board)
+		_board_yaw = _player.skate_heading
+		_board_slope = Vector3.UP
+		_board_lean = 0.0
+		_carried[0].visible = false
+	else:
+		_board.queue_free()
+		_board = null
+		if _held and not _carried.is_empty():
+			_carried[0].visible = true
+	_arm.item = null if on else _held
+
+
+## Turns body and board together: along the board, sideways to it, and square to the ground.
+func _skate_along(delta: float) -> void:
+	_animation.play(&"idle", BLEND)
+	var airborne := _player.skate & Skating.AIR != 0
+	var slope := Vector3.ZERO if airborne else Skating.slope_under(_player)
+	_board_slope = _board_slope.slerp(slope if slope != Vector3.ZERO else Vector3.UP, 1.0 - exp((-4.0 if airborne else -16.0) * delta)).normalized()
+	var steer := signf(_player.steps & Player.Step.RIGHT) - signf(_player.steps & Player.Step.LEFT)
+	_board_lean = lerpf(_board_lean, 0.0 if airborne else steer * 0.24, 1.0 - exp(-8.0 * delta))
+	_board_yaw = lerp_angle(_board_yaw, _player.skate_heading + _player.skate_spin, 1.0 - exp(-25.0 * delta))
+	var tilt := Basis(Quaternion(Vector3.UP, _board_slope)) * Basis(Skating.forward(_board_yaw), _board_lean)
+	var body_yaw := _board_yaw - PI / 2.0
+	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, body_yaw)
+	position = Vector3.DOWN * 0.4 * (1.0 / _board_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
+	_board.transform = Transform3D(Basis(Vector3.FORWARD, Vector3.LEFT, Vector3.UP), Vector3(0.34, SkatePose.DECK - 0.012 + _skate.lift, 0.0))
+	_last_yaw = _player.rotation.y
+	_heading = lerp_angle(_heading, clampf(wrapf(body_yaw - _last_yaw, -PI, PI), -1.7, 1.7), 1.0 - exp(-TURN_RATE * delta))
+	_twist.follow = 0.55
+	_twist.angle = -_heading
+	_twist.pitch = _player.look_pitch
+	_twist.facing = Basis(Vector3.UP, -_heading)
+	_arm.facing = _twist.facing
+	_trailing_velocity = _player.velocity
+	_air_time = 0.0
 
 
 ## Tips the body into starts, stops and changes of direction, pivoting at the feet.

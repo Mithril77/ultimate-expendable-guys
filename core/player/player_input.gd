@@ -16,6 +16,9 @@ var descend := false
 var sprint := false
 var fire := false
 
+var _board_yaw := 0.0
+var _on_board := false
+
 @onready var player: Player = get_parent()
 
 
@@ -27,6 +30,19 @@ func _ready() -> void:
 func _before_tick_loop() -> void:
 	if is_inside_tree() and is_multiplayer_authority():
 		_gather()
+
+
+## On a skateboard the view turns along with the board, and the mouse looks around from there.
+func _process(delta: float) -> void:
+	if not is_multiplayer_authority():
+		return
+	if not _on_board:
+		_board_yaw = player.skate_heading
+	_on_board = player.skate != 0
+	if _on_board:
+		var turn := wrapf(player.skate_heading - _board_yaw, -PI, PI) * (1.0 - exp(-14.0 * delta))
+		_board_yaw += turn
+		yaw = wrapf(yaw + turn, -PI, PI)
 
 
 func _unhandled_input(event: InputEvent) -> void:

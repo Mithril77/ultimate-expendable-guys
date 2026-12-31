@@ -57,6 +57,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
 		game.request_wear()
+	elif held and held.is_skateboard and event.is_action_pressed(&"alt_fire"):
+		game.request_skate()
 	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
 		_attack(id, event.is_action_pressed(&"alt_fire"))
 	elif event.is_action_pressed(&"swap_item"): # The mouse wheel.

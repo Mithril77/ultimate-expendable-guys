@@ -84,6 +84,8 @@ extends Resource
 @export var jetpack_auto := false
 ## Chance (0..1) to explode when fuel hits 0% (requires `blast`).
 @export var jetpack_explode_chance := 0.0
+## Right click steps on it and off again: see Skating. Points up +Y like the rest, with the top of its deck towards +Z.
+@export var is_skateboard := false
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03

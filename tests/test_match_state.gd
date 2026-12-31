@@ -341,6 +341,20 @@ func _fighter_with(slots: Array) -> MatchState:
 	return state
 
 
+func test_skateboard_is_ridden_from_the_hand_only() -> void:
+	var state := _fighter_with([&"skateboard", &"bat"])
+	check(state.attack_of(1, false) != null and state.attack_of(1, true) == null, "it can be swung, but only one way")
+	check(state.toggle_skating(1) and state.is_skating(1), "on")
+	check(state.attack_of(1, false) == null, "nobody swings what they stand on")
+	check(state.toggle_skating(1) and not state.is_skating(1), "off")
+	state.toggle_skating(1)
+	state.swap_to(1, 1, Vector3.ZERO)
+	check(not state.is_skating(1) and not state.toggle_skating(1), "put away")
+	state.swap_to(1, 0, Vector3.ZERO)
+	state.drop_held(1, Vector3.ZERO)
+	check(not state.is_skating(1), "dropped")
+
+
 func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 	var state := _fighter_with([&"", &""])
 	check(state.pick_up(1, 900, Vector3.ZERO), "an item lying there")

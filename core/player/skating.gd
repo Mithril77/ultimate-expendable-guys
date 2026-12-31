@@ -1,0 +1,139 @@
+class_name Skating
+extends RefCounted
+## How a player moves while standing on a skateboard, in place of Player._step_body(). Called only from
+## Player._rollback_tick(), so it follows the same rule: synced state, input and the tick number decide everything.
+
+## Flags in Player.skate, which is 0 off the board. All but ON are worked out again every tick, for show.
+const ON := 1
+const PUMP := 2 ## Knees bent.
+const GRAB := 4 ## Holding the board in the air, and spinning.
+const PUSH := 8 ## Kicking off with one foot.
+const AIR := 16
+
+const PUSH_SPEED := 12.0 ## The fastest that pushing gets anyone. Slopes and pumping go beyond it,
+const MAX_SPEED := 26.0 ## up to this.
+const PUSH_ACCEL := 8.0
+const BRAKE := 16.0
+const DRAG := 0.8 ## Rolling on without a push.
+const SIDE_GRIP := 38.0 ## How quickly the wheels stop it from drifting sideways.
+const TURN_SLOW := 2.8 ## Radians per second, standing still
+const TURN_FAST := 1.5 ## and at MAX_SPEED.
+const TURN_AIR := 0.8
+const SLOPE_PULL := 26.0
+const SLOPE_FLATNESS := 0.985 ## Cosine of 10 degrees: anything steeper is a slope to pump on.
+const PUMP_ACCEL := 9.0
+const CHARGE_TIME := 0.4 ## Seconds of bent knees on the flat for the highest jump,
+const CHARGE_FADE := 0.25 ## and how long that lasts after letting go.
+const JUMP_SPEED := 12.0 ## 1.8 m high,
+const CHARGED_JUMP := 1.45 ## and with this much more speed 3.9 m.
+const SPIN_SPEED := 9.0
+const SETTLE_SPEED := 12.0 ## Turning on to the nearest half turn after a grab.
+const LAUNCH := 2.0 ## Rising this much faster than the ground does means leaving it.
+const GROUND_REACH := 0.35
+const STEEPEST := 0.6 ## Cosine. Anything steeper is a wall.
+
+
+static func forward(heading: float) -> Vector3:
+	return Vector3(-sin(heading), 0.0, -cos(heading))
+
+
+## Which way the board points for someone stepping on: the way they are going, or else looking.
+static func heading_for(velocity: Vector3, yaw: float) -> float:
+	return atan2(-velocity.x, -velocity.z) if Vector2(velocity.x, velocity.z).length() > 2.0 else yaw
+
+
+## The slope right under `player`, or zero in the air.
+static func slope_under(player: Player) -> Vector3:
+	var hit := player._ray(player.global_position + Vector3.UP * 0.5, player.global_position + Vector3.DOWN * GROUND_REACH)
+	return hit.normal if not hit.is_empty() and hit.normal.y > STEEPEST else Vector3.ZERO
+
+
+static func step(player: Player, delta: float, tick: int, knocked: bool) -> void:
+	var input := player.input
+	var was_grabbing := player.skate & GRAB != 0
+	player.skate = ON
+	player.stance = Player.Stance.STAND if player.stance == Player.Stance.STAND or player._has_headroom() else Player.Stance.CROUCH
+	player._fit_shape()
+	player._refresh_floor()
+	var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
+	var under := slope_under(player)
+	var normal := under if under != Vector3.ZERO else Vector3.UP
+	var leaving := knocked or player.velocity.y > maxf(_climb(flat, normal), 0.0) + LAUNCH
+	var rolling := under != Vector3.ZERO and tick - player.ground_tick <= 1
+	var grounded := not leaving and (player.is_on_floor() or rolling)
+	if grounded and player._falls_unconscious(tick):
+		player._step_limp(delta, tick, false)
+		return
+	if grounded or player.velocity.y >= 0.0:
+		player.fall_top = player.global_position.y
+
+	var steer := -input.movement.x
+	var rise := player.velocity.y
+	if grounded:
+		player.ground_tick = tick
+		player.wall_jumped = false
+		player.air_jumped = false
+		flat = _roll(player, flat, normal, steer, delta, tick)
+		rise = 0.0 # Like walking, or it would snag where a slope begins.
+	else:
+		player.skate |= AIR
+		if knocked or rise > JUMP_SPEED * CHARGED_JUMP: # Thrown or bounced off the ground.
+			player.ground_tick = Player.LONG_AGO
+		if not knocked:
+			rise -= Player.GRAVITY * delta
+		if input.fire and (was_grabbing or not player.fire_held):
+			player.skate |= GRAB
+			player.skate_spin += (signf(steer) if absf(steer) > Player.STEP_DEADZONE else 1.0) * SPIN_SPEED * delta
+		else:
+			var turn := steer * TURN_AIR * delta
+			player.skate_heading = wrapf(player.skate_heading + turn, -PI, PI)
+			flat = flat.rotated(Vector3.UP, turn)
+	if player.skate & GRAB == 0: # Either end of the board can lead, so it lands on whichever is nearer.
+		player.skate_spin = wrapf(move_toward(player.skate_spin, roundf(player.skate_spin / PI) * PI, SETTLE_SPEED * delta), -PI, PI + 0.001)
+
+	if player._is_tangled():
+		flat = flat.move_toward(flat.limit_length(Player.TANGLE_SPEED), Player.TANGLE_BRAKE * delta)
+
+	var jump_wanted := tick - player.jump_tick <= player._to_ticks(Player.JUMP_BUFFER)
+	if jump_wanted and tick - player.ground_tick <= player._to_ticks(Player.COYOTE_TIME) and player._has_headroom():
+		rise = JUMP_SPEED * lerpf(1.0, CHARGED_JUMP, player.skate_charge) + (maxf(_climb(flat, normal), 0.0) * 0.5 if grounded else 0.0)
+		player.jump_tick = Player.LONG_AGO
+		player.ground_tick = Player.LONG_AGO
+		player.skate_charge = 0.0
+	player._move(flat, rise)
+	if rise == 0.0 and grounded and player.velocity.y < 1.0: # Keeps going up when the slope ends.
+		player.velocity.y = maxf(_climb(player.velocity, normal), 0.0)
+
+
+## Pushing, steering, slowing down and pumping. The wheels only roll the way they point.
+static func _roll(player: Player, flat: Vector3, normal: Vector3, steer: float, delta: float, tick: int) -> Vector3:
+	var input := player.input
+	var speed := flat.dot(forward(player.skate_heading))
+	var side := flat - forward(player.skate_heading) * speed
+	side = side.move_toward(Vector3.ZERO, SIDE_GRIP * player._grip() * delta)
+	var turn := steer * lerpf(TURN_SLOW, TURN_FAST, minf(absf(speed) / MAX_SPEED, 1.0)) * delta
+	player.skate_heading = wrapf(player.skate_heading + turn, -PI, PI)
+	var ahead := forward(player.skate_heading)
+	speed += Vector3(normal.x, 0.0, normal.z).dot(ahead) * normal.y * SLOPE_PULL * delta
+
+	var push_speed := PUSH_SPEED * (player.speed_scale if tick < player.quick_until else 1.0)
+	if input.movement.z > Player.STEP_DEADZONE:
+		speed = move_toward(speed, 0.0, BRAKE * delta)
+	elif input.movement.z < -Player.STEP_DEADZONE and speed < push_speed + 0.05 and not input.fire:
+		player.skate |= PUSH
+		speed = minf(speed + PUSH_ACCEL * delta, push_speed)
+	else:
+		speed = move_toward(speed, 0.0, DRAG * delta)
+
+	var on_slope := normal.y < SLOPE_FLATNESS
+	if input.fire:
+		player.skate |= PUMP
+		if on_slope:
+			speed += signf(speed) * PUMP_ACCEL * delta
+	player.skate_charge = clampf(player.skate_charge + (delta / CHARGE_TIME if input.fire and not on_slope else -delta / CHARGE_FADE), 0.0, 1.0)
+	return ahead * clampf(speed, -MAX_SPEED, MAX_SPEED) + side
+
+
+## How fast the ground rises under someone moving over it like this.
+static func _climb(flat: Vector3, normal: Vector3) -> float:
+	return -(flat.x * normal.x + flat.z * normal.z) / normal.y

@@ -13,6 +13,8 @@ var _player: Player
 var _slide: AudioStreamPlayer3D
 var _fly: AudioStreamPlayer3D
 var _jetpack: AudioStreamPlayer3D
+var _roll: AudioStreamPlayer3D
+var _skate := 0
 var _stance := Player.Stance.STAND
 var _was_on_floor := true
 var _air_time := 0.0
@@ -28,6 +30,8 @@ func _ready() -> void:
 	_slide.stream_paused = true
 	_jetpack = Sfx.loop(&"jetpack_loop", self)
 	_jetpack.stream_paused = true
+	_roll = Sfx.loop(&"skate_loop", self)
+	_roll.stream_paused = true
 	if _player.is_local():
 		_fly = Sfx.loop(&"ghost_fly_loop", self)
 		_fly.stream_paused = true
@@ -45,6 +49,7 @@ func _physics_process(delta: float) -> void:
 	_slide.stream_paused = not sliding and not (walking and _player.wall_slide != Vector3.ZERO)
 	if not _slide.stream_paused:
 		_slide.volume_db = lerpf(-14.0, 0.0, clampf(speed / Player.SLIDE_START_SPEED, 0.0, 1.0))
+	_listen_for_skating(walking, speed)
 	if not walking:
 		_was_on_floor = true
 		_air_time = 0.0
@@ -59,9 +64,9 @@ func _physics_process(delta: float) -> void:
 		_stance = _player.stance
 		return
 	_stance = _player.stance
-	if _player.velocity.y > Player.SPRINGING - 3.0 and _last_rise < Player.JUMP_SPEED:
+	if _player.velocity.y > (Player.SPRINGING if _player.skate else Player.SPRINGING - 3.0) and _last_rise < Player.JUMP_SPEED:
 		Sfx.play(&"bounce", global_position)
-	var jumped := _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED and _player.velocity.y > _last_rise + 1.0
+	var jumped := not _player.skate and _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED and _player.velocity.y > _last_rise + 1.0
 	_last_rise = _player.velocity.y
 	var ground := _player.ground_below(Player.SOLID_MASK)
 	var on_floor := ground != null
@@ -76,13 +81,26 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("land_" + surface, global_position, linear_to_db(clampf(_fall_speed / HARD_LANDING, 0.3, 1.0)))
 			_walked = 0.0
 		_air_time = 0.0
-		if not sliding:
+		if not sliding and not _player.skate:
 			var crouched := _stance == Player.Stance.CROUCH
 			_walked += _player.stride().length() * delta
 			if _walked > (CROUCH_STRIDE if crouched else STRIDE):
 				_walked = 0.0
 				Sfx.play("step_" + surface, global_position, CROUCH_VOLUME if crouched else 0.0)
 	_was_on_floor = on_floor
+
+
+## Wheels on the ground, and the tail knocking against it for a jump.
+func _listen_for_skating(walking: bool, speed: float) -> void:
+	var skate := _player.skate if walking else 0
+	_roll.stream_paused = skate == 0 or skate & Skating.AIR or speed < 0.4
+	if not _roll.stream_paused:
+		var share := clampf(speed / Skating.PUSH_SPEED, 0.0, 1.5)
+		_roll.volume_db = lerpf(-16.0, 0.0, minf(share, 1.0))
+		_roll.pitch_scale = 0.75 + 0.3 * share
+	if skate and (_skate == 0 or skate & Skating.AIR and not _skate & Skating.AIR and _player.velocity.y > JUMP_RISE):
+		Sfx.play(&"skate_pop", global_position)
+	_skate = skate
 
 
 ## Being picked up, and being tossed or dropped again.

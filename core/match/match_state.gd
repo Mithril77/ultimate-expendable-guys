@@ -102,7 +102,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		name = player_name, score = 0, earned = [], team = -1, health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, ready = false, back = 0.0,
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, ready = false, back = 0.0, skating = false,
 	}
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
@@ -863,7 +863,7 @@ func held_item(player_id: int) -> ItemDef:
 
 ## What a player attacks with: the item in hand, or their fists.
 func attack_of(player_id: int, heavy: bool) -> AttackDef:
-	if is_riding(player_id):
+	if is_riding(player_id) or is_skating(player_id):
 		return null
 	var held := held_item(player_id)
 	if held and held.uses_ammo and held.shots > 0 and not heavy and ammo_of(player_id) <= 0:
@@ -876,6 +876,25 @@ func is_riding(player_id: int) -> bool:
 		return false
 	var held := held_item(player_id)
 	return held != null and held.is_mount and bool(players[player_id].pig.get("ridden", false))
+
+
+## Whether they stand on the skateboard that they have in hand.
+func is_skating(player_id: int) -> bool:
+	if not players.has(player_id) or not players[player_id].skating:
+		return false
+	var held := held_item(player_id)
+	return held != null and held.is_skateboard
+
+
+## Steps on the skateboard in hand, or off it.
+func toggle_skating(player_id: int) -> bool:
+	if not can_act(player_id):
+		return false
+	var held := held_item(player_id)
+	if held == null or not held.is_skateboard:
+		return false
+	players[player_id].skating = not players[player_id].skating
+	return true
 
 
 func is_holding_hat(player_id: int) -> bool:

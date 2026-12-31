@@ -1882,6 +1882,76 @@ def sledgehammer():
     return parts, False, PROPS.parent / "items/sledgehammer", 256
 
 
+def skateboard():
+    """The Skateboard item, pointing up +Y with its grip at the origin, in its tail, and the top of its deck towards +z:
+    three planks on iron axles, with wooden wheels in iron rims."""
+    def emblem(image, at):  # Two worn red chevrons under the deck.
+        way = at[..., 1] - .36 + abs(at[..., 0]) * .8
+        on = (at[..., 2] < -.0115) & ((abs(way) < .035) | (abs(way + .11) < .035)) & (np.sin(at[..., 0] * 90) + np.sin(at[..., 1] * 71) < 1.35)
+        image[on] = np.array([rgb(CLOTH["red"][4]), rgb(CLOTH["red"][5])])[(np.floor(at[..., 1] * 40) % 3 == 0).astype(int)][on]
+
+    parts = []
+    for x, tone in ((-.082, -.03), (0, .05), (.082, -.07)):
+        side = np.sign(x)
+        parts.append(limb((x, 0, 0), (x, .68, 0), .041, .012, tone, None, decal=emblem))
+        parts.append(limb((x, .68, 0), (x - side * .014, .81, .042), (.041, .027), .012, tone, None))  # The turned-up ends.
+        parts.append(limb((x, 0, 0), (x - side * .014, -.13, .042), (.041, .027), .012, tone, None))
+    for y in (.03, .65):  # Iron bands over the joins.
+        parts.append(limb((-.125, y, 0), (.125, y, 0), .016, .0155, -.05, "iron"))
+    parts.append(limb((0, .16, .0125), (0, .52, .0125), .085, .003, -.12, "mud"))  # A leather pad for the feet.
+    corner = lambda i, r: (r * np.cos(np.pi * (2 * i + 1) / 8), r * np.sin(np.pi * (2 * i + 1) / 8))
+    across = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])  # Turns what is drawn round z to go round x.
+    for y in (.11, .57):
+        parts.append(limb((0, y, -.05), (0, y, -.01), (.022, .04), .035, -.05, "iron", (0, 1, 0)))
+        parts.append(limb((-.135, y, -.068), (.135, y, -.068), .011, .011, .1, "steel"))
+        for x in (-.098, .098):
+            for four in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)):
+                parts.append(([Board([corner(i, .044) for i in four], -.021, .021, -.12, stone="iron")], [], across, np.array([x, y, -.068])))
+                parts.append(([Board([corner(i, .03) for i in four], -.025, .025, .12)], [], across, np.array([x, y, -.068])))
+    return parts, False, PROPS.parent / "items/skateboard", 512
+
+
+def item_icon(name, turn, scale, middle):
+    """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left."""
+    folder = PROPS.parent / "items" / name
+    rows = [line.split() for line in (folder / f"{name}.obj").read_text().splitlines()]
+    points = np.array([r[1:] for r in rows if r[0] == "v"], float)
+    spots = np.array([r[1:] for r in rows if r[0] == "vt"], float)
+    image = np.array(Image.open(folder / f"{name}.png").convert("RGB"))
+    n, fine = 64, 4
+    seen = (points - middle) @ turn.T * scale * fine
+    depth, picture = np.full((n * fine,) * 2, -1e9), np.zeros((n * fine, n * fine, 4))
+    Y, X = np.mgrid[0:n * fine, 0:n * fine] + .5
+    X, Y = X - n * fine / 2, n * fine / 2 - Y
+    for i in range(0, len(points), 4):
+        for three in ((0, 1, 2), (0, 2, 3)):
+            a, b, c = seen[[i + k for k in three]]
+            area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if area < 1e-6:
+                continue
+            v = ((X - a[0]) * (c[1] - a[1]) - (Y - a[1]) * (c[0] - a[0])) / area
+            w = ((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / area
+            z = a[2] + v * (b[2] - a[2]) + w * (c[2] - a[2])
+            on = (v >= 0) & (w >= 0) & (v + w <= 1) & (z > depth)
+            s, t, r = spots[[i + k for k in three]]
+            at = s + v[..., None] * (t - s) + w[..., None] * (r - s)
+            normal = np.cross(b - a, c - a) / np.linalg.norm(np.cross(b - a, c - a))
+            light = .75 + .55 * max(0, normal @ np.array([-.5, .6, .62]))
+            texel = image[np.clip(((1 - at[on][:, 1]) * image.shape[0]).astype(int), 0, image.shape[0] - 1), np.clip((at[on][:, 0] * image.shape[1]).astype(int), 0, image.shape[1] - 1)]
+            depth[on] = z[on]
+            picture[on] = np.append(np.clip(texel * light, 0, 255), np.full((len(texel), 1), 255), 1)
+    small = picture.reshape(n, fine, n, fine, 4).swapaxes(1, 2).reshape(n, n, -1, 4)
+    covered = small[..., 3].sum(-1)
+    icon = np.zeros((n, n, 4), np.uint8)
+    inside = covered > 255 * fine * fine / 2
+    icon[inside] = np.append(small[..., :3].sum(2) / np.maximum(covered, 1)[..., None] * 255, np.full((n, n, 1), 255), 2)[inside]
+    near = np.zeros_like(inside)
+    for axis, step in np.ndindex(2, 2):
+        near |= np.roll(inside, 2 * step - 1, axis)
+    icon[near & ~inside] = [*rgb(WOOD[0]), 255]
+    Image.fromarray(icon).save(folder / "icon.png")
+
+
 def greatsword():
     """The Greatsword item, pointing up +Y with its grip at the origin and its edges towards x."""
     parts = [
@@ -3020,7 +3090,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
         if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
@@ -3029,5 +3099,9 @@ if __name__ == "__main__":
         build(name, *globals()[name]())
         if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))
+        if name == "skateboard":
+            a, b = np.radians(-45), np.radians(145)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([0, .34, -.03]))
         if name == "saw_blade":
             half_blades()
