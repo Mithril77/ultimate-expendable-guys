@@ -70,7 +70,7 @@ func _ready() -> void:
 	gate(FINISH, 12.0, BLUE, middle(FINISH))
 	kit.finish(self)
 	_plant_trees()
-	add_footing(LIP, FLAT, 4.0)
+	add_footing(LEDGE, FLAT, 4.0)
 
 
 # --- The snow --------------------------------------------------------------

@@ -89,6 +89,16 @@ func test_maps_can_be_ridden_and_built_on() -> void:
 					at.y = course.ground(at.x, z) + 0.02
 					fits += int(state.can_place(def, def.cell_at(at), 0, map))
 			check(fits > 40, "only %d places for a %s on %s" % [fits, prop, id])
+		for prop: StringName in [&"wall", &"floor", &"ice_floor", &"ramp"]: # These only have to touch the ground, level or not.
+			var def: PropDef = Registry.props[prop]
+			for z in [-59, -200, -330]:
+				for x: float in [-4.6, 0.3, 3.1]:
+					var at := Vector3(course.middle(z) + x, 0, z + 0.4)
+					at.y = course.ground(at.x, at.z) + 0.02
+					check(state.is_held(def, def.cell_at(at), 0, map), "%s at %s on %s" % [prop, at, id])
+			var level: Array = course.stretches(true)[1]
+			var flat := Vector3(course.middle((level[0] + level[1]) / 2.0) + 0.3, level[2] + 0.02, (level[0] + level[1]) / 2.0)
+			check(state.can_place(def, def.cell_at(flat), 0, map), "%s on the level part at %s on %s" % [prop, flat, id])
 		check(not map.is_at_finish(Vector3(0, 0, end + 1)) and map.is_at_finish(Vector3(9, 3, end - 1)), "the finish line goes right across")
 		check(map.build_max.z * Grid.CELL <= 0 and map.build_min.z * Grid.CELL > end, "%s: the start and finish have to stay clear" % id)
 		map.free()

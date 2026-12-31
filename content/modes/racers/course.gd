@@ -112,7 +112,7 @@ func barrier(at: Vector3, size: Vector3) -> void:
 	collision.add_to_group(FlatSurfaces.BULK)
 
 
-## Makes this build-friendly: anything fits in a tile that the slopes pass through, as on Frostbite Run, and traps can stand on the
+## Makes this build-friendly: anything fits in a tile that the ground passes through, as on Frostbite Run, and traps can stand on the
 ## level parts. `half` is how far to either side of `middle` that goes, and `flat_half` how far the level parts are flat.
 func add_footing(half: float, flat_half: float, spare := 0.0) -> void:
 	var levels := stretches(true)
@@ -122,6 +122,7 @@ func add_footing(half: float, flat_half: float, spare := 0.0) -> void:
 			var right := floori(minf(middle(z), middle(z + 4)) + flat_half)
 			var box := kit.solid_box(Transform3D.IDENTITY, Vector3((left + right) / 2.0, level[2] - 1.0, z + 2.0), Vector3(right - left, 1.0, 4.0))
 			box.disabled = true # The ground itself is what people stand on.
+			box.add_to_group(FlatSurfaces.BULK) # Only for what needs a flat surface. The rest just has to touch the ground.
 	var footing := StaticBody3D.new()
 	footing.name = "Footing"
 	footing.collision_layer = 0
@@ -132,11 +133,9 @@ func add_footing(half: float, flat_half: float, spare := 0.0) -> void:
 	for z in range(int(last), 0):
 		var row := middle(z + 0.5)
 		for x in range(floori(row - half), ceili(row + half)):
-			for spot: Vector2 in [Vector2(0.05, 0.05), Vector2(0.95, 0.95)]:
+			for spot: Vector2 in [Vector2(0.05, 0.05), Vector2(0.95, 0.05), Vector2(0.5, 0.5), Vector2(0.05, 0.95), Vector2(0.95, 0.95)]:
 				var at := Vector3(x + spot.x, 0.0, z + spot.y)
-				at.y = ground(at.x, at.z)
-				if absf(at.y - roundf(at.y)) < 0.001: # Level already.
-					continue
+				at.y = ground(at.x, at.z) + 0.001 # So that level ground is in the tile on top of it.
 				for i in Footing.TILES.size():
 					plates[i][Vector3i((at / Footing.TILES[i]).floor())] = true
 	for i in Footing.TILES.size():
