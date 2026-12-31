@@ -57,7 +57,9 @@ func _ready() -> void:
 		# Fins beyond the perimeter are part of the mountain backdrop.
 		for i in 3:
 			var tip := Vector3(signf(center.x) * (fins_at + i), center.y + 3 + i * 3, center.z + (i - 1) * 5)
-			_spire(tip, 5 + i, 6, 2, tip.y - FLOOR)
+			var wide := minf(5 + i, _room(tip, 6.0))
+			if wide > 1.0:
+				_spire(tip, wide, 6, 2, tip.y - FLOOR)
 	# Pillars of ice hold up the tracks.
 	for track: Dictionary in get_parent().get_node(^"Course").tracks:
 		for stretch in Course.stretches(track):
@@ -119,11 +121,45 @@ func _flight_limits() -> void:
 	_barrier(limits, Vector3(0, 69, -8), Vector3(56, 2, 244))
 
 
+## How far something can reach to either side of here without getting into the ice. `along` is half its length in Z.
+func _room(at: Vector3, along: float) -> float:
+	var room := INF
+	for track: Dictionary in get_parent().get_node(^"Course").tracks:
+		for step in range(-ceili(along), ceili(along) + 1):
+			var z := at.z + step
+			if z <= track.from and z >= track.to:
+				room = minf(room, absf(at.x - Course.middle(track, z)) - track.half - 0.4)
+	return room
+
+
 func _barrier(limits: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	var collision := _box(limits, at, size)
 	# Invisible limits stop flight but must never support traps or walls.
 	collision.add_to_group(FlatSurfaces.RULES_ONLY)
 	collision.add_to_group(FlatSurfaces.BULK)
+
+
+func _solid(shape: Shape3D, label: String) -> void:
+	var body := StaticBody3D.new()
+	body.name = "%s%d" % [label, get_child_count()]
+	body.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+
+## Whether these triangles come inside the flight limits.
+func _is_in_reach(faces: PackedVector3Array) -> bool:
+	var walls := get_node(^"FlightLimits").get_children()
+	var reach := AABB(walls[0].position, Vector3.ZERO)
+	for wall: CollisionShape3D in walls:
+		var size: Vector3 = wall.shape.size
+		reach = reach.merge(AABB(wall.position - size / 2.0, size))
+	for i in range(0, faces.size(), 3):
+		if AABB(faces[i], Vector3.ZERO).expand(faces[i + 1]).expand(faces[i + 2]).intersects(reach):
+			return true
+	return false
 
 
 func _box(body: StaticBody3D, at: Vector3, size: Vector3) -> CollisionShape3D:
@@ -186,16 +222,25 @@ func _peak(base: Vector3, radius: float, height: float) -> void:
 			base.lerp(tip, shoulder) + ray * 0.67,
 			base.lerp(tip, cap) + ray * (1.0 - cap) * 1.45,
 			tip]))
+	var faces := PackedVector3Array()
 	for i in SIDES:
 		var a := rings[i]
 		var b := rings[(i + 1) % SIDES]
 		_panel(a[0], b[0], b[1], a[1], ROCK, BLUE)
 		_panel(a[1], b[1], b[2], a[2], BLUE, ICE)
 		_tri(a[2], b[2], tip, SNOW)
+		faces.append_array([a[0], b[0], b[1], a[0], b[1], a[1], a[1], b[1], b[2], a[1], b[2], a[2], a[2], b[2], tip])
+	# Most only stand in the distance.
+	if _is_in_reach(faces):
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces)
+		shape.backface_collision = true
+		_solid(shape, "Peak")
 
 
 func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> void:
 	var phase := _rng.randf_range(0, TAU)
+	var points := PackedVector3Array()
 	for i in 6:
 		var u := phase + TAU * i / 6
 		var v := phase + TAU * (i + 1) / 6
@@ -207,6 +252,10 @@ func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> v
 		_panel(top + a * 0.72, top + b * 0.72, right, left, SNOW, FROST)
 		_panel(left, right, top + b * 0.8 - Vector3.UP * depth,
 			top + a * 0.8 - Vector3.UP * depth, ICE, BLUE)
+		points.append_array([top + a * 0.72, left, top + a * 0.8 - Vector3.UP * depth])
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	_solid(shape, "Spire")
 
 
 func _panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, first: int, second: int) -> void:

@@ -119,3 +119,19 @@ func test_plateaus_stay_clear_of_the_ice() -> void:
 						var gap: float = absf(center.x - Course.middle(track, z)) - 4.0 - track.half
 						check(gap >= 0.24, "The plateau at %s is %.2f m from the ice" % [center, gap])
 		map.free()
+
+
+func test_spires_are_solid_and_stay_out_of_the_way_of_riders() -> void:
+	for scene in MAPS:
+		var map := scene.instantiate()
+		map.get_node("Glacier").call(&"_ready")
+		var spires := map.get_node(^"Glacier").get_children().filter(func(node: Node) -> bool: return node.name.begins_with("Spire"))
+		check(not spires.is_empty(), "No spire is solid")
+		check(map.get_node(^"Glacier").get_children().any(func(node: Node) -> bool: return node.name.begins_with("Peak")), "No mountain is solid")
+		for spire: Node in spires:
+			for point: Vector3 in (spire.get_child(0) as CollisionShape3D).shape.points:
+				for track: Dictionary in map.get_node(^"Course").tracks:
+					if point.z <= track.from and point.z >= track.to and point.y > Course.height(track, point.z):
+						var gap: float = absf(point.x - Course.middle(track, point.z)) - track.half
+						check(gap >= 0.24, "%s reaches %.2f m into the ice at %s" % [spire.name, -gap, point])
+		map.free()
