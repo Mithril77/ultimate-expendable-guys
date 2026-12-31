@@ -133,8 +133,6 @@ func _add_section(slot: StringName, page: Container) -> void:
 
 func _set_hide_under(hide: bool) -> void:
 	_outfit.hide_under = hide
-	for cover: StringName in [&"upper", &"lower"]:
-		stage.model.put_on(cover, _outfit[cover])
 	stage.model.set_hide_under(hide)
 	Outfit.save(_outfit)
 
@@ -224,8 +222,6 @@ func _choose(slot: StringName, id: StringName) -> void:
 		_face.visible = def.bones == null
 	if id != _outfit[slot]:
 		_outfit[slot] = id
-		for cover: StringName in [&"upper", &"lower"]: # Out of the way while they choose what is under them.
-			stage.model.put_on(cover, &"" if slot == &"under" else _outfit[cover])
 		Outfit.save(_outfit)
 
 
