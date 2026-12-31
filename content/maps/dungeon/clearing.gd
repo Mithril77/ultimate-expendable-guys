@@ -1,16 +1,13 @@
 @tool
-extends Node3D
+extends "res://content/maps/farm/field.gd"
 ## Forest clearing outside the stone dungeon: fence, grass tufts, dense encircling trees, and the wooded hillside over the tunnel.
 
 const CLEARING := Rect2(-10.0, 24.4, 20.0, 17.6) ## Runner spawn clearing, as x and z.
-const PUFF := preload("res://content/maps/cloud_turrets/puff.obj")
-const LEAVES := preload("res://content/maps/cloud_turrets/clouds.gdshader")
-
-var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_rng.seed = 77
+	_greens = {light = Color("7b9648"), middle = Color("5a783a"), dim = Color("3f5c31"), dark = Color("2a4227")}
 	_plant_fence()
 	_plant_grass()
 	_plant_forest()
@@ -86,39 +83,3 @@ func _plant_forest() -> void:
 		var size := Vector3(_rng.randf_range(36, 58), _rng.randf_range(16, 32), _rng.randf_range(36, 58))
 		mounds.append(Transform3D(Basis.from_scale(size), Vector3(cos(way), 0.0, sin(way)) * _rng.randf_range(150, 210)))
 	_scatter(PUFF, _leafy(-4.0, 36.0, 0.0), mounds, false)
-
-
-func _somehow(at: Vector3, smallest: float, biggest: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(smallest, biggest)), at)
-
-
-func _textured(texture: Texture2D) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = texture
-	material.metallic_specular = 0.1
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	return material
-
-
-func _leafy(low: float, high: float, sway: float) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = LEAVES
-	var tones := {light = Color("7b9648"), middle = Color("5a783a"), dim = Color("3f5c31"), dark = Color("2a4227"),
-		low = low, high = high, swell = sway}
-	for tone: String in tones:
-		material.set_shader_parameter(tone, tones[tone])
-	return material
-
-
-func _scatter(mesh: Mesh, material: Material, spots: Array[Transform3D], shadows: bool) -> void:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = mesh
-	many.instance_count = spots.size()
-	for i in spots.size():
-		many.set_instance_transform(i, spots[i])
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = many
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)

@@ -8,6 +8,7 @@ const PUFF := preload("res://content/maps/cloud_turrets/puff.obj")
 const LEAVES := preload("res://content/maps/cloud_turrets/clouds.gdshader")
 
 var _rng := RandomNumberGenerator.new()
+var _greens := {light = Color("8fa552"), middle = Color("6f8b45"), dim = Color("51703c"), dark = Color("395634")}
 
 
 func _ready() -> void:
@@ -87,8 +88,7 @@ func _textured(texture: Texture2D) -> StandardMaterial3D:
 func _leafy(low: float, high: float, sway: float) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = LEAVES
-	var tones := {light = Color("8fa552"), middle = Color("6f8b45"), dim = Color("51703c"), dark = Color("395634"),
-		low = low, high = high, swell = sway}
+	var tones := _greens.merged({low = low, high = high, swell = sway})
 	for tone: String in tones:
 		material.set_shader_parameter(tone, tones[tone])
 	return material

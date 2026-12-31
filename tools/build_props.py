@@ -2628,14 +2628,6 @@ def pony_head(eyes="open"):
     return parts, False, PROPS.parent / "items/pony", 512
 
 
-def pony_leg():
-    """One of the Pony's legs, hanging from its origin at y = 0.44 down to the ground."""
-    return [
-        limb((0, -.34, 0), (0, .08, 0), (.046, .068), .058, -.02, "pony"),
-        limb((0, -.44, 0), (0, -.33, 0), (.052, .048), .054, -.35, "mud"),
-    ], False, PROPS.parent / "items/pony", 256
-
-
 def pony_leg_upper():
     """Upper half of a Pony's leg, hanging from the shoulder/hip at y = 0 down to the knee at y = -0.22."""
     return [
