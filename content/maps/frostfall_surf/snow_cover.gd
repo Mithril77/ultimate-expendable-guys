@@ -14,7 +14,11 @@ const STEP := 0.15 ## Metres between two marks of a trail.
 const JUMP := 5.0 ## Anything that moves further than this in a frame was put there.
 const BRUSH := 1.7 ## Size of a mark with its ridge, for each metre of the trail's radius, on either side.
 const PLAYER_RADIUS := 0.4
-const ITEM_RADIUS := 0.25
+const LIMB_RADIUS := 0.13
+const TORSO_RADIUS := 0.2
+const PIG_RADIUS := 0.25
+const NO_WALK := 4.0 ## An animal on its feet that goes faster than this, in m/s, is sliding.
+const LYING := 0.12 ## How far above the ground the bottom of a loose thing can be and still drag through the snow.
 const SPRAY_SPEED := 4.0
 
 var _picture := SubViewport.new()
@@ -75,10 +79,21 @@ func _process(_delta: float) -> void:
 			_round = _game.state.round_number
 			_freshen()
 		for player: Player in _game.player_holder.get_children():
-			var ploughs := player.is_seen() and player.form != Player.Form.GHOST and _plough(player, player.global_position, PLAYER_RADIUS)
-			_spray(player, ploughs)
+			var shows := player.is_seen() and player.form != Player.Form.GHOST
+			var limp := player.limp_model()
+			if shows and limp:
+				_drag_body(limp)
+				_spray(player, _is_in_snow(player.global_position, REACH))
+			else:
+				_spray(player, shows and _plough(player, player.global_position, PLAYER_RADIUS))
 		for item: Node3D in _game.item_holder.get_children():
-			_plough(item, item.global_position, ITEM_RADIUS)
+			if item is Pig:
+				_drag_pig(item)
+			else:
+				_drag(item)
+		for bit: RigidBody3D in _game.debris.get_children():
+			if not bit.sleeping:
+				_drag(bit)
 	if _marks or _wipes:
 		if _wipes:
 			_picture.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
@@ -97,23 +112,77 @@ func _freshen() -> void:
 
 ## Leaves a trail from where `thing` was last. Returns whether it is in the snow at all.
 func _plough(thing: Node3D, at: Vector3, radius: float) -> bool:
-	var id := thing.get_instance_id()
-	var ground := ground_at(Vector2(at.x, at.z))
-	if at.y > ground + REACH or at.y < ground - 1.0:
-		_last.erase(id)
+	if not _is_in_snow(at, REACH):
+		_last.erase(thing.get_instance_id())
 		return false
+	if not _last.has(thing.get_instance_id()):
+		_mark(at, radius)
+	_trail(thing, at, radius)
+	return true
+
+
+func _is_in_snow(at: Vector3, reach: float) -> bool:
+	var ground := ground_at(Vector2(at.x, at.z))
+	return at.y <= ground + reach and at.y >= ground - 1.0
+
+
+func _trail(thing: Node3D, at: Vector3, radius: float) -> void:
+	var id := thing.get_instance_id()
 	var from: Vector3 = _last.get(id, at)
 	var gone := from.distance_to(at)
-	if gone > JUMP or not _last.has(id):
-		_mark(at, radius)
-		_last[id] = at
-	elif gone >= STEP:
-		var count := int(gone / STEP)
-		for i in count:
-			from = from.move_toward(at, STEP)
-			_mark(from, radius)
-		_last[id] = from
-	return true
+	if gone > JUMP:
+		from = at
+	var step := minf(STEP, radius)
+	for i in int(gone / step) if gone <= JUMP else 0:
+		from = from.move_toward(at, step)
+		_mark(from, radius)
+	_last[id] = from
+
+
+## Loose things only leave a trail while they slide or roll, and nothing where they just lie.
+func _slide(thing: Node3D, middle: Vector3, below: float, radius: float) -> void:
+	var bottom := middle + Vector3.DOWN * below
+	if _is_in_snow(bottom, LYING):
+		_trail(thing, bottom, radius)
+	else:
+		_last.erase(thing.get_instance_id())
+
+
+func _has_moved(thing: Node3D) -> bool:
+	var last: Vector3 = _last.get(thing.get_instance_id(), Vector3.INF)
+	var at := thing.global_position
+	return Vector2(at.x - last.x, at.z - last.z).length_squared() > 0.0025 or last == Vector3.INF
+
+
+## An item or a bit of a broken prop, with a trail as wide as itself.
+func _drag(thing: Node3D) -> void:
+	if not _has_moved(thing):
+		return
+	if not thing.has_meta(&"snow_mesh"):
+		thing.set_meta(&"snow_mesh", thing.find_children("*", "MeshInstance3D", true, false).front())
+	var mesh: MeshInstance3D = thing.get_meta(&"snow_mesh")
+	if mesh == null:
+		return
+	var box := mesh.global_transform * mesh.get_aabb()
+	var size := mesh.get_aabb().size * mesh.global_basis.get_scale()
+	var widths := [size.x, size.y, size.z]
+	widths.sort()
+	_slide(thing, box.get_center(), box.size.y / 2.0, clampf(widths[1] / 2.0, 0.1, 0.45))
+
+
+## Pigs, ponies and the Princess, who leave no trail when they walk.
+func _drag_pig(pig: Pig) -> void:
+	if PigModel.mood_of(pig.pig) == PigModel.Mood.AWAKE and pig.speed().length() < NO_WALK:
+		_last.erase(pig.get_instance_id())
+	else:
+		_slide(pig, pig.global_position, MatchState.PIG_MIDDLE, PIG_RADIUS)
+
+
+## Each part of a limp body by itself, so that limbs draw lines of their own, also once they are cut off.
+func _drag_body(body: Ragdoll) -> void:
+	for part: PhysicalBone3D in body.find_children("*", "PhysicalBone3D", true, false):
+		var is_torso: bool = Ragdoll.BOXES.has(String(part.name))
+		_slide(part, part.global_position, 0.15, TORSO_RADIUS if is_torso else LIMB_RADIUS)
 
 
 func _mark(at: Vector3, radius: float) -> void:
