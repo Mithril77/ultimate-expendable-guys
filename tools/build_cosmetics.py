@@ -14,7 +14,7 @@ from band_prints import BANDS
 import bmesh
 import bpy
 import numpy as np
-from hockey_logos import TEAMS as HOCKEY_TEAMS, logo as hockey_logo, sticker as hockey_sticker
+from hockey_logos import TEAMS as HOCKEY_TEAMS, logo as hockey_logo
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -7800,11 +7800,12 @@ def hockey_pants(shape=HIS_RIDER_PANTS):
 
 
 def hockey_helmet():
-    """A hockey helmet: two shells that overlap at the sides, with vents, the logo of the TEAM on both sides, and half a visor.
+    """A hockey helmet: two shells that overlap at the sides, with vents and half a visor, in the colours of the TEAM.
     As roomy as the bucket. The visor is a mesh of its own, made see-through by the scene."""
     cloth = Cloth()
     LINING, SHELL, RIDGE, REAR, MOUNT, VISOR = range(6)
     HEAD, MIDDLE, WIDEST = {"head": 1}, .010, 1.786
+    DROP = Vector((0, 0, .030))  # How much lower it sits than it is laid out here.
     core = lambda at: Vector((0, MIDDLE, min(at.z, 1.78)))
     around = lambda at: Vector((0, MIDDLE, at.z))
     turns = (0, 20, 40, 60, 76, 90, 104, 122, 140, 160, 180)
@@ -7837,10 +7838,13 @@ def hockey_helmet():
     cloth.plate("mount", [[spot(turn, z + .004 * (turn / 72)**2, out) for turn in (0, 18, 36, 54, 72)] for z, out in ((1.762, .003), (1.765, .012), (1.779, .012), (1.782, .003))], HEAD, MOUNT, around)
     cloth.plate("visor", [[spot(turn, max(z, 1.735), out) * 1 - Vector((0, 0, max(z, 1.735) - z - rise * (turn / 72)**3)) for turn in (0, 18, 36, 54, 72)] for z, out, rise in ((1.766, .009, .004), (1.725, .013, .010), (1.684, .013, .034))], HEAD, VISOR, around, rims=())
     cloth.mirror()
+    for at in cloth.points.values():
+        at -= DROP
 
     def paint(p, n, stuff):
+        p = p + np.array(DROP)
         side, ahead, z = np.abs(p[:, 0]), p[:, 1] - MIDDLE, p[:, 2]
-        deep, row = (np.floor(v * DENSITY + .5).astype(int) for v in (p[:, 1], z))
+        deep = np.floor(p[:, 1] * DENSITY + .5).astype(int)
         turn = np.degrees(np.arctan2(side, ahead / 1.10))
         above = z - edge(turn)
         shade = (n[:, 2] > .62).astype(int) - (above < .024)
@@ -7857,12 +7861,6 @@ def hockey_helmet():
         rear = 7 - (z < 1.690) + (n[:, 2] > .5)
         rear = np.where((np.abs(z - 1.748) < .010) & (np.abs(side - .040) < .020) & (ahead < 0), 12, rear)
         rear = np.where(turn < 126, 10, rear)
-        # The logo on both sides, facing forward.
-        small = hockey_sticker(TEAM)
-        r, c = int(1.806 * DENSITY) - row, small.shape[1] // 2 - 1 - deep
-        on = (stuff == SHELL) & (np.abs(n[:, 0]) > .5) & (r >= 0) & (r < small.shape[0]) & (c >= 0) & (c < small.shape[1])
-        marks = np.where(on, small[np.clip(r, 0, small.shape[0] - 1), np.clip(c, 0, small.shape[1] - 1)], 0)
-        tone = np.where(marks > 0, 22 + marks, tone)
         mount = np.where(np.abs(np.mod(turn, 40) - 20) < 3, 20, 13 + (n[:, 2] > .5))
         return dye(team_tones(), np.select([stuff == LINING, stuff == RIDGE, stuff == REAR, stuff == MOUNT, stuff == VISOR], [12 + (n[:, 2] > -.5), ridge, rear, mount, 21], tone))
 

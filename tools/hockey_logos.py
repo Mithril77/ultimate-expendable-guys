@@ -1,7 +1,7 @@
 """The hockey teams: the mascots of the lobby's five bands, see band_prints.py, drawn again as the logos of hockey teams.
 
 TEAMS, by band: the jersey's colour, the second colour, the light one and the dark one, and what the logo uses more.
-logo() draws one, in the few pixels that a chest has. sticker() draws a small one for the side of a helmet.
+logo() draws one, in the few pixels that a chest has.
 """
 import numpy as np
 from PIL import Image, ImageDraw
@@ -99,20 +99,3 @@ def logo(team):
     d.point(((10, 18), (11, 18), (16, 18), (17, 18)), SECOND)
     d.line(((11, 21), (16, 21)), DARK)
     return _edged(image, (DARK, LIGHT))
-
-
-def sticker(team):
-    """The logo at half the size, or only the head of the goose, which gets lost in that."""
-    rows = logo(team)
-    if team == "GOOSEFIST":
-        return rows[2:16, 0:18]
-    result = np.zeros((SIZE[1] // 2, SIZE[0] // 2), int)
-    for y in range(result.shape[0]):
-        for x in range(result.shape[1]):
-            found = rows[y * 2:y * 2 + 2, x * 2:x * 2 + 2].ravel()
-            if (found > 0).sum() >= 2:
-                result[y, x] = np.bincount(found[found > 0]).argmax()
-    if team == "SIR MILDEW":  # Its scowl is too thin to last.
-        result[8, 4:10] = 3, 4, 3, 3, 4, 3
-        result[10, 5:9] = 4
-    return result
