@@ -152,12 +152,13 @@ LEATHER = ["1d120d", "301d14", "472b1c", "613c26", "7c5033"]
 rgb = lambda code: [int(code[i:i + 2], 16) for i in (0, 2, 4)]
 
 
-def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None, bones=None, morphs=None):
+def build(name, points, polygons, paint, second=None, weights=None, under_hat=None, hinge=None, over_hair=None, mirror=True, sway=None, bones=None, morphs=None, apart=None):
     """mirror: whether this is only the right half. If not, second has to be given.
     under_hat: where the points go while a hat is worn. The game knows it as a blend shape.
     over_hair: the same for a hat that fits closely, while there is thick hair under it.
     sway: how far the air moves each point, in metres. The shader reads it from the second UV.
     bones: more bones, that Drape swings, as name -> (parent, head, tail).
+    apart: (name, whether a polygon with these points belongs to it), for an object of its own that bends with the body too.
     hinge: makes the second material an object of its own, "dangle", that can swing from here.
     For several, a list of (name, whether a polygon with this middle belongs to it, hinge, parent), and True after that for one that takes
     the shape under a hat as well. The game holds it still there."""
@@ -273,6 +274,16 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             for bone, value in group.items():
                 (model.vertex_groups.get(bone) or model.vertex_groups.new(name=bone)).add([i], value, "REPLACE")
         model.modifiers.new("Skeleton", "ARMATURE").object = rig
+    if apart:
+        title, belongs = apart
+        part = model.copy()
+        part.name, part.data = title, mesh.copy()
+        bpy.context.scene.collection.objects.link(part)
+        for owner, wanted in ((model, False), (part, True)):
+            shape = bmesh.new()
+            shape.from_mesh(owner.data)
+            bmesh.ops.delete(shape, geom=[f for f in shape.faces if belongs([v.index for v in f.verts]) != wanted], context="FACES")
+            shape.to_mesh(owner.data)
     folder = COSMETICS / name
     folder.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(folder / f"{name}.glb"), export_format="GLB", export_yup=True)

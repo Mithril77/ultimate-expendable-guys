@@ -258,7 +258,8 @@ def paint(p, n, stuff):
 
 def save(place, name):
     points, polygons, *rest = make(place).result(paint)
-    cosmetics.build(name, points, polygons, *rest)
+    foot = [any(bone.startswith("foot") for bone in weight) for weight in rest[2]]
+    cosmetics.build(name, points, polygons, *rest, apart=("Feet", lambda corners: all(foot[i] for i in corners)))  # The game hides them in shoes.
 
 
 def for_her(female):

@@ -14,7 +14,7 @@ static func blacken(model: Node3D) -> void:
 			var texture: Texture2D
 			if old is ShaderMaterial:
 				if old.get_shader_parameter(&"hollow"): # Only undergarments round a skeleton, and those burn up.
-					mesh.hide()
+					mesh.layers = 0 # Not hide(): bare feet go with the legs.
 				texture = old.get_shader_parameter(&"albedo")
 				if texture == null: # Thin hair.
 					texture = old.get_shader_parameter(&"under")

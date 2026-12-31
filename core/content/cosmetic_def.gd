@@ -74,7 +74,7 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 	elif skin or bones:
 		_paint_body(skeleton, on_female)
 		if bones:
-			return _attach_skinned(skeleton, her_bones if on_female else bones)
+			return _attach_bones(skeleton, her_bones if on_female else bones)
 	if scene == null:
 		var nothing := Node3D.new()
 		skeleton.add_child(nothing)
@@ -236,9 +236,25 @@ static func shader_on(skeleton: Skeleton3D) -> Shader:
 	return SKIN_HOLLOW if skeleton.get_meta(&"hollow", false) else SKIN
 
 
-func _attach_skinned(skeleton: Skeleton3D, from := scene) -> MeshInstance3D:
+## The feet are only there while the legs of the body would be. Clothes that hide those bring shoes, and not all shoes stand where bare feet do.
+func _attach_bones(skeleton: Skeleton3D, from: PackedScene) -> MeshInstance3D:
+	var rest := _attach_skinned(skeleton, from)
+	var feet := _attach_skinned(skeleton, from, "Feet")
+	skeleton.remove_child(feet)
+	rest.add_child(feet)
+	feet.skeleton = ^"../.."
+	var legs: Node3D = skeleton.get_node(^"Legs")
+	feet.visible = legs.visible
+	var follow := func() -> void: feet.visible = legs.visible
+	legs.visibility_changed.connect(follow)
+	feet.tree_exiting.connect(func() -> void: legs.visibility_changed.disconnect(follow))
+	return rest
+
+
+## `part` is only for a skeleton's feet.
+func _attach_skinned(skeleton: Skeleton3D, from := scene, part := "") -> MeshInstance3D:
 	var model: Node = from.instantiate()
-	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D")[0]
+	var mesh: MeshInstance3D = model.find_children("*", "MeshInstance3D").filter(func(own: Node) -> bool: return (own.name == &"Feet") == (part == "Feet"))[0]
 	mesh.owner = null
 	mesh.get_parent().remove_child(mesh)
 	var drape := Drape.add_to(skeleton, model.find_children("*", "Skeleton3D")[0], Drape.LEG if female else Drape.HIS_LEG)
