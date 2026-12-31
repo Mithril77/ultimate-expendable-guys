@@ -67,7 +67,8 @@ func _ready() -> void:
 			for i in pillars:
 				var z := lerpf(stretch[0], stretch[1], (i + 0.5) / pillars)
 				var top := Vector3(Course.middle(track, z), Course.height(track, z) - 1.6, z)
-				_spire(top, 2.6, 2.6, 1.0, top.y - FLOOR)
+				# Out of sight under the ice, so it mustn't keep props out of the tiles there.
+				_spire(top, 2.6, 2.6, 1.0, top.y - FLOOR).add_to_group(FlatSurfaces.BULK)
 	var built := ArrayMesh.new()
 	for i in LOOKS.size():
 		_surfaces[i].set_material(_material(LOOKS[i][0], true))
@@ -128,7 +129,7 @@ func _barrier(limits: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	collision.add_to_group(FlatSurfaces.BULK)
 
 
-func _solid(shape: Shape3D, label: String) -> void:
+func _solid(shape: Shape3D, label: String) -> CollisionShape3D:
 	var body := StaticBody3D.new()
 	body.name = "%s%d" % [label, get_child_count()]
 	body.collision_mask = 0
@@ -136,6 +137,7 @@ func _solid(shape: Shape3D, label: String) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 	add_child(body)
+	return collision
 
 
 ## Whether these triangles come inside the flight limits.
@@ -227,7 +229,7 @@ func _peak(base: Vector3, radius: float, height: float) -> void:
 		_solid(shape, "Peak")
 
 
-func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> void:
+func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> CollisionShape3D:
 	var phase := _rng.randf_range(0, TAU)
 	var points := PackedVector3Array()
 	for i in 6:
@@ -244,7 +246,7 @@ func _spire(top: Vector3, rx: float, rz: float, bevel: float, depth: float) -> v
 		points.append_array([top + a * 0.72, left, top + a * 0.8 - Vector3.UP * depth])
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = points
-	_solid(shape, "Spire")
+	return _solid(shape, "Spire")
 
 
 func _panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, first: int, second: int) -> void:

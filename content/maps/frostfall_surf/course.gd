@@ -15,6 +15,7 @@ const EDGE := Color("8a94ac") ## The dark sides of the banks.
 const FOOT := Color("5c6684")
 const RAIL_HEIGHT := 0.25
 const DEPTH := 0.8
+const SKIN := 0.04 ## How thick the ice is to the building rules: thin, so that being partly in it never rules a prop out.
 
 ## From terrace to terrace. `from` and `to` are the ends in Z. `gaps` are [start, end, drop] in Z and metres.
 ## Slopes ease off toward the bottom: a jump at full speed must not become a fall that knocks people out.
@@ -227,12 +228,13 @@ func _track(track: Dictionary) -> void:
 				_patch(_frost, faces, [a, b, c, d], Vector3.UP, Color.WHITE)
 				_patch(_blocks, faces, [a + drop, b + drop, c + drop, d + drop], Vector3.DOWN, FOOT)
 				# Props go by these volumes. Players don't bump into them, or their joins would catch.
-				var volume := CollisionShape3D.new()
-				var hull := ConvexPolygonShape3D.new()
-				hull.points = PackedVector3Array([a, b, c, d, a + drop, b + drop, c + drop, d + drop])
-				volume.shape = hull
-				volume.disabled = true
-				body.add_child(volume)
+				for corner: PackedVector3Array in [[a, b, c], [a, c, d]] as Array[PackedVector3Array]:
+					var volume := CollisionShape3D.new()
+					var hull := ConvexPolygonShape3D.new()
+					hull.points = corner + Transform3D(Basis.IDENTITY, Vector3.DOWN * SKIN) * corner
+					volume.shape = hull
+					volume.disabled = true
+					body.add_child(volume)
 			for side: int in [-1, 1]:
 				var j := 0 if side < 0 else last
 				# The rail grows out of the ice, so that nobody runs into its end.

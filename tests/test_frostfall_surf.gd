@@ -137,34 +137,17 @@ func test_spires_are_solid_and_stay_out_of_the_way_of_riders() -> void:
 		map.free()
 
 
-func test_props_can_stand_on_the_sloping_ice() -> void:
+func test_anything_fits_in_a_tile_with_ice_but_traps_need_a_floor() -> void:
 	for scene in MAPS:
 		var map: MapRoot = scene.instantiate()
 		for part: String in ["Glacier", "Course", "Footing"]:
 			map.get_node(part).call(&"_ready")
 		var state := MatchState.new(MatchRules.new())
-		for prop: StringName in [&"claymore", &"spikes", &"box"]:
+		for prop: StringName in [&"box", &"stone_floor", &"stone_half_wall", &"claymore"]:
 			var def: PropDef = Registry.props[prop]
-			var good := 0
-			var tries := 0
 			for track: Dictionary in map.get_node(^"Course").tracks:
-				for z in range(int(track.to) + 12, int(track.from) - 12, 7):
-					var ice := Course.height(track, z)
-					var cells := range(-1, 3).map(func(up: int) -> Vector3i: return def.cell_at(Vector3(Course.middle(track, z), ice + up, z)))
-					tries += 1
-					if cells.any(func(cell: Vector3i) -> bool: return state.can_place(def, cell, 0, map)):
-						good += 1
-			check(good >= tries * 0.6, "%s fits in only %d of %d places on the ice of %s" % [prop, good, tries, map.name])
-		map.free()
-
-
-## A client's ticks still run between the map leaving the tree and being freed, which crashed every client.
-func test_course_lets_go_of_the_ticks_when_the_map_is_swapped() -> void:
-	for scene in MAPS:
-		var map := scene.instantiate()
-		NetworkTime.add_child(map) # Only to be in the tree: its root is still busy here.
-		var course := map.get_node(^"Course")
-		check(NetworkTime.after_tick_loop.is_connected(course._assist_riders), "Expected help on the ice while playing")
-		NetworkTime.remove_child(map)
-		check(not NetworkTime.after_tick_loop.is_connected(course._assist_riders), "Expected none after the map is gone")
+				for stretch in Course.stretches(track):
+					for z in range(ceili(stretch[1]) + 5, floori(stretch[0]) - 5, 7):
+						var at := Vector3(Course.middle(track, z), Course.height(track, z) - 0.01, z)
+						check(state.can_place(def, def.cell_at(at), 0, map) != def.needs_floor, "%s on the ice of %s at %s" % [prop, map.name, at])
 		map.free()

@@ -521,7 +521,7 @@ shape = SubResource("builder_tower_box")
 position = Vector3(0, 24.15, -181.5)
 rotation = Vector3(0, 3.1416, 0)
 
-[node name="Footing" type="Node3D" parent="."]
+[node name="Footing" type="StaticBody3D" parent="."]
 script = ExtResource("footing")
 
 [node name="Snowfall" type="MeshInstance3D" parent="."]

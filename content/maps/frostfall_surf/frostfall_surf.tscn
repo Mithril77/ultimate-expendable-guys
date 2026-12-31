@@ -65,7 +65,7 @@ script = ExtResource("course")
 [node name="SnowCover" type="Node3D" parent="."]
 script = ExtResource("cover")
 
-[node name="Footing" type="Node3D" parent="."]
+[node name="Footing" type="StaticBody3D" parent="."]
 script = ExtResource("footing")
 
 [node name="Snowfall" type="MeshInstance3D" parent="."]
