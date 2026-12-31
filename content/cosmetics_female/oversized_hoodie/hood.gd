@@ -74,7 +74,8 @@ func _fit(worn: bool) -> void:
 		set_blend_shape_value(i, 1.0 if i == shape else 0.0)
 	var up := worn and shape != Shape.HOOD_DOWN
 	if hair:
-		CosmeticDef.fit_together(hair, null, CosmeticDef.HairFit.SQUEEZED if up else fit)
+		var flows := CosmeticDef._set_shape(hair, &"in_hood", up) # His long hair has a shape of its own for this.
+		CosmeticDef.fit_together(hair, null, CosmeticDef.HairFit.LOOSE if up and flows else CosmeticDef.HairFit.SQUEEZED if up else fit)
 		for strand: Node3D in _strands(hair):
 			strand.visible = not up
 	if _locks and (not up or _locks_of != hair or _locks_under != hat):

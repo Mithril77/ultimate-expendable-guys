@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/oversized_hoodie/oversized_hoodie.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics_female/oversized_hoodie/hood.gd" id="hood"]
+
+[node name="OversizedHoodie" instance=ExtResource("model")]
+
+[node name="oversized_hoodie" parent="Skeleton/Skeleton3D" index="0"]
+blend_shapes/hood_up = 1.0
+script = ExtResource("hood")
+on_female = false
+hair_room = Vector3(0.113, 1.827, 0.147)
+hat_room = Vector3(0.156, 1.875, 0.235)
+rim = -0.058
+lock = Vector3(0.088, 1.746, -0.091)
+lock_under_hat = Vector3(0.084, 1.59, -0.105)
