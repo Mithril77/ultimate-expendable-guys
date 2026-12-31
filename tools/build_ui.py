@@ -170,7 +170,7 @@ def score_block(name, color, symbol):
     for y, x in np.ndindex(12, 16):
         dx = min(x, 7 - x) if x < 8 else 8  # From the block's sides; the middle has none.
         dy = min(y, 11 - y)
-        if dx + dy < 2:
+        if dx + dy < 1:
             continue  # Rounded corners.
         shade = 0.82 if (x + y) % 4 == 0 else 1.12 if y < 4 else 1.0  # Slanted pencil strokes.
         image[y, x] = (*edge, 255) if dx == 0 or dy == 0 or (dx, dy) == (1, 1) else (*(min(255, int(c * shade)) for c in color), 255)
