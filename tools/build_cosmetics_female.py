@@ -88,6 +88,7 @@ cosmetics.COLORS |= {
         {"KNIGHT_STEEL": cosmetics.GOLD_STEEL, "GAMBESON_DARK": ["080d16", "0f1826", "182438", "22324c", "2d4060"]},  # Burnished gold.
     ]),
 }
+cosmetics.COLORS |= {name: ("TEAM", [team for team in cosmetics.HOCKEY_TEAMS if team != cosmetics.TEAM]) for name in ("hockey_jersey", "hockey_pants")}
 cosmetics.COLORS |= {"oversized_hoodie": ("OVERSIZED", cosmetics.OTHER_OVERSIZED)}
 BOOTS = ["120d0c", "1f1816", "2d2421", "3c312d", "524540"]
 # Chained denim cutoffs: dark leather/denim (0-5), matte rubber sole (6-8), lace tights (9-10), hardware (11-13).
@@ -141,7 +142,7 @@ cosmetics.COLORS |= {
     "alchemist_boots": ("ALCHEMIST", OTHER_ALCHEMISTS),
 }
 cosmetics.COLORS |= {name: ("RIDER", cosmetics.OTHER_RIDERS) for name in ("rider_jacket", "rider_pants")}
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -5772,16 +5773,19 @@ def rider_jacket():
               ("band", .912, ((0, .131), (.098, .126), (.151, .081), (.177, -.006), (.161, -.083), (.093, -.141), (0, -.123)), [share(x) for x in (0, .15, .2, .15, .08, .05, 0)])]))
 
 
+HER_RIDER_PANTS = dict(
+    thick=(.005, .007), waist=1.000, stripe=.022, knee=((.560, .002), (.540, .008), (.508, .012), (.474, .008), (.450, .002)),
+    middle=((0, .045, .020), (.155, .043, -.024), (.400, .050, -.042), (.506, .044, -.012), (.680, .060, 0), (.850, .080, 0)),
+    sole=((.006, .150), (.030, .168), (.062, .160), (.090, .136), (.093, .060), (.086, -.015), (.076, -.070), (.046, -.086), (.017, -.074), (.004, -.026), (.003, .060), (.003, .120)), centre=(.046, .040),
+    tops=(.048, .048, .048, .052, .066, .072, .076, .078, .076, .072, .066, .052), welt=.022, ground=-.006,
+    ankle=((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), tongue=((.026, .092, .074), (.066, .088, .074)),
+    shaft=((.365, .049, -.040, .059, .066), (.345, .049, -.040, .057, .064), (.285, .048, -.036, .051, .058), (.205, .045, -.030, .042, .050), (.145, .045, -.025, .039, .048), (.098, .045, -.019, .043, .058)),
+    pad=.024, guard=.62, blade=(.029, .062, .55))
+
+
 def rider_pants():
     """His racing pants and boots, cut for her."""
-    return cosmetics.rider_pants(dict(
-        thick=(.005, .007), waist=1.000, stripe=.022, knee=((.560, .002), (.540, .008), (.508, .012), (.474, .008), (.450, .002)),
-        middle=((0, .045, .020), (.155, .043, -.024), (.400, .050, -.042), (.506, .044, -.012), (.680, .060, 0), (.850, .080, 0)),
-        sole=((.006, .150), (.030, .168), (.062, .160), (.090, .136), (.093, .060), (.086, -.015), (.076, -.070), (.046, -.086), (.017, -.074), (.004, -.026), (.003, .060), (.003, .120)), centre=(.046, .040),
-        tops=(.048, .048, .048, .052, .066, .072, .076, .078, .076, .072, .066, .052), welt=.022, ground=-.006,
-        ankle=((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), tongue=((.026, .092, .074), (.066, .088, .074)),
-        shaft=((.365, .049, -.040, .059, .066), (.345, .049, -.040, .057, .064), (.285, .048, -.036, .051, .058), (.205, .045, -.030, .042, .050), (.145, .045, -.025, .039, .048), (.098, .045, -.019, .043, .058))))
-
+    return cosmetics.rider_pants(HER_RIDER_PANTS)
 
 
 # Every length is in metres, on her upright. The rows go from the front centre round to the back centre.
@@ -5808,6 +5812,27 @@ HER_HOODIE = dict(
 def oversized_hoodie():
     """The baggy sweatshirt with its hood down, in her size."""
     return cosmetics.oversized_hoodie(HER_HOODIE)
+
+
+HER_JERSEY = HER_HOODIE | dict(
+    thick=.015, more={"clav2": .021, "arm1p": .024, "arm0q": .019, "arm1q": .023, "arm1r": .025, "arm1s": .022, "arm0r": .021, "arm0s": .018, "trap0": .016},
+    rows={"ribs": (1.200, ((0, .143), (.078, .139), (.124, .090), (.142, -.004), (.128, -.080), (.075, -.118), (0, -.120)), [{"chest": .85, "spine": .15}] * 7),
+          "belly": (1.105, ((0, .140), (.080, .136), (.128, .090), (.148, -.004), (.133, -.080), (.078, -.118), (0, -.120)), [{"spine": 1}] * 7),
+          "belt": (1.010, ((0, .147), (.092, .143), (.148, .094), (.170, -.004), (.153, -.091), (.090, -.135), (0, -.136)), [{"spine": .45, "hips": .55}] * 7),
+          "slack": (.930, ((0, .157), (.108, .152), (.173, .101), (.202, -.006), (.183, -.106), (.107, -.158), (0, -.156)), [cosmetics.RIDER_SHARE(x) for x in (0, .08, .11, .10, .07, .04, 0)]),
+          "hem": (.850, ((0, .164), (.116, .160), (.186, .108), (.220, -.006), (.200, -.116), (.116, -.170), (0, -.166)), [cosmetics.RIDER_SHARE(x) for x in (0, .24, .30, .25, .17, .10, 0)])},
+    sleeves={"arm2": ("arm2", .021), "arm3": ("arm3", .027), "arm4": ("arm4", .033), "arm5": ("arm5", .031), "mid": ("arm5", .033, "arm6", .40, body.FORE), "end": ("arm5", .032, "arm6", .84, body.FORE), "wrist": ("arm5", .014, "arm6", .80, body.FORE)},
+    yoke=(1.312, .35), number=(1.212, 10, 18), logo=1.300)
+
+
+def hockey_jersey():
+    """His hockey jersey, cut for her."""
+    return cosmetics.hockey_jersey(HER_JERSEY)
+
+
+def hockey_pants():
+    """His hockey pants, shin guards and roller blades, cut for her."""
+    return cosmetics.hockey_pants(HER_RIDER_PANTS)
 
 
 if __name__ == "__main__":
