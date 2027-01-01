@@ -20,6 +20,9 @@ const WEAK_SPOT := &"weak_spot"
 @export var is_floor := false
 ## With `is_floor`: covers `size` in cells instead of a whole tile, and can lie half a wall high too.
 @export var is_slab := false
+## With `is_floor`: can also go over a plain floor in the same place, and hides it. What stands on it and the spots where its
+## enemies come out are kept free of other props.
+@export var goes_over_floors := false
 ## Fills a whole tile and ignores `size`.
 @export var fills_tile := false
 ## Goes by a 1 m grid. Its cell counts in those smaller steps, and it uses `small_size` instead of `size`.
@@ -60,6 +63,8 @@ const WEAK_SPOT := &"weak_spot"
 ## An enemy from content/items that comes out at the start of each fight, one at each of these spots at its feet, facing -Z.
 @export var spawns := &""
 @export var spawn_spots := PackedVector3Array()
+## Where the bones of a Skeleton come from, next to its feet. If not set, from where the Box of Bones has its crate.
+@export var bones_from := Vector3.ZERO
 ## A cannon that `item`, a pig, comes loaded in: its middle at `item_at`, facing 45 degrees up. Its scene uses pig_cannon.gd.
 @export var in_barrel := false
 ## How much damage it takes before it breaks. It is whole again the next round.
@@ -219,9 +224,21 @@ func outward(rot: int) -> Vector3i:
 	return Grid.outward(rot) if on_any_side else Vector3i.UP
 
 
-## The small cells that a balloon needs, and under it two by two for its rope.
+## Whether something that `goes_over_floors` can hide this.
+func is_plain_floor() -> bool:
+	return is_floor and not goes_over_floors and flies == 0 and not weak_spot.has_volume()
+
+
+## The small cells that a balloon needs, and under it two by two for its rope. Or those of what stands on a floor and comes out of it.
 func weak_cells(cell: Vector3i, rot: int) -> Array[Vector3i]:
 	var cells: Array[Vector3i] = []
+	if goes_over_floors:
+		for box in bounds_at(cell, rot):
+			if box.size.y > 0.4:
+				cells.append(Vector3i((box.get_center() / Grid.SMALL).floor()))
+		for spot in spawn_spots:
+			var feet := Vector3i((transform_at(cell, rot) * spot / Grid.SMALL).floor())
+			cells.append_array([feet, feet + Vector3i.UP])
 	if weak_spot.has_volume():
 		var middle := Vector3i((transform_at(cell, rot).origin / Grid.SMALL).round())
 		for y in ceili(weak_spot.end.y / Grid.SMALL):

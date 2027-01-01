@@ -5,10 +5,10 @@ extends PigModel
 
 const BONES: CosmeticDef = preload("res://content/cosmetics/skeleton/def.tres")
 const WALK := 3.2 ## What the walking animation is made for, in m/s.
-const RISEN := 0.62 ## How much its legs are straighter than in that one.
+const RISEN := 0.74 ## How much its legs are straighter than in that one.
 const STEPS := 1.5 ## How much faster it takes them, because they are shorter.
-const HUNCH := 19.0 ## Degrees that it bends forward at each of two places in its back,
-const LUNGE := 5.0 ## and this much more at speed.
+const HUNCH := 13.0 ## Degrees that it bends forward at each of two places in its back,
+const LUNGE := 4.0 ## and this much more at speed.
 const SWAY := 9.0 ## Degrees that it lurches from side to side.
 const TWITCH := Vector2(0.15, 1.3) ## Seconds between jerks of its head.
 const CLAWS := {fingers = 38.0, tips = 42.0, thumb = 15.0, thumb_out = 20.0}

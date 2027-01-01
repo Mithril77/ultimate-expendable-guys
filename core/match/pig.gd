@@ -78,6 +78,8 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	loose.thrown_from = item.get("thrown_from", Vector3.INF)
 	loose._model = loose.def.scene.instantiate()
 	loose._model.position = Vector3.DOWN * loose.def.animal_middle()
+	if item.has("bones_from"):
+		(loose._model as SkeletonModel).heap = item.bones_from
 	loose.add_child(loose._model)
 	loose.add_child(loose._looks)
 	loose.transform = Transform3D(Basis(item.turn), item.at)

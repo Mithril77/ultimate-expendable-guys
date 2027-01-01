@@ -899,6 +899,32 @@ func test_a_skeleton_comes_out_of_its_box() -> void:
 	check_equal([punch.damage, punch.knockout_chance], [MatchState.UNARMED.light.damage, MatchState.UNARMED.light.knockout_chance])
 
 
+func test_a_graveyard_goes_on_the_ground_or_over_a_floor() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	var map := _map()
+	var graveyard: PropDef = Registry.props[&"haunted_graveyard"]
+	check(state.can_place(graveyard, Vector3i(3, 0, 3), 0, map), "on the ground")
+	var at := Vector3i(-10, 2, 2)
+	check(state.can_place(graveyard, at, 0, map), "as a floor")
+	state.players[1].prop = &"floor"
+	check(state.place_prop(1, at, 0, map), "a floor")
+	check(not state.can_place(Registry.props[&"stone_floor"], at, 0, map), "other floors don't cover it")
+	var stone := Vector3i((graveyard.transform_at(at, 0) * Vector3(-1.5, 0.5, 1.5)).floor())
+	state.players[2].prop = &"box"
+	check(state.place_prop(2, stone, 0, map), "a box on it")
+	check(not state.can_place(graveyard, at, 0, map), "a tombstone would be in the box")
+	state.props.pop_back()
+	state.players[3].prop = &"haunted_graveyard"
+	check(state.place_prop(3, at, 0, map), "over the floor")
+	check(not state.can_place(graveyard, at, 0, map), "but not over another")
+	check(not state.can_place(Registry.props[&"floor"], at, 0, map), "and nothing under it")
+	check(not state.can_place(Registry.props[&"box"], stone, 0, map), "nor in a tombstone")
+	map.free()
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"skeleton", &"skeleton", &"skeleton"])
+
+
 func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
 	var state := _fighter_with([&"rat_grenade", &""])
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")

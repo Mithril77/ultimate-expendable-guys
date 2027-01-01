@@ -558,7 +558,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			continue
 		if placed_def.is_floor:
 			for used in placed_def.floor_cells(placed.cell, placed.rot):
-				taken[Grid.floor_side(used)] = true
+				taken[Grid.floor_side(used)] = not placed_def.is_plain_floor() or taken.get(Grid.floor_side(used), false)
 			for used in placed_def.weak_cells(placed.cell, placed.rot):
 				taken[used] = placed.uid
 			continue
@@ -571,7 +571,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			return false
 	if def.is_floor:
 		for covered in def.floor_cells(cell, rot):
-			if taken.has(Grid.floor_side(covered)):
+			if taken.get(Grid.floor_side(covered), false) or taken.has(Grid.floor_side(covered)) and not def.goes_over_floors:
 				return false
 			# Not through the middle of something tall.
 			for small in Grid.small_cells(covered):
@@ -600,7 +600,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			if wanted[axis] < map.build_min[axis] * 2 or wanted[axis] >= map.build_max[axis] * 2:
 				return false
 	var samples := def.samples_at(cell, rot)
-	if not def.is_wall and not def.is_floor:
+	if not def.is_wall and not def.is_floor or def.goes_over_floors:
 		# Things that stand on the map sink a little into floors that are proud of their cell.
 		samples = Transform3D(Basis.IDENTITY, Vector3(def.outward(rot)) * FlatSurfaces.TOLERANCE) * samples
 	if FlatSurfaces.share_inside(samples, map.solids()) > MAX_INSIDE:
@@ -708,6 +708,8 @@ func _let_out(placed: Dictionary) -> void:
 	for spot in def.spawn_spots:
 		var at: Vector3 = def.transform_at(placed.cell, placed.rot) * spot + Vector3.UP * Registry.items[def.spawns].animal_middle()
 		add_enemy(def.spawns, at, placed.rot * PI / 2.0, placed.owner)
+		if def.bones_from != Vector3.ZERO:
+			items[-1].bones_from = def.bones_from
 
 
 ## Brings in an enemy with its middle at `at`, that kills for `by`.

@@ -52,6 +52,9 @@ PLAIN["firecracker"] = ["1f0606", "300909", "430d0c", "56110f", "6a1613", "7d1f1
 PLAIN["duct tape"] = ["3c4a57", "4c5c6b", "5d6f7f", "6e8292", "8095a5", "90a4b3", "a3b7c5", "bccdd8"]
 PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058", "b9946b", "ccab83"]
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
+PLAIN["grave stone"] = ["141614", "20231f", "2d312b", "3b4039", "4a5047", "5b6156", "6e7467", "848a7b"]
+PLAIN["grave grass"] = ["090d08", "0e150c", "141d10", "1b2714", "233119", "2c3d1f", "384a28", "475a33"]
+PLAIN["grave mud"] = ["0f0b08", "17110d", "201812", "2a2018", "35291f", "433528", "534334", "655342"]
 RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -2956,6 +2959,105 @@ def box_of_bones():
     return parts, False
 
 
+GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1))]  # x, z, kind, lean
+RIP = ["XX..X.XX.", "X.X.X.X.X", "XX..X.XX.", "X.X.X.X..", "X.X.X.X.."]
+
+
+def haunted_graveyard():
+    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones."""
+    rng = np.random.default_rng(666)
+    ramp = lambda name: np.array([rgb(c) for c in PLAIN[name]])
+    mud, grass, stone = ramp("grave mud"), ramp("grave grass"), ramp("grave stone")
+    table = rng.random((64, 64))
+
+    def noise(x, y, size):
+        """Smooth, from 0 to 1, with lumps of `size` metres."""
+        x, y = x / size + 100, y / size + 100
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        a, b = x - i, y - j
+        a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
+        at = lambda p, q: table[(i + p) % 64, (j + q) % 64]
+        return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b
+
+    def grassy(x, z):
+        bare = 9.
+        for gx, gz, kind, _ in GRAVES[:3]:
+            bare = np.minimum(bare, np.hypot((x - gx) / .42, (z - gz + .95) / .75))
+        return noise(x, z, .9) * .6 + noise(x + 7, z, .3) * .3 + noise(x, z + 5, .1) * .1 - .6 * np.clip(1.25 - bare, 0, 1)
+
+    def soil(image, at):
+        a = np.floor(at * DENSITY / 2) / DENSITY * 2
+        x, y, z = np.moveaxis(a, -1, 0)
+        wet = noise(x + 3, z + 9, .5) * .55 + noise(x, z + y, .12) * .3 + noise(x + 1, z + y * 2, .04) * .15
+        image[:] = mud[np.clip((wet - .2) * 6.5, 0, 4).astype(int)]
+        on = (grassy(x, z) > .5) & (y > .05)
+        blades = noise(x * 2.2, z * .8, .05)
+        image[on] = grass[np.clip(1 + blades * 5, 1, 5).astype(int)][on]
+
+    def worn(carved, top):
+        def paint(image, at):
+            a = np.floor(at * DENSITY) / DENSITY
+            x, y, z = np.moveaxis(a, -1, 0)
+            spans = np.ptp(at.reshape(-1, 3), 0)
+            tone = 3.2 + 2.2 * (noise(x * 1.3 + z, y, .11) - .5) + 1.4 * (noise(x + z, y, .03) - .5)
+            tone += 1.2 if spans[1] < .03 else 0 if spans[0] > spans[2] else -.8
+            image[:] = stone[np.clip(tone, 0, 7).astype(int)]
+            gx, gz = carved[:2]
+            if spans[0] > spans[2] and z.mean() < gz:  # Its front.
+                column, row = np.floor((gx + .135 - x) / .03).astype(int), np.floor((top - y) / .03).astype(int)
+                for i, line in enumerate(RIP):
+                    for j, dot in enumerate(line):
+                        if dot == "X":
+                            image[(row == i) & (column == j)] = stone[0]
+                for i, half in enumerate((.11, .07)):  # And worn lines below.
+                    image[(row == 7 + 2 * i) & (abs(x - gx) < half) & (noise(x, y, .03) > .35)] = stone[1]
+                image[abs(x - gx - .1 - .06 * np.sin(y * 19) + (y - .5) * .3) < .005] = stone[0]  # A crack.
+            moss = (noise(x + z, y, .13) > .72 - .35 * np.clip(.45 - y, 0, .45) / .45) & (noise(x + z, y, .025) > .3)
+            image[moss] = grass[np.clip(3 + 3 * noise(x + z, y, .04), 3, 6).astype(int)][moss]
+        return paint
+
+    half, parts = 2.175, []
+    slab = Board([(-half, -half), (half, -half), (half, half), (-half, half)], -.165, .155, stone="mud", decal=soil)
+    parts.append(([slab], [], LAID, HERE))
+    mound = lambda x, z, size, tall, wide: parts.append(([Loft([(.1, x, -z, size), (.155 + tall * .6, x, -z, size * .86), (.155 + tall, x, -z, size * .5)], 0, "mud", decal=soil, wide=wide)], [], LAID, HERE))
+    for x, z, kind, _ in GRAVES[:3]:
+        mound(x, z - .95, .72, .06, .56)
+    for x, z, size in ((-1.75, -1.1, .3), (.55, -1.75, .26), (-.55, .9, .3), (1.8, 1.7, .22)):
+        mound(x, z, size, .035, 1.1)
+
+    for x, z, kind, (roll, pitch) in GRAVES:
+        c, s, e, f = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch)
+        turn = np.array([[1, 0, 0], [0, e, -f], [0, f, e]]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        slabs = {"round": [(0, .27, .5, .27), (.5, .27, .6, .235), (.6, .235, .68, .16), (.68, .16, .715, .07)],
+            "pointed": [(0, .24, .56, .26), (.56, .26, .74, .05)], "broken": [], "cross": [(0, .085, .74, .075)]}[kind]
+        boards = [Board([(-a, low), (a, low), (b, high), (-b, high)], -.06, .06, stone="grave stone", decal=worn((x, z), .58 if kind != "cross" else -1)) for low, a, high, b in slabs]
+        rough = worn((x, z), -1)
+        if kind == "cross":
+            boards += [Board(level(-.25, .25, .5, .5, .075), -.055, .055, stone="grave stone", decal=rough), Board([(-.19, 0), (.19, 0), (.16, .13), (-.16, .13)], -.11, .11, stone="grave stone", decal=rough)]
+        if kind == "broken":
+            boards += [Board([(-.26, 0), (.26, 0), (.26, .2), (-.26, .42)], -.06, .06, stone="grave stone", decal=rough)]
+            parts.append(([Board([(-.25, 0), (.2, .05), (.16, .3), (-.2, .26)], -.05, .05, stone="grave stone", decal=rough)], [],
+                np.array([[.9, .43, 0], [0, .08, 1], [.43, -.9, .08]]), np.array([x + .1, .18, z - .12])))  # Its top lies in front.
+        parts.append((boards, [], turn, np.array([x, .12, z])))
+
+    count = 0
+    while count < 75:  # Tufts where the grass is, most of them round the stones.
+        if count < 24:
+            gx, gz = GRAVES[count % 4][:2]
+            x, z = gx + rng.uniform(-.38, .38), gz + rng.choice([-.12, .1]) + rng.uniform(-.04, .04)
+        else:
+            x, z = rng.uniform(-2.05, 2.05, 2)
+            if grassy(x, z) < .5:
+                continue
+        count += 1
+        for _ in range(3):
+            way, tall = rng.uniform(0, 2 * np.pi), rng.uniform(.07, .17)
+            lean = np.array([np.cos(way), 0, np.sin(way)]) * tall * rng.uniform(.2, .6)
+            base = np.array([np.clip(x + rng.uniform(-.04, .04), -2.1, 2.1), .14, np.clip(z + rng.uniform(-.04, .04), -2.1, 2.1)])
+            parts.append(limb(base, base + lean + [0, tall, 0], (.016, .003), .004, rng.choice([-.2, -.05, .1]), "grave grass", rng.normal(size=3) * [1, 0, 1], keep=(0, 1), stamp="blade"))
+    return parts, False
+
+
 def sweep(a, b, rings, tone=0.0, stone="pony", up=(0, 1, 0), **more):
     """A Loft along the line from a to b, for parts that slant. Its rings are (how far along, x, toward `up`, radius)."""
     a, b = np.array(a, float), np.array(b, float)
@@ -3274,7 +3376,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
