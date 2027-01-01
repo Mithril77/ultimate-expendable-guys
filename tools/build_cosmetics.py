@@ -8820,25 +8820,30 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
     return cloth.result(paint, exact=True)
 
 
-def hot_dog_limbs(cloth, stuff, shoe):
-    """The black shirt, trousers and shoes that he wears under it: his own skin down to the wrists, let out a little, and the linen pants."""
+def tight_sleeves(cloth, stuff, top=1.56, thick=.007):
+    """A shirt of their own skin from this height down to the wrists, let out a little. Only what a costume without sleeves can show."""
     body.build()  # Its polygons all face outwards.
     called = {tuple(round(v, 4) for v in body.verts[i]): name for name, i in body.points.items()}
     skip, normals, own = {"head", "hips", "thigh", "hand", "fingers", "tips", "thumb"}, {}, []
     for part in [o for o in bpy.data.objects if o.type == "MESH" and o.name != "Legs"]:
         for polygon in part.data.polygons:
             names = [called.get(tuple(round(v, 4) for v in part.data.vertices[v].co)) for v in polygon.vertices]
-            if None in names or max(body.verts[body.points[n]].z for n in names) > 1.56 or any(sum(w for bone, w in body.weights[body.points[n]].items() if bone in skip) > .7 for n in names):
+            if None in names or max(body.verts[body.points[n]].z for n in names) > top or any(sum(w for bone, w in body.weights[body.points[n]].items() if bone in skip) > .7 for n in names):
                 continue
             own.append((names, polygon.center - polygon.normal))
             for n in names:
                 normals[n] = normals.get(n, Vector()) + polygon.normal
     for n, out in normals.items():
         was = body.verts[body.points[n]]
-        at = was + out.normalized() * .007
+        at = was + out.normalized() * thick
         cloth.add(f"shirt_{n}", (0 if was.x == 0 else max(at.x, .001), at.y, at.z), body.weights[body.points[n]])
     for names, inside in own:
         cloth.face([f"shirt_{n}" for n in names], stuff, inside)
+
+
+def hot_dog_limbs(cloth, stuff, shoe):
+    """The black shirt, trousers and shoes that he wears under it: the linen pants, and his own skin for the sleeves."""
+    tight_sleeves(cloth, stuff)
     points, polygons, _, leather, weights, *_ = linen_pants()
     for i, at in enumerate(points):
         cloth.add(f"pants{i}", at, weights[i])
@@ -8863,11 +8868,11 @@ HIS_PIG = HIS_HOODIE | dict(
     belly_patch=(1.075, .115, .165), zipper=(.900, 1.416), cuffs=(.172, 0))
 
 
-def pig_onesie(shape=HIS_PIG):
-    """A plush pig worn alone: one piece from a sewn hood with floppy ears, button eyes and a felt snout down to hooves, with a zip, a pale belly and a curly tail.
-    shape: everything that depends on the body, as in HIS_PIG above, and HER_PIG in build_cosmetics_female.py."""
-    cloth = Cloth()
-    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, SNOUT, EYE, EAR, INNER_EAR, HOOF, TAIL = range(12)
+def plush_suit(cloth, shape, stuffs):
+    """What the plush onesies share: the right half of a loose suit in one piece, its soft feet, and a hood with a padded round opening.
+    shape: like HIS_PIG. stuffs: what it is made of: the suit, its sleeves, cuffs, lining, hood, the roll round the opening and the feet.
+    Returns on_hood(), the middle of the hood, the middles of the rings of the legs, the rows of the trunk and the edge of the opening."""
+    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, HOOF = stuffs
     # The body without its arms, to lie the cloth on.
     body.build()
     spots, skin_faces = [], []
@@ -8936,7 +8941,7 @@ def pig_onesie(shape=HIS_PIG):
         for k in range(COUNT):
             s, c = math.sin(math.tau * k / COUNT), math.cos(math.tau * k / COUNT)
             size = (abs(s) ** 2.5 + abs(c) ** 2.5) ** (-1 / 2.5)
-            y = centre + c * size * (front - centre) - (.040 if k == 0 and r < 3 else .018 if k == 0 and r == 3 else 0)
+            y = centre + c * size * (front - centre) - (.040 * shape.get("cleft", 1) if k == 0 and r < 3 else .018 * shape.get("cleft", 1) if k == 0 and r == 3 else 0)
             cloth.add(f"hoof{r}_{k}", (x + s * size * wide + shape["splay"] * (y - centre) * (r < 4), y, shape["ground"] + h), body.FOOT if r < 4 else {"foot": .5, "shin": .5} if r == 4 else body.SHIN)
     for r in range(len(hoof) - 1):
         for k in range(COUNT):
@@ -9020,6 +9025,16 @@ def pig_onesie(shape=HIS_PIG):
         for k in range(3):
             cloth.face([f"roll{k}_{r}", f"roll{k}_{r + 1}", f"roll{k + 1}_{r + 1}", f"roll{k + 1}_{r}"], RIM, q - Vector((0, .004, 0)))
         cloth.face([f"roll3_{r}", f"roll3_{r + 1}", f"roll4_{r + 1}", f"roll4_{r}"], LINING, Vector((0, q.y, hole.z)), True)
+    return on_hood, axis, middles, rows, opening
+
+
+def pig_onesie(shape=HIS_PIG):
+    """A plush pig worn alone: one piece from a sewn hood with floppy ears, button eyes and a felt snout down to hooves, with a zip, a pale belly and a curly tail.
+    shape: everything that depends on the body, as in HIS_PIG above, and HER_PIG in build_cosmetics_female.py."""
+    cloth = Cloth()
+    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, SNOUT, EYE, EAR, INNER_EAR, HOOF, TAIL = range(12)
+    on_hood, axis, middles, rows, opening = plush_suit(cloth, shape, (PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, HOOF))
+    hooded = shape["hooded"]
 
     # A flat, padded felt snout over the brow, and big buttons for eyes.
     high, wide, tall, long = shape["snout"]
@@ -10726,6 +10741,379 @@ def ivory_keep_visor():
     return drive_thru_visor("ivory_keep")
 
 
+# Custard (0-5), the waffle cone (6-10), the blue sleeves and legs (11-15), the shoes (16-19), the lining (20), and the badge: navy, white (21-22).
+CONE_SUIT = ["93805a", "b5a179", "d2bf94", "e2d2aa", "ebdebd", "f4ead0"] + ["6b4220", "93602f", "b57d42", "cc9654", "dfb074"] + COLBY_BLUE + ["8f8d86", "b8b5ac", "d6d3c9", "ebe8de"] + ["5c4a33"] + ["1a3056", "efe8d6"]
+# Each tier of custard: from where to where, half its width, its front and its back. The third goes round the head. cone: height, half its width, front and back.
+HIS_CONE = dict(
+    tiers=((1.030, 1.265, .262, .262, -.205), (1.265, 1.500, .262, .235, -.200), (1.500, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
+    cone=((1.075, .245, .240, -.190), (.800, .246, .200, -.185), (.560, .236, .160, -.165)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.810, .140, .060), curl=1.0, drip=1.0)
+
+
+def custard_cone(shape=HIS_CONE, limbs=None):
+    """The mascot of Colby's, a stuffed costume worn alone: tiers of custard from the waist to over the head, with a hole for the face, in a waffle cone down to the knees.
+    shape: everything that depends on the body, as in HIS_CONE above. limbs: as in hot_dog()."""
+    cloth = Cloth()
+    CUSTARD, WAFFLE, DRIP, LIMB, SHOE, LINING, RIM = range(7)
+    (limbs or hot_dog_limbs)(cloth, LIMB, SHOE)
+    cloth.mirror()
+    tiers, cone, (low, high), (chin, brow, cheek), waist = shape["tiers"], shape["cone"], shape["neck"], shape["face"], shape["waist"]
+    hem, chest = cone[-1][0], low - .25
+
+    def held(at):
+        z = at.z
+        if z > low:
+            nod = float(np.interp(z, (low, high), (0, 1)))
+            return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
+        if z > waist:
+            parts = np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2))
+            return {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1)), ("chest", max(parts - 1, 0))) if w > .001}
+        share, aside = float(np.interp(z, (hem, waist - .08), (.88, 0))), float(np.clip(at.x / cone[-1][1], -1, 1))  # It gives a little with each step.
+        return {bone: w for bone, w in (("hips", 1 - share), ("thigh_r", share * (.5 + .5 * aside)), ("thigh_l", share * (.5 - .5 * aside))) if w > .001}
+
+    add = lambda name, at: cloth.add(name, at, held(Vector(at)))
+
+    def round_(turn, wide, front, back, z, size=1.0, out=0.0):
+        a, middle = math.radians(turn), (front + back) / 2
+        s, c = math.sin(a), math.cos(a)
+        full = (abs(s) ** 2.2 + abs(c) ** 2.2) ** (-1 / 2.2)
+        return Vector((s * full * (wide * size + out), middle + c * full * ((front - back) / 2 * size + out), z))
+
+    # --- The custard. Every tier bulges out over the one below, and they lean to and fro, like something squeezed from a machine.
+    COLUMNS = 20
+    lean = lambda turn, z: float(np.interp(z, (tiers[0][0], tiers[1][0], low - .03, low, brow + .03, tiers[3][0], tiers[-1][1]), (0, .020, .012, 0, 0, .012, .016))) * math.sin(math.radians(turn + 40))
+    bulge = (.95, 1, 1.03, 1, .95)  # The sides of the one round the head are rounder than its front, where the hole is.
+    face_rows = [chin, chin + (brow - chin) * .22, (chin + brow) / 2, chin + (brow - chin) * .78, brow]
+    levels = []
+    for k, (start, end, *_) in enumerate(tiers):
+        tall = end - start
+        if k == 2:
+            levels += [(start, .84, k), (start + .018, .91, k)]
+            first = len(levels)
+            levels += [(z, 1, k) for z in face_rows] + [(end - (end - brow) * .30, .84, k)]
+        else:
+            levels += [(start + tall * t, size, k) for t, size in ((0, .90), (.14, .975), (.36, 1), (.64, .985), (.88, .90))]
+    spot = lambda turn, z, size, k, out=0.0: round_(turn, *tiers[k][2:], z, size, out)
+    half_tall, middle_z = (brow - chin) / 2, (chin + brow) / 2
+    edge = {(0, -2): (-.50, -.90), (0, -1): (-.28, -.98), (0, 0): (0, -1), (1, -2): (-.88, -.56), (2, -2): (-1, 0), (3, -2): (-.90, .56), (4, -2): (-.52, .90), (4, -1): (-.28, .98), (4, 0): (0, 1)}
+    edge |= {(r, -c): (-x, z) for (r, c), (x, z) in edge.items()}
+    hole = {}
+    for r, (z, size, k) in enumerate(levels):
+        for c in range(COLUMNS):
+            around = c if c <= 10 else c - COLUMNS
+            name, at = f"tier{r}_{c}", spot(around * 18, z, size * (bulge[r - first] if 0 <= r - first < 5 and abs(around) > 2 else 1), k)
+            if (r - first, around) in edge:
+                across, up = edge[r - first, around]
+                turn = 0
+                while abs(spot(turn, z, 1, k).x) < abs(across * cheek):
+                    turn += .5
+                at = spot(math.copysign(turn, across), middle_z + up * half_tall, 1, k)
+                hole[name] = at
+            else:
+                at.z += lean(around * 18, z)
+            add(name, at)
+    for r in range(len(levels) - 1):
+        for c in range(COLUMNS):
+            d = (c + 1) % COLUMNS
+            if first <= r < first + 4 and c in (18, 19, 0, 1):
+                continue
+            z = (levels[r][0] + levels[r + 1][0]) / 2
+            _, _, _, front, back = tiers[levels[r][2]]
+            ledge = levels[r][2] != levels[r + 1][2]
+            cloth.face([f"tier{r}_{c}", f"tier{r}_{d}", f"tier{r + 1}_{d}", f"tier{r + 1}_{c}"], CUSTARD, (0, (front + back) / 2, z - (.05 if ledge else 0)))
+    # The curl on top, that droops to one side.
+    top, by = levels[-1], shape["curl"]
+    middle = (tiers[-1][3] + tiers[-1][4]) / 2
+    path = [Vector((x * by, middle, top[0] + z * by)) for x, z in ((0, .022), (.004, .046), (.018, .066), (.040, .072), (.058, .060), (.066, .044))]
+    for i, (at, thick) in enumerate(zip(path, (.040, .031, .024, .018, .012, .004))):
+        way = (path[min(i + 1, 5)] - path[max(i - 1, 0)]).normalized()
+        one = Vector((way.z, 0, -way.x))
+        for c in range(10):
+            a = math.radians(c * 36)
+            cloth.add(f"curl{i}_{c}", at + (one * math.sin(a) + Vector((0, math.cos(a), 0))) * thick * by, body.HEAD)
+    last = len(levels) - 1
+    for c in range(10):
+        d = (c + 1) % 10
+        cloth.face([f"tier{last}_{2 * c}", f"tier{last}_{2 * c + 1}", f"tier{last}_{2 * d}", f"curl0_{d}", f"curl0_{c}"], CUSTARD, path[0] - Vector((0, 0, .06)))
+        for i in range(5):
+            cloth.face([f"curl{i}_{c}", f"curl{i}_{d}", f"curl{i + 1}_{d}", f"curl{i + 1}_{c}"], CUSTARD, (path[i] + path[i + 1]) / 2)
+    cloth.face([f"curl5_{c}" for c in range(10)], CUSTARD, path[4])
+    # The hole's rim, a padded roll that turns in to the cheeks.
+    ring = sorted(hole, key=lambda n: math.atan2(hole[n].x, hole[n].z - middle_z))
+    for title, size, out in (("roll", 1.05, .012), ("lip", .95, .010), ("deep", .90, -.085)):
+        for n in ring:
+            at = hole[n]
+            add(f"{title}_{n}", (at.x * size, at.y + out, middle_z + (at.z - middle_z) * size))
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        around = (hole[a] + hole[b]) / 2
+        core = Vector((around.x * .97, around.y - .004, middle_z + (around.z - middle_z) * .97))
+        for one, two in (("", "roll_"), ("roll_", "lip_")):
+            cloth.face([one + a, one + b, two + b, two + a], RIM, core)
+        cloth.face(["lip_" + a, "lip_" + b, "deep_" + b, "deep_" + a], LINING, (0, around.y - .04, middle_z), True)
+
+    # --- The cone, stuffed, with a rolled hem, and drips of custard sewn on over the top of it
+    size_at = lambda z: [float(np.interp(z, [c[0] for c in cone][::-1], [c[k] for c in cone][::-1])) for k in (1, 2, 3)]
+    on_cone = lambda turn, z, out=0.0: round_(turn, *size_at(z), z, 1, out)
+    SIDES, heights = 24, [float(z) for z in np.linspace(cone[0][0], hem + .025, 9)]
+    rows = [(z, 0) for z in heights] + [(hem + .006, -.004), (hem, -.014), (hem + .012, -.026), (hem + .16, -.030)]
+    for r, (z, out) in enumerate(rows):
+        for c in range(SIDES):
+            add(f"cone{r}_{c}", on_cone(c * 360 / SIDES, z, out))
+    for r in range(len(rows) - 1):
+        for c in range(SIDES):
+            d, inner = (c + 1) % SIDES, r >= len(rows) - 2
+            z = (rows[r][0] + rows[r + 1][0]) / 2
+            at = sum((cloth.points[n] for n in (f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}")), Vector()) / 4
+            cloth.face([f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}"], LINING if inner else WAFFLE, (0, 0, z) if inner or r < len(heights) - 1 else (at.x * .8, at.y * .8, at.z + .05), inner)
+    DROPS = 48
+    long = [.030, .044, .066, .074, .060, .036, .028, .034, .048, .046, .032, .026, .040, .074, .096, .100, .082, .046]
+    for c in range(DROPS):
+        turn, reach = c * 360 / DROPS, long[c % len(long)] * shape["drip"] if c < DROPS - 6 else long[c % len(long) % 6 + 6] * shape["drip"]
+        for r, (z, out) in enumerate(((tiers[0][0] + .035, .004), (tiers[0][0] + .006, .020), (tiers[0][0] - reach * .70, .017), (tiers[0][0] - reach * .94, .012), (tiers[0][0] - reach, -.002))):
+            add(f"drip{r}_{c}", on_cone(turn, z, out))
+    for r in range(4):
+        for c in range(DROPS):
+            d = (c + 1) % DROPS
+            q = [f"drip{r}_{c}", f"drip{r}_{d}", f"drip{r + 1}_{d}", f"drip{r + 1}_{c}"]
+            at = sum((cloth.points[n] for n in q), Vector()) / 4
+            cloth.face(q, DRIP, (at.x * .5, at.y * .5, at.z + (.03 if r > 1 else -.03 if r == 0 else 0)))
+    creases = [(tiers[k][0], k) for k in range(1, len(tiers))]
+    height, half_wide, half_tall_ = shape["badge"]
+    letters = "\n".join(POLO_BACKS["colbys"].split()[15:20])
+
+    def paint(p, n, stuff):
+        x, y, z = p[:, 0], p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5).astype(int) for v in (x, y, z))
+        flat = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        shade = (n[:, 2] > .40).astype(int) - (n[:, 2] < -.30)
+        chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+        # Felt custard: calm, with a few soft tufts, and darker in the creases, where the tiers are sewn together.
+        custard = 3 + shade + (chance(np.floor((flat + 2 * np.mod(np.floor(row / 2), 2)) / 3), np.floor(row / 2)) > .985)
+        turned = np.degrees(np.arctan2(x, y - middle * 0))
+        for at, k in creases:
+            up = z - at - np.array([lean(t, at) for t in turned])
+            custard = np.where((up > -.004) & (up < .010), 1, np.where((up > .020) & (up < .0278) & (np.mod(flat, 6) < 3), 1, custard))
+        custard = np.where((column == 0) & (y < 0) & (n[:, 2] < .7), 1, custard)  # The seam down the back.
+        # Quilted waffle: lines both ways, with a light edge.
+        corner = [int(.75 * v * DENSITY) for v in (cone[1][1], (cone[1][2] - cone[1][3]) / 2)]  # Round the corners, so that the lines go on there.
+        ahead = deep - int((cone[1][2] + cone[1][3]) / 2 * DENSITY)
+        round_to = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), np.where(n[:, 1] > 0, np.abs(column), 2 * corner[0] + 2 * corner[1] - np.abs(column)), corner[0] + corner[1] - ahead)
+        one, two = np.mod(round_to + row, 12), np.mod(round_to - row, 12)
+        waffle = 8 + (np.minimum(one, two) == 1) - 2 * ((one == 0) | (two == 0))
+        waffle = np.where((n[:, 1] < -.3) & (column == 0), 6, waffle)
+        waffle = np.where(z < hem + .026, 9 - 2 * (np.mod(flat, 4) == 0), waffle)
+        # The badge: navy felt, sewn on with white thread.
+        far = np.hypot(x / half_wide, (z - height) / half_tall_)
+        front = n[:, 1] > .25
+        badge = np.where(front & (far < 1), 21, waffle)
+        badge = np.where(front & (far < 1) & (far > .88) & (np.mod(np.floor(np.arctan2((z - height) * 2, x) * 9), 2) == 0), 22, badge)
+        marks = stamp(letters, int(height * DENSITY + .5) + 2 - row, 12 - column)
+        badge = np.where(front & (marks == "w"), 22, badge)
+        limb = 13 + (n[:, 2] > .35) - (n[:, 2] < -.35)
+        shoe = np.where(z < .022, 16, 18 + (n[:, 2] > .5) - (n[:, 1] < -.5))
+        drips = 3 + shade
+        rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4) * 2
+        return dye(CONE_SUIT, np.select([stuff == WAFFLE, stuff == DRIP, stuff == LIMB, stuff == SHOE, stuff == LINING, stuff == RIM], [badge, drips, limb, shoe, np.full(len(p), 20), rolled], np.clip(custard, 0, 5)))
+
+    points, polygons, painted, _, *rest = cloth.result(paint, exact=True)
+    return points, polygons, painted, cloth.stuff, *rest
+
+
+# Grey felt (0-5), red felt (6-9), ivory (10-12), the lining and what is embroidered in black (13-14), the belt (15-17), and gold buttons (18-19).
+KNIGHT_PLUSH = ["3f444d", "5c626d", "7a818c", "949ba6", "aab1ba", "c2c7cf"] + IVORY_RED[1:] + ["b9b2a0", "d8d1bf", "e7e1d1"] + ["202228", "33363e"] + ["432a18", "63401f", "85592f"] + ["a8802f", "d6b04f"]
+HIS_KNIGHT = HIS_PIG | dict(
+    cleft=0, legs=(*HIS_PIG["legs"][:6], (.245, .161, -.048, .040, body.SHIN), (.190, .168, -.046, .050, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
+    visor=(1.752, .076, 1.0), plume=(.100, .022), pads=1.0, tabard=(.118, 1.398, 1.000, .700), emblem=(1.330, True))
+
+
+def knight_onesie(shape=HIS_KNIGHT):
+    """The mascot of Ivory Keep, worn alone: a cartoon knight sewn from felt, with a stuffed helmet for a hood, its visor up, a red plume,
+    padded shoulders, knees and gauntlets, and a red tabard with the castle on it. shape: like HIS_PIG, and where the visor is, how tall and how far out,
+    how high and thick the plume, how big the pads, the tabard's half width, top, belt and hem, and the top of the castle, and if it is the big one."""
+    cloth = Cloth()
+    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, TABARD, BUTTON, SLIT = range(14)
+    on_hood, axis, middles, _, opening = plush_suit(cloth, shape, (PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT))
+    hooded, (chin, brow, cheek), pads = shape["hooded"], shape["opening"], shape["pads"]
+    suit = BVHTree.FromPolygons(list(cloth.points.values()), [[list(cloth.points).index(n) for n in f] for f in cloth.polygons])
+
+    def pad(title, rows, holds, stuff, core):
+        """A stuffed piece from rows of points."""
+        for r, row in enumerate(rows):
+            for c, at in enumerate(row):
+                cloth.add(f"{title}{r}_{c}", at, holds)
+        for r in range(len(rows) - 1):
+            for c in range(len(rows[0]) - 1):
+                cloth.face([f"{title}{r}_{c}", f"{title}{r}_{c + 1}", f"{title}{r + 1}_{c + 1}", f"{title}{r + 1}_{c}"], stuff, core)
+
+    # --- The helmet: a visor pushed up over the brow, with a button on either side that it turns on, and the plume
+    start, tall, far = shape["visor"]
+    turns, shares = (0, 9, 24, 40, 56, 70, 80), ((0, -.004), (.02, .024), (.22, .034), (.46, .036), (.64, .034), (.84, .024), (1, -.004))
+    for r, (t, out) in enumerate(shares):
+        for c, turn in enumerate(turns):
+            peak = .020 * (1 - abs(t - .4)) * max(0, math.cos(math.radians(turn * 1.15))) ** 3
+            at = on_hood(turn, start + tall * (t * .35 if out > 0 else t), (out + peak if out > 0 else out) * far * (.35 if turn == 80 and out > 0 else 1))
+            cloth.add(f"visor{r}_{c}", (at.x, at.y, start + tall * t + .012 * math.cos(math.radians(turn))), body.HEAD)
+    for r in range(len(shares) - 1):
+        for c in range(len(turns) - 1):
+            cloth.face([f"visor{r}_{c}", f"visor{r}_{c + 1}", f"visor{r + 1}_{c + 1}", f"visor{r + 1}_{c}"], SLIT if r == 3 and c in (1, 2) else VISOR, (0, axis, start + tall / 2))
+    hinge = on_hood(84, start + tall * .45)
+    out = Vector((hinge.x, (hinge.y - axis) * .5, 0)).normalized()
+    along, up, big = out.cross(Vector((0, 0, 1))).normalized(), Vector((0, 0, 1)), .024 * far
+    for r, (size, lift) in enumerate(((1, -.006), (1, .018), (.72, .026))):
+        for c in range(10):
+            a = math.tau * (c + .5) / 10
+            cloth.add(f"hinge{r}_{c}", hinge + (along * math.cos(a) + up * math.sin(a)) * big * size + out * lift * far, body.HEAD)
+    for r in range(2):
+        for c in range(10):
+            d = (c + 1) % 10
+            cloth.face([f"hinge{r}_{c}", f"hinge{r}_{d}", f"hinge{r + 1}_{d}", f"hinge{r + 1}_{c}"], BUTTON, hinge - out * .03)
+    cloth.face([f"hinge2_{c}" for c in range(10)], BUTTON, hinge - out * .03)
+    crown = [z for z, *_ in hooded if z > start + tall + .004]
+    spine = [on_hood(0, z) for z in [start + tall + .004] + crown] + [Vector((0, axis, hooded[-1][0] + .003))] + [on_hood(180, z) for z in crown[::-1]] + [on_hood(180, float(z)) for z in np.linspace(start + tall * .7, start - .10, 5)]
+    along_ = np.r_[0, np.cumsum([(b - a).length for a, b in zip(spine, spine[1:])])]
+    at_ = lambda s: Vector([float(np.interp(s, along_, [p[k] for p in spine])) for k in range(3)])
+    high, thick = shape["plume"]
+    LOCKS = 7
+    steps = LOCKS * 3
+    heart = Vector((0, axis, start + tall * .2))
+    for i in range(steps + 1):  # Puffs of felt, each one rounded, that lean back.
+        t = i / steps
+        root = at_(along_[-1] * t)
+        ahead = (at_(along_[-1] * min(t + .03, 1)) - at_(along_[-1] * max(t - .03, 0))).normalized()
+        way = Vector((0, -ahead.z, ahead.y))
+        way = way if way.dot(root - heart) > 0 else -way
+        puff = (.72, 1, 1)[i % 3] if 0 < i < steps else .25
+        rise = high * float(np.interp(t, (0, .12, .45, .8, 1), (.55, .95, 1, .85, .45))) * puff
+        for c, (wide, h) in enumerate(((.7, -.10), (1.0, .35), (.85, .78), (0, 1.0))):
+            cloth.add(f"plume{i}_{c}", root + Vector((wide * thick * (.75 + .25 * puff), 0, 0)) + way * rise * h + ahead * rise * h * .30, body.HEAD)
+    for i in range(steps):
+        core = (cloth.points[f"plume{i}_0"] + cloth.points[f"plume{i + 1}_3"]) / 2
+        for c in range(3):
+            cloth.face([f"plume{i}_{c}", f"plume{i + 1}_{c}", f"plume{i + 1}_{c + 1}", f"plume{i}_{c + 1}"], PLUME, Vector((-.05, core.y, core.z)))
+
+    # --- Pads: two rolls over each shoulder, one on each knee, and a flared gauntlet
+    ball = Vector(shape["ball"])
+    rows = []
+    for rise, by in ((84, -.004), (66, .024), (44, .034), (24, .028), (15, .014), (4, .030), (-14, .030), (-28, .018), (-33, -.006)):
+        row = []
+        for turn in (-82, -58, -30, 0, 30, 58, 82):
+            a, b = math.radians(rise), math.radians(turn)
+            way = Vector((math.cos(a) * math.cos(b), math.cos(a) * math.sin(b), math.sin(a)))
+            hit = suit.ray_cast(ball + way * .5, -way)[0] or ball
+            row.append(hit + way * (by if abs(turn) < 80 or by < 0 else -.004) * pads)
+        rows.append(row)
+    pad("shoulder", rows, {"shoulder": .5, "upper_arm": .5}, PAD, ball)
+    z, x, y = min(((m.z, m.x, m.y) for m in middles), key=lambda m: abs(m[0] - .508))
+    rows = []
+    for rise, by in ((.082, -.004), (.066, .022), (.030, .034), (-.012, .036), (-.050, .024), (-.066, -.004)):
+        row = []
+        for turn in (-66, -48, -22, 6, 34, 60, 78):
+            way = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+            centre = Vector((x, y, z + rise * (.5 + .5 * pads)))
+            hit = suit.ray_cast(centre + way * .3, -way)[0]
+            row.append(hit + way * (by if -60 < turn < 70 or by < 0 else -.004) * pads)
+        rows.append(row)
+    pad("knee", rows, body.KNEECAP, PAD, (x, y, z))
+    elbow, wrist = (sum((body.verts[body.points[f"{ring}{k}"]] for k in "pqrstv"), Vector()) / 6 for ring in ("arm5", "arm6"))
+    way = (wrist - elbow).normalized()
+    one = way.cross(Vector((0, 1, 0))).normalized()
+    two = way.cross(one)
+    for r, (t, by) in enumerate(((.66, -.002), (.40, .016), (.36, .030), (.42, .038), (.60, .026), (.86, .016), (.93, -.002))):
+        centre = elbow.lerp(wrist, t)
+        for c in range(10):
+            a = math.tau * c / 10
+            aside = one * math.cos(a) + two * math.sin(a)
+            hit = suit.ray_cast(centre, aside)[3] or .05
+            cloth.add(f"gauntlet{r}_{c}", centre + aside * (min(hit, .11) + by * (.45 + .55 * pads)), body.FORE)
+    for r in range(6):
+        for c in range(10):
+            d = (c + 1) % 10
+            middle = elbow.lerp(wrist, (.66, .46, .44, .50, .70, .84)[r])
+            cloth.face([f"gauntlet{r}_{c}", f"gauntlet{r}_{d}", f"gauntlet{r + 1}_{d}", f"gauntlet{r + 1}_{c}"], LINING if r == 0 else GAUNTLET, middle - way * .2 if r == 0 else middle, r == 0)
+
+    # --- The tabard hangs in front and behind, from the belt down. Above that it is sewn to the suit.
+    half, high_, belt, hem = shape["tabard"]
+    for title, side in (("front", 1), ("back", -1)):
+        reach = lambda x, z: (suit.ray_cast(Vector((x, side * .6, z)), Vector((0, -side, 0)))[0] or Vector((0, 0, 0))).y * side
+        far_ = max(reach(x, z) for x in (half * .5, half * .9) for z in np.linspace(belt - .03, hem, 8))
+        for r, t in enumerate((0, .12, .35, .68, 1)):
+            z = belt - .012 + (hem - belt + .012) * t
+            for c, share in enumerate((0, .35, .70, 1)):
+                flat = max(reach(max(half * share, .004), z) + .010, far_ * min(1, t * 2.2 + .55) + .012) if r else reach(max(half * share, .004), z) + .002
+                leg = float(np.interp(t, (0, 1), (0, .42)))
+                for layer, by in (("", .006), ("_in", 0)):
+                    cloth.add(f"{title}{r}_{c}{layer}", (half * share * (1 + .10 * t), side * (flat + by - .010 * share ** 2), z), {"hips": 1 - leg, "thigh_r": leg * (.5 + .5 * share), "thigh_l": leg * (.5 - .5 * share)} if leg * (.5 - .5 * share) > .001 else {"hips": 1 - leg, "thigh_r": leg} if leg else {"hips": 1})
+        for r in range(4):
+            for c in range(3):
+                q = [f"{title}{r}_{c}", f"{title}{r}_{c + 1}", f"{title}{r + 1}_{c + 1}", f"{title}{r + 1}_{c}"]
+                cloth.face(q, TABARD, (0, side * -9, .8))
+                cloth.face([k + "_in" for k in q], LINING, (0, side * 9, .8))
+            cloth.face([f"{title}{r}_3", f"{title}{r + 1}_3", f"{title}{r + 1}_3_in", f"{title}{r}_3_in"], TABARD, (0, side * .1, .8))
+        for c in range(3):
+            cloth.face([f"{title}4_{c}", f"{title}4_{c + 1}", f"{title}4_{c + 1}_in", f"{title}4_{c}_in"], TABARD, (0, side * .1, 2))
+    cloth.mirror()
+    rim_line = list(zip(opening, opening[1:]))
+    castle, big_one = shape["emblem"]
+    castle_ = "\n".join(POLO_BACKS["ivory_keep"].split()[:11]) if big_one else POLO_LOGOS["ivory_keep"]
+    ground = shape["ground"]
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        q = np.stack([side, forward, z], 1)
+        across, column, deep, row = (np.floor(v * DENSITY + .5).astype(int) for v in (p[:, 0], side, forward, z))
+        flat = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        front, back = n[:, 1] > .3, n[:, 1] < -.3
+        shade = (n[:, 2] > .42).astype(int) - (n[:, 2] < -.30)
+        noise = np.modf(np.abs(np.sin(np.floor((flat + 2 * np.mod(np.floor(row / 2), 2)) / 3) * 12.9898 + np.floor(row / 2) * 78.233) * 43758.5453))[0]
+        felt = 3 + shade
+        # Quilted in rolls, like the plates of a suit of armor: a deep seam, a light edge under it, and stitches.
+        roll = np.mod(row, 11)
+        quilt = np.where(roll == 0, 1, np.where(roll == 10, felt + 1, np.where((roll == 2) & (np.mod(flat, 5) < 2), 2, felt)))
+        tone = np.where(z > belt, felt, quilt)
+        tone = np.where((z > belt) & (np.abs(n[:, 0]) > .6) & (deep == -1), 1, tone)
+        # The tabard on the chest and the back, with an ivory edge, and the belt that holds it.
+        cloth_ = np.where((stuff == PLUSH) | (stuff == TABARD), 8 + np.clip(shade, -1, 1), 0)
+        on_it = ((stuff == PLUSH) & (front | back) & (side < half + .004) & (z < high_ + .02) & (z > belt)) | (stuff == TABARD)
+        wide = half * np.where(stuff == TABARD, 1 + .10 * np.clip((belt - z) / (belt - hem), 0, 1), 1)
+        trim = (side > wide - .010) | (stuff == TABARD) & (z < hem + .010)
+        wall = (stuff == TABARD) & (row < int(hem * DENSITY) + 7 + 3 * (np.mod(across + 3, 8) < 5))  # A wall with battlements along the bottom.
+        cloth_ = np.where(trim | wall, 11 + np.clip(shade, -1, 1), cloth_)
+        cloth_ = np.where((side > wide - .0185) & (side < wide - .010) & ~wall & (np.mod(row, 4) < 2), 6, cloth_)
+        picture = castle_.split()
+        letters = stamp(castle_, int(castle * DENSITY) - row, len(picture[0]) // 2 - across)
+        cloth_ = np.where((front | back) & (letters == "r"), 12, np.where((front | back) & (letters == "g"), 19, cloth_))
+        tone = np.where(on_it, cloth_, tone)
+        strap = (stuff == PLUSH) & (z > belt - .018) & (z < belt + .020)
+        tone = np.where(strap, 16 + (np.abs(z - belt - .001) < .010), tone)
+        buckle = strap & front & (column <= 4)
+        tone = np.where(buckle, np.where((column >= 3) | (np.abs(z - belt - .001) > .012), 19, 15), tone)
+        sleeve = quilt
+        rib = np.where(np.mod(flat, 3) == 0, 1, 2) + (n[:, 2] > .5)
+        # The helmet: a ridge down the middle, holes to breathe through on the cheeks, and a seam behind.
+        hood = np.where((column == 0) & (back | (n[:, 2] > .5)) & (z > brow), 1, felt)
+        low_ = z < (chin + brow) / 2 - .005
+        holes = low_ & (z > chin + .010) & front & (side > cheek + .022) & (np.mod(column, 4) == 0) & (np.mod(row, 4) == 0)
+        hood = np.where(holes, 13, hood)
+        collar = (row == int((chin - .022) * DENSITY))
+        hood = np.where(collar, 1, np.where((row == int((chin - .022) * DENSITY) + 2) & (np.mod(flat, 5) < 3), 2, hood))
+        rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4) * 2
+        lining = 14 - (plate_edge(q, rim_line) > .05)
+        t = z - .012 * np.sqrt(np.clip(1 - (side / .17) ** 2, 0, 1)) - start
+        visor = 4 + (n[:, 2] > .5) - (n[:, 2] < -.35) * 2
+        visor = np.where((column == 0) & (n[:, 2] < .8), 5, visor)
+        visor = np.where((np.abs(t - tall * .20) < .0042) & (np.mod(flat, 5) < 3), 2, visor)
+        plume = 8 + (n[:, 2] > .30) - (n[:, 0] * p[:, 0] < 0) - (np.mod(flat + row, 7) == 0) * (noise > .4)
+        padded = 4 + (n[:, 2] > .45) - (n[:, 2] < -.20) - (n[:, 2] < -.62)
+        gauntlet = np.where(np.abs(n @ np.array(way)) > .8, 2, 4 + (n[:, 2] > .3) - (n[:, 2] < -.45) * 2)
+        boot = np.where(z < ground + .018, 1, 3 + (n[:, 2] > .30) + (n[:, 2] > .75) - (n[:, 2] < -.4))
+        boot = np.where((z > ground + .018) & (np.mod(deep, 8) == 0) & (forward > .02) & (n[:, 2] > -.2), 1, boot)
+        button = 18 + (n[:, 0] * np.sign(p[:, 0]) > .8)
+        kinds = (SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, BUTTON, SLIT)
+        return dye(KNIGHT_PLUSH, np.select([stuff == kind for kind in kinds], [sleeve, rib, lining, np.clip(hood, 0, 13), rolled, boot, np.clip(visor, 0, 13), np.clip(plume, 6, 9), np.clip(padded, 0, 5), gauntlet, button, np.full(len(p), 13)], tone))
+
+    points, polygons, painted, _, *rest = cloth.result(paint, exact=True)
+    return points, polygons, painted, cloth.stuff, *rest
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor", "custard_cone", "knight_onesie"]:
         build(name, *globals()[name]())
