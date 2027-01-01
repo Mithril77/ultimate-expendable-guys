@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/bascinet/bascinet.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Bascinet"
+slot = &"hat"
+shared = true
+rarity = 1
+hair_fit = 2
+hides_beard = true
+bone = &"head"
+scene = ExtResource("scene")

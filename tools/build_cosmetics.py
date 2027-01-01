@@ -8356,6 +8356,100 @@ def knit_hat():
     return points, polygons, painted, second, None, None, None, None, False
 
 
+def bascinet():
+    """A knight's helmet: a bell of steel, drawn up to a small point and turned out round the neck, with a ribbed visor over
+    the brow, one wide angular slit, and a pointed chin. All of it turns with the head."""
+    cloth = Cloth()
+    LINING, SKULL, BROW, JAW, HINGE = range(5)
+    HEAD, around = {"head": 1}, lambda at: Vector((0, -.020, at.z))
+    core = lambda at: Vector((0, .005, min(at.z, 1.76)))
+
+    def row(turns, wide, front, back, heights):
+        """Round the head, by degrees from the front."""
+        result = []
+        for turn, z in zip(turns, heights if hasattr(heights, "__len__") else [heights] * len(turns)):
+            s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+            result.append(Vector((0 if turn in (0, 180) else s * wide, .008 + c * (front if c > 0 else back), z)))
+        return result
+
+    turns = (0, 22, 44, 66, 88, 112, 135, 158, 180)
+    rows = [row(turns, .122, .122, .136, 1.716), row(turns, .121, .122, .136, 1.754), row(turns, .111, .113, .126, 1.800), row(turns, .088, .089, .101, 1.839),
+            row(turns, .053, .054, .062, 1.865), row(turns, .020, .021, .024, 1.880), row(turns, .008, .009, .010, 1.894)]
+    rows.append([Vector((0, .008 + .0015 * math.cos(math.radians(turn)), 1.908)) for turn in turns])
+    cloth.plate("skull", rows, HEAD, SKULL, core, lining=LINING, rims=())
+    # Below the temples it opens for the face, further forward the lower it gets, and flares out to the edge.
+    wall = [rows[0][3:]]
+    for first, wide, front, back, heights in ((64, .123, .122, .133, (1.680, 1.678, 1.676, 1.674, 1.672, 1.672)), (60, .125, .121, .130, (1.642, 1.638, 1.634, 1.630, 1.627, 1.626)),
+                                              (55, .135, .126, .139, (1.612, 1.604, 1.598, 1.592, 1.588, 1.586)), (51, .156, .140, .164, (1.592, 1.580, 1.570, 1.561, 1.555, 1.552))):
+        wall.append(row((first,) + turns[4:], wide, front, back, heights))
+    cloth.plate("wall", wall, HEAD, SKULL, around, lining=LINING, rims=(4,))
+
+    def spread(spots, ways, deep=0.0, high=0.0):
+        """Points along the line through these spots, at these shares of its length. Every other one is pushed in and down by this much, to make ribs."""
+        spots = [Vector(at) for at in spots]
+        ends = np.concatenate([[0], np.cumsum([(b - a).length for a, b in zip(spots, spots[1:])])])
+        result = []
+        for c, way in enumerate(ways):
+            at = Vector([np.interp(way * ends[-1], ends, [spot[k] for spot in spots]) for k in range(3)])
+            if c < RIBBED:
+                out = Vector((at.x, at.y + .02, 0)).normalized() * (deep if c % 2 == 0 else -deep)
+                at += out + Vector((0, 0, high if c % 2 == 0 else -high))
+            result.append(Vector((0, at.y, at.z)) if c == 0 else at)
+        return result
+
+    RIBBED = 9
+    ways = [.082 * c for c in range(RIBBED)] + [.80, 1]
+    brow = [spread(((0, .188, 1.682), (.043, .156, 1.688), (.084, .108, 1.695), (.129, .030, 1.701), (.129, -.010, 1.702)), ways),
+            spread(((0, .178, 1.700), (.042, .148, 1.705), (.081, .102, 1.711), (.126, .028, 1.715), (.126, -.010, 1.715)), ways, .0005),
+            spread(((0, .165, 1.752), (.042, .142, 1.751), (.082, .102, 1.748), (.129, .027, 1.738), (.128, -.010, 1.734)), ways, .0035),
+            spread(((0, .138, 1.812), (.041, .124, 1.801), (.080, .096, 1.787), (.127, .026, 1.762), (.127, -.010, 1.752)), ways, .0035, .0035)]
+    cloth.plate("brow", brow, HEAD, BROW, around, lining=LINING)
+    points = lambda *spots: [Vector(at) for at in spots]
+    cloth.plate("jaw", [points((0, .186, 1.655), (.043, .153, 1.663), (.084, .105, 1.676), (.117, .029, 1.697), (.114, -.010, 1.699)),
+                        points((0, .194, 1.622), (.041, .152, 1.630), (.079, .102, 1.641), (.112, .022, 1.657), (.110, -.010, 1.660)),
+                        points((0, .172, 1.524), (.033, .130, 1.548), (.065, .087, 1.573), (.103, .018, 1.604), (.104, -.010, 1.612))], HEAD, JAW, around, lining=LINING)
+    for name, z in (("dark0", 1.722), ("dark1", 1.645)):  # Only darkness behind the slit.
+        for c, (x, y) in enumerate(((0, .168), (.040, .134), (.077, .091), (.118, .022), (.118, -.010))):
+            cloth.add(f"{name}_{c}", (x, y, z), HEAD)
+    for c in range(4):
+        cloth.face(f"dark0_{c} dark0_{c + 1} dark1_{c + 1} dark1_{c}", LINING, (0, -.02, 1.69))
+    # The bolt at the temple that the visor turns on.
+    corners = [(math.cos(math.radians(k * 45 + 22.5)), math.sin(math.radians(k * 45 + 22.5))) for k in range(8)]
+    cloth.plate("hinge", [points(*((x, -.004 + a * size, 1.727 + b * size) for a, b in corners)) for x, size in ((.118, .019), (.136, .017), (.139, .010), (.139, .0005))], HEAD, HINGE, lambda at: Vector((.110, -.004, 1.727)), closed=True, lip=.004, rims=(1,))
+    cloth.mirror()
+
+    grooves, ridges = ([(brow[r][c], brow[r + 1][c]) for r in (1, 2) for c in range(first, RIBBED, 2)] for first in (1, 0))
+    studs = [brow[0][c].lerp(brow[1][c], .5) for c in (1, 3, 5, 7)]
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        q, result = np.stack([side, forward, z], 1), dye(STEEL, np.zeros(len(p))) * .45
+        for own in (SKULL, BROW, JAW, HINGE):
+            far = plate_edge(q, cloth.edges.get(own, []))
+            tone = np.where(n[:, 2] > .45, 3, np.where(n[:, 2] < -.15, 1, 2))
+            if own == SKULL:
+                tone = np.where(np.hypot((forward + .005) / .075, (z - 1.806) / .024) < 1, 4, tone)  # Light along the shoulder of the bell.
+                tone = np.where((z < 1.640) & (z > 1.606), 1, tone)  # Shade where it turns out.
+                tone = np.where(z > 1.885, 4, tone)
+            if own == BROW:
+                tone = np.where(plate_edge(q, grooves) < .0055, 1, np.where(plate_edge(q, ridges) < .005, 4, 3))
+                tone = np.where(z < 1.700 + side * .12, 3, tone)
+            if own == JAW:
+                tone = np.where(z < 1.590 + side * .15, 2, 3)
+                tone = np.where(side < .0065, 5, tone)  # The ridge.
+            tone = np.where((far > .008) & (far < .016) & (own == SKULL), 1, np.where(far <= .008, 4 + (own == JAW), tone))
+            if own == BROW:
+                for at in studs:
+                    tone = np.where(np.linalg.norm(q - np.array(at), axis=1) < .0055, 0, tone)
+            if own == HINGE:
+                tone = np.where(np.hypot(forward + .004, z - 1.727) < .008, 5, 2)
+            result = np.where((stuff == own)[:, None], dye(STEEL, tone), result)
+        return result
+
+    points_, polygons, painted, second, *_ = cloth.result(paint, exact=True)
+    return points_, polygons, painted, second, None, None, None, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet"]:
         build(name, *globals()[name]())
