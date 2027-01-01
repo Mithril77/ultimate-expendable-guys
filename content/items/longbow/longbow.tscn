@@ -26,7 +26,6 @@ metallic_specular = 0.1
 
 [node name="Longbow" type="Node3D"]
 script = ExtResource("script")
-is_loaded = true
 
 [node name="Mesh" type="MeshInstance3D" parent="."]
 mesh = ExtResource("mesh")

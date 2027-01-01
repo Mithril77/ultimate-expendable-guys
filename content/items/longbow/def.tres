@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
 [ext_resource type="PackedScene" path="res://content/items/longbow/longbow.tscn" id="scene"]
-[ext_resource type="PackedScene" path="res://content/items/longbow/empty_longbow.tscn" id="empty"]
 [ext_resource type="Texture2D" path="res://content/items/longbow/icon.png" id="icon"]
 [ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
 
@@ -23,7 +22,6 @@ charge_seconds = 0.9
 script = ExtResource("script")
 display_name = "Longbow"
 scene = ExtResource("scene")
-empty_scene = ExtResource("empty")
 icon = ExtResource("icon")
 light = SubResource("shot")
 is_bow = true

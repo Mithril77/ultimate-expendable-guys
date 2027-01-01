@@ -10,15 +10,13 @@ const LIMB_AT := 0.1 ## Where each limb starts, from the middle.
 const TIP := Vector3(-0.15, 0.66, 0.0) ## The end of a limb, from there.
 const BEND := 0.2 ## Radians each limb bends at full draw.
 
-@export var is_loaded := true
-
 @onready var _upper: Node3D = $Upper
 @onready var _lower: Node3D = $Lower
 @onready var _arrow: Node3D = $Arrow
 
 
 func _ready() -> void:
-	show_draw(0.0, true)
+	show_draw(0.0)
 
 
 ## How far behind the grip the string is, `charge` of the way through winding up.
@@ -26,7 +24,8 @@ static func string_at(charge: float) -> float:
 	return BRACE + DRAW * clampf((charge - RAISING) / (1.0 - RAISING), 0.0, 1.0)
 
 
-func show_draw(charge: float, has_arrow: bool) -> void:
+## The arrow is only there while the bow is being drawn.
+func show_draw(charge: float) -> void:
 	var back := string_at(charge)
 	var bend := Basis(Vector3.BACK, BEND * (back - BRACE) / DRAW)
 	_upper.transform = Transform3D(bend, Vector3.UP * LIMB_AT)
@@ -34,7 +33,7 @@ func show_draw(charge: float, has_arrow: bool) -> void:
 	var nock := Vector3(-back, NOCK_HEIGHT, 0.0)
 	_stretch($StringUpper, nock, _upper.transform * TIP)
 	_stretch($StringLower, nock, _lower.transform * TIP)
-	_arrow.visible = is_loaded and has_arrow
+	_arrow.visible = charge > 0.0
 	_arrow.transform = Transform3D(Basis(Vector3.UP, -PI / 2.0), nock + Vector3.RIGHT * 0.79)
 
 

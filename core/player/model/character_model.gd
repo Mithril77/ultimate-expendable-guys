@@ -294,8 +294,6 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 	var model: Node3D = item.model_scene(empty).instantiate()
 	if item.is_hat:
 		Registry.cosmetics[item.id].paint(model)
-	if model is BowModel and bone == &"chest": # Or its arrow would stick out sideways.
-		model.is_loaded = false
 	if female and bone != &"chest":
 		where.origin *= HER_HAND
 	model.transform = where
@@ -412,7 +410,7 @@ func _process(delta: float) -> void:
 		if holder.get_child(0) is JetpackModel:
 			holder.get_child(0).set_firing(firing)
 		elif holder.get_child(0) is BowModel and holder == _carried[0] and _held and _held.is_bow:
-			holder.get_child(0).show_draw(_arm.wound_up(), not _arm.is_attacking())
+			holder.get_child(0).show_draw(_arm.wound_up())
 	_stand_on_board()
 	if not is_visible_in_tree():
 		return
