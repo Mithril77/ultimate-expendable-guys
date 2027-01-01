@@ -353,7 +353,10 @@ def tattooed(joints, widths, heights, on_arm, front=front):
     arms are next to his, and heights where on it his heights are."""
     trunk = lambda p: np.stack([p[:, 0] * widths[0], np.interp(p[:, 1], *heights)], 1)
     thin = lambda wide: lambda p: p * [wide, 1]
-    sheets = front(trunk), back(trunk), leg(thin(widths[1])), arm(thin(widths[2]), True), arm(thin(widths[2]), False)
+    shoulder, elbow, wrist = np.array(joints["arm"][:3])
+    reach = (np.linalg.norm(elbow - shoulder) + np.linalg.norm(wrist - elbow)) / .524  # From the shoulder to the wrist, next to his.
+    sleeve_warp = lambda p: p * [widths[2], reach]
+    sheets = front(trunk), back(trunk), leg(thin(widths[1])), arm(sleeve_warp, True), arm(sleeve_warp, False)
     arms, legs = (np.array(joints[name], float) for name in ("arm", "leg"))
     ahead, behind, legs_sheet, flowers, scrolls = sheets
 
