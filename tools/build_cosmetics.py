@@ -10096,7 +10096,10 @@ def snow_trunks():
     for at in cloth.points.values():
         if at.x > .215:
             at.x = float(np.interp(at.z, (.670, .785, .854), (.241, .229, .216)))
-        if at.z < .87 and at.y < -.05:
+        elif at.x > .13 and at.z < .87:  # The corners in front and behind too, or the legs step out from the seat like a shelf.
+            at.x = float(np.interp(at.z, (.680, .785, .836), (.194, .182, .172)))
+            at.y = float(np.interp(at.z, (.680, .785, .836), (.121, .116, .112) if at.y > 0 else (-.126, -.128, -.128)))
+        elif at.z < .87 and at.y < -.05:
             at.y -= .024 if at.x > 0 else .012
     cloth.clear(PANTS, .66, .98, .008, arms=False)
     # Inside the openings the cloth goes up to his thighs.
