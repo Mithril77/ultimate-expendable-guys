@@ -326,6 +326,51 @@ class Cloth:
         self.polygons.append(names)
         self.stuff.append(stuff)
 
+    def round_off(self, around):
+        """Splits the triangles at these points in four, and at the points that adds, and curves them between the normals of their corners."""
+        cross = lambda f: sum(((self.points[a] - self.points[f[0]]).cross(self.points[b] - self.points[f[0]]) for a, b in zip(f[1:], f[2:])), Vector())
+        around = [n for n in self.points if set(n.split("~")) & set(around)]
+        normals = {n: Vector() for n in self.points}
+        for f in self.polygons:
+            for n in f:
+                normals[n] += cross(f)
+        for n, normal in normals.items():
+            if self.points[n].x == 0:
+                normal.x = 0
+            normal.normalize()
+        own = [i for i, f in enumerate(self.polygons) if len(f) == 3 and set(f) & set(around)]
+        edges = {}
+        for f in self.polygons:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+        mine = {}
+        for i in own:
+            f = self.polygons[i]
+            for a, b in zip(f, f[1:] + f[:1]):
+                mine[frozenset((a, b))] = mine.get(frozenset((a, b)), 0) + 1
+        half = {}
+        for edge, count in mine.items():
+            a, b = sorted(edge)
+            p, q = self.points[a], self.points[b]
+            middle = (p + q) / 2
+            if count == edges[edge] and count > 1:  # Not where it meets a whole polygon, or there would be a gap.
+                flat = lambda at, n: at - normals[n] * (at - self.points[n]).dot(normals[n])
+                middle = middle.lerp((flat(middle, a) + flat(middle, b)) / 2, float(np.interp(normals[a].dot(normals[b]), (.1, .6), (.3, .9))))  # Less into a hollow, like the armpit.
+            if p.x == 0 and q.x == 0:
+                middle.x = 0
+            half[edge] = f"{a}~{b}".replace("~~", "~") if f"{a}~{b}" not in self.points else f"{a}~{b}~"
+            self.points[half[edge]], self.sway[half[edge]] = middle, 0.0
+            self.weights[half[edge]] = {bone: (self.weights[a].get(bone, 0) + self.weights[b].get(bone, 0)) / 2 for bone in self.weights[a] | self.weights[b]}
+        for i, f in enumerate(self.polygons):
+            if i not in own:
+                self.polygons[i] = [n for a, b in zip(f, f[1:] + f[:1]) for n in (a, half.get(frozenset((a, b)))) if n]
+        for i in own:
+            a, b, c = self.polygons[i]
+            ab, bc, ca = (half[frozenset(pair)] for pair in ((a, b), (b, c), (c, a)))
+            self.polygons[i] = [ab, bc, ca]
+            self.polygons += [[a, ab, ca], [ab, b, bc], [ca, bc, c]]
+            self.stuff += [self.stuff[i]] * 3
+
     def strip(self, name, joints, holder="hips"):
         """A strip of bones from the top down, that Drape swings from the hips, or from another bone. If that one is on the right,
         end the name with an r, for mirror()."""
@@ -8763,6 +8808,8 @@ def pig_onesie(shape=HIS_PIG):
             row.append((0 if i in (0, 6) else at.x, at.y))
         rows[name] = (z, row, held[name])
     baggy_top(cloth, shape | dict(rows=rows, shirt=True), PLUSH, SLEEVE, PLUSH, CUFF, LINING)
+    for _ in range(2 if "rounded" in shape else 0):
+        cloth.round_off(shape["rounded"])
 
     # The legs go on from the trunk, with a gusset between them.
     turns = (-28, 14, 52, 90, 128, 166, 208, 242, 298)
