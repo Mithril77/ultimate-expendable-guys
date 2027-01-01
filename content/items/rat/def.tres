@@ -18,6 +18,8 @@ status_chance = 0.2
 [sub_resource type="Resource" id="hunts"]
 script = ExtResource("enemy")
 bite = SubResource("bite")
+death_cry = &"rat_death"
+knockout_cry = &"rat_out"
 
 [resource]
 script = ExtResource("script")

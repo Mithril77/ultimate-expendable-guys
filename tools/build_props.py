@@ -2866,7 +2866,7 @@ def rat_box():
         ridge = np.mod(np.floor(along * 128), 6) == 0  # A hint of the corrugation inside.
         image[ridge] = (image[ridge] * .95).astype(np.uint8)
         outside = (abs(at[..., 0]) > wide + .008) & (z > front) & side & ~flat
-        u, v = np.floor((along - (-.075 * np.sign(x.mean()) - .225)) / .0235).astype(int), np.floor((.4 - y) / .0235).astype(int)
+        u, v = np.floor((along - (-.075 * np.sign(x.mean()) - .225)) / .0235).astype(int), np.floor((.472 - y) / .0235).astype(int)
         for row, line in enumerate(SCRAWL):
             for column, dot in enumerate(line):
                 if dot == "X":
@@ -2875,11 +2875,11 @@ def rat_box():
         on_back, on_side, on_top = at[..., 2] > back + .008, outside, flat & (at[..., 1] > high + .008)
         ragged = .008 * np.sin(x * 260) + .006 * np.sin(x * 610)
         seam = (on_back | on_top) & (z > front - .11 + ragged)
-        for taped, p in ((seam, x), ((on_back | on_side) & (z > front + .03), y - .45)):
+        for taped, p in ((seam, x), ((on_back | on_side) & (z > front + .03), y - .25)):
             taped = taped & (abs(p) < .032)
-            image[taped] = (image[taped] * .35 + np.array(rgb("d9ba82")) * .65).astype(np.uint8)
-            image[taped & (abs(p) > .025)] = rgb("b08a55")  # Its edges,
-            image[taped & (abs(p - .01) < .004) & (np.sin(along * 31 + up * 31) > -.3)] = rgb("ead3a2")  # and its shine.
+            image[taped] = (image[taped] * .15 + np.array(rgb("8095a5")) * .85).astype(np.uint8)
+            image[taped & (abs(p) > .025)] = rgb("62778a")  # Its edges,
+            image[taped & (abs(p - .01) < .004) & (np.sin(along * 31 + up * 31) > -.3)] = rgb("a3b7c5")  # and its shine.
         if not flat:  # Grime creeps up from the ground, thinning out fast.
             line = .03 + .014 * np.sin(along * 15) + .008 * np.sin(along * 41)
             smudge = np.sin(along * 37 + y * 60) + np.sin(along * 83 - y * 47)

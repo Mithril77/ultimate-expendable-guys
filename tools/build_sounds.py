@@ -322,6 +322,22 @@ def _(i):
 @sound("rat_hurt", 0.45, 2)
 def _(i): return Mix(0.5).put(squeal(near(0.28), near(1900), near(3800))).done()
 
+@sound("rat_out", 0.45, 2)
+def _(i): # A yelp that trails off.
+    x = Mix(0.8).put(squeal(0.14, near(2300), near(3600)), 0, 1)
+    for k in range(3):
+        x.put(squeal(0.1, near(1500 - 250 * k), near(1900 - 300 * k)), 0.17 + 0.12 * k, 0.5 - 0.13 * k)
+    return x.done()
+
+@sound("rat_death", 0.55, 2)
+def _(i):
+    d = near(0.6)
+    t = tt(d)
+    f = 3900 * np.exp(-t * 2.4) * (1 + 0.06 * np.sin(2 * np.pi * 28 * t))
+    buzz = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    cry = (filt(buzz, [900, 2600], "band") + 0.7 * filt(buzz, [2600, 6000], "band")) * np.minimum(1, t / 0.01) * (1 - t / d)
+    return Mix(0.9).put(cry, 0, 1).put(burst(0.08, 1200, 5000, 50), 0, 0.5).done()
+
 @sound("rat_bite_hit", 0.55, 2)
 def _(i): return Mix(0.4).put(burst(0.06, 1800, 7000, 60), 0, 1).put(burst(0.12, 500, 2600, 35), 0.02, 0.8).put(thump(0.12, near(110), 70, 30), 0.01, 0.5).put(squeal(0.1, near(1700), near(2600)), 0.05, 0.3).done()
 

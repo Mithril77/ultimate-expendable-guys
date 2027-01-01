@@ -976,6 +976,7 @@ func dangers() -> Array[AABB]:
 
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
 func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL, through_bars := false) -> bool:
+	var mood := PigModel.mood_of(pig)
 	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death, through_bars):
 		return false
 	_dirty = true
@@ -989,6 +990,8 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 	for item: Dictionary in state.items: # Or dropped it just now.
 		if is_same(item.get("pig"), pig):
 			cry = Registry.items[item.id].cry
+	if body and body.def.enemy and PigModel.mood_of(pig) != mood:
+		cry = body.def.enemy.death_cry if pig.health <= 0 else body.def.enemy.knockout_cry
 	if rider_id != 0 and PigModel.mood_of(pig) != PigModel.Mood.AWAKE:
 		var rider := get_player(rider_id)
 		var last := state.last_uid()
@@ -1063,6 +1066,14 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 	if _strike(prey.player_id, bite, body.position.direction_to(prey.global_position), by, bite.knockout_chance):
 		body.bite_wait = bite.duration
 		body.knock(Vector3.UP * 3.0) # A little leap.
+		_show_bite.rpc(body.name)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_bite(biter: String) -> void:
+	var body := item_holder.get_node_or_null(biter) as Pig
+	if body:
+		body.snap()
 
 
 ## The nearest living player that something at `from` can see within `reach`, or null. Nobody before the fight has started.

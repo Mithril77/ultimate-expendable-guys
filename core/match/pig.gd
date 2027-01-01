@@ -28,7 +28,8 @@ const WAYS := 16 ## How many ways she considers.
 const WORTH_IT := 0.15 ## How much safer a step has to be.
 const HUNT_EVERY := 0.1 ## Seconds between an enemy looking for players.
 const FORGETS_AFTER := 2.0 ## Seconds that it still goes to where it last saw one.
-const CLOSE_ENOUGH := 0.55
+const CLOSE_ENOUGH := 0.8 ## Less than any bite reaches.
+const HUNTING_ACCEL := 60.0
 const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
 const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
 const PERSON_TOP := 1.15 ## Above the middle, for things that fly past her.
@@ -150,6 +151,11 @@ func come_loose() -> void:
 	_model.tuck_in(false)
 	_mood = -1 # What it does next depends on what became of it meanwhile.
 	show_pig(pig)
+
+
+## Shows it biting.
+func snap() -> void:
+	_model.snap()
 
 
 func tuck_in(tucked: bool) -> void:
@@ -363,7 +369,7 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 	elif not _is_hopping:
 		return speed
 	var pace := def.enemy.speed if hunting else STROLL_SPEED if _is_strolling else top_speed()
-	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * pace if going or _is_hopping else Vector3.ZERO) + nudge, ACCEL * grip * state.step)
+	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * pace if going or _is_hopping else Vector3.ZERO) + nudge, (HUNTING_ACCEL if hunting else ACCEL) * grip * state.step)
 	return Vector3(flat.x, speed.y, flat.z)
 
 

@@ -13,6 +13,8 @@ const HEAD_MASS := 6.0
 const LEG_MASS := 2.0
 const HEAD_BEND := 45.0 ## Degrees that they can swing from how it stands.
 const LEG_BEND := 80.0
+const SNAP := 0.28 ## Seconds that a bite takes: its head goes up and then down,
+const SNAP_BEND := 0.75 ## this far, in radians.
 const JUMPED := 0.6 ## If its body moves this far at once it was put there, so the rest goes along.
 
 @export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
@@ -31,6 +33,7 @@ var _anchor: RigidBody3D ## Goes where its body is, for the rest to hang from. O
 var _limp: Dictionary[Node3D, RigidBody3D] = {} ## Head or leg -> what it follows.
 var _stars: StarRing
 var _phase := 0.0
+var _snap_left := 0.0 ## Seconds of a bite still to go.
 var _speed := 0.0
 var _was_at := Vector3.INF
 var _next_oink := randf_range(1.0, 7.0)
@@ -65,6 +68,11 @@ func show_pig(pig: Dictionary) -> void:
 		_stars = null
 
 
+## Bites at whatever is in front of it.
+func snap() -> void:
+	_snap_left = SNAP
+
+
 ## In a barrel only its head shows.
 func tuck_in(tucked: bool) -> void:
 	$Legs.visible = not tucked
@@ -92,7 +100,11 @@ func _process(delta: float) -> void:
 				var lift := maxf(0.0, cos(leg_phase)) * motion
 				var bend := (-1.15 if i < 2 else 0.75) * lift
 				lower.quaternion = lower.quaternion.slerp(Quaternion(Vector3.RIGHT, bend), 1.0 - exp(-20.0 * delta))
-		$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
+		if _snap_left > 0.0:
+			_snap_left -= delta
+			$Head.quaternion = Quaternion(Vector3.RIGHT, sin(TAU * (1.0 - maxf(_snap_left, 0.0) / SNAP)) * SNAP_BEND)
+		else:
+			$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
 	_next_oink -= delta
 	if _next_oink <= 0.0:
 		_next_oink = randf_range(3.0, 9.0)
