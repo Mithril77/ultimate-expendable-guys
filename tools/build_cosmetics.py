@@ -8364,8 +8364,8 @@ def knit_hat():
 HOT_DOG = ["470e0f", "6b1717", "8d231f", "a93429", "c0503d", "d98a72"] + ["6a401f", "8d5c2e", "ae7a42", "c49458", "d4ad76"] + ["a48d68", "c4af88", "dccba6"] + ["87590f", "b9831f", "d9a636", "ecca6a"] + ["263d16", "3f5f20", "5f8230", "86a548"] + ["0b0b0d", "141416", "1d1d20", "29292d"] + ["2c0a0b"]
 HIS_HOT_DOG = dict(
     sausage=((.590, .128, .262, .150, .125), (.800, .148, .280, .120, .090), (1.000, .152, .285, .080, .020), (1.300, .150, .268, .050, -.040), (1.440, .142, .215, .030, -.080), (1.540, .134, .150, .010, -.124), (1.760, .134, .148, .010, -.126)),
-    bun=((.650, .252, .150, -.205), (.900, .262, .150, -.225), (1.150, .248, .140, -.215), (1.300, .238, .160, -.205), (1.390, .234, .148, -.195), (1.500, .222, .095, -.170)),
-    bottom=.590, hem=.655, top=1.500, crown=1.930, neck=(1.470, 1.560), face=(1.545, 1.755, .080), mustard=(.700, 1.440, .066, 6), joints=(.915, .625), slack=(.850, .970))
+    bun=((.650, .252, .150, -.205), (.900, .262, .150, -.225), (1.150, .248, .140, -.215), (1.300, .238, .160, -.205), (1.390, .236, .150, -.200), (1.500, .236, .125, -.195), (1.640, .225, .095, -.185)),
+    bottom=.590, hem=.655, top=1.640, crown=1.930, neck=(1.470, 1.560), face=(1.545, 1.755, .080), mustard=(.700, 1.440, .066, 6), joints=(.915, .625), slack=(.850, .970))
 
 
 def hot_dog(shape=HIS_HOT_DOG, limbs=None):
@@ -8380,19 +8380,20 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
     waist, chest = shape["slack"][1], low - .25
     top_joint = shape["joints"][0]
 
-    def held(at, stiff=False):
-        """stiff: for the sausage and what lies on it, which swing up in one piece, mostly with the strip in front. On the head, the trunk, or below the hips one stiff length for each of ten strips of bones, as in the ragged tunic."""
+    def held(at, stuffed=False):
+        """stuffed: for the bun and what lies in it, which neither the head nor the legs move. The sausage swings up in one piece, mostly with the strip in front. On the head, the trunk, or below the hips one stiff length for each of ten strips of bones, as in the ragged tunic."""
         z = at.z
-        if z > low:
+        if z > low and not stuffed:
             nod = float(np.interp(z, (low, high), (0, 1)))
             return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
         if z > waist:
             parts = np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2))
             return {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1)), ("chest", max(parts - 1, 0))) if w > .001}
-        loose = float(np.interp(z, shape["slack"], (1, 0)))
-        loose *= .5 if stiff else 1  # It is thick enough to keep a raised leg covered by swinging half as far.
+        if stuffed:
+            return {"hips": 1}
+        loose = .5 * float(np.interp(z, shape["slack"], (1, 0)))  # It is thick enough to keep a raised leg covered by swinging half as far.
         result = {"hips": 1 - loose} if loose < 1 else {}
-        turn = math.degrees(math.atan2(at.x, at.y)) * (.3 if stiff else 1) % 360
+        turn = math.degrees(math.atan2(at.x, at.y)) * .3 % 360
         first, share = int(turn // 36) % 10, turn % 36 / 36
         for strip, own in ((first, 1 - share), ((first + 1) % 10, share)):
             if own * loose > .001:
@@ -8400,7 +8401,7 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
         return result
 
     def add(name, at):
-        cloth.add(name, at, held(Vector(at), not name.startswith(("bun", "lining", "leaf"))))
+        cloth.add(name, at, held(Vector(at), name.startswith(("bun", "lining", "leaf"))))
 
     def sausage(turn, z, size=1.0, out=0.0):
         """A spot on the sausage, `turn` degrees round from the front. size: how much of its width is left near the ends."""
@@ -8490,7 +8491,7 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
     for title, row, way in (("crown", len(levels) - 1, 1), ("tail", 0, -1)):
         end = [cloth.points[f"dog{row}_{c}"] for c in range(0, COLUMNS, 2)]
         hub = sum(end, Vector()) / 10
-        tie = held(hub, True)
+        tie = held(hub)
         for c in range(10):
             a = math.radians(c * 36)
             spread = Vector((math.sin(a), math.cos(a), 0))
