@@ -11,6 +11,7 @@ const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), V
 const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
 const ON_BACK_JETPACK := Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.24)) ## Strapped upright on the back.
 const ON_BACK_BOARD := Transform3D(Basis(Vector3(0.82, -0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, -1)), Vector3(0.045, 0.24, 0.17)) ## Skateboards, wheels out.
+const ON_BACK_BOW := Transform3D(Basis(Vector3(0.82, -0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, -1)), Vector3(0, 0.08, 0.19)) ## Flat across it.
 const ON_BACK_GLOVES := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0, -0.1, 0.22)) ## Hanging by their laces.
 const ON_BELT := Transform3D(Basis.IDENTITY, Vector3(0.12, -0.1, 0.17)) ## Grenades and potions, also on the chest bone.
 const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives and darts, point down.
@@ -140,6 +141,18 @@ const SLAP_SHOT := {
 	0.65: {turn = 50.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.6, 0.15, -0.75), item = Vector3(-0.7, 0.4, -0.6), face = Vector3(-0.5, 0.5, 0.7), two = 1.0},
 	1.0: HAMMER_HOLD,
 }
+## A bow, lifted and then drawn with the left hand on its string, see `_reach_handle`, and let go.
+const BOW_DRAWN := {turn = 72.0, arm = Vector3(-0.6, 0.06, -0.8), fore = Vector3(-0.5, 0.16, -0.87), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.35, -0.1, 0.9), left_fore = Vector3(-0.1, 0.2, -1.0), two = 1.0}
+const BOW_CHARGE := {
+	0.0: SLING_HOLD,
+	BowModel.RAISING: {turn = 35.0, arm = Vector3(-0.2, -0.2, -1.0), fore = Vector3(-0.3, 0.14, -0.95), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = SLING_HOLD.left_arm, left_fore = SLING_HOLD.left_fore, two = 1.0},
+	1.0: BOW_DRAWN,
+}
+const LOOSE := {
+	0.0: {turn = 72.0, arm = BOW_DRAWN.arm, fore = BOW_DRAWN.fore, item = BOW_DRAWN.item, face = BOW_DRAWN.face, left_arm = BOW_DRAWN.left_arm, left_fore = BOW_DRAWN.left_fore, draw = 1.0},
+	0.3: {turn = 74.0, arm = BOW_DRAWN.arm, fore = BOW_DRAWN.fore, item = Vector3(0.0, 1.0, -0.12), face = BOW_DRAWN.face, left_arm = Vector3(-0.35, -0.1, 0.95), left_fore = Vector3(-0.35, 0.75, -0.3), draw = 1.0},
+	1.0: SLING_HOLD,
+}
 const UNWIND_TIME := 0.25 ## Seconds to lower it again when a charge is called off.
 ## Holds it out and squeezes.
 const PRESS := {
@@ -183,8 +196,8 @@ const PISTOL_SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, box = BOX, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK, slap_shot = SLAP_SHOT}
-const PITCHED_MOVES: Array[StringName] = [&"swing", &"board_swing", &"heavy_swing", &"punch", &"box", &"shove", &"hammer_swing", &"slam", &"sling", &"throw_knife"]
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, box = BOX, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, loose = LOOSE, press = PRESS, drink = DRINK, slap_shot = SLAP_SHOT}
+const PITCHED_MOVES: Array[StringName] = [&"swing", &"board_swing", &"heavy_swing", &"punch", &"box", &"shove", &"hammer_swing", &"slam", &"sling", &"loose", &"throw_knife"]
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -229,7 +242,7 @@ func _init() -> void:
 
 
 static func on_back(stowed: ItemDef) -> Transform3D:
-	return ON_BACK_GLOVES if stowed.glove else ON_BACK_JETPACK if stowed.is_jetpack else ON_BACK_BOARD if stowed.is_skateboard else ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade or not stowed.drinks.is_empty() else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
+	return ON_BACK_BOW if stowed.is_bow else ON_BACK_GLOVES if stowed.glove else ON_BACK_JETPACK if stowed.is_jetpack else ON_BACK_BOARD if stowed.is_skateboard else ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade or not stowed.drinks.is_empty() else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
 
 
 func start(attack: AttackDef) -> void:
@@ -242,6 +255,11 @@ func start(attack: AttackDef) -> void:
 
 func is_attacking() -> bool:
 	return _attack != null and _time < _attack.duration
+
+
+## How far a charged attack is wound up, from 0 to 1.
+func wound_up() -> float:
+	return _charge
 
 
 func advance(delta: float) -> void:
@@ -257,10 +275,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var aimed := item != null and item.is_aimed
 	var pistol := item != null and item.is_pistol
 	var gloved := item != null and item.glove != null
+	var bow := item != null and item.is_bow
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(SLAP_CHARGE, _charge) if _charge > 0.0 else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(BOW_CHARGE if bow else SLAP_CHARGE, _charge) if _charge > 0.0 else SLING_HOLD if bow and not riding else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
 	var level := facing
-	var pitched := aimed or (is_attacking() and _attack.move in PITCHED_MOVES)
+	var pitched := aimed or bow and _charge > 0.0 or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
 	if is_attacking() and _attack.move == &"spin":
@@ -329,7 +348,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 			ahead = (facing * pose.face).slide(up).normalized()
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
 		if pose.get("two", 0.0) > 0.0 and not carrying:
-			_reach_handle(skeleton, ahead * BOARD_WIDTH if item.is_skateboard else -up * LOWER_GRIP, pose.two)
+			_reach_handle(skeleton, ahead * BOARD_WIDTH if item.is_skateboard else up * BowModel.NOCK_HEIGHT - ahead * BowModel.string_at(_charge) if bow else -up * LOWER_GRIP, pose.two)
 	facing = level
 
 
@@ -352,6 +371,8 @@ func _reach_handle(skeleton: Skeleton3D, apart: Vector3, weight: float) -> void:
 
 ## A board is held close across the chest, so there the left elbow stays well out in front of it.
 func _elbow_way() -> Vector3:
+	if item.is_bow:
+		return Vector3(-0.7, 0.1, 1.0)
 	return Vector3(-0.6, -1.0, 0.0) if not item.is_skateboard else Vector3(-0.75, -0.7, -0.7)
 
 

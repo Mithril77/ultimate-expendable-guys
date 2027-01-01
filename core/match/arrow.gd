@@ -15,6 +15,8 @@ const PUCK_SPEED := 90.0
 const SMALL_PUCK := 0.6 ## How big a hockey stick's puck is next to the launcher's.
 
 const DART_SPEED := 22.0
+const BOW_SPEED := 90.0
+const BOW_FALL := 6.0
 const SLINGSHOT_SPEED := 48.0
 const BULLET_SPEED := 180.0
 const BULLET_MUZZLE_AHEAD := 0.65 ## How far ahead of the eye plane a hand-fired bullet tracer starts.
@@ -25,7 +27,7 @@ const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
 var by_hand := false
-var dart: ItemDef ## Or a slingshot or flintlock, whose shots fly the same way. Null for arrows and pucks.
+var dart: ItemDef ## Or a slingshot, longbow or gun, whose shots fly the same way. Null for arrows and pucks.
 var is_puck := false
 var attack: AttackDef
 var _game: Match
@@ -46,11 +48,11 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 	arrow.dart = Registry.items.get(kind)
 	arrow.is_puck = kind == PUCK
 	arrow.attack = PUCK_HIT if arrow.is_puck else arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
-	arrow._model = PUCK_MODEL.instantiate() if arrow.is_puck else arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
+	arrow._model = PUCK_MODEL.instantiate() if arrow.is_puck else arrow.dart.dart_model() if arrow.dart and not arrow.dart.is_bow else MODEL.instantiate()
 	if arrow.is_puck and shot_by_hand:
 		arrow._model.scale = Vector3.ONE * SMALL_PUCK
 	arrow.add_child(arrow._model)
-	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else PUCK_SPEED if arrow.is_puck else SPEED
+	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else BOW_SPEED if arrow.dart and arrow.dart.is_bow else DART_SPEED if arrow.dart else PUCK_SPEED if arrow.is_puck else SPEED
 	arrow._velocity = -from.basis.z * speed
 	arrow._origin = from.origin
 	arrow.transform = from
@@ -96,7 +98,7 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 				nearest = on_bone.distance_to(spot)
 				_bone = bone
 				inside = bones[bone]
-				global_position = on_bone + global_basis.z.normalized() * (SKIN if dart else -ARROW_DEPTH)
+				global_position = on_bone + global_basis.z.normalized() * (SKIN if dart and not dart.is_bow else -ARROW_DEPTH)
 	else:
 		global_position = spot
 	_stay_in(struck, inside)
@@ -120,7 +122,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var from := position
 	if dart and not dart.bullet:
-		_velocity += Vector3.DOWN * DART_FALL * delta
+		_velocity += Vector3.DOWN * (BOW_FALL if dart.is_bow else DART_FALL) * delta
 		if absf(_velocity.normalized().y) < 0.999:
 			basis = Basis.looking_at(_velocity)
 	var to := from + _velocity * delta

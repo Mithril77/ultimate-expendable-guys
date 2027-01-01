@@ -12,6 +12,7 @@ var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
 var _preview := ThrowPreview.new()
 var _charging_since := -1 ## Milliseconds on the clock, or -1.
+var _has_rung := false ## Whether they heard that the bow is fully drawn.
 
 
 func _ready() -> void:
@@ -51,24 +52,31 @@ func _process(delta: float) -> void:
 			_attack(id, action == &"alt_fire")
 
 
-## Holding right click charges what can be, and letting go shoots it, or calls it off if that was too soon.
+## Holding a click charges what can be, and letting go shoots it, or calls it off if that was too soon.
 func _follow_charge(id: int, player: Player, can_act: bool) -> void:
-	var attack := game.state.attack_of(id, true) if can_act and not player.is_knocked_out() and not player.is_inside() else null
-	var can_charge := attack != null and attack.charge_seconds > 0.0
+	var attack := game.state.charge_of(id) if can_act and not player.is_knocked_out() and not player.is_inside() else null
+	var is_heavy := attack != null and attack == game.state.attack_of(id, true)
+	var is_holding := attack != null and Input.is_action_pressed(&"alt_fire" if is_heavy else &"fire")
 	var now := Time.get_ticks_msec()
 	if _charging_since < 0:
-		if can_charge and Input.is_action_pressed(&"alt_fire") and not player.visual.is_attacking() and now >= _cooling_until.get(attack.move, 0):
+		if is_holding and not player.visual.is_attacking() and now >= _cooling_until.get(attack.move, 0) and (is_heavy or game.reload_left() <= 0.0):
 			_charging_since = now
+			_has_rung = false
 			player.visual.charge(attack)
 			game.request_charge(true)
-	elif not can_charge or not Input.is_action_pressed(&"alt_fire"):
-		var is_ready := can_charge and now - _charging_since >= attack.charge_seconds * 1000.0
-		_charging_since = -1
-		player.visual.charge(null)
-		if is_ready:
-			_attack(id, true, true)
-		else:
-			game.request_charge(false)
+		return
+	var is_ready := attack != null and now - _charging_since >= attack.charge_seconds * 1000.0
+	if is_holding:
+		if is_ready and not _has_rung and game.state.held_item(id).is_bow:
+			_has_rung = true
+			Sfx.play_flat(&"longbow_ready")
+		return
+	_charging_since = -1
+	player.visual.charge(null)
+	if is_ready:
+		_attack(id, is_heavy, true)
+	else:
+		game.request_charge(false)
 
 
 func _attack(id: int, heavy: bool, charged := false) -> void:

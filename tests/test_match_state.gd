@@ -422,6 +422,15 @@ func test_ammo_weapons_reload_without_limit() -> void:
 	check_equal(state.ammo_of(1), 1)
 
 
+func test_only_what_is_loaded_can_be_charged() -> void:
+	var state := _fighter_with([&"longbow", &"hockey_stick"])
+	check_equal(state.charge_of(1), state.attack_of(1, false))
+	check(state.shoot(1) and state.charge_of(1) == null, "no arrow, nothing to draw")
+	check(state.reload(1) and state.charge_of(1) != null, "drawn again once reloaded")
+	state.players[1].active = 1
+	check_equal(state.charge_of(1), state.attack_of(1, true))
+
+
 func test_three_darts_and_then_nothing() -> void:
 	var state := _fighter_with([&"darts", &"bat"])
 	check(state.shoot(1) and state.shoot(1), "two gone")

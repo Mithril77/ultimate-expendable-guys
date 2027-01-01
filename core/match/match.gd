@@ -565,8 +565,7 @@ func _server_charge(on: bool) -> void:
 	if not on:
 		_stop_charge(id)
 	elif _is_able(id) and not _charging.has(id):
-		var attack := state.attack_of(id, true)
-		if attack and attack.charge_seconds > 0.0:
+		if state.charge_of(id) and not is_reloading(id):
 			_charging[id] = NetworkTime.tick
 			_show_charge.rpc(id, true)
 
@@ -580,8 +579,7 @@ func _stop_charge(id: int) -> void:
 func _check_charges() -> void:
 	for id: int in _charging.keys():
 		var player := get_player(id)
-		var attack := state.attack_of(id, true) if player and state.can_act(id) and not player.is_knocked_out() and not player.is_inside() else null
-		if attack == null or attack.charge_seconds <= 0.0:
+		if player == null or not state.can_act(id) or player.is_knocked_out() or player.is_inside() or state.charge_of(id) == null:
 			_stop_charge(id)
 
 
@@ -616,7 +614,7 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 		var from := player.shot_from(aside)
 		for i in held.pellets:
 			var aim := _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0)) if held.spread > 0.0 else from.basis
-			shoot_arrow(Transform3D(aim, from.origin), id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
+			shoot_arrow(Transform3D(aim, from.origin), id, true, held.id if held.is_dart or held.is_bow or held.stone or held.bullet else &"")
 		if attack.self_knockback:
 			player.knock_back(from.basis.z * attack.knockback * held.pellets * attack.self_knockback_share)
 	elif attack.shoots_puck:
@@ -2014,7 +2012,7 @@ func _show_attack(player_id: int, heavy: bool) -> void:
 func _show_charge(player_id: int, on: bool) -> void:
 	var player := get_player(player_id)
 	if player and not player.is_local():
-		player.visual.charge(state.attack_of(player_id, true) if on else null)
+		player.visual.charge(state.charge_of(player_id) if on else null)
 
 
 ## uid -> [position, rotation]

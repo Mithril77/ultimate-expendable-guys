@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/box/box.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Longbow"
+scene = ExtResource("scene")
+is_small = true
+item = &"longbow"
+item_at = Vector3(0, 1, 0)
+rarity = 1
+health = 1000

@@ -89,6 +89,8 @@ extends Resource
 @export var is_slingshot := false
 ## A slingshot's stone. If set, it shoots these instead of arrows, which fall like darts but are gone once they hit something.
 @export var stone: PackedScene
+## Shoots an arrow that flies faster than a crossbow's and falls a little. Its scene uses bow_model.gd.
+@export var is_bow := false
 ## A bullet: flies dead straight, much faster than an arrow, and is gone once it hits something.
 @export var bullet: PackedScene
 ## A jetpack: worn on the back, fires upward and directional thrust using `shots`% fuel.

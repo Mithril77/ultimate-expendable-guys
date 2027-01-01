@@ -3002,6 +3002,41 @@ def empty_desert_eagle():
     return desert_eagle(False)
 
 
+def longbow():
+    """The middle of the Longbow, whose grip is on the origin. It shoots towards +X. See bow_model.gd for the rest."""
+    parts = [
+        limb((.0, -.13, 0), (.0, .13, 0), .0225, .0165, -.1, None),
+        limb((.0, -.062, 0), (.0, .045, 0), .0265, .0205, .02, "red"),
+        limb((.0, -.072, 0), (.0, -.058, 0), .028, .022, .1, "rope"),
+        limb((.0, .041, 0), (.0, .055, 0), .028, .022, .1, "rope"),
+        *[limb((.0, y - .009, 0), (.0, y + .009, 0), .026, .02, .1, "rope") for y in (-.115, .115)],
+    ]
+    return parts, False, PROPS.parent / "items/longbow", 256
+
+
+def longbow_limb():
+    """One limb of the Longbow, from its middle at the origin up to its tip, where the string is tied."""
+    spots = [(0, 0), (-.008, .2), (-.04, .4), (-.095, .56), (-.15, .68)]
+    halves = [.0215, .0205, .018, .0145, .009]
+    parts = []
+    for (x, y), (u, v), a, b in zip(spots, spots[1:], halves, halves[1:]):
+        parts.append(limb((x, y, 0), (u, v, 0), (a, b), (a + b) * .36, .05, None))
+    parts += [limb((-.136, .645, 0), (-.153, .687, 0), .0135, .0125, .12, "enamel"),
+        limb((-.005, .17, 0), (-.0085, .2, 0), .024, .018, .05, "red")]
+    return parts, False, PROPS.parent / "items/longbow", 256
+
+
+def whole_longbow():
+    """All of it at rest, for its icon."""
+    parts = longbow()[0]
+    for s in (1, -1):
+        flip = np.diag([1.0, s, s])
+        parts += [(boards, nails, flip @ way, flip @ at + [0, s * .1, 0]) for boards, nails, way, at in longbow_limb()[0]]
+        parts.append(limb((-.15, 0, 0), (-.15, s * .76, 0), .012, .012, .1, "rope"))
+    turn = np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]])
+    return parts + [(boards, nails, turn @ way, turn @ at + [.64, .05, 0]) for boards, nails, way, at in arrow_parts()]
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -4061,7 +4096,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -4092,6 +4127,12 @@ if __name__ == "__main__":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 92, np.array([0, .125, .06]))
+        if name == "longbow":
+            a = np.radians(40)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            with tempfile.TemporaryDirectory() as folder:
+                build("whole_longbow", whole_longbow(), False, Path(folder), 512)
+                item_icon("whole_longbow", lean, 42, np.array([.08, 0, 0]), Path(folder), name)
         if name == "infection_potion":
             a = np.radians(-14)
             item_icon(name, np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), 240, np.array([0, .045, 0]))

@@ -1091,6 +1091,15 @@ func attack_of(player_id: int, heavy: bool) -> AttackDef:
 	return (held if held else UNARMED).attack(heavy)
 
 
+## The attack of theirs that has to be charged, or null.
+func charge_of(player_id: int) -> AttackDef:
+	for heavy: bool in [false, true]:
+		var attack := attack_of(player_id, heavy)
+		if attack and attack.charge_seconds > 0.0:
+			return attack
+	return null
+
+
 func is_riding(player_id: int) -> bool:
 	if not players.has(player_id):
 		return false

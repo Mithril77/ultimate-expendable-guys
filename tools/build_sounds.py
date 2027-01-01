@@ -599,6 +599,19 @@ def _(i):
 @sound("desert_eagle_hit", 0.85, 2)
 def _(i): return Mix(0.45).put(thump(0.22, near(74), 145, 24), 0, 1.25).put(burst(0.11, 1000, 7000, 46), 0, 1.15).done()
 
+@sound("longbow", 0.6, 2)
+def _(i):
+    """The string's deep twang, the limbs' thud and the arrow leaving."""
+    return Mix(0.6).put(pluck(near(92), 0.5), 0, 0.9, 0.1).put(knock("wood", near(260), 0.1), 0, 0.7).put(whoosh(0.3, 500, 5200, 0.1), 0.01, 0.9).done(0.5)
+
+@sound("longbow_ready", 0.28)
+def _(i):
+    """A slight ding, for whoever has the bow fully drawn."""
+    return Mix(0.7).put(bell(pitch(88), 0.6), 0, 1.0, 0.15).done(0.3)
+
+@sound("longbow_hit", 0.8, 2)
+def _(i): return Mix(0.5).put(thump(0.2, near(80), 130, 26), 0, 1.1).put(knock("wood", near(480), 0.15), 0, 0.7).put(burst(0.07, 1200, 6000, 60), 0, 0.7).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
