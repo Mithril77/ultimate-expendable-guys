@@ -15,7 +15,6 @@ from PIL import Image
 import build_character as body
 import paint_character as male
 import tattoos
-import wolf_print
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
@@ -157,8 +156,11 @@ def plaid(p, n, soft, _):
 HEATHER = ["4b4c4f", "68696c", "808184", "929396", "a3a4a7"]
 
 
-def trunks(p, n, soft, _):
-    """Snug boxer briefs in flecked grey, for the wolf to be printed on."""
+FUR = {"K": "141013", "N": "4b464e", "D": "2c2625", "B": "433a38", "G": "625a55", "H": "8f847b", "R": "6b5344", "T": "a67f5f", "L": "c9a884", "V": "cdc4b6", "W": "f0ebe1", "O": "c97a1c", "Y": "ffc93c"}
+
+
+def wolf(p, n, soft, _):
+    """Snug boxer briefs in flecked grey, with a wolf's face printed in front, cut off by the waistband and the legs."""
     result = male.color(p, n, soft, np.zeros(len(p), bool))
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     pixel, ahead = 1 / male.DENSITY, forward > 0
@@ -171,32 +173,39 @@ def trunks(p, n, soft, _):
     weave -= (row == 97) + 1.2 * (row == 122)  # The hem, and the shade under the waistband.
     weave = np.where(row >= 123, 3.2, weave)
     flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
-    cloth = pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None]
-    return np.where(worn[:, None], np.clip(cloth, 0, 255), result)
-
-
-WOLF_TOP, WOLF_TALL = .958, .125  # Metres: from under the waistband down to the nose, where the legs part.
+    cloth = np.clip(pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None], 0, 255)
+    result = np.where(worn[:, None], cloth, result)
+    # The right half, from the middle out.
+    FACE = """
+DBGBDDBBDDGGBDDB
+DBHGBBHHHBBGGBDB
+BBHGBHVVVHBBGRGBG
+TBGDDKKKKKHVGRTGB
+LTDDKYKYYKDHGRTRG
+LTRKOYKOKDGGRTRHG
+LTTKKKKKGGRRHVHHG
+LLTTRGGGGRGHVWVHG
+LLTTRRGGRGHVWWVHB
+LLTTTRGRRHVWWVHG
+TLLTTRRRHVWVVVHB
+NNNTTRRHVWWVHGG
+NHNNKTRHVWVVHGB
+KKKKKRHVWWVHGB
+KKKKKHVVWVHGG
+KKKKHVWWVHGB
+KKKHVWVVHGB
+HHHVVWVHGB
+..HVVVHGB
+...HVHGB
+"""
+    face, column = FACE.split(), np.floor(side * male.DENSITY + .5).astype(int)
+    print_ = [face[121 - r][c] if f and 0 <= 121 - r < len(face) and c < len(face[121 - r]) else "." for r, c, f in zip(row, column, ahead & (n[:, 1] > .3))]
+    fur = np.array([[int(FUR.get(mark, "000000")[i:i + 2], 16) for i in (0, 2, 4)] for mark in print_])
+    return np.where((np.array(print_) != ".")[:, None], fur, result)
 
 
 def save_wolf():
-    """The cloth in the game's usual pixels, and the print finer, like the tattoos."""
-    fine = tattoos.FINE
-    sheet = male.see_through(lambda: unwrap(*layout["male"], trunks)[0], bare["cosmetics"]).repeat(fine, 0).repeat(fine, 1)
-    dots = male.DENSITY * fine
-    colors, cover = wolf_print.wolf(round(WOLF_TALL * dots))
-
-    def place(p, n):
-        across, down = np.floor(p[:, 0] * dots + .5).astype(int) + cover.shape[1] // 2, np.floor((WOLF_TOP - p[:, 2]) * dots).astype(int)
-        on = (p[:, 1] > 0) & (n[:, 1] > .3) & (across >= 0) & (across < cover.shape[1]) & (down >= 0) & (down < cover.shape[0])
-        across, down = np.where(on, across, 0), np.where(on, down, 0)
-        return colors[down, across], on & cover[down, across]
-
-    points, polygons = layout["male"][:2]
-    atlas = unwrap(*layout["male"])[1], (sheet.shape[1], sheet.shape[0])
-    paint = lambda part: unwrap(points, polygons, [False] * len(polygons), lambda p, n, *_: part(*place(p, n)), atlas=atlas)[0]
-    on = paint(lambda _, on: on[:, None] * [255, 255, 255])[..., :1] > 0
-    sheet[..., :3] = np.where(on, paint(lambda colors, _: colors), sheet[..., :3])
-    save("cosmetics", "wolf", 0, None, sheet)
+    save("cosmetics", "wolf", 0, lambda: unwrap(*layout["male"], wolf)[0])
 
 
 def thrall(p, n, soft, _):
