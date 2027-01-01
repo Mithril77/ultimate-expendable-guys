@@ -170,36 +170,34 @@ def wolf(p, n, soft, _):
     weave = 2.5 + .8 * soft[:, 2]
     weave -= ~ahead & on(side)
     weave -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
-    weave -= (row == 97) + 1.2 * (row == 122)  # The hem, and the shade under the waistband.
-    weave = np.where(row >= 123, 3.2, weave)
+    weave -= (row == 97) + 1.2 * (row == 124)  # The hem, and the shade under the waistband.
+    weave = np.where(row >= 125, 3.2, weave)
     flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
     cloth = np.clip(pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None], 0, 255)
     result = np.where(worn[:, None], cloth, result)
     # The right half, from the middle out.
     FACE = """
-DBGBDDBBDDGGBDDB
-DBHGBBHHHBBGGBDB
-BBHGBHVVVHBBGRGBG
-TBGDDKKKKKHVGRTGB
-LTDDKYKYYKDHGRTRG
-LTRKOYKOKDGGRTRHG
-LTTKKKKKGGRRHVHHG
-LLTTRGGGGRGHVWVHG
-LLTTRRGGRGHVWWVHB
-LLTTTRGRRHVWWVHG
-TLLTTRRRHVWVVVHB
-NNNTTRRHVWWVHGG
-NHNNKTRHVWVVHGB
-KKKKKRHVWWVHGB
-KKKKKHVVWVHGG
-KKKKHVWWVHGB
-KKKHVWVVHGB
-HHHVVWVHGB
-..HVVVHGB
-...HVHGB
+GGHVHGGGHHGBBDD
+GGHVWVVWVGGBDDD
+GHVWVDDVVGBDDDB
+GHVVKKKDDBDDDB
+THHKOYKKDVBBB
+LTBBKKDVVHBG
+LTTBDDVVHBG
+WLTRBDHVBBG
+WLTTRBHBDG
+WLLTRRBDWV
+WLLTRRDWW
+LLLTRRWWV
+LLTTRVWW
+NNNRVWV
+NHNKVV
+KKKKV
+KKKK
+KKK
 """
     face, column = FACE.split(), np.floor(side * male.DENSITY + .5).astype(int)
-    print_ = [face[121 - r][c] if f and 0 <= 121 - r < len(face) and c < len(face[121 - r]) else "." for r, c, f in zip(row, column, ahead & (n[:, 1] > .3))]
+    print_ = [face[123 - r][c] if f and 0 <= 123 - r < len(face) and c < len(face[123 - r]) else "." for r, c, f in zip(row, column, ahead & (n[:, 1] > .3))]
     fur = np.array([[int(FUR.get(mark, "000000")[i:i + 2], 16) for i in (0, 2, 4)] for mark in print_])
     return np.where((np.array(print_) != ".")[:, None], fur, result)
 
