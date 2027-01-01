@@ -3893,16 +3893,14 @@ def whole_wolf():
 
 
 def wolf_pack():
-    """Wolf Pack: a tile of trampled, bloody ground that hides the floor below it, with the skeleton of a deer in the middle. The wolves circle it
+    """Wolf Pack: a tile of trampled ground that hides the floor below it, with the skeleton of a deer in the middle. The wolves circle it
     1.45 m out, so nothing else may stick up there."""
     rng = np.random.default_rng(77)
     parts, _ = haunted_graveyard([], 0, "grave grass", "grave mud", 77)
     soil = parts[0][0][0].decal
-    meat = np.array([rgb(c) for c in PLAIN["raw meat"]])
-    splashes = [(.1, .1, .62), (-.35, .3, .4), (.5, -.2, .35), (-.7, -.5, .12), (.3, .95, .14), (-.2, -.95, .1), (1.0, .45, .11), (-1.15, .35, .09), (.75, -.9, .08)]
 
-    def gory(image, at):
-        """Blood soaked into the ground, and a ring of bare earth where the wolves walk."""
+    def trodden(image, at):
+        """A ring of bare earth where the wolves walk."""
         soil(image, at)
         a = np.floor(at * 64) / 64
         x, y, z = np.moveaxis(a, -1, 0)
@@ -3910,17 +3908,11 @@ def wolf_pack():
         earth = np.array([rgb(c) for c in PLAIN["grave mud"]])
         trod = (abs(far - 1.45 - .05 * np.sin(way * 7)) < .2 + .05 * np.sin(way * 13)) & (y > .05)
         image[trod] = earth[np.where(np.sin(way * 31 + far * 23) + np.sin(way * 17 - far * 41) > 1.2, 2, 4)][trod]
-        for depth, tone in ((1.0, 2), (.72, 1)):
-            pool = np.zeros(x.shape, bool)
-            for px, pz, size in splashes:
-                turn = np.arctan2(z - pz, x - px)
-                pool |= np.hypot(x - px, z - pz) < size * depth * (1 + .13 * np.sin(turn * 5 + px * 9) + .08 * np.sin(turn * 11))
-            image[pool & (y > .05)] = meat[tone]
 
     for boards, *_ in parts:
         for board in boards:
             if board.decal is soil:
-                board.decal = gory
+                board.decal = trodden
 
     def bone(a, b, half, thick, tone=.1, ahead=(0, 1, 0)):
         parts.append(limb(a, b, half, thick, tone, "rope", ahead))
