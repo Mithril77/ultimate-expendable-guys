@@ -41,7 +41,8 @@ const LANDING_SLACK := deg_to_rad(75.0) ## Landing a spin further off than this 
 const LANDING_SPEED := 4.0 ## unless they are slower than this.
 const TRICK_BOOST := 1.5 ## Speed gained by landing each half turn of a spin, and for jumping off a grind,
 const TRICK_SPEED := 18.0 ## up to this.
-const CRASH_SPEED := 16.0 ## Riding straight into something at this speed throws them off. Pushing alone never gets there.
+const TRICK_SLACK := deg_to_rad(55.0) ## How far short of a half turn still counts as one.
+const CRASH_SPEED := 16.0 ## Riding straight into something at this speed, well above PUSH_SPEED, throws them off,
 const CRASH_DAMAGE := 10 ## and hurts this much.
 const DEFLECT_RATE := 12.0 ## How quickly the board turns along a wall that it scrapes past.
 const GRIND_REACH := 1.2 ## How far to the side of the feet an edge may be,
@@ -121,7 +122,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 			player.skate_spin = wrapf(player.skate_spin + PI, -PI, PI)
 		player.skate_spin = _settle(player.skate_spin, delta)
 	if grounded and player.skate_spun != 0.0:
-		var halves := floorf((absf(player.skate_spun) + LANDING_SLACK) / PI)
+		var halves := floorf((absf(player.skate_spun) + TRICK_SLACK) / PI)
 		var fast := flat.length()
 		if fast > LANDING_SPEED:
 			flat *= maxf(minf(fast + halves * TRICK_BOOST, TRICK_SPEED), fast) / fast

@@ -80,7 +80,7 @@ func _end_grind() -> void:
 
 func _end_jump() -> void:
 	var before := _tricks.size()
-	var halves := floori((absf(_spun) + Skating.LANDING_SLACK) / PI)
+	var halves := floori((absf(_spun) + Skating.TRICK_SLACK) / PI)
 	if halves > 0:
 		_tricks.append(["%d Spin" % (halves * 180), TURN_POINTS * halves * (halves + 1) / 2])
 	elif _held >= GRAB_TIME:
