@@ -567,6 +567,14 @@ def _(i):
 @sound("double_barrel_hit", 0.85, 2)
 def _(i): return Mix(0.5).put(thump(0.24, near(70), 140, 22), 0, 1.2).put(burst(0.14, 700, 5500, 36), 0, 1.2).done()
 
+@sound("spas_12", 0.9, 2)
+def _(i):
+    """Tighter than the double barrel's blast, with the action cycling after it."""
+    return Mix(0.9).put(burst(0.14, 550, 7500, 25), 0, 1.35, 0.25).put(thump(0.32, near(58), 175, 12), 0, 1.35, 0.25).put(boom(0.5), 0.01, 0.5, 0.25).put(knock("metal", near(1400), 0.05), 0.09, 0.45).put(knock("metal", near(1050), 0.05), 0.17, 0.4).done(0.75, 1.3)
+
+@sound("spas_12_hit", 0.8, 2)
+def _(i): return Mix(0.45).put(thump(0.2, near(78), 135, 25), 0, 1.15).put(burst(0.12, 800, 6000, 42), 0, 1.15).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""

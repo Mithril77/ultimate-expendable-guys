@@ -32,6 +32,8 @@ extends Resource
 @export var lift := 0.0
 ## Throws whoever fired this back with the same `knockback`, times the `pellets`, opposite to the shot.
 @export var self_knockback := false
+## How much of that whoever fired this gets, from 0 to 1.
+@export var self_knockback_share := 1.0
 ## The chance that a hit knocks someone out, from 0 to 1.
 @export var knockout_chance := 0.0
 ## The same for a thrown hat that hits the head.

@@ -618,7 +618,7 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 			var aim := _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0)) if held.spread > 0.0 else from.basis
 			shoot_arrow(Transform3D(aim, from.origin), id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
 		if attack.self_knockback:
-			player.knock_back(from.basis.z * attack.knockback * held.pellets)
+			player.knock_back(from.basis.z * attack.knockback * held.pellets * attack.self_knockback_share)
 	elif attack.shoots_puck:
 		shoot_arrow(player.puck_from(aside), id, true, Arrow.PUCK)
 	elif held and held.is_c4():
