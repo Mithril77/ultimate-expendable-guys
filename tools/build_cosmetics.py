@@ -10743,17 +10743,17 @@ def ivory_keep_visor():
 
 # Custard (0-5), the waffle cone (6-10), the blue sleeves and legs (11-15), the shoes (16-19), the lining (20), and the badge: navy, white (21-22).
 CONE_SUIT = ["93805a", "b5a179", "d2bf94", "e2d2aa", "ebdebd", "f4ead0"] + ["6b4220", "93602f", "b57d42", "cc9654", "dfb074"] + COLBY_BLUE + ["8f8d86", "b8b5ac", "d6d3c9", "ebe8de"] + ["5c4a33"] + ["1a3056", "efe8d6"]
-# Each tier of custard: from where to where, half its width, its front and its back. The third goes round the head. cone: height, half its width, front and back.
+# Each tier of custard: from where to where, half its width, its front and its back. The first is only what the drips hang from. The third goes round the head. cone: height, half its width, front and back.
 HIS_CONE = dict(
-    tiers=((1.030, 1.215, .258, .258, -.200), (1.215, 1.522, .292, .250, -.212), (1.522, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
-    cone=((1.075, .248, .240, -.192), (.940, .244, .242, -.186), (.800, .212, .232, -.168), (.640, .140, .196, -.112), (.450, .020, .110, .066)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.850, .138, .056), curl=1.0, drip=1.0, ball=(.236, -.022, 1.400), puff=1.0)
+    tiers=((1.195, 1.215, .246, .240, -.190), (1.215, 1.522, .292, .250, -.212), (1.522, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
+    cone=((1.204, .264, .254, -.202), (1.060, .254, .252, -.196), (.860, .214, .234, -.172), (.660, .142, .198, -.114), (.450, .020, .110, .066)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(1.005, .138, .056), curl=1.0, drip=1.0, ball=(.236, -.022, 1.400), puff=1.0)
 
 
 FLOPPY = .5  # How much of the swing of its bones the top of a mascot's costume takes over. The rest follows the head.
 
 
 def custard_cone(shape=HIS_CONE, limbs=None):
-    """The mascot of Colby's, a stuffed costume worn alone: tiers of custard from the waist to over the head, with a hole for the face, in a stiff waffle cone that comes to a point between the knees. The legs come out of its sides.
+    """The mascot of Colby's, a stuffed costume worn alone: tiers of custard from the ribs to over the head, with a hole for the face, in a stiff waffle cone that comes to a point between the knees. The legs come out of its sides.
     shape: everything that depends on the body, as in HIS_CONE above. limbs: as in hot_dog()."""
     cloth = Cloth()
     CUSTARD, WAFFLE, DRIP, LIMB, SHOE, LINING, RIM = range(7)
@@ -10892,7 +10892,7 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     long = [.030, .044, .066, .074, .060, .036, .028, .034, .048, .046, .032, .026, .040, .074, .096, .100, .082, .046]
     for c in range(DROPS):
         turn, reach = c * 360 / DROPS, long[c % len(long)] * shape["drip"] if c < DROPS - 6 else long[c % len(long) % 6 + 6] * shape["drip"]
-        for r, (z, out) in enumerate(((tiers[0][0] + .035, .004), (tiers[0][0] + .006, .020), (tiers[0][0] - reach * .70, .017), (tiers[0][0] - reach * .94, .012), (tiers[0][0] - reach, -.002))):
+        for r, (z, out) in enumerate(((tiers[0][0] + .060, -.040), (tiers[0][0] + .006, .020), (tiers[0][0] - reach * .70, .017), (tiers[0][0] - reach * .94, .012), (tiers[0][0] - reach, -.002))):
             add(f"drip{r}_{c}", on_cone(turn, z, out))
     for r in range(4):
         for c in range(DROPS):
