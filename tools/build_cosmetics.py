@@ -10092,12 +10092,10 @@ def snow_trunks():
                     cloth.add(f"pants{v}", points[v], weights[v])
             cloth.polygons.append([f"pants{v}" for v in f])
             cloth.stuff.append(PANTS)
-    # A loose waist, and straight down from the hips and the seat, instead of in and out with his body.
+    # One smooth taper from the waist to the hem, and straight down from the seat, instead of in and out with his body.
     for at in cloth.points.values():
-        if at.z > .95:
-            at.x *= 1.075
-        elif at.x > .22 and at.z > .83:
-            at.x = .219
+        if at.x > .215:
+            at.x = float(np.interp(at.z, (.670, .785, .854), (.241, .229, .216)))
         if at.z < .87 and at.y < -.05:
             at.y -= .024 if at.x > 0 else .012
     cloth.clear(PANTS, .66, .98, .008, arms=False)
