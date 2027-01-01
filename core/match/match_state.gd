@@ -179,6 +179,8 @@ func placement_limit() -> int:
 func win_goal() -> int:
 	if rules.race: # Only winning every round gets there, so all of them are raced.
 		return (rules.place_points[0] + rules.trick_points) * rules.rounds
+	if rules.deal_seconds > 0.0 and rules.rounds > 0: # The same for being the last one standing.
+		return rules.win_points * rules.rounds
 	return score_goal if rules.builder_vs_runners else rules.win_score
 
 

@@ -144,9 +144,9 @@ func _write_title(state: MatchState) -> void:
 		return
 	_title = "Round %d" % state.round_number
 	_subtitle = "First to %d wins" % _win_score
-	if state.rules.race:
+	if state.rules.race or state.rules.deal_seconds > 0.0:
 		_title = "Round %d of %d" % [state.round_number, state.rules.rounds]
-		_subtitle = "The most points after %d rounds wins" % state.rules.rounds
+		_subtitle = "The most %s after %d rounds wins" % ["points" if state.rules.race else "wins", state.rules.rounds]
 	if state.phase == MatchState.Phase.MATCH_OVER:
 		var winner := state.winner()
 		_title = "%s wins!" % state.players[winner].name if winner != 0 else "It's a draw!"

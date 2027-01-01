@@ -20,6 +20,7 @@ const NEVER := -1
 
 var started := NEVER ## The tick.
 
+var _round := 0 ## The one it blows in. Server only.
 var _clock := 0.0
 var _clear := 0.0 ## Fog density outside of it.
 var _deep := 0.0 ## How far into it the camera is, from 0 to 1.
@@ -118,6 +119,12 @@ func _physics_process(delta: float) -> void:
 	var game := get_tree().get_first_node_in_group(&"match") as Match
 	if game.state.phase != MatchState.Phase.FIGHT:
 		return
+	if _round != game.state.round_number: # The next round starts without it.
+		_round = game.state.round_number
+		if started != NEVER:
+			started = NEVER
+			_clock = 0.0
+			_begin.rpc(NEVER)
 	if started == NEVER:
 		if game.state.hold_left <= 0.0:
 			started = NetworkTime.tick + 1
