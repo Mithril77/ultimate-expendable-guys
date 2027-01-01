@@ -8,7 +8,7 @@ enum Level { NONE, THIN, THICK }
 const MARKS: Dictionary[Level, float] = {Level.NONE: 0.05, Level.THIN: 0.08, Level.THICK: 0.125}
 const LOOK_EVERY := 0.25 ## Seconds between looks for new clothes and moods.
 const LOBBY_PARTS: Dictionary[StringName, Array] = {
-	Laptop = [^"Laptop", ^"Screen"], Wardrobe = [^"Wardrobe"], Chests = [^"Chest", ^"RareChest", ^"CommonChest"]}
+	Laptop = [^"Laptop", ^"Screen"], Arcade = [^"ArcadeMachine"], Wardrobe = [^"Wardrobe"], Chests = [^"Chest", ^"RareChest", ^"CommonChest"]}
 
 @export var game: Match
 

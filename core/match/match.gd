@@ -20,7 +20,7 @@ const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const LOBBY_MAP := &"lobby"
 const CANNON_REACH := 2.4 ## From the middle of a player to the pig in it.
-const LOBBY_REACH := 2.4 ## For the laptop, the wardrobe and the chests.
+const LOBBY_REACH := 2.4 ## For the laptop, the arcade machine, the wardrobe and the chests.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
@@ -1992,12 +1992,12 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
-## What a player in the lobby can reach: Laptop, Wardrobe, Chests or nothing.
+## What a player in the lobby can reach: Laptop, Arcade, Wardrobe, Chests or nothing.
 func lobby_spot(player: Player) -> StringName:
 	var nearest := &""
 	var distance := LOBBY_REACH
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
-		for spot: StringName in [&"Laptop", &"Wardrobe", &"Chests"]:
+		for spot: StringName in [&"Laptop", &"Arcade", &"Wardrobe", &"Chests"]:
 			var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
 			if gap < distance:
 				nearest = spot

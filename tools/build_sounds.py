@@ -825,6 +825,73 @@ def _(i):
     return scattered(rope, 0.8, clicks)
 
 
+# ---- the arcade machine's own
+def chip(note, d, duty=0.5, fall=3.0):
+    """A note from an old sound chip."""
+    t = tt(d)
+    wave = np.where((t * pitch(note)) % 1 < duty, 1.0, -1.0) + 1 - 2 * duty
+    return filt(wave, 9000, "low", 1) * np.exp(-t * fall) * np.minimum(1, (d - t) / 0.01) * np.minimum(1, t / 0.002)
+
+def chip_bass(note, d):
+    t = tt(d)
+    return (4 * abs((t * pitch(note)) % 1 - 0.5) - 1) * np.minimum(1, (d - t) / 0.015) * np.minimum(1, t / 0.003)
+
+@sound("sir_square_song", 0.4)
+def _(i):
+    """28 bars at 140 beats a minute, the tempo in sir_square_run.gd. The level ends with its last chord, on beat 108."""
+    beat = 60 / 140
+    x = np.zeros(int(SR * beat * 116))
+
+    def put(at, part, loud):
+        n = int(at * beat * SR)
+        x[n:n + len(part)] += part[:len(x) - n] * loud
+
+    am, f, c, g = (57, 60, 64), (53, 57, 60), (48, 55, 64), (55, 59, 62)
+    bars = [am, f, c, g] * 3 + [f, g, am, am] + [am, c, g, f] * 2 + [f, g, am]
+    tune = {  # By bar, in eighths. 0 holds the note before it.
+        4: (69, 0, 72, 76, 0, 74, 72, 0), 5: (77, 0, 76, 72, 0, 69, 72, 0), 6: (76, 0, 79, 0, 76, 74, 72, 0), 7: (74, 0, 71, 74, 79, 0, 74, 0),
+        8: (81, 0, 79, 76, 0, 74, 76, 0), 9: (77, 0, 76, 77, 0, 81, 77, 0), 10: (79, 0, 76, 72, 76, 0, 79, 0), 11: (74, 76, 74, 71, 67, 0, 71, 0),
+        12: (69, 0, 0, 0, 72, 0, 0, 0), 13: (74, 0, 0, 0, 71, 0, 0, 0), 14: (76, 0, 0, 0, 0, 0, 74, 72), 15: (69, 0, 71, 0, 72, 0, 76, 0),
+        16: (81, 81, 0, 84, 0, 83, 81, 79), 17: (79, 79, 0, 84, 0, 79, 76, 0), 18: (83, 83, 0, 86, 0, 83, 79, 0), 19: (81, 0, 84, 81, 77, 0, 81, 0),
+        20: (81, 81, 0, 84, 0, 88, 86, 84), 21: (84, 0, 79, 84, 0, 79, 76, 79), 22: (83, 0, 86, 83, 0, 79, 83, 0), 23: (84, 83, 81, 77, 81, 0, 83, 0),
+        24: (81, 0, 77, 81, 84, 0, 81, 0), 25: (83, 0, 79, 83, 86, 0, 83, 0), 26: (88, 0, 84, 0, 81, 0, 76, 0)}
+    for bar, chord in enumerate(bars):
+        full, quiet = bar >= 4 and not 12 <= bar < 16, 12 <= bar < 16
+        for s in range(16):
+            put(bar * 4 + s / 4, chip(chord[(0, 1, 2, 1)[s % 4]] + (24 if s % 8 == 6 else 12), beat / 4, 0.25, 9), 0.16 if full else 0.24)
+        for e in range(8):
+            if bar >= 2 and not (quiet and e % 4):
+                put(bar * 4 + e / 2, chip_bass(chord[0] - 12 - (12 if chord[0] > 54 else 0) + (12 if e % 2 else 0), beat * (1.9 if quiet else 0.45)), 0.5)
+            if full:
+                put(bar * 4 + e / 2, burst(0.05, 6000, 12000, 90 if e % 2 else 140), 0.35)
+        for b in range(4):
+            if full or bar == 3 or bar == 15:
+                put(bar * 4 + b, thump(0.2, 50, 140, 18), 0.75)
+            if full and b % 2:
+                put(bar * 4 + b, burst(0.16, 900, 7000, 26), 0.6)
+        if bar in (3, 15):  # A roll into what comes next.
+            for s in range(8):
+                put(bar * 4 + 2 + s / 4, burst(0.1, 900, 7000, 34), 0.15 + 0.06 * s)
+        notes = tune.get(bar, ())
+        for e, note in enumerate(notes):
+            if note:
+                length = next((k for k in range(1, 8 - e) if notes[e + k]), 8 - e)
+                put(bar * 4 + e / 2, chip(note, beat * length / 2 * 0.95, 0.5, 1.6), 0.3)
+                put(bar * 4 + e / 2 + 0.75, chip(note, beat * length / 2 * 0.7, 0.25, 3), 0.07)  # An echo.
+    for note in (45, 57, 64, 69, 72, 76, 81):
+        put(108, chip(note, beat * 6, 0.5, 1.3), 0.2)
+    put(108, thump(0.4, 45, 140, 9), 0.9)
+    return np.tanh(x * 0.9)
+
+@sound("arcade_crash", 0.4)
+def _(i):
+    """Sir Square falling to pieces."""
+    t = tt(0.45)
+    fall = np.sign(np.sin(2 * np.pi * np.cumsum(90 + 620 * np.exp(-t * 9)) / SR))
+    grit = np.repeat(rg.uniform(-1, 1, len(t) // 12 + 1), 12)[:len(t)]
+    return (0.6 * fall + 0.8 * grit) * np.exp(-t * 8)
+
+
 def save(name, x, level, loop):
     if not loop:
         loud = np.convolve(abs(x), np.ones(441) / 441, "same")

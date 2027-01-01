@@ -23,6 +23,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
 | `core/ui/website/` | The website on the lobby's laptop, where the host sets up and starts a match |
+| `core/ui/arcade/` | The arcade machine in the lobby. A game extends `ArcadeGame` and is listed in `Arcade.GAMES` |
 | `core/ui/` | Outfit screen and HUD |
 
 ## What travels over the network

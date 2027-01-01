@@ -1115,7 +1115,7 @@ bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (la
 
 # --- Lobby -----------------------------------------------------------------------------
 LOBBY = PROPS.parent / "maps/lobby"
-LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512}
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024}
 PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
     "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
     "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
@@ -1548,6 +1548,44 @@ def decor_glow():
     if not hasattr(decor, "flames"):
         decor()
     return decor.flames
+
+
+def arcade():
+    """The arcade machine: 76 cm wide, with its back at z = 0 and its front towards +z. Also writes arcade.tscn, with its collision, and
+    the lit sign above its screen. The screen and the sign are in lobby.tscn."""
+    h, w = House(), .36
+
+    def striped(image, at):
+        v = at[..., 1] + at[..., 2] * .9
+        for low, high, stone in ((.72, .84, "gold"), (.88, .92, "bone"), (2.02, 2.1, "gold")):
+            image[(v > low) & (v < high)] = rgb(PLAIN[stone][5])
+
+    # The sides, from profiles of (depth, height).
+    for i, side in enumerate(([(0, 0), (.68, 0), (.68, .84), (0, .84)], [(0, .84), (.84, .84), (.84, .96), (0, 1.08)], [(0, 1.06), (.6, .985), (.46, 1.6), (0, 1.6)], [(0, 1.6), (.64, 1.6), (.6, 1.92), (0, 1.92)])):
+        h.put([Board([(-side[j][0], side[j][1]) for j in (1, 0, 3, 2)], w, w + .03, stone="soda red", stamp=f"right{i}", decal=striped)], turn=facing(90))
+        h.put([Board(side, w, w + .03, stone="soda red", stamp=f"left{i}", decal=striped)], turn=facing(-90))
+    h.put([Board(box(-w, w, .0, .1), .02, .6, stone="black", stamp="kick"), Board(box(-w, w, .1, .85), .02, .64, stone="dark iron", stamp="belly"), Board(box(-w, w, .85, .93), .02, .8, stone="dark iron", stamp="lip"),
+        Board(box(-w, w, .93, 1.9), .0, .06, stone="black", stamp="back"), Board(box(-w, w, 1.6, 1.9), .06, .58, stone="black", stamp="head"), Board(box(-w - .03, w + .03, 1.9, 1.94), 0, .62, stone="black", stamp="lid")])
+    h.put([Board(box(-.17, .17, .25, .62), .64, .66, stone="steel", stamp="coindoor")] + [Board(box(x - .045, x + .045, .44, .55), .66, .675, stone="black", stamp="coinslot") for x in (-.08, .08)]
+        + [Board(box(x - .006, x + .006, .47, .52), .675, .682, stone="gold", stamp="slotlight") for x in (-.08, .08)] + [Board(box(-.07, .07, .3, .38), .66, .67, stone="black", stamp="coinreturn")])
+    tilt = lambda degrees: np.array([[1, 0, 0], [0, np.cos(np.radians(degrees)), -np.sin(np.radians(degrees))], [0, np.sin(np.radians(degrees)), np.cos(np.radians(degrees))]])
+    dot = lambda x, y, r, stone: [Loft([(0, x, y, r * 1.35), (.008, x, y, r * 1.35)], -.1, "black"), Loft([(.008, x, y, r), (.02, x, y, r * .9)], .1, stone)]
+    deck = [Board(box(-w, w, -.18, .18), -.03, 0, stone="black", stamp="deck"), Loft([(0, -.2, 0, .045), (.01, -.2, 0, .04)], .1, "dark iron"), Loft([(.01, -.2, 0, .01), (.09, -.2, 0, .01)], .1, "steel"),
+        Loft([(.08, -.2, 0, .012), (.09, -.2, 0, .024), (.108, -.2, 0, .03), (.126, -.2, 0, .024), (.136, -.2, 0, .01)], .1, "soda red")]
+    for x, y, stone in ((.02, -.03, "gold"), (.12, .0, "soda red"), (.22, .0, "ice"), (.02, .07, "ice"), (.12, .1, "gold"), (.22, .1, "soda red")):
+        deck += dot(x, y, .022, stone)
+    h.put(deck, (0, .965, .655), tilt(10) @ LAID)
+    h.put([Board(box(-w, w, 0, .62), -.04, -.012, stone="black", stamp="bezel")] + [Board(o, -.02, .0, stone="dark iron", stamp="bezelrim") for o in framed(-.33, .33, .1, .5, .03)], (0, 1.0, .55), tilt(-13))
+    h.hull([(x, y, z) for x in (-.39, .39) for y in (0, 1.94) for z in (0, .8)])
+    h.scene("arcade", [], LOBBY)
+
+    sign = Image.new("RGB", (92, 34), "#B02A22")
+    d = ImageDraw.Draw(sign)
+    d.fontmode = "1"
+    d.rectangle((1, 1, 90, 32), outline="#FFD959")
+    d.text((46, 17), "ARCADE", "#FFD959", ImageFont.truetype(PROPS.parents[1] / "core/ui/theme/fonts/jersey_15.ttf", 30), "mm")
+    sign.save(LOBBY / "arcade_sign.png")
+    return h.parts
 
 
 # --- Character screen ------------------------------------------------------------------
