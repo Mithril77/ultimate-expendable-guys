@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://b3ht8n4qkx3ow"
+path="res://.godot/imported/super_punch_glove.obj-4166f0e79ba63268967084e478d41f68.mesh"
+
+[deps]
+
+files=["res://.godot/imported/super_punch_glove.obj-4166f0e79ba63268967084e478d41f68.mesh"]
+
+source_file="res://content/items/super_punch_gloves/super_punch_glove.obj"
+dest_files=["res://.godot/imported/super_punch_glove.obj-4166f0e79ba63268967084e478d41f68.mesh", "res://.godot/imported/super_punch_glove.obj-4166f0e79ba63268967084e478d41f68.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

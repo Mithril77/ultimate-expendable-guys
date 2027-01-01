@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/super_punch_gloves/super_punch_gloves.tscn" id="scene"]
+[ext_resource type="PackedScene" path="res://content/items/super_punch_gloves/super_punch_glove.tscn" id="glove"]
+[ext_resource type="Texture2D" path="res://content/items/super_punch_gloves/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="punch"]
+script = ExtResource("attack")
+move = &"box"
+sound = &"punch"
+damage = 35
+reach = 1.7
+arc_degrees = 70.0
+hit_delay = 0.2
+duration = 0.57
+cooldown = 1.2
+knockback = 20.0
+knockout_chance = 0.25
+
+[sub_resource type="Resource" id="shove"]
+script = ExtResource("attack")
+move = &"shove"
+damage = 0
+reach = 1.8
+arc_degrees = 80.0
+hit_delay = 0.45
+duration = 1.5
+knockback = 10.0
+knockout_chance = 0.2
+
+[resource]
+script = ExtResource("script")
+display_name = "Super Punch Gloves"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+sound_material = &"cloth"
+light = SubResource("punch")
+heavy = SubResource("shove")
+glove = ExtResource("glove")

@@ -1924,6 +1924,74 @@ def skateboard():
     return parts, False, PROPS.parent / "items/skateboard", 512
 
 
+def glove(name, side=1, offset=HERE, lean=STANDING):
+    """A padded glove with its fingers up +Y and the back of the hand towards +z. `side` is 1 for the right one, -1 for the left."""
+    rng = np.random.default_rng(31)
+    great = name == "super_punch_gloves"
+    leather, cuff = ("padding", "mud") if great else ("black", "cast iron")
+    scuffs = [(rng.uniform(-.09, .09), rng.uniform(-.02, .11), rng.uniform(.008, .016)) for _ in range(7)]
+    worn = rgb(PLAIN[leather][6])
+
+    def scuffed(image, at):
+        a = np.floor((at - offset) @ lean * 128) / 128
+        on = np.zeros(a.shape[:-1], bool)
+        for x, y, r in scuffs:
+            on |= (abs(a[..., 0] - x) < r) & (abs(a[..., 1] - y) < r * .5)
+        image[on] = worn
+
+    def laced(image, at):
+        """Two bands round the cuff, and crossed laces on the palm side."""
+        a = np.floor((at - offset) @ lean * 128) / 128
+        image[abs(a[..., 1] + .155) < .008] = rgb(PLAIN["gold potion"][4] if great else CREAM[4])
+        way = np.mod(a[..., 1] * 32, 2)
+        image[(a[..., 2] < -.03) & (abs(abs(a[..., 0]) - abs(way - 1) * .03) < .008)] = rgb(CREAM[4])
+
+    back, foot = (0, 0, 1), (0, -.175, 0)
+    parts = [
+        sweep(foot, (0, 0, 0), [(0, 0, 0, .06), (.012, 0, 0, .068), (.08, 0, 0, .06), (.1, 0, 0, .05)], 0, cuff, back, decal=laced),
+        sweep(foot, (0, 0, 0), [(.07, 0, 0, .05), (.095, 0, .002, .074), (.15, 0, .006, .09), (.215, 0, .004, .094), (.262, 0, -.006, .078), (.285, 0, -.016, .046)], .02, leather, back, decal=scuffed),
+        # The fingers, curled over into the palm.
+        sweep((-.085, .05, -.055), (.085, .05, -.055), [(0, 0, 0, .026), (.02, 0, 0, .046), (.15, 0, 0, .046), (.17, 0, 0, .026)], -.1, leather, back),
+        sweep((-side * .07, -.065, -.02), (-side * .098, .065, -.05), [(0, 0, 0, .022), (.025, 0, 0, .035), (.1, 0, 0, .038), (.13, 0, 0, .022)], .1, leather, back),
+    ]
+    if great:  # An iron plate over the knuckles, with four brass studs.
+        parts.append(limb((-.085, .088, .03), (.085, .088, .03), .036, .034, .0, "dark iron", (0, .55, .83)))
+        for x in (-.06, -.02, .02, .06):
+            parts.append(sweep((x, .1, .045), (x, .129, .088), [(0, 0, 0, .017), (.033, 0, 0, .016), (.045, 0, 0, .007)], .05, "gold potion", back))
+    return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
+
+
+def glove_pair(name):
+    """Both gloves, knotted together by their laces. Upside down, that is how they hang on a back, one a little lower."""
+    knot = np.array([0, -.36, -.11])
+    parts = [sweep(knot - [0, .024, 0], knot + [0, .024, 0], [(0, 0, 0, .012), (.012, 0, 0, .022), (.036, 0, 0, .022), (.048, 0, 0, .012)], 0, "rope", (0, 0, 1))]
+    for side in (-1, 1):
+        a = np.radians(-9 * side)
+        lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+        offset = np.array([side * .105, side * .03, 0])
+        parts += glove(name, side, offset, lean)
+        for x in (-.035, .035):
+            parts.append(limb(lean @ [x, -.16, -.045] + offset, knot, .008, .008, 0, "rope"))
+        parts.append(limb(knot, knot + [side * .05, .075, .02], .007, .007, .1, "rope"))  # A loose end.
+    return parts, False, PROPS.parent / "items" / name, 512
+
+
+def boxing_gloves():
+    return glove_pair("boxing_gloves")
+
+
+def boxing_glove():
+    return glove("boxing_gloves"), False, PROPS.parent / "items/boxing_gloves", 256
+
+
+def super_punch_gloves():
+    return glove_pair("super_punch_gloves")
+
+
+def super_punch_glove():
+    return glove("super_punch_gloves"), False, PROPS.parent / "items/super_punch_gloves", 256
+
+
 def item_icon(name, turn, scale, middle):
     """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left."""
     folder = PROPS.parent / "items" / name
@@ -3430,7 +3498,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3444,6 +3512,8 @@ if __name__ == "__main__":
             a, b = np.radians(-45), np.radians(145)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
+        if name in ("boxing_gloves", "super_punch_gloves"):
+            item_icon(name, np.diag([-1., -1., 1.]), 112, np.array([0, -.115, 0]))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
