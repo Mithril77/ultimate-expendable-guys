@@ -1905,11 +1905,12 @@ blade2 blade3 low7 low6
     return points, polygons, paint, None, weights
 
 
-def fitted_tee(collar=(.40,) * 7):
+def fitted_tee(collar=(.40,) * 7, tucked=False):
     """A skintight T-shirt that ends right at the waistline, with short, snug sleeves. collar: how far below the neck it starts, from the front round.
+    tucked: tighter still, and it goes on inside whatever she wears below.
     Returns its points, polygons and weights, the spots along the collar, and tee_tones() for it. It is pulled straight across the bust and follows her down to the waist, with her skin under it."""
     THICK = .003
-    parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3")
+    parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3") + (("navel", "band", "side") if tucked else ())
     called = {i: name for name, i in body.points.items()}
     chosen = [tuple(f) for f in body.faces if all(called[v].startswith(parts) for v in f)]
     necks, ends = [], {}
@@ -1924,16 +1925,16 @@ def fitted_tee(collar=(.40,) * 7):
         for i in range(7):  # The collar, a little below the neck.
             move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], collar[i])
         # The sleeves are snug, and only stand off a little at the end.
-        for row, by, t in (("arm1", .004, 0), ("arm2", .007, 0), ("arm3", .012, .12)):
+        for row, by, t in (("arm1", .005, 0), ("arm2", .011, 0), ("arm3", .009, 0)) if tucked else (("arm1", .004, 0), ("arm2", .007, 0), ("arm3", .012, .12)):
             here = {k: body.verts[body.points[row + k]].lerp(body.verts[body.points[row[:3] + str(int(row[3]) + 1) + k]], t) for k in "pqrstv" if row + k in points}
             middle = sum(here.values(), Vector()) / len(here)
             for k, at in here.items():
                 way = (at - middle).normalized()
-                points[row + k] = at + way * by * (1 if way.x > -.3 else .35) + Vector((by * .35, 0, by * .15 if way.x > .3 else 0))
+                points[row + k] = at + way * by * (1 if way.x > -.3 or tucked else .35) + Vector((by * .35, 0, by * .15 if way.x > .3 else 0))
         # Below the shoulders it doesn't follow every curve, or it would look painted on. Smooth panels, from the front round to the back:
         # tight straight across the bust, then along her ribs and waist, and over the top of whatever she wears below.
         for name in list(points):
-            if name.startswith(("sternum", "pec", "under", "rib", "waist", "bust")):
+            if name.startswith(("sternum", "pec", "under", "bust") if tucked else ("sternum", "pec", "under", "rib", "waist", "bust")):
                 del points[name], weights[name]
         rows = {"high": (1.352, {"chest": 1}, ((0, .046), (.036, .054), (.074, .050))),
                 "top": (1.316, {"chest": 1}, ((0, .084), (.036, .092), (.072, .095), (.108, .086))),
@@ -1945,6 +1946,13 @@ def fitted_tee(collar=(.40,) * 7):
                 "over": (1.030, {"hips": .45, "spine": .55}, ((0, .1180), (.046, .1170), (.094, .1060), (.127, .063), (.1390, -.008), (.125, -.064), (.079, -.100), (0, -.090))),
                 "lap": (1.002, {"hips": .6, "spine": .4}, ((0, .1225), (.046, .1215), (.100, .1130), (.136, .071), (.1510, -.008), (.137, -.073), (.084, -.114), (0, -.103))),
                 "hem": (.966, {"hips": .75, "spine": .25}, ((0, .1225), (.050, .1245), (.110, .1200), (.144, .082), (.158, -.007), (.146, -.080), (.087, -.127), (0, -.112)))}
+        if tucked:
+            for name in points:  # Closer to her skin towards the bottom, to stay inside what she wears below.
+                if name.startswith(("waist", "navel", "band", "side")):
+                    points[name] = points[name].lerp(body.verts[body.points[name]], .3 if name.startswith("waist") else .6)
+            for row in ("rib", "mid", "hip", "over", "lap", "hem"):
+                del rows[row]
+            rows["low"] = (1.205, {"chest": .85, "spine": .15}, ((0, .1080), (.036, .1090), (.078, .1020), (.114, .066), (.118, -.010), (.108, -.070), (.066, -.090), (0, -.085)))
         for row, (z, weight, spots) in rows.items():
             for i, (x, y) in enumerate(spots):
                 points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
@@ -1970,22 +1978,29 @@ arm2p arm2v low4
 arm2v arm2t low5 low4
 arm2t blade2 low6 low5
 blade2 blade3 low7 low6
-""".strip().splitlines() + [f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}" for a, b in (("low", "rib"), ("rib", "mid"), ("mid", "hip"), ("hip", "over"), ("over", "lap"), ("lap", "hem")) for i in range(7)]:
+""".strip().splitlines() + (["low0 low1 rib0", "low1 low2 rib1 rib0"] + [f"low{i + 1} low{i + 2} rib{i + 1} rib{i}" for i in range(1, 6)] if tucked else  # From there down, her own shape.
+                                            [f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}" for a, b in (("low", "rib"), ("rib", "mid"), ("mid", "hip"), ("hip", "over"), ("over", "lap"), ("lap", "hem")) for i in range(7)]):
             panel.face(line, 0, (.01, -.010, 1.25))
-        panel.clear(0, .97, 1.385, THICK, arms=False)
+        panel.clear(0, 1.165 if tucked else .97, 1.385, THICK, arms=False)
         necks.extend(tuple(points[f"base{i}"]) for i in range(7))
         ends["shoulder"] = np.mean([body.verts[body.points["arm1" + k]] for k in "pqrst"], 0)
         ends["sleeve"] = np.mean([points["arm3" + k] for k in "pqrstv"], 0)
         return [tuple(f) for f in panel.polygons]
 
     points, polygons, weights = second_skin(chosen, THICK, reshape, 1.260)
-    return points, polygons, weights, necks, lambda p, n: cosmetics.tee_tones(p, n, necks, .966, .126, ends["shoulder"], ends["sleeve"])
+    return points, polygons, weights, necks, lambda p, n: cosmetics.tee_tones(p, n, necks, .900 if tucked else .966, .126, ends["shoulder"], ends["sleeve"])
 
 
 def band_tee():
-    """The fitted T-shirt, with the print of a band from the lobby's posters."""
-    points, polygons, weights, _, tones = fitted_tee()
-    return points, polygons, lambda p, n, soft, _: cosmetics.print_tee(p, n, tones(p, n), 167), None, weights
+    """The fitted T-shirt, skintight and tucked in, with the print of a band from the lobby's posters."""
+    points, polygons, weights, _, tones = fitted_tee(tucked=True)
+
+    def paint(p, n, soft, _):
+        flat = n.copy()
+        flat[:, 2] = np.where(n[:, 1] < -.3, np.maximum(n[:, 2], -.3), n[:, 2])  # No shadow across the small of her back.
+        return cosmetics.print_tee(p, n, tones(p, flat), 167)
+
+    return points, polygons, paint, None, weights
 
 
 def work_polo(chain):

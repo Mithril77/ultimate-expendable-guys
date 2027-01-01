@@ -1639,6 +1639,15 @@ def baggy_jeans():
     return trousers(legs, folds, paint, waist=.976)
 
 
+def muscle_tones(p, n, soft):
+    """The muscles that show through tight cloth: the skin's own light and dark, a step up or down, from 0 to 5."""
+    ramp = np.array([rgb(c) for c in SKIN])
+    ramp = np.concatenate([ramp, ramp * .78 + BLOOD * .22])
+    under = paint_skin(p, n, soft, np.zeros(len(p), bool)).astype(float)
+    tone = np.argmin(np.linalg.norm(under[:, None] - ramp[None], axis=2), axis=1) % len(SKIN)
+    return np.where((np.hypot(p[:, 0], p[:, 2] - 1.066) < .02) & (n[:, 1] > .3), 3, tone)  # But no navel.
+
+
 def compression_shirt():
     """A tight, short-sleeved shirt: the body's own polygons, let out a little, so it moves just like the skin."""
     called = {i: name for name, i in body.points.items()}
@@ -1697,13 +1706,8 @@ def compression_shirt():
 
     def paint(p, n, soft, _):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        # The muscles underneath show through: the skin's own light and dark, a step up or down.
-        ramp = np.array([rgb(c) for c in SKIN])
-        ramp = np.concatenate([ramp, ramp * .78 + BLOOD * .22])
-        under = paint_skin(p, n, soft, np.zeros(len(p), bool)).astype(float)
-        tone = np.argmin(np.linalg.norm(under[:, None] - ramp[None], axis=2), axis=1) % len(SKIN)
+        tone = muscle_tones(p, n, soft)
         deep = np.floor(forward * DENSITY + .5)
-        tone = np.where((np.hypot(side, z - 1.066) < .02) & (n[:, 1] > .3), 3, tone)  # But no navel.
         down = ((np.stack([side, forward, z], 1) - shoulder) @ (elbow - shoulder)) / (elbow - shoulder).length_squared
         tone = np.where((side < .2) & (np.abs(n[:, 0]) > .6) & (deep == -1) & (z < 1.28), 1, tone)  # The side seam.
         tone = np.where((side > .215) & (down > .47) & (down < .50), 1, tone)
@@ -2004,12 +2008,21 @@ def loose_tee(neck):
 
 
 def band_tee():
-    """A T-shirt that follows him loosely, with the print of a band from the lobby's posters."""
-    chest, collar = {"chest": 1}, {"chest": .75, "clavicle": .25}
-    neck = [((0, .10, 1.446), chest), ((.044, .09, 1.452), chest), ((.074, .04, 1.484), collar), ((.092, -.008, 1.508), collar),
-            ((.066, -.084, 1.500), collar), ((0, -.105, 1.486), chest)]
-    points, polygons, weights, tones = loose_tee(neck)
-    return list(points.values()), polygons, lambda p, n, soft, _: print_tee(p, n, tones(p, n), 176), [False] * len(polygons), [weights[n] for n in points]
+    """A skintight T-shirt, tucked in like the compression shirt, with the print of a band from the lobby's posters."""
+    points, polygons, _, second, weights = compression_shirt()
+    for i, at in enumerate(points):  # Closer to his skin at the waist, to stay inside a belt.
+        if at.z < 1.12:
+            points[i] = at.lerp(min(body.verts, key=lambda skin: (skin - at).length), .5)
+    neck = [(body.verts[body.points[f"base{i}"]]) for i in range(6)]
+    shoulder = sum((body.verts[body.points["arm1" + k]] for k in "pqrst"), Vector()) / 5
+    cuff = sum((body.verts[body.points["arm2" + k]].lerp(body.verts[body.points["arm3" + k]], .72) for k in "pqrstv"), Vector()) / 6
+
+    def paint(p, n, soft, _):
+        tone, sleeve, along = tee_tones(p, n, neck, .905, .200, shoulder, cuff)
+        muscles = np.array([1, 2, 2, 3, 3, 4])[muscle_tones(p, n, soft)]
+        return print_tee(p, n, (np.where(tone == 3, muscles, tone), sleeve, along), 176)
+
+    return points, polygons, paint, second, weights
 
 
 def plate_edge(p, segments):
