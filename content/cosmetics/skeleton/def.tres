@@ -11,6 +11,7 @@ slot = &"skin"
 rarity = 2
 achievement = &"killed_by_skeleton"
 shared = true
+replaces = Array[StringName]([&"face"])
 bone = &""
 bones = ExtResource("bones")
 her_bones = ExtResource("her_bones")

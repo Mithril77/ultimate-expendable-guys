@@ -27,6 +27,7 @@ const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
 var by_hand := false
+var jumping_no_scope := false ## Only on the server: from a scoped rifle, by someone in the air who wasn't looking through the scope.
 var dart: ItemDef ## Or a slingshot, longbow or gun, whose shots fly the same way. Null for arrows and pucks.
 var is_puck := false
 var attack: AttackDef

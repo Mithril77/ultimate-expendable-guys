@@ -177,3 +177,10 @@ func test_modes_have_what_the_website_shows() -> void:
 		check(mode.description != "" and mode.icon != null, "%s: no description or icon" % mode.id)
 		for setting in mode.settings:
 			check(int(mode.rules.get(setting)) in MatchRules.SETTINGS[setting].choices, "%s: its own %s is not a choice" % [mode.id, setting])
+
+
+func test_a_robot_has_no_hair_or_face() -> void:
+	var shown := Outfit.shown(Outfit.cleaned({skin = &"robot", hair = &"wolf_cut", beard = &"long_beard", hat = &"bucket", upper = &"linen_shirt"}))
+	for slot: StringName in [&"eyes", &"hair_color", &"hair", &"beard", &"face", &"under"]:
+		check_equal(shown[slot], &"")
+	check_equal([shown.skin, shown.hat, shown.upper], [&"robot", &"bucket", &"linen_shirt"])

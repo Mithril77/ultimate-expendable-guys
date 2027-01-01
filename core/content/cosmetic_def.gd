@@ -41,7 +41,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var drawn_brows := false ## Only for faces: the paint has eyebrows, instead of the ones that match the hair.
 @export var shared := false ## Only for hats, and skin, eye and hair colours, in content/cosmetics: the female can wear it too, and owning it counts for both.
 @export var hair_fit := HairFit.LOOSE ## Only for hats, and costumes that replace them.
-@export var replaces: Array[StringName] = [] ## Only for uppers: whole costumes that are worn alone. These slots stay empty while it is on: hat, lower.
+@export var replaces: Array[StringName] = [] ## For uppers that are whole costumes: hat, lower. For skins: what has no place on them. These slots stay empty while it is on, and the character screen leaves them out.
 @export var bares_chest := false ## Only for uppers that take the place of a bra: the upper half of the undergarments doesn't show around them.
 @export var hides_beard := false ## Only for hats that close over the chin, and costumes like that.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
@@ -215,6 +215,7 @@ func _paint_body(skeleton: Skeleton3D, on_female: bool) -> void:
 			mat.set_shader_parameter(layer, own)
 			if slot == &"skin":
 				mat.set_shader_parameter(&"hollow", bones != null)
+				mat.set_shader_parameter(&"eyeless", &"eyes" in replaces)
 			if slot == &"under":
 				mat.set_shader_parameter(&"under_upper", upper)
 	if slot == &"skin": # Also for the eyelids, and hair that is already on.

@@ -675,9 +675,12 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 		_dirty = true
 		_count(id, "shots")
 		var from := player.shot_from(aside)
+		var jumping_no_scope := held.scope_fov > 0.0 and not zoomed and not state.is_riding(id) and player.ground_below(Player.SOLID_MASK) == null
 		for i in held.pellets:
 			var aim := _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0)) if held.spread > 0.0 else from.basis
 			shoot_arrow(Transform3D(aim, from.origin), id, true, held.id if held.is_dart or held.is_bow or held.stone or held.bullet else &"")
+			if jumping_no_scope:
+				(get_node("Arrow%d" % _arrows_shot) as Arrow).jumping_no_scope = true
 		if attack.self_knockback:
 			player.knock_back(from.basis.z * attack.knockback * held.pellets * attack.self_knockback_share)
 	elif attack.shoots_puck:
@@ -1725,6 +1728,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 	var strike := Callable()
 	var struck: Node3D
 	var spot := Vector3.ZERO
+	var in_the_head := false
 	for id: int in _hittable():
 		var target := get_player(id)
 		if target == null or arrow.by_hand and id == arrow.by:
@@ -1740,6 +1744,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			var ko := maxf(arrow.attack.head_knockout_chance, arrow.attack.knockout_chance) if on_head else arrow.attack.knockout_chance
 			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head, arrow.cause())
 			struck = target
+			in_the_head = on_head
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
 		var near := _pass_pig(found, from, to)
@@ -1763,6 +1768,8 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 		return false
 	if strike.call() and arrow.by_hand: # Not for the autocrossbows they placed.
 		_confirm_hit(arrow.by)
+		if struck is Player and in_the_head and arrow.jumping_no_scope and state.players.has(arrow.by):
+			_receive_achievement.rpc_id(arrow.by, &"jumping_no_scope")
 	if struck is Player or struck is Pig or state.items.any(func(item: Dictionary) -> bool: return str(item.uid) == struck.name):
 		_stick_arrow.rpc(arrow.name, struck is Player, struck.name, struck.global_transform.affine_inverse() * spot)
 	else:

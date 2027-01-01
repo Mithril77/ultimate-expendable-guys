@@ -14,6 +14,7 @@ const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"click_ad": {title = "100% Real", description = "Click the ad for free skins."},
 	&"finish_parkour": {title = "Head in the Clouds", description = "Finish the lobby parkour and press the red button."},
 	&"killed_by_skeleton": {title = "Bone Appetit", description = "Get killed by a skeleton."},
+	&"jumping_no_scope": {title = "Hack3r", description = "Hit a player in the head with a scoped rifle, in mid-air and without scoping in."},
 	&"beat_sir_square": {title = "Fair and Square", description = "Finish Sir Square on the arcade machine."},
 	&"survive_pig_panic": {title = "Hog Wild", description = "Last 6 minutes in Pig Panic on the arcade machine."},
 	&"win_ivory_keep": {title = "King of the Castle", description = "Win Fast Food Feud for Ivory Keep, on the red team."},

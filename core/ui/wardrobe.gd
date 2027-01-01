@@ -25,8 +25,7 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 
 ## Slot -> [its choice, its swatches]
 var _rows: Dictionary[StringName, Array] = {}
-var _beard: Control ## Its whole section. Only for the male.
-var _face: Control ## Its whole section. Not for a skeleton.
+var _sections: Dictionary[StringName, Control] = {} ## By slot. Each with its title.
 var _hide_under: CheckBox
 
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
@@ -55,7 +54,6 @@ func _select_body(female: bool) -> void:
 
 func _refresh() -> void:
 	(($Body/Female if _outfit.female else $Body/Male) as Button).set_pressed_no_signal(true)
-	_beard.visible = not _outfit.female
 	_hide_under.set_pressed_no_signal(_outfit.hide_under)
 	stage.dress(_outfit)
 	for slot in Outfit.SLOTS:
@@ -135,10 +133,7 @@ func _add_section(slot: StringName, page: Container) -> void:
 
 	page.add_child(section)
 	_rows[slot] = [choice, swatches]
-	if slot == &"beard":
-		_beard = section
-	elif slot == &"face":
-		_face = section
+	_sections[slot] = section
 
 
 func _set_hide_under(hide: bool) -> void:
@@ -228,7 +223,8 @@ func _choose(slot: StringName, id: StringName) -> void:
 			for color in Outfit.colors(base):
 				swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
 	if slot == &"skin":
-		_face.visible = def.bones == null
+		for other in _sections: # Only he has beards.
+			_sections[other].visible = other not in def.replaces and not (other == &"beard" and _outfit.female)
 	if id != _outfit[slot]:
 		_outfit[slot] = id
 		Outfit.save(_outfit)

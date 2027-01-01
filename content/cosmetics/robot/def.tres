@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/robot/robot.glb" id="bones"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/robot/robot_her.glb" id="her_bones"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Robot"
+slot = &"skin"
+rarity = 2
+achievement = &"jumping_no_scope"
+shared = true
+replaces = Array[StringName]([&"eyes", &"hair_color", &"hair", &"beard", &"face", &"under"])
+bone = &""
+bones = ExtResource("bones")
+her_bones = ExtResource("her_bones")
+swatches = Array[Color]([Color(0.149, 0.208, 0.325, 1)])

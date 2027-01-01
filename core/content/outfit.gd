@@ -57,10 +57,13 @@ static func shown(outfit: Dictionary) -> Dictionary:
 	return result
 
 
-## Whether they wear a costume that leaves no room for anything in this slot.
+## Whether they wear a costume, or a skin that is no human's, that leaves no room for anything in this slot.
 static func is_replaced(outfit: Dictionary, slot: StringName) -> bool:
-	var upper: CosmeticDef = Registry.cosmetics.get(outfit.get("upper", &""))
-	return upper != null and slot in upper.replaces
+	for wearing: String in ["upper", "skin"]:
+		var def: CosmeticDef = Registry.cosmetics.get(outfit.get(wearing, &""))
+		if def and slot in def.replaces:
+			return true
+	return false
 
 
 static func _fallback(slot: StringName, female: bool) -> StringName:
