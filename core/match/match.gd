@@ -4,7 +4,7 @@ extends Node3D
 ## Server: runs the rules, then broadcasts a full snapshot after every change.
 ## Everyone: rebuilds players and props from the latest snapshot.
 
-signal killed(who: String, cause: StringName) ## Someone died. `cause` is the item, prop or status that did it, or &"".
+signal killed(who: String, cause: StringName, by: String) ## Someone died. `cause` is the item, prop or status that did it, or &"". `by` is who else did it, or "".
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
 signal achieved(achievement: StringName) ## The local player has just earned this for the first time.
@@ -583,7 +583,8 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 			var fling := (push * HAT_FLING).limit_length(HAT_FLING_LIMIT) + Vector3.UP * HAT_FLING_LIFT
 			fling += Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * HAT_FLING_SIDE
 			state.lose_hat(player_id, head, player.velocity + fling, player.rotation.y)
-			_show_kill.rpc(state.players[player_id].name, cause)
+			var killer: String = state.players[by].name if by != player_id and state.players.has(by) else ""
+			_show_kill.rpc(state.players[player_id].name, cause, killer)
 		return true
 	return false
 
@@ -1686,8 +1687,8 @@ func _splash(at: Vector3) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func _show_kill(who: String, cause: StringName) -> void:
-	killed.emit(who, cause)
+func _show_kill(who: String, cause: StringName, by: String) -> void:
+	killed.emit(who, cause, by)
 
 
 @rpc("authority", "call_local", "unreliable")

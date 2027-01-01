@@ -10,6 +10,7 @@ const NAME_FILE := "user://player.cfg" ## Next to the unlocks.
 const CLEAR_SECONDS := 0.6 ## For the dark after a round to go away.
 
 var _dark := ColorRect.new()
+var _feed := KillFeed.new()
 
 @onready var _stage: Control = $Stage
 @onready var _logo: Control = $Logo
@@ -59,10 +60,9 @@ func _ready() -> void:
 		game.request_start()
 		_using_laptop = false)
 	game.changed.connect(_refresh_slots)
-	var feed := KillFeed.new()
-	add_child(feed)
-	move_child(feed, _dark.get_index()) # Goes dark with the rest.
-	game.killed.connect(feed.add)
+	add_child(_feed)
+	move_child(_feed, _dark.get_index()) # Goes dark with the rest.
+	game.killed.connect(_feed.add)
 	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
 	add_child(popups)
 	game.achieved.connect(popups.pop)
@@ -384,6 +384,7 @@ func _process(delta: float) -> void:
 				continue
 			lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
+	_feed.position.y = _scores.position.y + _scores.get_minimum_size().y + 16.0 # Under them, however many there are.
 
 
 ## Goes dark as fast as the match says, and clears up again by itself. The headline stays readable.
