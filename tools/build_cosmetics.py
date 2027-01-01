@@ -145,12 +145,12 @@ COLORS["hi_vis_vest"] = ("HI_VIS", [NEON_ORANGE + ["6b7a2c", "93a447", "a9b862"]
 HARD_HAT = ["3f2c0f", "6a4b18", "957026", "b28b36", "c2a04f", "cfb471"] + ["121213", "1d1d1f", "2a2a2d"]
 COLORS["hard_hat"] = ("HARD_HAT", [NEON_ORANGE + HARD_HAT[6:], NEON_GREEN + HARD_HAT[6:], ["4a4740", "7a756a", "9b9589", "b0a99c", "c3bdb0", "d0cabd"] + HARD_HAT[6:]])  # Orange, green, white.
 DUNCE = ["15130f", "2a2620", "6d6555", "8f8672", "aea48d", "c4bba4", "d3cbb6"]  # Ink, then paper.
-# The cuff's yarn, the crown's, the pale one and the accent, each dark to light, then the lining.
-KNIT = ["141c2b", "1f2b40", "2b3a53", "13231c", "1d3429", "294738", "94724a", "b8935f", "d0ae7a", "4c2c28", "683f38", "7f5148", "10151f"]
+# The main yarn, the pale stripes and the one between them, each dark to light, then the lining. With two colours, the one between is the main yarn.
+KNIT = ["141c2b", "1f2b40", "2b3a53", "94724a", "b8935f", "d0ae7a", "13231c", "1d3429", "294738", "10151f"]  # Navy, tan and green.
 COLORS["knit_hat"] = ("KNIT", [
-    ["2f0e11", "481619", "5f2022", "17171a", "242428", "323237", "9a8d75", "beb195", "d6cbb0", "7c5218", "a06d22", "b98634", "1f0a0c"],  # Maroon, charcoal, cream and mustard.
-    ["17181b", "26282c", "36393e", "2a3a48", "3a4f60", "4c6477", "8f918f", "b4b6b3", "cfd0cb", "6b2c14", "8f3f1e", "aa552e", "101113"],  # Charcoal, slate blue, pale grey and rust.
-    ["18261a", "253826", "344b33", "2b1c13", "412b1d", "553a29", "9a8660", "bda87d", "d4c19a", "7f3c12", "a5531c", "bf6b2e", "101a11"]])  # Forest green, brown, oat and orange.
+    ["2f0e11", "481619", "5f2022", "9a8d75", "beb195", "d6cbb0", "2f0e11", "481619", "5f2022", "1f0a0c"],  # Maroon and cream.
+    ["17181b", "26282c", "36393e", "8f918f", "b4b6b3", "cfd0cb", "6b2c14", "8f3f1e", "aa552e", "101113"],  # Charcoal, pale grey and rust.
+    ["18261a", "253826", "344b33", "9a8660", "bda87d", "d4c19a", "18261a", "253826", "344b33", "101a11"]])  # Forest green and oat.
 CONE_TONES = NEON_ORANGE + ["1c0b04", "3a1506"] + ["77736a", "a39f95", "b8b3a7"]
 COLORS["traffic_cone"] = ("CONE_TONES", [NEON_GREEN + ["0c1604", "1c3207"] + CONE_TONES[8:]])
 BRASS = ["4a3518", "7a5b2a", "a08044"]
@@ -8335,7 +8335,7 @@ def knit_hat():
     fine = np.linspace(0, along[-1], 200)
     curve = np.stack([np.interp(fine, along, outline[:, k]) for k in (0, 1)], 1)
     # Where each stripe ends, and its yarn.
-    ENDS, YARNS = np.array([.030, .044, .060, .069, .084, .101, .112, .125]), np.array([1, 3, 2, 1, 2, 0, 3, 2, 1])
+    ENDS, YARNS = np.array([.028, .046, .066, .084]), np.array([0, 1, 2, 1, 0])
 
     def paint(p, n, stuff):
         q = (p - np.array(rim)) @ back
@@ -8352,8 +8352,8 @@ def knit_hat():
         link = np.mod(np.floor((q[:, 2] - .008 * rib) * DENSITY), 3) == 0
         cuff = 1 + ((rib < .4) & ~link) - ((rib > .72) | (q[:, 2] < .002))
         edge = (q[:, 2] > .0585) & (n[:, 2] > -.2)
-        cuff = np.where(edge, 6 + (rib < .8) + (rib < .35), cuff)
-        return dye(KNIT, np.select([stuff == LINING, stuff == CUFF], [12, cuff], crown))
+        cuff = np.where(edge, 3 + (rib < .8) + (rib < .35), cuff)
+        return dye(KNIT, np.select([stuff == LINING, stuff == CUFF], [9, cuff], crown))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
     return points, polygons, painted, second, None, None, None, None, False
