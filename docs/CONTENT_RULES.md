@@ -26,6 +26,8 @@ Folders are discovered automatically and `tests/test_content.gd` checks them. Co
 
 **Armor** is one model with the cloth under it, made with `Cloth` too: see `chainmail()` in `tools/build_cosmetics.py`. Its `plate()` puts every plate on a single bone, so steel never bends, and neighbouring plates overlap to hide the gaps as they turn. Over the shoulder those are `clavicle`, `shoulder` and `upper_arm`, from the top down.
 
+**Finer textures:** a rare cosmetic that the owner wants more detailed can be painted at twice the usual pixels: list it in `FINE` in `tools/build_cosmetics.py` and have its paint function count pixels by that, like `azure_plate()`.
+
 **Undergarments** (slot `under`) are always painted on the body, never a 3D piece, so they have no scene. Their `skin` and `colors` hold only the cloth, see-through elsewhere, and go over the skin colour. They are made by `tools/build_undergarments.py` for both. Run it again after changing a body or its paint. A new one, and a new face, needs `mipmaps/generate=true` in its `.png.import`, or it shimmers from afar.
 
 **Skin colours** (slot `skin`) are for both bodies, like hats: a cosmetic each in `content/cosmetics/`, with `shared`, `skin` for his bare body and `her_skin` for hers. To add one, add its palette to `SKINS` in `tools/build_undergarments.py`, run that, and copy `bronze/def.tres`. The ink of `tattooed` is drawn in `tools/tattoos.py`, at four times the usual pixels so that its lines read. One that replaces the whole body has `bones` and `her_bones` instead: see `skeleton`, made by `tools/build_skeleton.py`. Never paint skin into anything else: hair that it shows through goes in `ON_SKIN` in `tools/build_cosmetics.py` and sets `on_skin`.

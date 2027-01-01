@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/azure_plate/azure_plate.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Azure Knight's Plate"
+slot = &"upper"
+rarity = 2
+bone = &""
+on_skin = true
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+swatches = Array[Color]([Color(0.180, 0.294, 0.537, 1)])

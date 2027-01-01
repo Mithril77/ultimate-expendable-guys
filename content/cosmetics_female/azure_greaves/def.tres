@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/azure_greaves/azure_greaves.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Azure Knight's Legplates"
+slot = &"lower"
+rarity = 2
+bone = &""
+on_skin = true
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
+swatches = Array[Color]([Color(0.627, 0.647, 0.663, 1)])

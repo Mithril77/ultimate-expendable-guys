@@ -20,6 +20,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from PIL import Image
 
+import paint_character
 from paint_character import BLOOD, DENSITY, SKIN, color as paint_skin, see_through, unwrap
 
 COSMETICS = Path(__file__).resolve().parent.parent / "content/cosmetics"
@@ -37,6 +38,7 @@ STEEL = ["222327", "3d3f44", "5b5e63", "797c80", "95989a", "b3b5b4"] + ["5b5e63"
 POT = ["2a2d32", "4f545a", "7c8187", "a2a6aa", "c3c6c8", "e6e8e8"] * 2  # The second six are where rust gathers.
 ON_SKIN = ("shaved", "stubble", "warrior_cut")  # The skin shows through these, so their textures are see-through there. Their def.tres sets on_skin.
 # Other colours: which palette above to swap, and what for. Each becomes <id>_<number>.png.
+FINE = {}  # Cosmetics with a finer texture: how many times DENSITY. Their paint functions have to go by that too.
 COLORS = {
     "bandana": ("BANDANA", [["2c0c0d", "461415", "661f1f", "7c2a28", "c4bba9"], ["10182a", "18243d", "24365a", "2f456f", "bcbab0"], ["1b2014", "2a311f", "3e472e", "4d573a", "bfb99f"]]),  # Red, navy, olive.
     "linen_pants": ("LINEN", [["29281c", "383625", "45432f", "4c4a33", "504e36", "58563c"], ["2a1f17", "392a1f", "473527", "4e3a2b", "523d2d", "5a4332"]]),  # Olive, umber.
@@ -179,7 +181,9 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
         polygons = polygons + [tuple(mirrored[i] for i in reversed(f)) for f in polygons]
     second = second or [False] * (len(polygons) // 2)
     second = (second * 2)[:len(polygons)]
-    wide = 256 if weights else 128
+    fine = FINE.get(name, 1)
+    wide = (256 if weights else 128) * fine
+    paint_character.DENSITY = DENSITY * fine
     draw = lambda: unwrap(corners, polygons, second, paint, wide)[0]
     painted = (lambda: see_through(draw)) if name in ON_SKIN else draw
     uvs, sheet = unwrap(corners, polygons, second, paint, wide)[1], painted()
@@ -192,6 +196,7 @@ def build(name, points, polygons, paint, second=None, weights=None, under_hat=No
             globals().update(swaps)
             Image.fromarray(painted()[::-1]).save(COSMETICS / name / f"{name}_{number}.png")
             globals().update(own)
+    paint_character.DENSITY = DENSITY
 
     if weights:  # Bends with the body, so it comes with the body's skeleton.
         rig, naked = body.build()
