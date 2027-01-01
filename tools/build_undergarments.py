@@ -4,7 +4,7 @@ Run after changing a body or its paint: python tools/build_undergarments.py
 Saves the skin colours as content/cosmetics/<id>/<id>.png and <id>_her.png. Undergarments are only the cloth, see-through elsewhere:
 content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
 Every texture is laid out like the body's own, so that they can be swapped.
-Pass --female-one-piece or --bikini at the end to rebuild just that one, including both layers.
+Pass --female-one-piece, --bikini or --wolf at the end to rebuild just that one, including both layers.
 """
 import sys
 from pathlib import Path
@@ -15,6 +15,7 @@ from PIL import Image
 import build_character as body
 import paint_character as male
 import tattoos
+import wolf_print
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
@@ -151,6 +152,51 @@ def plaid(p, n, soft, _):
         shade -= on(z - start - (side - near) * slope) & (side > near) & (side < far)
     woven = np.clip(woven * (1 + .16 * np.clip(shade, -2, 1))[:, None], 0, 255)
     return np.where(worn[:, None], np.round(woven).astype(int), result)
+
+
+HEATHER = ["4b4c4f", "68696c", "808184", "929396", "a3a4a7"]
+
+
+def trunks(p, n, soft, _):
+    """Snug boxer briefs in flecked grey, for the wolf to be printed on."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    row, along = np.floor(z * male.DENSITY + .5).astype(int), round_waist(p, n)
+    worn = (row >= 96) & (row <= 127) & (side < .25)
+    weave = 2.5 + .8 * soft[:, 2]
+    weave -= ~ahead & on(side)
+    weave -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
+    weave -= (row == 97) + 1.2 * (row == 122)  # The hem, and the shade under the waistband.
+    weave = np.where(row >= 123, 3.2, weave)
+    flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
+    cloth = pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None]
+    return np.where(worn[:, None], np.clip(cloth, 0, 255), result)
+
+
+WOLF_TOP, WOLF_TALL = .958, .125  # Metres: from under the waistband down to the nose, where the legs part.
+
+
+def save_wolf():
+    """The cloth in the game's usual pixels, and the print finer, like the tattoos."""
+    fine = tattoos.FINE
+    sheet = male.see_through(lambda: unwrap(*layout["male"], trunks)[0], bare["cosmetics"]).repeat(fine, 0).repeat(fine, 1)
+    dots = male.DENSITY * fine
+    colors, cover = wolf_print.wolf(round(WOLF_TALL * dots))
+
+    def place(p, n):
+        across, down = np.floor(p[:, 0] * dots + .5).astype(int) + cover.shape[1] // 2, np.floor((WOLF_TOP - p[:, 2]) * dots).astype(int)
+        on = (p[:, 1] > 0) & (n[:, 1] > .3) & (across >= 0) & (across < cover.shape[1]) & (down >= 0) & (down < cover.shape[0])
+        across, down = np.where(on, across, 0), np.where(on, down, 0)
+        return colors[down, across], on & cover[down, across]
+
+    points, polygons = layout["male"][:2]
+    atlas = unwrap(*layout["male"])[1], (sheet.shape[1], sheet.shape[0])
+    paint = lambda part: unwrap(points, polygons, [False] * len(polygons), lambda p, n, *_: part(*place(p, n)), atlas=atlas)[0]
+    on = paint(lambda _, on: on[:, None] * [255, 255, 255])[..., :1] > 0
+    sheet[..., :3] = np.where(on, paint(lambda colors, _: colors), sheet[..., :3])
+    save("cosmetics", "wolf", 0, None, sheet)
 
 
 def thrall(p, n, soft, _):
@@ -320,6 +366,9 @@ layout = {}
 unwrap = male.unwrap
 body.unwrap = lambda *given: layout.update(male=given) or unwrap(*given)
 body.build()
+if sys.argv[-1:] == ["--wolf"]:
+    save_wolf()
+    sys.exit()
 save_skins(0, bare["cosmetics"], layout["male"], tattoos.tattooed(**tattoos.HIS))
 for number, male.CLOTH in enumerate(BOXERS):
     save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
@@ -332,6 +381,7 @@ for number, (CLOTH, GOLD) in enumerate(DESIGNER):
     save("cosmetics", "designer", number, lambda: unwrap(*layout["male"], designer)[0])
 for number, CLOTH in enumerate(PLAID):
     save("cosmetics", "plaid", number, lambda: unwrap(*layout["male"], plaid)[0])
+save_wolf()
 
 import build_character_female as female  # Only now: it reshapes the body.
 
