@@ -8724,9 +8724,10 @@ HIS_PIG = HIS_HOODIE | dict(
     legs=((.770, .112, .004, .032, body.THIGH), (.670, .121, .002, .032, body.THIGH), (.570, .135, .001, .032, body.THIGH), (.508, .141, .000, .032, None), (.440, .145, -.020, .034, body.SHIN), (.340, .152, -.048, .034, body.SHIN),
           (.245, .161, -.048, .046, body.SHIN), (.190, .168, -.046, .062, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
     crotch=.775, ground=0, splay=.10, hoof=((0, .184, .070, .208, -.130), (.018, .184, .078, .216, -.138), (.060, .184, .078, .208, -.138), (.100, .182, .072, .150, -.130), (.135, .176, .062, .060, -.118), (.165, .171, .052, .020, -.104)),
-    hooded=((1.500, .116, .122, -.122), (1.545, .134, .142, -.134), (1.600, .147, .152, -.146), (1.660, .153, .154, -.152), (1.740, .151, .152, -.150), (1.810, .135, .140, -.136), (1.862, .104, .108, -.106), (1.892, .062, .064, -.066), (1.904, .020, .024, -.026)),
+    hooded=((1.545, .128, .142, -.134), (1.600, .143, .152, -.146), (1.660, .153, .154, -.152), (1.740, .151, .152, -.150), (1.810, .135, .140, -.136), (1.862, .104, .108, -.106), (1.892, .062, .064, -.066), (1.904, .020, .024, -.026)),
     opening=(1.548, 1.752, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.812, .060, .040, .026), eyes=(48, 1.824, .0225), cheeks=(58, 1.640, .024), ears=(Vector((.006, -.010, 1.858)), 1.2), tail=(.985, 1.0),
-    belly_patch=(1.075, .115, .165), zipper=(.900, 1.440), cuffs=(.172, 0))
+    neck=[((0, 0.15, 1.425), {"chest": 1}), ((0.06, 0.14, 1.436), {"chest": 1}), ((0.108, 0.07, 1.492), {"chest": 1}), ((0.146, -0.011, 1.526), {"chest": 1}), ((0.108, -0.118, 1.508), {"chest": 1}), ((0, -0.138, 1.484), {"chest": 1})],
+    belly_patch=(1.075, .115, .165), zipper=(.900, 1.416), cuffs=(.172, 0))
 
 
 def pig_onesie(shape=HIS_PIG):
@@ -8826,7 +8827,7 @@ def pig_onesie(shape=HIS_PIG):
 
     half = (brow - chin) / 2
     holes = [(chin + brow) / 2 + half * t for t in (-1, -.90, -.60, 0, .60, .90, 1)]
-    levels = sorted([z for z, *_ in hooded if z < chin - .012 or z > brow + .012] + holes)
+    levels = sorted([z for z, *_ in hooded if z > brow + .012] + holes)
     edge_turn = []
     for z in levels:
         t = min(abs(z - (chin + brow) / 2) / half, 1)
@@ -8840,18 +8841,28 @@ def pig_onesie(shape=HIS_PIG):
         t = c / (COLUMNS - 1) * 5
         at = neck[int(t)].lerp(neck[min(int(t) + 1, 5)], t - int(t))
         cloth.add(f"tuck{c}", at, {"chest": 1})
+    around = [cloth.points[f"tuck{c}"] for c in range(COLUMNS)]
+    shares = [math.atan2(at.x, at.y - shape["middle"]) / math.pi for at in around]  # So that the columns run straight up from the collar.
     for r, z in enumerate(levels):
         for c in range(COLUMNS):
-            turn = edge_turn[r] + (180 - edge_turn[r]) * c / (COLUMNS - 1)
-            at = on_hood(turn, z)
-            if z < chin - .012:  # It starts as tilted as the neck.
-                at.z = max(at.z, cloth.points[f"tuck{c}"].z + .030)
+            turn = edge_turn[r] + (180 - edge_turn[r]) * (c and shares[c])
+            at = on_hood(turn if c < COLUMNS - 1 else 180, z)
+            at.z += max(0, around[c].z + .035 - chin) * max(0, 1 - (z - chin) / (half * 1.2))  # Higher over the shoulders, so that the curve has room there.
             cloth.add(f"hood{r}_{c}", at, nodding(z))
+    drape = ["tuck", "drape0_", "drape1_", "drape2_", "hood0_"]  # From there it curves up into the hood, without a step.
+    for c in range(COLUMNS):
+        low_, high_ = cloth.points[f"tuck{c}"], cloth.points[f"hood0_{c}"]
+        bend = high_.lerp(low_, .12)
+        bend.z = low_.z + .30 * (high_.z - low_.z)
+        for name, t in zip(drape[1:4], (.28, .55, .80)):
+            nod = cloth.weights[f"hood0_{c}"].get("head", 0) * t
+            cloth.add(f"{name}{c}", low_.lerp(bend, t).lerp(bend.lerp(high_, t), t), {"chest": 1 - nod, "head": nod})
     axis = (size_of(1.0 * chin)[1] + size_of(chin)[2]) / 2
     core = lambda z: Vector((0, axis, z))
     for c in range(COLUMNS - 1):
-        cloth.polygons.append([f"hood0_{c}", f"hood0_{c + 1}", f"tuck{c + 1}", f"tuck{c}"])  # Outwards, though some lean out and some lie almost flat.
-        cloth.stuff.append(HOOD)
+        for below, above in zip(drape, drape[1:]):
+            cloth.polygons.append([f"{above}{c}", f"{above}{c + 1}", f"{below}{c + 1}", f"{below}{c}"])  # Outwards, though some lean out and some lie almost flat.
+            cloth.stuff.append(HOOD)
         for r in range(len(levels) - 1):
             cloth.face([f"hood{r}_{c}", f"hood{r}_{c + 1}", f"hood{r + 1}_{c + 1}", f"hood{r + 1}_{c}"], HOOD, core(min((levels[r] + levels[r + 1]) / 2, brow)))
     top = len(levels) - 1
@@ -8995,7 +9006,6 @@ def pig_onesie(shape=HIS_PIG):
         sewn_ = plate_edge(q, threads) < .0046
         hood = 3 + shade
         hood = np.where((column == 0) & (back | (n[:, 2] > .5)) & (z > shape["opening"][1]), 2, hood)
-        hood = np.where(z < shape["neck"][2][0][2] + .012, np.minimum(hood, 2), hood)
         puff = np.linalg.norm(q - np.array(blush), axis=1)
         hood = np.where(puff < cheek_size, 8, hood)
         hood = np.where(sewn_, 6, hood)
