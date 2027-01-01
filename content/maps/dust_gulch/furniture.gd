@@ -21,11 +21,13 @@ const RED := Color("8f3d33")
 const GLASS: Array[Color] = [Color("5d7a4c"), Color("8a5a2e"), Color("b9b49c"), Color("7d3a30"), Color("4b6a70")]
 
 var kit: Kit
+var barrel: Callable ## Puts one of the town's at a place.
 var _random := RandomNumberGenerator.new()
 
 
-func _init(with: Kit) -> void:
+func _init(with: Kit, put_barrel: Callable) -> void:
 	kit = with
+	barrel = put_barrel
 
 
 func fill(place: Transform3D, house: Dictionary, table: Vector3) -> void:
@@ -70,7 +72,7 @@ func _saloon(room: Transform3D, back: Transform3D, side: Transform3D, right: Tra
 	for x: float in [-0.9, -0.5, 0.2, 0.9]:
 		_mug(side.translated_local(Vector3(x, 0.9, 0.05)))
 	_bottle(side.translated_local(Vector3(0.55, 0.9, -0.15)), GLASS[1])
-	_keg(right)
+	_stool(right)
 	_keg(left)
 	_poster(wall, RED)
 	_frame(other, Color("7c6a48"))
@@ -375,10 +377,9 @@ func _cupboard(place: Transform3D, wide: float, tall: float) -> void:
 		_paint(place, Vector3(x + wide / doors * 0.3, tall * 0.5, 0.25), Vector3(0.05, 0.12, 0.04), BRASS)
 
 
+## The prop that players place, clear of the walls. Only for the left corner: on the right it would narrow the way past the side.
 func _keg(at: Transform3D) -> void:
-	kit.drum(&"boards", _up(at.translated_local(Vector3.UP * 0.37)), 0.33, 0.74, WOOD)
-	for y: float in [0.16, 0.58]:
-		kit.drum(&"paint", _up(at.translated_local(Vector3.UP * y)), 0.35, 0.07, IRON)
+	barrel.call(at.translated_local(Vector3(0.1, 0, -0.1)))
 
 
 func _sack(at: Transform3D, tint: Color) -> void:

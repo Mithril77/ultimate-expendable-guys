@@ -3,6 +3,8 @@ extends Node3D
 
 const Kit := preload("res://content/modes/racers/kit.gd")
 const Furniture := preload("res://content/maps/dust_gulch/furniture.gd")
+const BOX := preload("res://content/props/box/box.tscn")
+const BARREL := preload("res://content/props/barrel/barrel.tscn")
 const BOARDS := preload("res://content/maps/dust_gulch/boards.png")
 const ROCK := preload("res://content/maps/dust_gulch/sandstone.png")
 const SIGNS := preload("res://content/maps/dust_gulch/signs.png")
@@ -43,7 +45,7 @@ const HOUSES: Array[Dictionary] = [
 const THINGS: Array[Array] = [
 	# The street, and round the town.
 	["well", 2, -32, 90, 1], ["wagon", 4.5, -15, 110, 1], ["wagon", 0, -51, 15, 1], ["water_tower", -10, -68, 90, 1], ["water_tower", 14, 4, 90, 1],
-	["hitch", -3.5, -20, 90, 1], ["hitch", 7.5, -44, 90, 1], ["barrel", -7, -24.8, 90, 1], ["barrel", -7.6, -25.7, 90, 1], ["crate", -6.6, -50, 100, 1],
+	["hitch", -3.5, -20, 90, 1], ["hitch", 7.5, -44, 90, 1], ["barrel", -7, -24.8, 90, 1], ["barrel", -7.3, -25.9, 90, 1], ["crate", -6.6, -50, 100, 1],
 	["crate", 10.5, -38, 115, 1], ["barrel", 11, -62, 90, 1], ["crate", -7, -2, 130, 1], ["barrel", 13, -14, 90, 1],
 	["cactus", 4, -74, 120, 1.2], ["cactus", -24, -36, 170, 1], ["cactus", -24, -18, 90, 1.1], ["cactus", -26, -52, 140, 0.9], ["rock", -32, -22, 110, 2.2], ["rock", -24, -74, 160, 2.6], ["rock", -28, -36, 90, 1.6],
 	# Between the town and the open ground.
@@ -61,6 +63,8 @@ const THINGS: Array[Array] = [
 ]
 
 var kit: Kit
+var _crates: Array[Transform3D] = []
+var _barrels: Array[Transform3D] = []
 
 
 func _ready() -> void:
@@ -72,6 +76,8 @@ func _ready() -> void:
 	for thing in THINGS:
 		call("_" + thing[0], Transform3D(Basis(Vector3.UP, deg_to_rad(thing[3])), Vector3(thing[1], 0, thing[2])), float(thing[4]))
 	kit.finish(self)
+	_show_props(BOX, _crates)
+	_show_props(BARREL, _barrels)
 	_canyon()
 	kit.finish(self, false)
 	_scatter()
@@ -108,7 +114,7 @@ func _house(place: Transform3D, house: Dictionary) -> void:
 	_porch(place, house.porch, tint)
 	for extra: StringName in house.extras:
 		call("_add_" + extra, place, house)
-	Furniture.new(kit).fill(place, house, TABLE)
+	Furniture.new(kit, _barrel).fill(place, house, TABLE)
 
 
 ## One side of a house, turned `turn` from its front. Each hole is [from, to, height of its sill], and all end at DOOR.
@@ -282,9 +288,9 @@ func _add_pole(place: Transform3D, _house_def: Dictionary) -> void:
 
 
 func _add_goods(place: Transform3D, _house_def: Dictionary) -> void:
-	_crate(place.translated_local(Vector3(-3.3, 0.1, HALF + 0.55)), 0.7)
-	_crate(place.translated_local(Vector3(-2.5, 0.1, HALF + 0.5)), 0.5)
-	_barrel(place.translated_local(Vector3(3.4, 0.1, HALF + 0.6)), 0.9)
+	_crate(place.translated_local(Vector3(-3.4, 0.1, HALF + 0.65)))
+	_crate(place.translated_local(Vector3(-2.3, 0.1, HALF + 0.6)))
+	_barrel(place.translated_local(Vector3(3.4, 0.1, HALF + 0.65)))
 
 
 func _add_hay(place: Transform3D, _house_def: Dictionary) -> void:
@@ -301,18 +307,31 @@ func _upright(place: Transform3D, middle: float) -> Transform3D: # For a drum th
 	return place * Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(0, middle, 0))
 
 
-func _crate(place: Transform3D, size: float) -> void:
-	_box(&"boards", place, Vector3.ZERO, Vector3.ONE * size, WOOD)
-	for x: float in [-0.5, 0.5]:
-		for z: float in [-0.5, 0.5]:
-			kit.box(&"boards", place, Vector3(x, -0.01, z) * size * 0.9, Vector3(0.14, size + 0.04, 0.14), OLD_WOOD)
+func _crate(place: Transform3D, _size := 1.0) -> void:
+	_crates.append(place)
+	kit.solid_box(place, Vector3.ZERO, Vector3.ONE)
 
 
-func _barrel(place: Transform3D, size: float) -> void:
-	kit.drum(&"boards", _upright(place, 0.5 * size), 0.36 * size, size, WOOD)
-	for y: float in [0.25, 0.75]:
-		kit.drum(&"paint", _upright(place, y * size), 0.39 * size, 0.08, IRON)
-	kit.solid_box(place, Vector3.ZERO, Vector3(0.66, 1.0, 0.66) * size)
+func _barrel(place: Transform3D, _size := 1.0) -> void:
+	_barrels.append(place)
+	kit.solid_box(place, Vector3.ZERO, Vector3.ONE)
+
+
+## Draws all of the crates or barrels at once, with the model of the prop that players place. These can't be broken.
+func _show_props(prop: PackedScene, places: Array[Transform3D]) -> void:
+	var one := prop.instantiate()
+	var model := one.find_child("Mesh") as MeshInstance3D
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = model.mesh
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.material_override = model.get_surface_override_material(0)
+	add_child(node)
+	one.free()
 
 
 func _well(place: Transform3D, _size: float) -> void:
