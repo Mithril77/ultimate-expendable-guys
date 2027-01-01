@@ -1005,7 +1005,8 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	var push := direction * attack.knockback
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
-		get_player(id).knock_back(push)
+		if attack.lifts:
+			get_player(id).knock_back(push)
 		return false
 	var hit_damage := attack.head_damage if on_head and attack.head_damage > 0 else attack.damage
 	var bomb_hit := bomb_damage if bomb_damage >= 0 else roundi(hit_damage * attack.prop_damage_scale)
@@ -1017,7 +1018,8 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	var target := get_player(id)
 	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 	var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
-	target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
+	if attack.lifts or knocked_out:
+		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 	if attack.status != &"" and randf() < attack.status_chance:
 		give_status(target, attack.status, by)
 	return true
@@ -1187,14 +1189,15 @@ func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knock
 	push += Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE)
 	if found.pig.health <= 0 and found.body and not found.body.freeze and not found.pig.has("caged"): # Like dead players.
 		hear(attack.sound_name() + "_hit", found.at)
-		found.body.knock(push)
+		if attack.lifts:
+			found.body.knock(push)
 		return false
 	if not hurt_pig(found.pig, found.body, found.at, attack.damage, randf() < knockout_chance, attack.death):
 		return false
 	hear(attack.sound_name() + "_hit", found.at)
 	if attack.status != &"" and randf() < attack.status_chance:
 		state.give_status(found.pig, attack.status)
-	if found.body:
+	if found.body and attack.lifts:
 		found.body.knock(push)
 	return true
 

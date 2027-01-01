@@ -2251,6 +2251,55 @@ def empty_glock():
     return glock(False)
 
 
+def uzi(loaded=True):
+    """The Uzi submachine gun, shooting towards +Y with its top towards +X and its grip on the origin, which the magazine runs through."""
+    top, front = (1, 0, 0), (0, 1, 0)
+    parts = [
+        # Long boxy receiver, and the lid on top of it.
+        limb((.078, -.13, 0), (.078, .185, 0), .025, .03, -.02, "dark iron", top),
+        limb((.11, -.122, 0), (.11, .178, 0), .019, .005, .1, "dark iron", top),
+        limb((.078, -.137, 0), (.078, -.13, 0), .021, .025, .15, "steel", top),
+        # Barrel nut, barrel and its dark bore.
+        limb((.082, .185, 0), (.082, .208, 0), .02, .02, .05, "steel", top),
+        limb((.082, .208, 0), (.082, .262, 0), .011, .011, 0, "dark iron", top),
+        limb((.082, .261, 0), (.082, .265, 0), .006, .006, 0, "black", top),
+        # Chunky handguard under the front.
+        limb((.042, .078, 0), (.042, .172, 0), .029, .02, .02, "black", top),
+        # Pistol grip, with the collar for the magazine.
+        limb((-.088, -.022, 0), (.05, -.006, 0), .021, .03, -.02, "black", front),
+        limb((-.094, -.023, 0), (-.08, -.021, 0), .024, .033, .08, "dark iron", front),
+        # Trigger guard and trigger.
+        limb((.05, .078, 0), (-.002, .072, 0), .007, .005, .06, "dark iron", front),
+        limb((-.002, .02, 0), (-.002, .077, 0), .007, .005, .06, "dark iron", top),
+        limb((.048, .046, 0), (.014, .04, 0), .005, .006, .1, "steel", front),
+        # Cocking knob in its slot.
+        limb((.113, -.03, 0), (.113, .15, 0), .006, .0035, -.1, "black", top),
+        limb((.114, .09 if loaded else .005, 0), (.134, .09 if loaded else .005, 0), .012, .012, .1, "steel", front),
+        # Sights between their ears.
+        *[limb((.112, y, z), (.14, y, z), (.011, .006), .004, .05, "dark iron", (0, 0, 1)) for y in (-.105, .165) for z in (-.014, .014)],
+        limb((.112, .165, 0), (.132, .165, 0), .003, .003, .1, "enamel", front),
+        # Folded stock: two struts along the bottom, and the butt plate against the grip's back.
+        *[limb((.036, -.128, z), (.036, -.04, z), .005, .007, .1, "steel", top) for z in (-.02, .02)],
+        limb((.02, -.128, 0), (.052, -.128, 0), .026, .007, .1, "steel", front),
+    ]
+    # Ribs pressed into both sides, and the ejection port on the right.
+    for z in (-.026, .026):
+        parts += [limb((x, -.11, z), (x, .03 if z > 0 else .15, z), .005, .003, .12, "dark iron", (0, 0, z)) for x in (.064, .084)]
+    parts.append(limb((.086, .05, .0255), (.086, .115, .0255), .012, .002, .1, "steel", (0, 0, 1)))
+    if loaded:
+        parts += [
+            limb((-.205, -.036, 0), (-.085, -.022, 0), .0145, .021, .05, "steel", front),
+            limb((-.215, -.037, 0), (-.203, -.036, 0), .018, .025, 0, "dark iron", front),
+        ]
+    shift = np.array([.028, .014, 0])
+    return [(boards, nails, way, at + shift) for boards, nails, way, at in parts], False, PROPS.parent / "items/uzi", 256
+
+
+def empty_uzi():
+    """The same Uzi without its magazine, and its bolt open."""
+    return uzi(False)
+
+
 def jetpack():
     """Cobbled-together medieval-steampunk boiler jetpack, standing on its nozzles at y=0, backplate at -z."""
     parts = []
@@ -3619,7 +3668,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3642,6 +3691,10 @@ if __name__ == "__main__":
             a = np.radians(-40)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]]), 42, np.array([0, .4, -.07]), item="hockey_stick")
+        if name == "uzi":
+            a = np.radians(-50)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), 142, np.array([.04, .06, 0]))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])

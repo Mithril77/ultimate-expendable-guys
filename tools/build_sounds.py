@@ -535,6 +535,14 @@ def _(i):
 @sound("glock_hit", 0.75, 2)
 def _(i): return Mix(0.35).put(thump(0.15, near(95), 120, 32), 0, 1.0).put(burst(0.08, 1100, 6800, 60), 0, 1.0).done()
 
+@sound("uzi", 0.6, 3)
+def _(i):
+    """One round of a burst: a short, dry pop with the bolt rattling, so that many in a row stay clear."""
+    return Mix(0.2).put(burst(0.05, 900, 7500, 60), 0, 1.2, 0.1).put(thump(0.1, near(115), 130, 38), 0, 1.0, 0.1).put(knock("metal", near(1500), 0.04), 0.03, 0.5).done(0.5, 1.2)
+
+@sound("uzi_hit", 0.5, 2)
+def _(i): return Mix(0.2).put(thump(0.1, near(120), 110, 42), 0, 1.0).put(burst(0.05, 1200, 6500, 75), 0, 0.9).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""

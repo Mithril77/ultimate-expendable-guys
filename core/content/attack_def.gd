@@ -26,6 +26,8 @@ extends Resource
 @export var cooldown := 0.0
 ## How hard it throws whoever it hits, in metres per second. Dead bodies too.
 @export var knockback := 7.0
+## Turn off for rapid fire, which would otherwise keep whoever it hits hopping in the air: even with no `knockback` a hit lifts them a little.
+@export var lifts := true
 ## Throws whoever fired this back with the same `knockback`, opposite to the shot.
 @export var self_knockback := false
 ## The chance that a hit knocks someone out, from 0 to 1.

@@ -6,7 +6,7 @@ const GIVE_UP_SECONDS := 5.0 ## How long the key has to be held.
 
 @export var game: Match
 
-## Action -> the attack that goes on for as long as it is held down, or null for throws and shots.
+## Action -> the attack that goes on for as long as it is held down, or null for throws and single shots.
 var _repeating: Dictionary[StringName, AttackDef] = {}
 var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
@@ -92,7 +92,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var held := game.state.held_item(id)
 	for action: StringName in [&"fire", &"alt_fire"]:
 		if event.is_action_pressed(action):
-			var repeats := held == null or not held.is_thrown() and not held.shoots() and held.drinks.is_empty()
+			var repeats := held == null or not held.is_thrown() and (held.full_auto or not held.shoots()) and held.drinks.is_empty()
 			_repeating[action] = game.state.attack_of(id, action == &"alt_fire") if repeats else null
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out() or game.get_player(id).is_inside():
