@@ -10746,14 +10746,14 @@ CONE_SUIT = ["93805a", "b5a179", "d2bf94", "e2d2aa", "ebdebd", "f4ead0"] + ["6b4
 # Each tier of custard: from where to where, half its width, its front and its back. The third goes round the head. cone: height, half its width, front and back.
 HIS_CONE = dict(
     tiers=((1.030, 1.215, .258, .258, -.200), (1.215, 1.522, .292, .250, -.212), (1.522, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
-    cone=((1.075, .245, .240, -.190), (.800, .246, .200, -.185), (.560, .236, .160, -.165)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.810, .140, .060), curl=1.0, drip=1.0, ball=(.236, -.022, 1.400), puff=1.0)
+    cone=((1.075, .248, .240, -.192), (.940, .244, .242, -.186), (.800, .212, .232, -.168), (.640, .140, .196, -.112), (.450, .020, .110, .066)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.850, .138, .056), curl=1.0, drip=1.0, ball=(.236, -.022, 1.400), puff=1.0)
 
 
 FLOPPY = .5  # How much of the swing of its bones the top of a mascot's costume takes over. The rest follows the head.
 
 
 def custard_cone(shape=HIS_CONE, limbs=None):
-    """The mascot of Colby's, a stuffed costume worn alone: tiers of custard from the waist to over the head, with a hole for the face, in a waffle cone down to the knees.
+    """The mascot of Colby's, a stuffed costume worn alone: tiers of custard from the waist to over the head, with a hole for the face, in a stiff waffle cone that comes to a point between the knees. The legs come out of its sides.
     shape: everything that depends on the body, as in HIS_CONE above. limbs: as in hot_dog()."""
     cloth = Cloth()
     CUSTARD, WAFFLE, DRIP, LIMB, SHOE, LINING, RIM = range(7)
@@ -10778,11 +10778,10 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     cloth.mirror()
     tiers, cone, (low, high), (chin, brow, cheek), waist = shape["tiers"], shape["cone"], shape["neck"], shape["face"], shape["waist"]
     hem, chest = cone[-1][0], low - .25
-    top_z = cone[0][0]
     floppy = (tiers[4][0], tiers[5][0], tiers[5][1], tiers[5][1] + .075 * shape["curl"])
     cloth.strip("curl", [Vector((0, (tiers[4][3] + tiers[4][4]) / 2, z)) for z in floppy], "head")  # The top swings with the head.
 
-    def held(at, swings=False):
+    def held(at):
         z = at.z
         if z > floppy[0] - .03:
             k = float(np.interp(z, (floppy[0] - .03, floppy[0] + .03, floppy[1] + .02, floppy[2] + .01), (0, 1, 2, 3)))
@@ -10793,15 +10792,9 @@ def custard_cone(shape=HIS_CONE, limbs=None):
             return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
         parts = float(np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2)))
         still = {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1) if parts else 0), ("chest", max(parts - 1, 0))) if w > .001}
-        if not swings:
-            return still
-        # Each half of the cone goes with its own thigh, like very wide shorts, so that no leg can come through it.
-        loose, aside = float(np.interp(z, (top_z - .150, top_z - .030), (1, 0))), float(np.clip(at.x / cone[-1][1] / .07, -1, 1))
-        aside = .5 + .25 * aside * (3 - aside * aside)
-        result = {bone: w * (1 - loose) for bone, w in still.items()} | {"thigh_r": loose * aside, "thigh_l": loose * (1 - aside)}
-        return {bone: w for bone, w in result.items() if w > .001}
+        return still
 
-    add = lambda name, at: cloth.add(name, at, held(Vector(at), name.startswith(("cone", "drip"))))
+    add = lambda name, at: cloth.add(name, at, held(Vector(at)))
 
     def round_(turn, wide, front, back, z, size=1.0, out=0.0):
         a, middle = math.radians(turn), (front + back) / 2
@@ -10881,32 +10874,20 @@ def custard_cone(shape=HIS_CONE, limbs=None):
             cloth.face([one + a, one + b, two + b, two + a], RIM, core)
         cloth.face(["lip_" + a, "lip_" + b, "deep_" + b, "deep_" + a], LINING, (0, around.y - .04, middle_z), True)
 
-    # --- The cone, stuffed, with a rolled hem, and drips of custard sewn on over the top of it
+    # --- The cone, stuffed and stiff, with a blunt point, and drips of custard sewn on over the top of it
     size_at = lambda z: [float(np.interp(z, [c[0] for c in cone][::-1], [c[k] for c in cone][::-1])) for k in (1, 2, 3)]
     on_cone = lambda turn, z, out=0.0: round_(turn, *size_at(z), z, 1, out)
-    bends = (4, 15, 28, 42, 57, 73, 90, 107, 123, 138, 152, 165, 176)  # Close together in the middle, where it goes over from one leg to the other.
-    bends += tuple(360 - turn for turn in bends[::-1])
-    SIDES, heights = len(bends), [float(z) for z in np.linspace(cone[0][0], hem + .025, 9)]
-    rows = [(z, 0) for z in heights] + [(hem + .006, -.004), (hem, -.014), (hem + .012, -.026), (hem + .16, -.030)]
-    for r, (z, out) in enumerate(rows):
+    SIDES, heights = 24, [float(z) for z in np.linspace(cone[0][0], hem, 13)]
+    for r, z in enumerate(heights):
         for c in range(SIDES):
-            add(f"cone{r}_{c}", on_cone(bends[c], z, out))
-    for r in range(len(rows) - 1):
+            add(f"cone{r}_{c}", on_cone(c * 360 / SIDES, z))
+    for r in range(len(heights) - 1):
         for c in range(SIDES):
-            d, inner = (c + 1) % SIDES, r >= len(rows) - 2
-            z = (rows[r][0] + rows[r + 1][0]) / 2
-            at = sum((cloth.points[n] for n in (f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}")), Vector()) / 4
-            cloth.face([f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}"], LINING if inner else WAFFLE, (0, 0, z) if inner or r < len(heights) - 1 else (at.x * .8, at.y * .8, at.z + .05), inner)
-    # Between the legs each half is closed by a wall of its own, that only shows when the legs part.
-    for side, thigh in ((1, "thigh_r"), (-1, "thigh_l")):
-        levels_ = [float(z) for z in np.linspace(top_z - .17, hem + .004, 6)]
-        for r, z in enumerate(levels_):
-            front, back = on_cone(0, z).y - .003, on_cone(180, z).y + .003
-            for c in range(7):
-                cloth.add(f"wall{r}_{c}_{thigh}", (side * .003, back + (front - back) * c / 6, z), {thigh: 1})
-        for r in range(5):
-            for c in range(6):
-                cloth.face([f"wall{r}_{c}_{thigh}", f"wall{r}_{c + 1}_{thigh}", f"wall{r + 1}_{c + 1}_{thigh}", f"wall{r + 1}_{c}_{thigh}"], WAFFLE, (side, 0, .8))
+            d = (c + 1) % SIDES
+            cloth.face([f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}"], WAFFLE, (0, (size_at(heights[r + 1])[1] + size_at(heights[r + 1])[2]) / 2, heights[r] + .02))
+    add("tip", (0, (cone[-1][2] + cone[-1][3]) / 2, hem - .010))
+    for c in range(SIDES):
+        cloth.face([f"cone{len(heights) - 1}_{c}", f"cone{len(heights) - 1}_{(c + 1) % SIDES}", "tip"], WAFFLE, (0, (cone[-1][2] + cone[-1][3]) / 2, hem + .03))
     DROPS = 48
     long = [.030, .044, .066, .074, .060, .036, .028, .034, .048, .046, .032, .026, .040, .074, .096, .100, .082, .046]
     for c in range(DROPS):
@@ -10943,7 +10924,6 @@ def custard_cone(shape=HIS_CONE, limbs=None):
         one, two = np.mod(round_to + row, 12), np.mod(round_to - row, 12)
         waffle = 8 + (np.minimum(one, two) == 1) - 2 * ((one == 0) | (two == 0))
         waffle = np.where((n[:, 1] < -.3) & (column == 0), 6, waffle)
-        waffle = np.where(z < hem + .026, 9 - 2 * (np.mod(flat, 4) == 0), waffle)
         # The badge: navy felt, sewn on with white thread.
         far = np.hypot(x / half_wide, (z - height) / half_tall_)
         front = n[:, 1] > .25
