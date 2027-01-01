@@ -1,12 +1,17 @@
 class_name Arrow
 extends Node3D
-## An arrow in flight, dead straight, or a dart or stone, which falls a little. All but stones stick in what they hit. Every machine flies its own, but only the server's hurts anything.
+## An arrow or a puck in flight, dead straight, or a dart or stone, which falls a little. All but stones and pucks stick in what they hit. Every machine flies its own, but only the server's hurts anything.
 ## Its origin is its tip, and it flies towards -Z.
 
 const MODEL := preload("res://content/props/autocrossbow/arrow.tscn")
 const SPEED := 60.0
 const LIFETIME := 4.0
 const STUCK_TIME := 1.0 ## How long it stays in whatever it hit, if a prop shot it. A player's stays for the round.
+
+const PUCK := &"hockey_launcher" ## The kind of shot that is a puck.
+const PUCK_MODEL := preload("res://content/props/hockey_launcher/puck.tscn")
+const PUCK_HIT := preload("res://content/props/hockey_launcher/puck.tres")
+const PUCK_SPEED := 90.0
 
 const DART_SPEED := 22.0
 const SLINGSHOT_SPEED := 48.0
@@ -19,7 +24,8 @@ const SKIN := 0.05 ## How far from the middle of a bone the tip of a dart stops.
 
 var by := 0
 var by_hand := false
-var dart: ItemDef ## Or a slingshot or flintlock, whose shots fly the same way. Null for arrows.
+var dart: ItemDef ## Or a slingshot or flintlock, whose shots fly the same way. Null for arrows and pucks.
+var is_puck := false
 var attack: AttackDef
 var _game: Match
 var _velocity := Vector3.ZERO
@@ -37,10 +43,11 @@ var _is_stuck := false
 static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: bool, kind := &"") -> Arrow:
 	var arrow := Arrow.new()
 	arrow.dart = Registry.items.get(kind)
-	arrow.attack = arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
-	arrow._model = arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
+	arrow.is_puck = kind == PUCK
+	arrow.attack = PUCK_HIT if arrow.is_puck else arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
+	arrow._model = PUCK_MODEL.instantiate() if arrow.is_puck else arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
 	arrow.add_child(arrow._model)
-	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else SPEED
+	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else PUCK_SPEED if arrow.is_puck else SPEED
 	arrow._velocity = -from.basis.z * speed
 	arrow._origin = from.origin
 	arrow.transform = from
@@ -55,7 +62,7 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 
 func _ready() -> void:
 	if not by_hand: # Whoever shot it makes the sound, without waiting for the server.
-		Sfx.play(&"arrow", position)
+		Sfx.play(&"puck" if is_puck else &"arrow", position)
 	elif dart and dart.stone: # Slingshot snaps when the stone leaves, not on click.
 		Sfx.play(&"slingshot", position)
 
@@ -93,7 +100,7 @@ func stick_in(struck: Node3D, spot: Vector3) -> void:
 
 
 func _stay_in(holder: Node3D, inside: Transform3D) -> void:
-	if dart and (dart.stone or dart.bullet):
+	if is_puck or dart and (dart.stone or dart.bullet):
 		queue_free()
 		return
 	_is_stuck = true
@@ -124,7 +131,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not hit.is_empty() and hit.collider.get_parent().is_in_group(&"swallows"):
 		if multiplayer.is_server():
-			hit.collider.get_parent().take_arrow(by, dart.id if dart else &"")
+			hit.collider.get_parent().take_arrow(by, dart.id if dart else PUCK if is_puck else &"")
 		queue_free()
 	elif not hit.is_empty():
 		_stay_in(hit.collider, hit.collider.global_transform)
@@ -135,16 +142,16 @@ func _physics_process(delta: float) -> void:
 
 ## The item or prop that it came from.
 func cause() -> StringName:
-	return dart.id if dart else &"crossbow" if by_hand else &"autocrossbow"
+	return dart.id if dart else PUCK if is_puck else &"crossbow" if by_hand else &"autocrossbow"
 
 
 ## What it does to pieces and to items that can break.
 func prop_damage() -> int:
-	return attack.damage if dart else Match.ARROW_PROP_DAMAGE
+	return attack.damage if dart or is_puck else Match.ARROW_PROP_DAMAGE
 
 
 func land_sound() -> StringName:
-	return &"bullet_land" if dart and dart.bullet else &"slingshot_land" if dart and dart.stone else &"arrow_land"
+	return &"puck_land" if is_puck else &"bullet_land" if dart and dart.bullet else &"slingshot_land" if dart and dart.stone else &"arrow_land"
 
 
 func _update_tracer() -> void:

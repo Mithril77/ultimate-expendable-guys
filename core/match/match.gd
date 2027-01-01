@@ -1463,7 +1463,7 @@ func _detonate(uid: int) -> void:
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.
-## `by_hand` arrows can't hit them. `dart` is the item, if it is one of those or a slingshot instead.
+## `by_hand` arrows can't hit them. `dart` is the item, if it is one of those or a slingshot instead, or Arrow.PUCK.
 func shoot_arrow(from: Transform3D, by: int, by_hand := false, dart := &"") -> void:
 	_arrows_shot += 1
 	_show_arrow.rpc(_arrows_shot, from, by, by_hand, dart)

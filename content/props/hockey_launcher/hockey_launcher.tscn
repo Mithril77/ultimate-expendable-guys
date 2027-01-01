@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://content/props/hockey_launcher/hockey_launcher.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/props/hockey_launcher/hockey_launcher.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/hockey_launcher/hockey_launcher.png" id="texture"]
+
+[sub_resource type="ConvexPolygonShape3D" id="base"]
+points = PackedVector3Array(0.97, 0, 0.4018, 0.97, 0.2, 0.4018, 0.4018, 0, 0.97, 0.4018, 0.2, 0.97, -0.4018, 0, 0.97, -0.4018, 0.2, 0.97, -0.97, 0, 0.4018, -0.97, 0.2, 0.4018, -0.97, 0, -0.4018, -0.97, 0.2, -0.4018, -0.4018, 0, -0.97, -0.4018, 0.2, -0.97, 0.4018, 0, -0.97, 0.4018, 0.2, -0.97, 0.97, 0, -0.4018, 0.97, 0.2, -0.4018)
+
+[sub_resource type="BoxShape3D" id="housing"]
+size = Vector3(0.94, 0.8, 1.02)
+
+[sub_resource type="BoxShape3D" id="chute"]
+size = Vector3(0.75, 0.34, 0.41)
+
+[sub_resource type="BoxShape3D" id="stack"]
+size = Vector3(0.38, 0.46, 0.38)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="HockeyLauncherProp" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Base" type="CollisionShape3D" parent="Body"]
+shape = SubResource("base")
+
+[node name="Housing" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.6, 0.02)
+shape = SubResource("housing")
+
+[node name="Chute" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.7, -0.675)
+shape = SubResource("chute")
+
+[node name="Stack" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 1.23, 0.3)
+shape = SubResource("stack")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Muzzle" type="Marker3D" parent="."]
+position = Vector3(0, 0.7, -0.9)

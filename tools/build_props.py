@@ -45,6 +45,7 @@ PLAIN["green potion"] = ["0e1c0c", "183013", "24481b", "326225", "427d30", "5798
 PLAIN["bile potion"] = ["12120a", "201f10", "323017", "47431f", "5f5829", "7b7137", "9b904e", "c2b87c"]
 PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d33", "e4ba5a", "f2d58c"]
 PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
+PLAIN["hockey blue"] = ["0a1430", "0f1f49", "152c64", "1c3b80", "264c9b", "3a62b2", "5b80c6", "88a5da"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
@@ -2632,6 +2633,51 @@ def autocrossbow():
     return parts + octagon(.2), False
 
 
+def puck_parts(at=HERE, tone=0.0):
+    """A hockey puck, far bigger than a real one: 0.36 m wide and 0.12 m thick, lying flat with its middle at `at`."""
+    angles = np.radians([-75, -45, -15, 15, 45, 75])
+    parts = []
+    for n, (a, b) in enumerate(zip(angles, angles[1:])):
+        (x0, y0), (x1, y1) = [(.186 * np.cos(way), .186 * np.sin(way)) for way in (a, b)]
+        sides = (0, 1, 3, 5) + ((2,) if n == 0 else (4,) if n == 4 else ())
+        parts.append(([Board([(-x0, y0), (x0, y0), (x1, y1), (-x1, y1)], -.06, .06, tone, stone="black", keep=sides)], [], LAID, np.array(at, float)))
+    return parts
+
+
+def puck():
+    """What the Hockey Launcher shoots, towards -Z with the front of its rim at the origin."""
+    return puck_parts((0, 0, .18), .1), False, PROPS / "hockey_launcher", 256
+
+
+def hockey_launcher():
+    """Hockey Launcher: a white puck machine with rink stripes, a stack of pucks on top and a stick on either side.
+    2 m square, 1.5 m tall, and it shoots out of a flat chute towards -Z from 0.7 m up, low enough to hit a pig."""
+    up, ahead = (0, 1, 0), (0, 0, -1)
+    parts = []
+    for s in (-1, 1):
+        parts.append(limb((s * .3, .24, .6), (s * .3, .24, -.56), .07, .06, .04, None, up))  # Skids.
+        parts.append(limb((s * .345, .7, -.48), (s * .345, .7, -.86), .16, .03, .05, "steel", (s, 0, 0)))  # The chute's sides.
+        # A stick leaning on the side, blade down at the front.
+        parts.append(limb((s * .5, .36, -.42), (s * .5, 1.2, .56), .035, .02, .1, None, (s, 0, 0)))
+        parts.append(limb((s * .5, 1.02, .35), (s * .5, 1.215, .5775), .04, .026, .1, "black", (s, 0, 0)))  # Its taped grip.
+        parts.append(limb((s * .5, .4, -.36), (s * .5, .33, -.72), .055, .024, .15, "black", (s, 0, 0)))
+        for z in (.13, .47):  # What holds the stack.
+            parts.append(limb((s * .17, .98, z), (s * .17, 1.46, z), .02, .02, .05, "steel", ahead))
+    parts.append(limb((0, .3, .02), (0, 1.0, .02), .42, .5, .06, "enamel", ahead))
+    for z, half, paint in ((-.3, .05, "red"), (-.1, .03, "hockey blue"), (.34, .03, "hockey blue")):  # Stripes right round it.
+        parts.append(limb((0, .296, z), (0, 1.004, z), .424, half, .1, paint, ahead))
+    parts.append(limb((0, .56, -.47), (0, .56, -.88), .375, .03, .05, "steel", up))
+    parts.append(limb((0, .84, -.47), (0, .84, -.88), .375, .03, .1, "steel", up))
+    parts.append(limb((0, .875, -.8), (0, .875, -.88), .375, .012, .1, "red", up))
+    parts.append(limb((0, .58, -.485), (0, .82, -.485), .32, .006, -.3, "black", ahead))  # The dark inside.
+    parts += puck_parts((0, .67, -.66), .15)
+    for n in range(3):
+        parts += puck_parts((0, 1.07 + .135 * n, .3), (.05, .2, .1)[n])
+    parts.append(limb((0, 1.0, -.3), (0, 1.05, -.3), .09, .09, .05, "steel", ahead))  # The warning light.
+    parts.append(limb((0, 1.05, -.3), (0, 1.17, -.3), (.07, .05), .06, .3, "red", ahead))
+    return parts + octagon(.2), False
+
+
 def saw():
     """The track of the Log Saw: two beams 8 m long with a slot between them. Its origin is half a metre in from one end."""
     rng = np.random.default_rng(84)
@@ -3535,7 +3581,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")

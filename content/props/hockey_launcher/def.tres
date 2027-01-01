@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/hockey_launcher/hockey_launcher.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hockey Launcher"
+scene = ExtResource("scene")
+needs_floor = true
+rarity = 1
+health = 1500
+is_danger = true
+half_turns = true
+sound_material = &"metal"

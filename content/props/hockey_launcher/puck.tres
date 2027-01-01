@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[resource]
+script = ExtResource("attack")
+move = &"shoot"
+sound = &"puck"
+hit_delay = 0.0
+duration = 0.5
+damage = 20
+knockback = 14.0
+knockout_chance = 1.0

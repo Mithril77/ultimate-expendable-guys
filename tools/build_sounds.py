@@ -483,6 +483,28 @@ def _(i):
 @sound("arrow_hit", 0.7, 2)
 def _(i): return Mix(0.4).put(thump(0.2, near(85), 110, 28), 0, 0.9).put(burst(0.1, 900, 5500, 55), 0, 1.4).done()
 
+@sound("puck_beep", 0.5)
+def _(i):
+    """Three quick beeps, the last one higher, just before the puck."""
+    made = Mix(0.8)
+    for n, f in enumerate((1250, 1250, 1700)):
+        t = tt(0.11)
+        made.put((np.sin(2 * np.pi * f * t) + 0.25 * np.sin(2 * np.pi * 3 * f * t)) * np.minimum(1, np.minimum(t, 0.11 - t) / 0.006), 0.25 * n, 0.5)
+    return made.done()
+
+@sound("puck", 0.75, 2)
+def _(i):
+    """A slap shot: a hard crack, the machine's thump and the puck hissing off."""
+    return Mix(0.5).put(knock("wood", near(520), 0.15), 0, 1).put(thump(0.2, near(75), 130, 24), 0, 1).put(burst(0.05, 1500, 8000, 70), 0, 0.8).put(whoosh(0.28, 900, 6500, 0.2), 0.01, 0.8).done()
+
+@sound("puck_hit", 0.8, 2)
+def _(i): return Mix(0.45).put(thump(0.25, near(70), 130, 22), 0, 1.1).put(burst(0.1, 500, 4000, 50), 0, 1.2).put(knock("wood", near(380), 0.12), 0, 0.5).done()
+
+@sound("puck_land", 0.65, 2)
+def _(i):
+    """Hard rubber banging into the boards."""
+    return Mix(0.45).put(knock("wood", near(210), 0.25), 0, 1).put(thump(0.16, near(95), 90, 32), 0, 0.9).put(burst(0.05, 900, 4500, 80), 0, 0.5).done()
+
 @sound("slingshot", 0.45, 2)
 def _(i):
     """The band stretching, let go with a rubbery snap."""

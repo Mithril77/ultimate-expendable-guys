@@ -1235,7 +1235,7 @@ func test_outfits_change_only_in_the_lobby() -> void:
 
 
 func test_turrets_turn_by_45_degrees_and_stay_in_their_cell() -> void:
-	for id: StringName in [&"autocrossbow", &"pyro_turret"]:
+	for id: StringName in [&"autocrossbow", &"hockey_launcher", &"pyro_turret"]:
 		var def: PropDef = Registry.props[id]
 		var ways := {}
 		for rot in def.turns():
