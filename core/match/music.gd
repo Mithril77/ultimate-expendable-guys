@@ -17,9 +17,11 @@ const REACH_SLACK := 1.0 ## Metres someone may have been pushed away from the ta
 
 var playlist := STOPPED ## An index in playlists().
 var last_playlist := 0 ## What the play button starts.
+var paused := false
 
 var _track := STOPPED
 var _started := 0 ## In milliseconds, when the track change was heard.
+var _paused_at := 0.0 ## Seconds since the track change was heard.
 var _begun := false ## Whether the track itself has started since.
 var _queue: Array[int] = [] ## Server only: what is left of the playlist before it is shuffled again.
 var _streams: Array[AudioStream] = []
@@ -38,7 +40,7 @@ func _ready() -> void:
 		player.bus = &"Music"
 		add_child(player)
 	multiplayer.peer_connected.connect(_catch_up)
-	Session.ended.connect(func(_reason: String) -> void: _hear(STOPPED, STOPPED, 0.0))
+	Session.ended.connect(func(_reason: String) -> void: _hear(STOPPED, STOPPED, 0.0, false))
 
 
 static func playlists() -> PackedStringArray:
@@ -76,8 +78,13 @@ func choose(list: int) -> void:
 	_server_choose.rpc_id(1, list)
 
 
+## And hold it where it is, or go on from there.
+func pause(on: bool) -> void:
+	_server_pause.rpc_id(1, on)
+
+
 func _process(_delta: float) -> void:
-	if _track == STOPPED:
+	if _track == STOPPED or paused:
 		return
 	if not _begun and _heard() >= 0.0:
 		_begun = true
@@ -89,47 +96,61 @@ func _process(_delta: float) -> void:
 
 ## Seconds into the track. Below zero while the tape is still being changed.
 func _heard() -> float:
-	return (Time.get_ticks_msec() - _started) / 1000.0 - _change.get_length()
+	return _elapsed() - _change.get_length()
+
+
+func _elapsed() -> float:
+	return _paused_at if paused else (Time.get_ticks_msec() - _started) / 1000.0
 
 
 func _next() -> void:
 	if _queue.is_empty():
 		_queue = shuffled(playlist, _track)
-	_hear.rpc(playlist, _queue.pop_front(), 0.0)
+	_hear.rpc(playlist, _queue.pop_front(), 0.0, false)
 
 
 ## For whoever joins while something is playing.
 func _catch_up(id: int) -> void:
 	if multiplayer.is_server() and _track != STOPPED:
-		_hear.rpc_id(id, playlist, _track, (Time.get_ticks_msec() - _started) / 1000.0)
+		_hear.rpc_id(id, playlist, _track, _elapsed(), paused)
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_choose(list: int) -> void:
-	if not multiplayer.is_server() or list < STOPPED or list >= playlists().size():
-		return
-	var player := _game.get_player(multiplayer.get_remote_sender_id())
-	if player == null or &"TapePlayer" not in _game.spots_for(player):
-		return
-	if _game.map.get_node(^"TapePlayer").global_position.distance_to(player.global_position + Vector3.UP) > Match.LOBBY_REACH + REACH_SLACK:
+	if not _may_use(multiplayer.get_remote_sender_id()) or list < STOPPED or list >= playlists().size():
 		return
 	_queue.clear()
 	if list == STOPPED:
-		_hear.rpc(STOPPED, STOPPED, 0.0)
+		_hear.rpc(STOPPED, STOPPED, 0.0, false)
 	else:
 		playlist = list
 		_next()
 
 
+@rpc("any_peer", "call_local", "reliable")
+func _server_pause(on: bool) -> void:
+	if _may_use(multiplayer.get_remote_sender_id()) and _track != STOPPED and on != paused:
+		_hear.rpc(playlist, _track, _elapsed(), on)
+
+
+## On the server, whether someone is at the tape player.
+func _may_use(id: int) -> bool:
+	var player := _game.get_player(id) if multiplayer.is_server() else null
+	return player != null and &"TapePlayer" in _game.spots_for(player) \
+		and _game.map.get_node(^"TapePlayer").global_position.distance_to(player.global_position + Vector3.UP) <= Match.LOBBY_REACH + REACH_SLACK
+
+
 @rpc("authority", "call_local", "reliable")
-func _hear(list: int, track: int, elapsed: float) -> void:
+func _hear(list: int, track: int, elapsed: float, on_hold: bool) -> void:
 	playlist = list
 	if list != STOPPED:
 		last_playlist = list
 	_track = track
 	_started = Time.get_ticks_msec() - roundi(elapsed * 1000.0)
+	paused = on_hold
+	_paused_at = elapsed
 	_begun = false
 	_player.stop()
 	_changer.stop()
-	if track != STOPPED and elapsed < _change.get_length():
+	if track != STOPPED and not paused and elapsed < _change.get_length():
 		_changer.play(elapsed)

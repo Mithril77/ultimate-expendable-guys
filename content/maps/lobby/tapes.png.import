@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cky45gygs141u"
-path="res://.godot/imported/tape_void_casserole.png-5409acde126360d4faacbf174d8be3be.ctex"
+uid="uid://cxwyhd63oycn5"
+path="res://.godot/imported/tapes.png-2e2d3aeace4f5cf59c71e65a88df0bbb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://core/ui/theme/tape_void_casserole.png"
-dest_files=["res://.godot/imported/tape_void_casserole.png-5409acde126360d4faacbf174d8be3be.ctex"]
+source_file="res://content/maps/lobby/tapes.png"
+dest_files=["res://.godot/imported/tapes.png-2e2d3aeace4f5cf59c71e65a88df0bbb.ctex"]
 
 [params]
 

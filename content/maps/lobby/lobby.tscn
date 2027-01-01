@@ -20,6 +20,7 @@
 [ext_resource type="FontFile" path="res://core/ui/theme/fonts/pirata_one.ttf" id="sign_font"]
 [ext_resource type="PackedScene" path="res://content/maps/lobby/arcade_machine.tscn" id="arcade_machine"]
 [ext_resource type="PackedScene" path="res://content/maps/lobby/tape_deck.tscn" id="tape_deck"]
+[ext_resource type="PackedScene" path="res://content/maps/lobby/tapes.tscn" id="tapes"]
 
 [sub_resource type="StandardMaterial3D" id="glow_mat"]
 albedo_texture = ExtResource("glow_png")
@@ -185,7 +186,10 @@ outline_size = 0
 transform = Transform3D(0.70711, 0.00000, 0.70711, 0.00000, 1.00000, 0.00000, -0.70711, 0.00000, 0.70711, -5.55100, 1.10000, -6.04600)
 
 [node name="TapePlayer" parent="." instance=ExtResource("tape_deck")]
-transform = Transform3D(0.17365, 0, 0.98481, 0, 1, 0, -0.98481, 0, 0.17365, -3.0, 1.06, 3.95)
+transform = Transform3D(0.17365, 0, 0.98481, 0, 1, 0, -0.98481, 0, 0.17365, -3.42, 1.06, 3.94)
+
+[node name="Tapes" parent="." instance=ExtResource("tapes")]
+position = Vector3(0, 1.06, 0)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(0, 0.15, 3.5)

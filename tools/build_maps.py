@@ -1182,7 +1182,7 @@ bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (la
 
 # --- Lobby -----------------------------------------------------------------------------
 LOBBY = PROPS.parent / "maps/lobby"
-LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024, "tape_player": 512, "parkour": 4096, "parkour_button": 256}
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024, "tape_player": 512, "tapes": 256, "parkour": 4096, "parkour_button": 256}
 PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
     "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
     "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
@@ -1838,6 +1838,52 @@ def tape_player():
     h.put([Board(box(-.005, .005, 0, .34), -.005, .005, stone="steel", stamp="aerial"), Board(box(-.009, .009, .335, .353), -.009, .009, stone="steel", stamp="aerialtip")], (.262, .25, -.05), np.array([[np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]]))
     h.hull([(x, y, z) for x in (-.29, .29) for y in (0, .3) for z in (-.1, .1)])
     h.scene("tape_player", [], LOBBY)
+    return h.parts
+
+
+# The shell, label and stripe of each band's cassette in its poster's colours, the ink, and the band's mark.
+TAPES = {"VOID CASSEROLE": ("4b2a6e", "cfbea0", "f08a3c", "120c1c", ["....#....", ".#..#..#.", "..#####..", ".##...##.", "##..#..##", ".##...##.", "..#####..", ".#..#..#.", "....#...."]),
+    "RAT TRIBUNAL": ("4a1a1c", "c4b8a2", "b9402c", "1b181a", ["##.....##", "###...###", ".#######.", ".#.###.#.", ".#######.", "..#####..", "...###...", "....#....", "........."]),
+    "GOOSEFIST": ("2a241c", "f4ead0", "e8b436", "17120f", ["..###....", ".##.##...", "####.#...", "...##....", "...##..##", "..######.", "..#####..", "...###...", "...#.#..."]),
+    "SIR MILDEW": ("24406a", "e6dcc0", "58b39a", "17243d", ["..#####..", ".#######.", ".#######.", ".#.....#.", ".###.###.", ".###.###.", ".###.###.", "..##.##..", "..##.##.."]),
+    "WIZARD TAX": ("6a2a30", "e6dcc0", "c08060", "17110f", ["....##...", "...###...", "...####..", "..#####..", "..#####..", ".#######.", ".#######.", "#########", "........."])}
+
+
+def tapes():
+    """A cassette for each of the posters' bands, 25 cm wide so that they can be told apart, lying in front of the tape player: x and z
+    are the lobby's, and the table is at y = 0. Also writes tapes.tscn, with the bands' names."""
+    h, names = House(), ""
+    for i, ((name, (shell, paper, spot, ink, mark)), (x, z, yaw)) in enumerate(zip(TAPES.items(), ((-2.84, 3.66, 88), (-2.82, 3.99, 74), (-2.85, 4.32, 97), (-3.12, 3.8, 66), (-3.13, 4.17, 101)))):
+        w, t = 32, 20
+        picture = Image.new("RGB", (w, t), "#" + shell)
+        d = ImageDraw.Draw(picture)
+        d.line((0, 0, w, 0), "#" + "".join("%02x" % min(255, int(c * 1.5)) for c in rgb(shell)))
+        d.rectangle((2, 2, w - 3, 15), "#" + paper)
+        d.rectangle((2, 6, w - 3, 15), "#" + spot)
+        d.rectangle((14, 8, 27, 13), "#0b0b0d")
+        for a in (16, 23):
+            d.rectangle((a, 9, a + 2, 12), "#dfd1b7")
+            d.point((a + 1, 10), "#0b0b0d"), d.point((a + 1, 11), "#0b0b0d")
+        d.rectangle((9, 17, 22, 19), "#" + "".join("%02x" % int(c * .6) for c in rgb(shell)))
+        for v, row in enumerate(mark):
+            for u, dot in enumerate(row):
+                if dot == "#":
+                    d.point((3 + u, 6 + v), "#" + ink)
+        picture, turn, at = np.array(picture), facing(yaw) @ LAID, np.array([x, 0, z])
+
+        def show(image, where, turn=turn, at=at, picture=picture, shell=shell):
+            local = (where - at) @ turn
+            top = local[..., 2] > .0245
+            image[:] = np.array(rgb(shell)) * .7
+            image[top] = picture[np.clip(((.078 - local[..., 1]) * 128).astype(int), 0, t - 1), np.clip(((local[..., 0] + .125) * 128).astype(int), 0, w - 1)][top]
+        h.put([Board(box(-.125, .125, -.078, .078), 0, .026, stone="black", stamp=name, decal=show)], at, turn)
+        spot_ = at + turn @ np.array([0, .047, .0268])
+        rows = ", ".join("%.5f" % v for v in (*turn.reshape(-1), *spot_))
+        names += f'[node name="Name{i + 1}" type="Label3D" parent="."]\ntransform = Transform3D({rows})\npixel_size = 0.0011\nmodulate = Color(0.09, 0.07, 0.06, 1)\ntext = "{name}"\nfont = ExtResource("font")\nfont_size = 30\noutline_size = 0\n\n'
+    h.scene("tapes", [], LOBBY)
+    file = LOBBY / "tapes.tscn"
+    text = file.read_text().replace('id="png"]\n', 'id="png"]\n[ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="font"]\n', 1)
+    file.write_text(text.rstrip() + "\n\n" + names.rstrip() + "\n", newline="\n")
     return h.parts
 
 

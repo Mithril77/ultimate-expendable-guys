@@ -7,18 +7,18 @@ signal closed
 const PICTURE := preload("res://core/ui/theme/tape_player.png")
 const FONT := preload("res://core/ui/theme/fonts/jersey_15.ttf")
 ## Where the picture has room for them. See tape_player() in tools/build_ui.py.
-const DISPLAY := Rect2(36, 60, 738, 132)
-const LIST := Rect2(180, 303, 450, 348)
-const KEYS_TOP := 216.0
-const KEY := Vector2(60, 66)
+const DISPLAY := Rect2(60, 93, 1080, 132)
+const LIST := Rect2(411, 336, 378, 288)
+const KEYS_TOP := 249.0
+const KEY := Vector2(72, 66)
 const LIT := Color("6fffe6")
 const DIM := Color("1c5952")
+const CREAM := Color("ded1b8")
 const GLASS := Color("04100f")
 const ROW := 72.0 ## Tall enough that the list runs off its display, so that it can be seen to scroll.
+const WIDTH := 1200.0 ## Of the box, without the aerial beside it.
 const SCROLL_SPEED := 90.0 ## Pixels per second.
 const GAP := "     "
-## Where the middle of each band's cassette lies beside the picture, and how far it is turned, in degrees.
-const TAPES: Array[Vector3] = [Vector3(-116, 150, -8), Vector3(926, 190, 7), Vector3(-122, 348, 6), Vector3(930, 420, -9), Vector3(-112, 548, -4), Vector3(922, 610, 4)]
 
 var music: Music
 
@@ -26,6 +26,7 @@ var _title := Label.new()
 var _bar := Control.new()
 var _rows: Array[Button] = []
 var _play: Button
+var _pause: Button
 var _shown := ""
 var _shown_since := 0
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 	front.size = PICTURE.get_size()
 	add_child(front)
 	front.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	front.position.x += (front.size.x - WIDTH) / 2.0
 
 	var display := _glass(front, DISPLAY)
 	_title.add_theme_font_size_override(&"font_size", 48)
@@ -94,13 +96,22 @@ func _ready() -> void:
 		_rows.append(row)
 	_mesh(screen)
 
-	_play = _key(front, 180, "", func() -> void: music.choose(music.last_playlist))
-	_play.draw.connect(func() -> void: _play.draw_colored_polygon([Vector2(21, 18), Vector2(42, 30), Vector2(21, 42)], LIT if music.playlist != Music.STOPPED else Color("ded1b8")))
-	var stop := _key(front, 246, "", func() -> void: music.choose(Music.STOPPED))
-	stop.draw.connect(func() -> void: stop.draw_rect(Rect2(21, 21, 18, 18), Color("ded1b8")))
-	_key(front, 504, "Leave", closed.emit).size.x = 126
-	for i in range(1, names.size()):
-		_cassette(front, names[i], TAPES[(i - 1) % TAPES.size()])
+	_play = _key(front, 402, "", _press_play)
+	_play.draw.connect(func() -> void: _play.draw_colored_polygon([Vector2(27, 18), Vector2(48, 30), Vector2(27, 42)], LIT if music.playlist != Music.STOPPED and not music.paused else CREAM))
+	_pause = _key(front, 480, "", func() -> void: music.pause(not music.paused))
+	_pause.draw.connect(func() -> void:
+		for x: float in [27, 39]:
+			_pause.draw_rect(Rect2(x, 21, 6, 18), LIT if music.paused else CREAM))
+	var stop := _key(front, 558, "", func() -> void: music.choose(Music.STOPPED))
+	stop.draw.connect(func() -> void: stop.draw_rect(Rect2(27, 21, 18, 18), CREAM))
+	_key(front, 636, "Leave", closed.emit).size.x = 162
+
+
+func _press_play() -> void:
+	if music.paused:
+		music.pause(false)
+	elif music.playlist == Music.STOPPED:
+		music.choose(music.last_playlist)
 
 
 func _process(_delta: float) -> void:
@@ -121,6 +132,7 @@ func _process(_delta: float) -> void:
 	_title.position.y = 24
 	_bar.queue_redraw()
 	_play.queue_redraw()
+	_pause.queue_redraw()
 	for i in _rows.size():
 		_light(_rows[i], i == music.playlist)
 
@@ -143,30 +155,6 @@ func _light(row: Button, on: bool) -> void:
 		row.add_theme_stylebox_override(look, box)
 	for look: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
 		row.add_theme_color_override(look, GLASS if on else LIT)
-
-
-## Painted by cassette() in tools/build_ui.py. A band without one goes without.
-func _cassette(front: Control, band: String, where: Vector3) -> void:
-	var file := "res://core/ui/theme/tape_%s.png" % band.to_snake_case()
-	if not ResourceLoader.exists(file):
-		return
-	var tape := TextureRect.new()
-	tape.texture = load(file)
-	tape.size = tape.texture.get_size()
-	tape.position = Vector2(where.x, where.y) - tape.size / 2.0
-	tape.pivot_offset = tape.size / 2.0
-	tape.rotation_degrees = where.z
-	tape.mouse_filter = MOUSE_FILTER_IGNORE
-	front.add_child(tape)
-	var label := Label.new()
-	label.text = band.to_upper()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override(&"font_size", 24)
-	label.add_theme_color_override(&"font_color", Color("17110f"))
-	label.position = Vector2(12, 12)
-	label.size = Vector2(174, 30)
-	tape.add_child(label)
 
 
 func _glass(front: Control, where: Rect2) -> Control:

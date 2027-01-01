@@ -182,8 +182,9 @@ def score_block(name, color, symbol):
 
 
 def tape_player():
-    """The lobby's tape player from up close, for its menu. Its displays are left dark; TapeMenu knows where they are."""
-    wide, high = 270, 232
+    """The front of the lobby's tape player for its menu, laid out like the model in tools/build_maps.py. Its displays are left dark;
+    TapeMenu knows where they are."""
+    wide, high = 420, 232  # The box is the left 400; the rest is for the aerial.
     rng = np.random.default_rng(5)
     image = Image.new("RGBA", (wide, high))
     d = ImageDraw.Draw(image)
@@ -195,44 +196,53 @@ def tape_player():
             d.rectangle((x0 + cut - i, y0 + i, x1 - cut + i, y1 - i), fill=fill)
         d.line((x0 + cut, y0, x1 - cut, y0), fill=light)
         d.line((x0 + cut, y1, x1 - cut, y1), fill=dark)
-    slab((64, 0, 205, 4), steel[1], steel[3], black, 2)  # The handle.
-    for x in (64, 199):
-        d.rectangle((x, 3, x + 6, 11), fill=steel[1], outline=black)
-    slab((0, 9, wide - 1, high - 4), black, black, black, 4)
-    slab((1, 10, wide - 2, high - 5), steel[0], steel[2], black, 4)
-    slab((4, 13, wide - 5, high - 8), steel[0], black, steel[1], 3)
-    for x in (24, 218):
-        d.rectangle((x, high - 4, x + 28, high - 1), fill=black)
-    for _ in range(90):  # Scuffs.
-        x, y = rng.integers(6, wide - 9), rng.integers(15, high - 10)
+    d.line((385, 26, 414, 3), fill=steel[3], width=2)  # The aerial.
+    d.rectangle((412, 1, 416, 4), fill=steel[4])
+    for x in (34, 356):  # The handle.
+        slab((x, 4, x + 9, 24), steel[1], steel[2], black)
+    slab((26, 0, 373, 9), black, black, black, 2)
+    slab((27, 1, 372, 8), steel[1], steel[3], steel[0], 1)
+    slab((142, 14, 257, 20), steel[1], steel[2], steel[0], 3)  # The CD lid, behind the row of keys.
+    for i in range(6):
+        ramp = RED[2:5] if i == 0 else steel[2:5]
+        slab((104 + i * 19, 16, 120 + i * 19, 24), ramp[0], ramp[2], black)
+    for x in (52, 324):
+        d.rectangle((x, 226, x + 24, 231), fill=black)
+    slab((0, 26, 399, 222), black, black, black, 2)  # The ends, a step behind the front.
+    slab((1, 27, 398, 221), steel[0], steel[1], black, 2)
+    slab((7, 21, 392, 227), black, black, black, 2)
+    slab((8, 22, 391, 226), steel[0], steel[2], black, 2)
+    for _ in range(110):  # Scuffs.
+        x, y = rng.integers(12, 384), rng.integers(26, 222)
         d.line((x, y, x + rng.integers(0, 3), y), fill=steel[1])
     def window(x0, y0, x1, y1):
-        d.rectangle((x0 - 3, y0 - 3, x1 + 3, y1 + 3), fill=steel[1])
-        d.line((x0 - 3, y0 - 3, x1 + 3, y0 - 3), fill=steel[3])
-        d.line((x0 - 3, y1 + 3, x1 + 3, y1 + 3), fill=black)
+        d.rectangle((x0 - 3, y0 - 3, x1 + 3, y1 + 3), fill=steel[2])
+        d.line((x0 - 3, y0 - 3, x1 + 3, y0 - 3), fill=steel[4])
+        d.line((x0 - 3, y1 + 3, x1 + 3, y1 + 3), fill=steel[0])
         d.rectangle((x0 - 1, y0 - 1, x1 + 1, y1 + 1), fill=black)
-    window(12, 20, 257, 63)
-    window(60, 101, 209, 216)
-    for left in (10, 219):  # Three speakers a side, behind grilles.
-        for top, size in ((76, 41), (122, 41), (168, 41)):
-            box_ = (left, top, left + size - 1, top + size - 1)
-            d.ellipse(box_, fill=black, outline=steel[2])
-            d.ellipse((left + 3, top + 3, left + size - 4, top + size - 4), fill=steel[0], outline=steel[1])
-            d.ellipse((left + 13, top + 13, left + size - 14, top + size - 14), fill=steel[1], outline=black)
-            d.arc((left + 15, top + 15, left + size - 16, top + size - 16), 180, 290, fill=steel[3])
-            for y in range(top + 1, top + size - 1, 3):
-                for x in range(left + 1 + (y - top) % 2, left + size - 1, 2):
-                    if (x - left - 20) ** 2 + (y - top - 20) ** 2 < 360:
-                        image.putpixel((x, y), (*black, 255))
-    # The tape deck, between the keys.
-    slab((104, 72, 165, 94), steel[1], steel[3], black, 1)
-    d.rectangle((108, 75, 161, 91), fill=CREAM[4], outline=black)
-    d.rectangle((109, 76, 160, 79), fill=RED[3])
-    d.rectangle((120, 81, 149, 89), fill=black)
-    for x in (122, 141):
-        d.ellipse((x, 82, x + 6, 88), fill=steel[5], outline=steel[2])
-        d.point((x + 3, 85), fill=black)
-    d.rectangle((131, 83, 138, 87), fill=WOOD[2])
+    window(20, 31, 379, 74)
+    window(137, 112, 262, 207)
+    def ring(x, y, r, fill, light=None):
+        """Eight-sided, like the model's. Its upper edges catch the light."""
+        points = [(x + a * r, y + b * r) for a, b in ((.42, -1), (1, -.42), (1, .42), (.42, 1), (-.42, 1), (-1, .42), (-1, -.42), (-.42, -1))]
+        d.polygon(points, fill=fill)
+        if light:
+            d.line([points[6], points[7], points[0], points[1]], fill=light)
+    for x in (71, 328):  # One big speaker a side.
+        ring(x, 153, 58, black)
+        ring(x, 153, 56, steel[1], steel[3])
+        ring(x, 153, 47, black)
+        ring(x, 153, 45, steel[0])
+        ring(x, 153, 38, black, steel[1])
+        ring(x, 153, 32, steel[0], steel[2])
+        ring(x, 153, 16, black)
+        ring(x, 153, 14, steel[1], steel[3])
+        ring(x, 153, 6, steel[2], steel[4])
+        for a, b in ((-.72, -.72), (.72, -.72), (-.72, .72), (.72, .72)):  # Screws.
+            d.rectangle((x + a * 51, 153 + b * 51, x + a * 51 + 1, 154 + b * 51), fill=steel[4])
+    for x in (172, 200, 228):  # The knobs under the door.
+        ring(x, 218, 6, black)
+        ring(x, 217, 5, steel[3], steel[5])
     write("tape_player", np.array(image))
     for name, base, sunk in (("tape_key", 2, False), ("tape_key_hover", 3, False), ("tape_key_pressed", 1, True)):
         key = Image.new("RGBA", (12, 12))
@@ -244,42 +254,6 @@ def tape_player():
             d.line((1, 9, 10, 9), fill=steel[base - 1])
             d.line((1, 10, 10, 10), fill=steel[0])
         write(name, np.array(key))
-
-
-def cassette(name, shell, paper, ink, spot, emblem):
-    """A band's tape, 66 x 42 pixels, in its poster's colours. TapeMenu writes the band's name on the strip at the top."""
-    image = Image.new("RGBA", (66, 42))
-    d = ImageDraw.Draw(image)
-    shell, paper, ink, spot = [rgb(c) for c in (shell, paper, ink, spot)]
-    shade = lambda color, by: tuple(min(255, int(c * by)) for c in color)
-    black = rgb("0b0b0d")
-    d.rectangle((1, 0, 64, 41), fill=black)
-    d.rectangle((0, 1, 65, 40), fill=black)
-    d.rectangle((1, 1, 64, 40), fill=shell)
-    d.line((1, 1, 64, 1), fill=shade(shell, 1.7))
-    d.line((1, 40, 64, 40), fill=shade(shell, .6))
-    d.rectangle((4, 4, 61, 31), fill=paper)
-    d.line((4, 31, 61, 31), fill=shade(paper, .7))
-    d.rectangle((4, 14, 61, 29), fill=spot)
-    d.rectangle((4, 27, 61, 27), fill=paper)
-    d.rectangle((19, 16, 46, 25), fill=black)
-    d.rectangle((28, 18, 37, 23), fill=WOOD[2])
-    for x in (21, 39):  # The reels.
-        d.rectangle((x, 18, x + 5, 23), fill=CREAM[6])
-        d.rectangle((x + 2, 20, x + 3, 21), fill=black)
-        for corner in ((x, 18), (x + 5, 18), (x, 23), (x + 5, 23)):
-            d.point(corner, fill=black)
-    d.polygon([(16, 40), (19, 33), (46, 33), (49, 40)], fill=shade(shell, .7), outline=black)
-    for x in (22, 42):
-        d.rectangle((x, 36, x + 1, 37), fill=black)
-    for x, y in ((2, 2), (63, 2), (2, 39), (63, 39)):
-        d.point((x, y), fill=STEEL[4])
-    for left in (7, 50):  # The band's mark on either side.
-        for y, row in enumerate(emblem):
-            for x, dot in enumerate(row):
-                if dot == "#":
-                    d.point((left + x, 16 + y), fill=ink)
-    write("tape_" + name, np.array(image))
 
 
 for size, suffix in ((48, ""), (16, "_small")):
@@ -302,8 +276,3 @@ score_block("pig", rgb("e39a9c"), ["#....#", ".####.", "######", "#.##.#", "####
 score_block("pony", rgb("a8764a"), ["...#..", "..###.", ".##.##", "######", "#..###", "..###."])
 score_block("princess", rgb("b5607a"), ["..##..", "..##..", ".####.", ".####.", "######", "######"])
 tape_player()
-cassette("void_casserole", "4b2a6e", "cfbea0", "120c1c", "f08a3c", ["....#....", ".#..#..#.", "..#####..", ".##...##.", "##..#..##", ".##...##.", "..#####..", ".#..#..#.", "....#...."])
-cassette("rat_tribunal", "2a1214", "c4b8a2", "1b181a", "a83a26", ["##.....##", "###...###", ".#######.", ".#.###.#.", ".#######.", "..#####..", "...###...", "....#....", "........."])
-cassette("goosefist", "17120f", "f4ead0", "17120f", "e8b436", ["..###....", ".##.##...", "####.#...", "...##....", "...##..##", "..######.", "..#####..", "...###...", "...#.#..."])
-cassette("sir_mildew", "17243d", "e6dcc0", "17243d", "58b39a", ["..#####..", ".#######.", ".#######.", ".#.....#.", ".###.###.", ".###.###.", ".###.###.", "..##.##..", "..##.##.."])
-cassette("wizard_tax", "3d1a1f", "e6dcc0", "17110f", "b0705c", ["....##...", "...###...", "...####..", "..#####..", "..#####..", ".#######.", ".#######.", "#########", "........."])
