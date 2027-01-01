@@ -226,6 +226,7 @@ func _prompt_for(player: Player) -> String:
 	if held and held.animal_health > 0 and has_finish and game.state.players[player.player_id].pig.health > 0 and not riding:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if riding:
+		lines.append("S  Rein in")
 		lines.append("Ctrl  Dismount")
 	elif held and held.is_only_thrown():
 		lines.append("Left click (hold)  Aim")

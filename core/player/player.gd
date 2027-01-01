@@ -39,9 +39,7 @@ const AIR_OVERSPEED_DECEL := 1.0
 const CARRY_SPEED := 0.8 ## Share of the normal speed while carrying a body or a chest.
 const CHEST := -1 ## In `carrying`, for a chest or pig.
 const BOMB := -2 ## And for a bomb, which doesn't slow anyone but is still too heavy to climb with.
-const MOUNT := -3 ## And for riding a pony: faster and jumps higher.
-const MOUNT_SPEED := 1.45 ## Share of the normal speed while riding a pony.
-const MOUNT_JUMP := 1.32 ## Share of the normal jump speed while riding a pony.
+const MOUNT := -3 ## And for riding a pony: see Riding.
 const COYOTE_TIME := 0.15 ## A jump still works this long after running off an edge.
 const JUMP_BUFFER := 0.15 ## And when pressed this long before landing or reaching a ledge.
 const WALL_JUMP_SPEED := 12.0 ## 1.8 m up.
@@ -184,7 +182,7 @@ var grapple_active := false ## True while tethered to world geometry on a grappl
 var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
 var grapple_length := 0.0 ## Current rope length in metres.
 var skate := 0 ## Flags from Skating while standing on a skateboard, or 0.
-var skate_heading := 0.0 ## Which way the board points, however the player looks.
+var skate_heading := 0.0 ## Which way the board or the pony points, however the player looks.
 var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
 var skate_turn := 0.0 ## How fast they are steering round, or spinning in a grab, in radians per second.
 var skate_spun := 0.0 ## How far they have spun since taking off.
@@ -193,6 +191,7 @@ var fall_damage := 0 ## Server only: what the last landing cost, until Match has
 var _fall_damage_tick := LONG_AGO ## Server only: so that a replayed landing only costs once.
 var skate_touched := 0 ## The last tick in which the wheels were on the ground. Not synced: only the server's judging of tricks reads it.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
+var rear := 0.0 ## From 0 to 1: how far the pony stands up on its hind legs.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -299,6 +298,7 @@ func _set_sync_schema() -> void:
 		":skate_charge": NetworkSchemas.float32(),
 		":skate_turn": NetworkSchemas.float32(),
 		":skate_spun": NetworkSchemas.float32(),
+		":rear": NetworkSchemas.float32(),
 		"Input:movement": NetworkSchemas.vec3f16(),
 		"Input:yaw": NetworkSchemas.float32(),
 		"Input:pitch": NetworkSchemas.float16(),
@@ -760,6 +760,7 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		skate_charge = 0.0
 		skate_turn = 0.0
 		skate_spun = 0.0
+		rear = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
@@ -819,6 +820,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_grapple(delta, tick)
 	elif skate:
 		Skating.step(self, delta, tick, knocked)
+	elif carrying == MOUNT:
+		Riding.step(self, delta, tick, knocked)
 	else:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
@@ -893,6 +896,10 @@ func _take_events(tick: int) -> bool:
 		var event := _events[events_taken]
 		events_taken += 1
 		carrying = event.get("carrying", carrying)
+		if event.get("carrying", 0) == MOUNT:
+			skate_heading = Skating.heading_for(velocity, rotation.y)
+			skate_turn = 0.0
+			rear = 0.0
 		carried_by = event.get("carried_by", carried_by)
 		if event.has("at"):
 			global_position = event.at
@@ -999,6 +1006,7 @@ func _step_grapple(delta: float, tick: int) -> void:
 ## Held by the foot in a trap: can look around and fight, unless knocked out, but not go anywhere.
 ## Those at the finish just stand there.
 func _step_stuck(delta: float, tick: int) -> void:
+	rear = 0.0
 	if form != Form.FINISHED and tick < out_until:
 		stance = Stance.CROUCH
 		look_pitch = 0.0
@@ -1181,7 +1189,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 		var jump_wanted := tick - jump_tick <= _to_ticks(JUMP_BUFFER)
 		if jump_wanted and tick - ground_tick <= _to_ticks(COYOTE_TIME) and _has_headroom():
 			grounded = false
-			rise = JUMP_SPEED * (MOUNT_JUMP if carrying == MOUNT else 1.0)
+			rise = JUMP_SPEED
 			jump_tick = LONG_AGO
 			ground_tick = LONG_AGO
 		elif not grounded and (input.jump or jump_wanted) and _try_mantle(wish, tick):
@@ -1198,7 +1206,7 @@ func _step_body(delta: float, tick: int, knocked: bool) -> void:
 				air_jumped = true
 				jump_tick = LONG_AGO
 
-	var low := grounded and input.descend and carrying != MOUNT
+	var low := grounded and input.descend
 	if stance == Stance.SLIDE and not low:
 		slide_ready_tick = tick + _to_ticks(SLIDE_COOLDOWN)
 	if not low:
@@ -1281,7 +1289,7 @@ func _wall_beside() -> Vector3:
 
 
 func _carry_share() -> float:
-	return MOUNT_SPEED if carrying == MOUNT else 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
+	return 1.0 if carrying == 0 or carrying == BOMB else CARRY_SPEED
 
 
 ## Sprinting only works forwards, straight or diagonally.

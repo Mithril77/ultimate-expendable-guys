@@ -70,9 +70,10 @@ func _physics_process(delta: float) -> void:
 		_stance = _player.stance
 		return
 	_stance = _player.stance
-	if _player.velocity.y > (Player.SPRINGING if _player.skate else Player.SPRINGING - 3.0) and _last_rise < Player.JUMP_SPEED:
+	var mounted := _player.carrying == Player.MOUNT
+	if _player.velocity.y > (Player.SPRINGING if _player.skate or mounted else Player.SPRINGING - 3.0) and _last_rise < (Riding.JUMP_SPEED if mounted else Player.JUMP_SPEED):
 		Sfx.play(&"bounce", global_position)
-	var jumped := not _player.skate and _player.velocity.y > JUMP_RISE and _player.velocity.y <= Player.JUMP_SPEED and _player.velocity.y > _last_rise + 1.0
+	var jumped := not _player.skate and _player.velocity.y > JUMP_RISE and _player.velocity.y <= (Riding.JUMP_SPEED if mounted else Player.JUMP_SPEED) and _player.velocity.y > _last_rise + 1.0
 	_last_rise = _player.velocity.y
 	var ground := _player.ground_below(Player.SOLID_MASK)
 	var on_floor := ground != null

@@ -1,5 +1,5 @@
 class_name SkatePose
-extends SkeletonModifier3D
+extends LimbPose
 ## Stands the body sideways on a skateboard: feet on the deck, knees bent, arms out. Seen from the model,
 ## the board rolls towards -X, so the left foot leads. Purely cosmetic.
 
@@ -195,43 +195,9 @@ func _reach(skeleton: Skeleton3D, side: String, spot: Vector3, weight: float) ->
 	_bend(skeleton, "upper_arm" + side, "forearm" + side, now.lerp(spot + Vector3.UP * 0.08, weight), Vector3(0.7, 0.2, -0.6), "hand" + side)
 
 
-## Bends a limb of two bones so that `tip` gets to `goal`, with the joint in between towards `pole`.
-func _bend(skeleton: Skeleton3D, upper: String, lower: String, goal: Vector3, pole: Vector3, tip: String) -> void:
-	var a := skeleton.find_bone(upper)
-	var b := skeleton.find_bone(lower)
-	var rest_b := skeleton.get_bone_global_rest(b).origin
-	var long_a := skeleton.get_bone_global_rest(a).origin.distance_to(rest_b)
-	var long_b := rest_b.distance_to(skeleton.get_bone_global_rest(skeleton.find_bone(tip)).origin)
-	var from := skeleton.get_bone_global_pose(a).origin
-	var way := from.direction_to(goal)
-	var reach := clampf(from.distance_to(goal), absf(long_a - long_b) + 0.01, long_a + long_b - 0.002)
-	var along := (long_a * long_a - long_b * long_b + reach * reach) / (2.0 * reach)
-	var joint := way * along + pole.slide(way).normalized() * sqrt(maxf(long_a * long_a - along * along, 0.0))
-	_point(skeleton, a, b, joint)
-	_point(skeleton, b, skeleton.find_bone(tip), way * reach - joint)
-
-
-func _pose_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: Vector3) -> void:
-	var arm := skeleton.find_bone("upper_arm" + side)
-	var fore := skeleton.find_bone("forearm" + side)
-	_point(skeleton, arm, fore, arm_way)
-	_point(skeleton, fore, skeleton.find_bone("hand" + side), fore_way)
-
-
-## The same, but only `weight` of the way there.
+## _pose_arm(), but only `weight` of the way there.
 func _spread_arm(skeleton: Skeleton3D, side: String, arm_way: Vector3, fore_way: Vector3, weight: float) -> void:
 	var at := func(bone: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(bone + side)).origin
 	var arm_now: Vector3 = at.call("upper_arm").direction_to(at.call("forearm"))
 	var fore_now: Vector3 = at.call("forearm").direction_to(at.call("hand"))
 	_pose_arm(skeleton, side, arm_now.slerp(arm_way.normalized(), weight), fore_now.slerp(fore_way.normalized(), weight))
-
-
-## Turns a bone from its rest so that the one after it lies in direction `way`.
-func _point(skeleton: Skeleton3D, bone: int, next: int, way: Vector3) -> void:
-	var rest := skeleton.get_bone_global_rest(bone)
-	var before := rest.origin.direction_to(skeleton.get_bone_global_rest(next).origin)
-	_turn(skeleton, bone, Basis(Quaternion(before, way.normalized())) * rest.basis)
-
-
-func _turn(skeleton: Skeleton3D, bone: int, basis_now: Basis) -> void:
-	skeleton.set_bone_global_pose(bone, Transform3D(basis_now, skeleton.get_bone_global_pose(bone).origin))

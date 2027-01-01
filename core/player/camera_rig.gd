@@ -9,7 +9,7 @@ const SIZE := 0.18 ## How far the camera keeps from walls. Less than a body does
 const SOLID_MASK := 0b101
 const LET_OUT_SPEED := 8.0 ## It pulls in at once, but eases back out.
 const SCOPE_SPEED := 22.0
-const RUSH_FOV := 12.0 ## How much wider the view gets on a fast skateboard,
+const RUSH_FOV := 12.0 ## How much wider the view gets on a fast skateboard or pony,
 const RUSH_FROM := 8.0 ## from this speed
 const RUSH_TO := 22.0 ## to this one.
 const CLICK_DELAY := 0.7 ## So that a last swing doesn't skip past your own body.
@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	_watch_time = _watch_time + delta if watching else 0.0
 	if not watching or not is_instance_valid(watched):
 		watched = _player
-	var rushing := clampf(inverse_lerp(RUSH_FROM, RUSH_TO, watched.velocity.length()), 0.0, 1.0) if watched.skate else 0.0
+	var rushing := clampf(inverse_lerp(RUSH_FROM, RUSH_TO, watched.velocity.length()), 0.0, 1.0) if watched.skate or watched.carrying == Player.MOUNT else 0.0
 	_rush = lerpf(_rush, rushing, 1.0 - exp(-3.0 * delta))
 	var target_fov := scope_fov if is_scoped() else zoom_fov if zoom_fov > 0.0 and not watching else _default_fov + RUSH_FOV * _rush
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-SCOPE_SPEED * delta))

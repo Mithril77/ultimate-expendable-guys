@@ -33,7 +33,7 @@ const HUNTING_ACCEL := 60.0
 const CIRCLE_BAND := 0.6 ## Metres off its circle at which an enemy heads straight back to it.
 const FAR_OFF := 3.0 ## Beyond this it trots back,
 const TROT := 0.45 ## at this share of its speed.
-const TIPS_OVER := 6.0 ## Radians per second at which long-legged enemies drop on their side.
+const TIPS_OVER := 6.0 ## Radians per second at which ponies and long-legged enemies drop on their side.
 const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
 const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
 const CHEST := 0.8 ## Above the middle of a tall enemy.
@@ -118,9 +118,9 @@ func _add_shapes() -> void:
 		_standing.rotation.x = 0.0
 		_standing.position.y = 0.8 - MatchState.PIG_MIDDLE
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.48, 0.56, 0.96) if def.is_mount else Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
+	box.size = Vector3(0.32, 0.5, 0.96) if def.is_mount else Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
-	_lying.position = Vector3(0, 0.22, 0.0) if def.is_mount else Vector3(0, 0.07, 0.06)
+	_lying.position = Vector3(0, 0.3, 0.0) if def.is_mount else Vector3(0, 0.07, 0.06)
 	if def.is_upright():
 		var body := CapsuleShape3D.new() # Across, or it would stick in the ground when she drops.
 		body.radius = LimpBody.RADIUS
@@ -201,7 +201,7 @@ func show_pig(now: Dictionary) -> void:
 	_surface.friction = 0.8 if def.is_upright() else 0.6
 	_surface.bounce = 0.0 if awake else LimpBody.BOUNCE if def.is_upright() else BOUNCE
 	bite_left = 0.0
-	if not awake and def.enemy and def.enemy.body_up > 0.0:
+	if not awake and (def.is_mount or def.enemy and def.enemy.body_up > 0.0):
 		angular_velocity += basis.z * TIPS_OVER * (1.0 if randf() < 0.5 else -1.0)
 	if awake:
 		rise_left = def.enemy.rise if def.enemy else 0.0

@@ -32,13 +32,13 @@ func _before_tick_loop() -> void:
 		_gather()
 
 
-## On a skateboard the view turns along with the board, spins too, and the mouse looks around from there.
+## On a skateboard or a pony the view turns along with it, in spins too, and the mouse looks around from there.
 func _process(delta: float) -> void:
 	if not is_multiplayer_authority():
 		return
 	if not _on_board:
 		_board_yaw = player.skate_heading + player.skate_spin
-	_on_board = player.skate != 0
+	_on_board = player.skate != 0 or player.carrying == Player.MOUNT
 	if _on_board:
 		var turn := wrapf(player.skate_heading + player.skate_spin - _board_yaw, -PI, PI) * (1.0 - exp(-10.0 * delta))
 		_board_yaw += turn

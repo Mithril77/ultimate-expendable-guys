@@ -53,6 +53,8 @@ PLAIN["sniper green"] = ["12190f", "1d2918", "2a3b22", "384e2d", "486239", "5a77
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
+PLAIN["mane"] = ["0d0a09", "15100e", "1e1713", "281f19", "32271f", "3d3027", "4a3b30", "594839"]
+PLAIN["tack"] = ["1a100b", "271810", "352116", "442b1c", "543724", "66452e", "7a563b", "8f694b"]
 PLAIN["wolf"] = ["121214", "1d1d20", "2a2a2d", "39383a", "4a4748", "5e5957", "78716b", "9a9186"]
 PLAIN["raw meat"] = ["1f0708", "360c0d", "4f1313", "6b1c1a", "852823", "9c3a31", "b35547", "cc8270"]
 PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
@@ -4016,81 +4018,185 @@ def sweep(a, b, rings, tone=0.0, stone="pony", up=(0, 1, 0), **more):
     return [Loft(rings, tone, stone, **more)], [], np.stack([np.cross(y, z), y, z], 1), a
 
 
+def pony_coat(image, at):
+    """Bay: darker along the back, paler under the belly, with a few lighter hairs lying along it."""
+    a = np.floor(at * 64) / 64
+    x, y, z = np.moveaxis(a, -1, 0)
+    hair = .016 * np.sin(z * 61) + .012 * np.sin(z * 137 + x * 30)
+    fur = np.array([rgb(c) for c in PLAIN["pony"]])
+    image[y > .875 + hair] = fur[2]
+    image[y < .53 + hair] = fur[5]
+    image[y < .475 + hair] = fur[6]
+
+
+def pony_muscle(image, at):
+    """The coat over a shoulder or a haunch: a shaded groove behind the muscle, and shade where it ends."""
+    a = np.floor(at * 96) / 96
+    x, y, z = np.moveaxis(a, -1, 0)
+    fur = np.array([rgb(c) for c in PLAIN["pony"]])
+    along = z - np.where(z > 0, .36 + .25 * (y - .7), -.27 - .35 * (y - .7))
+    groove = along - .055 - 1.2 * (y - .68) ** 2
+    image[(abs(groove) < .008) & (y > .55) & (y < .84)] = fur[2]
+    image[y > .875 + .012 * np.sin(z * 70)] = fur[2]
+
+
+def strand(points, wide, tone=0.0):
+    """A lock of horsehair through `points`, thinning out to a tip."""
+    sizes = np.linspace(1, .25, len(points)) * wide
+    return [sweep(a, b, [(0, 0, 0, s), (np.linalg.norm(np.subtract(b, a)) + .008, 0, 0, t)], tone, "mane", (.3, .5, 1), wide=.5) for a, b, s, t in zip(points, points[1:], sizes, sizes[1:])]
+
+
 def pony_body():
-    """The Pony without its head and legs, standing over its origin and facing -z, with a saddle."""
-    rng = np.random.default_rng(92)
-    red, trim = [np.array(rgb(c)) for c in (CLOTH["red"][3], PLAIN["hay"][4])]
-    mud = [np.array(rgb(PLAIN["mud"][i])) for i in (3, 5)]
-    spots = [(s * .26, rng.uniform(.45, .72), z, rng.uniform(.03, .06)) for s in (-1, 1) for z in (-.33, -.27, .3, .36)]
+    """The Pony without its head and legs, standing over its origin and facing -z, under a worn saddle. Keep the stirrups in step with
+    ride_pose.gd."""
+    cloth, hem = [np.array(rgb(c)) for c in (CLOTH["red"][2], CLOTH["red"][1])]
 
-    def coat(image, at):
-        """Mud on the belly and splashes above it, like the Pig's, then a saddle blanket and its girth."""
-        a = np.floor(at * 48) / 48
-        on = a[..., 1] < .42 + .03 * np.sin(a[..., 2] * 23) + .02 * np.sin(a[..., 2] * 51 + a[..., 0] * 9)
-        for x, y, z, r in spots:
-            on |= (a[..., 0] - x) ** 2 + (a[..., 1] - y) ** 2 + (a[..., 2] - z) ** 2 < r ** 2
-        image[on] = np.where((np.sin(a[..., 2] * 40 + a[..., 1] * 33) > .4)[..., None], mud[1], mud[0])[on]
-        image[abs(a[..., 2]) < .045] = rgb(PLAIN["mud"][2])
-        blanket = (abs(a[..., 2] - .02) < .22) & (a[..., 1] > .54)
-        image[blanket] = red
-        image[blanket & ((a[..., 1] < .575) | (abs(a[..., 2] - .02) > .185))] = trim
+    def girthed(image, at):
+        pony_coat(image, at)
+        a = np.floor(at * 64) / 64
+        x, y, z = np.moveaxis(a, -1, 0)
+        image[abs(z + .1) < .032] = rgb(PLAIN["tack"][2])
+        blanket = (abs(z - .03) < .25) & (y > .66 + .008 * np.sin(z * 90))
+        image[blanket] = cloth
+        image[blanket & ((y < .69) | (abs(z - .03) > .225))] = hem
 
-    round_ = np.diag([-1., 1., -1.])
     parts = [
-        ([Loft([(-.46, 0, .67, .15), (-.36, 0, .65, .25), (-.06, 0, .64, .275), (.22, 0, .65, .265), (.36, 0, .67, .215), (.43, 0, .68, .14)], .06, "pony", coat, .95)], [], round_, HERE),
-        # A saddle that rises at both ends.
-        ([Loft([(-.21, 0, .87, .1), (-.17, 0, .86, .14), (-.08, 0, .81, .145), (.07, 0, .81, .135), (.14, 0, .85, .115), (.18, 0, .87, .07)], .02, "mud", wide=1.4)], [], round_, HERE),
-        sweep((0, .79, .4), (0, .33, .57), [(0, 0, 0, .045), (.1, 0, .035, .07), (.27, 0, .035, .08), (.4, 0, .01, .055), (.49, 0, -.02, .02)], -.2, "mud", (0, 0, 1), wide=.85),
+        ([Loft([(-.51, 0, .75, .09), (-.46, 0, .745, .17), (-.35, 0, .735, .215), (-.16, 0, .71, .212), (.06, 0, .69, .232), (.24, 0, .685, .238), (.36, 0, .705, .215), (.46, 0, .72, .14)],
+            0, "pony", girthed, .88)], [], TURNED, HERE),
+        # Withers, rising into the neck.
+        sweep((0, .8, .1), (0, .86, -.34), [(0, 0, 0, .09), (.16, 0, .01, .125), (.3, 0, .01, .135), (.44, 0, 0, .1)], -.04, "pony", wide=.6, decal=pony_coat),
+        # The saddle: its seat, and both ends rising up.
+        ([Loft([(-.2, 0, .955, .05), (-.175, 0, .945, .085), (-.1, 0, .915, .08), (.06, 0, .915, .075), (.12, 0, .945, .07), (.16, 0, .965, .04)], .0, "tack", wide=1.55)], [], TURNED, HERE),
+        limb((0, .97, -.135), (0, 1.045, -.165), (.03, .022), .022, .1, "tack"),
     ]
-    folder = PROPS.parent / "items/pony"
-    folder.mkdir(parents=True, exist_ok=True)
-    _pony_icon(folder / "icon.png")
-    return parts, False, folder, 512
+    for s in (-1, 1):
+        parts.append(sweep((s * .075, .88, -.17), (s * .15, .52, -.3), [(0, 0, 0, .07), (.1, 0, 0, .125), (.23, 0, 0, .125), (.38, 0, 0, .075)], .03, "pony", (0, 0, 1), wide=.62, decal=pony_muscle))
+        parts.append(sweep((s * .085, .86, .33), (s * .135, .5, .34), [(0, 0, 0, .09), (.1, 0, 0, .165), (.22, 0, 0, .16), (.38, 0, 0, .09)], .03, "pony", (0, 0, 1), wide=.6, decal=pony_muscle))
+        parts.append(limb((s * .218, .62, -.0), (s * .168, .92, .0), (.1, .13), .012, -.04, "tack", (s, .2, 0)))  # Its flap,
+        parts.append(limb((s * .25, .475, -.05), (s * .2, .8, -.03), .014, .006, .12, "tack", (s, .1, 0)))  # and a stirrup.
+        for side in (-.045, .045):
+            parts.append(limb((s * .25, .385, -.05 + side), (s * .25, .48, -.05 + side * .3), .007, .012, .1, "iron", (s, 0, 0)))
+        parts.append(limb((s * .25, .381, -.1), (s * .25, .381, .0), .035, .007, .1, "iron", (0, 1, 0)))
+    # The dock of the tail, and hair down to the hocks.
+    parts.append(sweep((0, .87, .46), (0, .74, .6), [(0, 0, 0, .04), (.1, 0, .01, .055), (.2, 0, 0, .05)], -.1, "mane", (0, 0, 1)))
+    for k, (x, z, low) in enumerate([(0, 0, .2), (.035, .012, .27), (-.035, .01, .25), (.02, -.03, .33), (-.022, -.032, .3), (0, .035, .24)]):
+        parts += strand([(x * .5, .8, .555 + z * .5), (x, .66, .635 + z), (x * 1.25, .46, .65 + z), (x * .7, low, .615 + z * 1.6)], .05, [-.1, .06, -.02, .1, 0, .04][k])
+    return parts, False, PROPS.parent / "items/pony", 1024
 
 
 def pony_head(eyes="open"):
-    """The Pony's neck and head, where they sit on pony_body. `eyes` are open, shut or dead."""
-
-    def nostrils(image, at):
-        a = np.floor(at * 64) / 64 + 1 / 128
-        image[(abs(abs(a[..., 0]) - .038) < .015) & (abs(a[..., 1] - .94) < .02) & (at[..., 2] < -.735)] = rgb(PLAIN["pony"][1])
+    """The Pony's neck and head, where they sit on pony_body, in a bridle. `eyes` are open, shut or dead."""
+    poll, lips = np.array([0, 1.235, -.655]), np.array([0, .955, -1.0])
+    down = (lips - poll) / np.linalg.norm(lips - poll)
+    brow = np.array([0, -down[2], down[1]])
 
     def face(image, at):
-        """A blaze, and the Pig's eyes: dots, lines when shut, and Xs when dead."""
-        a = np.floor(at * 64) / 64 + 1 / 128
-        image[(abs(a[..., 0]) < .034) & (a[..., 1] > 1.05) & (a[..., 2] < -.5)] = rgb(PLAIN["pony"][7])
+        """A thin blaze, a dark muzzle, leather straps, and almond eyes: lines when shut, and Xs when dead."""
+        fur = np.array([rgb(c) for c in PLAIN["pony"]])
+        a = np.floor(at * 96) / 96
+        along, high = (a - poll) @ down, (a - poll) @ brow
+        x = a[..., 0]
+        image[high < -.05 + .012 * np.sin(along * 70)] = fur[3]
+        image[(abs(x) < .018 + .006 * np.sin(along * 60)) & (high > .02) & (along > .07) & (along < .36)] = rgb("b9aa98")
+        image[along > .345 + .012 * np.sin(x * 90)] = fur[1]
+        strap = rgb(PLAIN["tack"][1])
+        image[abs(along - .285 - high * .25) < .011] = strap  # Noseband,
+        image[(abs(along - .035) < .012) & (high > -.03)] = strap  # browband,
+        image[(abs(high + .018 - (along - .1) * .1) < .009) & (along > .0) & (along < .37)] = strap  # and cheekpieces.
         for s in (-1, 1):
-            center = np.array([s * .125, 1.04, -.555])
-            out = np.array([s * .78, .25, -.57])
-            across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
-            p, q = (at - center) @ across, (at - center) @ np.cross(out, across)
-            on = {"open": p ** 2 + q ** 2 < .031 ** 2, "shut": (abs(q) < .009) & (abs(p) < .036), "dead": (abs(abs(p) - abs(q)) < .012) & (abs(p) < .032)}[eyes]
-            image[on & (np.linalg.norm(at - center, axis=-1) < .06)] = rgb("120b0b")
+            middle = poll + down * .115 + brow * .034 + [s * .082, 0, 0]
+            p, q = ((at - middle) @ down), (at - middle) @ brow
+            near = (at[..., 0] * s > .03) & (np.linalg.norm(at - middle, axis=-1) < .06)
+            if eyes == "open":
+                image[near & (abs(p) < .032) & (abs(q) < .022 - abs(p) * .2)] = fur[1]
+                image[near & (p ** 2 * .5 + q ** 2 < .0135 ** 2)] = rgb("0c0706")
+                image[near & (abs(p + .007) < .0055) & (abs(q - .006) < .0055)] = rgb("a99a8c")
+            else:
+                image[near & ((abs(q) < .007) & (abs(p) < .03) if eyes == "shut" else (abs(abs(p) - abs(q)) < .009) & (abs(p) < .026))] = rgb("0c0706")
+            nose = poll + down * .405 + brow * .016
+            image[(((a - nose) @ down) ** 2 + (((a - nose) @ brow) * 1.5) ** 2 < .016 ** 2) & (x * s > .03)] = rgb("0c0706")
 
-    round_ = np.diag([-1., 1., -1.])
-    foot, poll = (0, .66, -.24), (0, 1.02, -.46)
     parts = [
-        sweep(foot, poll, [(-.04, 0, 0, .2), (.14, 0, 0, .17), (.3, 0, 0, .145), (.42, 0, 0, .13)], .06, wide=.8),
-        ([Loft([(.35, 0, 1.03, .13), (.44, 0, 1.03, .17), (.56, 0, 1.01, .155), (.64, 0, .97, .12)], .12, "pony", face, .95)], [], round_, HERE),
-        ([Loft([(.6, 0, .955, .115), (.7, 0, .945, .108), (.75, 0, .94, .085)], -.08, "pony", nostrils)], [], round_, HERE),
-        # The mane stands up along the neck and falls over the forehead.
-        sweep(foot, poll, [(.04, 0, .16, .03), (.11, 0, .17, .07), (.28, 0, .165, .08), (.44, 0, .16, .085), (.56, 0, .13, .07), (.62, 0, .1, .04)], -.2, "mud", wide=.6),
-        sweep((0, 1.17, -.42), (0, 1.13, -.6), [(0, 0, 0, .055), (.1, 0, .015, .05), (.18, 0, 0, .02)], -.2, "mud", wide=.9),
+        sweep((0, .735, -.3), (0, 1.03, -.535), [(-.03, 0, -.01, .19), (.1, 0, -.005, .185), (.24, 0, 0, .155), (.39, 0, 0, .13)], .0, "pony", wide=.56, decal=pony_coat_neck),
+        sweep((0, 1.0, -.515), (0, 1.215, -.645), [(-.01, 0, .0, .136), (.12, 0, .006, .118), (.25, 0, -.005, .095)], .0, "pony", wide=.58, decal=pony_coat_neck),
+        sweep(poll, lips, [(-.035, 0, -.01, .055), (.02, 0, -.018, .094), (.1, 0, -.026, .11), (.17, 0, -.02, .1), (.27, 0, -.01, .072), (.36, 0, -.006, .062), (.41, 0, -.01, .058), (.445, 0, -.018, .04)], .03, "pony", (0, 1, -1), wide=.76, decal=face),
     ]
+    crest = np.array([(0, .93, -.2), (0, 1.04, -.315), (0, 1.14, -.41), (0, 1.225, -.5), (0, 1.285, -.595), (0, 1.3, -.655)])
+    for a, b in zip(crest, crest[1:]):
+        parts.append(limb(a - [0, .04, -.02], b - [0, .04, -.02], .022, .05, -.1, "mane", (0, 1, 1), stamp="crest"))
+    for k in range(9):  # The mane lies over to one side,
+        t = k / 8 * 4.6
+        root = crest[int(t)] + (crest[min(int(t) + 1, 5)] - crest[int(t)]) * (t % 1)
+        out = .088 + .012 * (k < 4)
+        parts += strand([root + [0, .015, .01], root + [out * .75, -.055, .005], root + [out + .01, -.15, .025], root + [out + .012, -.235 - .03 * (k % 3), .05]], .05, [-.08, .08, 0][k % 3])
+    for x, tip in ((-.018, -.03), (.014, .02)):  # and the forelock between its eyes.
+        parts += strand([(x, 1.29, -.655), (x * 1.3, 1.262, -.745), (tip, 1.175, -.815)], .036, x * 3)
     for s in (-1, 1):
-        parts.append(limb((s * .085, 1.14, -.41), (s * .12, 1.29, -.43), (.05, .018), .018, .02, "pony"))
-    return parts, False, PROPS.parent / "items/pony", 512
+        root, tip = np.array([s * .05, 1.275, -.645]), np.array([s * .07, 1.4, -.665])
+        middle = root + (tip - root) * .45 + [s * .008, 0, 0]
+        parts.append(limb(root, middle, (.026, .033), .016, -.02, "pony", (s * .5, 0, -1)))
+        parts.append(limb(middle, tip, (.033, .005), .012, -.08, "pony", (s * .5, 0, -1)))
+        parts.append(limb(root + [s * .006, .02, -.016], middle + [s * .004, .03, -.012], (.014, .016), .006, -.1, "mane", (s * .5, 0, -1)))
+        bit = poll + down * .375 - brow * .024
+        parts.append(limb(bit + [s * .05, -.01, 0], bit + [s * .05, .01, 0], .01, .004, -.1, "iron", (s, 0, 0)))
+    return parts, False, PROPS.parent / "items/pony", 1024
+
+
+def pony_coat_neck(image, at):
+    """Dark under the mane."""
+    a = np.floor(at * 64) / 64
+    x, y, z = np.moveaxis(a, -1, 0)
+    fur = np.array([rgb(c) for c in PLAIN["pony"]])
+    rise = (y - .735) * .62 + (z + .3) * .78  # How far towards the crest.
+    image[rise > .1 + .015 * np.sin(y * 80)] = fur[2]
+
+
+def pony_sock(top):
+    """Bay ponies have black legs."""
+    def sock(image, at):
+        a = np.floor(at * 64) / 64
+        image[a[..., 1] < top + .018 * np.sin(a[..., 2] * 140 + a[..., 0] * 90)] = rgb(PLAIN["mane"][3])
+    return sock
+
+
+PONY = PROPS.parent / "items/pony"
+PONY_LEGS = [("leg", -.115, .555, -.28), ("leg", .115, .555, -.28), ("hind", -.115, .585, .3), ("hind", .115, .585, .3)]  # Keep in step with pony.tscn.
 
 
 def pony_leg_upper():
-    """Upper half of a Pony's leg, hanging from the shoulder/hip at y = 0 down to the knee at y = -0.22."""
-    return [sweep((0, .08, 0), (0, -.24, 0), [(0, 0, 0, .06), (.1, 0, 0, .07), (.32, 0, 0, .052)], .02, up=(0, 0, -1))], False, PROPS.parent / "items/pony", 256
+    """A Pony's forearm, hanging straight down from the elbow at y = 0 to the knee at y = -.25."""
+    return [sweep((0, .1, .01), (0, -.27, 0), [(0, 0, 0, .06), (.08, 0, 0, .088), (.18, 0, 0, .066), (.29, 0, 0, .044), (.34, 0, -.004, .05), (.37, 0, 0, .04)], 0, "pony", (0, 0, 1), wide=.82, decal=pony_sock(-.17))], False, PONY, 256
 
 
 def pony_leg_lower():
-    """Lower half of a Pony's leg, hanging from the knee/hock joint at y = 0 down to the hoof at y = -0.22."""
-    return [sweep((0, .03, 0), (0, -.15, 0), [(0, 0, 0, .046), (.03, 0, 0, .05), (.18, 0, 0, .045)], .02, up=(0, 0, -1)),
-        sweep((0, -.12, 0), (0, -.22, 0), [(0, 0, 0, .05), (.03, 0, 0, .056), (.1, 0, 0, .062)], -.2, "mud", (0, 0, -1))], False, PROPS.parent / "items/pony", 256
+    """The front cannon bone, from the knee at y = 0 down to the fetlock at y = -.2."""
+    return [sweep((0, .02, 0), (0, -.215, 0), [(0, 0, 0, .042), (.05, 0, .002, .036), (.15, 0, .004, .032), (.205, 0, .008, .041), (.235, 0, .004, .034)], .05, "mane", (0, 0, 1), wide=.84)], False, PONY, 256
+
+
+def pony_hind_upper():
+    """The gaskin of a hind leg, hanging straight down from the stifle at y = 0 to the hock at y = -.27. The model bends it."""
+    return [sweep((0, .1, .0), (0, -.285, 0), [(0, 0, 0, .075), (.08, 0, .004, .108), (.19, 0, .01, .082), (.3, 0, .004, .047), (.35, 0, .01, .052), (.385, 0, .006, .042)], 0, "pony", (0, 0, 1), wide=.74, decal=pony_sock(-.2))], False, PONY, 256
+
+
+def pony_hind_lower():
+    """The hind cannon bone, from the hock at y = 0 down to the fetlock at y = -.24."""
+    return [sweep((0, .025, .004), (0, -.255, 0), [(0, 0, 0, .046), (.06, 0, .0, .04), (.18, 0, .002, .034), (.25, 0, .008, .043), (.28, 0, .004, .035)], .05, "mane", (0, 0, 1), wide=.82)], False, PONY, 256
+
+
+def pony_hoof():
+    """A pastern and a hoof, from the fetlock at y = 0 to the ground at y = -.11."""
+    return [sweep((0, .01, .006), (0, -.065, -.022), [(0, 0, 0, .035), (.04, 0, 0, .032), (.08, 0, 0, .041)], .02, "mane", (0, 0, 1), wide=.88),
+        sweep((0, -.055, -.02), (0, -.11, -.034), [(0, 0, 0, .042), (.02, 0, 0, .048), (.0567, 0, 0, .058)], .1, "tack", (0, 0, 1), wide=.9)], False, PONY, 256
+
+
+def whole_pony():
+    """For its icon."""
+    parts = pony_body()[0] + pony_head()[0]
+    for kind, x, y, z in PONY_LEGS:
+        drop = .25 if kind == "leg" else .27
+        for piece, low in ((f"pony_{kind}_upper", 0), (f"pony_{kind}_lower", drop), ("pony_hoof", .45 if kind == "leg" else .475)):
+            parts += [(boards, nails, turn, np.array(at) + [x, y - low, z]) for boards, nails, turn, at in globals()[piece]()[0]]
+    return parts
 
 
 def pony():
@@ -4102,38 +4208,6 @@ def pony():
     parts.append(limb((-.72, 0.0, -.72), (-.72, .72, -.72), .065, .06, -.05, "rotten"))
     parts.append(limb((-.86, .62, -.72), (-.58, .62, -.72), .035, .035, .02, "rotten"))
     return parts, False
-
-
-def _pony_icon(path):
-    """64x64 pixel-art icon for the chestnut pony."""
-    n = 64
-    img = np.zeros((n, n, 4), np.uint8)
-    def rect(x0, y0, x1, y1, color):
-        img[max(0, y0):min(n, y1), max(0, x0):min(n, x1)] = [*rgb(color), 255]
-    # Legs and hooves.
-    for x in (17, 25, 39, 46):
-        rect(x, 38, x + 4, 52, "6e452c")
-        rect(x, 51, x + 4, 56, "2a1c13")
-    # Tail.
-    rect(49, 28, 56, 34, "2a1c13")
-    rect(53, 33, 58, 45, "1a110c")
-    # Body.
-    rect(16, 26, 51, 41, "8a5a3a")
-    rect(18, 25, 49, 28, "a2704c")
-    # Red saddle blanket + leather saddle.
-    rect(27, 25, 41, 35, "7c2724")
-    rect(27, 34, 41, 36, "b5903c")
-    rect(29, 23, 39, 29, "4c3524")
-    # Neck and mane.
-    rect(14, 14, 24, 30, "8a5a3a")
-    rect(21, 13, 26, 27, "2a1c13")
-    # Head, muzzle, ear, blaze, and eye.
-    rect(7, 13, 21, 23, "a2704c")
-    rect(6, 17, 11, 23, "6e452c")
-    rect(17, 8, 21, 14, "8a5a3a")
-    rect(8, 13, 12, 17, "d0a980")
-    rect(13, 15, 16, 18, "120b0b")
-    Image.fromarray(img).save(path)
 
 
 def princess():
@@ -4351,8 +4425,8 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "wolf_pack", "wolf_body", "wolf_head", "wolf_leg_upper", "wolf_leg_lower", "wolf_hind_upper", "rat_grenade", "princess", "hanging_cage", "start_banner", "finish_banner", "dice_tray"]:
-        DENSITY = 256 if name in ("rat_head", "rat_eyes", "wolf_head") else 128  # Its eyes are too small for a round shape or an X otherwise.
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "pony_hind_upper", "pony_hind_lower", "pony_hoof", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "wolf_pack", "wolf_body", "wolf_head", "wolf_leg_upper", "wolf_leg_lower", "wolf_hind_upper", "rat_grenade", "princess", "hanging_cage", "start_banner", "finish_banner", "dice_tray"]:
+        DENSITY = 256 if name in ("rat_head", "rat_eyes", "wolf_head", "pony_head") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head", "wolf_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
@@ -4393,6 +4467,11 @@ if __name__ == "__main__":
             with tempfile.TemporaryDirectory() as folder:
                 build("whole_wolf", whole_wolf(), False, Path(folder), 1024)
                 item_icon("whole_wolf", np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 34, np.array([0, .47, -.08]), Path(folder), "wolf")
+        if name == "pony_body":
+            b = np.radians(62)
+            with tempfile.TemporaryDirectory() as folder:
+                build("whole_pony", whole_pony(), False, Path(folder), 2048)
+                item_icon("whole_pony", np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 37, np.array([0, .69, -.17]), Path(folder), "pony")
         if name == "infection_potion":
             a = np.radians(-14)
             item_icon(name, np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), 240, np.array([0, .045, 0]))

@@ -82,34 +82,39 @@ func _process(delta: float) -> void:
 	var step := (global_position - _was_at) * Vector3(1, 0, 1) if _was_at.is_finite() else Vector3.ZERO
 	_was_at = global_position
 	_speed = lerpf(_speed, step.length() / maxf(delta, 0.001), 1.0 - exp(-10.0 * delta))
-	_phase += delta * (KICKING if held else _speed * stride)
-	var motion := 1.0 if held else clampf(_speed / 1.5, 0.0, 1.25)
-	var swing := SWING * swing_scale * motion
 	for part in _limp:
 		# Only turned, so that nothing comes apart when it is swung around.
 		part.basis = _anchor.global_basis.orthonormalized().inverse() * _limp[part].global_basis.orthonormalized()
 	if mood == Mood.AWAKE:
-		for i in 4:
-			var leg: Node3D = $Legs.get_child(i)
-			var leg_phase := _phase + PI * float(i == 0 or i == 3)
-			var goal := Quaternion(Vector3.RIGHT, sin(leg_phase) * swing)
-			leg.quaternion = leg.quaternion.slerp(goal, 1.0 - exp(-20.0 * delta))
-			var lower := leg.get_node_or_null(^"Lower") as Node3D
-			if lower:
-				# Front knees tuck backward (-X) as the leg lifts; hind hocks flex forward (+X) slightly.
-				var lift := maxf(0.0, cos(leg_phase)) * motion
-				var bend := (-1.15 if i < 2 else 0.75) * lift
-				lower.quaternion = lower.quaternion.slerp(Quaternion(Vector3.RIGHT, bend), 1.0 - exp(-20.0 * delta))
-		if _snap_left > 0.0:
-			_snap_left -= delta
-			$Head.quaternion = Quaternion(Vector3.RIGHT, sin(TAU * (1.0 - maxf(_snap_left, 0.0) / SNAP)) * SNAP_BEND)
-		else:
-			$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
+		_move_parts(delta)
 	_next_oink -= delta
 	if _next_oink <= 0.0:
 		_next_oink = randf_range(3.0, 9.0)
 		if mood == Mood.AWAKE and idle_sound != &"":
 			Sfx.play(idle_sound, global_position)
+
+
+## Its legs and head while it is awake.
+func _move_parts(delta: float) -> void:
+	_phase += delta * (KICKING if held else _speed * stride)
+	var motion := 1.0 if held else clampf(_speed / 1.5, 0.0, 1.25)
+	var swing := SWING * swing_scale * motion
+	for i in 4:
+		var leg: Node3D = $Legs.get_child(i)
+		var leg_phase := _phase + PI * float(i == 0 or i == 3)
+		var goal := Quaternion(Vector3.RIGHT, sin(leg_phase) * swing)
+		leg.quaternion = leg.quaternion.slerp(goal, 1.0 - exp(-20.0 * delta))
+		var lower := leg.get_node_or_null(^"Lower") as Node3D
+		if lower:
+			# Front knees tuck backward (-X) as the leg lifts; hind hocks flex forward (+X) slightly.
+			var lift := maxf(0.0, cos(leg_phase)) * motion
+			var bend := (-1.15 if i < 2 else 0.75) * lift
+			lower.quaternion = lower.quaternion.slerp(Quaternion(Vector3.RIGHT, bend), 1.0 - exp(-20.0 * delta))
+	if _snap_left > 0.0:
+		_snap_left -= delta
+		$Head.quaternion = Quaternion(Vector3.RIGHT, sin(TAU * (1.0 - maxf(_snap_left, 0.0) / SNAP)) * SNAP_BEND)
+	else:
+		$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
 
 
 func _physics_process(delta: float) -> void:

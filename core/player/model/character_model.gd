@@ -22,6 +22,7 @@ const LEAN_RATE := 7.0
 const TURN_RATE := 12.0
 const LEAN_SPEED := 22.0 ## On a skateboard: a speed at which turning at one radian per second takes the full lean,
 const MAX_BOARD_LEAN := 0.3 ## which is this much.
+const MAX_PONY_LEAN := 0.3 ## On a pony at full tilt.
 const WHOOSH_TIME := 0.18 ## How far into its sound an attack is loudest.
 
 var female := false ## Set with set_body().
@@ -32,8 +33,9 @@ var _twist := TorsoTwist.new()
 var _arm := ItemPose.new()
 var _puck: Node3D ## On the ground in front of them, while they charge a shot at it.
 var _skate := SkatePose.new()
+var _ride := RidePose.new()
 var _get_up := GetUp.new()
-var _half_turns := HalfTurns.new() ## Only needed while getting up and on a skateboard.
+var _half_turns := HalfTurns.new() ## Only needed while getting up, on a skateboard and on a pony.
 var _held: ItemDef
 var _stowed: ItemDef
 var _carried: Array[Node3D] = [] ## Holders for the item in hand and the one on the back.
@@ -59,6 +61,9 @@ var _board_skid := 0.0 ## Turned across to brake.
 var _board_slope := Vector3.UP
 var _board_tip := 0.0 ## Hanging over the side of what they grind on.
 var _sparks: CPUParticles3D
+var _ride_yaw := 0.0 ## The pony's.
+var _ride_slope := Vector3.UP
+var _ride_lean := 0.0
 
 
 func setup(player: Player) -> void:
@@ -71,11 +76,12 @@ func set_body(is_female: bool) -> void:
 	if female == is_female:
 		return
 	female = is_female
-	for modifier: Node in [_twist, _arm, _skate, _get_up, _half_turns]:
+	for modifier: Node in [_twist, _arm, _skate, _ride, _get_up, _half_turns]:
 		_skeleton.remove_child(modifier)
 	_worn.clear()
 	_holders.clear()
 	_carried.clear()
+	_ride.pony = null
 	_buzz_cut = null
 	_held = null
 	_stowed = null
@@ -97,6 +103,7 @@ func _use_body() -> void:
 	_skeleton.add_child(_twist)
 	_skeleton.add_child(_arm)
 	_skeleton.add_child(_skate)
+	_skeleton.add_child(_ride)
 	_skeleton.add_child(_get_up)
 	_skeleton.add_child(_half_turns)
 
@@ -217,6 +224,7 @@ func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := 
 		holder.queue_free()
 	_carried.clear()
 	_arm.riding = false
+	_ride.pony = null
 	if not same_held:
 		_arm.item = null if held and (held.is_body or held.is_person or held.is_jetpack) else held
 	if held and not held.is_body:
@@ -252,6 +260,9 @@ func hold_pig(pig: Dictionary) -> void:
 				add_child(mount)
 				model.transform = Transform3D.IDENTITY
 				_carried[i] = mount
+				_ride.pony = model as PonyModel
+				_ride_yaw = _player.skate_heading
+				_ride_slope = Vector3.UP
 			model.held = not riding
 			if model is PrincessModel:
 				model.carrier = _player
@@ -404,7 +415,8 @@ func _process(delta: float) -> void:
 	_skate.speed = _player.velocity.dot(Skating.forward(_player.skate_heading))
 	_skate.rise = _player.velocity.y
 	_skate.advance(delta)
-	_half_turns.active = _get_up.active or _skate.influence > 0.0
+	_ride.advance(delta)
+	_half_turns.active = _get_up.active or _skate.influence > 0.0 or _ride.influence > 0.0
 	var firing: bool = _held != null and _held.is_jetpack and _player.jetpacking and _player.form == Player.Form.ALIVE
 	for holder in _carried:
 		if holder.get_child(0) is JetpackModel:
@@ -417,6 +429,9 @@ func _process(delta: float) -> void:
 	if _board:
 		_skate_along(delta)
 		return
+	if _ride.pony:
+		_ride_along(delta)
+		return
 	position = Vector3.ZERO
 	var heading := 0.0
 	var grounded := false
@@ -424,22 +439,8 @@ func _process(delta: float) -> void:
 	# Turning the aim leaves the body where it was.
 	_heading = wrapf(_heading - wrapf(_player.rotation.y - _last_yaw, -PI, PI), -PI, PI)
 	_last_yaw = _player.rotation.y
-	_skeleton.position.y = lerpf(_skeleton.position.y, 0.14 if _arm.riding else 0.0, 1.0 - exp(-14.0 * delta))
 	if _player.form == Player.Form.GHOST:
 		_animation.play(&"ghost", BLEND)
-	elif _arm.riding:
-		_animation.play(&"idle", BLEND)
-		var local := _player.global_basis.inverse() * _player.velocity
-		local.y = 0.0
-		if local.length() >= 0.5:
-			var backwards := local.z > 0.5
-			if backwards:
-				local = -local
-			heading = atan2(-local.x, -local.z)
-		else:
-			planted = true
-		grounded = _player.ground_below(_player.collision_mask) != null
-		_air_time = 0.0
 	elif _player.stance == Player.Stance.MANTLE:
 		_play_once(&"mantle", 0.06, _animation.get_animation(&"mantle").length / _player.mantle_seconds())
 		var climb := _player.global_basis.inverse() * (_player.mantle_to - _player.mantle_from)
@@ -595,6 +596,32 @@ func _skate_along(delta: float) -> void:
 	_twist.pitch = _player.look_pitch
 	_twist.facing = Basis(Vector3.UP, -_heading)
 	_arm.facing = _twist.facing
+	_trailing_velocity = _player.velocity
+	_air_time = 0.0
+
+
+## Turns body and pony together: the way it goes, square to the ground, and leaning into turns.
+func _ride_along(delta: float) -> void:
+	_animation.play(&"idle", BLEND)
+	var flying := _player.ground_below(_player.collision_mask) == null
+	var speed := _player.velocity.dot(Skating.forward(_player.skate_heading))
+	_ride.pony.drive(speed, _player.skate_turn, _player.rear, _player.velocity.y, flying, delta)
+	var slope := Vector3.ZERO if flying else Skating.slope_under(_player)
+	_ride_slope = _ride_slope.slerp(slope if slope != Vector3.ZERO else Vector3.UP, 1.0 - exp((-4.0 if flying else -12.0) * delta)).normalized()
+	_ride_lean = lerpf(_ride_lean, clampf(_player.skate_turn * speed / Riding.TOP_SPEED, -1.0, 1.0) * (1.0 - _player.rear), 1.0 - exp(-7.0 * delta))
+	_ride.lean = _ride_lean
+	_ride_yaw = lerp_angle(_ride_yaw, _player.skate_heading, 1.0 - exp(-22.0 * delta))
+	var tilt := Basis(Quaternion(Vector3.UP, _ride_slope)) * Basis(Skating.forward(_ride_yaw), -MAX_PONY_LEAN * _ride_lean)
+	basis = _player.global_basis.inverse() * tilt * Basis(Vector3.UP, _ride_yaw)
+	position = Vector3.DOWN * 0.4 * (1.0 / _ride_slope.y - 1.0) # On a slope the round bottom of the body rests above it.
+	_last_yaw = _player.rotation.y
+	_heading = lerpf(_heading, clampf(wrapf(_ride_yaw - _last_yaw, -PI, PI), -1.7, 1.7), 1.0 - exp(-TURN_RATE * delta))
+	_twist.follow = 0.75 # Both hands are on the reins, so mostly the head turns.
+	_twist.angle = -_heading
+	_twist.pitch = _player.look_pitch
+	_twist.facing = Basis(Vector3.UP, -_heading)
+	_arm.facing = _twist.facing
+	_arm.free = true
 	_trailing_velocity = _player.velocity
 	_air_time = 0.0
 
