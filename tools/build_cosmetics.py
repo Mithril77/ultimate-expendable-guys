@@ -145,6 +145,12 @@ COLORS["hi_vis_vest"] = ("HI_VIS", [NEON_ORANGE + ["6b7a2c", "93a447", "a9b862"]
 HARD_HAT = ["3f2c0f", "6a4b18", "957026", "b28b36", "c2a04f", "cfb471"] + ["121213", "1d1d1f", "2a2a2d"]
 COLORS["hard_hat"] = ("HARD_HAT", [NEON_ORANGE + HARD_HAT[6:], NEON_GREEN + HARD_HAT[6:], ["4a4740", "7a756a", "9b9589", "b0a99c", "c3bdb0", "d0cabd"] + HARD_HAT[6:]])  # Orange, green, white.
 DUNCE = ["15130f", "2a2620", "6d6555", "8f8672", "aea48d", "c4bba4", "d3cbb6"]  # Ink, then paper.
+# The cuff's yarn, the crown's, the pale one and the accent, each dark to light, then the lining.
+KNIT = ["141c2b", "1f2b40", "2b3a53", "13231c", "1d3429", "294738", "94724a", "b8935f", "d0ae7a", "4c2c28", "683f38", "7f5148", "10151f"]
+COLORS["knit_hat"] = ("KNIT", [
+    ["2f0e11", "481619", "5f2022", "17171a", "242428", "323237", "9a8d75", "beb195", "d6cbb0", "7c5218", "a06d22", "b98634", "1f0a0c"],  # Maroon, charcoal, cream and mustard.
+    ["17181b", "26282c", "36393e", "2a3a48", "3a4f60", "4c6477", "8f918f", "b4b6b3", "cfd0cb", "6b2c14", "8f3f1e", "aa552e", "101113"],  # Charcoal, slate blue, pale grey and rust.
+    ["18261a", "253826", "344b33", "2b1c13", "412b1d", "553a29", "9a8660", "bda87d", "d4c19a", "7f3c12", "a5531c", "bf6b2e", "101a11"]])  # Forest green, brown, oat and orange.
 CONE_TONES = NEON_ORANGE + ["1c0b04", "3a1506"] + ["77736a", "a39f95", "b8b3a7"]
 COLORS["traffic_cone"] = ("CONE_TONES", [NEON_GREEN + ["0c1604", "1c3207"] + CONE_TONES[8:]])
 BRASS = ["4a3518", "7a5b2a", "a08044"]
@@ -8285,6 +8291,74 @@ def dunce_cap():
     return points, polygons, painted, second, None, None, None, None, False
 
 
+def knit_hat():
+    """A chunky striped hat with a thick ribbed cuff, gathered at the top. One shape, tight over any squeezed hair."""
+    cloth = Cloth()
+    LINING, CUFF, CROWN = range(3)
+    HEAD, TIP, RIBS = {"head": 1}, math.radians(8), 24
+    rim, back = Vector((0, .012, 1.700)), np.array(Matrix.Rotation(TIP, 3, "X"))
+    # How high the crown goes, and how wide it is there, as a share of the rim.
+    PROFILE = [(.050, 1), (.090, .975), (.122, .89), (.150, .73), (.172, .50), (.186, .26), (.191, .08)]
+
+    def reach(turn):
+        ahead, side = math.cos(turn), math.sin(turn)
+        return (abs(side / .117) ** 2.4 + abs(ahead / (.136 if ahead > 0 else .124)) ** 2.4) ** (-1 / 2.4)
+
+    def rows(title, heights, stuff, columns, centre=None, inwards=False):
+        """heights: for each row its height, its share of the rim, how much further out, and how deep the ribs are."""
+        for r, (h, share, more, deep) in enumerate(heights):
+            for c in range(columns):
+                turn = math.tau * c / columns
+                wide = reach(turn) * share + more + deep * (1 if c % 2 == 0 else -1)
+                cloth.add(f"{title}{r}_{c}", rim + Vector(back @ np.array((math.sin(turn) * wide, math.cos(turn) * wide, h))), HEAD)
+        for r in range(len(heights) - 1):
+            for c in range(columns):
+                d = (c + 1) % columns
+                names = [f"{title}{r}_{c}", f"{title}{r}_{d}", f"{title}{r + 1}_{d}", f"{title}{r + 1}_{c}"]
+                inside = rim + Vector(back @ np.array((0, 0, .03)))
+                if title == "cuff":  # It is a roll, so it faces away from its own middle.
+                    at = sum((cloth.points[n] for n in names), Vector()) / 4 - rim
+                    turn = math.atan2(at.x, at.y)
+                    inside = rim + Vector(back @ np.array((math.sin(turn) * reach(turn), math.cos(turn) * reach(turn), .032)))
+                cloth.face(names, stuff, inside, inwards)
+        return [f"{title}{len(heights) - 1}_{c}" for c in range(columns)]
+
+    rows("cuff", [(.001, 1, -.001, 0), (-.003, 1, .007, .001), (.006, 1, .014, .0022), (.032, 1, .0165, .0025), (.056, 1, .014, .0022), (.065, 1, .008, .001), (.062, 1, -.001, 0)], CUFF, RIBS * 2)
+    top = rows("crown", [(h, share, .001, deep) for (h, share), deep in zip(PROFILE, (0, .0010, .0022, .0036, .0042, .0030, 0))], CROWN, RIBS * 2)
+    cloth.face(top, CROWN, rim)
+    top = rows("in", [(.001, 1, -.001, 0), (.090, .96, -.003, 0), (.150, .68, -.003, 0)], LINING, RIBS, inwards=True)
+    cloth.face(top, LINING, (0, 0, 9))
+
+    # How far along the crown each spot is, from the cuff up, over the curve.
+    outline = np.array([(share * .125, h) for h, share in PROFILE])
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(outline, axis=0), axis=1))])
+    fine = np.linspace(0, along[-1], 200)
+    curve = np.stack([np.interp(fine, along, outline[:, k]) for k in (0, 1)], 1)
+    # Where each stripe ends, and its yarn.
+    ENDS, YARNS = np.array([.030, .044, .060, .069, .084, .101, .112, .125]), np.array([1, 3, 2, 1, 2, 0, 3, 2, 1])
+
+    def paint(p, n, stuff):
+        q = (p - np.array(rim)) @ back
+        turn = np.arctan2(q[:, 0], q[:, 1])
+        share = np.hypot(q[:, 0], q[:, 1]) / np.array([reach(t) for t in turn])
+        s = fine[np.argmin(np.hypot(share[:, None] * .125 - curve[None, :, 0], q[:, 2, None] - curve[None, :, 1]), 1)]
+        rib = np.abs(np.mod(turn / math.tau * RIBS + .5, 1) - .5) * 2  # 0 on a rib, 1 between two.
+        # Each stitch is a V, so the stripes zigzag.
+        v = s - .009 * rib
+        yarn = YARNS[np.searchsorted(ENDS, v)]
+        stitch = np.mod(np.floor(v * DENSITY), 2) == 0
+        tone = 1 + ((rib < .45) & stitch) - (rib > .78)
+        crown = yarn * 3 + tone
+        link = np.mod(np.floor((q[:, 2] - .008 * rib) * DENSITY), 3) == 0
+        cuff = 1 + ((rib < .4) & ~link) - ((rib > .72) | (q[:, 2] < .002))
+        edge = (q[:, 2] > .0585) & (n[:, 2] > -.2)
+        cuff = np.where(edge, 6 + (rib < .8) + (rib < .35), cuff)
+        return dye(KNIT, np.select([stuff == LINING, stuff == CUFF], [12, cuff], crown))
+
+    points, polygons, painted, second, *_ = cloth.result(paint)
+    return points, polygons, painted, second, None, None, None, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat"]:
         build(name, *globals()[name]())

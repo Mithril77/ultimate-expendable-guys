@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/knit_hat/knit_hat.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/knit_hat/knit_hat_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/knit_hat/knit_hat_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/knit_hat/knit_hat_3.png" id="color_3"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Knit Hat"
+slot = &"hat"
+shared = true
+hair_fit = 1
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+swatches = Array[Color]([Color(0.169, 0.227, 0.325, 1), Color(0.373, 0.125, 0.133, 1), Color(0.212, 0.224, 0.243, 1), Color(0.204, 0.294, 0.200, 1)])
