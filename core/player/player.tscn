@@ -28,10 +28,12 @@ script = ExtResource("model")
 [node name="Model" parent="Visual" instance=ExtResource("character")]
 
 [node name="NameLabel" type="Label3D" parent="."]
-position = Vector3(0, 2.2, 0)
+position = Vector3(0, 2.1, 0)
 billboard = 1
-font_size = 48
-outline_size = 12
+fixed_size = true
+font_size = 19
+outline_size = 5
+vertical_alignment = 2
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("rig")

@@ -11,6 +11,14 @@ enum Step { FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, SPRINT = 16 }
 
 # Movement started out as StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
 # Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
+const NAME_SIZE := 19.0 ## Text height of a name NAME_NEAR away, on a 720 pixel high screen.
+const NAME_NEAR := 6.0
+const NAME_SHRINK := 0.3 ## 1 would shrink like everything else.
+const NAME_BIGGEST := 2.0 ## Times NAME_SIZE, right up close.
+const NAME_FADES := 35.0 ## Metres away where names start to fade,
+const NAME_GONE := 40.0 ## and where they are gone.
+const NAME_FOV := 75.0 ## What those distances are for.
+const NAME_LIFT := 8.0
 const SPEED := 7.0
 const SPRINT_SPEED := 10.5
 const GHOST_SPEED := 10.0
@@ -1469,6 +1477,8 @@ func _after_tick_loop() -> void:
 		if body:
 			body.visible = not hidden
 	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not hidden and not is_local()
+	if name_label.visible:
+		_size_name()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()
@@ -1477,3 +1487,23 @@ func _after_tick_loop() -> void:
 			# Start each round facing the middle of the map.
 			input.yaw = atan2(global_position.x, global_position.z)
 			input.pitch = 0.0
+
+
+## Names are drawn at the size they show on screen, so that they stay sharp. Far away they shrink
+## slower than everything else, and then fade out.
+func _size_name() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var zoom := tan(deg_to_rad(camera.fov) / 2.0)
+	# A scope brings names closer too.
+	var away := camera.global_position.distance_to(name_label.global_position) * zoom / tan(deg_to_rad(NAME_FOV) / 2.0)
+	var alpha := clampf((NAME_GONE - away) / (NAME_GONE - NAME_FADES), 0.0, 1.0)
+	name_label.modulate.a = alpha
+	name_label.outline_modulate.a = alpha
+	var height := float(get_viewport().size.y)
+	var size := NAME_SIZE * minf(pow(NAME_NEAR / maxf(away, 0.1), NAME_SHRINK), NAME_BIGGEST) * height / 720.0
+	name_label.font_size = maxi(roundi(size), 1)
+	name_label.outline_size = maxi(roundi(size / 4.0), 2)
+	name_label.pixel_size = 2.0 * zoom / height # One pixel of text to one of screen.
+	name_label.offset = Vector2(0, NAME_LIFT * height / 720.0) # Room for a health bar.

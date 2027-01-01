@@ -1,5 +1,5 @@
 extends Control
-## Health bars on damaged props near the local player.
+## Health bars on damaged props, players and creatures near the local player.
 
 const RANGE := 3.0
 const BAR := Vector2(96, 10)
@@ -59,6 +59,31 @@ func _draw() -> void:
 			continue
 		_draw_bar(camera.unproject_position(middle), float(health) / held.health)
 
+	for id: int in game.state.players:
+		var other: Dictionary = game.state.players[id]
+		var node := game.get_player(id)
+		# A name that doesn't show means the player doesn't either.
+		if id == multiplayer.get_unique_id() or node == null or not other.alive or not node.name_label.visible:
+			continue
+		var max_health := game.state.rules.max_health
+		if other.health < max_health:
+			_draw_over(camera, body, node.name_label.global_position, float(other.health) / max_health)
+		var held := game.state.held_item(id)
+		if not other.pig.is_empty() and held and other.pig.health > 0 and other.pig.health < held.animal_health:
+			_draw_over(camera, body, node.global_position + Vector3.UP * 1.5, float(other.pig.health) / held.animal_health)
+	for item: Dictionary in game.state.items:
+		if not item.has("pig"):
+			continue
+		var def: ItemDef = Registry.items[item.id]
+		var node := game.item_holder.get_node_or_null(str(item.uid)) as Pig
+		if node and item.pig.health > 0 and item.pig.health < def.animal_health:
+			var top := 1.5 if def.is_person or def.is_mount else 0.8
+			_draw_over(camera, body, node.global_position + Vector3.UP * top, float(item.pig.health) / def.animal_health)
+
+
+func _draw_over(camera: Camera3D, body: Vector3, at: Vector3, share: float) -> void:
+	if body.distance_to(at) <= RANGE + 1.0 and not camera.is_position_behind(at):
+		_draw_bar(camera.unproject_position(at), share)
 
 func _draw_bar(at: Vector2, share: float) -> void:
 	var corner := (at - BAR / 2.0).round()
