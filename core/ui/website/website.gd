@@ -195,6 +195,16 @@ func _visit_mode(id: StringName) -> void:
 	_go(&"mode")
 
 
+## Any mode but Debug Testing, on any map it can be played on. The mode's page then shows
+## what came up.
+func _pick_random() -> void:
+	var modes := Registry.modes.keys().filter(func(id: StringName) -> bool: return Registry.modes[id].order < GameMode.LAST)
+	var mode_id: StringName = modes.pick_random()
+	game.choose_mode(mode_id)
+	game.choose_map(Registry.playable_maps(mode_id).pick_random())
+	_go(&"mode")
+
+
 ## The last one before Debug Testing, as they are in the order they were added.
 func _newest_mode() -> StringName:
 	var newest := Match.DEFAULT_MODE
@@ -235,6 +245,7 @@ func _show_ad(ad: Dictionary) -> void:
 func _build_modes() -> void:
 	_heading("SELECT MODE")
 	_text(_body, "Click on a game mode to visit its page!", 22, Color.WHITE)
+	_button(_body, "RANDOM!", "orange", 40, Vector2(380, 96)).pressed.connect(_pick_random)
 	var ids := Registry.modes.keys()
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return Registry.modes[a].order < Registry.modes[b].order)
 	for i in ids.size():
