@@ -1,5 +1,5 @@
 extends Node3D
-## Two rows of five wooden houses along a street, the open ground south of them, and the canyon round it all.
+## Two rows of five wooden houses along a street that leads into the open ground south of them, and the canyon round it all.
 
 const Kit := preload("res://content/modes/racers/kit.gd")
 const BOARDS := preload("res://content/maps/dust_gulch/boards.png")
@@ -21,30 +21,30 @@ const BONE := Color("e6dcc0")
 const CLOTH := Color("d9cba8")
 const SANDSTONE := Color("e0a06c")
 
-## [name, X, whether it is on the north side, paint, shape of its front]
+## [name, Z, whether it is on the west side, paint, shape of its front]
 const HOUSES: Array[Array] = [
-	["Saloon", -24, true, Color("b5654a"), 1],
-	["Bank", -12, true, Color("cdbb94"), 2],
-	["Sheriff", 0, true, Color("8a8f86"), 0],
-	["Hotel", 12, true, Color("c99a55"), 1],
-	["Smithy", 24, true, Color("8c6a4e"), 2],
-	["Undertaker", -24, false, Color("77706d"), 2],
-	["Barber", -12, false, Color("c7c3b2"), 0],
-	["General Store", 0, false, Color("7f9276"), 1],
-	["Gunsmith", 12, false, Color("a5573f"), 0],
-	["Stables", 24, false, Color("b08a5c"), 2],
+	["Saloon", -8, true, Color("b5654a"), 1],
+	["Bank", -20, true, Color("cdbb94"), 2],
+	["Sheriff", -32, true, Color("8a8f86"), 0],
+	["Hotel", -44, true, Color("c99a55"), 1],
+	["Smithy", -56, true, Color("8c6a4e"), 2],
+	["Undertaker", -8, false, Color("77706d"), 2],
+	["Barber", -20, false, Color("c7c3b2"), 0],
+	["General Store", -32, false, Color("7f9276"), 1],
+	["Gunsmith", -44, false, Color("a5573f"), 0],
+	["Stables", -56, false, Color("b08a5c"), 2],
 ]
 ## [what, X, Z, degrees to the left, size]
 const THINGS: Array[Array] = [
 	# The street, and round the town.
-	["well", 0, -30, 0, 1], ["wagon", -17, -27.5, 20, 1], ["wagon", 19, -32, -75, 1], ["water_tower", 36, -42, 0, 1], ["water_tower", -36, -18, 0, 1],
-	["hitch", -12, -35.5, 0, 1], ["hitch", 12, -24.5, 0, 1], ["barrel", -7.2, -39, 0, 1], ["barrel", -6.3, -39.6, 0, 1], ["crate", 18, -38.6, 10, 1],
-	["crate", 6, -21.5, 25, 1], ["barrel", 30, -21, 0, 1], ["crate", -30, -39, 40, 1], ["barrel", -18, -19, 0, 1],
-	["cactus", 42, -28, 30, 1.2], ["cactus", -43, -34, 80, 1], ["cactus", -14, -56, 0, 1.1], ["cactus", 20, -58, 50, 0.9], ["rock", -40, -52, 20, 2.2], ["rock", 42, -56, 70, 2.6], ["rock", 4, -60, 0, 1.6],
+	["well", 2, -32, 90, 1], ["wagon", 4.5, -15, 110, 1], ["wagon", 0, -51, 15, 1], ["water_tower", -10, -68, 90, 1], ["water_tower", 14, 4, 90, 1],
+	["hitch", -3.5, -20, 90, 1], ["hitch", 7.5, -44, 90, 1], ["barrel", -7, -24.8, 90, 1], ["barrel", -7.6, -25.7, 90, 1], ["crate", -6.6, -50, 100, 1],
+	["crate", 10.5, -38, 115, 1], ["barrel", 11, -62, 90, 1], ["crate", -7, -2, 130, 1], ["barrel", 13, -14, 90, 1],
+	["cactus", 4, -74, 120, 1.2], ["cactus", -24, -36, 170, 1], ["cactus", -24, -18, 90, 1.1], ["cactus", -26, -52, 140, 0.9], ["rock", -32, -22, 110, 2.2], ["rock", -24, -74, 160, 2.6], ["rock", -28, -36, 90, 1.6],
 	# Between the town and the open ground.
-	["rock", 20, -3, 30, 1.5], ["rock", -22, -2, 60, 1.8], ["cactus", 12, 0, 0, 1], ["cactus", -11, -4, 60, 1.1],
+	["rock", 27, 0, 30, 1.5], ["rock", -24, 1, 60, 1.8], ["cactus", 23, 8, 0, 1], ["cactus", -11, 3, 60, 1.1],
 	# The open ground.
-	["ribs", -11, 27, 25, 1], ["rock", 0, 31, 15, 1.1], ["rock", 13, 20, 50, 1.6], ["rock", 15, 39, 10, 2.0], ["rock", -9, 45, 75, 1.5], ["rock", -19, 36, 40, 1.9], ["rock", 2, 14, 0, 1.3],
+	["ribs", -11, 27, 25, 1], ["rock", 0, 31, 15, 1.1], ["rock", 13, 20, 50, 1.6], ["rock", 15, 39, 10, 2.0], ["rock", -9, 45, 75, 1.5], ["rock", -19, 36, 40, 1.9], ["rock", -8, 13, 0, 1.3],
 	["wagon", 5, 45, 115, 1], ["crate", 7, 28, 30, 1], ["crate", -4, 38, 70, 1], ["barrel", -3, 21, 0, 1], ["barrel", 11, 31, 0, 1],
 	["cactus", 21, 28, 40, 1.2], ["cactus", -20, 20, 10, 1], ["cactus", 9, 53, 0, 1.1], ["cactus", -16, 54, 70, 0.9],
 	# Beyond it.
@@ -58,8 +58,8 @@ func _ready() -> void:
 	kit = Kit.new({boards = BOARDS, rock = ROCK, paint = PAINT})
 	add_child(kit.body)
 	for house in HOUSES:
-		var north: bool = house[2]
-		_house(Transform3D(Basis(Vector3.UP, 0.0 if north else PI), Vector3(house[1], 0, -44 if north else -16)), house[0], house[3], house[4])
+		var west: bool = house[2]
+		_house(Transform3D(Basis(Vector3.UP, PI / 2.0 if west else -PI / 2.0), Vector3(-12 if west else 16, 0, house[1])), house[0], house[3], house[4])
 		kit.finish(self)
 	for thing in THINGS:
 		call("_" + thing[0], Transform3D(Basis(Vector3.UP, deg_to_rad(thing[3])), Vector3(thing[1], 0, thing[2])), float(thing[4]))

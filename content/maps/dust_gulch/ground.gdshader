@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
-// Sand, with a packed dirt street through the town and two tracks to the open ground, in a few flat tones.
+// Sand, with a packed dirt street through the town that runs out into the open ground, in a few flat tones.
 
 varying vec2 at;
 
@@ -30,9 +30,8 @@ void fragment() {
 	tone += sin(p.y * 2.2 + noise(p * 0.3) * 9.0) * 0.12 * fine;
 	vec3 low = vec3(0.5, 0.33, 0.17);
 	vec3 high = vec3(0.72, 0.52, 0.29);
-	float street = max(abs(p.y + 30.0) - 5.0, abs(p.x) - 36.0);
-	float track = max(abs(abs(p.x) - 6.0 + 6.0 * smoothstep(-10.0, 12.0, p.y)) - 1.4, max(-26.0 - p.y, p.y - 14.0));
-	if (min(street, track) + (noise(p * 0.9) - 0.5) * 2.2 + (noise(p * 5.0) - 0.5) * 0.6 < 0.0) {
+	float street = max(abs(p.x - 2.0) - 5.0 + 3.5 * smoothstep(-4.0, 16.0, p.y), max(-68.0 - p.y, p.y - 18.0));
+	if (street + (noise(p * 0.9) - 0.5) * 2.2 + (noise(p * 5.0) - 0.5) * 0.6 < 0.0) {
 		low = vec3(0.35, 0.22, 0.12);
 		high = vec3(0.53, 0.36, 0.2);
 	}
