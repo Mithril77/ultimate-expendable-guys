@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GameMode" format=3]
+
+[ext_resource type="Script" path="res://core/content/game_mode.gd" id="script"]
+[ext_resource type="Resource" path="res://content/modes/team_deathmatch/rules.tres" id="rules"]
+[ext_resource type="Script" path="res://core/match/objectives/team_deathmatch.gd" id="objective"]
+[ext_resource type="Texture2D" path="res://content/items/greatsword/icon.png" id="icon"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Team Deathmatch"
+description = "Two teams place their props, grab a weapon and fight. No respawns: the last team standing wins the round!"
+icon = ExtResource("icon")
+order = 50
+settings = Array[StringName]([&"first_to_score", &"rounds", &"win_score", &"placement_rounds", &"fight_seconds"])
+rules = ExtResource("rules")
+objective = ExtResource("objective")

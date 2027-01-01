@@ -1,0 +1,363 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/ambient_sound.gd" id="ambient"]
+[ext_resource type="Script" path="res://content/maps/farm_fight/farm_fight.gd" id="root"]
+[ext_resource type="Script" path="res://content/maps/farm/field.gd" id="field"]
+[ext_resource type="Shader" path="res://content/maps/farm/ground.gdshader" id="ground"]
+[ext_resource type="PackedScene" path="res://content/maps/farm/farmhouse.tscn" id="farmhouse"]
+[ext_resource type="PackedScene" path="res://content/maps/farm_fight/red_shed.tscn" id="red"]
+[ext_resource type="PackedScene" path="res://content/maps/farm_fight/blue_shed.tscn" id="blue"]
+[ext_resource type="ArrayMesh" path="res://content/maps/farm/bale.obj" id="bale"]
+[ext_resource type="Texture2D" path="res://content/maps/farm/bale.png" id="bale_png"]
+
+[sub_resource type="StandardMaterial3D" id="bale_mat"]
+albedo_texture = ExtResource("bale_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="BoxShape3D" id="ground_box"]
+size = Vector3(160, 4, 160)
+
+[sub_resource type="BoxShape3D" id="bale_box"]
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="edge_x"]
+size = Vector3(1, 60, 50)
+
+[sub_resource type="BoxShape3D" id="edge_z"]
+size = Vector3(94, 60, 1)
+
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(94, 1, 50)
+
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+shader = ExtResource("ground")
+shader_parameter/yard_edges = Vector4(-44.6, -24.6, 48.6, 24.6)
+shader_parameter/between_sheds = true
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_mat")
+size = Vector2(900, 900)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.22, 0.45, 0.72, 1)
+sky_horizon_color = Color(0.8, 0.86, 0.85, 1)
+sky_curve = 0.18
+ground_bottom_color = Color(0.45, 0.5, 0.35, 1)
+ground_horizon_color = Color(0.8, 0.86, 0.85, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.8, 0.92, 1)
+ambient_light_energy = 0.6
+fog_enabled = true
+fog_light_color = Color(0.78, 0.84, 0.82, 1)
+fog_density = 0.002
+fog_sky_affect = 0.0
+
+[node name="FarmFight" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-20, 0, -10)
+build_max = Vector3i(22, 10, 10)
+protects_start = false
+keep_clear = Array[AABB]([AABB(-38, -1, -6, 12, 9, 12), AABB(30, -1, -6, 12, 9, 12)])
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+metadata/sound_material = &"grass"
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+position = Vector3(2, -2, 0)
+shape = SubResource("ground_box")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+cast_shadow = 0
+mesh = SubResource("ground_mesh")
+
+[node name="Edge" type="StaticBody3D" parent="."]
+position = Vector3(2, 0, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="Edge"]
+position = Vector3(-46.6, 28, 0)
+shape = SubResource("edge_x")
+
+[node name="East" type="CollisionShape3D" parent="Edge"]
+position = Vector3(46.6, 28, 0)
+shape = SubResource("edge_x")
+
+[node name="North" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 28, -24.6)
+shape = SubResource("edge_z")
+
+[node name="South" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 28, 24.6)
+shape = SubResource("edge_z")
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 58.5, 0)
+shape = SubResource("edge_top")
+
+[node name="RedShed" parent="." instance=ExtResource("red")]
+position = Vector3(-32, 0, 0)
+
+[node name="BlueShed" parent="." instance=ExtResource("blue")]
+position = Vector3(36, 0, 0)
+rotation_degrees = Vector3(0, 180, 0)
+
+[node name="Farmhouse" parent="." instance=ExtResource("farmhouse")]
+position = Vector3(2, 0, -2)
+
+[node name="Bale1" type="StaticBody3D" parent="."]
+position = Vector3(-19, 0, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale1"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale1"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale2" type="StaticBody3D" parent="."]
+position = Vector3(-17, 0, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale2"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale2"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale3" type="StaticBody3D" parent="."]
+position = Vector3(-19, 2, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale3"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale3"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale4" type="StaticBody3D" parent="."]
+position = Vector3(-21, 0, -9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale4"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale4"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale5" type="StaticBody3D" parent="."]
+position = Vector3(-15, 0, -15)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale5"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale5"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale6" type="StaticBody3D" parent="."]
+position = Vector3(-11, 0, 13)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale6"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale6"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale7" type="StaticBody3D" parent="."]
+position = Vector3(-9, 0, 13)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale7"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale7"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale8" type="StaticBody3D" parent="."]
+position = Vector3(23, 0, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale8"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale8"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale9" type="StaticBody3D" parent="."]
+position = Vector3(21, 0, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale9"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale9"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale10" type="StaticBody3D" parent="."]
+position = Vector3(23, 2, 9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale10"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale10"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale11" type="StaticBody3D" parent="."]
+position = Vector3(25, 0, -9)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale11"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale11"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale12" type="StaticBody3D" parent="."]
+position = Vector3(19, 0, -15)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale12"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale12"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale13" type="StaticBody3D" parent="."]
+position = Vector3(15, 0, 13)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale13"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale13"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="Bale14" type="StaticBody3D" parent="."]
+position = Vector3(13, 0, 13)
+collision_layer = 1
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="Bale14"]
+mesh = ExtResource("bale")
+surface_material_override/0 = SubResource("bale_mat")
+
+[node name="Shape" type="CollisionShape3D" parent="Bale14"]
+position = Vector3(0, 1, 0)
+shape = SubResource("bale_box")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(0, 0.15, 0)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-30.8, 0, -1.6)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-30.8, 0, 1.6)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-33.2, 0, -1.6)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-33.2, 0, 1.6)
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(34.8, 0, -1.6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(34.8, 0, 1.6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(37.2, 0, -1.6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(37.2, 0, 1.6)
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="Field" type="Node3D" parent="."]
+script = ExtResource("field")
+yard = Rect2(-44, -24, 92, 48)
+houses = Array[Rect2]([Rect2(-14, -11, 31, 20), Rect2(-36, -4, 8, 8), Rect2(32, -4, 8, 8)])
+track = Rect2(-28, -1, 60, 4.5)
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, 38, 0)
+light_color = Color(1, 0.94, 0.8, 1)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 110.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Creak1" type="Node3D" parent="."]
+position = Vector3(-4, 5, -3)
+script = ExtResource("ambient")
+sound = &"creak_loop"
+full_volume_range = 4.0
+hearing_range = 20.0
+
+[node name="Creak2" type="Node3D" parent="."]
+position = Vector3(4, 7, 2)
+script = ExtResource("ambient")
+sound = &"creak_loop"
+full_volume_range = 4.0
+hearing_range = 20.0

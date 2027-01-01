@@ -143,6 +143,8 @@ func _physics_process(delta: float) -> void:
 				_respawn_teams(state.hold_left)
 				state.spawn_pig(map.pig_spawn_position())
 				state.spawn_court_gear(Registry.props, map.gear_spawn_positions())
+			elif state.rules.team_deathmatch:
+				_respawn_teams(state.hold_left)
 			else:
 				_respawn_everyone(Player.Form.ALIVE, state.hold_left)
 				if state.rules.race:
@@ -152,6 +154,8 @@ func _physics_process(delta: float) -> void:
 				var builder := get_player(state.builder_id)
 				if builder:
 					builder.respawn(map.builder_spawn_transform(), Player.Form.GHOST)
+			elif state.rules.team_deathmatch:
+				_respawn_teams(0.0, Player.Form.GHOST)
 			else:
 				_respawn_everyone(Player.Form.GHOST)
 		elif before != state.phase and state.phase == MatchState.Phase.LOBBY:
@@ -1729,19 +1733,19 @@ func _respawn_bvr_fight() -> void:
 	_respawn_at(state.runner_ids().filter(func(id: int) -> bool: return get_player(id) and get_player(id).form != Player.Form.ALIVE), map.spawn_transforms())
 
 
-func _respawn_teams(hold_seconds := 0.0) -> void:
+func _respawn_teams(hold_seconds := 0.0, form := Player.Form.ALIVE) -> void:
 	_forget_fight()
 	for team in 2:
-		_respawn_at(state.team_ids(team), map.team_spawn_transforms(team), hold_seconds)
+		_respawn_at(state.team_ids(team), map.team_spawn_transforms(team), hold_seconds, form)
 
 
-## Brings these players to life, each at a random one of `spawns`.
-func _respawn_at(ids: Array, spawns: Array[Transform3D], hold_seconds := 0.0) -> void:
+## Brings these players to life, or back as ghosts, each at a random one of `spawns`.
+func _respawn_at(ids: Array, spawns: Array[Transform3D], hold_seconds := 0.0, form := Player.Form.ALIVE) -> void:
 	spawns.shuffle()
 	for i in ids.size():
 		var player := get_player(ids[i])
 		if player:
-			player.respawn(spawns[i % spawns.size()], Player.Form.ALIVE, hold_seconds)
+			player.respawn(spawns[i % spawns.size()], form, hold_seconds)
 
 
 ## Server only. Called by BasketballHoop when a pig (alive or dead) is sucked through the rim.

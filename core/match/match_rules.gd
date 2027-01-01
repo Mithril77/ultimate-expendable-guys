@@ -7,6 +7,7 @@ extends Resource
 @export var max_players := 8
 ## What a host can change on the laptop, if the mode lists it in its `settings`: what it is called there, and what there is to choose from.
 const SETTINGS: Dictionary[StringName, Dictionary] = {
+	first_to_score = {name = "Match is over after", choices = [0, 1], labels = ["Rounds", "Points"]},
 	win_score = {name = "Points to win", choices = [5, 10, 15, 20, 25, 30, 40, 50]},
 	rounds = {name = "Number of rounds", choices = [1, 2, 3, 5, 10, 15, 20]},
 	placement_rounds = {name = "Props each per round", choices = [1, 2, 3, 4]},
@@ -40,6 +41,11 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var builder_vs_runners := false
 ## Two teams try to throw a pig through the opposing basketball hoop. No props or weapons; first team to `win_score` wins.
 @export var pig_basketball := false
+## Two teams, on maps of their own. Everyone places props, then picks a weapon, then the teams fight until one is wiped out.
+## Kills give a team `kill_points`, and being the last one standing `win_points`.
+@export var team_deathmatch := false
+## For Team Deathmatch: play until a team has `win_score`. Otherwise the most points after `rounds` wins.
+@export var first_to_score := false
 ## A race on boards, on maps of its own: only building pieces and traps are dealt, everyone starts in a row on the board that the
 ## map gives them, and only the order in which they finish counts. The most points after `rounds` wins.
 @export var race := false
@@ -74,6 +80,10 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var fall_heights: Array[float] = [8.0, 16.0, 24.0]
 @export var fall_knockout_chances: Array[float] = [0.25, 0.5, 1.0]
 @export var fall_damages: Array[int] = [0, 10, 20]
+
+
+func has_teams() -> bool:
+	return pig_basketball or team_deathmatch
 
 
 ## The highest fall tier a fall of `distance` metres reaches, or -1 for a harmless one.

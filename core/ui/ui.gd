@@ -412,8 +412,9 @@ func _process(delta: float) -> void:
 		for id: int in state.runner_ids():
 			var runner: Dictionary = state.players[id]
 			lines.append("%s%s" % [runner.name, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if runner.finished else "" if runner.alive else "  (out)"])
-	elif not in_lobby and state.rules.pig_basketball:
-		lines.append("Red  %d / %d   |   Blue  %d / %d" % [state.team_scores[0], state.win_goal(), state.team_scores[1], state.win_goal()])
+	elif not in_lobby and state.rules.has_teams():
+		var goal := " / %d" % state.win_goal() if state.win_goal() > 0 else ""
+		lines.append("Red  %d%s   |   Blue  %d%s" % [state.team_scores[0], goal, state.team_scores[1], goal])
 		for team in 2:
 			for id: int in state.team_ids(team):
 				var member: Dictionary = state.players[id]
@@ -439,9 +440,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
 	var local_id := multiplayer.get_unique_id()
 	var is_bvr := state.rules.builder_vs_runners
-	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr or state.rules.race or state.rules.deal_seconds > 0.0 else "Round %d" % state.round_number
+	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr or state.rules.race or state.rules.deal_seconds > 0.0 or state.rules.team_deathmatch and not state.rules.first_to_score else "Round %d" % state.round_number
 	var limit := state.placement_limit()
-	if limit > 1 and not state.is_builder_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
+	if limit > 1 and not state.is_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
 		round_name += ", prop %d of %d" % [state.placement_round, limit]
 	if game.is_sitting_out():
 		return "You're sitting this one out\n%s" % round_name
@@ -459,8 +460,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return _runner_build_headline(state, me, round_name)
 			if not state.can_pick():
 				return round_name
-			if state.is_builder_weapon_pick():
-				return "%s: grab a weapon!  %d" % [round_name, clock]
+			if state.is_weapon_pick():
+				return "%s: %s  %d" % [round_name, "grab a weapon!" if not me.picked_item else "waiting for others", clock]
 			return "%s: %s  %d" % [round_name, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
 			if is_bvr and state.is_runner(local_id):
@@ -494,6 +495,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				if state.rules.pig_basketball:
 					var target := "Blue" if state.team_of(local_id) == 0 else "Red"
 					return "Throw the pig into the %s hoop!\nStarting in %d" % [target, ceili(state.hold_left)]
+				if state.rules.team_deathmatch:
+					return "%s: wipe out the %s team!\nStarting in %d" % [round_name, MatchState.team_name(1 - state.team_of(local_id)), ceili(state.hold_left)]
 				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "First to the finish line!" if state.rules.race else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
 				if state.rules.deal_seconds > 0.0 and state.rules.rounds > 1:
 					goal = "%s: %s" % [round_name, goal]
@@ -504,6 +507,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 			if state.rules.pig_basketball:
 				var target := "Blue" if state.team_of(local_id) == 0 else "Red"
 				return ("Score in the %s hoop!  %d" if me.alive else "You're out!  %d") % ([target, clock] if me.alive else [clock])
+			if state.rules.team_deathmatch:
+				return "Wipe out the %s team!  %d" % [MatchState.team_name(1 - state.team_of(local_id)), clock] if me.alive else "You're out!  %d" % clock
 			if is_bvr and state.is_builder(local_id):
 				return ("Stop the runners!  %d" if me.alive else "You're out!  %d") % clock
 			return ("Reach the finish!  %d" if state.objective is ReachFinishObjective or is_bvr else "Fight!  %d") % clock
@@ -522,6 +527,6 @@ func _runner_build_headline(state: MatchState, me: Dictionary, round_name: Strin
 			return round_name
 		return "%s: grab a weapon or potion!  %d" % [round_name, ceili(maxf(state.runner_pick_left, 0.0))]
 	var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
-	if state.is_builder_weapon_pick():
+	if state.is_weapon_pick():
 		return "%s: %s is picking a weapon" % [round_name, builder_name]
 	return "%s: %s is building (prop %d of %d)" % [round_name, builder_name, state.placement_round, state.placement_limit()]

@@ -9,4 +9,4 @@ func is_fight_over(state: MatchState) -> bool:
 
 func award_points(state: MatchState) -> void:
 	if state.scored_team >= 0:
-		state.award_basketball(state.scored_team, maxi(1, state.scored_points))
+		state.award_side(state.scored_team, &"pig", maxi(1, state.scored_points))

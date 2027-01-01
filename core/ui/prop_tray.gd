@@ -57,7 +57,7 @@ func _is_runner_tray() -> bool:
 
 
 func _is_item_tray() -> bool:
-	return _is_runner_tray() or game != null and game.state.is_builder_weapon_pick()
+	return _is_runner_tray() or game != null and game.state.is_weapon_pick()
 
 
 func _offers() -> Array:
@@ -215,7 +215,7 @@ func _process(_delta: float) -> void:
 		return
 	var me := game.local_player_data()
 	var runner := _is_runner_tray()
-	var weapon_pick := game.state.is_builder_weapon_pick()
+	var weapon_pick := game.state.is_weapon_pick()
 	var ready := _can_pick_now()
 	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner or weapon_pick else me.prop == &"" and not me.placed)
 	_hover(_prop_at(get_local_mouse_position()) if free else -1)

@@ -22,6 +22,8 @@ extends Resource
 @export var builder_weapon := &""
 ## For Pig Basketball: a court with two team sides, two hoops, and a center pig spawn.
 @export var pig_basketball := false
+## For Team Deathmatch: a place for each of two teams to start, and no finish.
+@export var team_deathmatch := false
 
 ## For races: a long course from a starting row to a finish line.
 @export var race := false

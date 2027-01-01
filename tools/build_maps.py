@@ -222,6 +222,9 @@ PLAIN.update({"white": ["3f3f3c", "5d5c55", "7f7c70", "a09b8a", "bdb7a3", "d0cab
     "plaster": ["3a3226", "5a4e3b", "7d6e55", "9d8c6f", "b8a787", "c9b999", "d6c8aa", "e3d7bd"],
     "blade": ["1a240d", "26340f", "334416", "42561d", "526927", "647c33", "7a9142", "93a657"],
     "hay": ["3a2a12", "5a421c", "7a5b28", "977436", "b08c47", "c5a35b", "d6b974", "e6cf93"]})
+PLAIN["barn_blue"] = ["0c141f", "121f33", "19304a", "213f61", "2a4f77", "35618a", "46759d", "5c8bb0"]
+FIGHT = PROPS.parent / "maps/farm_fight"
+FIGHT_MODELS = {"red_shed": 4096, "blue_shed": 4096}
 FARM_MODELS = {"farmhouse": 4096, "shed": 1024, "bale": 1024, "fence": 512, "wheat": 256, "grass": 256, "trunk": 512}  # And how wide their textures are.
 framed = lambda x0, x1, y0, y1, r: [box(x0 - r, x1 + r, y1, y1 + r), box(x0 - r, x1 + r, y0 - r, y0), box(x0 - r, x0, y0, y1), box(x1, x1 + r, y0, y1)]
 
@@ -678,6 +681,51 @@ def shed():
             trim += pane(0, 2.1, 1.3, 1.1, 4.0, False)
         parts += [(boards, [], turn, HERE), (trim, [], turn, HERE)]
     return parts
+
+
+def team_shed(name, color):
+    """An open shed for a team to start in, 8 m square, its gable and big door towards +X, and a door in either side.
+    Its walls stand just inside the gridlines, so that props can go on them. Also writes its scene, with the matching collision."""
+    h = House()
+    tall = 3.6
+    for k, holes in enumerate([[(4, 1.6, 2.6)], [(4, 2.4, 2.8)], [(4, 1.6, 2.6)], []]):  # +Z, +X, -Z, -X: middle, width and height of the doors.
+        turn, rng = facing(k * 90), np.random.default_rng(140 + k)
+        boards = []
+        for x in np.arange(0, 7.99, .4):
+            low = max([high for c, w, high in holes if abs(x + .2 - c) < w / 2], default=0)
+            boards.append(Board(box(x - 4, x - 3.6, low, tall), 3.78, 3.94 + rng.uniform(0, .04), rng.uniform(-.1, .06), stamp=f"plank{rng.integers(5)}{'short' if low else ''}", stone=color))
+        boards += [Board(box(-4, 4, a, a + .2), 3.7, 3.8, .02, stamp="rail", keep=(1, 2, 3, 4, 5)) for a in ((.15, 1.7, tall - .25) if not holes else (tall - .25,))]
+        boards += [Board(box(-4, 4, tall - .26, tall), 3.9, 4.06, .05, stamp="fascia", stone="white"), Board(box(3.8, 4.06, 0, tall), 3.8, 4.06, .05, stamp="post", stone="white"), Board(box(-3.84, -3.6, 0, tall), 3.6, 3.84, .05, stamp="innerpost")]
+        solid, edge = [], -4
+        for c, w, high in holes:
+            l, r = c - 4 - w / 2, c - 4 + w / 2
+            boards += [Board(o, 3.74, 4.05, .06, stamp="doorframe", stone="white") for o in (box(l - .18, l, 0, high + .18), box(r, r + .18, 0, high + .18), box(l, r, high, high + .18))]
+            solid += [box(edge, l, 0, tall), box(l, r, high, tall)]
+            edge = r
+        if not holes:
+            boards += pane(0, 2.1, 1.3, 1.1, 3.96, False)
+        h.put(boards, turn=turn)
+        for outline in solid + [box(edge, 4, 0, tall)]:
+            h.hull([turn @ np.array([x, y, z]) for x, y in outline for z in (3.75, 3.98)])
+    h.gable((4, 4), (4, -4), tall, 2.2)
+    h.gable((-4, -4), (-4, 4), tall, 2.2)
+    h.roof(name, (0, 0), 0, 4, tall, 2.2, [(-4.4, -4.4, 4.4, 4.4)] * 2)
+    h.planks(-3.8, 3.8, 0, -3.8, 3.8)
+    for x in (-2, 2):
+        h.put([Board(box(-4, 4, 0, .24), -.12, .12, -.05, stamp="tie"), Board(box(-.1, .1, .24, 2), -.1, .1, stamp="king")], (x, tall - .1, 0), facing(90))
+    for z in (-2.9, 2.9):  # A team flag on either side of the big door, and hay in the back corners.
+        h.put([Board(box(-.55, .55, 1.05, 2.9), .0, .03, .05, stamp="flag", stone=color), Board(box(-.65, .65, 2.9, 2.98), -.02, .08, stamp="rod")], (4.08, .2, z), facing(90))
+        h.put([Board(box(-.7, .7, 0, .9), -.7, .7, stamp="hay", stone="hay")], (-2.95, .1, z), solid=True)
+    h.scene(name, [(0, 3.0, 0, 1.6, 8.0)], FIGHT)
+    return h.parts
+
+
+def red_shed():
+    return team_shed("red_shed", "barn")
+
+
+def blue_shed():
+    return team_shed("blue_shed", "barn_blue")
 
 
 def bale():
@@ -2731,13 +2779,14 @@ if __name__ == "__main__":
     FROST.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
+    FIGHT.mkdir(exist_ok=True)
     TOWER.mkdir(exist_ok=True)
     LOBBY.mkdir(exist_ok=True)
     DRESSING.mkdir(exist_ok=True)
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -2750,6 +2799,8 @@ if __name__ == "__main__":
             gulch(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
+        elif name in FIGHT_MODELS:
+            build(name, globals()[name](), False, FIGHT, FIGHT_MODELS[name])
         elif name in TOWER_MODELS:
             build(name, globals()[name](), False, TOWER, TOWER_MODELS[name])
         elif name in DUNGEON_MODELS:

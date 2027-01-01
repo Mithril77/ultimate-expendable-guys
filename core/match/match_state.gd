@@ -79,8 +79,8 @@ var team_earned: Array = []
 var score_goal := 0
 var runner_offers: Array = []
 var runner_pick_left := 0.0
-var builder_weapon_pick := false
-## Pig Basketball: [Red, Blue] scores and score histories, and which team scored this round (-1 until someone does).
+var weapon_pick := false
+## Modes with teams: [Red, Blue] scores and score histories, and which team scored or won this round (-1 until one does).
 var team_scores: Array = [0, 0]
 var teams_earned: Array = [[], []]
 var scored_team := -1
@@ -114,6 +114,8 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false, sit_out = false,
 		tricks = 0, trick = "",
 	}
+	if rules.team_deathmatch and phase != Phase.LOBBY:
+		_join_team(players[id])
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
 
@@ -186,6 +188,8 @@ func win_goal() -> int:
 		return (rules.place_points[0] + rules.trick_points) * rules.rounds
 	if rules.deal_seconds > 0.0 and rules.rounds > 0: # The same for being the last one standing.
 		return rules.win_points * rules.rounds
+	if rules.team_deathmatch and not rules.first_to_score:
+		return 0 # The rounds just run out.
 	return score_goal if rules.builder_vs_runners else rules.win_score
 
 
@@ -205,10 +209,10 @@ func award_team(kind: StringName, points: int) -> void:
 		team_earned.append([round_number, kind, points])
 
 
-func award_basketball(team: int, points: int) -> void:
+func award_side(team: int, kind: StringName, points: int) -> void:
 	if points > 0 and team in [0, 1]:
 		team_scores[team] += points
-		teams_earned[team].append([round_number, &"pig", points])
+		teams_earned[team].append([round_number, kind, points])
 
 
 ## Records a basket for `team` (0 = Red, 1 = Blue) during a Pig Basketball fight.
@@ -242,7 +246,7 @@ func spawn_court_gear(prop_defs: Dictionary, spots: Array[Vector3]) -> void:
 		_loosen(items[-1], Vector3.ZERO)
 
 
-## Which team leads in Pig Basketball, or -1 if tied.
+## Which of the two teams leads, or -1 if tied.
 func winning_team() -> int:
 	if team_scores[0] > team_scores[1]:
 		return 0
@@ -273,7 +277,7 @@ func winners() -> Array[int]:
 		elif players.has(builder_id):
 			result.append(builder_id)
 		return result
-	if rules.pig_basketball:
+	if rules.has_teams():
 		var lead := winning_team()
 		if lead >= 0:
 			result.assign(team_ids(lead))
@@ -303,11 +307,13 @@ func has_winner() -> bool:
 		return team_score >= score_goal
 	if rules.pig_basketball:
 		return team_scores[0] >= rules.win_score or team_scores[1] >= rules.win_score
+	if rules.team_deathmatch: # Both can get there in the same round. If that is a tie, they play on.
+		return rules.first_to_score and team_scores.max() >= rules.win_score and winning_team() >= 0
 	return players.values().any(func(p: Dictionary) -> bool: return p.score >= win_goal())
 
 
 func is_last_round() -> bool:
-	return rules.rounds > 0 and round_number >= rules.rounds
+	return rules.rounds > 0 and round_number >= rules.rounds and not (rules.team_deathmatch and rules.first_to_score)
 
 
 ## Counts a landed combo towards this round's trick points. `text` says what was in it.
@@ -348,7 +354,7 @@ func open_lobby() -> void:
 func _forget_teams() -> void:
 	runner_offers.clear()
 	runner_pick_left = 0.0
-	builder_weapon_pick = false
+	weapon_pick = false
 	builder_id = 0
 	team_score = 0
 	team_earned.clear()
@@ -440,7 +446,7 @@ func start_match(prop_defs: Dictionary) -> bool:
 	for player: Dictionary in players.values():
 		player.score = 0
 		player.earned = []
-	if rules.pig_basketball:
+	if rules.has_teams():
 		var ids := players.keys()
 		for i in range(ids.size() - 1, 0, -1):
 			var j := _rng.randi_range(0, i)
@@ -475,8 +481,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 	match phase:
 		Phase.PICK:
 			if time_left <= 0.0 or players.keys().all(_is_done_picking):
-				if is_builder_weapon_pick():
-					_finish_builder_weapon_pick()
+				if is_weapon_pick():
 					_begin_fight()
 				else:
 					_begin_place()
@@ -485,7 +490,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 			if time_left <= 0.0 or players.values().all(func(p: Dictionary) -> bool: return p.placed):
 				if placement_round < placement_limit():
 					_deal(prop_defs)
-				elif rules.builder_vs_runners and _deal_builder_weapon(prop_defs):
+				elif (rules.builder_vs_runners or rules.team_deathmatch) and _deal_weapons(prop_defs):
 					pass
 				else:
 					_begin_fight()
@@ -514,9 +519,9 @@ func can_pick() -> bool:
 	return phase == Phase.PICK and time_left <= rules.pick_seconds
 
 
-## True during the builder's weapon roll after their prop placements.
-func is_builder_weapon_pick() -> bool:
-	return rules.builder_vs_runners and phase == Phase.PICK and builder_weapon_pick
+## True during the weapon roll after the prop placements: the builder's, or everyone's in Team Deathmatch.
+func is_weapon_pick() -> bool:
+	return phase == Phase.PICK and weapon_pick
 
 
 ## False while the runners' weapons and potions are still rolling around in their tray.
@@ -550,7 +555,7 @@ func pick_prop(player_id: int, index: int) -> bool:
 		return false
 	if index < 0 or index >= offers.size() or offers[index].taken_by != 0:
 		return false
-	if is_builder_weapon_pick():
+	if is_weapon_pick():
 		offers[index].taken_by = player_id
 		_grant_gear(player_id, offers[index].id)
 		return true
@@ -585,14 +590,15 @@ func _grant_item(player_id: int, item_id: StringName) -> void:
 	player.active = 0
 
 
-func _finish_builder_weapon_pick() -> void:
-	if not players.has(builder_id) or players[builder_id].picked_item:
-		return
-	for offer: Dictionary in offers:
-		if offer.taken_by == 0:
-			offer.taken_by = builder_id
-			_grant_gear(builder_id, offer.id)
-			break
+func _finish_weapon_pick() -> void:
+	for id: int in players:
+		if is_runner(id) or players[id].picked_item:
+			continue
+		for offer: Dictionary in offers:
+			if offer.taken_by == 0:
+				offer.taken_by = id
+				_grant_gear(id, offer.id)
+				break
 
 
 func _assign_leftover_gear() -> bool:
@@ -662,6 +668,10 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 			if wanted[axis] < map.build_min[axis] * 2 or wanted[axis] >= map.build_max[axis] * 2:
 				return false
 	var samples := def.samples_at(cell, rot)
+	for clear in map.keep_clear:
+		for point in samples:
+			if clear.has_point(point):
+				return false
 	if not def.is_wall and not def.is_floor or def.goes_over_floors:
 		# Things that stand on the map sink a little into floors that are proud of their cell.
 		samples = Transform3D(Basis.IDENTITY, Vector3(def.outward(rot)) * FlatSurfaces.TOLERANCE) * samples
@@ -1596,7 +1606,9 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 				_infect_to_death(player, Registry.statuses[id].turns_into, player.statuses[id].by, player.statuses[id].get("home", 0))
 		player.statuses = {}
 	if not player.alive and by != player_id and players.has(by):
-		if not rules.builder_vs_runners or is_builder(player_id) and is_runner(by):
+		if rules.team_deathmatch and team_of(by) == team_of(player_id):
+			pass # Hurting your own side is possible, but never pays.
+		elif not rules.builder_vs_runners or is_builder(player_id) and is_runner(by):
 			players[by].kills += 1
 	return true
 
@@ -1605,7 +1617,7 @@ func to_dict() -> Dictionary:
 	return {
 		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, settings = settings.duplicate(),
 		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
-		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, builder_weapon_pick = builder_weapon_pick,
+		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, weapon_pick = weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
 		players = players.duplicate(true), spectators = spectators.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
@@ -1628,7 +1640,7 @@ func from_dict(data: Dictionary) -> void:
 	score_goal = data.get("score_goal", 0)
 	runner_offers = data.get("runner_offers", [])
 	runner_pick_left = data.get("runner_pick_left", 0.0)
-	builder_weapon_pick = data.get("builder_weapon_pick", false)
+	weapon_pick = data.get("weapon_pick", false)
 	team_scores = data.get("team_scores", [0, 0])
 	teams_earned = data.get("teams_earned", [[], []])
 	scored_team = data.get("scored_team", -1)
@@ -1643,7 +1655,7 @@ func from_dict(data: Dictionary) -> void:
 
 func _is_done_picking(player_id: int) -> bool:
 	# "placed" is already true for anyone sitting this round out.
-	if is_builder_weapon_pick():
+	if is_weapon_pick():
 		return players[player_id].placed or players[player_id].picked_item
 	return players[player_id].placed or players[player_id].prop != &""
 
@@ -1651,6 +1663,8 @@ func _is_done_picking(player_id: int) -> bool:
 func _begin_pick(prop_defs: Dictionary) -> void:
 	round_number += 1
 	placement_round = 0
+	if rules.team_deathmatch:
+		_even_out_teams()
 	for id: int in players:
 		var player: Dictionary = players[id]
 		var runner := is_runner(id)
@@ -1676,7 +1690,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 	items.clear()
 	runner_offers.clear()
 	runner_pick_left = 0.0
-	builder_weapon_pick = false
+	weapon_pick = false
 	if rules.deal_seconds > 0.0 or rules.pig_basketball:
 		props.clear()
 		offers.clear()
@@ -1708,8 +1722,20 @@ func _deal_runner_gear(prop_defs: Dictionary) -> void:
 	runner_pick_left = rules.roll_seconds + rules.pick_seconds
 
 
-## Fills the tray with weapons for the builder after their prop rounds, or grants the map's fixed weapon.
-func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
+func _join_team(player: Dictionary) -> void:
+	player.team = 0 if team_ids(0).size() <= team_ids(1).size() else 1
+
+
+## Moves whoever joined last over, for as long as people leaving has made one team two or more bigger.
+func _even_out_teams() -> void:
+	while absi(team_ids(0).size() - team_ids(1).size()) > 1:
+		var bigger := 0 if team_ids(0).size() > team_ids(1).size() else 1
+		players[team_ids(bigger)[-1]].team = 1 - bigger
+
+
+## Fills the tray with weapons for the builder after their prop rounds, or for everyone in Team Deathmatch. The builder
+## gets the map's fixed weapon instead, if it has one.
+func _deal_weapons(prop_defs: Dictionary) -> bool:
 	var fixed: StringName = Registry.maps[next_map].builder_weapon if Registry.maps.has(next_map) else &""
 	if fixed != &"" and Registry.items.has(fixed):
 		if players.has(builder_id):
@@ -1721,17 +1747,17 @@ func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
 			weapons[id] = prop_defs[id]
 	if weapons.is_empty():
 		return false
-	builder_weapon_pick = true
+	weapon_pick = true
 	placement_round += 1
 	offers.clear()
-	for i in 1 + rules.spare_offers:
+	for i in (1 if rules.builder_vs_runners else players.size()) + rules.spare_offers:
 		offers.append({id = _random_prop(weapons), taken_by = 0})
 	for id: int in players:
 		var player: Dictionary = players[id]
 		player.prop = &""
 		player.laid = 0
 		player.placed = is_runner(id)
-		if is_builder(id):
+		if not is_runner(id):
 			player.picked_item = false
 	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
 	return true
@@ -1739,7 +1765,7 @@ func _deal_builder_weapon(prop_defs: Dictionary) -> bool:
 
 ## Fills the tray for the next pick. A round can have several before its fight.
 func _deal(prop_defs: Dictionary) -> void:
-	builder_weapon_pick = false
+	weapon_pick = false
 	placement_round += 1
 	if rules.race:
 		var pieces := {}
@@ -1747,6 +1773,13 @@ func _deal(prop_defs: Dictionary) -> void:
 			if prop_defs[id].item == &"":
 				pieces[id] = prop_defs[id]
 		prop_defs = pieces
+	elif rules.team_deathmatch: # There is no finish to bring chests or the Princess to.
+		var useful := {}
+		for id: StringName in prop_defs:
+			var item: ItemDef = Registry.items.get(prop_defs[id].item)
+			if item == null or not item.is_loot and not item.is_person:
+				useful[id] = prop_defs[id]
+		prop_defs = useful
 	offers.clear()
 	if rules.pick_any:
 		for id: StringName in prop_defs:
@@ -1779,7 +1812,9 @@ func _begin_fight() -> void:
 		_assign_leftover_gear()
 		runner_offers.clear()
 		runner_pick_left = 0.0
-		builder_weapon_pick = false
+	if weapon_pick:
+		_finish_weapon_pick()
+		weapon_pick = false
 	scored_team = -1
 	scored_points = 0
 	fighters = players.size()

@@ -278,6 +278,8 @@ func _build_mode(mode: GameMode) -> void:
 	if not mode.settings.is_empty():
 		_text(_body, "~ Settings ~", 28, PINK)
 	for setting in mode.settings:
+		if &"first_to_score" in mode.settings and setting == (&"rounds" if game.state.rules.first_to_score else &"win_score"):
+			continue # It makes no difference now.
 		var choices: Array = MatchRules.SETTINGS[setting].choices
 		var now := choices.find(int(game.state.rules.get(setting)))
 		var row := _row(_body, 12)
@@ -285,7 +287,7 @@ func _build_mode(mode: GameMode) -> void:
 		title.custom_minimum_size.x = 300
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_step_button(row, "<", setting, choices, now - 1)
-		_text(row, str(int(game.state.rules.get(setting))), 28, YELLOW).custom_minimum_size.x = 80
+		_text(row, MatchRules.SETTINGS[setting].labels[now] if MatchRules.SETTINGS[setting].has("labels") else str(int(game.state.rules.get(setting))), 28, YELLOW).custom_minimum_size.x = 80
 		_step_button(row, ">", setting, choices, now + 1)
 	_warn_if_short(_body)
 	_add_start(_row(_body, 0), Vector2(380, 96))

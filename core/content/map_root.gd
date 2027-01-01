@@ -14,6 +14,8 @@ const FINISH_RADIUS := 2.0
 @export var kill_height := -10.0
 ## Whether nobody may build where players start.
 @export var protects_start := true
+## Nobody may put any part of a prop in these.
+@export var keep_clear: Array[AABB] = []
 
 var _solid: Array[AABB] = []
 var _solids: Array[Dictionary] = []
@@ -50,7 +52,7 @@ func builder_spawn_transform() -> Transform3D:
 	return spawn_transforms()[0]
 
 
-## Where team `team` (0 = Red, 1 = Blue) starts in Pig Basketball.
+## Where team `team` (0 = Red, 1 = Blue) starts, in modes with teams.
 func team_spawn_transforms(team: int) -> Array[Transform3D]:
 	var node_name := "Team%dSpawns" % team
 	if has_node(node_name):

@@ -75,14 +75,14 @@ func follow(state: MatchState, online: bool) -> void:
 
 
 func _read(state: MatchState) -> void:
-	_win_score = state.win_goal()
+	_win_score = state.win_goal() # 0 if only the rounds run out.
 	_columns = _win_score + SPARE_COLUMNS
 	_rows.clear()
 	_unheard.clear()
 	var sources: Array[Dictionary] = []
 	if state.rules.builder_vs_runners:
 		sources.append({name = "Runners", earned = state.team_earned})
-	elif state.rules.pig_basketball:
+	elif state.rules.has_teams():
 		sources.append({name = "Red", earned = state.teams_earned[0]})
 		sources.append({name = "Blue", earned = state.teams_earned[1]})
 	else:
@@ -136,17 +136,19 @@ func _write_result(state: MatchState) -> void:
 			_title = "Round %d of %d" % [state.round_number, state.rules.rounds]
 			_subtitle = "Builder: %s   |   Runners need %d points" % [builder_name, _win_score]
 		return
-	if state.rules.pig_basketball:
+	if state.rules.has_teams():
 		if state.phase == MatchState.Phase.MATCH_OVER:
 			var lead := state.winning_team()
 			_title = "%s wins!" % MatchState.team_name(lead) if lead >= 0 else "It's a draw!"
 			_subtitle = "The prize is a %s each!" % Registry.items[Match.WIN_CHEST].display_name if lead >= 0 else "Final score"
 		else:
-			if state.scored_team >= 0:
+			if state.rules.team_deathmatch:
+				_title = "%s wins the round!" % MatchState.team_name(state.scored_team) if state.scored_team >= 0 else "Nobody wins the round!"
+			elif state.scored_team >= 0:
 				_title = "%s scored 2 points!" % MatchState.team_name(state.scored_team) if state.scored_points >= 2 else "%s scored!" % MatchState.team_name(state.scored_team)
 			else:
 				_title = "Round %d" % state.round_number
-			_subtitle = "First team to %d wins" % _win_score
+			_subtitle = "First team to %d wins" % _win_score if _win_score > 0 else "Round %d of %d. The most points wins" % [state.round_number, state.rules.rounds]
 		return
 	_title = "Round %d" % state.round_number
 	_subtitle = "First to %d wins" % _win_score
@@ -202,20 +204,23 @@ func _draw_paper() -> void:
 	var row_height := _row_height()
 	var bottom := ROWS_Y + _rows.size() * row_height
 	var cell := minf(BLOCK.x, BARS_WIDTH / _columns)
-	var step := 5 if _win_score <= 50 else 10 if _win_score <= 100 else 25
-	for mark in range(0, _win_score, step):
+	var span := _win_score if _win_score > 0 else _columns
+	var step := 5 if span <= 50 else 10 if span <= 100 else 25
+	for mark in range(0, span, step):
 		var x := BARS_X + mark * cell
 		_paper.draw_rect(Rect2(x - PIXEL, ROWS_Y, PIXEL, bottom - ROWS_Y), INK if mark == 0 else FAINT_INK)
-		if mark > 0 and _win_score - mark > step / 2:
+		if mark > 0 and (_win_score == 0 or _win_score - mark > step / 2):
 			_paper.draw_string(TEXT_FONT, Vector2(x - 30, ROWS_Y - 6), str(mark), HORIZONTAL_ALIGNMENT_CENTER, 60, 21, Color(INK, 0.5))
 	for i in _rows.size():
 		_draw_row(_rows[i], ROWS_Y + i * row_height, row_height, cell)
+	_draw_legend(bottom + 15.0)
+	if _win_score == 0:
+		return
 	# The winning line goes on top, dashed.
 	var goal := BARS_X + _win_score * cell
 	for y in range(int(ROWS_Y), int(bottom), 15):
 		_paper.draw_rect(Rect2(goal - PIXEL, y, PIXEL * 2, minf(9.0, bottom - y)), RED_INK)
 	_paper.draw_string(TEXT_FONT, Vector2(goal - 40, ROWS_Y - 6), str(_win_score), HORIZONTAL_ALIGNMENT_CENTER, 80, 33, RED_INK)
-	_draw_legend(bottom + 15.0)
 
 
 func _draw_row(row: Dictionary, y: float, height: float, cell: float) -> void:

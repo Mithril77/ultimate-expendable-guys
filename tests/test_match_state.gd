@@ -1503,7 +1503,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
 	state.tick(state.rules.place_seconds + 0.1, Registry.props)
-	check(state.is_builder_weapon_pick(), "builder rolls a weapon after prop placements")
+	check(state.is_weapon_pick(), "builder rolls a weapon after prop placements")
 	check_equal(state.offers.size(), 1 + state.rules.spare_offers)
 	for offer: Dictionary in state.offers:
 		check(state.is_builder_weapon(Registry.props[offer.id]), "builder weapon offer %s is a weapon" % offer.id)
@@ -1511,7 +1511,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	var chosen_weapon: StringName = Registry.props[state.offers[0].id].item
 	check(state.pick_prop(b, 0), "builder picks weapon")
 	state.tick(0.1, Registry.props)
-	check_equal([state.phase, state.hold_left, state.is_builder_weapon_pick()], [Phase.FIGHT, 5.0, false])
+	check_equal([state.phase, state.hold_left, state.is_weapon_pick()], [Phase.FIGHT, 5.0, false])
 	check_equal(state.players[b].slots[0], chosen_weapon)
 	check(state.players[b].alive and state.players[r1].slots[0] != &"", "builder spawns with weapon and slow runner gets gear")
 	check(not state.can_act(b) and not state.can_act(r0), "nobody acts during 5s gate countdown")
@@ -1521,7 +1521,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	# Snapshot round-trip keeps all Builder vs Runners state.
 	var copy := MatchState.new(state.rules, BuilderVsRunnersObjective.new())
 	copy.from_dict(state.to_dict())
-	check_equal([copy.builder_id, copy.score_goal, copy.team_score, copy.builder_weapon_pick], [b, state.score_goal, state.team_score, state.builder_weapon_pick])
+	check_equal([copy.builder_id, copy.score_goal, copy.team_score, copy.weapon_pick], [b, state.score_goal, state.team_score, state.weapon_pick])
 	map.free()
 
 
@@ -1533,7 +1533,7 @@ func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
 	state.tick(state.rules.place_seconds + 0.1, Registry.props)
-	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
+	check_equal([state.phase, state.is_weapon_pick()], [Phase.FIGHT, false])
 	check_equal(state.players[b].slots[0], &"hunting_rifle")
 	state.tick(state.rules.countdown_seconds, Registry.props)
 	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b))], [4, 4])
@@ -1764,3 +1764,99 @@ func test_sitting_out_of_a_match() -> void:
 	check_equal(state.phase, Phase.LOBBY)
 	check(state.players.has(3) and state.spectators.is_empty(), "back in the lobby")
 	check(not state.can_start(), "still sitting out, so only one would play")
+
+
+func _tdm_match(player_count := 4, by_score := false) -> MatchState:
+	var state := MatchState.new(Registry.modes[&"team_deathmatch"].rules, TeamDeathmatchObjective.new())
+	state.change_setting(&"first_to_score", float(by_score))
+	for id in range(1, player_count + 1):
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	return state
+
+
+## Runs both draws without anyone choosing, up to where the fight really starts.
+func _tdm_fight(state: MatchState) -> void:
+	state.tick(state.time_left + 0.1, Registry.props)
+	state.tick(state.time_left + 0.1, Registry.props)
+	state.tick(state.time_left + 0.1, Registry.props)
+	state.tick(state.hold_left + 0.1, Registry.props)
+
+
+func test_team_deathmatch_draws_props_then_weapons() -> void:
+	check_equal(Registry.playable_maps(&"team_deathmatch"), [&"farm_fight"])
+	check(&"farm_fight" not in Registry.playable_maps(&"normal"), "only for Team Deathmatch")
+	var state := _tdm_match()
+	check_equal([state.phase, state.team_ids(0).size(), state.team_ids(1).size()], [Phase.PICK, 2, 2])
+	for offer: Dictionary in state.offers:
+		var item: ItemDef = Registry.items.get(Registry.props[offer.id].item)
+		check(item == null or not item.is_loot and not item.is_person, "%s needs a finish" % offer.id)
+	state.tick(state.time_left + 0.1, Registry.props)
+	check_equal(state.phase, Phase.PLACE)
+	state.add_player(5, "Late", OUTFIT)
+	check(state.team_of(5) >= 0, "joining during the draws gives a team")
+	state.tick(state.time_left + 0.1, Registry.props)
+	check(state.is_weapon_pick() and state.offers.size() >= 5, "a weapon each")
+	for offer: Dictionary in state.offers:
+		check(state.is_builder_weapon(Registry.props[offer.id]), "%s is no weapon" % offer.id)
+	state.tick(state.rules.roll_seconds + 0.1, Registry.props)
+	check(state.pick_prop(1, 0) and not state.pick_prop(1, 1) and not state.pick_prop(2, 0), "one each, first come first served")
+	check_equal(state.players[1].slots[0], Registry.props[state.offers[0].id].item)
+	var copy := MatchState.new(state.rules, TeamDeathmatchObjective.new())
+	copy.from_dict(state.to_dict())
+	check(copy.is_weapon_pick() and copy.team_of(1) == state.team_of(1), "clients know all that")
+	state.tick(state.time_left + 0.1, Registry.props)
+	check(state.phase == Phase.FIGHT and not state.weapon_pick, "then they fight")
+	check(state.players.values().all(func(p: Dictionary) -> bool: return p.slots[0] != &""), "the slow get what is left")
+
+
+func test_team_deathmatch_scores_kills_and_rounds() -> void:
+	var state := _tdm_match()
+	_tdm_fight(state)
+	var red := state.team_ids(0)
+	var blue := state.team_ids(1)
+	state.damage(red[0], 999, red[1])
+	state.tick(0.1, Registry.props)
+	check(state.phase == Phase.FIGHT and state.players[red[1]].kills == 0, "killing a teammate scores nothing")
+	state.damage(blue[0], 999, red[1])
+	state.damage(blue[1], 999)
+	state.tick(0.1, Registry.props)
+	check_equal([state.phase, state.scored_team, state.team_scores], [Phase.SCORE, 0, [6, 0]])
+	# Time running out gives the kills, but nobody the round.
+	state.tick(state.time_left + 0.1, Registry.props)
+	check_equal([state.phase, state.round_number], [Phase.PICK, 2])
+	_tdm_fight(state)
+	state.damage(red[0], 999, blue[0])
+	state.tick(state.time_left + 0.1, Registry.props)
+	check_equal([state.phase, state.scored_team, state.team_scores], [Phase.SCORE, -1, [6, 1]])
+
+
+func test_team_deathmatch_ends_after_rounds_or_points() -> void:
+	for by_score: bool in [false, true]:
+		var state := _tdm_match(2, by_score)
+		check_equal(state.win_goal(), state.rules.win_score if by_score else 0)
+		while state.phase == Phase.PICK and state.round_number < 20:
+			_tdm_fight(state)
+			state.damage(state.team_ids(1)[0], 999, state.team_ids(0)[0])
+			state.tick(0.1, Registry.props)
+			state.tick(state.time_left + 0.1, Registry.props)
+		check_equal([state.phase, state.round_number], [Phase.MATCH_OVER, ceili(state.rules.win_score / 6.0) if by_score else state.rules.rounds])
+		check_equal(state.winners(), state.team_ids(0))
+
+
+func test_team_deathmatch_evens_out_teams_and_keeps_sheds_clear() -> void:
+	var state := _tdm_match(6)
+	for id: int in state.team_ids(0).slice(0, 2):
+		state.remove_player(id)
+	_tdm_fight(state)
+	state.tick(state.time_left + 0.1, Registry.props)
+	state.tick(state.time_left + 0.1, Registry.props)
+	check_equal([state.team_ids(0).size(), state.team_ids(1).size()], [2, 2])
+	var map: MapRoot = Registry.maps[&"farm_fight"].scene.instantiate()
+	for team in 2:
+		check_equal(map.team_spawn_transforms(team).size(), 4)
+		for spawn in map.team_spawn_transforms(team):
+			check(map.keep_clear[team].has_point(spawn.origin), "nothing can be built where they start")
+	check(not state.can_place(Registry.props[&"wall"], Grid.world_to_cell(Vector3(-27, 0, 1)), 1, map), "nor across the door")
+	check(state.can_place(Registry.props[&"wall"], Grid.world_to_cell(Vector3(-19, 0, 1)), 1, map), "but further out")
+	map.free()

@@ -34,7 +34,7 @@ func _ready() -> void:
 func playable_maps(mode: StringName) -> Array[StringName]:
 	var rules: MatchRules = modes[mode].rules
 	return maps.keys().filter(func(id: StringName) -> bool:
-		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == rules.builder_vs_runners and maps[id].pig_basketball == rules.pig_basketball and maps[id].race == rules.race)
+		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == rules.builder_vs_runners and maps[id].pig_basketball == rules.pig_basketball and maps[id].race == rules.race and maps[id].team_deathmatch == rules.team_deathmatch)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever
