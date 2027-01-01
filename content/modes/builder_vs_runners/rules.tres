@@ -11,3 +11,4 @@ spare_offers = 4
 countdown_seconds = 5.0
 fight_seconds = 300.0
 builder_vs_runners = true
+builder_max_health = 200

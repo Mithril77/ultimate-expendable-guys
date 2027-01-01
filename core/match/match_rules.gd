@@ -74,6 +74,8 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var max_health := 100
 ## Added to max_health for every round after the first.
 @export var health_per_round := 0
+## What builders have instead of max_health, in Builder vs Runners. 0 is the same as everyone.
+@export var builder_max_health := 0
 @export var win_points := 1
 ## A chest for everyone who wins a round, as often as they do, instead of one for winning the match.
 @export var round_chests := false

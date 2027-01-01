@@ -373,12 +373,15 @@ func _process(delta: float) -> void:
 	_top.position.y = 92.0 if _code.visible else 16.0
 	var watching := in_body and not spectating and game.get_player(multiplayer.get_unique_id()).is_spectating()
 	var watched: Dictionary = {}
+	var watched_id := 0
 	if watching:
 		var local := game.get_player(multiplayer.get_unique_id())
 		if is_instance_valid(local.camera_rig.watched) and local.camera_rig.watched != local:
-			watched = state.players.get(local.camera_rig.watched.player_id, {})
+			watched_id = local.camera_rig.watched.player_id
+			watched = state.players.get(watched_id, {})
 	if spectating and is_instance_valid(game.spectator_camera.watched):
-		watched = state.players.get(game.spectator_camera.watched.player_id, {})
+		watched_id = game.spectator_camera.watched.player_id
+		watched = state.players.get(watched_id, {})
 	var shown: Dictionary = me if fighting else watched if watched.get("alive", false) and not watched.finished and not in_lobby else {}
 	_health.visible = not shown.is_empty()
 	$Statuses.visible = fighting
@@ -414,7 +417,7 @@ func _process(delta: float) -> void:
 		else:
 			_prompt.text = _prompt_for(game.get_player(local_id))
 	if _health.visible:
-		_health.follow(shown.health, state.max_health())
+		_health.follow(shown.health, state.max_health(multiplayer.get_unique_id() if fighting else watched_id))
 	$Statuses.follow(me.get("statuses", {}))
 	_top.text = _headline(state, me)
 	_tricks.follow(me if state.rules.race and state.phase == MatchState.Phase.FIGHT and state.hold_left <= 0.0 and _top.visible else {})

@@ -1217,7 +1217,7 @@ func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Arr
 			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death, status = id}))
 		elif def.heal > 0 and status.wait <= 0.0:
 			status.wait += def.interval
-			holder.health = mini(max_health(), holder.health + def.heal)
+			holder.health = mini(max_health(whom.get("player", 0)), holder.health + def.heal)
 			events.append(whom.merged({amount = 0, by = 0, death = Death.NORMAL}))
 		if status.left <= 0.0:
 			holder.statuses.erase(id)
@@ -1752,7 +1752,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		var runner := is_runner(id)
 		player.alive = runner
 		if runner:
-			player.health = max_health()
+			player.health = max_health(id)
 		player.finished = false
 		player.kills = 0
 		player.picked_item = false
@@ -1951,8 +1951,9 @@ func _begin_fight() -> void:
 	scored_points = 0
 	fighters = players.size()
 	next_deal = 0.0
-	for player: Dictionary in players.values():
-		player.health = rules.max_health
+	for id: int in players:
+		var player: Dictionary = players[id]
+		player.health = max_health(id)
 		player.alive = true
 		player.in_round = true
 		player.hand = []
@@ -1974,9 +1975,10 @@ func _set_phase(next: Phase, seconds: float) -> void:
 	hold_left = rules.countdown_seconds if next == Phase.FIGHT else 0.0
 
 
-## What everyone's health starts at and heals up to this round.
-func max_health() -> int:
-	return rules.max_health + rules.health_per_round * maxi(round_number - 1, 0)
+## What a player's health starts at and heals up to this round.
+func max_health(id := 0) -> int:
+	var base := rules.builder_max_health if rules.builder_max_health > 0 and is_builder(id) else rules.max_health
+	return base + rules.health_per_round * maxi(round_number - 1, 0)
 
 
 ## Rolls for a tier first, then for a prop within it. Rarer tiers get likelier as the match goes on.

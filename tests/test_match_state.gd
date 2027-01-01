@@ -64,6 +64,10 @@ func test_team_deathmatch_max_health_grows_each_round() -> void:
 	check_equal(state.max_health(), 100)
 	state.round_number = 3
 	check_equal(state.max_health(), 150)
+	state.add_player(1, "A")
+	state.add_player(2, "B")
+	state._begin_fight()
+	check_equal(state.players[1].health, 150)
 
 
 func test_rarity_decides_what_is_dealt() -> void:
@@ -1485,6 +1489,13 @@ func _bvr_match(player_count := 3, builders := 1) -> MatchState:
 	return state
 
 
+func test_builders_have_more_health() -> void:
+	var state := _bvr_match()
+	state._begin_fight()
+	for id: int in state.players:
+		check_equal(state.players[id].health, 200 if state.is_builder(id) else 100)
+
+
 func test_builder_vs_runners_each_builder_takes_their_own_draw() -> void:
 	var state := _bvr_match(5, 2)
 	check_equal([state.builder_ids.size(), state.runner_ids().size(), state.builder_draw], [2, 3, 3])
@@ -1624,7 +1635,7 @@ func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 	check(state.damage(runners[1], 100, b), "builder kills runner")
 	check_equal(state.players[b].kills, 0)
 	# Runner killing the builder awards a kill, and fight continues while a runner is still alive.
-	check(state.damage(b, 100, runners[2]), "runner kills builder")
+	check(state.damage(b, 200, runners[2]), "runner kills builder")
 	check_equal(state.players[runners[2]].kills, 1)
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.FIGHT)
