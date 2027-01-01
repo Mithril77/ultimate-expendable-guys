@@ -4954,7 +4954,7 @@ def northern_bodice():
     """A linen blouse with long, full sleeves, and a teal vest wrapped over it from her left shoulder, with an embroidered edge. Over both a laced
     leather corset and two belts, whose ends hang down over the skirt. Her skin stays under it."""
     cloth = Cloth()
-    BLOUSE, VEST, LINING, TRIM, CORD, WRAP, LEATHER, STEEL, CORSET, CAP, FRILL = range(11)
+    BLOUSE, VEST, LINING, TRIM, CORD, WRAP, LEATHER, STEEL, CORSET, CAP = range(10)
     skin = lambda name: female.verts[body.points[name]]
     held = lambda name: body.weights[body.points[name]]
     chest, LETTERS = {"chest": 1}, "pqrstv"
@@ -5022,40 +5022,29 @@ def northern_bodice():
             cloth.face(f"{high}{a} {high}{b} {low}{b} {low}{a}", stuff, inside)
     cloth.clear(VEST, 1.085, 1.40, .007, arms=False)
 
-    # A frill hangs from the collar over each shoulder: it lies on the shoulder, bends over its edge and ends on the sleeve.
-    spot = lambda name: cloth.points[name].copy()
-    collar = [spot("neck2").lerp(spot("arm1p"), .30), spot("neck3").lerp(spot("arm0q"), .08), spot("neck4").lerp(spot("arm0r"), .08), spot("neck4").lerp(spot("neck5"), .55).lerp(spot("arm0s"), .08), spot("neck5").lerp(spot("arm0t"), .30)]
-    top = [spot("neck2").lerp(spot("arm1p"), .72), *(spot("arm0" + k) for k in "qrst")]
-    edge = [spot("arm1" + k) for k in "pqrst"]
-    COLUMNS, middle = 15, Vector((.075, -.045, 1.300))
-    moves = [[held(k) for k in ("clav2", "clav2", "trap0", "trap1", "blade0")], [held(k) for k in ("arm1p", "arm0q", "arm0r", "arm0s", "arm0t")], [held("arm1" + k) for k in "pqrst"]]
+    # A frill round each shoulder. It starts flat on the shoulder, and falls over the top of the sleeve.
+    seam = [cloth.points["arm1" + k].copy() for k in "pqrst"]
+    above = [cloth.points[name].copy() for name in ("arm1p", "arm0q", "arm0r", "arm0s", "arm0t")]
+    COLUMNS = 15
 
     def frill(r, c):
         t = c / (COLUMNS - 1) * 4
-        i, wave, end = min(int(t), 3), (-1) ** c, min(1, .45 + 2.2 * min(c, COLUMNS - 1 - c) / (COLUMNS - 1))
-        row = (collar, top, edge, edge)[r]
-        at = row[i].lerp(row[i + 1], t - i)
-        up, away = (at - middle).normalized(), Vector((at.x - middles[0].x + .030, (at.y - middles[0].y) * 1.1, 0)).normalized()
-        at += (up * .004, up * (.009 + .001 * wave), up * .008 + away * (.009 + .004 * wave), away * (.024 + .010 * wave) * end + Vector((0, 0, -.034 * end)))[r]
-        return at, at - (up if r < 2 else (up + away) / 2 if r == 2 else away) * .004
+        i = min(int(t), 3)
+        at, core = seam[i].lerp(seam[i + 1], t - i), middles[0]
+        away = Vector((max(at.x - core.x, .012), at.y - core.y, 0)).normalized()
+        end = min(1, .25 + 2.4 * min(c, COLUMNS - 1 - c) / (COLUMNS - 1))
+        if r == 0:
+            spot = at.lerp(above[i].lerp(above[i + 1], t - i), .75)
+            spot += (spot - Vector((.075, -.045, 1.300))).normalized() * .009
+        else:
+            spot = at + away * ((.009, .019, .031)[r - 1] * end + .005 * (r - 1) * (-1) ** c) + Vector((0, 0, (.007, -.011, -.034)[r - 1] * end))
+        return spot, spot - away * .004 - Vector((0, 0, .004))
 
     def frill_held(r, c):
-        t = c / (COLUMNS - 1) * 4
-        i = min(int(t), 3)
-        total = {}
-        for own, share in ((moves[min(r, 2)][i], 1 - t + i), (moves[min(r, 2)][i + 1], t - i)):
-            for bone, w in own.items():
-                total[bone] = total.get(bone, 0) + w * share
-        if r == 3:
-            total = {bone: w * .5 for bone, w in total.items()}
-            for bone, w in (("shoulder", .25), ("upper_arm", .25)):
-                total[bone] = total.get(bone, 0) + w
-        most = sorted(total.items(), key=lambda own: -own[1])[:4]
-        return {bone: w / sum(w for _, w in most) for bone, w in most if w > .001}
+        k = "pqrst"[round(c / (COLUMNS - 1) * 4)]
+        return held("arm0" + k if r == 0 and k != "p" else "arm1" + k) if r < 2 else {"shoulder": .55, "upper_arm": .45}
 
-    cosmetics.sheet_of(cloth, "frill", 4, COLUMNS, frill, frill_held, FRILL, FRILL, lambda at: middle)
-    gathered = [frill(0, c)[0] for c in range(COLUMNS)]
-    creases = [(frill(1, c)[0].lerp(frill(2, c)[0], .35), frill(2, c)[0]) for c in range(1, COLUMNS, 2)] + [(frill(2, c)[0], frill(3, c)[0]) for c in range(1, COLUMNS, 2)]
+    cosmetics.sheet_of(cloth, "frill", 4, COLUMNS, frill, frill_held, BLOUSE, BLOUSE, lambda at: middles[0] - Vector((0, 0, .06)))
 
     # The neckline's little bow.
     knot = cloth.points["neck0"] + Vector((0, .005, .002))
@@ -5146,10 +5135,6 @@ def northern_bodice():
         linen = np.where(arm & (z < 1.03) & (pleat > .55), 2, linen)
         linen = np.where(arm & (np.mod(rows + np.floor(column * .7), 13) < 1) & (z < 1.20) & (z > 1.06), 3, linen)
         linen = np.where((stuff == VEST) & (forward > 0) & (z < 1.345) & (np.mod(column, 4) == 0) & (pleat > .35), 3, linen)
-        # The frill: sewn on along the collar, with a crease in every fold.
-        half = np.stack([side, forward, z], 1)
-        sewn = cosmetics.along(half, gathered)[0] < .007
-        linen = np.where(stuff == FRILL, np.where(sewn, 2, np.where(cosmetics.plate_edge(half, creases) < .0045, 2, 4 + (n[:, 2] > .3))), linen)
         # The vest covers her left side in front, and her back.
         edge = np.interp(z, EDGE_Z, EDGE_X)
         teal = np.where(forward > -.035, p[:, 0] < edge, True) | (z < 1.10)
