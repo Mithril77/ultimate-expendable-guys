@@ -10778,11 +10778,11 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     cloth.mirror()
     tiers, cone, (low, high), (chin, brow, cheek), waist = shape["tiers"], shape["cone"], shape["neck"], shape["face"], shape["waist"]
     hem, chest = cone[-1][0], low - .25
+    top_z = cone[0][0]
     floppy = (tiers[4][0], tiers[5][0], tiers[5][1], tiers[5][1] + .075 * shape["curl"])
     cloth.strip("curl", [Vector((0, (tiers[4][3] + tiers[4][4]) / 2, z)) for z in floppy], "head")  # The top swings with the head.
-    droop = lambda z: .030 * shape["curl"] * max(0, (z - tiers[4][0]) / (tiers[5][1] - tiers[4][0])) ** 1.6
 
-    def held(at):
+    def held(at, swings=False):
         z = at.z
         if z > floppy[0] - .03:
             k = float(np.interp(z, (floppy[0] - .03, floppy[0] + .03, floppy[1] + .02, floppy[2] + .01), (0, 1, 2, 3)))
@@ -10791,13 +10791,17 @@ def custard_cone(shape=HIS_CONE, limbs=None):
         if z > low:
             nod = float(np.interp(z, (low, high), (0, 1)))
             return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
-        if z > waist:
-            parts = np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2))
-            return {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1)), ("chest", max(parts - 1, 0))) if w > .001}
-        share, aside = float(np.interp(z, (hem, waist - .08), (.88, 0))), float(np.clip(at.x / cone[-1][1], -1, 1))  # It gives a little with each step.
-        return {bone: w for bone, w in (("hips", 1 - share), ("thigh_r", share * (.5 + .5 * aside)), ("thigh_l", share * (.5 - .5 * aside))) if w > .001}
+        parts = float(np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2)))
+        still = {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1) if parts else 0), ("chest", max(parts - 1, 0))) if w > .001}
+        if not swings:
+            return still
+        # Each half of the cone goes with its own thigh, like very wide shorts, so that no leg can come through it.
+        loose, aside = float(np.interp(z, (top_z - .150, top_z - .030), (1, 0))), float(np.clip(at.x / cone[-1][1] / .07, -1, 1))
+        aside = .5 + .25 * aside * (3 - aside * aside)
+        result = {bone: w * (1 - loose) for bone, w in still.items()} | {"thigh_r": loose * aside, "thigh_l": loose * (1 - aside)}
+        return {bone: w for bone, w in result.items() if w > .001}
 
-    add = lambda name, at: cloth.add(name, at, held(Vector(at)))
+    add = lambda name, at: cloth.add(name, at, held(Vector(at), name.startswith(("cone", "drip"))))
 
     def round_(turn, wide, front, back, z, size=1.0, out=0.0):
         a, middle = math.radians(turn), (front + back) / 2
@@ -10836,8 +10840,7 @@ def custard_cone(shape=HIS_CONE, limbs=None):
                 at = spot(math.copysign(turn, across), middle_z + up * half_tall, 1, k)
                 hole[name] = at
             else:
-                at.z += lean(around * 18, z) - 9 * droop(z) * at.x * (z > tiers[4][0])
-                at.x += droop(z)
+                at.z += lean(around * 18, z)
             add(name, at)
     for r in range(len(levels) - 1):
         for c in range(COLUMNS):
@@ -10851,8 +10854,8 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     # The curl on top, that droops to one side.
     top, by = levels[-1], shape["curl"]
     middle = (tiers[-1][3] + tiers[-1][4]) / 2
-    path = [Vector((x * by + droop(top[0]), middle, top[0] + z * by)) for x, z in ((.006, .020), (.020, .046), (.046, .064), (.076, .060), (.098, .036), (.104, .004))]
-    for i, (at, thick) in enumerate(zip(path, (.040, .033, .028, .022, .015, .005))):
+    path = [Vector((x * by, middle, top[0] + z * by)) for x, z in ((0, .022), (.004, .046), (.018, .066), (.040, .072), (.058, .060), (.066, .044))]
+    for i, (at, thick) in enumerate(zip(path, (.040, .031, .024, .018, .012, .004))):
         way = (path[min(i + 1, 5)] - path[max(i - 1, 0)]).normalized()
         one = Vector((way.z, 0, -way.x))
         for c in range(10):
@@ -10881,17 +10884,29 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     # --- The cone, stuffed, with a rolled hem, and drips of custard sewn on over the top of it
     size_at = lambda z: [float(np.interp(z, [c[0] for c in cone][::-1], [c[k] for c in cone][::-1])) for k in (1, 2, 3)]
     on_cone = lambda turn, z, out=0.0: round_(turn, *size_at(z), z, 1, out)
-    SIDES, heights = 24, [float(z) for z in np.linspace(cone[0][0], hem + .025, 9)]
+    bends = (4, 15, 28, 42, 57, 73, 90, 107, 123, 138, 152, 165, 176)  # Close together in the middle, where it goes over from one leg to the other.
+    bends += tuple(360 - turn for turn in bends[::-1])
+    SIDES, heights = len(bends), [float(z) for z in np.linspace(cone[0][0], hem + .025, 9)]
     rows = [(z, 0) for z in heights] + [(hem + .006, -.004), (hem, -.014), (hem + .012, -.026), (hem + .16, -.030)]
     for r, (z, out) in enumerate(rows):
         for c in range(SIDES):
-            add(f"cone{r}_{c}", on_cone(c * 360 / SIDES, z, out))
+            add(f"cone{r}_{c}", on_cone(bends[c], z, out))
     for r in range(len(rows) - 1):
         for c in range(SIDES):
             d, inner = (c + 1) % SIDES, r >= len(rows) - 2
             z = (rows[r][0] + rows[r + 1][0]) / 2
             at = sum((cloth.points[n] for n in (f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}")), Vector()) / 4
             cloth.face([f"cone{r}_{c}", f"cone{r}_{d}", f"cone{r + 1}_{d}", f"cone{r + 1}_{c}"], LINING if inner else WAFFLE, (0, 0, z) if inner or r < len(heights) - 1 else (at.x * .8, at.y * .8, at.z + .05), inner)
+    # Between the legs each half is closed by a wall of its own, that only shows when the legs part.
+    for side, thigh in ((1, "thigh_r"), (-1, "thigh_l")):
+        levels_ = [float(z) for z in np.linspace(top_z - .17, hem + .004, 6)]
+        for r, z in enumerate(levels_):
+            front, back = on_cone(0, z).y - .003, on_cone(180, z).y + .003
+            for c in range(7):
+                cloth.add(f"wall{r}_{c}_{thigh}", (side * .003, back + (front - back) * c / 6, z), {thigh: 1})
+        for r in range(5):
+            for c in range(6):
+                cloth.face([f"wall{r}_{c}_{thigh}", f"wall{r}_{c + 1}_{thigh}", f"wall{r + 1}_{c + 1}_{thigh}", f"wall{r + 1}_{c}_{thigh}"], WAFFLE, (side, 0, .8))
     DROPS = 48
     long = [.030, .044, .066, .074, .060, .036, .028, .034, .048, .046, .032, .026, .040, .074, .096, .100, .082, .046]
     for c in range(DROPS):
@@ -10950,13 +10965,13 @@ def custard_cone(shape=HIS_CONE, limbs=None):
 KNIGHT_PLUSH = ["4a4b50", "67686d", "828388", "97989c", "a9aaad", "bcbcbe"] + IVORY_RED[1:] + ["b9b2a0", "d8d1bf", "e7e1d1"] + ["202228", "33363e"] + ["432a18", "63401f", "85592f"] + ["a8802f", "d6b04f"] + ["7b7c81", "8d8e92", "a0a1a4", "b3b3b5"]
 HIS_KNIGHT = HIS_PIG | dict(
     cleft=0, legs=(*HIS_PIG["legs"][:6], (.245, .161, -.048, .040, body.SHIN), (.190, .168, -.046, .050, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
-    visor=(1.722, 1.0), plume=(.150, .026), pads=1.0, tabard=(.118, .150, .212, 1.000, .700), emblem=(1.330, True))
+    visor=(1.722, 1.0), plume=(1.0, .026), pads=1.0, tabard=(.118, .150, .212, 1.000, .700), emblem=(1.330, True))
 
 
 def knight_onesie(shape=HIS_KNIGHT):
     """The mascot of Ivory Keep, worn alone: a cartoon knight sewn from felt, with a stuffed helmet for a hood, its visor up, a red plume,
     padded shoulders, knees and gauntlets, and a red tabard with the castle on it. shape: like HIS_PIG, and how high the visor turns and how big it is,
-    how high and thick the plume, how big the pads, the tabard's half width at the belt, the chest and the shoulders, its belt and hem, and the top of the castle, and if it is the big one."""
+    how big and thick the plume, how big the pads, the tabard's half width at the belt, the chest and the shoulders, its belt and hem, and the top of the castle, and if it is the big one."""
     cloth = Cloth()
     PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, TABARD, BUTTON, SLIT, TRIM, THREAD = range(16)
     on_hood, axis, middles, _, opening = plush_suit(cloth, shape, (PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT))
@@ -10974,7 +10989,8 @@ def knight_onesie(shape=HIS_KNIGHT):
 
     # --- The helmet: a visor pushed up over the brow, with a button on either side that it turns on, and the plume
     turned_at, far = shape["visor"]
-    turns, tilt = (0, 10, 24, 38, 52, 66, 78, 87), math.radians(40)
+    slits = (5, 15, 25, 35, 45, 55)
+    turns, tilt = (0, *(turn + side for turn in slits for side in (-2, 2)), 66, 78, 87), math.radians(40)
     heart = Vector((0, axis, turned_at))
     wide, ahead = on_hood(90, turned_at).x, on_hood(0, turned_at).y - axis
 
@@ -10992,7 +11008,7 @@ def knight_onesie(shape=HIS_KNIGHT):
         hit = hit.lerp(heart, .05)
         return Vector((at.x and hit.x, hit.y, hit.z))
 
-    rows = [[on_visor(turn, t, out) for turn in turns] for t, out in ((-1, .008), (-.96, .020), (-.84, .025), (-.50, .026), (-.27, .026), (.40, .023), (.86, .018), (1, .008))]
+    rows = [[on_visor(turn, t, out) for turn in turns] for t, out in ((-1, .008), (-.96, .020), (-.84, .025), (-.56, .026), (.34, .024), (.86, .018), (1, .008))]
     rows = [[on_hood_under(at) for at in rows[0]]] + rows + [[on_hood_under(at) for at in rows[-1]]]
     for r, row in enumerate(rows):
         for c, at in enumerate(row):
@@ -11002,7 +11018,7 @@ def knight_onesie(shape=HIS_KNIGHT):
             under, over = r == 0, r == len(rows) - 2
             q = [f"visor{r}_{c}", f"visor{r}_{c + 1}", f"visor{r + 1}_{c + 1}", f"visor{r + 1}_{c}"]
             at = sum((cloth.points[n] for n in q), Vector()) / 4
-            cloth.face(q, SLIT if r == 4 and 1 <= c <= 3 else LINING if under else VISOR, at + Vector((0, 0, .1)) if under else at - Vector((0, 0, .1)) if over else heart)
+            cloth.face(q, SLIT if r == 4 and c % 2 and c < 12 else LINING if under else VISOR, at + Vector((0, 0, .1)) if under else at - Vector((0, 0, .1)) if over else heart)
     hinge = on_hood(88, turned_at, .010 * far)
     out = Vector((hinge.x, (hinge.y - axis) * .5, 0)).normalized()
     along, up, big = out.cross(Vector((0, 0, 1))).normalized(), Vector((0, 0, 1)), .024 * far
@@ -11015,42 +11031,43 @@ def knight_onesie(shape=HIS_KNIGHT):
             d = (c + 1) % 10
             cloth.face([f"hinge{r}_{c}", f"hinge{r}_{d}", f"hinge{r + 1}_{d}", f"hinge{r + 1}_{c}"], BUTTON, hinge - out * .03)
     cloth.face([f"hinge2_{c}" for c in range(10)], BUTTON, hinge - out * .03)
-    crown = [hooded[-1][0]]
-    spine = [on_hood(0, z) for z in crown] + [Vector((0, axis, hooded[-1][0] + .003))] + [on_hood(180, z) for z in crown[::-1]] + [on_hood(180, float(z)) for z in np.linspace(hooded[-3][0], turned_at - .085 * far, 7)]
-    along_ = np.r_[0, np.cumsum([(b - a).length for a, b in zip(spine, spine[1:])])]
-    at_ = lambda s: Vector([float(np.interp(s, along_, [p[k] for p in spine])) for k in range(3)])
-    high, thick = shape["plume"]
-    LOCKS = 7
-    steps = LOCKS * 3
-
-    def standing(t):
-        """Where the plume grows from, and which ways are ahead and out from there."""
-        ahead = (at_(along_[-1] * min(t + .03, 1)) - at_(along_[-1] * max(t - .03, 0))).normalized()
-        way = Vector((0, -ahead.z, ahead.y))
-        return at_(along_[-1] * t), ahead, way if way.dot(at_(along_[-1] * t) - heart) > 0 else -way
-
-    rise_at = lambda t: high * float(np.interp(t, (0, .12, .45, .8, 1), (.50, .95, 1, .90, .60)))
-    SWINGS = (.12, .5, .88)
-    for k, t in enumerate(SWINGS):  # It swings in three parts, that go over into each other.
-        root, ahead, way = standing(t)
-        cloth.strip(f"plume{k}", [root + way * rise_at(t) * h + ahead * rise_at(t) * h * h * .5 for h in (.12, .55, 1)], "head")
-    for i in range(steps + 1):  # Puffs of felt, each one rounded, that flop back.
+    # The plume: one big ostrich feather in a gold holder on the crown, that sweeps up and back and falls down behind. Its locks end in points.
+    big, thick = shape["plume"]
+    root = Vector((0, axis - .010, hooded[-1][0] - .004))
+    curve = [root + Vector((0, y, z)) * big for y, z in ((0, 0), (-.004, .050), (-.030, .102), (-.080, .138), (-.140, .142), (-.196, .112), (-.234, .058), (-.252, -.004), (-.262, -.056), (-.284, -.088))]
+    along_ = np.r_[0, np.cumsum([(b - a).length for a, b in zip(curve, curve[1:])])] / sum((b - a).length for a, b in zip(curve, curve[1:]))
+    at_ = lambda t: Vector([float(np.interp(t, along_, [p[k] for p in curve])) for k in range(3)])
+    smooth = lambda t: sum((at_(min(max(t + d, 0), 1)) for d in (-.06, -.03, 0, .03, .06)), Vector()) / 5
+    SWINGS = (.10, .40, .70, 1)
+    cloth.strip("plume", [smooth(t) for t in SWINGS], "head")
+    LOCKS = 8
+    steps = LOCKS * 2
+    hearts = []
+    for i in range(steps + 1):
         t = i / steps
-        root, ahead, way = standing(t)
-        puff = (.74, 1, 1)[i % 3] if 0 < i < steps else .25
-        rise = rise_at(t) * puff
-        part = float(np.interp(t, SWINGS, (0, 1, 2)))
-        for c, (wide, h) in enumerate(((.7, -.10), (1.0, .35), (.9, .78), (.5, .97), (0, 1.0))):
-            upper = (0, 0, .5, 1, 1)[c]
-            holds = {"head": 1 - FLOPPY * (0, .65, 1, 1, 1)[c]}
-            for k in range(3):
-                for bone, w in ((0, 1 - upper), (1, upper)):
-                    holds[f"plume{k}_{bone}"] = (1 - holds["head"]) * w * max(0, 1 - abs(part - k))
-            cloth.add(f"plume{i}_{c}", root + Vector((wide * thick * (.75 + .25 * puff), 0, 0)) + way * rise * (h - .24 * h ** 3) + ahead * rise * (.20 * h + .55 * h * h) * float(np.interp(t, (0, .2), (.4, 1))), {bone: w for bone, w in holds.items() if w > .001})
+        middle, ahead = smooth(t), (smooth(min(t + .04, 1)) - smooth(max(t - .04, 0))).normalized()
+        out = Vector((0, -ahead.z, ahead.y))
+        out = out if out.dot(middle - heart) > 0 else -out
+        full = float(np.interp(t, (0, .10, .30, .60, .85, 1), (.20, .50, .92, 1, .72, .10)))
+        lock = (1.14 if i % 2 else .80) if 0 < i < steps else 1  # Out to a point, and back in under the next one.
+        part = float(np.interp(t, SWINGS, (0, 1, 2, 2)))
+        holds = {f"plume_{k}": FLOPPY * min(1, t / .15) * max(0, 1 - abs(part - k)) for k in range(3)}
+        holds = {bone: w for bone, w in holds.items() if w > .001}
+        holds["head"] = 1 - sum(holds.values())
+        hearts.append(middle)
+        for c, (side, over) in enumerate(((0, 1), (.62, .62), (1, 0), (.62, -.62), (0, -1))):
+            edge = abs(over) * (lock - 1) + 1
+            cloth.add(f"plume{i}_{c}", middle + Vector((side * thick * full, 0, 0)) + out * over * .056 * big * full * edge + ahead * (.030 * big * abs(over) * full * (lock > 1)), holds)
     for i in range(steps):
-        core = (cloth.points[f"plume{i}_0"] + cloth.points[f"plume{i + 1}_4"]) / 2
         for c in range(4):
-            cloth.face([f"plume{i}_{c}", f"plume{i + 1}_{c}", f"plume{i + 1}_{c + 1}", f"plume{i}_{c + 1}"], PLUME, Vector((-.05, core.y, core.z)))
+            cloth.face([f"plume{i}_{c}", f"plume{i + 1}_{c}", f"plume{i + 1}_{c + 1}", f"plume{i}_{c + 1}"], PLUME, (hearts[i] + hearts[i + 1]) / 2 - Vector((.02, 0, 0)))
+    for r, (size, z) in enumerate(((.022, -.012), (.022, .012), (.016, .034), (.021, .044), (.010, .044))):
+        for c in range(6):
+            a = math.pi * c / 5
+            cloth.add(f"holder{r}_{c}", (0 if c in (0, 5) else math.sin(a) * size * big, root.y + math.cos(a) * size * big, root.z + z * big), body.HEAD)
+    for r in range(4):
+        for c in range(5):
+            cloth.face([f"holder{r}_{c}", f"holder{r}_{c + 1}", f"holder{r + 1}_{c + 1}", f"holder{r + 1}_{c}"], BUTTON, root + Vector((0, 0, .0 if r == 3 else .020 * big)))
 
     # --- Pads: two rolls over each shoulder, one on each knee, and a flared gauntlet
     ball = Vector(shape["ball"])
@@ -11225,7 +11242,12 @@ def knight_onesie(shape=HIS_KNIGHT):
         rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4) * 2
         lining = 14 - (plate_edge(q, rim_line) > .05)
         visor = 4 + (n[:, 2] > .55) - (n[:, 2] < -.35) * 2
-        plume = 8 + (n[:, 2] > .30) - (n[:, 0] * p[:, 0] < 0) - (np.mod(flat + row, 7) == 0) * (noise > .4)
+        plume = 8 + (n[:, 2] > .45) - (n[:, 2] < -.45)
+        quill = [(a, b) for a, b in zip(hearts[1:], hearts[2:-1])]
+        line = plate_edge(q * (0, 1, 1), quill) < .0048  # The quill down the middle, and the vanes that lean away from it.
+        nearest = np.argmin([np.hypot(forward - h.y, z - h.z) for h in hearts], 0)
+        vanes = np.mod(np.floor(nearest * 0 + (np.arctan2(z - root.z + .02, forward - root.y + .11) * 26)), 4) == 0
+        plume = np.where(line, 6, np.where(vanes, plume - 1, plume))
         padded = 4 + (n[:, 2] > .45) - (n[:, 2] < -.20) - (n[:, 2] < -.62)
         gauntlet = np.where(np.abs(n @ np.array(way)) > .8, 2, 4 + (n[:, 2] > .3) - (n[:, 2] < -.45) * 2)
         boot = np.where(z < ground + .018, 1, 3 + (n[:, 2] > .30) + (n[:, 2] > .75) - (n[:, 2] < -.4))
