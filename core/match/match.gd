@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 				if not state.rules.round_chests:
 					_receive_chest.rpc_id(id, WIN_CHEST)
 				_receive_achievement.rpc_id(id, &"win_match")
-				var for_team := Registry.maps[map_id].team_achievements
+				var for_team: Array[StringName] = Registry.maps[map_id].team_achievements
 				if state.rules.has_teams() and not for_team.is_empty():
 					_receive_achievement.rpc_id(id, for_team[state.team_of(id)])
 			for id: int in state.players:
