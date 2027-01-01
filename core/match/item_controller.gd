@@ -82,7 +82,7 @@ func _attack(id: int, heavy: bool, charged := false) -> void:
 		return
 	_cooling_until[attack.move] = now + roundi(attack.cooldown * 1000.0)
 	player.visual.attack(heavy)
-	game.request_attack(heavy, player.camera_rig.aside())
+	game.request_attack(heavy, player.camera_rig.aside(), player.camera_rig.is_scoped() or player.camera_rig.zoom_fov > 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:

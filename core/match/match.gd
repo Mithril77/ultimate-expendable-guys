@@ -47,6 +47,7 @@ const HAT_FLING_LIFT := 5.0
 const HAT_FLING_SIDE := 1.5
 const NECK_DROP := 0.15 ## Below the eyes.
 ## A bomb's damage and push in metres per second, right next to it. Both fade to nothing at its reach.
+const ZOOMED_SPREAD := 0.05 ## How much of a gun's spread is left while zoomed in.
 const ARROW_HIT := preload("res://content/props/autocrossbow/arrow.tres")
 const ARROW_PROP_DAMAGE := 25
 const BRICK_HALF := 0.03 ## Half as thick as C4 is.
@@ -378,8 +379,8 @@ func request_reload() -> void:
 
 
 ## `aside` is how far the crosshair's line runs to the right of the eyes.
-func request_attack(heavy: bool, aside := 0.0) -> void:
-	_server_attack.rpc_id(1, heavy, aside)
+func request_attack(heavy: bool, aside := 0.0, zoomed := false) -> void:
+	_server_attack.rpc_id(1, heavy, aside, zoomed)
 
 
 func request_charge(on: bool) -> void:
@@ -585,7 +586,7 @@ func _check_charges() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_attack(heavy: bool, aside: float) -> void:
+func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
 		return
@@ -613,6 +614,8 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	elif state.shoot(id):
 		_dirty = true
 		var from := player.shot_from(aside)
+		if held.spread > 0.0:
+			from.basis = _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0))
 		shoot_arrow(from, id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
 		if attack.self_knockback:
 			player.knock_back(from.basis.z * attack.knockback)
@@ -1548,6 +1551,12 @@ func _detonate(uid: int) -> void:
 			_explode(blast)
 		else:
 			_break_potion(blast)
+
+
+## `aim` knocked off by a random amount, up to `degrees` from where it pointed.
+func _scatter_shot(aim: Basis, degrees: float) -> Basis:
+	var roll := Basis(Vector3.BACK, randf() * TAU)
+	return aim * roll * Basis(Vector3.RIGHT, deg_to_rad(degrees) * sqrt(randf())) * roll.inverse()
 
 
 ## Shoots an arrow from `from` towards its -Z. `by` is whoever shot it, or placed what did.

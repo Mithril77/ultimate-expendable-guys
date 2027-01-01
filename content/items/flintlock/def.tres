@@ -32,3 +32,5 @@ uses_ammo = true
 shots = 1
 reload_seconds = 2.0
 bullet = ExtResource("bullet")
+zoom_fov = 50.0
+spread = 3.0
