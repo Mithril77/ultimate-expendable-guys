@@ -63,6 +63,8 @@ const WEAK_SPOT := &"weak_spot"
 ## An enemy from content/items that comes out at the start of each fight, one at each of these spots at its feet, facing -Z.
 @export var spawns := &""
 @export var spawn_spots := PackedVector3Array()
+## If set, this many come out in its first round instead, and from then on one more for each player that they killed in this match.
+@export var grows_from := 0
 ## Where the bones of a Skeleton come from, next to its feet. If not set, from where the Box of Bones has its crate.
 @export var bones_from := Vector3.ZERO
 ## A cannon that `item`, a pig, comes loaded in: its middle at `item_at`, facing 45 degrees up. Its scene uses pig_cannon.gd.

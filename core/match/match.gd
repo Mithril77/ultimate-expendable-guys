@@ -24,6 +24,7 @@ const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
+const GONE_SECONDS := 3600.0 ## Longer than any round.
 const FATAL := 100000 ## Damage that nothing can soften enough to live through.
 const HAT_THROW_SPEED := 16.0
 const GRENADE_THROW_SPEED := 20.0
@@ -179,6 +180,7 @@ func _physics_process(delta: float) -> void:
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
 	_run_statuses(delta)
+	_turn_the_dead(delta)
 	var spots := {}
 	for player: Player in player_holder.get_children():
 		spots[player.player_id] = player.global_position
@@ -1084,16 +1086,18 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 		hear(bite.sound_name(), body.chest())
 		_show_bite.rpc(body.name)
 		return
-	var by := 0
+	var biter := {}
 	for item: Dictionary in state.items:
 		if str(item.uid) == body.name:
-			by = item.get("owner", 0)
+			biter = item
 	var way := body.position.direction_to(prey.global_position)
 	var landed := false
 	if prey is Pig:
 		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
 	else:
-		landed = _strike((prey as Player).player_id, bite, way, by, bite.knockout_chance, -1, false, body.def.id)
+		landed = _strike((prey as Player).player_id, bite, way, biter.get("owner", 0), bite.knockout_chance, -1, false, body.def.id)
+		if landed and not biter.is_empty():
+			state.note_bite((prey as Player).player_id, biter)
 	if landed and not winding_up:
 		body.bite_wait = maxf(bite.duration, bite.cooldown)
 		body.knock(Vector3.UP * 3.0) # A little leap.
@@ -1329,11 +1333,21 @@ func _run_statuses(delta: float) -> void:
 		if event.amount == 0:
 			continue
 		if event.has("player"):
-			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status)
+			if damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status) and not state.players[event.player].alive:
+				state.count_kill(event.get("home", 0))
 			continue
 		for found in _pigs():
 			if is_same(found.pig, event.pig):
 				hurt_pig(found.pig, found.body, found.at, event.amount, false, event.death)
+
+
+## Has the infected dead get up as enemies, and takes their bodies away. Not while something holds the body.
+func _turn_the_dead(delta: float) -> void:
+	for id: int in state.players:
+		var body := get_player(id)
+		if body and body.form == Player.Form.DEAD and body.can_be_swallowed() and body.global_position.y > map.kill_height and state.turn(id, body.global_position, body.rotation.y, delta):
+			body.go_inside(body.global_position, GONE_SECONDS)
+			_dirty = true
 
 
 ## Gives one of a broken potion's statuses to everyone close by, its thrower too, unless something solid is in between.

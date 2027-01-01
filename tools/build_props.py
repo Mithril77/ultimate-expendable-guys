@@ -54,6 +54,8 @@ PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058"
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
 PLAIN["grave stone"] = ["141614", "20231f", "2d312b", "3b4039", "4a5047", "5b6156", "6e7467", "848a7b"]
 PLAIN["grave grass"] = ["090d08", "0e150c", "141d10", "1b2714", "233119", "2c3d1f", "384a28", "475a33"]
+PLAIN["plague grass"] = ["0e0f07", "17190b", "21240f", "2f3315", "3c411a", "4c5220", "5e652a", "747b38"]
+PLAIN["dead flesh"] = ["24281f", "373b31", "4b5041", "626852", "787f67", "90967b"]
 PLAIN["grave mud"] = ["0f0b08", "17110d", "201812", "2a2018", "35291f", "433528", "534334", "655342"]
 RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
@@ -2963,11 +2965,12 @@ GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1
 RIP = ["XX..X.XX.", "X.X.X.X.X", "XX..X.XX.", "X.X.X.X..", "X.X.X.X.."]
 
 
-def haunted_graveyard():
-    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones."""
-    rng = np.random.default_rng(666)
+def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", seed=666):
+    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones.
+    The first `plots` of the graves have bare earth in front."""
+    rng = np.random.default_rng(seed)
     ramp = lambda name: np.array([rgb(c) for c in PLAIN[name]])
-    mud, grass, stone = ramp("grave mud"), ramp("grave grass"), ramp("grave stone")
+    mud, grass, stone = ramp("grave mud"), ramp(turf), ramp("grave stone")
     table = rng.random((64, 64))
 
     def noise(x, y, size):
@@ -2981,7 +2984,7 @@ def haunted_graveyard():
 
     def grassy(x, z):
         bare = 9.
-        for gx, gz, kind, _ in GRAVES[:3]:
+        for gx, gz, kind, _ in graves[:plots]:
             bare = np.minimum(bare, np.hypot((x - gx) / .42, (z - gz + .95) / .75))
         return noise(x, z, .9) * .6 + noise(x + 7, z, .3) * .3 + noise(x, z + 5, .1) * .1 - .6 * np.clip(1.25 - bare, 0, 1)
 
@@ -3024,12 +3027,12 @@ def haunted_graveyard():
     slab = Board([(-half, -half), (half, -half), (half, half), (-half, half)], -.165, .155, stone="mud", decal=soil)
     parts.append(([slab], [], LAID, HERE))
     mound = lambda x, z, size, tall, wide: parts.append(([Loft([(.1, x, -z, size), (.155 + tall * .6, x, -z, size * .86), (.155 + tall, x, -z, size * .5)], 0, "mud", decal=soil, wide=wide)], [], LAID, HERE))
-    for x, z, kind, _ in GRAVES[:3]:
+    for x, z, kind, _ in graves[:plots]:
         mound(x, z - .95, .72, .012, .56)  # Barely: feet would sink into it.
     for x, z, size in ((-1.75, -1.1, .3), (.55, -1.75, .26), (-.55, .9, .3), (1.8, 1.7, .22)):
         mound(x, z, size, .015, 1.1)
 
-    for x, z, kind, (roll, pitch) in GRAVES:
+    for x, z, kind, (roll, pitch) in graves:
         c, s, e, f = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch)
         turn = np.array([[1, 0, 0], [0, e, -f], [0, f, e]]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
         slabs = {"round": [(0, .27, .5, .27), (.5, .27, .6, .235), (.6, .235, .68, .16), (.68, .16, .715, .07)],
@@ -3047,7 +3050,7 @@ def haunted_graveyard():
     count = 0
     while count < 75:  # Tufts where the grass is, most of them round the stones.
         if count < 24:
-            gx, gz = GRAVES[count % 4][:2]
+            gx, gz = graves[count % len(graves)][:2]
             x, z = gx + rng.uniform(-.38, .38), gz + rng.choice([-.12, .1]) + rng.uniform(-.04, .04)
         else:
             x, z = rng.uniform(-2.05, 2.05, 2)
@@ -3058,7 +3061,33 @@ def haunted_graveyard():
             way, tall = rng.uniform(0, 2 * np.pi), rng.uniform(.07, .17)
             lean = np.array([np.cos(way), 0, np.sin(way)]) * tall * rng.uniform(.2, .6)
             base = np.array([np.clip(x + rng.uniform(-.04, .04), -2.1, 2.1), .14, np.clip(z + rng.uniform(-.04, .04), -2.1, 2.1)])
-            parts.append(limb(base, base + lean + [0, tall, 0], (.016, .003), .004, rng.choice([-.2, -.05, .1]), "grave grass", rng.normal(size=3) * [1, 0, 1], keep=(0, 1), stamp="blade"))
+            parts.append(limb(base, base + lean + [0, tall, 0], (.016, .003), .004, rng.choice([-.2, -.05, .1]), turf, rng.normal(size=3) * [1, 0, 1], keep=(0, 1), stamp="blade"))
+    return parts, False
+
+
+INFESTED = [(-1.5, 1.5, "cross", (-.1, .06)), (.5, 1.5, "round", (.06, -.07)), (1.5, -1.5, "broken", (.05, .1))]
+
+
+def infested_graveyard():
+    """Infested Graveyard: like the haunted one, with sicklier grass, three stones, and a rotten hand that claws its way out of a grave."""
+    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", 1313)
+    rng = np.random.default_rng(4)
+    x, z = -1.5, .6
+    for i in range(13):  # Clods, thrown up around it.
+        way, far, size = i / 13 * 2 * np.pi + rng.uniform(-.2, .2), rng.uniform(.11, .27), rng.uniform(.03, .065)
+        at = np.array([x + np.cos(way) * far, .15 + size * .3, z + np.sin(way) * far])
+        parts.append(limb(at, at + [0, size, 0], (size, size * .6), size * .8, rng.uniform(-.3, .3), "grave mud", rng.normal(size=3) * [1, 0, 1] + [0, 0, .01]))
+    wrist, palm = np.array([x + .04, .42, z - .02]), np.array([x + .03, .53, z - .05])
+    parts.append(limb([x, .1, z], wrist, (.05, .034), .034, -.1, "dead flesh"))
+    parts.append(limb(wrist, palm, (.036, .05), .019, 0, "dead flesh"))
+    for side, tall, out in ((-.037, .075, -.02), (-.012, .09, -.005), (.013, .086, .008), (.037, .068, .026)):  # Fingers, hooked forward.
+        root = palm + [side, 0, 0]
+        knuckle = root + [out, tall * .75, -.012]
+        parts.append(limb(root, knuckle, .0105, .0105, .05, "dead flesh"))
+        parts.append(limb(knuckle, knuckle + [out * .3, tall * .22, -tall * .7], (.0105, .006), .009, .15, "dead flesh"))
+    thumb = wrist + [.036, .03, 0]
+    parts.append(limb(thumb, thumb + [.05, .045, -.02], .012, .011, 0, "dead flesh"))
+    parts.append(limb(thumb + [.05, .045, -.02], thumb + [.055, .085, -.05], (.012, .007), .01, .1, "dead flesh"))
     return parts, False
 
 
@@ -3395,7 +3424,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")

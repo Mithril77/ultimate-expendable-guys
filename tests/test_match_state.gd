@@ -925,6 +925,53 @@ func test_a_graveyard_goes_on_the_ground_or_over_a_floor() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"skeleton", &"skeleton", &"skeleton"])
 
 
+func test_an_infection_never_ends_and_makes_zombies() -> void:
+	var state := _to_fight(3)
+	var me: Dictionary = state.players[1]
+	state.give_status(me, &"infected", 2)
+	for i in 20:
+		for event in state.run_statuses(1.0):
+			check_equal([event.player, event.amount, event.by], [1, 3, 2])
+	check(me.statuses.has(&"infected"), "still")
+	check(not state.turn(1, Vector3.ZERO, 0.0, 60.0), "not alive")
+	state.damage(1, 1000)
+	check_equal(me.statuses, {})
+	check(not state.turn(1, Vector3.ZERO, 0.0, 1.0), "lies there first")
+	check(state.turn(1, Vector3.ZERO, 0.0, 1.5), "gets up")
+	check_equal([state.items[-1].id, state.items[-1].owner, state.items[-1].pig.who], [&"zombie", 2, 1])
+	check(not state.turn(1, Vector3.ZERO, 0.0, 60.0), "only once")
+	state.damage(3, 1000)
+	check(not state.turn(3, Vector3.ZERO, 0.0, 60.0), "was healthy")
+
+
+func test_an_infested_graveyard_grows_by_whoever_it_killed() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	var map := _map()
+	for at: Vector3i in [Vector3i(3, 0, 3), Vector3i(-10, 2, 2)]:
+		state._put_up(&"infested_graveyard", at, 0, 4, map)
+	state._begin_fight()
+	state.hold_left = 0.0
+	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"zombie", &"zombie"])
+	var zombie: Dictionary = state.items[0]
+	state.damage(1, 1000, 4) # By its hands.
+	state.note_bite(1, zombie)
+	state.give_status(state.players[2], &"infected", 4) # By its infection.
+	state.note_bite(2, zombie)
+	var events := state.run_statuses(1.0)
+	check_equal(events[0].home, zombie.home)
+	state.damage(2, 1000, 4)
+	state.count_kill(events[0].home)
+	check(state.turn(1, Vector3.ZERO, 0.0, 5.0) and state.turn(2, Vector3.ZERO, 0.0, 5.0), "both turn")
+	state.damage(3, 1000, 4)
+	state.note_bite(3, state.items[-1]) # Those count for it too.
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> int: return item.get("home", 0)).count(zombie.home), 4)
+	check_equal(state.items.filter(func(item: Dictionary) -> bool: return item.id == &"zombie").size(), 5)
+	map.free()
+
+
 func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
 	var state := _fighter_with([&"rat_grenade", &""])
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")

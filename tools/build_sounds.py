@@ -362,6 +362,36 @@ def _(i): # A whirl of them that all snap in at the end.
     x = bones(Mix(1.4).put(whoosh(1.0, 200, 2200, 0.85), 0, 0.45), 0, 0.5, 14, 0.5)
     return bones(x, 0.4, 1.0, 20, 0.9).put(knock("wood", 620, 0.15), 0.98, 0.9).done()
 
+def groan(f, d, rasp=1.0, rise=0.5):
+    """A rotten throat: a low, rattling moan that swells and sinks."""
+    t = tt(d)
+    along = t / d
+    line = f * (1 + 0.28 * np.sin(np.pi * along ** rise) - 0.25 * along) * (1 + 0.05 * filt(noise(d), 14, "low", 1) * 6)
+    phase = np.cumsum(line) / SR
+    buzz = 2 * (phase % 1) - 1 + 0.6 * (2 * ((phase / 2) % 1) - 1)  # And an octave below it, cracked.
+    rattle = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(near(23) + 8 * np.sin(2 * np.pi * 1.7 * t)) / SR))
+    low, high = filt(buzz, [300, 620], "band"), filt(buzz, [780, 1250], "band")
+    open_mouth = np.sin(np.pi * along) ** 1.2
+    breath = filt(noise(d), [500, 2600], "band") * rattle
+    return (low + high * open_mouth * 0.9 + 0.22 * rasp * breath) * np.minimum(1, t / 0.07) * np.minimum(1, (d - t) / 0.25) * (0.75 + 0.25 * rattle)
+
+@sound("zombie_groan", 0.32, 4)
+def _(i): return Mix(1.7).put(groan([82, 70, 95, 76][i], [1.3, 1.5, 0.95, 1.15][i], 1.0, [0.5, 0.8, 0.4, 1.2][i]), 0, 1, 0.12).done(0.6)
+
+@sound("zombie_attack", 0.5, 2)
+def _(i): return Mix(0.7).put(groan(near(128), 0.5, 1.8, 0.35), 0, 1).put(whoosh(0.3, 250, 2200), 0.12, 0.35).done()
+
+@sound("zombie_hurt", 0.5, 2)
+def _(i): return Mix(0.5).put(groan(near(112), 0.38, 1.4, 0.3), 0, 1).put(burst(0.1, 300, 1800, 45), 0, 0.7).done()
+
+@sound("zombie_fall", 0.6, 2)
+def _(i): return Mix(1.5).put(groan(near(98), 1.1, 1.6, 0.25), 0, 1, 0.1).put(thump(0.25, 60, 50, 20), 0.62, 0.9).put(cloth(0.2), 0.6, 0.4).done(0.6)
+
+@sound("zombie_rise", 0.5)
+def _(i): # Earth breaking open, and a long moan.
+    x = crumbs(Mix(2.0).put(filt(noise(1.2), [90, 700], "band") * np.sin(np.pi * tt(1.2) / 1.2) ** 1.5, 0, 0.8), "stone", 0.05, 1.3, 16, 120, 320, 0.25)
+    return x.put(groan(74, 1.5, 1.2, 0.9), 0.35, 1, 0.15).done(0.7)
+
 @sound("pony_whinny", 0.35, 2)
 def _(i):
     """Soft nasal whicker / snort while wandering."""

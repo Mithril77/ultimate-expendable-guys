@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 
 const TIME := 0.55
 
+var seconds := TIME ## That it takes.
 var _from: Dictionary[int, Transform3D] = {} ## Bone -> where it lay, in the world.
 var _time := INF
 
@@ -17,12 +18,12 @@ func start(lying: Dictionary[int, Transform3D]) -> void:
 
 func advance(delta: float) -> void:
 	_time += delta
-	active = _time < TIME
+	active = _time < seconds
 
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var skeleton := get_skeleton()
-	var weight := smoothstep(0.0, TIME, _time)
+	var weight := smoothstep(0.0, seconds, _time)
 	var to_model := skeleton.global_transform.affine_inverse()
 	var goals: Dictionary[int, Transform3D] = {}
 	for bone in _from:

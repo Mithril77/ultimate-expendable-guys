@@ -16,6 +16,8 @@ const BODY := &"body" ## In the slot of someone carrying a body. Match knows who
 ## The most of a prop that may be inside the map. Above 0 because the map's edges are ragged.
 const MAX_INSIDE := 0.3
 
+const TURN_SECONDS := 2.0 ## That the infected lie dead before they get up as an enemy.
+const CROWDED := 0.45 ## Metres between enemies that come out at the same spot.
 const LOBBY_RESPAWN := 2.0 ## Seconds until someone who fell out of the lobby is back.
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
@@ -35,13 +37,14 @@ var next_map := &""
 var settings: Dictionary[StringName, float] = {}
 ## The host has pressed start, so the next tick begins the match. Only the server knows.
 var starting := false
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, back}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, turning, back}
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the items they carry, as many as `rules.slots`, &"" for none. fired: how many shots, or placements of a prop, each of them has used, or the uid of the brick that a C4 trigger sets off. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
 ## chest_from: uid of the prop the chest or princess in hand came from. looted: the chest they got this round, or &"".
 ## bomb: {fuse, by} while they hold a lit one: seconds left, and who lit it. Otherwise empty.
 ## statuses: the buffs and debuffs they have: id -> {left, wait, by}: seconds left, seconds until it next hurts, and who gave it. See StatusDef.
+## An infection also has {home}, like the enemy it came from. turning: {id, left, by, home} of the dead who become an enemy: which, and in how many seconds. Otherwise empty.
 ## pig: {health, out, statuses} of the pig in hand, and the look of a princess, a random number that picks her colours. She is `caged` until someone smashes her cage. out: seconds left knocked out. Otherwise empty. brought: the pig or princess they finished with, alive, or &"".
 ## death: what kind their last one was.
 ## ready: they have pressed the button in the lobby. back: seconds until they are, after falling out of it.
@@ -50,14 +53,15 @@ var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner, health}]. Broken ones, with no health, stay listed: they return next round.
-## `looted` is true once someone has got the chest that stood on it.
+## `looted` is true once someone has got the chest that stood on it. Those that grow also have {kills}: how many players their enemies have killed in this match.
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
 ## Used crossbows also have {fired}: how many shots are gone.
 ## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something. So do thrown potions, but no fuse.
 ## Thrown C4 also has {armed, by}: who threw it. Nobody can pick that up.
-## Pigs also have {pig}, as in players. Enemies are pigs that also have {owner}: who placed the prop they came out of.
+## Pigs also have {pig}, as in players. Enemies are pigs that also have {owner}: who placed the prop they came out of,
+## and {home}, its uid, if it grows. {who} in the {pig} of an enemy is the dead player that it was.
 ## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
 ## Awake pigs, and everything that has been let go of or knocked off its prop, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
@@ -106,7 +110,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		name = player_name, score = 0, earned = [], team = -1, health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, back = 0.0, skating = false,
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false,
 	}
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
@@ -306,7 +310,7 @@ func _forget_teams() -> void:
 
 func _wake_in_lobby(player: Dictionary) -> void:
 	player.merge({health = rules.max_health, alive = true, finished = false, prop = &"", placed = true, picked_item = false, in_round = false, slots = _per_slot(&""), fired = _per_slot(0),
-		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, back = 0.0}, true)
+		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, turning = {}, back = 0.0}, true)
 
 
 ## Changes one of MatchRules.SETTINGS for as long as the host stays in this mode.
@@ -705,9 +709,16 @@ func _put_up(id: StringName, cell: Vector3i, rot: int, owner: int, map: MapRoot)
 ## Brings in the enemies that live in a prop.
 func _let_out(placed: Dictionary) -> void:
 	var def: PropDef = Registry.props[placed.id]
-	for spot in def.spawn_spots:
+	var spots := def.spawn_spots.size()
+	for i in def.grows_from + int(placed.get("kills", 0)) if def.grows_from > 0 else spots:
+		var spot := def.spawn_spots[i % spots]
+		if i >= spots: # Round those that came first.
+			spot += Vector3.RIGHT.rotated(Vector3.UP, i / spots * 2.4) * CROWDED
 		var at: Vector3 = def.transform_at(placed.cell, placed.rot) * spot + Vector3.UP * Registry.items[def.spawns].animal_middle()
 		add_enemy(def.spawns, at, placed.rot * PI / 2.0, placed.owner)
+		if def.grows_from > 0:
+			items[-1].home = placed.uid
+			items[-1].pig.look = i
 		if def.bones_from != Vector3.ZERO:
 			items[-1].bones_from = def.bones_from
 
@@ -717,6 +728,42 @@ func add_enemy(id: StringName, at: Vector3, yaw: float, by: int, push := Vector3
 	_add_item(id, at, yaw)
 	items[-1].owner = by
 	_loosen(items[-1], push)
+
+
+## Call it after an enemy has hurt a player, with its entry in `items`: an infection remembers where it came from, and whoever it killed turns into one of its kind.
+func note_bite(player_id: int, biter: Dictionary) -> void:
+	var player: Dictionary = players[player_id]
+	var id: StringName = Registry.items[biter.id].enemy.bite.status
+	if id == &"" or Registry.statuses[id].turns_into == &"":
+		return
+	var home: int = biter.get("home", 0)
+	if not player.alive:
+		count_kill(home)
+		player.turning = {id = Registry.statuses[id].turns_into, left = TURN_SECONDS, by = biter.get("owner", 0), home = home}
+	elif player.statuses.has(id):
+		player.statuses[id].home = home
+
+
+## Adds to the enemies that come out of a prop in the next round.
+func count_kill(home: int) -> void:
+	for placed: Dictionary in props:
+		if placed.uid == home:
+			placed.kills = placed.get("kills", 0) + 1
+
+
+## Counts down for a dead player whose body lies at `at`. Returns true when they have become an enemy, and the body has to go.
+func turn(player_id: int, at: Vector3, yaw: float, delta: float) -> bool:
+	var player: Dictionary = players[player_id]
+	if phase != Phase.FIGHT or player.alive or player.turning.is_empty():
+		return false
+	player.turning.left -= delta
+	if player.turning.left > 0.0:
+		return false
+	add_enemy(player.turning.id, at + Vector3.UP * Registry.items[player.turning.id].animal_middle(), yaw, player.turning.by)
+	items[-1].pig.who = player_id
+	items[-1].home = player.turning.home
+	player.turning = {}
+	return true
 
 
 ## Notes what a new prop touches, so nothing has to be measured when one breaks.
@@ -991,7 +1038,7 @@ func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
 
 
 ## Counts down every status. Returns what became of them: {player} or {pig}, and the {amount} it hurts them,
-## {by} whom and which {death} that is. The amount is 0 for one that just ended or healed them.
+## {by} whom and which {death} that is, and the {home} of an infection. The amount is 0 for one that just ended or healed them.
 ## {blast} is the item to blow up like, if that is how it ends.
 func run_statuses(delta: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
@@ -1012,11 +1059,14 @@ func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Arr
 	for id: StringName in holder.statuses.keys():
 		var def: StatusDef = Registry.statuses[id]
 		var status: Dictionary = holder.statuses[id]
-		status.left -= delta
+		if not def.endless:
+			status.left -= delta
 		status.wait -= delta
 		if def.damage > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death, status = id}))
+			if status.has("home"):
+				events[-1].home = status.home
 		elif def.heal > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			holder.health = mini(rules.max_health, holder.health + def.heal)
@@ -1488,6 +1538,9 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 	if not player.alive:
 		player.death = death
 		player.back = LOBBY_RESPAWN
+		for id: StringName in player.statuses:
+			if Registry.statuses[id].turns_into != &"":
+				player.turning = {id = Registry.statuses[id].turns_into, left = TURN_SECONDS, by = player.statuses[id].by, home = player.statuses[id].get("home", 0)}
 		player.statuses = {}
 	if not player.alive and by != player_id and players.has(by):
 		if not rules.builder_vs_runners or is_builder(player_id) and is_runner(by):
@@ -1562,6 +1615,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.pig = {}
 		player.brought = &""
 		player.statuses = {}
+		player.turning = {}
 		player.hat = player.outfit.hat
 		if rules.pig_basketball and player.get("team", -1) < 0:
 			player.team = 0 if team_ids(0).size() <= team_ids(1).size() else 1

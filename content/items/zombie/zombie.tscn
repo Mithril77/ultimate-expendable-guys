@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/zombie_model.gd" id="script"]
+
+[sub_resource type="StandardMaterial3D" id="mud"]
+albedo_color = Color(0.165, 0.125, 0.094, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="clod"]
+material = SubResource("mud")
+size = Vector3(0.06, 0.05, 0.06)
+
+[node name="Zombie" type="Node3D"]
+script = ExtResource("script")
+idle_sound = &"zombie_groan"
+
+[node name="Dirt" type="CPUParticles3D" parent="."]
+emitting = false
+amount = 24
+lifetime = 0.7
+randomness = 0.4
+mesh = SubResource("clod")
+emission_shape = 3
+emission_box_extents = Vector3(0.25, 0.02, 0.25)
+direction = Vector3(0, 1, 0)
+spread = 35.0
+initial_velocity_min = 1.0
+initial_velocity_max = 2.6
+angular_velocity_min = -300.0
+angular_velocity_max = 300.0
+scale_amount_min = 0.5
+scale_amount_max = 1.3

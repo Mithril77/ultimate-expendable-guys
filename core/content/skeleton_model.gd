@@ -55,6 +55,11 @@ var _jerk := Basis.IDENTITY ## How its head is cocked,
 var _cocked := Basis.IDENTITY ## on its way there,
 var _next_jerk := 0.0
 var _burned := false
+var _dangling: Dictionary = DANGLING ## How it holds its arms, and
+var _reaching: Dictionary = REACHING ## when it is after someone.
+var _twitch := TWITCH
+var _twitch_rate := 28.0 ## How suddenly its head goes.
+var _hunch := HUNCH
 var _worn: MeshInstance3D
 
 @onready var _skeleton: Skeleton3D = find_children("*", "Skeleton3D")[0]
@@ -62,17 +67,12 @@ var _worn: MeshInstance3D
 
 
 func _ready() -> void:
+	_start_moving()
 	_worn = BONES.attach(_skeleton)
-	_skeleton.add_child(_arm)
 	var holder := BoneAttachment3D.new()
 	_skeleton.add_child(holder)
 	holder.bone_name = "head"
 	holder.add_child(_make_eyes(Vector3.ZERO))
-	for clip: String in ["crouch", "crouch_walk", "fall"]:
-		_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-	_animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-	_animation.play(&"crouch")
-	_animation.advance(randf() * 4.0)
 	if _cut_up.is_empty():
 		_cut_up = _split(_worn)
 	if mood == Mood.AWAKE:
@@ -83,6 +83,15 @@ func _ready() -> void:
 		_rise()
 	else:
 		_fall_apart()
+
+
+func _start_moving() -> void:
+	_skeleton.add_child(_arm)
+	for clip: String in ["crouch", "crouch_walk", "fall"]:
+		_animation.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_animation.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_animation.play(&"crouch")
+	_animation.advance(randf() * 4.0)
 
 
 func tuck_in(_tucked: bool) -> void:
@@ -164,16 +173,16 @@ func _stoop(delta: float, hurry: float) -> void:
 	_reach = move_toward(_reach, hurry, 4.0 * delta)
 	var share := _attack / _def().bite.duration
 	var raking := share < 1.0
-	var rake := _arm._pose_at(RAKE, share) if raking else DANGLING
+	var rake := _arm._pose_at(RAKE, share) if raking else _dangling
 	var turn: float = -rake.turn if _is_left else rake.turn
 
 	_next_jerk -= delta
 	if _next_jerk <= 0.0:
-		_next_jerk = randf_range(TWITCH.x, TWITCH.y)
+		_next_jerk = randf_range(_twitch.x, _twitch.y)
 		_jerk = Basis.from_euler(Vector3(randf_range(-0.15, 0.2), randf_range(-0.35, 0.35), randf_range(-0.55, 0.55)))
-	_cocked = _cocked.slerp(_jerk, 1.0 - exp(-28.0 * delta))
+	_cocked = _cocked.slerp(_jerk, 1.0 - exp(-_twitch_rate * delta))
 	var head := _skeleton.find_bone("head")
-	var bent := Basis(Vector3.FORWARD, deg_to_rad(SWAY) * sin(_phase)) * Basis(Vector3.LEFT, deg_to_rad(HUNCH + LUNGE * hurry + 2.0 * sin(_phase * 2.0)))
+	var bent := Basis(Vector3.FORWARD, deg_to_rad(SWAY) * sin(_phase)) * Basis(Vector3.LEFT, deg_to_rad(_hunch + LUNGE * hurry + 2.0 * sin(_phase * 2.0)))
 	for part: String in ["spine", "chest"]:
 		var bone := _skeleton.find_bone(part)
 		_arm._turn(_skeleton, bone, Basis(Vector3.UP, deg_to_rad(turn) / 2.0) * bent * _skeleton.get_bone_global_pose(bone).basis)
@@ -183,8 +192,8 @@ func _stoop(delta: float, hurry: float) -> void:
 		var way := -1.0 if side == "_l" else 1.0
 		var mirror := Vector3(way, 1, 1)
 		var grope := 0.18 * sin(_phase * 1.3 + way)
-		var arm: Vector3 = DANGLING.arm.slerp(REACHING.arm.normalized(), _reach * (0.75 - 0.25 * way)) + Vector3(0, grope, 0)
-		var fore: Vector3 = DANGLING.fore.slerp(REACHING.fore.normalized(), _reach * (0.75 - 0.25 * way)) + Vector3(0, -grope, 0)
+		var arm: Vector3 = _dangling.arm.slerp(_reaching.arm.normalized(), _reach * (0.75 - 0.25 * way)) + Vector3(0, grope, 0)
+		var fore: Vector3 = _dangling.fore.slerp(_reaching.fore.normalized(), _reach * (0.75 - 0.25 * way)) + Vector3(0, -grope, 0)
 		if raking and (side == "_l") == _is_left:
 			var much := smoothstep(0.0, 0.1, share) * smoothstep(1.0, 0.75, share)
 			arm = arm.normalized().slerp(rake.arm.normalized(), much)
