@@ -1,6 +1,6 @@
 class_name Arcade
 extends Control
-## The screen of the lobby's arcade machine, with a menu of games that slides down over it. Only on the local player's machine.
+## The lobby's arcade machine from up close, with a menu of games that slides down over its screen. Only on the local player's machine.
 
 signal closed
 
@@ -11,6 +11,10 @@ const GAMES: Array[Dictionary] = [
 const PIXEL := 3 ## Screen pixels to one of a game's.
 const SLIDE := 0.35
 const TEXT := Color("ded1b8")
+const GOLD := Color("ffd959")
+const DARK := Color("17110f")
+const Front := preload("res://core/ui/arcade/arcade_front.gd")
+const RoundButton := preload("res://core/ui/arcade/arcade_button.gd")
 
 var _game: ArcadeGame
 var _menu_down := false
@@ -20,6 +24,7 @@ var _menu := PanelContainer.new()
 var _list := VBoxContainer.new()
 var _status := Label.new()
 var _message := Label.new()
+var _start: Label ## Blinks at the bottom of the menu.
 
 
 func _init() -> void:
@@ -29,39 +34,22 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var screen_size := Vector2(ArcadeGame.SIZE * PIXEL)
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var cabinet := PanelContainer.new()
-	cabinet.add_theme_stylebox_override(&"panel", _flat(Color("25272c"), Color("656a70"), 12))
-	center.add_child(cabinet)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 12)
-	cabinet.add_child(box)
+	var front := Front.new()
+	front.size = Vector2(1280, 720)
+	add_child(front)
+	front.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	_add_button(front, Vector2(744, 654), "Games", Color("ffd959"), _toggle_menu)
+	_add_button(front, Vector2(942, 654), "Leave", Color("5999ff"), closed.emit)
 
-	var top := HBoxContainer.new()
-	box.add_child(top)
-	_button(top, "Games", _toggle_menu)
-	var title := Label.new()
-	title.text = "Arcade"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	title.add_theme_font_override(&"font", preload("res://core/ui/theme/fonts/pirata_one.ttf"))
-	title.add_theme_font_size_override(&"font_size", 48)
-	title.add_theme_color_override(&"font_color", Color("ffd959"))
-	top.add_child(title)
-	_button(top, "Leave", closed.emit)
-
-	var screen := Panel.new()
-	screen.custom_minimum_size = screen_size
+	var screen := Control.new()
+	screen.position = Front.SCREEN.position
+	screen.size = Front.SCREEN.size
 	screen.clip_contents = true
-	screen.add_theme_stylebox_override(&"panel", _flat(Color("17110f"), Color("17110f"), 0))
-	box.add_child(screen)
+	front.add_child(screen)
 	var holder := SubViewportContainer.new()
 	holder.stretch = true
 	holder.stretch_shrink = PIXEL
-	holder.size = screen_size
+	holder.size = screen.size
 	holder.texture_filter = TEXTURE_FILTER_NEAREST
 	holder.mouse_filter = MOUSE_FILTER_IGNORE
 	screen.add_child(holder)
@@ -71,7 +59,7 @@ func _ready() -> void:
 	for label: Label in [_status, _message]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_color_override(&"font_color", TEXT)
-		label.add_theme_color_override(&"font_outline_color", Color("17110f"))
+		label.add_theme_color_override(&"font_outline_color", DARK)
 		label.add_theme_constant_override(&"outline_size", 6)
 		screen.add_child(label)
 	_status.add_theme_font_size_override(&"font_size", 24)
@@ -80,13 +68,29 @@ func _ready() -> void:
 	_message.add_theme_font_size_override(&"font_size", 52)
 	_message.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
-	var menu_box := _flat(Color("211a17"), Color("6b4f3b"), 3)
-	menu_box.set_content_margin_all(24)
+	var menu_box := StyleBoxFlat.new()
+	menu_box.bg_color = DARK
+	menu_box.border_color = GOLD
+	menu_box.border_width_bottom = 6
+	menu_box.set_content_margin_all(48)
 	_menu.add_theme_stylebox_override(&"panel", menu_box)
-	_menu.size = Vector2(screen_size.x, 300)
+	_menu.size = screen.size
 	screen.add_child(_menu)
+	var box := VBoxContainer.new()
+	_menu.add_child(box)
+	_menu_line(box, "SELECT GAME", 72, GOLD)
 	_list.add_theme_constant_override(&"separation", 12)
-	_menu.add_child(_list)
+	_list.size_flags_vertical = SIZE_EXPAND_FILL
+	_list.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(_list)
+	_start = _menu_line(box, "SPACE TO START", 36, TEXT)
+
+	var glass := ColorRect.new() # Over everything on the screen.
+	glass.size = screen.size
+	glass.mouse_filter = MOUSE_FILTER_IGNORE
+	glass.material = ShaderMaterial.new()
+	glass.material.shader = preload("res://core/ui/arcade/crt.gdshader")
+	screen.add_child(glass)
 	visibility_changed.connect(func() -> void:
 		if not visible:
 			_stop())
@@ -112,7 +116,8 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	_status.text = _game.status if _game else ""
-	_message.text = _game.message if _game else "Pick a game!"
+	_message.text = _game.message if _game else ""
+	_start.self_modulate.a = 1.0 if Time.get_ticks_msec() % 1000 < 600 else 0.0
 
 
 func _toggle_menu() -> void:
@@ -135,15 +140,22 @@ func _fill_menu() -> void:
 	for old in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()
-	var heading := Label.new()
-	heading.text = "Pick a game"
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_list.add_child(heading)
 	for game in GAMES:
-		var button := _button(_list, "%s      Best  %d%%" % [game.title, ArcadeGame.best(game.id)], _play.bind(game))
-		button.focus_mode = FOCUS_ALL
-		if _list.get_child_count() == 2:
-			button.grab_focus()
+		var row := Button.new()
+		row.add_theme_font_size_override(&"font_size", 52)
+		row.add_theme_color_override(&"font_color", TEXT)
+		for state: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
+			row.add_theme_color_override(state, GOLD)
+		for look: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"focus"]:
+			row.add_theme_stylebox_override(look, StyleBoxEmpty.new())
+		var words := "%s   BEST %d%%" % [game.title.to_upper(), ArcadeGame.best(game.id)]
+		row.text = words
+		row.focus_entered.connect(func() -> void: row.text = "> %s <" % words)
+		row.focus_exited.connect(func() -> void: row.text = words)
+		row.mouse_entered.connect(row.grab_focus)
+		row.pressed.connect(_play.bind(game))
+		_list.add_child(row)
+	_list.get_child(0).grab_focus()
 
 
 func _play(game: Dictionary) -> void:
@@ -160,20 +172,20 @@ func _stop() -> void:
 		_game = null
 
 
-func _button(parent: Control, text: String, pressed: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(144, 48)
-	button.focus_mode = FOCUS_NONE
+func _add_button(front: Control, at: Vector2, label: String, color: Color, pressed: Callable) -> void:
+	var button := RoundButton.new()
+	button.position = at
+	button.label = label
+	button.color = color
 	button.pressed.connect(pressed)
-	parent.add_child(button)
-	return button
+	front.add_child(button)
 
 
-func _flat(color: Color, border: Color, width: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.set_content_margin_all(width + 6 if width > 3 else 0)
-	return box
+func _menu_line(box: Control, text: String, font_size: int, color: Color) -> Label:
+	var line := Label.new()
+	line.text = text
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.add_theme_font_size_override(&"font_size", font_size)
+	line.add_theme_color_override(&"font_color", color)
+	box.add_child(line)
+	return line
