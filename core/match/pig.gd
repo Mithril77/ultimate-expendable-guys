@@ -2,7 +2,7 @@ class_name Pig
 extends LooseItem
 ## A pig nobody holds. Awake, it wanders around by itself; knocked out or dead, it tumbles like any
 ## other loose item. Only the server simulates it. The Princess is one too, but she stands up, and only takes a few steps unless she has to get away from danger.
-## Enemies, see EnemyDef, wander like pigs until they see a player, and then chase them.
+## Enemies, see EnemyDef, wander like pigs until they see a player or a friendly creature, and then chase them.
 
 signal fell(distance: float) ## Server only: it landed.
 
@@ -378,7 +378,7 @@ func top_speed() -> float:
 	return FLEE_SPEED if def.is_person else WALK_SPEED
 
 
-## Heads for the nearest player in sight, or for where that one was last seen. Returns false if there is nobody to hunt.
+## Heads for the nearest player or friendly creature in sight, or for where that one was last seen. Returns false if there is nobody to hunt.
 func _hunt(state: PhysicsDirectBodyState3D) -> bool:
 	var at := state.transform.origin
 	_unseen += state.step

@@ -1063,7 +1063,13 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 	for item: Dictionary in state.items:
 		if str(item.uid) == body.name:
 			by = item.get("owner", 0)
-	if _strike(prey.player_id, bite, body.position.direction_to(prey.global_position), by, bite.knockout_chance):
+	var way := body.position.direction_to(prey.global_position)
+	var landed := false
+	if prey is Pig:
+		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
+	else:
+		landed = _strike((prey as Player).player_id, bite, way, by, bite.knockout_chance)
+	if landed:
 		body.bite_wait = bite.duration
 		body.knock(Vector3.UP * 3.0) # A little leap.
 		_show_bite.rpc(body.name)
@@ -1076,9 +1082,10 @@ func _show_bite(biter: String) -> void:
 		body.snap()
 
 
-## The nearest living player that something at `from` can see within `reach`, or null. Nobody before the fight has started.
-func prey_near(from: Vector3, reach: float) -> Player:
-	var nearest: Player = null
+## The nearest living player or friendly creature that an enemy at `from` can see within `reach`, or null. Nobody before the fight has started.
+## A creature in someone's hands doesn't count, but whoever has it does.
+func prey_near(from: Vector3, reach: float) -> Node3D:
+	var nearest: Node3D = null
 	if state.phase != MatchState.Phase.FIGHT or state.hold_left > 0.0:
 		return nearest
 	for id: int in state.living_ids():
@@ -1092,6 +1099,14 @@ func prey_near(from: Vector3, reach: float) -> Player:
 		if gap < reach and get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
 			nearest = player
 			reach = gap
+	for found in _pigs():
+		if found.body == null or found.body.def.enemy or found.body.freeze or found.pig.health <= 0:
+			continue
+		var spot := _pass_pig(found, from, from + Vector3.UP * 0.01)[1]
+		var sight := PhysicsRayQueryParameters3D.create(from, spot, Player.SOLID_MASK)
+		if spot.distance_to(from) < reach and get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+			nearest = found.body
+			reach = spot.distance_to(from)
 	return nearest
 
 
