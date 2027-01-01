@@ -8,7 +8,9 @@ const TELEPORT := 1.0 ## Metres in one frame that are no real movement.
 ## Her back at rest, from the nape down: how far behind her middle, and how high.
 const BACK: Array[Vector2] = [Vector2(0.076, 1.47), Vector2(0.09, 1.44), Vector2(0.107, 1.41), Vector2(0.112, 1.38),
 	Vector2(0.112, 1.35), Vector2(0.11, 1.31), Vector2(0.105, 1.27), Vector2(0.095, 1.22), Vector2(0.085, 1.16), Vector2(0.08, 1.1)]
-const GAP := 0.05 ## The most room that a lock's own thickness needs.
+const FALL_IN := 35.0 ## Degrees past hanging along her back that the ends may swing, until they touch it.
+const PAST := 0.035 ## Metres behind her back where a lock that comes over her shoulders turns down.
+const SHORTEST := 0.55
 const BEHIND := -30.0 ## What may swing further back than this hangs down the back. The rest hangs in front.
 
 @export var limits := Vector2(-80, 80) ## Degrees back and forward.
@@ -16,6 +18,7 @@ const BEHIND := -30.0 ## What may swing further back than this hangs down the ba
 @export var side_limits := Vector2.ZERO ## Degrees left and right.
 @export var drag := 3.0
 @export var wind := 0.0 ## How hard the air pushes it back as it moves. For cloth.
+@export var gap := 0.02 ## The most room it keeps off her back. Less than its thickness, so that it lies on her rather than over her.
 @export var clear_of := &"" ## A bone. The worn limits then count from where this bone hangs, not from the hinge: long hair stays off the chest's back however the head turns.
 
 var worn := false
@@ -31,7 +34,9 @@ var _body: Skeleton3D
 var _bone: BoneAttachment3D ## Follows clear_of as it is drawn. The skeleton itself only tells how it was before the aim bent it.
 var _bone_rest := Transform3D.IDENTITY
 var _gaps: Array[float] = [] ## How far this hangs from each spot of BACK at rest.
-var _length := 0.0
+var _length := 0.0 ## Down to the tip of the last part.
+var _own_length := 0.0
+var _squash := 1.0 ## How much of its length shows while it comes over her shoulders, so that it turns down right behind them.
 
 @onready var _rest := transform
 
@@ -48,6 +53,7 @@ func _ready() -> void:
 	if mesh == null or worn_limits.x > BEHIND:
 		return
 	_length = -mesh.get_aabb().position.y
+	_own_length = _length
 	for part: Dangle in find_children("*", "Dangle", false):
 		_length += part._length # So that the next part down starts clear of her too.
 	var made := transform
@@ -59,13 +65,18 @@ func _ready() -> void:
 		above = above.get_parent()
 	made = _body.get_bone_global_rest(_body.find_bone((above as BoneAttachment3D).bone_name)) * made
 	for spot in BACK:
-		_gaps.append(minf(GAP, -(made.affine_inverse() * Vector3(made.origin.x, spot.y, spot.x)).z))
+		_gaps.append(minf(gap, -(made.affine_inverse() * Vector3(made.origin.x, spot.y, spot.x)).z))
 
 
 func _process(delta: float) -> void:
-	var hinge := (get_parent() as Node3D).global_transform * _rest
+	var rest := _rest
+	var above := get_parent() as Node3D as Dangle
+	if above:
+		rest.basis = Basis.from_scale(Vector3(1, 1 / above._squash, 1)) * rest.basis
+	var hinge := (get_parent() as Node3D).global_transform * rest
 	if held:
 		transform = _rest
+		_squash = 1.0
 		_tip = Vector3.INF
 		return
 	if _tip.distance_to(hinge.origin) > TELEPORT:
@@ -83,13 +94,17 @@ func _process(delta: float) -> void:
 			_bone = _follow()
 		var body := _bone.global_transform * _bone_rest.affine_inverse()
 		between += Vector2.ONE * rad_to_deg(_lean(hinge, body))
-		between.y = minf(between.y, rad_to_deg(_off_back(hinge, body)) + worn_limits.y)
+		var off_back := rad_to_deg(_off_back(hinge, body))
+		if get_parent() is Dangle and off_back < 180.0: # The ends fall back in against her.
+			between.y = maxf(between.y, minf(off_back, between.y + FALL_IN))
+		between.y = minf(between.y, off_back + worn_limits.y)
 		between.x = minf(between.x, between.y)
 	_angle = clampf(_angle + angle_difference(_angle, atan2(-pull.z, -pull.y)), deg_to_rad(between.x), deg_to_rad(between.y))
 	_side = clampf(atan2(pull.x, Vector2(pull.y, pull.z).length()), deg_to_rad(side_limits.x), deg_to_rad(side_limits.y))
 	var swing := Basis(Vector3.RIGHT, _angle) * Basis(Vector3.BACK, _side)
 	_tip = hinge * (swing * Vector3.DOWN * LENGTH)
-	transform = _rest * Transform3D(swing)
+	_squash = _reach(hinge, swing) if worn and _bone and _length > _own_length else 1.0
+	transform = rest * Transform3D(swing * Basis.from_scale(Vector3(1, _squash, 1)))
 
 
 ## What follows the bone, shared by everything that hangs off this body.
@@ -120,7 +135,18 @@ func _off_back(hinge: Transform3D, body: Transform3D) -> float:
 			continue
 		var spot := hinge.affine_inverse() * (body * Vector3(from.x, BACK[i].y, BACK[i].x))
 		var away := Vector2(spot.y, spot.z).length()
-		var gap := minf(_gaps[i], maxf(from.z - BACK[i].x, away * 0.5)) # Spots right at the hinge would fling it out otherwise.
+		var room := minf(_gaps[i], maxf(from.z - BACK[i].x, away * 0.5)) # Spots right at the hinge would fling it out otherwise.
 		if away < _length:
-			furthest = minf(furthest, atan2(-spot.z, -spot.y) - asin(clampf(gap / away, -1.0, 1.0)))
+			furthest = minf(furthest, atan2(-spot.z, -spot.y) - asin(clampf(room / away, -1.0, 1.0)))
 	return furthest
+
+
+## The share of its length that takes it just behind her back, if it hangs from over her shoulders.
+func _reach(hinge: Transform3D, swing: Basis) -> float:
+	var body := (_bone.global_transform * _bone_rest.affine_inverse()).affine_inverse()
+	var from := (body * hinge.origin).z
+	var along := (body.basis * hinge.basis * swing * Vector3.DOWN).z
+	if along < 0.01:
+		return 1.0
+	var share := clampf((BACK[3].x + PAST - from) / along / _own_length, SHORTEST, 1.0)
+	return lerpf(1.0, share, smoothstep(0.09, 0.04, from))
