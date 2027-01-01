@@ -476,8 +476,15 @@ func start_match(prop_defs: Dictionary) -> bool:
 			var swap: Variant = ids[i]
 			ids[i] = ids[j]
 			ids[j] = swap
-		for i in ids.size():
-			players[ids[i]].team = i % 2
+		var rest: Array = []
+		for id: int in ids: # Whoever is dressed for a side goes there, while there is room. The others fill up the teams.
+			var side := dressed_for(players[id].outfit)
+			if side >= 0 and team_ids(side).size() < ceili(ids.size() / 2.0):
+				players[id].team = side
+			else:
+				rest.append(id)
+		for id: int in rest:
+			players[id].team = _smaller_team(players[id])
 	_begin_pick(prop_defs)
 	return true
 
@@ -1757,7 +1764,7 @@ func _begin_pick(prop_defs: Dictionary) -> void:
 		player.turning = {}
 		player.hat = player.outfit.hat
 		if rules.pig_basketball and player.get("team", -1) < 0:
-			player.team = 0 if team_ids(0).size() <= team_ids(1).size() else 1
+			player.team = _smaller_team(player)
 	items.clear()
 	runner_offers.clear()
 	runner_pick_left = 0.0
@@ -1794,14 +1801,41 @@ func _deal_runner_gear(prop_defs: Dictionary) -> void:
 
 
 func _join_team(player: Dictionary) -> void:
-	player.team = 0 if team_ids(0).size() <= team_ids(1).size() else 1
+	player.team = _smaller_team(player)
 
 
-## Moves whoever joined last over, for as long as people leaving has made one team two or more bigger.
+## The team whose clothes someone wears on the next map, or -1 for neither or both. Those are what only that side can
+## earn there, so what either side gives, like the khakis of Fast Food Feud, doesn't count.
+func dressed_for(outfit: Dictionary) -> int:
+	var map: MapDef = Registry.maps.get(next_map)
+	if map == null:
+		return -1
+	var worn: Array[bool] = [false, false]
+	for slot in Outfit.SLOTS:
+		var def: CosmeticDef = Registry.cosmetics.get(outfit.get(slot, &""))
+		if def == null:
+			continue
+		var given: Array[bool] = [false, false]
+		for achievements: Array[StringName] in [map.team_achievements, map.kill_achievements]:
+			for team in achievements.size():
+				given[team] = given[team] or def.given_by(achievements[team])
+		if given[0] != given[1]:
+			worn[given.find(true)] = true
+	return -1 if worn[0] == worn[1] else worn.find(true)
+
+
+## Where someone without a team goes. If both are as big, to the one they are dressed for.
+func _smaller_team(player: Dictionary) -> int:
+	var more_blue := team_ids(1).size() - team_ids(0).size()
+	return maxi(dressed_for(player.outfit), 0) if more_blue == 0 else 0 if more_blue > 0 else 1
+
+
+## Moves whoever joined last over, for as long as people leaving has made one team two or more bigger. Rather someone who isn't dressed for it.
 func _even_out_teams() -> void:
 	while absi(team_ids(0).size() - team_ids(1).size()) > 1:
 		var bigger := 0 if team_ids(0).size() > team_ids(1).size() else 1
-		players[team_ids(bigger)[-1]].team = 1 - bigger
+		var movable := team_ids(bigger).filter(func(id: int) -> bool: return dressed_for(players[id].outfit) != bigger)
+		players[(movable if movable else team_ids(bigger))[-1]].team = 1 - bigger
 
 
 ## Fills the tray with weapons for the builder after their prop rounds, or for everyone in Team Deathmatch. The builder

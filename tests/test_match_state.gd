@@ -1838,6 +1838,30 @@ func test_team_deathmatch_draws_props_then_weapons() -> void:
 	check(state.players.values().all(func(p: Dictionary) -> bool: return p.slots[0] != &""), "the slow get what is left")
 
 
+func test_clothes_of_a_chain_choose_the_team_on_fast_food_feud() -> void:
+	var clothes := [{hat = &"ivory_keep_visor"}, {upper = &"female/custard_cone"}, {upper = &"colbys_polo", lower = &"khakis"}, {lower = &"khakis"}, {hat = &"colbys_visor", upper = &"ivory_keep_polo"}, {}]
+	var state := MatchState.new(Registry.modes[&"team_deathmatch"].rules, TeamDeathmatchObjective.new())
+	state.next_map = &"fast_food_feud"
+	check_equal(clothes.map(state.dressed_for), [0, 1, 1, -1, -1, -1])
+	for time in 10: # The split is random.
+		for id in state.players.keys():
+			state.remove_player(id)
+		for i in clothes.size():
+			state.add_player(i + 1, "P%d" % i, OUTFIT.merged(clothes[i], true))
+		state.open_lobby()
+		state.start_match(Registry.props)
+		check_equal([state.team_of(1), state.team_of(2), state.team_of(3)], [0, 1, 1])
+		check_equal(state.team_ids(0).size(), 3)
+	# The teams stay even, also if everyone is dressed for the same one, and when some leave.
+	for id in 3:
+		state.players[id + 4].outfit = OUTFIT.merged(clothes[1], true)
+	state.open_lobby()
+	state.start_match(Registry.props)
+	check_equal([state.team_of(1), state.team_ids(0).size()], [0, 3])
+	state.next_map = &"farm_fight"
+	check_equal(state.dressed_for(state.players[1].outfit), -1)
+
+
 func test_team_deathmatch_scores_kills_and_rounds() -> void:
 	var state := _tdm_match()
 	_tdm_fight(state)
