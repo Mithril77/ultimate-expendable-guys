@@ -961,7 +961,7 @@ func smash_prop(part: Node, by := 0) -> void:
 		_dirty = true
 
 
-## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, and players about to blow up or on fire.
+## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, enemies that are awake, and players about to blow up or on fire.
 func dangers() -> Array[AABB]:
 	var found: Array[AABB] = []
 	for placed: Dictionary in state.props:
@@ -969,7 +969,7 @@ func dangers() -> Array[AABB]:
 		if def.is_danger and placed.health > 0:
 			found.append_array([def.transform_at(placed.cell, placed.rot) * WreckingBall.room()] if def.swings else def.bounds_at(placed.cell, placed.rot))
 	for item: Dictionary in state.items:
-		if item.has("fuse"):
+		if item.has("fuse") or Registry.items[item.id].enemy and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE:
 			found.append(AABB(item.at, Vector3.ZERO))
 	for id: int in state.living_ids():
 		var player: Dictionary = state.players[id]
