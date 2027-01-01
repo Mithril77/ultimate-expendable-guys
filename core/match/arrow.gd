@@ -142,7 +142,7 @@ func _physics_process(delta: float) -> void:
 
 ## The item or prop that it came from.
 func cause() -> StringName:
-	return dart.id if dart else PUCK if is_puck else &"crossbow" if by_hand else &"autocrossbow"
+	return dart.id if dart else (&"hockey_stick" if by_hand else PUCK) if is_puck else &"crossbow" if by_hand else &"autocrossbow"
 
 
 ## What it does to pieces and to items that can break.

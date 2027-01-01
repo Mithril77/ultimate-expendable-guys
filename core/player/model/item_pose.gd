@@ -125,6 +125,22 @@ const SLING := {
 	0.6: {turn = 38.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.05, 0.0, -1.0), item = Vector3(0.0, 0.95, -0.3), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.3), left_fore = Vector3(0.4, 0.8, -0.1), draw = 1.0},
 	1.0: SLING_HOLD,
 }
+## A hockey stick, drawn back while it is charged and then swept low past the feet, where the puck lies, and up again in front.
+## As with the hammer, `face` is where it hits.
+const SLAP_BACK := {turn = -55.0, arm = Vector3(0.75, -0.6, 0.35), fore = Vector3(0.5, 0.0, -0.55), item = Vector3(0.8, 0.35, 0.65), face = Vector3(0.1, -0.9, -0.3), two = 1.0}
+const SLAP_CHARGE := {
+	0.0: HAMMER_HOLD,
+	0.4: {turn = -15.0, arm = Vector3(0.3, -0.85, -0.3), fore = Vector3(0.1, -0.45, -0.85), item = Vector3(0.3, -0.9, -0.25), face = Vector3(0.0, 0.0, -1.0), two = 1.0},
+	1.0: SLAP_BACK,
+}
+const SLAP_SHOT := {
+	0.0: SLAP_BACK,
+	0.2: {turn = 5.0, arm = Vector3(0.2, -0.85, -0.45), fore = Vector3(0.0, -0.5, -0.85), item = Vector3(0.25, -0.9, -0.3), face = Vector3(0.0, 0.0, -1.0), two = 1.0},
+	0.4: {turn = 45.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.5, 0.0, -0.85), item = Vector3(-0.55, 0.15, -0.8), face = Vector3(-0.6, 0.6, 0.5), two = 1.0},
+	0.65: {turn = 50.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.6, 0.15, -0.75), item = Vector3(-0.7, 0.4, -0.6), face = Vector3(-0.5, 0.5, 0.7), two = 1.0},
+	1.0: HAMMER_HOLD,
+}
+const UNWIND_TIME := 0.25 ## Seconds to lower it again when a charge is called off.
 ## Holds it out and squeezes.
 const PRESS := {
 	0.0: HOLD,
@@ -167,7 +183,7 @@ const PISTOL_SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, box = BOX, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, box = BOX, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK, slap_shot = SLAP_SHOT}
 const PITCHED_MOVES: Array[StringName] = [&"swing", &"board_swing", &"heavy_swing", &"punch", &"box", &"shove", &"hammer_swing", &"slam", &"sling", &"throw_knife"]
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
@@ -181,9 +197,14 @@ const FLAT := {fingers = -6.0, tips = -36.0, thumb = 0.0, thumb_out = 0.0}
 var item: ItemDef:
 	set(value):
 		var just_shot := item != null and value != null and item.turns_into(value.id)
+		if item != value:
+			charging = null
+			_charge = 0.0
 		item = value
 		if value and not just_shot: # A throw goes on after the item has left the hands.
 			_time = INF
+## The attack that they are winding up for, or null.
+var charging: AttackDef
 ## True with someone over the left shoulder.
 var carrying := false
 ## True while riding a mount.
@@ -199,6 +220,7 @@ var _attack: AttackDef
 var _is_left := false ## Punching with the left hand.
 var _carry_weight := 0.0
 var _ride_weight := 0.0
+var _charge := 0.0 ## How far it is wound up, from 0 to 1.
 var _time := INF ## Seconds into the attack.
 
 
@@ -215,6 +237,7 @@ func start(attack: AttackDef) -> void:
 	_is_left = is_combo and not _is_left
 	_attack = attack
 	_time = 0.0
+	_charge = 0.0
 
 
 func is_attacking() -> bool:
@@ -223,6 +246,7 @@ func is_attacking() -> bool:
 
 func advance(delta: float) -> void:
 	_time += delta
+	_charge = move_toward(_charge, 1.0 if charging else 0.0, delta / (charging.charge_seconds if charging else UNWIND_TIME))
 	_carry_weight = move_toward(_carry_weight, 1.0 if carrying else 0.0, BLEND_RATE * delta)
 	_ride_weight = move_toward(_ride_weight, 1.0 if riding else 0.0, BLEND_RATE * delta)
 	influence = move_toward(influence, 1.0 if free and (item or carrying or riding or is_attacking()) else 0.0, BLEND_RATE * delta)
@@ -234,7 +258,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var pistol := item != null and item.is_pistol
 	var gloved := item != null and item.glove != null
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(SLAP_CHARGE, _charge) if _charge > 0.0 else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
 	var level := facing
 	var pitched := aimed or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/hockey_stick/hockey_stick.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/hockey_stick/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="swing"]
+script = ExtResource("attack")
+move = &"hammer_swing"
+sound = &"swing"
+damage = 10
+reach = 2.6
+arc_degrees = 120.0
+hit_delay = 0.3
+duration = 0.75
+cooldown = 1.2
+knockback = 14.0
+knockout_chance = 0.6
+
+[sub_resource type="Resource" id="slap_shot"]
+script = ExtResource("attack")
+move = &"slap_shot"
+sound = &"puck"
+damage = 20
+hit_delay = 0.12
+duration = 0.6
+cooldown = 3.0
+knockback = 14.0
+knockout_chance = 1.0
+charge_seconds = 1.0
+shoots_puck = true
+
+[resource]
+script = ExtResource("script")
+display_name = "Hockey Stick"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+light = SubResource("swing")
+heavy = SubResource("slap_shot")

@@ -11,6 +11,7 @@ var _repeating: Dictionary[StringName, AttackDef] = {}
 var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
 var _preview := ThrowPreview.new()
+var _charging_since := -1 ## Milliseconds on the clock, or -1.
 
 
 func _ready() -> void:
@@ -34,8 +35,10 @@ func _process(delta: float) -> void:
 			_preview.draw(player, held)
 		else:
 			_preview.visible = false
+		_follow_charge(id, player, captured and can_act)
 	else:
 		_preview.visible = false
+		_charging_since = -1
 	var holding := Input.is_action_pressed(&"give_up") and captured and can_act
 	give_up_time = give_up_time + delta if holding else 0.0
 	if give_up_time >= GIVE_UP_SECONDS:
@@ -48,11 +51,31 @@ func _process(delta: float) -> void:
 			_attack(id, action == &"alt_fire")
 
 
-func _attack(id: int, heavy: bool) -> void:
+## Holding right click charges what can be, and letting go shoots it, or calls it off if that was too soon.
+func _follow_charge(id: int, player: Player, can_act: bool) -> void:
+	var attack := game.state.attack_of(id, true) if can_act and not player.is_knocked_out() and not player.is_inside() else null
+	var can_charge := attack != null and attack.charge_seconds > 0.0
+	var now := Time.get_ticks_msec()
+	if _charging_since < 0:
+		if can_charge and Input.is_action_pressed(&"alt_fire") and not player.visual.is_attacking() and now >= _cooling_until.get(attack.move, 0):
+			_charging_since = now
+			player.visual.charge(attack)
+			game.request_charge(true)
+	elif not can_charge or not Input.is_action_pressed(&"alt_fire"):
+		var is_ready := can_charge and now - _charging_since >= attack.charge_seconds * 1000.0
+		_charging_since = -1
+		player.visual.charge(null)
+		if is_ready:
+			_attack(id, true, true)
+		else:
+			game.request_charge(false)
+
+
+func _attack(id: int, heavy: bool, charged := false) -> void:
 	var player := game.get_player(id)
 	var attack := game.state.attack_of(id, heavy)
 	var now := Time.get_ticks_msec()
-	if attack == null or player.visual.is_attacking() or player.is_knocked_out() or now < _cooling_until.get(attack.move, 0):
+	if attack == null or attack.charge_seconds > 0.0 and not charged or player.visual.is_attacking() or player.is_knocked_out() or now < _cooling_until.get(attack.move, 0):
 		return
 	_cooling_until[attack.move] = now + roundi(attack.cooldown * 1000.0)
 	player.visual.attack(heavy)

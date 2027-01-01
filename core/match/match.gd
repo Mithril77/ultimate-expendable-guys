@@ -71,6 +71,7 @@ var _busy_until: Dictionary[int, int] = {}
 var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
 ## Server only: active melee swings during their hit window, peer id -> swing state.
 var _swings: Dictionary[int, Dictionary] = {}
+var _charging: Dictionary[int, int] = {} ## Server only: peer id -> the tick they started to charge their attack, see AttackDef.charge_seconds.
 ## Server only: whatever has been thrown and is still in flight, uid -> [who threw it, its AttackDef, when, where it was]. Bodies have minus the player's id.
 var _thrown: Dictionary[int, Array] = {}
 ## Server only: carrier -> the body on their shoulder.
@@ -202,6 +203,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				_thrown.erase(uid)
 	_run_swings(delta)
+	_check_charges()
 	_tend_pigs(delta)
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
@@ -376,6 +378,10 @@ func request_attack(heavy: bool, aside := 0.0) -> void:
 	_server_attack.rpc_id(1, heavy, aside)
 
 
+func request_charge(on: bool) -> void:
+	_server_charge.rpc_id(1, on)
+
+
 func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
@@ -509,6 +515,32 @@ func _server_reload() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func _server_charge(on: bool) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not on:
+		_stop_charge(id)
+	elif _is_able(id) and not _charging.has(id):
+		var attack := state.attack_of(id, true)
+		if attack and attack.charge_seconds > 0.0:
+			_charging[id] = NetworkTime.tick
+			_show_charge.rpc(id, true)
+
+
+func _stop_charge(id: int) -> void:
+	if _charging.erase(id):
+		_show_charge.rpc(id, false)
+
+
+## Whoever is knocked out, caught or has something else in hand has to start over.
+func _check_charges() -> void:
+	for id: int in _charging.keys():
+		var player := get_player(id)
+		var attack := state.attack_of(id, true) if player and state.can_act(id) and not player.is_knocked_out() and not player.is_inside() else null
+		if attack == null or attack.charge_seconds <= 0.0:
+			_stop_charge(id)
+
+
+@rpc("any_peer", "call_local", "reliable")
 func _server_attack(heavy: bool, aside: float) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id):
@@ -518,6 +550,11 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		return
 	if NetworkTime.tick < _cooling_until.get([id, attack.move], 0):
 		return
+	if attack.charge_seconds > 0.0:
+		var charged := (NetworkTime.tick - _charging[id]) * NetworkTime.ticktime if _charging.has(id) else 0.0
+		_stop_charge(id)
+		if charged < attack.charge_seconds - LAG_SLACK:
+			return
 	_cooling_until[[id, attack.move]] = NetworkTime.tick + roundi((attack.cooldown - LAG_SLACK) / NetworkTime.ticktime)
 	_busy_until[id] = NetworkTime.tick + roundi((attack.duration - LAG_SLACK) / NetworkTime.ticktime)
 	_show_attack.rpc(id, heavy)
@@ -535,6 +572,8 @@ func _server_attack(heavy: bool, aside: float) -> void:
 		shoot_arrow(from, id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
 		if attack.self_knockback:
 			player.knock_back(from.basis.z * attack.knockback)
+	elif attack.shoots_puck:
+		shoot_arrow(player.puck_from(aside), id, true, Arrow.PUCK)
 	elif held and held.is_c4():
 		_dirty = true
 		if not heavy:
@@ -1691,6 +1730,7 @@ func _forget_fight() -> void:
 	_busy_until.clear() # Ticks start over with every game that is hosted.
 	_cooling_until.clear()
 	_swings.clear()
+	_charging.clear()
 	_carrying.clear()
 	_hauling.clear()
 	_jetpacking.clear()
@@ -1910,6 +1950,14 @@ func _show_attack(player_id: int, heavy: bool) -> void:
 		player.visual.attack(heavy)
 
 
+## Like _show_attack().
+@rpc("authority", "call_local", "reliable")
+func _show_charge(player_id: int, on: bool) -> void:
+	var player := get_player(player_id)
+	if player and not player.is_local():
+		player.visual.charge(state.attack_of(player_id, true) if on else null)
+
+
 ## uid -> [position, rotation]
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _move_loose_items(moved: Dictionary) -> void:
@@ -2117,6 +2165,7 @@ func _on_session_ended(_reason: String) -> void:
 
 func _on_peer_left(id: int) -> void:
 	_swings.erase(id)
+	_charging.erase(id)
 	if multiplayer.is_server() and (state.players.has(id) or state.spectators.has(id)):
 		state.remove_player(id)
 		_dirty = true

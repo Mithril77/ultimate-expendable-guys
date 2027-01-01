@@ -551,6 +551,8 @@ func travel() -> Vector3:
 const MUZZLE_SIDE := 0.28 ## Right-hand projectile spawn offset from the centre line.
 const MUZZLE_DROP := 0.15 ## Below eye height, matching the held weapon.
 const SHOT_AIM_RANGE := 80.0
+const PUCK_AT := Vector3(0.6, 0.06, -0.85) ## Where a puck lies while a hockey stick is wound up, seen from the feet.
+const PUCK_LIFT := 0.1 ## How much higher it flies off, to clear bumps.
 const SHOT_AIM_NEAREST := 2.0 ## Closer than this, fire straight ahead instead of bending sideways.
 const MAX_SHOT_BEND := deg_to_rad(15.0) ## Most a close crosshair hit can steer a shot off forward.
 
@@ -565,6 +567,28 @@ func _crosshair_line(aside: float) -> Transform3D:
 	return Transform3D(aim, start)
 
 
+## What the crosshair's line hits first, or nothing.
+func _under_crosshair(line: Transform3D) -> Dictionary:
+	var far := line.origin - line.basis.z * SHOT_AIM_RANGE
+	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query)
+
+
+## Where a puck leaves a hockey stick: low in front of the feet, towards whatever is under the crosshair.
+## With something in the way down there, like the slope of a ramp, it leaves like any other shot.
+func puck_from(aside: float) -> Transform3D:
+	var start := global_transform * (PUCK_AT + Vector3.UP * PUCK_LIFT)
+	if not _ray(global_position + Vector3.UP * eye_height(), start).is_empty():
+		return shot_from(aside)
+	var line := _crosshair_line(aside)
+	var hit := _under_crosshair(line)
+	var goal: Vector3 = line.origin - line.basis.z * SHOT_AIM_RANGE if hit.is_empty() else hit.position
+	var way := start.direction_to(goal)
+	if start.distance_to(goal) < 1.0 or way.dot(-line.basis.z) < 0.5: # Too close to steer onto.
+		way = -line.basis.z
+	return Transform3D(Basis.looking_at(way, line.basis.y), start)
+
+
 ## Where a bolt, stone, dart, knife, hat or grenade leaves this player: from the hand/weapon,
 ## steered onto whatever is under the crosshair within a tight forward cone.
 func shot_from(aside: float) -> Transform3D:
@@ -575,8 +599,7 @@ func shot_from(aside: float) -> Transform3D:
 		muzzle = eyes
 	var forward := -line.basis.z
 	var far := line.origin + forward * SHOT_AIM_RANGE
-	var query := PhysicsRayQueryParameters3D.create(line.origin, far, SOLID_MASK | collision_layer, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var hit := _under_crosshair(line)
 	var dir := forward
 	if hit.is_empty():
 		dir = muzzle.direction_to(far)

@@ -30,6 +30,7 @@ var _player: Player
 var _animation: AnimationPlayer
 var _twist := TorsoTwist.new()
 var _arm := ItemPose.new()
+var _puck: Node3D ## On the ground in front of them, while they charge a shot at it.
 var _skate := SkatePose.new()
 var _get_up := GetUp.new()
 var _half_turns := HalfTurns.new() ## Only needed while getting up and on a skateboard.
@@ -307,7 +308,19 @@ func attack(heavy: bool) -> void:
 
 
 func is_attacking() -> bool:
-	return _arm.is_attacking()
+	return _arm.is_attacking() or _arm.charging != null
+
+
+## Winds up for an attack that has to be charged, with the puck ready if it shoots one. With null, that is over.
+func charge(attack_def: AttackDef) -> void:
+	_arm.charging = attack_def
+	if _puck:
+		_puck.queue_free()
+		_puck = null
+	if attack_def and attack_def.shoots_puck:
+		_puck = Arrow.PUCK_MODEL.instantiate()
+		_puck.position = Player.PUCK_AT
+		_player.add_child(_puck)
 
 
 ## Bone -> where it is in the world, for the ones a ragdoll has too.

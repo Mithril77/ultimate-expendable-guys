@@ -250,6 +250,8 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Right click  Throw")
 	if held and held.zoom_fov > 0.0:
 		lines.append("Right click (hold)  Aim")
+	if held and held.heavy and held.heavy.charge_seconds > 0.0:
+		lines.append("Right click (hold, then let go)  Shoot a puck")
 	if held and held.scope_fov > 0.0:
 		lines.append("Right click (hold)  Scope")
 	if game.state.can_reload(player.player_id):

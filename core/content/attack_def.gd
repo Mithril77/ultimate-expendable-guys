@@ -38,6 +38,11 @@ extends Resource
 ## How people die if it kills them.
 @export var death := MatchState.Death.NORMAL
 
+## If above 0, the button has to be held this long first, and letting go attacks. Letting go sooner calls it off.
+@export var charge_seconds := 0.0
+## Slaps a puck off from just in front of the feet, which does what the Hockey Launcher's do, instead of hitting anyone by itself.
+@export var shoots_puck := false
+
 const MAX_HEIGHT_GAP := 1.5
 const SWING_THICKNESS := 0.75 ## Half-height of the pitched swing plane when hitting a body with height.
 
