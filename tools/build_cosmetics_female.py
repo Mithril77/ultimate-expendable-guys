@@ -142,6 +142,7 @@ cosmetics.COLORS |= {
     "alchemist_dress": ("ALCHEMIST", OTHER_ALCHEMISTS),
     "alchemist_boots": ("ALCHEMIST", OTHER_ALCHEMISTS),
 }
+cosmetics.COLORS |= {name: ("TUXEDO", cosmetics.OTHER_TUXEDOS) for name in ("tuxedo_jacket", "tuxedo_trousers")}
 cosmetics.COLORS |= {name: ("RIDER", cosmetics.OTHER_RIDERS) for name in ("rider_jacket", "rider_pants")}
 cosmetics.AZURE = ["101a33", "1a294e", "243a6c", "2e4b89", "3c5f9f", "5076b3"]
 cosmetics.AZURE_TRIM = ["253552", "3a4f70", "51698c", "6d86a5", "93a8bd"]  # What is sewn on the blue.
@@ -164,7 +165,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "band_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie", "jumpmaster_wraps", "jumpmaster_pants"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "band_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie", "jumpmaster_wraps", "jumpmaster_pants", "tuxedo_jacket", "tuxedo_trousers"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7504,6 +7505,42 @@ def jumpmaster_pants():
         return cosmetics.jump_cloth(p, n, (stuff == WRAP, stuff == SHOE, stuff == SOLE, stuff == METAL), cloth, cut)
 
     return cloth.result(paint, exact=True)
+
+
+HER_TUXEDO = cosmetics.HIS_TUXEDO | HER_HOODIE | dict(
+    more={"clav2": .014, "arm1p": .015, "arm1q": .012, "arm1r": .011, "arm1s": .010}, own={"pec0": (0, .120, 1.262), "pec1": (.072, .137, 1.260), "pec2": (.125, .079, 1.258)},
+    neck=[((0, .066, 1.352), {"chest": 1}), ((.040, .054, 1.361), {"chest": 1}), ((.070, .019, 1.389), {"chest": .75, "clavicle": .25}), ((.087, -.045, 1.418), {"chest": .75, "clavicle": .25}), ((.062, -.107, 1.413), {"chest": .75, "clavicle": .25}), ((0, -.122, 1.403), {"chest": 1})],
+    collar=((0, .032, 1.396), (.030, .024, 1.402), (.055, -.010, 1.422), (.065, -.050, 1.446), (.052, -.104, 1.449), (0, -.120, 1.445)),
+    rows={"ribs": (1.190, ((0, .121), (.064, .121), (.102, .076), (.113, -.006), (.105, -.066), (.062, -.096), (0, -.090)), [{"chest": .85, "spine": .15}] * 7),
+          "belly": (1.095, ((0, .111), (.058, .106), (.091, .065), (.103, -.006), (.094, -.050), (.055, -.076), (0, -.069)), [{"spine": 1}] * 7),
+          "belt": (1.010, ((0, .124), (.078, .119), (.125, .074), (.144, -.006), (.131, -.071), (.076, -.114), (0, -.102)), [{"spine": .45, "hips": .55}] * 7),
+          "slack": (.945, ((0, .141), (.092, .136), (.148, .083), (.174, -.006), (.159, -.086), (.091, -.143), (0, -.128)), [cosmetics.RIDER_SHARE(x) for x in (0, .08, .11, .10, .07, .04, 0)]),
+          "hem": (.875, ((0, .153), (.103, .148), (.166, .091), (.196, -.006), (.179, -.100), (.103, -.158), (0, -.146)), [cosmetics.RIDER_SHARE(x) for x in (0, .20, .26, .22, .14, .08, 0)])},
+    sleeves={"arm2": ("arm2", .011), "arm3": ("arm3", .011), "arm4": ("arm4", .011), "arm5": ("arm5", .011), "full": ("arm5", .011, "arm6", .50, body.FORE), "end": ("arm5", .011, "arm6", .84, body.FORE),
+             "cuff": ("arm6", .006, "palm", .06, {"forearm": .8, "hand": .2}), "wrist": ("arm6", .002, "palm", .02, {"forearm": .8, "hand": .2})},
+    button=1.085, lapel=.76, pockets=(.975, .084, .030))
+
+
+def tuxedo_jacket():
+    """His tuxedo jacket, shirt and tie, cut for her."""
+    return cosmetics.tuxedo_jacket(HER_TUXEDO)
+
+
+def tuxedo_trousers():
+    """Like his: slim, with a satin stripe, over patent leather shoes."""
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.775, .004, .168, .106, -.120, 0, body.THIGH), "thigh": (.665, .004, .152, .096, -.102, 0, body.THIGH), "over": (.575, .004, .138, .088, -.088, 0, body.THIGH),
+             "knee": (.505, .004, .129, .084, -.080, 0, knee), "under": (.445, .004, .126, .076, -.088, .003, body.SHIN), "shin": (.340, .004, .126, .066, -.100, 0, body.SHIN),
+             "calf": (.210, .004, .122, .066, -.094, .002, body.SHIN), "fold0": (.122, .002, .124, .076, -.102, -.010, body.SHIN), "fold1": (.102, .005, .119, .070, -.096, -.010, body.SHIN),
+             "hem": (.046, .003, .126, .090, -.108, .026, body.SHIN), "inner": (.075, .014, .108, .060, -.084, .024, body.SHIN)}
+    cloth, LINING, SHOE, SOLE = jeans_cut(rings, .130)
+    spots = sorted((z, (near + far) / 2, (front + back) / 2) for name, (z, near, far, front, back, *_) in rings.items() if name != "inner")
+    middle = lambda z: tuple(np.interp(z, [s[0] for s in spots], [s[k] for s in spots]) for k in (1, 2))
+
+    def paint(p, n, stuff):
+        return cosmetics.paint_tuxedo(p, n, middle, (.934, .974), 1, stuff == SHOE, stuff == SOLE, stuff == LINING)
+
+    return cloth.result(paint)
 
 
 if __name__ == "__main__":
