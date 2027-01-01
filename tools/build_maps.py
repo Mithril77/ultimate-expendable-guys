@@ -2516,11 +2516,136 @@ def gorge(name):
 
 
 GULCH = PROPS.parent / "maps/dust_gulch"
-GULCH_TEXTURES = ["boards", "sandstone"]
+GULCH_TEXTURES = ["boards", "sandstone", "signs"]
+# Name -> metres long (the same as in town.gd), the old coat of paint or none, the letters, and whether its picture is at both ends.
+SIGNS = {"Saloon": (4.6, "7a3327", "d9c08a", True), "Bank": (4.0, None, "2a2320", True), "Sheriff": (4.3, "39434a", "d2c6a2", False), "Hotel": (4.2, "8a6a32", "2b211b", True),
+    "Smithy": (4.1, None, "231c19", False), "Undertaker": (5.3, "2c2a2c", "b9b3a4", False), "Barber": (4.4, "b9b09a", "7c3026", False), "General Store": (5.5, "44573f", "d8c795", False),
+    "Gunsmith": (4.9, None, "6e2b22", False), "Stables": (4.2, "5b4230", "cdb686", False)}
+OLD_BOARD = ["2b231d", "3c3129", "4d4035", "5f5042", "706050", "81705e", "94826e", "a89680"]
+
+
+def sign_picture(name, size):
+    """What a house is for, as a stencil."""
+    k = size / 100
+    image = Image.new("L", (size, size))
+    d = ImageDraw.Draw(image)
+    poly = lambda *at, fill=255: d.polygon([(x * k, y * k) for x, y in at], fill=fill)
+    rect = lambda *b, fill=255: d.rectangle([v * k for v in b], fill=fill)
+    oval = lambda *b, fill=255: d.ellipse([v * k for v in b], fill=fill)
+    if name == "Saloon":  # A mug with froth.
+        oval(58, 36, 92, 76), oval(67, 45, 83, 67, fill=0), rect(18, 30, 68, 92)
+        for x in (12, 30, 48):
+            oval(x, 12, x + 26, 38)
+        for x in (30, 43, 56):
+            rect(x, 46, x + 3, 82, fill=0)
+    elif name == "Bank":  # A stack of coins.
+        for i, x in enumerate((14, 20, 12, 18)):
+            oval(x, 66 - i * 17, x + 66, 92 - i * 17), oval(x + 4, 64 - i * 17, x + 62, 84 - i * 17, fill=0), oval(x + 7, 66 - i * 17, x + 59, 81 - i * 17)
+    elif name == "Sheriff":  # His star.
+        at = [(50 + r * np.sin(a), 52 - r * np.cos(a)) for i in range(10) for r, a in [((44, 19)[i % 2], i * np.pi / 5)]]
+        poly(*at)
+        for x, y in at[::2]:
+            oval(x - 7, y - 7, x + 7, y + 7)
+        oval(39, 41, 61, 63, fill=0)
+    elif name == "Hotel":  # A key.
+        oval(6, 30, 46, 70), oval(17, 41, 35, 59, fill=0), rect(44, 45, 94, 55), rect(74, 55, 81, 72), rect(86, 55, 94, 68)
+    elif name == "Smithy":  # An anvil.
+        poly((4, 30), (26, 30), (26, 24), (94, 24), (94, 42), (66, 52), (64, 66), (80, 80), (80, 88), (22, 88), (22, 80), (38, 66), (36, 52), (18, 44))
+    elif name == "Undertaker":  # A coffin with a cross.
+        poly((36, 4), (64, 4), (80, 32), (64, 96), (36, 96), (20, 32)), rect(47, 18, 53, 66, fill=0), rect(36, 30, 64, 36, fill=0)
+    elif name == "Barber":  # Scissors.
+        poly((20, 6), (29, 6), (64, 62), (55, 68)), poly((80, 6), (71, 6), (36, 62), (45, 68))
+        for x in (16, 54):
+            oval(x, 60, x + 30, 92), oval(x + 8, 68, x + 22, 84, fill=0)
+    elif name == "General Store":  # A tied sack.
+        oval(12, 34, 88, 96), poly((36, 40), (64, 40), (74, 8), (58, 15), (50, 6), (42, 15), (26, 8)), rect(33, 30, 67, 35, fill=0)
+    elif name == "Gunsmith":  # A revolver.
+        poly((4, 26), (92, 26), (92, 38), (58, 40), (56, 50), (36, 52), (28, 86), (6, 82), (14, 48), (4, 38)), oval(36, 44, 54, 62), oval(40, 48, 50, 58, fill=0), rect(40, 30, 52, 32, fill=0), rect(40, 35, 52, 37, fill=0)
+    else:  # A horseshoe.
+        oval(12, 6, 88, 92), oval(29, 23, 71, 78, fill=0), poly((36, 60), (64, 60), (72, 100), (28, 100), fill=0)
+        for x, y in ((17, 44), (22, 27), (78, 27), (73, 44), (21, 62), (74, 62)):
+            rect(x, y, x + 5, y + 6, fill=0)
+    return np.array(image) > 127
+
+
+def signs():
+    """The signs of Dust Gulch's houses: lettered by hand on three boards each, long ago. Two columns of five, each in the middle of its cell."""
+    wide, tall = int(5.5 * DENSITY), 144
+    sheet = np.zeros((tall * 5, wide * 2, 3), np.uint8)
+    for i, (name, (long, coat, ink, both)) in enumerate(SIGNS.items()):
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        n = int(long * DENSITY)
+        X, Y = np.meshgrid(np.arange(n), np.arange(tall))
+        plank = np.minimum(Y // 48, 2)
+
+        def blotches(across, down):  # Smooth noise, longer along the grain.
+            rough = rng.random((tall // down + 3, n // across + 3))
+            return np.array(Image.fromarray((rough * 255).astype(np.uint8)).resize(((n // across + 3) * across, (tall // down + 3) * down), Image.BICUBIC))[:tall, :n] / 255
+
+        tone = rng.integers(3, 6, 3)[plank]
+        for _ in range(int(n * .9)):  # Grain.
+            x, y, l = rng.integers(0, n), rng.integers(0, tall), rng.integers(12, 110)
+            tone[y, x:x + l] += rng.choice([-1, -1, 1])
+        image = np.array([rgb(c) for c in OLD_BOARD], np.uint8)[np.clip(tone, 0, 7)]
+        edge = np.minimum(np.minimum(X, n - 1 - X) / 30, np.minimum(Y % 48, 47 - Y % 48) / 9).clip(0, 1)
+        wear = blotches(34, 7) * .6 + blotches(9, 2) * .4 + edge * .22  # Low where the weather got to it.
+
+        def paint(where, color, hold):
+            shade = np.array([np.array(rgb(color)) * v for v in (.74, .87, 1.0)], np.uint8)
+            on = where & (wear > hold)
+            image[on] = shade[np.clip(((wear - hold) * 9).astype(int), 0, 2)][on]
+
+        if coat:
+            paint(np.ones((tall, n), bool), coat, .5)
+        frame = (X > 9) & (X < n - 10) & (Y > 8) & (Y < tall - 9) & ((X < 14) | (X > n - 15) | (Y < 13) | (Y > tall - 14))
+        paint(frame, ink, .56)
+        stencil = np.zeros((tall, n), bool)
+        picture = sign_picture(name, 92)
+        for x in [26] + ([n - 118] if both else []):
+            stencil[27:119, x:x + 92] |= picture
+        # Every letter by hand: none quite level, nor the same size.
+        left, right = 132, n - (132 if both else 28)
+        size = 130
+        while True:
+            font = ImageFont.truetype(str(PROPS.parents[1] / "core/ui/theme/fonts/pirata_one.ttf"), size)
+            if font.getlength(name) + 2 * len(name) <= right - left:
+                break
+            size -= 2
+        x = left + (right - left - font.getlength(name) - 2 * len(name)) / 2
+        base = (tall - font.getbbox("S")[3] - font.getbbox("S")[1]) / 2
+        for letter in name:
+            one = Image.new("L", (n, tall))
+            ImageDraw.Draw(one).text((x, base + rng.integers(-3, 4)), letter, font=font, fill=255)
+            one = one.rotate(rng.uniform(-3.5, 3.5), Image.BICUBIC, center=(x + font.getlength(letter) / 2, tall / 2))
+            stencil |= np.array(one) > 127
+            x += font.getlength(letter) + 2
+        paint(stencil, ink, .43)
+        for _ in range(5):  # Cracks along the grain.
+            x, y = rng.integers(0, n - 60), rng.integers(4, tall - 4)
+            for x in range(x, min(n, x + rng.integers(40, 190))):
+                image[y, x] = rgb(OLD_BOARD[0])
+                y = int(np.clip(y + rng.choice([0, 0, 0, 0, 0, -1, 1]), 0, tall - 1))
+        for k in range(3):  # Gaps, and nails that have bled rust.
+            image[k * 48:k * 48 + 2] = rgb(OLD_BOARD[0])
+            for x in (22, n - 24):
+                y = k * 48 + 24
+                image[y:y + int(rng.integers(8, 22)), x:x + 2] = rgb("6b3d25")
+                image[y - 2:y + 2, x - 1:x + 3] = rgb("1d1816")
+        for _ in range(rng.integers(0, 4)):  # Bullet holes.
+            x, y = rng.integers(40, n - 40), rng.integers(14, tall - 14)
+            away = np.hypot(X - x, Y - y) + rng.uniform(-.8, .8, (tall, n))
+            image[away < 5] = rgb(OLD_BOARD[6])
+            image[away < 3.2] = rgb("120e0c")
+        at = i % 2 * wide + (wide - n) // 2
+        sheet[i // 2 * tall:(i // 2 + 1) * tall, at:at + n] = image
+    Image.fromarray(sheet).save(GULCH / "signs.png")
+    print(f"signs: {wide * 2}x{tall * 5} texture")
 
 
 def gulch(name):
     """The bleached boards and sandstone of Dust Gulch: pictures 4 m wide that repeat, in a few flat tones, for the map to tint."""
+    if name == "signs":
+        return signs()
     n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
     X, Y = np.meshgrid(np.arange(n), np.arange(n))
     if name == "boards":  # Along X, each in its shade, with grain, nails and a few knots.

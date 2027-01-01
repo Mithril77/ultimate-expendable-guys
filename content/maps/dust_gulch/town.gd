@@ -4,13 +4,14 @@ extends Node3D
 const Kit := preload("res://content/modes/racers/kit.gd")
 const BOARDS := preload("res://content/maps/dust_gulch/boards.png")
 const ROCK := preload("res://content/maps/dust_gulch/sandstone.png")
+const SIGNS := preload("res://content/maps/dust_gulch/signs.png")
 const PAINT := preload("res://content/maps/downtown_dash/paint.png")
-const FONT := preload("res://core/ui/theme/fonts/pirata_one.ttf")
 
 const HALF := 4.0 ## A house is two tiles wide and deep,
 const ROOF := 4.0 ## and one high.
 const THICK := 0.2
 const TABLE := Vector3(-2.7, 1.0, -2.2) ## The middle of its top, in a house.
+const SIGN_CELL := Vector2(5.5, 1.125) ## Metres that each has in signs.png.
 const DOOR := 2.5 ## The height of doors and windows.
 
 const WOOD := Color("a98a66")
@@ -22,18 +23,20 @@ const BONE := Color("e6dcc0")
 const CLOTH := Color("d9cba8")
 const SANDSTONE := Color("e0a06c")
 
-## [name, Z, whether it is on the west side, paint, shape of its front]
-const HOUSES: Array[Array] = [
-	["Saloon", -8, true, Color("b5654a"), 1],
-	["Bank", -20, true, Color("cdbb94"), 2],
-	["Sheriff", -32, true, Color("8a8f86"), 0],
-	["Hotel", -44, true, Color("c99a55"), 1],
-	["Smithy", -56, true, Color("8c6a4e"), 2],
-	["Undertaker", -8, false, Color("77706d"), 2],
-	["Barber", -20, false, Color("c7c3b2"), 0],
-	["General Store", -32, false, Color("7f9276"), 1],
-	["Gunsmith", -44, false, Color("a5573f"), 0],
-	["Stables", -56, false, Color("b08a5c"), 2],
+## The room is the same in all of them. `z` is the middle, and `west` the side of the street. `front` is the shape of the false front and `top` its
+## height. `windows` are those beside the front door, as [from, to, sill], and `left` and `right` how far forward those in the sides are:
+## never the same as the one they look out at, or the one opposite. `sign` is how long the sign is and `tilt` how crooked, in degrees.
+const HOUSES: Array[Dictionary] = [
+	{name = "Saloon", z = -8, west = true, paint = Color("b5654a"), front = &"steps", top = 5.7, porch = &"full", windows = [[-3.3, -1.3, 0.9], [1.5, 2.9, 1.1]], left = 1.9, right = -2.3, sign = 4.6, tilt = 1.0, extras = [&"lamps", &"bench"]},
+	{name = "Bank", z = -20, west = true, paint = Color("cdbb94"), front = &"peak", top = 5.9, porch = &"small", windows = [[-3.0, -2.0, 1.1], [1.4, 2.4, 1.1]], left = -0.3, right = 1.9, sign = 4.0, tilt = -0.6, extras = [&"bars"]},
+	{name = "Sheriff", z = -32, west = true, paint = Color("8a8f86"), front = &"flat", top = 6.0, porch = &"slant", windows = [[1.3, 3.2, 1.1]], left = -2.3, right = -0.3, sign = 4.3, tilt = 1.6, extras = [&"bars", &"bench", &"pipe"]},
+	{name = "Hotel", z = -44, west = true, paint = Color("c99a55"), front = &"steps", top = 6.5, porch = &"balcony", windows = [[-2.6, -1.3, 0.9], [2.0, 3.3, 0.9]], left = 1.9, right = -2.3, sign = 4.2, tilt = -1.2, extras = [&"shutters", &"lamps"]},
+	{name = "Smithy", z = -56, west = true, paint = Color("8c6a4e"), front = &"shed", top = 5.5, porch = &"slant", windows = [[-3.4, -1.4, 1.1]], left = -0.3, right = 1.9, sign = 4.1, tilt = -4.5, extras = [&"pipe", &"patches"]},
+	{name = "Undertaker", z = -8, west = false, paint = Color("77706d"), front = &"peak", top = 5.6, porch = &"slant", windows = [[-2.2, -1.2, 1.1], [2.3, 3.3, 1.1]], left = -2.3, right = 1.9, sign = 5.3, tilt = 2.2, extras = [&"coffin", &"patches"]},
+	{name = "Barber", z = -20, west = false, paint = Color("c7c3b2"), front = &"round", top = 5.8, porch = &"small", windows = [[-3.4, -1.4, 0.8], [2.2, 3.0, 1.2]], left = 1.9, right = -0.3, sign = 4.4, tilt = -1.5, extras = [&"pole", &"shutters"]},
+	{name = "General Store", z = -32, west = false, paint = Color("7f9276"), front = &"flat", top = 6.4, porch = &"full", windows = [[-3.2, -1.3, 0.8], [1.3, 3.2, 0.8]], left = -0.3, right = -2.3, sign = 5.5, tilt = 0.8, extras = [&"goods", &"lamps"]},
+	{name = "Gunsmith", z = -44, west = false, paint = Color("a5573f"), front = &"shed", top = 5.6, porch = &"small", windows = [[1.6, 3.4, 1.0]], left = -2.3, right = 1.9, sign = 4.9, tilt = -2.0, extras = [&"shutters", &"pipe"]},
+	{name = "Stables", z = -56, west = false, paint = Color("b08a5c"), front = &"round", top = 5.5, porch = &"full", windows = [[-3.3, -2.3, 1.1]], left = 1.9, right = -0.3, sign = 4.2, tilt = 3.2, extras = [&"hay", &"patches"]},
 ]
 ## [what, X, Z, degrees to the left, size]
 const THINGS: Array[Array] = [
@@ -56,10 +59,10 @@ var kit: Kit
 
 
 func _ready() -> void:
-	kit = Kit.new({boards = BOARDS, rock = ROCK, paint = PAINT})
+	kit = Kit.new({boards = BOARDS, rock = ROCK, paint = PAINT, signs = SIGNS})
 	add_child(kit.body)
 	for house in HOUSES:
-		_house(place_of(house), house[0], house[3], house[4])
+		_house(place_of(house), house)
 		kit.finish(self)
 	for thing in THINGS:
 		call("_" + thing[0], Transform3D(Basis(Vector3.UP, deg_to_rad(thing[3])), Vector3(thing[1], 0, thing[2])), float(thing[4]))
@@ -69,8 +72,8 @@ func _ready() -> void:
 
 
 ## The middle of a house's floor, turned to face the street.
-static func place_of(house: Array) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, PI / 2.0 if house[2] else -PI / 2.0), Vector3(-12 if house[2] else 16, 0, house[1]))
+static func place_of(house: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 if house.west else -PI / 2.0), Vector3(-12 if house.west else 16, 0, house.z))
 
 
 ## A box to see and to bump into.
@@ -81,18 +84,24 @@ func _box(look: StringName, place: Transform3D, at: Vector3, size: Vector3, tint
 
 # --- Houses. They face +Z of `place`. ---
 
-func _house(place: Transform3D, title: String, tint: Color, shape: int) -> void:
+func _house(place: Transform3D, house: Dictionary) -> void:
+	var tint: Color = house.paint
 	_box(&"boards", place, Vector3.ZERO, Vector3(HALF * 2.0, 0.1, HALF * 2.0), WOOD)
 	_box(&"boards", place, Vector3(0, ROOF - THICK, 0), Vector3(HALF * 2.0, THICK, HALF * 2.0), OLD_WOOD)
-	_wall(place, 0.0, tint, [[-3.1, -1.7, 1.1], [-0.8, 0.8, 0.0], [1.7, 3.1, 1.1]])
-	_wall(place, PI / 2.0, tint, [[-0.8, 0.8, 1.1]])
-	_wall(place, -PI / 2.0, tint, [[-0.8, 0.8, 1.1]])
+	var holes: Array = house.windows + [[-0.8, 0.8, 0.0]]
+	holes.sort()
+	_wall(place, 0.0, tint, holes)
+	_wall(place, PI / 2.0, tint, [[-house.right - 0.7, -house.right + 0.7, 1.1]])
+	_wall(place, -PI / 2.0, tint, [[house.left - 0.7, house.left + 0.7, 1.1]])
 	_wall(place, PI, tint, [[1.0, 2.6, 0.0]])
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			kit.box(&"boards", place, Vector3(x * 3.92, 0, z * 3.92), Vector3(0.26, ROOF - 0.01, 0.26), TRIM)
-	_front(place, title, tint, shape)
-	_porch(place, tint)
+	_front(place, house)
+	_sign(place, house)
+	_porch(place, house.porch, tint)
+	for extra: StringName in house.extras:
+		call("_add_" + extra, place, house)
 	# What is inside, clear of the middle, where someone starts.
 	_box(&"boards", place, TABLE + Vector3.DOWN * 0.1, Vector3(1.7, 0.1, 1.0), WOOD)
 	for x: float in [-3.4, -2.0]:
@@ -108,55 +117,186 @@ func _wall(house: Transform3D, turn: float, tint: Color, holes: Array) -> void:
 	var half := HALF if is_zero_approx(fposmod(turn, PI)) else HALF - THICK # Between the other two.
 	var from := -half
 	for hole: Array in holes + [[half, half, 0.0]]:
-		_box(&"boards", place, Vector3((from + hole[0]) / 2.0, 0, z), Vector3(hole[0] - from, DOOR, THICK), tint)
+		_planks(place, Vector3((from + hole[0]) / 2.0, 0, z), Vector3(hole[0] - from, DOOR, THICK), tint)
 		from = hole[1]
 		var wide: float = hole[1] - hole[0]
 		if wide <= 0.0:
 			continue
 		var middle: float = (hole[0] + hole[1]) / 2.0
 		if hole[2] > 0.0:
-			_box(&"boards", place, Vector3(middle, 0, z), Vector3(wide, hole[2], THICK), tint)
+			_planks(place, Vector3(middle, 0, z), Vector3(wide, hole[2], THICK), tint)
 			kit.box(&"boards", place, Vector3(middle, hole[2] - 0.08, z + 0.05), Vector3(wide + 0.3, 0.1, THICK + 0.1), TRIM)
 		for x: float in [hole[0] - 0.07, hole[1] + 0.07]:
 			kit.box(&"boards", place, Vector3(x, hole[2], z), Vector3(0.14, DOOR - hole[2], THICK + 0.08), TRIM)
 		kit.box(&"boards", place, Vector3(middle, DOOR, z), Vector3(wide + 0.3, 0.16, THICK + 0.08), TRIM)
-	_box(&"boards", place, Vector3(0, DOOR, z), Vector3(half * 2.0, ROOF - THICK - DOOR, THICK), tint)
+	_planks(place, Vector3(0, DOOR, z), Vector3(half * 2.0, ROOF - THICK - DOOR, THICK), tint)
 
 
-## The tall false front with the name on it: flat, stepped or peaked.
-func _front(place: Transform3D, title: String, tint: Color, shape: int) -> void:
+## A piece of wall: painted outside, and the same bare wood inside of every house.
+func _planks(place: Transform3D, at: Vector3, size: Vector3, tint: Color) -> void:
+	kit.box(&"boards", place, at + Vector3.BACK * 0.04, Vector3(size.x, size.y, THICK - 0.08), tint)
+	kit.box(&"boards", place, at + Vector3.FORWARD * 0.06, Vector3(size.x, size.y, 0.08), WOOD)
+	kit.solid_box(place, at, size)
+
+
+## The tall false front.
+func _front(place: Transform3D, house: Dictionary) -> void:
 	var at := Vector3(0, 3.3, HALF + 0.1)
-	var top: float = [6.2, 5.6, 5.6][shape]
+	var top: float = house.top
+	var tint: Color = house.paint
 	_box(&"boards", place, at, Vector3(8.3, top - at.y, THICK), tint)
-	kit.box(&"boards", place, Vector3(0, top, at.z), Vector3(8.6, 0.18, 0.44), TRIM)
-	if shape == 1:
-		_box(&"boards", place, Vector3(0, top + 0.18, at.z), Vector3(4.6, 1.0, THICK), tint)
-		kit.box(&"boards", place, Vector3(0, top + 1.18, at.z), Vector3(4.9, 0.18, 0.44), TRIM)
-	elif shape == 2:
-		var peak := Kit.corners_of(Vector3(7.0, 1.3, THICK), Vector2(0.9, THICK))
-		kit.block(&"boards", place.translated_local(Vector3(0, top + 0.18, at.z)), peak, tint)
-		kit.solid(place.translated_local(Vector3(0, top + 0.18, at.z)), peak)
-	kit.box(&"boards", place, Vector3(0, 4.15, at.z + 0.13), Vector3(5.6, 1.15, 0.1), OLD_WOOD)
-	var text := Label3D.new()
-	text.text = title
-	text.font = FONT
-	text.font_size = 96
-	text.pixel_size = 0.0088
-	text.modulate = Color("f0dfb4")
-	text.outline_size = 0
-	text.shaded = true
-	text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	text.transform = place.translated_local(Vector3(0, 4.72, at.z + 0.2))
-	add_child(text)
+	var above := place.translated_local(Vector3(0, top, at.z))
+	match house.front:
+		&"flat": # A heavy ledge on brackets.
+			kit.box(&"boards", above, Vector3.ZERO, Vector3(8.7, 0.24, 0.7), TRIM)
+			for i in 6:
+				kit.box(&"boards", above, Vector3((i - 2.5) * 1.5, -0.34, 0.2), Vector3(0.16, 0.34, 0.3), TRIM)
+		&"steps":
+			for step: Array in [[8.6, 0.0], [4.9, 1.0]]:
+				kit.box(&"boards", above, Vector3(0, step[1], 0), Vector3(step[0], 0.18, 0.44), TRIM)
+			_box(&"boards", above, Vector3(0, 0.18, 0), Vector3(4.6, 0.82, THICK), tint)
+		&"peak":
+			kit.box(&"boards", above, Vector3.ZERO, Vector3(8.6, 0.18, 0.44), TRIM)
+			_slab(above.translated_local(Vector3.UP * 0.18), Kit.corners_of(Vector3(7.0, 1.3, THICK), Vector2(0.9, THICK)), tint)
+		&"round": # As near as boards get to it.
+			kit.box(&"boards", above, Vector3.ZERO, Vector3(8.6, 0.16, 0.4), TRIM)
+			for part: Array in [[0.16, 6.0, 0.5, 5.2], [0.66, 5.2, 0.45, 3.6], [1.11, 3.6, 0.25, 1.4]]:
+				_slab(above.translated_local(Vector3.UP * part[0]), Kit.corners_of(Vector3(part[1], part[2], THICK), Vector2(part[3], THICK)), tint)
+		&"shed": # Cut off at a slant.
+			_slab(above, Kit.corners_of(Vector3(8.3, 1.1, THICK), Vector2(1.2, THICK), Vector2(-3.55, 0)), tint)
+			var way := Vector2(-3.0, 1.1) - Vector2(4.2, 0.0)
+			kit.box(&"boards", above * Transform3D(Basis(Vector3.BACK, way.angle() - PI), Vector3(0.6, 0.54, 0)), Vector3.ZERO, Vector3(way.length() + 0.2, 0.16, 0.44), TRIM)
+			kit.box(&"boards", above, Vector3(-3.6, 1.08, 0), Vector3(1.4, 0.16, 0.44), TRIM)
 
 
-func _porch(place: Transform3D, tint: Color) -> void:
-	_box(&"boards", place, Vector3(0, 0, HALF + 1.3), Vector3(HALF * 2.0, 0.1, 2.6), WOOD)
-	_box(&"boards", place, Vector3(0, 2.9, HALF + 1.4), Vector3(8.4, 0.12, 2.8), tint.darkened(0.25))
-	for x: float in [-3.8, -1.5, 1.5, 3.8]:
-		_box(&"boards", place, Vector3(x, 0.1, HALF + 2.4), Vector3(0.18, 2.8, 0.18), TRIM)
-	for x: float in [-2.65, 2.65]:
-		_box(&"boards", place, Vector3(x, 0.8, HALF + 2.4), Vector3(2.3, 0.1, 0.1), TRIM)
+## To see and to bump into, like _box().
+func _slab(place: Transform3D, corners: PackedVector3Array, tint: Color) -> void:
+	kit.block(&"boards", place, corners, tint)
+	kit.solid(place, corners)
+
+
+## Three old boards nailed to two battens, none of them quite straight. signs.png has a picture and a name for each house.
+func _sign(place: Transform3D, house: Dictionary) -> void:
+	var i := HOUSES.find(house)
+	var long: float = house.sign
+	var tall := SIGN_CELL.y / 3.0
+	var board := place * Transform3D(Basis(Vector3.BACK, deg_to_rad(house.tilt)), Vector3(0, 4.72, HALF + 0.24))
+	for x: float in [-0.32, 0.32]:
+		kit.box(&"boards", board, Vector3(x * long, -0.68, 0), Vector3(0.16, 1.36, 0.08), OLD_WOOD)
+	for j in 3:
+		var off := 0.06 * sin(i * 5.0 + j * 2.3)
+		var plank := board * Transform3D(Basis(Vector3.BACK, 0.009 * sin(i * 3.0 + j * 4.1)), Vector3(off, (1.0 - j) * tall, 0.08 + 0.015 * (j % 2)))
+		var half := Vector2(long, tall - 0.012) / 2.0
+		kit.box(&"boards", plank, Vector3(0, -half.y, 0), Vector3(long, half.y * 2.0, 0.07), OLD_WOOD, [2])
+		var middle := Vector2(i % 2 + 0.5, i / 2) * SIGN_CELL + Vector2(0, (j + 0.5) * tall)
+		var at: Array[Vector3] = []
+		var spots: Array[Vector2] = []
+		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			at.append(plank * Vector3(corner.x * half.x, -corner.y * half.y, 0.035))
+			spots.append((middle + corner * half) / (SIGN_CELL * Vector2(2, 5)) * Kit.TEXTURE_SIZE)
+		kit.face(&"signs", at, place.basis.z, Color.WHITE, spots)
+
+
+func _porch(place: Transform3D, kind: StringName, tint: Color) -> void:
+	var half := 2.3 if kind == &"small" else HALF
+	_box(&"boards", place, Vector3(0, 0, HALF + 1.3), Vector3(half * 2.0, 0.1, 2.6), WOOD)
+	var posts := 2.8
+	if kind == &"slant":
+		posts = 2.45
+		_slab(place * Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 2.78, HALF + 1.45)), Kit.corners_of(Vector3(8.4, 0.12, 2.9)), tint.darkened(0.25))
+	else:
+		_box(&"boards", place, Vector3(0, 2.9, HALF + 1.4), Vector3(half * 2.0 + 0.4, 0.12, 2.8), tint.darkened(0.25))
+	var spots: Array[float] = [-half + 0.2, half - 0.2]
+	if kind != &"small":
+		spots += [-1.5, 1.5] as Array[float]
+		for x: float in [-2.65, 2.65]:
+			_box(&"boards", place, Vector3(x, 0.8, HALF + 2.4), Vector3(2.3, 0.1, 0.1), TRIM)
+	for x in spots:
+		_box(&"boards", place, Vector3(x, 0.1, HALF + 2.4), Vector3(0.18, posts, 0.18), TRIM)
+	if kind == &"balcony": # A railing on top of it, low enough to see the sign over.
+		for i in 9:
+			kit.box(&"boards", place, Vector3(i - 4, 3.02, HALF + 2.7), Vector3(0.1, 0.7, 0.1), TRIM)
+		_box(&"boards", place, Vector3(0, 3.7, HALF + 2.7), Vector3(8.3, 0.1, 0.14), TRIM)
+
+
+# --- What sets the outsides apart. Each gets the house. ---
+
+func _add_lamps(place: Transform3D, _house_def: Dictionary) -> void:
+	for x: float in [-1.1, 1.1]:
+		kit.box(&"paint", place, Vector3(x, 2.1, HALF + 0.14), Vector3(0.08, 0.34, 0.28), IRON)
+		kit.box(&"paint", place, Vector3(x, 1.95, HALF + 0.26), Vector3(0.2, 0.3, 0.2), Color("f2c46a"))
+		kit.box(&"paint", place, Vector3(x, 2.25, HALF + 0.26), Vector3(0.26, 0.06, 0.26), IRON)
+
+
+func _add_bench(place: Transform3D, _house_def: Dictionary) -> void:
+	kit.box(&"boards", place, Vector3(-2.3, 0.5, HALF + 0.35), Vector3(1.8, 0.08, 0.5), WOOD)
+	for x: float in [-3.0, -1.6]:
+		kit.box(&"boards", place, Vector3(x, 0.1, HALF + 0.35), Vector3(0.1, 0.4, 0.42), OLD_WOOD)
+	kit.solid_box(place, Vector3(-2.3, 0.1, HALF + 0.35), Vector3(1.8, 0.48, 0.5))
+
+
+## On the front windows. Only to look at, so that everyone can still get through.
+func _add_bars(place: Transform3D, house: Dictionary) -> void:
+	for hole: Array in house.windows:
+		kit.box(&"paint", place, Vector3((hole[0] + hole[1]) / 2.0, DOOR - 0.5, HALF + 0.05), Vector3(hole[1] - hole[0], 0.06, 0.06), IRON)
+		for i in 4:
+			kit.box(&"paint", place, Vector3(lerpf(hole[0], hole[1], (i + 0.5) / 4.0), DOOR - 0.5, HALF + 0.05), Vector3(0.05, 0.5, 0.05), IRON)
+
+
+func _add_shutters(place: Transform3D, house: Dictionary) -> void:
+	var tint: Color = house.paint.darkened(0.45)
+	for i: int in 2:
+		var side := -1.0 if i == 0 else 1.0
+		for end: float in [-1.0, 1.0]: # Beside the windows in the sides, one of them hanging loose.
+			var z: float = (house.left if i == 0 else house.right) + end * 1.15
+			if z + 0.3 > HALF:
+				continue
+			var turn := Basis(Vector3.RIGHT, 0.13 if end > 0.0 and i == 1 else 0.0)
+			kit.box(&"boards", place * Transform3D(turn, Vector3(side * (HALF + 0.04), 1.1, z)), Vector3.ZERO, Vector3(0.07, 1.4, 0.56), tint)
+
+
+## A stovepipe through the roof.
+func _add_pipe(place: Transform3D, house: Dictionary) -> void:
+	var at := place.translated_local(Vector3(2.4 if house.west else -2.4, 0, -2.0))
+	kit.drum(&"paint", _upright(at, 4.9), 0.17, 1.9, IRON)
+	kit.block(&"paint", at.translated_local(Vector3.UP * 5.95), Kit.corners_of(Vector3(0.6, 0.22, 0.6), Vector2(0.1, 0.1)), IRON)
+	kit.solid_box(at, Vector3(0, ROOF, 0), Vector3(0.34, 1.9, 0.34))
+
+
+## Odd boards nailed over holes in the walls.
+func _add_patches(place: Transform3D, house: Dictionary) -> void:
+	for patch: Array in [[-1.0, -house.left, 3.2, 0.2], [-1.0, -house.left * 0.9, 2.9, -0.13], [1.0, -house.right, 0.6, -0.24], [1.0, -house.right, 3.1, 0.1]]:
+		kit.box(&"boards", place * Transform3D(Basis(Vector3.RIGHT, patch[3]), Vector3(patch[0] * (HALF + 0.03), patch[2], patch[1])), Vector3.ZERO, Vector3(0.06, 0.24, 1.5), WOOD)
+
+
+func _add_coffin(place: Transform3D, _house_def: Dictionary) -> void:
+	var at := place * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(-2.8, 0.1, HALF + 0.5))
+	for part: Array in [[0.0, 0.5, 1.35, 0.85], [1.35, 0.85, 0.55, 0.45]]:
+		_slab(at.translated_local(Vector3.UP * part[0]), Kit.corners_of(Vector3(part[1], part[2], 0.36), Vector2(part[3], 0.36)), OLD_WOOD)
+
+
+## Red and white, going round.
+func _add_pole(place: Transform3D, _house_def: Dictionary) -> void:
+	var at := place.translated_local(Vector3(1.5, 0, HALF + 0.3))
+	for i in 6:
+		kit.drum(&"paint", _upright(at, 1.1 + i * 0.2), 0.12, 0.2, Color("a8453a") if i % 2 else CLOTH)
+	for y: float in [0.95, 2.35]:
+		kit.drum(&"paint", _upright(at, y), 0.16, 0.12, IRON)
+		kit.box(&"paint", at, Vector3(0, y - 0.04, -0.15), Vector3(0.08, 0.08, 0.3), IRON)
+
+
+func _add_goods(place: Transform3D, _house_def: Dictionary) -> void:
+	_crate(place.translated_local(Vector3(-3.3, 0.1, HALF + 0.55)), 0.7)
+	_crate(place.translated_local(Vector3(-2.5, 0.1, HALF + 0.5)), 0.5)
+	_barrel(place.translated_local(Vector3(3.4, 0.1, HALF + 0.6)), 0.9)
+
+
+func _add_hay(place: Transform3D, _house_def: Dictionary) -> void:
+	for bale: Array in [[Vector3(2.9, 0.1, HALF + 0.6), 0.0], [Vector3(2.7, 0.7, HALF + 0.55), 0.15]]:
+		var at := place * Transform3D(Basis(Vector3.UP, bale[1]), bale[0])
+		_box(&"paint", at, Vector3.ZERO, Vector3(1.3, 0.6, 0.7), Color("c9a550"))
+		for x: float in [-0.35, 0.35]:
+			kit.box(&"paint", at, Vector3(x, -0.005, 0), Vector3(0.05, 0.62, 0.72), OLD_WOOD)
 
 
 # --- Things. Each gets the place it stands on, and its size. ---
