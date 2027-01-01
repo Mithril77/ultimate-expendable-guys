@@ -700,14 +700,14 @@ func test_nothing_goes_where_the_balloon_is() -> void:
 func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
 	var state := _match_with(5)
 	_start_placing(state)
-	var picks: Array[StringName] = [&"wall", &"narrow_floor", &"ice_floor", &"angel", &"saw"]
+	var picks: Array[StringName] = [&"wall", &"narrow_floor", &"stone_narrow_floor", &"angel", &"saw"]
 	for id: int in state.players:
 		state.players[id].prop = picks[id - 1]
 	var map := _map()
 	check(state.place_prop(1, Vector3i(2, 0, 2), 0, map), "a wall to lean on")
 	check(state.place_prop(2, Vector3i(2, 1, 2), 0, map), "a slab halfway up it")
-	check(not state.can_place(Registry.props[&"ice_floor"], Vector3i(2, 1, 3), 0, map), "on the slab's far half")
-	check(state.can_place(Registry.props[&"ice_floor"], Vector3i(3, 1, 2), 0, map), "beside it")
+	check(not state.can_place(Registry.props[&"stone_narrow_floor"], Vector3i(2, 1, 3), 0, map), "on the slab's far half")
+	check(state.can_place(Registry.props[&"stone_narrow_floor"], Vector3i(3, 1, 2), 0, map), "beside it")
 	check(not state.can_place(Registry.props[&"ramp"], Vector3i(2, 0, 2), 0, map), "a ramp through the slab")
 	check(state.can_place(Registry.props[&"box"], Vector3i(4, 2, 4), 0, map), "a box on the slab")
 	check(state.place_prop(4, Vector3i(9, 0, 9), 0, map), "a statue")
@@ -910,6 +910,7 @@ func test_a_graveyard_goes_on_the_ground_or_over_a_floor() -> void:
 	state.players[1].prop = &"floor"
 	check(state.place_prop(1, at, 0, map), "a floor")
 	check(not state.can_place(Registry.props[&"stone_floor"], at, 0, map), "other floors don't cover it")
+	check(state.can_place(Registry.props[&"ice_floor"], at, 0, map), "but ice does")
 	var stone := Vector3i((graveyard.transform_at(at, 0) * Vector3(-1.5, 0.5, 1.5)).floor())
 	state.players[2].prop = &"box"
 	check(state.place_prop(2, stone, 0, map), "a box on it")

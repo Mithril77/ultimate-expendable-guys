@@ -1717,12 +1717,12 @@ def barbed_wire():
 
 
 def ice_floor():
-    """Ice Floor: a 2 m slab of cracked ice."""
+    """Ice Floor: a tile of cracked ice that hides the floor below it. Its rim is lower, so that it slips under the next tile's top."""
     rng = np.random.default_rng(82)
-    square = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
-    boards = [Board(square, -.1, .092, stone="ice"), Board(np.array(square) * [.86, .82] + [.03, -.04], -.17, -.1, -.15, stone="ice")]
-    for x, y, w, h in ((-.5, .45, .33, .26), (.42, -.4, .38, .3), (.55, .6, .2, .24)):
-        boards.append(Board([(x - w, y - h * .7), (x + w * .8, y - h), (x + w, y + h * .8), (x - w * .7, y + h)], .05, rng.uniform(.097, .102), .1, stone="ice"))
+    square = lambda half: [(-half, -half), (half, -half), (half, half), (-half, half)]
+    boards = [Board(square(2.175), -.165, .154, -.12, stone="ice"), Board(square(2), -.185, .163, stone="ice")]
+    for x, y, w, h in ((-1.2, 1.15, .5, .36), (1.1, -1.2, .55, .42), (1.35, 1.3, .32, .36), (-1.35, -.9, .34, .48), (.15, .2, .42, .3), (-.3, -1.5, .3, .22)):
+        boards.append(Board([(x - w, y - h * .7), (x + w * .8, y - h), (x + w, y + h * .8), (x - w * .7, y + h)], .1, rng.uniform(.168, .172), .1, stone="ice"))
     return [(boards, [], LAID, HERE)], False
 
 
