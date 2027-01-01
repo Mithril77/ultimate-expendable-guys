@@ -199,6 +199,42 @@ def front(warp):
     return s.mirror()
 
 
+def his_front(warp):
+    """Ink along the edges of his muscles, which stay bare: under the chest, down both sides of the abs, and along the hip lines."""
+    s = Sheet(.26, .75, 1.55, warp)
+    # The abs: stems that follow the arch of the ribs down, and scrolls along the hip lines.
+    s.sprig((.030, 1.282), (.070, 1.254), (.092, 1.205), (.094, 1.140), (.084, 1.085), size=.026, leaves=10)
+    s.tendril((.108, 1.225), (.114, 1.165), (.102, 1.105), (.086, 1.060), thick=.008)
+    s.acanthus((.158, 1.075), (.128, 1.022), (.088, .982), (.046, .962), size=.040, lobes=6, curl=-1)
+    s.tendril((.140, 1.090), (.108, 1.035), (.066, 1.000), thick=.008)
+    s.flower(.158, 1.072, .036, 20)
+    s.blossom(.122, 1.108, .020, 40)
+    # Under the chest: leaves that fan out along its lower edge, from the breastbone to the flower below the armpit.
+    for x, z, angle, long in ((.046, 1.298, -28, .052), (.078, 1.296, -42, .054), (.108, 1.292, -62, .056), (.128, 1.262, -98, .070), (.160, 1.250, -84, .074)):
+        s.leaf(x, z, angle, long, .024, .14, 0, 1)
+    s.flower(.158, 1.278, .046, 15)
+    s.blossom(.106, 1.288, .022, 40)
+    for low, thick in ((0, .011), (-.010, .006)):
+        s.tendril((.010, 1.385 + low), (.020, 1.345 + low), (.052, 1.322 + low), (.110, 1.316 + low), (.154, 1.320 + low), (.174, 1.346 + low), (.170, 1.388 + low), thick=thick)
+    # Above it: along the collarbone, and down the groove beside the shoulder.
+    s.tendril((.022, 1.438), (.070, 1.452), (.125, 1.465), (.164, 1.458), thick=.009)
+    s.sprig((.060, 1.440), (.090, 1.446), (.122, 1.444), size=.018, leaves=5)
+    s.acanthus((.162, 1.372), (.158, 1.405), (.140, 1.434), size=.030, lobes=3, curl=1)
+    s.blossom(.146, 1.440, .022, 20)
+    # Between the ribs: a narrow ornament, hung from the cross.
+    gem = curve((0, 1.330), (.016, 1.292), (.020, 1.268), (.010, 1.238), (0, 1.212))
+    s.fill(np.vstack([gem, gem[::-1] * [-1, 1]]), 60)
+    s.line(gem, LINE * 1.3)
+    s.fill([(0, 1.300), (.009, 1.272), (0, 1.244), (-.009, 1.272)], SOLID)
+    s.fill([(0, 1.284), (.0035, 1.272), (0, 1.260), (-.0035, 1.272)])
+    s.line(spiral(.030, 1.250, .009, 150, -1.1), LINE)
+    s.line([(0, 1.214), (0, 1.160)], LINE * 1.2, end=.5)
+    s.dot(0, 1.192, .0045)
+    s.cross(0, 1.415, .125)
+    s.cross(0, .998, .110)
+    return s.mirror()
+
+
 def back(warp):
     """A sword down the spine with bat wings, in scrolls of acanthus."""
     s = Sheet(.26, .75, 1.55, warp)
@@ -312,7 +348,7 @@ def arm(warp, flowers):
     return s
 
 
-def tattooed(joints, widths, heights, on_arm):
+def tattooed(joints, widths, heights, on_arm, front=front):
     """What gives the ink at spots on a body. joints are its arm and leg, from the top down; widths are how wide its trunk, legs and
     arms are next to his, and heights where on it his heights are."""
     trunk = lambda p: np.stack([p[:, 0] * widths[0], np.interp(p[:, 1], *heights)], 1)
@@ -359,7 +395,7 @@ def his_arm(p):
 
 
 HIS = dict(joints={"arm": [(.236, -.022, 1.408), (.316, -.030, 1.166), (.425, .049, .933), (.471, .083, .826)], "leg": [(.110, .004, .860), (.141, .004, .505), (.155, -.045, .370), (.172, -.050, .110)]},
-    widths=(1, 1, 1), heights=((.75, 1.52), (.75, 1.52)), on_arm=his_arm)
+    widths=(1, 1, 1), heights=((.75, 1.52), (.75, 1.52)), on_arm=his_arm, front=his_front)
 HERS = dict(joints={"arm": [(.133, -.040, 1.332), (.154, -.046, 1.090), (.204, -.012, .881), (.237, .012, .804)], "leg": [(.085, .004, .860), (.044, -.014, .505), (.044, -.036, .370), (.044, -.030, .110)]},
     widths=(.74, .84, .72), heights=((.75, .95, 1.066, 1.310, 1.400, 1.520), (.75, .95, 1.022, 1.190, 1.270, 1.385)))
 
