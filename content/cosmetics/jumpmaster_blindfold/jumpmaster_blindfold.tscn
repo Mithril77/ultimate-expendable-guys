@@ -1,0 +1,78 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/jumpmaster_blindfold/jumpmaster_blindfold.glb" id="model"]
+[ext_resource type="Script" path="res://core/content/dangle.gd" id="dangle"]
+
+[node name="JumpmasterBlindfold" instance=ExtResource("model")]
+
+[node name="tie_r" parent="jumpmaster_blindfold" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-80, 80)
+worn_limits = Vector2(-85, -14)
+side_limits = Vector2(-10, 34)
+drag = 3.2
+wind = 2.6
+clear_of = &"chest"
+
+[node name="tie_r_1" parent="jumpmaster_blindfold/tie_r" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 3.7
+wind = 2.3
+clear_of = &"chest"
+
+[node name="tie_r_2" parent="jumpmaster_blindfold/tie_r/tie_r_1" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 4.2
+wind = 2.0
+clear_of = &"chest"
+
+[node name="tie_r_3" parent="jumpmaster_blindfold/tie_r/tie_r_1/tie_r_2" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 4.7
+wind = 1.7
+clear_of = &"chest"
+
+[node name="tie_l" parent="jumpmaster_blindfold" index="1"]
+script = ExtResource("dangle")
+limits = Vector2(-80, 80)
+worn_limits = Vector2(-85, -14)
+side_limits = Vector2(-34, 10)
+drag = 4.0
+wind = 3.1
+clear_of = &"chest"
+
+[node name="tie_l_1" parent="jumpmaster_blindfold/tie_l" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 4.5
+wind = 2.8
+clear_of = &"chest"
+
+[node name="tie_l_2" parent="jumpmaster_blindfold/tie_l/tie_l_1" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 5.0
+wind = 2.5
+clear_of = &"chest"
+
+[node name="tie_l_3" parent="jumpmaster_blindfold/tie_l/tie_l_1/tie_l_2" index="0"]
+script = ExtResource("dangle")
+limits = Vector2(-45, 45)
+worn_limits = Vector2(-85, -5)
+side_limits = Vector2(-16, 16)
+drag = 5.5
+wind = 2.2
+clear_of = &"chest"

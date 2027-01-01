@@ -163,7 +163,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie", "jumpmaster_wraps", "jumpmaster_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -2156,9 +2156,9 @@ def baggy_cargos():
     return cloth.result(paint)
 
 
-def jeans_cut(rings, collar):
+def jeans_cut(rings, collar, more=None):
     """Pants that fit at the waist and rest on a pair of shoes. rings: the legs from the top down, as name -> (height, inside, outside, front, back, tilt, weight).
-    collar: how high the shoes reach. Returns the cloth, and what its stuffs are."""
+    collar: how high the shoes reach. more: adds to the right half. Returns the cloth, and what its stuffs are."""
     cloth = Cloth()
     CLOTH, LINING, SHOE, SOLE = range(4)
     hips = lambda leg: {"hips": 1 - leg, "thigh": leg} if leg else {"hips": 1}
@@ -2196,6 +2196,8 @@ def jeans_cut(rings, collar):
     shoe(cloth, {"ankle": (.104, ((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), body.FOOT),
                  "collar": (collar, ((.068, .030), (.082, -.020), (.070, -.066), (.046, -.074), (.021, -.066), (.007, -.024), (.027, .032)), body.FOOT),
                  "rim": (collar - .004, ((.056, .010), (.064, -.022), (.056, -.050), (.046, -.054), (.034, -.050), (.022, -.024), (.036, .010)), body.FOOT)}, SHOE, SOLE, thick=.032, lift=.012)
+    if more:
+        more(cloth)
     cloth.mirror()
     return cloth, LINING, SHOE, SOLE
 
@@ -7418,6 +7420,34 @@ def snow_pants():
                  (((.020, .850), (.110, .800)), ((.030, .545), (.140, .518)), ((.036, .490), (.120, .465)), ((.176, .400), (.090, .348)))),
         crotch=.85, cuff=(.074, .158), pocket=((.084, .935), (.122, .862)), band=.963, cord=(.885, .975))
     return cloth.result(cosmetics.snow_pants_paint(cloth, legs, boot, sorted((at.z, at.x, at.y) for at in middles.values()), (PANTS, SOLE, FUR)))
+
+
+cosmetics.COLORS |= {name: (None, cosmetics.JUMP_COLORS) for name in ("jumpmaster_wraps", "jumpmaster_pants")}
+
+
+def jumpmaster_wraps():
+    """His wrapped hands, and the same cloth wound round her breasts."""
+    return cosmetics.jumpmaster_wraps(False)
+
+
+def jumpmaster_pants():
+    """Like his: baggy down to just below the knee, and bound from there on."""
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.775, .004, .182, .114, -.128, 0, body.THIGH), "thigh": (.665, .004, .188, .118, -.124, 0, body.THIGH), "over": (.575, .003, .194, .124, -.122, 0, body.THIGH),
+             "knee": (.505, .003, .196, .126, -.126, 0, knee), "under": (.452, .003, .192, .116, -.136, .004, body.SHIN), "bunch": (.412, .002, .172, .092, -.134, .012, body.SHIN),
+             "fall": (.394, .002, .140, .058, -.116, .012, body.SHIN), "tuck": (.408, .005, .094, .010, -.084, 0, body.SHIN), "calf": (.370, .005, .094, .008, -.088, 0, body.SHIN),
+             "mid": (.280, .004, .094, .012, -.088, 0, body.SHIN), "low": (.190, .010, .078, .012, -.066, 0, body.SHIN), "end": (.120, .010, .078, .020, -.064, 0, body.SHIN)}
+    WRAP = 4
+    cloth, _, SHOE, SOLE = jeans_cut(rings, .130, lambda own: cosmetics.wind_legs(own, WRAP, (2, 3), .402, .100, 7, (.047, .020, .052)))
+    cloth.edges[WRAP] += [tuple(Vector((-at.x, at.y, at.z)) for at in edge) for edge in cloth.edges[WRAP]]
+    cosmetics.wind_waist(cloth, WRAP, .952, 1.008)
+    creases = ((((.020, .850), (.100, .805)), ((.030, .775), (.096, .742)), ((.030, .500), (.110, .478)), ((.186, .520), (.110, .490)), ((.180, .650), (.110, .620))),
+               (((.020, .840), (.110, .800)), ((.030, .535), (.140, .510)), ((.176, .495), (.090, .465)), ((.060, .660), (.150, .630))))
+
+    def paint(p, n, stuff):
+        return cosmetics.jump_cloth(p, n, (stuff == WRAP, stuff == SHOE, stuff == SOLE), cloth.edges[WRAP], creases, (.388, .470), (.090, -.020))
+
+    return cloth.result(paint, exact=True)
 
 
 if __name__ == "__main__":

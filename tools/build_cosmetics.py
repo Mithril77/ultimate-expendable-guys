@@ -483,7 +483,7 @@ class Cloth:
             for n, (far, way) in moves.items():
                 x = self.points[n].x
                 self.points[n] += way * (deep + margin - far) * .6
-                self.points[n].x = 0 if x == 0 else max(self.points[n].x, .001)
+                self.points[n].x = 0 if x == 0 else max(self.points[n].x, .001) if x > 0 else min(self.points[n].x, -.001)
             if not moves:
                 return
         print(f"still {len(moves)} points too close to the skin")
@@ -11794,6 +11794,416 @@ def greenwood_trousers():
     return cloth.result(paint, exact=True)
 
 
+# The Jumpmaster's set. The cloth of the wraps (dark to light), the fabric of the trousers and shoes, and their soles.
+JUMP_WRAP = ["2c090b", "4a0f12", "6b181a", "862222", "9c2d2a", "b03c35"]
+JUMP_CLOTH = ["0c0908", "15100e", "1f1815", "29201c", "342924", "41342d"]
+JUMP_SOLE = ["0a0807", "1b1512", "2c231e"]
+JUMP_COLORS = [
+    {"JUMP_WRAP": ["4b4337", "756a57", "9c8f78", "b9ac94", "cabea7", "d9cfba"], "JUMP_CLOTH": ["08080a", "0f0f12", "17171b", "202025", "2a2a30", "36363d"]},  # Bone on black.
+    {"JUMP_WRAP": ["0b1424", "13223c", "1d3457", "28466f", "345684", "446a99"], "JUMP_CLOTH": ["0c0d10", "15171b", "1f2227", "2a2e34", "353a41", "434950"]},  # Blue on dark slate.
+    {"JUMP_WRAP": ["08080a", "111114", "1b1b1f", "26262b", "323238", "404047"], "JUMP_CLOTH": ["241f1b", "39322b", "50473d", "645a4e", "776b5d", "8a7e6e"]},  # Black on ash brown.
+]
+COLORS |= {name: (None, JUMP_COLORS) for name in ("jumpmaster_blindfold", "jumpmaster_wraps", "jumpmaster_pants")}
+
+
+class Girth:
+    """How far it is round something at each height, if cloth is pulled tight round it: straight over every hollow."""
+
+    def __init__(self, polygons, mirrored=True):
+        """polygons: lists of spots. mirrored: whether they are only the right half."""
+        self.polygons, self.mirrored, self.known = [[Vector(p) for p in f] for f in polygons], mirrored, {}
+
+    def hull(self, z):
+        z = round(z, 4)
+        if z not in self.known:
+            spots = set()
+            for f in self.polygons:
+                for a, b in zip(f, f[1:] + f[:1]):
+                    if (a.z - z) * (b.z - z) <= 0 and a.z != b.z:
+                        at = a.lerp(b, (z - a.z) / (b.z - a.z))
+                        spots |= {(at.x, at.y), (-at.x, at.y)} if self.mirrored else {(at.x, at.y)}
+            spots, sides = sorted(spots), []
+            for way in (spots, spots[::-1]):
+                side = []
+                for p in way:
+                    while len(side) > 1 and (side[-1][0] - side[-2][0]) * (p[1] - side[-2][1]) - (side[-1][1] - side[-2][1]) * (p[0] - side[-2][0]) <= 0:
+                        side.pop()
+                    side.append(p)
+                sides += side[:-1]
+            xs, ys = [p[0] for p in sides], [p[1] for p in sides]
+            self.known[z] = [Vector(p) for p in sides], Vector(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+        return self.known[z]
+
+    def spot(self, turn, z, out=0.0):
+        """By degrees from the front."""
+        hull, middle = self.hull(z)
+        way = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn))))
+        far = 0
+        for a, b in zip(hull, hull[1:] + hull[:1]):
+            a, along = a - middle, b - a
+            across = way.x * along.y - way.y * along.x
+            if abs(across) > 1e-9:
+                t, u = (a.x * along.y - a.y * along.x) / across, (a.x * way.y - a.y * way.x) / across
+                if t > 0 and -1e-6 <= u <= 1 + 1e-6:
+                    far = max(far, t)
+        return Vector((*(middle + way * (far + out)), z))
+
+    def snug(self, turn, z, out=0.0, by=.014):
+        """The same, but it also stretches straight over what sticks out this far above and below."""
+        middle, here = self.middle(z), self.spot(turn, z, out)
+        most = max(((near := self.spot(turn, z + up)) - self.middle(z + up)).length + out - abs(up) * .25 for up in (-by, -by / 2, 0, by / 2, by))
+        return middle + (here - middle).normalized() * most
+
+    def middle(self, z):
+        return Vector((*self.hull(z)[1], z))
+
+
+def wind_on(cloth, title, stuff, place, middle, held, bands, count, tuck=None):
+    """Strips of cloth wound round something. Each leans another way, and its lower edge lies over the next.
+    place: (degrees, how far along, how far out) -> spot. bands: (from, to, lean, how far out). tuck: where the edges go, if not just under."""
+    tuck = tuck or (lambda turn, t: place(turn, t, -.005))
+    for b, (high, low, lean, out) in enumerate(bands):
+        at = lambda k, t: t + lean * math.cos(math.radians(k * 360 / count - 50 - b * 70))
+        for k in range(count):
+            turn = k * 360 / count
+            half = (high + low) / 2
+            spots = (tuck(turn, at(k, high)), place(turn, at(k, high), out + .003), place(turn, at(k, half), out + .005), place(turn, at(k, low), out + .007), tuck(turn, at(k, low)))
+            for r, spot in enumerate(spots):
+                cloth.add(f"{title}{b}_{r}_{k}", spot, held(spot, at(k, (high, high, half, low, low)[r])))
+        for k in range(count):
+            j = (k + 1) % count
+            for r in range(4):
+                names = [f"{title}{b}_{r}_{k}", f"{title}{b}_{r}_{j}", f"{title}{b}_{r + 1}_{j}", f"{title}{b}_{r + 1}_{k}"]
+                beside = (cloth.points[f"{title}{b}_2_{k}"] + cloth.points[f"{title}{b}_2_{j}"]) / 2  # The edges face along it, away from the strip.
+                cloth.face(names, stuff, beside if r in (0, 3) else middle((high + low) / 2))
+            cloth.edges.setdefault(stuff, []).append((cloth.points[f"{title}{b}_3_{k}"].copy(), cloth.points[f"{title}{b}_3_{j}"].copy()))
+
+
+TORSO = ("waist", "rib", "navel", "band", "side", "under", "pec", "blade", "sternum", "bust", "clav", "arm1p", "arm1t", "arm2p", "arm2t", "arm2v")
+
+
+def torso_skin():
+    """The polygons of his or her bare torso, and how the skin around a spot on it moves, evened out."""
+    called = {i: name for name, i in body.points.items()}
+    own = [f for f in body.faces if all(called[v].startswith(TORSO) for v in f)]
+    used = sorted({v for f in own for v in f})
+
+    def held(at, _=None):
+        total = {}
+        for v in used:
+            for sign, end in ((1, "_r"), (-1, "_l")):
+                far = (Vector((body.verts[v].x * sign, body.verts[v].y, body.verts[v].z)) - at).length
+                if far < .12:
+                    for bone, w in body.on_side(body.weights[v], end).items():
+                        total[bone] = total.get(bone, 0) + w * math.exp(-(far / .035)**2)
+        most = sorted(total.items(), key=lambda item: -item[1])[:4]
+        return {bone: w / sum(w for _, w in most) for bone, w in most}
+
+    return [[body.verts[v] for v in f] for f in own], held
+
+
+def jump_wrap(p, n, edges):
+    """Tones for wound cloth: dark under each edge, and worn pale along it."""
+    column, deep, row = (np.floor(v * paint_character.DENSITY + .5) for v in p.T)
+    chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+    far = plate_edge(p, edges)
+    tone = 3 + (n[:, 2] > .5) - (n[:, 2] < -.35)
+    tone = np.where(chance(np.floor((column + deep) / 6), row) > .88, tone - 1, tone)  # Creases along the strip.
+    shaded = plate_edge(p + (0, 0, .0085), edges)  # Right under the edge of the strip above.
+    tone = np.where((shaded < .0052) & (shaded < far), 1, tone)
+    tone = np.where(far < .0042, 4, tone)
+    return np.where(n[:, 2] < -.75, 1, tone)
+
+
+def jumpmaster_wraps(him=True):
+    """Cloth wound round his stomach, or her breasts, and round the forearms, wrists and palms. The fingers stay bare."""
+    cloth = Cloth()
+    WRAP, GLOVE = range(2)
+    called, letters = {i: name for name, i in body.points.items()}, "pqrstv"
+
+    # The glove under the strips, only over the palm and the back of the hand.
+    title = lambda name: name.split("_")[0].rstrip("0123456789") if "_" in name else "hand"
+    palm = [f for f in body.faces if all(called[v].startswith(("arm6", "palm", "index", "middle", "ring", "little", "thumb")) for v in f) and title(called[f[0]]) == "hand"]
+    heart = sum((body.verts[v] for f in palm for v in f), Vector()) / sum(len(f) for f in palm)
+    for f in palm:
+        for v in f:
+            if "glove_" + called[v] not in cloth.points:
+                at, around = body.verts[v], Vector()
+                for g in body.faces:
+                    if v in g:
+                        q = [body.verts[i] for i in g]
+                        normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+                        around += normal if normal.dot(sum(q, Vector()) / len(q) - heart) > 0 else -normal
+                cloth.add("glove_" + called[v], at + around.normalized() * (.004 if him else .003), body.weights[v])
+        cloth.face(["glove_" + called[v] for v in f], GLOVE, heart)
+
+    # Round the arm: 0 at the elbow's end of the forearm, 1 at the wrist, 2 at the knuckles.
+    rings = [[body.verts[body.points[f"{ring}{k}"]] for k in letters] for ring in ("arm5", "arm6", "palm")]
+    cores = [sum(ring, Vector()) / 6 for ring in rings]
+    step = lambda t: (min(int(max(t, 0)), 1), t - min(int(max(t, 0)), 1))
+
+    def core(t):
+        i, part = step(t)
+        return cores[i].lerp(cores[i + 1], part)
+
+    def on_arm(turn, t, out):
+        i, part = step(t)
+        k = turn / 60
+        a, b = int(k) % 6, (int(k) + 1) % 6
+        spots = [rings[i][j].lerp(rings[i + 1][j], part) for j in (a, b)]
+        at = spots[0].lerp(spots[1], k - int(k))
+        way = (at - core(t)).normalized()
+        return at + way * (out + (.003 if k != int(k) else 0))
+
+    def arm_held(_, t):
+        hand = float(np.interp(t, (.75, 1, 1.25), (0, .5, 1)))
+        return {bone: w for bone, w in (("forearm", 1 - hand), ("hand", hand)) if w > 0}
+
+    size = 1 if him else .6
+    bands = [(s, s + .27, .045 * (1 if b % 2 else -1), (.003 + .0015 * (b % 2)) * size) for b, s in enumerate(np.linspace(.08, .86, 5))]
+    bands += [(1.13, 1.45, .05, .006 * size), (1.40, 1.72, -.05, .0045 * size)]
+    wind_on(cloth, "arm", WRAP, on_arm, core, arm_held, bands, 12)
+    cloth.mirror()
+    cloth.edges[WRAP] += [tuple(Vector((-at.x, at.y, at.z)) for at in edge) for edge in cloth.edges[WRAP]]
+
+    skin, held = torso_skin()
+    girth = Girth(skin)
+    near = BVHTree.FromPolygons([p for f in skin for p in f] + [Vector((-p.x, p.y, p.z)) for f in skin for p in f],
+                                [tuple(range(s, s + len(f))) for s, f in zip(np.cumsum([0] + [len(f) for f in skin]).tolist(), skin)] +
+                                [tuple(range(s, s + len(f))) for s, f in zip((np.cumsum([0] + [len(f) for f in skin]) + sum(len(f) for f in skin)).tolist(), skin)])
+    if him:
+        low, high = lambda turn: 1.016, lambda turn: 1.205
+    else:  # Under the arms it has to be lower.
+        low = lambda turn: 1.186
+        high = lambda turn: float(np.interp(abs((turn + 180) % 360 - 180), (0, 45, 80, 110, 180), (1.326, 1.322, 1.296, 1.286, 1.296)))
+    height = lambda turn, t: high(turn) + (low(turn) - high(turn)) * t
+
+    def round_her(turn, t, out):
+        return girth.snug(turn, height(turn, t), out, .008)
+
+    def to_skin(turn, t):
+        at = round_her(turn, t, 0)
+        way = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+        hit = near.ray_cast(at + way * .02, -way, .12)[0]
+        return (hit or at) - way * .004
+
+    count = 5 if him else 4
+    lean = .045 if him else .035
+    bands = [(t, t + 1.25 / count, lean * (1 if b % 2 else -1), .002 + .002 * (b % 2)) for b, t in enumerate(np.linspace(lean, 1 - 1.25 / count - lean, count))]
+    wind_on(cloth, "body", WRAP, round_her, lambda t: Vector((0, 0, height(0, t))), held, bands, 32, to_skin)
+    spots = []
+    for f in skin:
+        normal = sum((a.cross(b) for a, b in zip(f, f[1:] + f[:1])), Vector()).normalized()
+        heart_ = sum(f, Vector()) / len(f)
+        normal = normal if normal.dot(heart_ - Vector((0, -.01, heart_.z))) > 0 else -normal
+        for a, b in zip(f, f[1:] + f[:1]):
+            for at in (a.lerp(heart_, .05), a.lerp(b, .5).lerp(heart_, .05), a.lerp(heart_, .5), heart_):
+                turn = math.degrees(math.atan2(at.x, at.y))
+                if low(turn) + .006 < at.z < high(turn) - .008:
+                    spots += [(at, normal), (Vector((-at.x, at.y, at.z)), Vector((-normal.x, normal.y, normal.z)))]
+    cloth.clear(WRAP, 0, 0, .004, over=spots)
+
+    def paint(p, n, stuff):
+        tone = jump_wrap(p, n, cloth.edges[WRAP])
+        return dye(JUMP_WRAP, np.where(stuff == GLOVE, 1 + (n[:, 2] > .3), tone))
+
+    return cloth.result(paint, exact=True)
+
+
+def wind_legs(cloth, stuff, like, high, low, count, foot):
+    """Binds the shins, over this cloth and the shoes, and the insteps. Before mirror(). foot: (its middle, where the strip goes, how wide it is)."""
+    called = {i: name for name, i in body.points.items()}
+    shin = [[body.verts[v] for v in f] for f in body.faces if all(called[v].startswith(("calf", "shin", "bend", "low", "cuff", "knee", "cap")) for v in f)]
+    girth = Girth([[cloth.points[n] for n in f] for f in cloth.polygons if max(cloth.points[n].z for n in f) < .41 and min(cloth.points[n].z for n in f) < .375] + shin, False)  # Not what hangs over them.
+    tree = tree_of(cloth, like)
+
+    def on_leg(turn, z, out):
+        at = girth.snug(turn, z, out, .022)
+        return Vector((max(at.x, .0015), at.y, at.z))
+
+    wide = (high - low) / count
+    bands = [(z, z - wide * 1.35, .007 * (1 if b % 2 else -1), .002 + .0015 * (b % 2)) for b, z in enumerate(np.linspace(high, low + wide * 1.35, count))]
+    wind_on(cloth, "shin", stuff, on_leg, girth.middle, lambda at, z: body.SHIN, bands, 14)
+    x, y, across = foot
+    lay_strap(cloth, "foot", stuff, tree, [Vector((x + math.cos(a) * across, y, .034 + math.sin(a) * .11)) for a in np.linspace(-.05, math.pi + .05, 9)], .024, .006)
+
+
+def wind_waist(cloth, stuff, low, high):
+    """The belt: cloth wound round the waist, knotted beside the middle, with two ends that swing. After mirror()."""
+    skin, held = torso_skin()
+    girth = Girth(skin + [[cloth.points[n] for n in f] for f in cloth.polygons if max(cloth.points[n].z for n in f) > .60])
+    wide = (high - low) * .62
+    bands = [(high, high - wide, .004, .005), (low + wide, low, -.004, .006), ((high + low + wide) / 2, (high + low - wide) / 2, .008, .008)]
+    skin_held = lambda at, z: held(at) if z > .97 else {"hips": .85, "spine": .15}
+    wind_on(cloth, "belt", stuff, girth.snug, lambda z: Vector((0, 0, z)), skin_held, bands, 32, lambda turn, z: girth.spot(turn, z, -.012))
+    turn, z = 24, (low + high) / 2
+    heart, way = girth.spot(turn, z, .016), Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+    side = Vector((way.y, -way.x, 0))
+    for r, (size, out) in enumerate(((1, -.012), (1.1, .010), (.60, .022))):
+        for k in range(8):
+            a = math.tau * (k + .5) / 8
+            cloth.add(f"knot{r}_{k}", heart + (side * math.cos(a) * .025 + Vector((0, 0, math.sin(a) * .022))) * size + way * out, held(heart))
+    for k in range(8):
+        j = (k + 1) % 8
+        for r in range(2):
+            cloth.face(f"knot{r}_{k} knot{r}_{j} knot{r + 1}_{j} knot{r + 1}_{k}", stuff, heart - way * .006)
+    cloth.face([f"knot2_{k}" for k in range(8)], stuff, heart - way * .006)
+    for i, (lean, long, lift) in enumerate(((.046, .25, .018), (-.024, .19, .024))):
+        spots, rows = [], 7
+        for r in range(rows):
+            t = r / (rows - 1)
+            level = z - .006 - long * t
+            at = girth.spot(turn, max(level, .62), lift + .004 * math.sin(t * 7 + i * 2)) + side * lean * t
+            spots.append(Vector((at.x, at.y, level)))
+        name = f"jumpend{i}"
+        cloth.strip(name, [spots[k] for k in (0, 2, 4, 6)])
+        weights = []
+        for r in range(rows):
+            at = r / 2 - .5
+            own = {f"{name}_{k}": max(0, 1 - abs(min(max(at, 0), 2) - k)) for k in range(3)}
+            weights.append({"hips": 1} if r == 0 else {bone: w for bone, w in own.items() if w > .001})
+        ribbon(cloth, name, stuff, [(at, side * (.017 + .005 * r / rows), way) for r, at in enumerate(spots)], weights, .005)
+
+
+def jump_cloth(p, n, kinds, edges, creases, bunch, leg):
+    """Paints the trousers. kinds: where the wraps, the shoes and their soles are. bunch: where the legs are gathered. leg: their middle there."""
+    wrap, shoe, sole = kinds
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+    front, back = n[:, 1] > .35, n[:, 1] < -.35
+    q = np.stack([side, forward, z], 1)
+    tone = 2 + np.where(n[:, 2] > .45, 1, np.where(n[:, 2] < -.35, -1, 0)) + threads(column, deep, row)
+    for where, lines in zip((front, back), creases):
+        tone = np.where(slashes(q - (0, 0, .009), where, lines, .0045), 4, tone)
+        tone = np.where(slashes(q, where, lines, .005), 0, tone)
+    low, high = bunch
+    turn = np.degrees(np.arctan2(forward - leg[1], side - leg[0])) % 360
+    fold, number = np.mod(turn, 24), np.floor(turn / 24)
+    top = low + (high - low) * (.45 + .55 * np.mod(number * .618, 1))  # They reach up by turns.
+    tone = np.where((z < top) & (fold < 6), 0, np.where((z < top - .008) & (fold > 11) & (fold < 17), 4, tone))
+    result = dye(JUMP_CLOTH, tone)
+    result = np.where(shoe[:, None], dye(JUMP_CLOTH, 1 + (n[:, 2] > .45) + ((np.mod(column, 5) == 0) & (z > .03))), result)
+    result = np.where(sole[:, None], dye(JUMP_SOLE, 1 + (n[:, 2] > .3) - (n[:, 2] < -.5)), result)
+    return np.where(wrap[:, None], dye(JUMP_WRAP, jump_wrap(p, n, edges)), result)
+
+
+def jumpmaster_pants():
+    """Baggy dark trousers that hang over the bindings just below the knee. From there cloth is wound tight round the shins and feet, over
+    soft shoes, and more of it round the waist as a belt."""
+    legs = [("hem", .765, (.120, .000), .112, .128, body.THIGH),
+            ("thigh", .640, (.136, -.004), .120, .134, body.THIGH),
+            ("over", .556, (.146, -.004), .126, .140, body.THIGH),
+            ("knee", .508, (.150, -.008), .128, .142, KNEE_WEIGHTS),
+            ("under", .455, (.153, -.022), .128, .140, body.SHIN),
+            ("bunch", .412, (.154, -.036), .118, .128, body.SHIN, .012, -90),
+            ("fall", .392, (.154, -.044), .102, .110, body.SHIN, .012, -90),
+            ("tuck", .405, (.153, -.046), .080, .086, body.SHIN),
+            ("calf", .370, (.151, -.050), .082, .088, body.SHIN),
+            ("mid", .300, (.155, -.056), .074, .082, body.SHIN),
+            ("low", .220, (.162, -.053), .056, .064, body.SHIN),
+            ("end", .160, (.168, -.047), .048, .058, body.SHIN)]
+    points, polygons, _, boots, weights = trousers(legs, [], None)
+    cloth = Cloth()
+    PANTS, SHOE, SOLE, WRAP = range(4)
+    for i, (at, weight) in enumerate(zip(points, weights)):
+        cloth.add(f"p{i}", at, weight)
+    for f, own in zip(polygons, boots):
+        cloth.polygons.append([f"p{i}" for i in f])
+        cloth.stuff.append(PANTS if not own else SOLE if max(points[i].z for i in f) < .0245 else SHOE)
+    wind_legs(cloth, WRAP, (SHOE, SOLE), .405, .096, 7, (.180, .040, .085))
+    cloth.mirror()
+    cloth.edges[WRAP] += [tuple(Vector((-at.x, at.y, at.z)) for at in edge) for edge in cloth.edges[WRAP]]
+    wind_waist(cloth, WRAP, .980, 1.042)
+    creases = ((((.030, .850), (.115, .800)), ((.040, .790), (.110, .735)), ((.050, .480), (.150, .455)), ((.150, .500), (.250, .468)), ((.160, .640), (.245, .610)), ((.060, .600), (.130, .575))),
+               (((.030, .815), (.120, .770)), ((.080, .530), (.190, .508)), ((.090, .490), (.180, .458)), ((.140, .640), (.230, .610))))
+
+    def paint(p, n, stuff):
+        return jump_cloth(p, n, (stuff == WRAP, stuff == SHOE, stuff == SOLE), cloth.edges[WRAP], creases, (.385, .470), (.153, -.030))
+
+    return cloth.result(paint, exact=True)
+
+
+def jumpmaster_blindfold():
+    """A strip of cloth tied over the eyes, with two very long ends that stream from the knot behind. Hair fits under the back of it."""
+    cloth = Cloth()
+    BAND, TIE = range(2)
+    verts, faces, weights = getattr(body, "HIS", (body.verts, body.faces, body.weights))
+    girth = Girth([[verts[v] for v in f] for f in faces if all(weights[v] == body.HEAD for v in f)])
+    ROUND = 32
+    middle = lambda turn: 1.706 - .030 * math.cos(math.radians(turn))  # Over the eyes, the tops of the ears, and higher behind.
+    room = lambda turn: float(np.interp(abs((turn + 180) % 360 - 180), (0, 28, 48, 180), (.001, .002, .0085, .0090)))
+
+    def at(turn, up, out):
+        """Level slices, as high as the band is there."""
+        return girth.spot(turn, middle(turn) + up, out)
+
+    rows = ((.027, -.006), (.026, .004), (.012, .0065), (.004, .0045), (-.010, .0070), (-.025, .0050), (-.026, -.006))
+    for r, (up, out) in enumerate(rows):
+        for k in range(ROUND):
+            turn = k * 360 / ROUND
+            cloth.add(f"band{r}_{k}", at(turn, up, out + (room(turn) if out > 0 else 0)), body.HEAD)
+    for k in range(ROUND):
+        j = (k + 1) % ROUND
+        level = middle(k * 360 / ROUND)
+        for r in range(len(rows) - 1):
+            inside = (0, .01, level - .2 if r == 0 else level + .2 if r == len(rows) - 2 else level)
+            cloth.face(f"band{r}_{k} band{r}_{j} band{r + 1}_{j} band{r + 1}_{k}", BAND, inside)
+        cloth.face(f"band0_{k} band0_{j} band{len(rows) - 1}_{j} band{len(rows) - 1}_{k}", BAND, (0, .01, level), True)  # The inside, for when nobody wears it.
+
+    back = at(180, 0, .016)
+    knot = back + Vector((0, -.006, 0))
+    for r, (size, y) in enumerate(((.95, .020), (1.05, -.002), (.60, -.013))):
+        for k in range(8):
+            a = math.tau * (k + .5) / 8
+            cloth.add(f"knot{r}_{k}", knot + Vector((math.cos(a) * .027 * size, y, math.sin(a) * .021 * size)), body.HEAD)
+    for k in range(8):
+        j = (k + 1) % 8
+        for r in range(2):
+            cloth.face(f"knot{r}_{k} knot{r}_{j} knot{r + 1}_{j} knot{r + 1}_{k}", BAND, knot)
+    cloth.face([f"knot2_{k}" for k in range(8)], BAND, knot)
+
+    # The ends, each in four lengths that hinge on one another.
+    dangles, where = [], {}
+    for side, sign, long in (("r", 1, .185), ("l", -1, .165)):
+        line = lambda t: knot + Vector((sign * (.012 + .030 * min(t, 1) + .010 * t), -.010, -.008 - long * t))
+        for i in range(4):
+            name = f"tie_{side}" + (f"_{i}" if i else "")
+            spots, last = [], i == 3
+            for s in (-.03, .33, .67, 1.0):
+                t = i + s
+                half = float(np.interp(t, (0, .5, 3, 4), (.011, .019, .023, .025)))
+                spots.append((line(max(t, 0)) + Vector((0, .0035 * math.sin(t * 4.2 + sign), 0)), Vector((half, 0, 0)), Vector((0, -1, 0))))
+            start = len(cloth.polygons)
+            ribbon(cloth, name, TIE, spots, body.HEAD, .0036 - .0003 * i)
+            if last:  # Cut at a slant.
+                for key in "ad":
+                    cloth.points[f"{name}3{key}"].z += .030 * sign
+            for f in cloth.polygons[start:]:
+                spot = sum((cloth.points[n] for n in f), Vector()) / len(f)
+                where[tuple(round(c, 4) for c in spot)] = name
+            dangles.append((name, name, line(i), (f"tie_{side}" + (f"_{i - 1}" if i > 1 else "")) if i else None))
+    spots = [(Vector(spot), name) for spot, name in where.items()]
+    owner = lambda here: min(spots, key=lambda own: (own[0] - here).length)[1]
+    hinges = [(name, lambda here, own=own: owner(here) == own, hinge, parent) for name, own, hinge, parent in dangles]
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+        chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+        tone = 3 + (n[:, 2] > .45) - (n[:, 2] < -.3)
+        level = z - (1.706 - .030 * (forward - .01) / np.maximum(np.hypot(side, forward - .01), 1e-6))
+        lines = np.floor(level * DENSITY + .5)
+        tone = np.where((stuff == BAND) & (chance(np.floor((column + deep) / 6), lines) > .84), 2, tone)  # Folds that run round.
+        tone = np.where((stuff == BAND) & (np.abs(level - .004) < .004), 1, tone)
+        tone = np.where((stuff == BAND) & (forward < -.112) & (np.mod(column + row, 3) == 0), 1, tone)  # The knot.
+        tie = 3 + (chance(column, np.floor(row / 9)) > .75) - (chance(column + 3, np.floor(row / 7)) > .72)
+        tie = np.where(np.abs(n[:, 1]) < .5, 2, tie)
+        return dye(JUMP_WRAP, np.where(stuff == TIE, tie, tone))
+
+    points, polygons, painted = cloth.result(paint, exact=True)[:3]
+    return points, polygons, painted, [s == TIE for s in cloth.stuff], None, None, hinges, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "greenwood_tunic", "greenwood_trousers", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor", "custard_cone", "knight_onesie"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "greenwood_tunic", "greenwood_trousers", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor", "custard_cone", "knight_onesie", "jumpmaster_blindfold", "jumpmaster_wraps", "jumpmaster_pants"]:
         build(name, *globals()[name]())
