@@ -11417,8 +11417,8 @@ blade0 blade2 blade3 blade1
     tube("rollin", "sleevein", LINING, facing=0)
 
     # --- The trunk, gathered a little over the belts
-    LEVELS = ((1.215, .196, .170, .133), (1.120, .188, .170, .126), (1.085, .182, .166, .120), (1.050, .174, .160, .112), (1.000, .182, .161, .126), (.950, .201, .166, .178), (.900, .214, .171, .192),
-              (.850, .228, .174, .194), (.780, .238, .180, .198), (.700, .246, .188, .202), (.560, .262, .202, .212))
+    LEVELS = ((1.215, .196, .170, .133), (1.120, .188, .170, .126), (1.085, .182, .172, .122), (1.050, .175, .172, .118), (1.000, .184, .177, .140), (.950, .201, .179, .178), (.900, .214, .180, .192),
+              (.850, .228, .181, .194), (.780, .238, .184, .198), (.700, .246, .188, .202), (.560, .262, .202, .212))
 
     def spot(turn, z, out=0.0):
         """Round his trunk, by degrees from the front, over the pants. Boxier than an ellipse."""
@@ -11648,7 +11648,8 @@ blade0 blade2 blade3 blade1
 
 
 def greenwood_trousers():
-    """Baggy olive trousers, bunched below the knee, and bound round the shins with crossed leather straps, over brown boots."""
+    """Baggy olive trousers, bunched below the knee, and bound round the shins with crossed leather straps, over brown boots.
+    The belt lies close to him, so that it fits under the tunic, which has belts of its own."""
     legs = [("hem", .765, (.119, .000), .106, .121, body.THIGH),
             ("thigh", .640, (.133, -.004), .104, .117, body.THIGH),
             ("over", .556, (.142, -.002), .104, .115, body.THIGH),
@@ -11660,7 +11661,7 @@ def greenwood_trousers():
     folds = [(.285, .073, .084, .006, 60, ()), (.240, .070, .080, .006, 240, ()), (.205, .062, .072, 0, 90, ()), (.172, .066, .076, .005, 90, ()), (.146, .057, .066, 0, 90, ())]
     points, polygons, _, boots, weights = trousers(legs, folds, None)
     cloth = Cloth()
-    PANTS, BOOT, STRAP = range(3)
+    PANTS, BOOT, STRAP, BELT, BUCKLE = range(5)
     for i, (at, weight) in enumerate(zip(points, weights)):
         cloth.add(f"p{i}", at, weight)
     for f, own in zip(polygons, boots):
@@ -11679,6 +11680,23 @@ def greenwood_trousers():
         lay_strap(cloth, title, STRAP, on, [round_leg(90 + way * (k * 30), .372 - .208 * k / 24) for k in range(25)], .0085, .005 if way > 0 else .0065)
     cloth.mirror()
     edges = cloth.edges[STRAP]
+
+    # The waist goes on up from the hips, with the belt round it and loops over that.
+    ROUND, MIDDLE = 36, 1.012
+    for r, z in enumerate((.955, .985, 1.015, 1.040, 1.038)):
+        for k in range(ROUND):
+            cloth.add(f"waist{r}_{k}", waist(k * 360 / ROUND, z, .013 if r == 0 else .007 if r < 4 else -.004), waist_weight(z))
+    for r in range(4):
+        for k in range(ROUND):
+            j = (k + 1) % ROUND
+            cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", PANTS, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
+    place = lambda turn, up, out: waist(turn, MIDDLE + up, .007 + out)
+    belt(cloth, "belt", BELT, place, lambda at: waist_weight(at.z), .016, .006, ROUND)
+    north_buckle(cloth, "buckle", BUCKLE, place(0, 0, .002), (0, 1, 0), (0, 0, 1), .025, .023, waist_weight(MIDDLE))
+    for turn in (28, 80, 140, -28, -80, -140):
+        out = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+        ribbon(cloth, f"loop{turn}", PANTS, [(place(turn, up, lift), Vector((out.y, -out.x, 0)) * .007, out) for up, lift in ((-.024, .002), (-.017, .009), (.017, .009), (.024, .002))], waist_weight(MIDDLE), .005)
+    belted = cloth.edges[BELT]
 
     def paint(p, n, stuff):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
@@ -11708,6 +11726,9 @@ def greenwood_trousers():
         tone = np.where((np.floor((forward + .062) * DENSITY + .5) == 0) & within(.026, .12), 1, tone)
         tone = np.where(z < .0245, 0, np.where(within(.026, .034), 1, tone))
         result = np.where((stuff == BOOT)[:, None], dye(GREEN_LEATHER, tone), result)
+        result = np.where((np.abs(z - MIDDLE + .020) < .005)[:, None] & (stuff == PANTS)[:, None] & (side < .2)[:, None], dye(GREEN_OLIVE, np.zeros(len(p))), result)  # In the shade of the belt.
+        result = np.where((stuff == BELT)[:, None], dye(GREEN_LEATHER, north_leather(p, n, belted, False)), result)
+        result = np.where((stuff == BUCKLE)[:, None], dye(GREEN_GOLD, 1 + (n[:, 2] > -.2) + (n[:, 2] > .5) - (n[:, 2] < -.6)), result)
         far = plate_edge(q, edges)
         return np.where((stuff == STRAP)[:, None], dye(GREEN_LEATHER, np.where(far < .004, 1, 2) + (n[:, 2] > .4)), result)
 
