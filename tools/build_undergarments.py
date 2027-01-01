@@ -156,27 +156,9 @@ def plaid(p, n, soft, _):
 HEATHER = ["4b4c4f", "68696c", "808184", "929396", "a3a4a7"]
 
 
-FUR = {"K": "141013", "N": "4b464e", "D": "2c2625", "B": "433a38", "G": "625a55", "H": "8f847b", "R": "6b5344", "T": "a67f5f", "L": "c9a884", "V": "cdc4b6", "W": "f0ebe1", "O": "c97a1c", "Y": "ffc93c"}
-
-
-def wolf(p, n, soft, _):
-    """Snug boxer briefs in flecked grey, with a wolf's face printed in front, cut off by the waistband and the legs."""
-    result = male.color(p, n, soft, np.zeros(len(p), bool))
-    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    pixel, ahead = 1 / male.DENSITY, forward > 0
-    on = lambda distance: np.abs(distance) < pixel * .55
-    row, along = np.floor(z * male.DENSITY + .5).astype(int), round_waist(p, n)
-    worn = (row >= 96) & (row <= 127) & (side < .25)
-    weave = 2.5 + .8 * soft[:, 2]
-    weave -= ~ahead & on(side)
-    weave -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
-    weave -= (row == 97) + 1.2 * (row == 124)  # The hem, and the shade under the waistband.
-    weave = np.where(row >= 125, 3.2, weave)
-    flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
-    cloth = np.clip(pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None], 0, 255)
-    result = np.where(worn[:, None], cloth, result)
-    # The right half, from the middle out.
-    FACE = """
+# The faces that can be printed on the boxer briefs: the colours, then the right half, from the middle out.
+BEASTS = [
+    ({"K": "141013", "N": "4b464e", "D": "2c2625", "B": "433a38", "G": "625a55", "H": "8f847b", "R": "6b5344", "T": "a67f5f", "L": "c9a884", "V": "cdc4b6", "W": "f0ebe1", "O": "c97a1c", "Y": "ffc93c"}, """
 GGHVHGGGHHGBBDD
 GGHVWVVWVGGBDDD
 GHVWVDDVVGBDDDB
@@ -195,7 +177,86 @@ NHNKVV
 KKKKV
 KKKK
 KKK
-"""
+"""),  # Wolf.
+    ({"K": "17110f", "A": "dd7a26", "S": "ad531b", "L": "f2a04c", "W": "f3ede2", "V": "cfc4b4", "P": "dd8a84", "Q": "a04c4a", "Y": "e9d24a"}, """
+KAAKKKAAKKAAKAA
+AAKAAAKKAAKKAAA
+KKAAWWWWAAAKKAK
+AAAWWWWWWAKAAKK
+LAAKKKKKWWAAKK
+LAKKYYKKWAKKA
+LASKKKKWWAAAK
+LASSKWWWAKKK
+LLASAWWAAAAK
+LLASAAAKKKAW
+LLAASAWAAKKW
+LLAASWWWWKW
+PPPSWWKWWWV
+PPPQWWWWKV
+QPQWWKWWV
+KQWWWWWV
+KWWWWKV
+KKKWWV
+"""),  # Tiger.
+    ({"K": "17110f", "M": "4f2a16", "R": "754120", "O": "a2602a", "D": "b47c38", "T": "d79f50", "L": "efc680", "W": "f5e8cf", "P": "9a5a50", "Q": "6b3934", "Y": "ffc93c"}, """
+LTTTTTDDORMRMMR
+TTDTTDTDDORRMRM
+LTDTLLLTDORMRRM
+TTDLLWLLTDORMRR
+LTDKKKKKLDORRMR
+LTTKYYKKLTDORM
+LLTDKKKWLTDORR
+LLTDDWWLTDORMR
+LLTTDLLTTDORM
+LLTTDTTTDORRM
+LLTTDTLLDORM
+LTTTDLWWDORM
+PPPPLWWWORM
+PQPPWWWWORM
+QPPKWDWWRM
+KPKWWWDWRM
+KKWDWWORM
+KKKWWORM
+"""),  # Lion.
+    ({"K": "141013", "N": "4b464e", "D": "3f2415", "B": "5f3a22", "M": "7b4e2e", "L": "a07044", "T": "c39664", "C": "dab686", "E": "c97a1c"}, """
+MBMBBMBBDBBDBDD
+BMBMBBMBBDBBDBD
+MBBMMMBBMBDBBDB
+MMBMLLMBBMBDBD
+LMMBKKKDBBMBBD
+LMBDKEKDMBBDB
+LMMBDKDMBMBBD
+LLMMBBMMBBDB
+LLMMBMMBMBBD
+CLLMMBBMBBD
+CCLLMMBBMBD
+CCTTLMMBBBD
+NNNTTLMBBD
+NCNKTTLMBD
+KNKKKTTLMD
+KKKKKTTLB
+KKKKTTLD
+DKTTTLD
+"""),  # Bear.
+]
+
+
+def wolf(p, n, soft, _):
+    """Snug boxer briefs in flecked grey, with a beast's face printed in front, cut off by the waistband and the legs."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    row, along = np.floor(z * male.DENSITY + .5).astype(int), round_waist(p, n)
+    worn = (row >= 96) & (row <= 127) & (side < .25)
+    weave = 2.5 + .8 * soft[:, 2]
+    weave -= ~ahead & on(side)
+    weave -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
+    weave -= (row == 97) + 1.2 * (row == 124)  # The hem, and the shade under the waistband.
+    weave = np.where(row >= 125, 3.2, weave)
+    flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
+    cloth = np.clip(pick(HEATHER, weave) + np.round((flecks - .5) * 14)[:, None], 0, 255)
+    result = np.where(worn[:, None], cloth, result)
     face, column = FACE.split(), np.floor(side * male.DENSITY + .5).astype(int)
     print_ = [face[123 - r][c] if f and 0 <= 123 - r < len(face) and c < len(face[123 - r]) else "." for r, c, f in zip(row, column, ahead & (n[:, 1] > .3))]
     fur = np.array([[int(FUR.get(mark, "000000")[i:i + 2], 16) for i in (0, 2, 4)] for mark in print_])
@@ -203,7 +264,9 @@ KKK
 
 
 def save_wolf():
-    save("cosmetics", "wolf", 0, lambda: unwrap(*layout["male"], wolf)[0])
+    global FUR, FACE
+    for number, (FUR, FACE) in enumerate(BEASTS):
+        save("cosmetics", "wolf", number, lambda: unwrap(*layout["male"], wolf)[0])
 
 
 def thrall(p, n, soft, _):
