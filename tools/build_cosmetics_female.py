@@ -4149,17 +4149,16 @@ def azure_pixels(p):
 
 
 def azure_lily(u, v, size):
-    """Her emblem: a spear of a leaf between two curled ones, tied together, with a pointed root. Its middle is where it is tied."""
+    """Her emblem, a plain lily: a broad leaf between two that droop outwards, a band, and a short foot. Its middle is the band."""
     u, v = np.abs(u) / size, v / size
-    mark = u < np.interp(v, (.02, .10, .42, .70, 1.15), (0, .10, .23, .13, 0))
-    mark |= (np.abs(v) < .085) & (u < .36)
-    mark |= u < np.interp(v, (-.95, -.55, -.16, -.10), (0, .15, .06, 0))
+    mark = u < np.interp(v, (.02, .10, .50, 1.10), (0, .12, .25, 0))
+    mark |= (np.abs(v) < .09) & (u < .34)
+    mark |= u < np.interp(v, (-.62, -.60, -.16, -.10), (0, .24, .08, 0))
     at = np.stack([u, v], 1)
-    for path, wide in ((((.10, .14), (.34, .24), (.56, .46), (.60, .68), (.47, .78), (.38, .66)), .088), (((.10, -.18), (.28, -.28), (.40, -.44), (.33, -.54)), .070)):
-        for a, b in zip(path, path[1:]):
-            a, b = np.array(a), np.array(b)
-            t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-            mark |= np.linalg.norm(at - a - t[:, None] * (b - a), axis=1) < wide
+    for a, b, wide in (((.16, .16), (.42, .50), .10), ((.42, .50), (.60, .26), .10)):
+        a, b = np.array(a), np.array(b)
+        t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        mark |= np.linalg.norm(at - a - t[:, None] * (b - a), axis=1) < wide
     return mark
 
 
@@ -4208,7 +4207,7 @@ def azure_plate():
             own = "bare_" if all(name.startswith(bare) for name in names) else "own_"  # Her own skin again, over whatever undergarment is painted there.
             for name in names:
                 if own + name not in cloth.points:
-                    cloth.add(own + name, let_out(name, .0015 if own == "bare_" else .007 if skin(name).z > 1.34 or name.startswith("arm") else .0005 if name.startswith(("rib", "waist", "navel", "band", "side")) else .003, inside), held(name))
+                    cloth.add(own + name, let_out(name, .0015 if own == "bare_" else .011 if name in ("base1", "base2", "clav1", "clav2") else .007 if skin(name).z > 1.34 or name.startswith("arm") else .0005 if name.startswith(("rib", "waist", "navel", "band", "side")) else .003, inside), held(name))
             cloth.face([own + name for name in names], BARE if own == "bare_" else BLUE, inside(sum((body.verts[v] for v in f), Vector()) / len(f)))
 
     def on_chest(x, z, out):
@@ -4222,7 +4221,7 @@ def azure_plate():
     COLS = (0, .012, .024, .036, .048, .060)
     for r, (high, out) in enumerate(((1.388, .008), (1.374, .016), (1.358, .012), (1.343, .017), (1.326, .012))):
         for c, x in enumerate(COLS):
-            x *= (.72, .9, 1, 1.06, 1.1)[r]
+            x *= (1.0, 1.18, 1.3, 1.38, 1.44)[r]
             at = on_chest(x, high + (.012 * x / .06 if r == 4 else 0) - (.005 if r == 4 and c % 2 else 0), out + (.005 if c % 2 else 0))
             cloth.add(f"bib{r}_{c}", (x, at.y, at.z), {"chest": .85, "head": .15} if r == 0 else chest)
             cloth.add(f"bib{r}_{c}_in", (x, at.y - .007, at.z), {"chest": .85, "head": .15} if r == 0 else chest)
@@ -4244,7 +4243,7 @@ def azure_plate():
 
     nod = lambda t: {"chest": .65 * (1 - t) + .05 * t, "head": .35 * (1 - t) + .95 * t}
     for k in range(7):
-        wing = (0, .020, .024, .018, .013, .011, .010)[k]
+        wing = (0, .032, .038, .030, .023, .020, .018)[k]
         for name, t, out, up in (("col_b", 0, .011, -.014 if k < 4 else .004), ("col_m", .45, .008, 0), ("col_t", .88 if k else .62, .009 + wing * .3, .003), ("col_w", .62 if k else .55, .012 + wing, -.004), ("col_u", .55, .010 + wing * .35, -.002)):
             cloth.add(f"{name}{k}", neck(k, t, out) + Vector((0, 0, up)), nod(t))
     for k in range(6):
@@ -4293,7 +4292,7 @@ def azure_plate():
     dip = lambda t, low: low * max(0, 1 - t / 32)
     cloth.plate("waist", [[spot(t, z, out + (.003 if t == 0 else 0)) for t in TURNS] for z, out in ((1.184, .005), (1.150, .006), (1.114, .007), (1.080, .008), (1.052, .011))], {"spine": 1}, WAIST, lambda at: Vector((0, -.006, at.z)))
     cloth.plate("fauld", [[spot(t, z - dip(t, low) + (.5 - abs((t / 45) % 1 - .5)) * wave, out + (.004 if t == 0 else 0)) for t in TURNS]
-                          for z, out, low, wave in ((1.074, .0125, .006, 0), (1.046, .014, .010, 0), (1.016, .016, .018, .004), (.984, .021, .030, .016))], {"hips": 1}, FAULD, lambda at: Vector((0, -.006, at.z)), lining=LINING)
+                          for z, out, low, wave in ((1.074, .0125, .006, 0), (1.046, .014, .010, 0), (1.016, .016, .028, .004), (.984, .021, .058, .016))], {"hips": 1}, FAULD, lambda at: Vector((0, -.006, at.z)), lining=LINING)
     cloth.plate("drop", [[spot(36 + wide * k, z, out + .004 * (1 - abs(k))) for k in (-1, -.5, 0, .5, 1)] for z, wide, out in ((1.014, 7, .024), (.992, 12, .027), (.966, 12, .030), (.942, 7.5, .031), (.920, .6, .030))], {"hips": 1}, DROP, lambda at: Vector((0, -.006, at.z)), lining=LINING)
 
     # --- The shoulders: three plates that slide over each other, with a raised guard beside the neck.
@@ -4737,10 +4736,10 @@ def azure_greaves():
         return row
 
     middle = lambda at: leg(at.z)
-    # A clasp that holds the tights, on the front of each thigh above the cuff.
+    # A clasp that holds the tights, in the middle of each thigh above the cuff.
     rows = []
     for z, wide in ((.800, .5), (.784, 8), (.762, 13), (.742, 12), (.722, 9)):
-        rows.append([on_thigh(24 + wide * k, z, .007 + .003 * (1 - abs(k))) for k in (-1, -.5, 0, .5, 1)])
+        rows.append([on_thigh(wide * k, z, .007 + .003 * (1 - abs(k))) for k in (-1, -.5, 0, .5, 1)])
     cloth.plate("clasp", rows, {"thigh": 1}, CLASP, middle, lip=.007)
     # Steel: two plates on the thigh, the knee with a disc on each side, and a closed greave with a ridge.
     cloth.plate("cuisse", [wrap(.690, .067, .073, 130, .004, 0), wrap(.655, .065, .071, 130, .006, 0), wrap(.618, .060, .066, 126, .008, .004), wrap(.590, .057, .063, 120, .008, .006, point=.016)], {"thigh": 1}, CUISSE, middle, lining=LINING)
@@ -4876,7 +4875,7 @@ def azure_greaves():
             if own_ < SHOE and own_ not in (FAN, CLASP):
                 tone = cut(front & (np.abs(off) < .0022) & (n[:, 2] > -.6), 5)
             if own_ == CLASP:
-                tone = np.where((rim > .006) & azure_lily(np.radians(turn - 24) * .065, z - .758, .019), 0, tone)
+                tone = np.where((rim > .006) & line(turn, 2.5), 5, tone)  # Too small for a lily: a plain ridge.
             elif own_ == CUISSE:
                 tone = cut(front & azure_lily(off, z - .634, .036), 0)
             elif own_ == KNEE:
