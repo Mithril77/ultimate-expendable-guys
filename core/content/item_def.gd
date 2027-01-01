@@ -66,7 +66,7 @@ extends Resource
 @export var uses_ammo := false
 ## Loaded capacity / shots (0 = infinite).
 @export var shots := 1
-## Seconds it takes to reload in modes where reloading is allowed.
+## Seconds it takes to reload.
 @export var reload_seconds := 1.5
 ## If above 0, holding right click zooms into a scope at this vertical FOV.
 @export var scope_fov := 0.0

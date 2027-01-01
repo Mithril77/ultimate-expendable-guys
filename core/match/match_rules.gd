@@ -49,8 +49,6 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var gear_from_round := 0
 ## How many items a player can carry.
 @export var slots := 2
-## Whether ammo weapons have their max ammo and can be reloaded. When false, their max ammo is 0.
-@export var allow_reload := false
 @export var score_seconds := 8.0
 ## From the end of the fight until the scores come up, while the screen goes dark.
 @export var fade_seconds := 2.0

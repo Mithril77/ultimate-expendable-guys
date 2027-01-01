@@ -1233,16 +1233,9 @@ func set_jetpack_fuel(player_id: int, fuel: int, blasts: Array[Dictionary] = [],
 	return true
 
 
-func _can_player_reload(player_id: int) -> bool:
-	if rules.allow_reload:
-		return true
-	var map_def: MapDef = Registry.maps.get(next_map)
-	return map_def != null and map_def.builder_allow_reload and is_builder(player_id)
-
-
-## Max ammo for `item` under the current mode and map rules (0 when reloading is off).
-func max_ammo_of(item: ItemDef, player_id := 0) -> int:
-	return item.shots if item != null and item.uses_ammo and _can_player_reload(player_id) else 0
+## Max ammo for `item`, or 0 if it is not an ammo weapon.
+func max_ammo_of(item: ItemDef) -> int:
+	return item.shots if item != null and item.uses_ammo else 0
 
 
 ## Whether `player_id` can reload the ammo weapon in their hand.
@@ -1250,17 +1243,15 @@ func can_reload(player_id: int) -> bool:
 	var held := held_item(player_id)
 	if not can_act(player_id) or held == null or not held.uses_ammo:
 		return false
-	var max_ammo := max_ammo_of(held, player_id)
-	return max_ammo > 0 and ammo_of(player_id) < max_ammo
+	return ammo_of(player_id) < max_ammo_of(held)
 
 
-## Refills the ammo weapon in hand up to its max ammo. Returns true if it did.
+## Refills the ammo weapon in hand, as often as wanted. Returns true if it did.
 func reload(player_id: int) -> bool:
 	if not can_reload(player_id):
 		return false
 	var player: Dictionary = players[player_id]
-	var held := held_item(player_id)
-	player.fired[player.active] = maxi(0, held.shots - max_ammo_of(held, player_id))
+	player.fired[player.active] = 0
 	return true
 
 

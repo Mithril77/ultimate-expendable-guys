@@ -371,7 +371,7 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 
 func test_a_crossbow_has_four_shots() -> void:
 	var state := _fighter_with([&"crossbow", &"bat"])
-	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 0])
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 4])
 	check(state.shoot(1) and state.shoot(1) and state.shoot(1), "loaded")
 	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
 	check_equal(state.ammo_of(1), 1)
@@ -384,12 +384,11 @@ func test_a_crossbow_has_four_shots() -> void:
 	check_equal(state.ammo_of(1), 0)
 	check(not state.shoot(1), "nothing left to shoot")
 	check(state.attack_of(1, false) == null, "empty ammo weapon does nothing")
-	check(not state.can_reload(1) and not state.reload(1), "cannot reload when max ammo is 0")
+	check(state.reload(1) and state.ammo_of(1) == 4, "an empty weapon reloads to full")
 
 
-func test_ammo_reloading_follows_mode_rules() -> void:
+func test_ammo_weapons_reload_without_limit() -> void:
 	var state := _fighter_with([&"flintlock", &"slingshot"])
-	state.rules.allow_reload = true
 	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [1, 1])
 	check(not state.can_reload(1), "already full")
 	check(state.shoot(1) and state.ammo_of(1) == 0, "flintlock fires its single round")
@@ -1499,15 +1498,14 @@ func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
 	check_equal(state.players[b].slots[0], &"hunting_rifle")
 	state.tick(state.rules.countdown_seconds, Registry.props)
-	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [4, 4])
+	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b))], [4, 4])
 	check(state.shoot(b), "builder hunting rifle fires its round")
 	check_equal(state.ammo_of(b), 3)
-	check(state.can_reload(b) and state.reload(b), "builder can reload on Sky Switchback")
+	check(state.can_reload(b) and state.reload(b), "builder can reload")
 	check_equal(state.ammo_of(b), 4)
 	state.players[r].slots[0] = &"hunting_rifle"
 	state.players[r].fired[0] = 1
-	check_equal(state.max_ammo_of(state.held_item(r), r), 0)
-	check(not state.can_reload(r), "runners still cannot reload on Sky Switchback")
+	check(state.can_reload(r), "runners can reload too")
 
 
 func test_knocked_out_drop_everything_but_what_their_role_needs() -> void:

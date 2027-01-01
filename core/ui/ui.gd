@@ -361,7 +361,7 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d%%" % clampi(fuel, 0, 100)
 	elif held_ammo != null and held_ammo.uses_ammo and held_ammo.shots > 0:
 		_ammo.visible = true
-		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
+		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo)]
 	else:
 		_ammo.visible = false
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))

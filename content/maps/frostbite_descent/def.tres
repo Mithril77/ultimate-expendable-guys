@@ -11,4 +11,3 @@ sound_material = &"stone"
 ambience = &"wind_loop"
 builder_vs_runners = true
 builder_weapon = &"hunting_rifle"
-builder_allow_reload = true
