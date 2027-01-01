@@ -5,4 +5,4 @@
 [node name="DunceCap" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("model")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.104, -1.692, 0.01)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.119, -1.692, 0.01)

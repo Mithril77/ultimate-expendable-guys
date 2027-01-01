@@ -8215,45 +8215,32 @@ def traffic_cone():
 
 
 def dunce_cap():
-    """A tall rolled paper cone that says DUNCE downwards, tight round the head and tipped back, its tip a little bent. Over thick hair it is wider."""
+    """A tall rolled paper cone that says DUNCE downwards, tight round the head and tipped back, its tip a little bent."""
     cloth = Cloth()
     LINING, PAPER = range(2)
     HEAD, TALL, TIP = {"head": 1}, .500, math.radians(6)
-    rim, turns, skull = Vector((0, .010, 1.708)), np.arange(16) * 22.5 + 11.25, bare_skull()
+    rim, turns = Vector((0, .010, 1.708)), np.arange(16) * 22.5 + 11.25
     STEPS = np.linspace(0, TALL, 101)
     lean = np.radians(np.interp(STEPS, (0, .395, .430, TALL), (0, 0, 10, 15)))
     ups = np.stack([np.sin(lean), -.35 * np.sin(lean), np.cos(lean)], 1)
     ups /= np.linalg.norm(ups, axis=1)[:, None]
     middles = np.cumsum(ups, 0) * STEPS[1] - ups[0] * STEPS[1]
     back = np.array(Matrix.Rotation(TIP, 3, "X"))
-    way = lambda turn: Vector(back @ np.array((abs(math.sin(math.radians(turn))), math.cos(math.radians(turn)), 0)))  # The skull is only the right half.
 
-    def reach(turn, hair):
-        """How wide the rim has to be this way, for the whole head to fit in the cone above it."""
-        wide = 0
-        for h in np.arange(0, .13, .01):
-            axis = rim + Vector(back @ np.array((0, 0, h)))
-            skin = max(skull.ray_cast(axis, way(turn + off))[3] or 0 for off in (-8, 0, 8))
-            if skin:
-                wide = max(wide, (skin + (BAND_ROOM + .011 if hair else .014)) / (1 - h / TALL))
-        return wide
-
-    fits = [{t: reach(t, hair) for t in turns} for hair in (False, True)]
-    over = {}
+    def reach(turn):
+        """How wide the rim is this way: as tight as a straight cone can be over any hair, all of which squeeze() presses flat."""
+        ahead, side = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        return (abs(side / .120) ** 2.6 + abs(ahead / (.146 if ahead > 0 else .126)) ** 2.6) ** (-1 / 2.6)
 
     def add(name, turn, h, less=0):
         k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
         up, a = Vector(ups[k]), math.radians(turn)
-        spots = []
-        for fit, bulge in zip(fits, (0, float(np.interp(h, (0, .050, .100, .200, .300), (0, .012, .024, .014, 0))))):
-            wide = fit[turn] + (.005 - fit[turn]) * h / TALL + bulge - less  # Hair is thickest over the crown.
-            flat = Vector((0, 0, 1)).rotation_difference(up) @ Vector((math.sin(a) * wide, math.cos(a) * wide, 0))
-            spots.append(rim + Vector(back @ np.array(Vector(middles[k]) + flat)))
-        cloth.add(name, spots[0], HEAD)
-        over[name] = spots[1]
-        return spots[0]
+        wide = reach(turn) + (.005 - reach(turn)) * h / TALL - less
+        flat = Vector((0, 0, 1)).rotation_difference(up) @ Vector((math.sin(a) * wide, math.cos(a) * wide, 0))
+        cloth.add(name, rim + Vector(back @ np.array(Vector(middles[k]) + flat)), HEAD)
+        return cloth.points[name]
 
-    outer, inner = [(h, 0) for h in (0, .050, .100, .200, .300, .395, .430, TALL)], [(h, .005) for h in (0, .050, .100, .200)]
+    outer, inner = [(h, 0) for h in (0, .100, .200, .300, .395, .430, TALL)], [(h, .005) for h in (0, .100, .200)]
     for title, heights, stuff in (("out", outer, PAPER), ("in", inner, LINING), ("edge", [outer[0], inner[0]], PAPER)):
         rows = [[add(f"{title}{r}_{c}", t, *height) for c, t in enumerate(turns)] for r, height in enumerate(heights)]
         for r in range(len(rows) - 1):
@@ -8300,7 +8287,7 @@ def dunce_cap():
         return dye(DUNCE, np.where(stuff == LINING, 2, np.where(ink, 0, tone)))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
-    return points, polygons, painted, second, None, None, None, list(over.values()), False
+    return points, polygons, painted, second, None, None, None, None, False
 
 
 if __name__ == "__main__":
