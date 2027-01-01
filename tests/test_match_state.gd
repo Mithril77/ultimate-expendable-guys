@@ -1298,6 +1298,25 @@ func test_last_standing_over_several_rounds() -> void:
 	check_equal([state.players[1].score, state.players[2].score], [1, 2])
 
 
+func test_who_won_the_round() -> void:
+	var state := MatchState.new(Registry.modes[&"last_standing"].rules, LastStandingObjective.new())
+	for id in [1, 2]:
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	check_equal(state.round_winners().size(), 0) # Both still stand.
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	state.damage(1, 999)
+	check_equal(state.round_winners(), [2])
+	state.damage(2, 999)
+	check_equal(state.round_winners().size(), 0)
+	var sides := _bvr_match(3)
+	sides._begin_fight()
+	check_equal(sides.round_winners(), [sides.builder_id])
+	sides.tick(sides.rules.countdown_seconds, Registry.props)
+	sides.finish(sides.runner_ids()[0])
+	check_equal(sides.round_winners(), sides.runner_ids())
+
+
 func test_what_is_dealt_can_be_put_away() -> void:
 	var state := MatchState.new()
 	for i in 300:
