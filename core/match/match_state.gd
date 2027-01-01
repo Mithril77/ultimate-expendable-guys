@@ -73,6 +73,8 @@ var props: Array = []
 var items: Array = []
 ## Seconds until everyone is dealt another item, in modes that do.
 var next_deal := 0.0
+## How often items have been handed out this match, which is what raises the rarity in modes that do. Only the server rolls.
+var deals := 0
 ## Seconds left before players may move or act at the start of a fight.
 var hold_left := 0.0
 ## Builder vs Runners: peer ids of the builders, the runners' collective score and history, the target score,
@@ -456,6 +458,7 @@ func start_match(prop_defs: Dictionary) -> bool:
 	_joined.clear()
 	_anchors.clear()
 	round_number = 0
+	deals = 0
 	_forget_teams()
 	for id: int in players.keys():
 		if players[id].sit_out:
@@ -1436,6 +1439,7 @@ func hand_out(delta: float, prop_defs: Dictionary, spots: Dictionary) -> bool:
 	next_deal += rules.deal_seconds
 	for id: int in living_ids():
 		give_item(id, _random_item(prop_defs), spots.get(id, Vector3.ZERO))
+	deals += 1
 	return true
 
 
@@ -1970,12 +1974,13 @@ func _set_phase(next: Phase, seconds: float) -> void:
 	hold_left = rules.countdown_seconds if next == Phase.FIGHT else 0.0
 
 
-## Rolls for a tier first, then for a prop within it.
+## Rolls for a tier first, then for a prop within it. Rarer tiers get likelier as the match goes on.
 func _random_prop(prop_defs: Dictionary) -> StringName:
 	var tiers := {}
 	for id: StringName in prop_defs:
 		if prop_defs[id].weight > 0.0:
 			tiers.get_or_add(prop_defs[id].rarity, []).append(id)
-	var chances := tiers.keys().map(func(rarity: int) -> float: return rules.rarity_chances[rarity])
+	var by_rarity := rules.rarity_chances_at(deals if rules.deal_seconds > 0.0 else maxi(round_number - 1, 0))
+	var chances := tiers.keys().map(func(rarity: int) -> float: return by_rarity[rarity])
 	var tier: Array = tiers.values()[_rng.rand_weighted(chances)]
 	return tier[_rng.rand_weighted(tier.map(func(id: StringName) -> float: return prop_defs[id].weight))]

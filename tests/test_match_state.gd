@@ -49,6 +49,15 @@ func test_picking_is_first_come_first_served() -> void:
 	check_equal(state.phase, Phase.PLACE)
 
 
+func test_rarity_ramps_up_over_a_match() -> void:
+	var rules := MatchRules.new()
+	check_equal(rules.rarity_chances_at(0), rules.rarity_chances)
+	var late := rules.rarity_chances_at(rules.rarity_ramp)
+	check_equal(late, rules.late_rarity_chances)
+	check(late[2] > late[1] and late[1] > late[0], "rare ends up ahead, then uncommon")
+	check_equal(rules.rarity_chances_at(100), late)
+
+
 func test_rarity_decides_what_is_dealt() -> void:
 	var state := MatchState.new()
 	state.rules.rarity_chances = [0.0, 1.0, 0.0]

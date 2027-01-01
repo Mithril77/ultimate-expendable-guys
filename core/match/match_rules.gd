@@ -25,8 +25,12 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var spare_offers := 2
 ## For testing: everyone picks from a list of every prop, instead of a few dealt at random.
 @export var pick_any := false
-## Relative chance of each PropDef.Rarity, common first.
-@export var rarity_chances: Array[float] = [60.0, 30.0, 10.0]
+## Relative chance of each PropDef.Rarity, common first, when a match starts, halfway up the ramp and at its end.
+@export var rarity_chances: Array[float] = [80.0, 18.0, 2.0]
+@export var mid_rarity_chances: Array[float] = [35.0, 45.0, 20.0]
+@export var late_rarity_chances: Array[float] = [15.0, 30.0, 55.0]
+## Rounds into a match until the late chances apply, or deals where there is a `deal_seconds`.
+@export var rarity_ramp := 7
 ## How long the props tumble into the tray before anyone may pick.
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
@@ -87,6 +91,18 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 
 func has_teams() -> bool:
 	return pig_basketball or team_deathmatch
+
+
+## The rarity chances `steps` rounds or deals into a match.
+func rarity_chances_at(steps: int) -> Array[float]:
+	var along := clampf(float(steps) / maxi(rarity_ramp, 1), 0.0, 1.0) * 2.0
+	var from := rarity_chances if along < 1.0 else mid_rarity_chances
+	var to := mid_rarity_chances if along < 1.0 else late_rarity_chances
+	var weight := along if along < 1.0 else along - 1.0
+	var chances: Array[float] = []
+	for i in from.size():
+		chances.append(lerpf(from[i], to[i], weight))
+	return chances
 
 
 ## The highest fall tier a fall of `distance` metres reaches, or -1 for a harmless one.
