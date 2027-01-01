@@ -8724,8 +8724,8 @@ HIS_PIG = HIS_HOODIE | dict(
     legs=((.770, .112, .004, .032, body.THIGH), (.670, .121, .002, .032, body.THIGH), (.570, .135, .001, .032, body.THIGH), (.508, .141, .000, .032, None), (.440, .145, -.020, .034, body.SHIN), (.340, .152, -.048, .034, body.SHIN),
           (.245, .161, -.048, .046, body.SHIN), (.190, .168, -.046, .062, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
     crotch=.775, ground=0, splay=.10, hoof=((0, .184, .070, .208, -.130), (.018, .184, .078, .216, -.138), (.060, .184, .078, .208, -.138), (.100, .182, .072, .150, -.130), (.135, .176, .062, .060, -.118), (.165, .171, .052, .020, -.104)),
-    hooded=((1.545, .128, .142, -.134), (1.600, .143, .152, -.146), (1.660, .153, .154, -.152), (1.740, .151, .152, -.150), (1.810, .135, .140, -.136), (1.862, .104, .108, -.106), (1.892, .062, .064, -.066), (1.904, .020, .024, -.026)),
-    opening=(1.548, 1.752, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.812, .060, .040, .026), eyes=(48, 1.824, .0225), cheeks=(58, 1.640, .024), ears=(Vector((.006, -.010, 1.858)), 1.2), tail=(.985, 1.0),
+    hooded=((1.545, .128, .142, -.134), (1.600, .143, .152, -.146), (1.660, .149, .153, -.150), (1.730, .145, .150, -.146), (1.782, .126, .132, -.128), (1.818, .094, .096, -.096), (1.839, .055, .055, -.058), (1.846, .018, .020, -.022)),
+    opening=(1.548, 1.738, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.797, .060, .040, .026), eyes=(50, 1.806, .0225), cheeks=(58, 1.640, .024), ears=(Vector((.000, -.022, 1.802)), 1.2), tail=(.985, 1.0),
     neck=[((0, 0.15, 1.425), {"chest": 1}), ((0.06, 0.14, 1.436), {"chest": 1}), ((0.108, 0.07, 1.492), {"chest": 1}), ((0.146, -0.011, 1.526), {"chest": 1}), ((0.108, -0.118, 1.508), {"chest": 1}), ((0, -0.138, 1.484), {"chest": 1})],
     belly_patch=(1.075, .115, .165), zipper=(.900, 1.416), cuffs=(.172, 0))
 
@@ -8888,15 +8888,18 @@ def pig_onesie(shape=HIS_PIG):
 
     # A flat, padded felt snout over the brow, and big buttons for eyes.
     high, wide, tall, long = shape["snout"]
-    start = on_hood(0, high).y
+    base = on_hood(0, high)  # It leans back with the slope of the hood there.
+    upward = (on_hood(0, high + .010) - on_hood(0, high - .010)).normalized().lerp(Vector((0, 0, 1)), .35).normalized()
+    outward = Vector((0, upward.z, -upward.y))
+    on_snout = lambda across, rise, ahead: base + Vector((across, 0, 0)) + upward * rise + outward * ahead
     for r, (ahead, size) in enumerate(((-.022, 1.0), (long * .40, 1.04), (long * .85, .98), (long, .84))):
         for c in range(9):
             a = math.pi * c / 8
-            cloth.add(f"snout{r}_{c}", (0 if c in (0, 8) else math.sin(a) * wide * size, start + ahead, high + math.cos(a) * tall * size), body.HEAD)
+            cloth.add(f"snout{r}_{c}", on_snout(0 if c in (0, 8) else math.sin(a) * wide * size, math.cos(a) * tall * size, ahead), body.HEAD)
     for r in range(3):
         for c in range(8):
-            cloth.face([f"snout{r}_{c}", f"snout{r}_{c + 1}", f"snout{r + 1}_{c + 1}", f"snout{r + 1}_{c}"], SNOUT, (0, start + long / 3, high))
-    cloth.face([f"snout3_{c}" for c in range(9)], SNOUT, (0, start - .03, high))
+            cloth.face([f"snout{r}_{c}", f"snout{r}_{c + 1}", f"snout{r + 1}_{c + 1}", f"snout{r + 1}_{c}"], SNOUT, on_snout(0, 0, long / 3))
+    cloth.face([f"snout3_{c}" for c in range(9)], SNOUT, on_snout(0, 0, -.03))
     turn, z, round_ = shape["eyes"]
     eye = on_hood(turn, z)
     out = (eye - Vector((0, axis, z - .035))).normalized()
@@ -8933,7 +8936,7 @@ def pig_onesie(shape=HIS_PIG):
     cloth.face([f"ear{len(ear) - 1}_{k}" for k in range(6)], EAR, ear[-2][0])
     # Thick thread: round the snout, the face, the ears and the cheeks, and along the seams of the hood.
     threads = []
-    patchwork_stitches(threads, [Vector((math.sin(a) * wide * .80, start + long, high + math.cos(a) * tall * .80)) for a in np.linspace(.12, math.pi - .12, 13)], 7, .012)
+    patchwork_stitches(threads, [on_snout(math.sin(a) * wide * .82, math.cos(a) * tall * .82, long) for a in np.linspace(.12, math.pi - .12, 13)], 5, .013)
     for line in sewn:
         patchwork_stitches(threads, line, 7, .013)
     turn, z, cheek_size = shape["cheeks"]
@@ -9012,10 +9015,10 @@ def pig_onesie(shape=HIS_PIG):
         rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4)
         lining = 7 - (plate_edge(q, rim_line) > .05)
         snout = 4 + shade
-        up_, across_ = z - shape["snout"][0], side
-        nostril = (n[:, 1] > .9) & ((((across_ - .30 * wide) / (.13 * wide)) ** 2 + (up_ / (.36 * tall)) ** 2) < 1)
-        snout = np.where(n[:, 1] > .9, 10, 9 + (n[:, 2] > -.2))
-        snout = np.where(nostril | (sewn_ & (n[:, 1] > .9)), 6, snout)  # Embroidered.
+        up_, across_, padded = (q - np.array(base)) @ np.array(upward), side, n @ np.array(outward) > .9
+        nostril = padded & ((((across_ - .30 * wide) / (.13 * wide)) ** 2 + (up_ / (.30 * tall)) ** 2) < 1)
+        snout = np.where(padded, 10, 9 + (n[:, 2] > -.2))
+        snout = np.where(nostril | (sewn_ & padded), 6, snout)  # Embroidered.
         off = q - np.array(eye)
         u, v = off @ np.array(along), off @ np.array(up)
         eyes = np.where(np.hypot(u, v) > round_ * .74, 13, 14)
@@ -9031,7 +9034,6 @@ def pig_onesie(shape=HIS_PIG):
             [stuff == SLEEVE, stuff == CUFF, stuff == LINING, stuff == HOOD, stuff == RIM, stuff == SNOUT, stuff == EYE, stuff == EAR, stuff == INNER_EAR, stuff == HOOF, stuff == TAIL],
             [arm, rib, lining, hood, rolled, snout, eyes, ear, np.full(len(p), 8), hooves, tail], tone))
 
-    start_y = on_hood(0, high).y
     return cloth.result(paint, exact=True)
 
 
