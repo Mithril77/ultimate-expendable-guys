@@ -3045,7 +3045,7 @@ def feud(name):
 
 
 COLISEUM = PROPS.parent / "maps/coliseum"
-COLISEUM_MODELS = {"pillar_tall": 1024, "pillar_short": 1024, "gibbet": 512, "gate": 1024, "cell_0": 1024, "cell_1": 1024, "cell_2": 1024, "cell_3": 1024, "cell_glow": 256}
+COLISEUM_MODELS = {"pillar_gallows": 1024, "pillar_tall": 1024, "pillar_short": 1024, "gibbet": 512, "gate": 1024, "cell_0": 1024, "cell_1": 1024, "cell_2": 1024, "cell_3": 1024, "cell_glow": 256}
 TRAVERTINE = ["2b2724", "3f3934", "564e47", "6e655b", "85796c", "9a8d7d", "aea08e", "c3b6a2"]
 
 
@@ -3102,12 +3102,16 @@ def pillar_tall():
     return trap_pillar(6.6, 7)
 
 
+def pillar_gallows():
+    return trap_pillar(10.6, 12)
+
+
 def pillar_short():
     return trap_pillar(3.3, 3)
 
 
 def gibbet():
-    """The beam that holds a hanging cage, sticking out of a tall pillar along +X. Origin under the pillar."""
+    """The beam that holds a hanging cage, sticking out of a gallows pillar along +X. Origin 4 m above the pillar's foot."""
     boards = [Board(box(-.95, 2.35, 6.0, 6.24), -.12, .12), Board([(.5, 4.8), (.72, 4.8), (1.75, 6.02), (1.5, 6.02)], -.08, .08, -.05),
         Board(box(1.9, 2.1, 5.97, 6.27), -.15, .15, stone="iron"), Board(box(.62, .74, 5.94, 6.3), -.16, .16, stone="iron")]
     return [(boards, [], STANDING, HERE)]

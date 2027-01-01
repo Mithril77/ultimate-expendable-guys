@@ -1,5 +1,5 @@
 extends Node3D
-## What happens in the Coliseum: the gates of the cells open a while after the start, cages full of creatures hang over the arena and drop one
+## What happens in the Coliseum: the gates of the cells open when the countdown ends, cages full of creatures hang over the arena and drop one
 ## by one, and late in the round the dens at both ends let out monsters that find whoever is left. Only the server decides; the others are
 ## told at which tick it happens.
 
@@ -7,14 +7,13 @@ const Arena := preload("res://content/maps/coliseum/arena.gd")
 const GATE := [preload("res://content/maps/coliseum/gate.obj"), preload("res://content/maps/coliseum/gate.png")]
 const CAGE := &"hanging_cage"
 
-const OPENS_AFTER := 5.0 ## Seconds after the countdown.
-const HUNT_AFTER := 90.0 ## Seconds after that until the dens open.
+const HUNT_AFTER := 90.0 ## Seconds after the cells until the dens open.
 const LIFT_SPEED := 5.0
 
 ## What is in the cages, each time in another order.
 const CAPTIVES: Array[Array] = [[&"pig", &"pig"], [&"skeleton"], [&"zombie"], [&"rat", &"rat", &"rat"], [&"pony"], [&"skeleton", &"skeleton"], [&"wolf"], [&"zombie", &"rat"]]
-const HANGS_AT := 2.0 ## The height of a cage's origin,
-const FALL := 2.28 ## and how far it drops.
+const HANGS_AT := 6.0 ## The height of a cage's origin,
+const FALL := 6.28 ## and how far it drops.
 const FALL_SPEEDUP := 20.0 ## In m/s².
 const FLOOR := 0.39 ## Of a cage, above its origin.
 const WARNING := 1.4 ## Seconds that a cage shakes before it drops.
@@ -171,7 +170,7 @@ func _run(game: Match, delta: float) -> void:
 	_keep_caged(game)
 	if opens == NEVER:
 		if game.state.hold_left <= 0.0:
-			_begin.rpc(NetworkTime.tick + roundi(OPENS_AFTER / NetworkTime.ticktime))
+			_begin.rpc(NetworkTime.tick + 1)
 		return
 	var time := _since(opens)
 	if time < 0.0:

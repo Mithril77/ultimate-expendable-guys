@@ -6,10 +6,9 @@ const Kit := preload("res://content/modes/racers/kit.gd")
 const STONE := preload("res://content/maps/coliseum/ashlar.png")
 const BOARDS := preload("res://content/maps/dust_gulch/boards.png")
 const PAINT := preload("res://content/maps/downtown_dash/paint.png")
-const PILLARS := {
-	true: [preload("res://content/maps/coliseum/pillar_tall.obj"), preload("res://content/maps/coliseum/pillar_tall.png")],
-	false: [preload("res://content/maps/coliseum/pillar_short.obj"), preload("res://content/maps/coliseum/pillar_short.png")],
-}
+const PILLAR_GALLOWS := [preload("res://content/maps/coliseum/pillar_gallows.obj"), preload("res://content/maps/coliseum/pillar_gallows.png")]
+const PILLAR_TALL := [preload("res://content/maps/coliseum/pillar_tall.obj"), preload("res://content/maps/coliseum/pillar_tall.png")]
+const PILLAR_SHORT := [preload("res://content/maps/coliseum/pillar_short.obj"), preload("res://content/maps/coliseum/pillar_short.png")]
 const GIBBET := [preload("res://content/maps/coliseum/gibbet.obj"), preload("res://content/maps/coliseum/gibbet.png")]
 const FURNITURE: Array[Array] = [
 	[preload("res://content/maps/coliseum/cell_0.obj"), preload("res://content/maps/coliseum/cell_0.png")],
@@ -316,19 +315,20 @@ func _painted(picture: Texture2D) -> StandardMaterial3D:
 # --- Pillars ---
 
 func _put_pillars() -> void:
+	var gallows: Array[Transform3D] = []
 	var tall: Array[Transform3D] = []
 	var short: Array[Transform3D] = []
 	var beams: Array[Transform3D] = []
 	for one in GALLOWS:
 		var place := Transform3D(Basis(Vector3.UP, 0.0 if one[1] > 0 else PI), Vector3(one[0].x, 0, one[0].y))
-		tall.append(place)
-		beams.append(place)
-		kit.solid_box(place, Vector3(1.5, 6.0, 0), Vector3(1.7, 0.24, 0.24))
+		gallows.append(place)
+		beams.append(place.translated(Vector3.UP * 4.0))
+		kit.solid_box(place, Vector3(1.5, 10.0, 0), Vector3(1.7, 0.24, 0.24))
 	for i in TALL.size():
 		tall.append(Transform3D(Basis(Vector3.UP, i % 2 * PI / 2.0), Vector3(TALL[i].x, 0, TALL[i].y)))
 	for i in SHORT.size():
 		short.append(Transform3D(Basis(Vector3.UP, i % 2 * PI / 2.0), Vector3(SHORT[i].x, 0, SHORT[i].y)))
-	for group: Array in [[PILLARS[true], tall, 6.6], [PILLARS[false], short, 3.3]]:
+	for group: Array in [[PILLAR_GALLOWS, gallows, 10.6], [PILLAR_TALL, tall, 6.6], [PILLAR_SHORT, short, 3.3]]:
 		_show_many(group[0], group[1])
 		for place: Transform3D in group[1]: # Its foot, its shaft and its head.
 			kit.solid_box(place, Vector3.ZERO, Vector3(1.48, 0.4, 1.48))
