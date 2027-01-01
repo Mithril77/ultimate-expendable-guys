@@ -70,6 +70,7 @@ func _ready() -> void:
 	move_child(_tricks, _dark.get_index())
 	add_child(_arcade)
 	move_child(_arcade, _website.get_index())
+	_arcade.achieved.connect(game.earn)
 	_arcade.closed.connect(func() -> void: _at_arcade = false)
 	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
 	add_child(popups)

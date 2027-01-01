@@ -32,7 +32,8 @@ func pop(achievement: StringName) -> void:
 	panel.add_child(words)
 	_line(words, "Achievement unlocked!", 14, GOLD)
 	_line(words, Collection.ACHIEVEMENTS[achievement].title, 24, Color("fff5db"))
-	_line(words, "Unlocked: %s" % Collection.rewards(achievement), 20, Color("ded1b8"))
+	if Collection.rewards(achievement) != "":
+		_line(words, "Unlocked: %s" % Collection.rewards(achievement), 20, Color("ded1b8"))
 	add_child(panel)
 	panel.modulate.a = 0.0
 	var tween := panel.create_tween()

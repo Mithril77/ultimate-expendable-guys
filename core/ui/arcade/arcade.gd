@@ -3,6 +3,7 @@ extends Control
 ## The lobby's arcade machine from up close, with a menu of games that slides down over its screen. Only on the local player's machine.
 
 signal closed
+signal achieved(achievement: StringName)
 
 ## Every game on the machine. `id` is what its best result is saved under, which is a percentage, or seconds if it is `timed`.
 const GAMES: Array[Dictionary] = [
@@ -165,6 +166,7 @@ func _fill_menu() -> void:
 func _play(game: Dictionary) -> void:
 	_stop()
 	_game = game.script.new()
+	_game.achieved.connect(achieved.emit)
 	_view.add_child(_game)
 	if _menu_down:
 		_toggle_menu()

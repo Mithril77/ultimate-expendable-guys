@@ -35,6 +35,8 @@ var _song: AudioStreamPlayer
 
 func _ready() -> void:
 	button_label = "Jump (Space)"
+	if _best >= 100: # From before there was an achievement for it.
+		achieved.emit(&"beat_sir_square")
 	_start()
 
 
@@ -100,6 +102,8 @@ func _exit_tree() -> void:
 
 
 func _save() -> void:
+	if _run.won:
+		achieved.emit(&"beat_sir_square")
 	if _percent() > _best:
 		_best = _percent()
 		ArcadeGame.save_best(GAME, _best)

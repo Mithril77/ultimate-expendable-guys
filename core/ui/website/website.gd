@@ -337,7 +337,8 @@ func _build_achievements() -> void:
 		if not done:
 			continue
 		_text(words, Collection.ACHIEVEMENTS[id].description, 22, Color.WHITE)
-		_text(words, "Unlocked: %s" % Collection.rewards(id), 22, LIME)
+		if Collection.rewards(id) != "":
+			_text(words, "Unlocked: %s" % Collection.rewards(id), 22, LIME)
 
 
 # --- Parts -----------------------------------------------------------------

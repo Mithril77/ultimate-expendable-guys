@@ -2,6 +2,8 @@ class_name ArcadeGame
 extends Control
 ## A game on the lobby's arcade machine. It draws itself on a screen of SIZE pixels, and stands still while the menu is down.
 
+signal achieved(achievement: StringName)
+
 const SIZE := Vector2i(320, 180)
 const FILE := "user://arcade.cfg"
 

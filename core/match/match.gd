@@ -309,6 +309,11 @@ func blow_up_host() -> void:
 		_receive_achievement(&"click_ad")
 
 
+## For what the local player achieves outside of a match, such as on the arcade machine.
+func earn(achievement: StringName) -> void:
+	_receive_achievement(achievement)
+
+
 ## Starts the match for everyone in the lobby.
 func request_start() -> void:
 	if multiplayer.is_server():

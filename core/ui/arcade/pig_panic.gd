@@ -4,6 +4,7 @@ extends ArcadeGame
 const GAME := "pig_panic"
 const FONT := preload("res://core/ui/theme/fonts/jersey_15.ttf")
 const AGAIN_AFTER := 1.0
+const GOAL := 360.0 ## Seconds to last for the achievement.
 const CARD := Vector2(92, 84)
 const NOTICE := 2.5 ## Seconds that a warning stays.
 const INK := Color("17110f")
@@ -63,6 +64,8 @@ var _song: AudioStreamPlayer
 func _ready() -> void:
 	stick_label = "Move (WASD)"
 	button_label = "Choose (Space)"
+	if _best >= GOAL: # From before there was an achievement for it.
+		achieved.emit(&"survive_pig_panic")
 	if _textures.is_empty():
 		for id in PICTURES:
 			_textures[id] = _paint(PICTURES[id], id in [&"pig", &"rat", &"king", &"skeleton"])
@@ -107,9 +110,12 @@ func _play(delta: float) -> void:
 		way = Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")
 	_notice_left -= delta
 	_owed += minf(delta, 0.1)
+	var before := _run.time
 	while _owed >= PigPanicRun.STEP:
 		_owed -= PigPanicRun.STEP
 		_run.step(way)
+	if _run.time >= GOAL and before < GOAL:
+		achieved.emit(&"survive_pig_panic")
 	for event in _run.events:
 		if event in SOUNDS:
 			Sfx.play_flat(SOUNDS[event], QUIETER.get(event, 0.0))

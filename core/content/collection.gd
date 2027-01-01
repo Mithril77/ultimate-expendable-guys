@@ -5,7 +5,7 @@ extends RefCounted
 ## cosmetic are unlocked together.
 
 const FILE := "user://collection.cfg"
-## What the website on the laptop lists. A cosmetic's `achievement` is one of these.
+## What the website on the laptop lists. A cosmetic's `achievement` is one of these. Not each of them gives one.
 const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"extract_pig": {title = "Bring Home the Bacon", description = "Reach the finish alive with the pig."},
 	&"extract_pony": {title = "Ride Off into the Sunset", description = "Reach the finish alive with the pony."},
@@ -13,6 +13,8 @@ const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"win_match": {title = "Top of the Pot", description = "Win a match."},
 	&"click_ad": {title = "100% Real", description = "Click the ad for free skins."},
 	&"killed_by_skeleton": {title = "Bone Appetit", description = "Get killed by a skeleton."},
+	&"beat_sir_square": {title = "Fair and Square", description = "Finish Sir Square on the arcade machine."},
+	&"survive_pig_panic": {title = "Hog Wild", description = "Last 6 minutes in Pig Panic on the arcade machine."},
 }
 
 
