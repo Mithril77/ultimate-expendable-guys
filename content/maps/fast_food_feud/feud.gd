@@ -227,7 +227,7 @@ func _furnish(place: Transform3D, style: Dictionary) -> void:
 ## Battlements all round, and a tower at both front corners.
 func _crown_keep(place: Transform3D, style: Dictionary) -> void:
 	for side: Array in [[0.0, HALF], [PI, HALF], [PI / 2.0, Vector2(HALF.y, HALF.x)], [-PI / 2.0, Vector2(HALF.y, HALF.x)]]:
-		var at := _turned(place, side[0], Vector3(0, ROOF, side[1].y - 0.15))
+		var at := _turned(place, side[0], Vector3.ZERO).translated_local(Vector3(0, ROOF, side[1].y - 0.15))
 		_battlements(at, side[1].x * 2.0, style.wall)
 	_battlements(place.translated_local(Vector3(0, ROOF + 2.9, HALF.y + 0.05)), 5.6, style.wall)
 	for x: float in [-1.0, 1.0]:
