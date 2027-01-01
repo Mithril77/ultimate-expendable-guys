@@ -29,8 +29,10 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var rarity_chances: Array[float] = [80.0, 18.0, 2.0]
 @export var mid_rarity_chances: Array[float] = [35.0, 45.0, 20.0]
 @export var late_rarity_chances: Array[float] = [15.0, 30.0, 55.0]
-## Rounds into a match until the late chances apply, or deals where there is a `deal_seconds`.
+## Rounds into a match until the late chances apply.
 @export var rarity_ramp := 7
+## Where there is a `deal_seconds`, this much fighting counts as a round for the ramp.
+@export var rarity_step_seconds := 30.0
 ## How long the props tumble into the tray before anyone may pick.
 @export var roll_seconds := 2.0
 @export var pick_seconds := 15.0
@@ -93,7 +95,7 @@ func has_teams() -> bool:
 	return pig_basketball or team_deathmatch
 
 
-## The rarity chances `steps` rounds or deals into a match.
+## The rarity chances `steps` rounds into a match.
 func rarity_chances_at(steps: int) -> Array[float]:
 	var along := clampf(float(steps) / maxi(rarity_ramp, 1), 0.0, 1.0) * 2.0
 	var from := rarity_chances if along < 1.0 else mid_rarity_chances

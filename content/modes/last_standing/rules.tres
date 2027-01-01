@@ -8,7 +8,6 @@ min_players = 1
 win_score = 1
 rounds = 1
 deal_seconds = 10.0
-rarity_ramp = 12
 slots = 4
 fight_seconds = 0.0
 countdown_seconds = 5.0

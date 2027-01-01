@@ -73,8 +73,8 @@ var props: Array = []
 var items: Array = []
 ## Seconds until everyone is dealt another item, in modes that do.
 var next_deal := 0.0
-## How often items have been handed out this match, which is what raises the rarity in modes that do. Only the server rolls.
-var deals := 0
+## Seconds of fighting this match in modes that hand out items, which is what raises their rarity. Only the server rolls.
+var dealing_seconds := 0.0
 ## Seconds left before players may move or act at the start of a fight.
 var hold_left := 0.0
 ## Builder vs Runners: peer ids of the builders, the runners' collective score and history, the target score,
@@ -458,7 +458,7 @@ func start_match(prop_defs: Dictionary) -> bool:
 	_joined.clear()
 	_anchors.clear()
 	round_number = 0
-	deals = 0
+	dealing_seconds = 0.0
 	_forget_teams()
 	for id: int in players.keys():
 		if players[id].sit_out:
@@ -1433,13 +1433,13 @@ func drop_all(player_id: int, spot: Vector3, yaw := 0.0) -> void:
 func hand_out(delta: float, prop_defs: Dictionary, spots: Dictionary) -> bool:
 	if phase != Phase.FIGHT or rules.deal_seconds <= 0.0 or hold_left > 0.0:
 		return false
+	dealing_seconds += delta
 	next_deal -= delta
 	if next_deal > 0.0:
 		return false
 	next_deal += rules.deal_seconds
 	for id: int in living_ids():
 		give_item(id, _random_item(prop_defs), spots.get(id, Vector3.ZERO))
-	deals += 1
 	return true
 
 
@@ -1980,7 +1980,7 @@ func _random_prop(prop_defs: Dictionary) -> StringName:
 	for id: StringName in prop_defs:
 		if prop_defs[id].weight > 0.0:
 			tiers.get_or_add(prop_defs[id].rarity, []).append(id)
-	var by_rarity := rules.rarity_chances_at(deals if rules.deal_seconds > 0.0 else maxi(round_number - 1, 0))
+	var by_rarity := rules.rarity_chances_at(int(dealing_seconds / rules.rarity_step_seconds) if rules.deal_seconds > 0.0 else maxi(round_number - 1, 0))
 	var chances := tiers.keys().map(func(rarity: int) -> float: return by_rarity[rarity])
 	var tier: Array = tiers.values()[_rng.rand_weighted(chances)]
 	return tier[_rng.rand_weighted(tier.map(func(id: StringName) -> float: return prop_defs[id].weight))]

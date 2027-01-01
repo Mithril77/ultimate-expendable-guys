@@ -132,7 +132,7 @@
 | How many props are on offer | One per player plus two spare, each time; slow pickers get a leftover |
 | Hiding placements | No; props appear as soon as they are placed |
 | Does the map reset between rounds | No, props pile up until the match ends |
-| Rarity chances | Rise over a match. Round 1 is 80% common, 18% uncommon, 2% rare; round 4 to 5 about 35/45/20; from round 8 on 15/30/55. In Last One Standing each deal is a step, and the top comes after 12 deals, counted across rounds. Then any prop of that rarity alike |
+| Rarity chances | Rise over a match. Round 1 is 80% common, 18% uncommon, 2% rare; round 4 to 5 about 35/45/20; from round 8 on 15/30/55. In Last One Standing every 30 s of fighting counts as a round, added up across rounds, so the top comes after 3.5 minutes. Then any prop of that rarity alike |
 | Winning the match | First to 25 points, checked after each round; most points wins if several get there. There is no limit on rounds for now |
 | Rounds and timers | 2 s for the screen to go dark after a round, 8 s for scores, 2 s for the tray to settle, 15 s to pick, 45 s to place, 5 minutes to fight |
 | Player count | 1 to 8 |
