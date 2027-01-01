@@ -1,6 +1,6 @@
 extends "res://content/maps/farm/field.gd"
 ## Two rival burger places across a highway from each other: Ivory Keep, a little white castle, in the west, and Colby's, with its
-## blue roof and frozen custard, in the east. In front of each stands a truck of the other. Everything that
+## blue roof and frozen custard, in the east. A truck of each stands in the middle of the highway. Everything that
 ## matters in a fight is the same for both, turned half round the middle of the map.
 
 const Kit := preload("res://content/modes/racers/kit.gd")
@@ -18,7 +18,7 @@ const HALF := Vector2(8, 6) ## Of a restaurant: to its sides, and to its front a
 const THICK := 0.2
 const DOOR := 2.8 ## The height of doors and windows.
 const ROOF := 4.0
-const TRUCK := 23.0 ## From the middle of the highway to the trucks.
+const TRUCK := 4.5 ## From the middle of the highway to the trucks standing on it.
 
 ## Where things are in feud_signs.png, in metres.
 const SIGN_SHEET := 16.0
@@ -37,7 +37,7 @@ const STONE := Color("c9b79a")
 
 ## In the eastern lanes, and again in the western ones, turned half round: [what, X, Z, degrees to the left, which paint].
 const TRAFFIC: Array[Array] = [
-	["car", 3.9, -12, 8, 0], ["van", 8.6, 4, 0, 2], ["taxi", 4.4, 14, 24, 0], ["car", 8.4, -21, -6, 3], ["cones", 5.5, 9, 0, 0], ["car", 8.8, 24, 3, 5],
+	["car", 3.9, -12, 8, 0], ["van", 8.6, 4, 0, 2], ["taxi", 4.4, 14, 24, 0], ["car", 8.4, -21, -6, 3], ["cones", 5.5, 10, 0, 0], ["car", 8.8, 24, 3, 5],
 	["car", 25, 20, 0, 1], ["car", 37, 20, 180, 4], ["car", 31, -20, 180, 2], ["van", 42, -20, 0, 0],
 ]
 
