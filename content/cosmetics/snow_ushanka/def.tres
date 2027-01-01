@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/snow_ushanka/snow_ushanka.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/snow_ushanka/snow_ushanka_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/snow_ushanka/snow_ushanka_2.png" id="color_2"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Snow Ushanka"
+slot = &"hat"
+rarity = 1
+shared = true
+hair_fit = 1
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2")])
+swatches = Array[Color]([Color(0.427, 0.302, 0.702, 1), Color(0.294, 0.322, 0.361, 1), Color(0.439, 0.490, 0.408, 1)])

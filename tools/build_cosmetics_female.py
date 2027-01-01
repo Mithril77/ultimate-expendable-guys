@@ -163,7 +163,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7059,6 +7059,101 @@ def hot_dog():
         stockings(cloth, stuff, .200)
 
     return cosmetics.hot_dog(HER_HOT_DOG, limbs)
+
+
+# Her snowboarding outfit is in his colours, with the first two the other way round.
+swapped = lambda tones: tones[5:10] + tones[:5] + tones[10:]
+cosmetics.SNOW = swapped(cosmetics.SNOW)
+cosmetics.COLORS |= {name: ("SNOW", [swapped(tones) for tones in cosmetics.OTHER_SNOW]) for name in ("snow_jacket", "snow_tights")}
+HER_SNOW_JACKET = HER_HOODIE | dict(
+    thick=.019, clear=(1.17, 1.40), more={"clav2": .022, "arm1p": .025, "arm0q": .020, "arm1q": .024, "arm1r": .026, "arm1s": .023, "trap0": .017},
+    own={"pec0": (0, .148, 1.262), "pec1": (.078, .152, 1.260), "pec2": (.128, .086, 1.258)},
+    rows=cosmetics.puffed((1.195, 1.122, 1.049, .976, .915, .890), [
+        (1.195, ((0, .146), (.074, .141), (.118, .090), (.136, -.006), (.123, -.076), (.072, -.117), (0, -.112)), [{"chest": .85, "spine": .15}] * 7),
+        (1.100, ((0, .128), (.070, .124), (.112, .082), (.130, -.006), (.118, -.070), (.069, -.106), (0, -.102)), [{"spine": 1}] * 7),
+        (1.020, ((0, .130), (.080, .126), (.128, .082), (.148, -.006), (.135, -.078), (.079, -.122), (0, -.114)), [{"spine": .45, "hips": .55}] * 7),
+        (.950, ((0, .144), (.092, .139), (.147, .086), (.172, -.006), (.156, -.090), (.091, -.146), (0, -.134)), [cosmetics.RIDER_SHARE(x) for x in (0, .08, .11, .09, .06, .04, 0)]),
+        (.890, ((0, .146), (.097, .141), (.155, .086), (.182, -.006), (.166, -.095), (.096, -.152), (0, -.140)), [cosmetics.RIDER_SHARE(x) for x in (0, .18, .23, .18, .11, .06, 0)])], .019),
+    sleeves=cosmetics.puffed_sleeves(.66), collar=(.012, .046), yoke=1.235, pocket=((.066, 1.060), (.100, .975)), bands=(.036, .028))
+HER_SNOW_BOOT = dict(
+    splay=0, count=14, lace=.028,
+    rings=(("ground", -.006, -.006, .058, .056, .188, -.100, body.FOOT), ("welt", .036, .036, .058, .061, .196, -.106, body.FOOT), ("vamp", .037, .037, .058, .056, .189, -.101, body.FOOT),
+           ("toe", .074, .078, .059, .066, .194, -.108, body.FOOT), ("loft", .110, .112, .058, .063, .164, -.106, body.FOOT), ("instep", .144, .140, .056, .057, .102, -.098, body.FOOT),
+           ("crease0", .176, .168, .053, .050, .054, -.088, {"foot": .5, "shin": .5}), ("calf0", .208, .204, .053, .068, .054, -.104, body.SHIN), ("crease1", .242, .240, .051, .056, .034, -.096, body.SHIN),
+           ("calf1", .274, .274, .052, .071, .046, -.112, body.SHIN), ("crease2", .306, .306, .051, .060, .034, -.102, body.SHIN), ("cuff0", .311, .311, .051, .073, .046, -.114, body.SHIN),
+           ("cuff1", .336, .336, .051, .077, .050, -.118, body.SHIN), ("cuff2", .352, .352, .051, .067, .040, -.108, body.SHIN), ("cuff3", .338, .338, .050, .047, .018, -.086, body.SHIN)))
+
+
+def snow_jacket():
+    """His puffy jacket, cut for her."""
+    return cosmetics.snow_jacket(HER_SNOW_JACKET)
+
+
+def snow_tights():
+    """Skintight thermal tights with slashes of colour down the sides, in big snow boots."""
+    cloth = Cloth()
+    TIGHTS, BOOT, SOLE, FUR, LINING = range(5)
+    called = {i: name for name, i in body.points.items()}
+    line = HER_RIDER_PANTS["middle"]
+    leg = lambda z: Vector((*(float(np.interp(z, [m[0] for m in line], [m[k] for m in line])) for k in (1, 2)), z))
+    inside = lambda at: leg(at.z) if at.z < .865 else Vector((at.x * .45, -.004, at.z))
+
+    def let_out(i, by):
+        at, around = body.verts[i], Vector()
+        for f in body.faces:
+            if i in f:
+                q = [body.verts[v] for v in f]
+                normal = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized()
+                middle = sum(q, Vector()) / len(q)
+                around += normal if normal.dot(middle - inside(middle)) > 0 else -normal
+        out = at + around.normalized() * by
+        return Vector((0 if at.x == 0 else max(out.x, .002), out.y, out.z))
+
+    for f in body.faces:
+        names, z = [called[v] for v in f], [body.verts[v].z for v in f]
+        if max(z) > .999 or max(z) < .22 or any(name.startswith(("arm", "palm", "index", "middle", "ring", "little", "thumb")) for name in names):
+            continue
+        for v, name in zip(f, names):
+            if name not in cloth.points:
+                cloth.add(name, let_out(v, .003), body.weights[v])
+        cloth.face(names, TIGHTS, inside(sum((body.verts[v] for v in f), Vector()) / len(f)))
+    for i in range(7):  # The waist ends at her skin.
+        at = cloth.points[f"navel_edge{i}"]
+        way = Vector((at.x, at.y + .005, 0)).normalized()
+        cloth.add(f"rim{i}", at - way * .007 - Vector((0, 0, .001)), cloth.weights[f"navel_edge{i}"])
+    for i in range(6):
+        cloth.face(f"navel_edge{i} navel_edge{i + 1} rim{i + 1} rim{i}", LINING, (0, 0, .5))
+    cosmetics.snow_boot(cloth, HER_SNOW_BOOT, BOOT, SOLE, FUR)
+    cloth.mirror()
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * cosmetics.DENSITY + .5) for v in (side, forward, z))
+        front, back = n[:, 1] > .45, n[:, 1] < -.45
+        x, y = (np.interp(z, [m[0] for m in line], [m[k] for m in line]) for k in (1, 2))
+        turn = np.degrees(np.arctan2(forward - y, side - x))  # 0 on the outside, 90 in front.
+        tone = 2 + (n[:, 2] > .40) - (n[:, 2] < -.40)
+        # Slashes that wrap round from the outside of the leg, each a stripe of two colours that tapers to a point.
+        block = np.full(len(p), 3)
+        for middle, tall, lean, first, second in ((.790, .150, .20, 0, 2), (.610, .130, .18, 1, 2), (.440, .110, .15, 0, 2)):
+            reach = np.clip((np.abs(turn - 8)) / 128, 0, 1)
+            centre = middle - lean * (turn - 8) / 96 * .5
+            half = tall * .5 * (1 - reach)
+            own = np.abs(z - centre) < half
+            edge = own & (z - centre < -half * .30)
+            block = np.where(own, np.where(edge, second, first), block)
+        # Seams: a flat one down the inside and the middle, a high waistband, and shade behind the knee.
+        tone = np.where((column == 0) & (z > .87) & (front | back), 1, tone)
+        for (a, b) in (((.020, .498), (.072, .506)), ((.024, .482), (.066, .486))):
+            tone = np.where(back & (np.abs(z - np.interp(side, (a[0], b[0]), (a[1], b[1]))) < .0042) & (side > a[0]) & (side < b[0]), 1, tone)
+        block = np.where(z > .957, 1, block)
+        tone = np.where((z > .950) & (z <= .957), 0, tone)
+        color = block * 5 + np.clip(tone, 0, 4)
+        boot = cosmetics.boot_tones(cloth, HER_SNOW_BOOT, p, n, stuff == SOLE)
+        color = np.select([stuff == TIGHTS, stuff == LINING], [color, 15], boot)
+        return np.where((stuff == FUR)[:, None], cosmetics.dye(cosmetics.SNOW_FUR, cosmetics.fleece(p) - (n[:, 2] < -.3)), cosmetics.dye(cosmetics.SNOW, color))
+
+    return cloth.result(paint)
 
 
 if __name__ == "__main__":
