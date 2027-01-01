@@ -327,6 +327,11 @@ func blow_up_host() -> void:
 		_receive_achievement(&"click_ad")
 
 
+## The red button at the top of the lobby's parkour path.
+func press_parkour_button() -> void:
+	_server_press_parkour_button.rpc_id(1)
+
+
 ## For what the local player achieves outside of a match, such as on the arcade machine.
 func earn(achievement: StringName) -> void:
 	_receive_achievement(achievement)
@@ -412,6 +417,18 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 		_arriving.append(id)
 		_outfits_dirty = true
 		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_press_parkour_button() -> void:
+	if not multiplayer.is_server():
+		return
+	var id := multiplayer.get_remote_sender_id()
+	var player := get_player(id)
+	if player and state.phase == MatchState.Phase.LOBBY and spot_in_reach(player) == &"ParkourButton" and not player.is_knocked_out():
+		var spawns := map.spawn_transforms()
+		player.respawn(spawns[state.players.keys().find(id) % spawns.size()], Player.Form.ALIVE)
+		hear(&"click", map.get_node(^"ParkourButton").global_position)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -2150,7 +2167,7 @@ func spots_for(player: Player) -> Array[StringName]:
 	if not player.alive:
 		return []
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP:
-		return [&"Laptop", &"Arcade", &"Wardrobe", &"Chests"]
+		return [&"Laptop", &"Arcade", &"Wardrobe", &"Chests", &"ParkourButton"]
 	if state.is_waiting_runner(player.player_id) and map.has_node(^"Arcade"):
 		return [&"Arcade"]
 	return []

@@ -1182,7 +1182,7 @@ bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (la
 
 # --- Lobby -----------------------------------------------------------------------------
 LOBBY = PROPS.parent / "maps/lobby"
-LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024}
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024, "parkour": 4096, "parkour_button": 256}
 PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
     "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
     "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
@@ -1266,6 +1266,139 @@ def room_glow():
     if not hasattr(room, "flames"):
         room()
     return room.flames
+
+
+def parkour():
+    """The parkour path off the lobby's balcony: floating stone bricks, and now and then something else, that spiral and weave up round
+    the tower, getting harder, to a platform with the red button. Also writes parkour.tscn, with the matching collision."""
+    h, rng, count = House(), np.random.default_rng(23), 84
+    ring = lambda a, r: np.array([r * np.sin(a), -r * np.cos(a)])  # 0 is out over the balcony.
+    placing = lambda at, yaw: lambda boards, turn=STANDING: h.put(boards, at, facing(yaw) @ turn)
+
+    def solid(x, y, z, yaw, wide, long, deep):
+        """What can be stood on: a box with its top at y."""
+        h.hull([facing(yaw) @ np.array([a, b, c]) + [x, y, z] for a in (-wide / 2, wide / 2) for b in (-deep, 0) for c in (-long / 2, long / 2)])
+
+    def bricks(wide, long, low, high, tone=0.0, shift=0):
+        """A course of stone bricks, laid flat in a running bond, from height low to high."""
+        course, rows = [], max(2, round(long / .55))
+        for j in range(rows):
+            z0, z1 = -long / 2 + long * j / rows, -long / 2 + long * (j + 1) / rows
+            ends = np.linspace(-wide / 2, wide / 2, max(1, round(wide / .8)) + 1)
+            if (j + shift) % 2 and len(ends) > 1:  # Half a brick along.
+                ends = np.concatenate(([ends[0]], (ends[1:] + ends[:-1]) / 2, [ends[-1]]))
+            for i, (a, b) in enumerate(zip(ends, ends[1:])):
+                k = (i * 3 + j * 2 + shift) % 4
+                course.append(Board(box(a + .012, b - .012, -z1 + .012, -z0 - .012), low, high - .012 * (k % 2), tone + .07 * k - .1,
+                    stamp=f"pk{b - a:.2f}x{z1 - z0:.2f}v{k}t{tone}", stone="block"))
+        return course
+
+    def brick(put, w, l):
+        put(bricks(w, l, -.3, 0), LAID)
+        put(bricks(w * .8, l * .8, -.6, -.3, -.12, 1), LAID)
+        return w, l, .6
+
+    def crate(put):
+        put([Board(box(-.55, .55, -1.1, -.02), -.55, .55, -.12, stamp="cratebody")]
+            + [Board(box(-.62, .62, y, y + .12), -.62, .62, .04, stamp="craterim") for y in (-1.15, -.12)]
+            + [Board(box(x - .07, x + .07, -1.1, 0), z - .07, z + .07, stamp="cratepost") for x in (-.55, .55) for z in (-.55, .55)])
+        return 1.24, 1.24, 1.15
+
+    def can(put):
+        tube = lambda a, b, r, stone, tone=0.0: Loft([(a, 0, 0, r), (b, 0, 0, r)], tone, stone)
+        for a, b, r, stone in ((-1.9, -1.78, .6, "steel"), (-1.78, -.1, .65, "soda red"), (-1.1, -.65, .67, "white"), (-.1, 0, .6, "steel")):
+            put([tube(a, b, r, stone)], LAID)
+        return 1.2, 1.2, 1.9
+
+    def table(put):
+        put([Board(box(-.65, .65, -.14, 0), -1.1, 1.1, .05, stamp="pktable")]
+            + [Board(box(x - .07, x + .07, -1.0, -.14), z - .07, z + .07, stamp="pkleg") for x in (-.5, .5) for z in (-.95, .95)])
+        return 1.3, 2.2, .14
+
+    def couch(put):
+        put([Board(box(-1.2, 1.2, -.55, -.08), -.55, .55, -.1, stone="sofa", stamp="pkcouch")]
+            + [Board(box(a + .02, a + .78, -.1, 0), -.25, .53, .06, stone="sofa", stamp="pkcushion") for a in (-1.2, -.4, .4)]
+            + [Board(box(-1.2, 1.2, -.08, .7), -.55, -.3, stone="sofa", stamp="pkback")]
+            + [Board(box(x - .06, x + .06, -.65, -.55), z - .06, z + .06, stamp="pkfoot") for x in (-1.05, 1.05) for z in (-.4, .4)])
+        return 2.4, 1.1, .55
+
+    def book(put):
+        put([Board(box(-.75, .75, -.08, 0), -1.0, 1.0, stone="barn", stamp="pkcover"), Board(box(-.75, .75, -.5, -.42), -1.0, 1.0, stone="barn", stamp="pkcover"),
+            Board(box(-.68, .7, -.42, -.08), -.94, .94, stone="bone", stamp="pkpages"), Board(box(-.78, -.68, -.5, 0), -1.0, 1.0, .06, stone="barn", stamp="pkspine"),
+            Board(box(-.3, .3, 0, .008), -.5, .5, stone="gold", stamp="pklabel")])
+        return 1.5, 2.0, .5
+
+    def die(put):
+        put([Board(box(-.6, .6, -1.2, 0), -.6, .6, stone="white", stamp="pkdie")]
+            + [Board(box(x - .1, x + .1, 0, .006), z - .1, z + .1, stone="black", stamp="pkpip") for x, z in ((-.32, -.32), (0, 0), (.32, .32), (-.32, .32), (.32, -.32))]
+            + [Board(box(x - .1, x + .1, y - .1, y + .1), s * .6, s * .606, stone="black", stamp="pkpip") for s in (-1, 1) for x, y in ((-.28, -.9), (.28, -.32))])
+        return 1.2, 1.2, 1.2
+
+    def beam(put):
+        put([Board(box(-.22, .22, -.35, 0), -1.9, 1.9, .03, stamp="pkbeam")] + [Board(box(-.25, .25, -.37, .005), z - .07, z + .07, stone="iron", stamp="pkband") for z in (-1.5, 1.5)])
+        return .44, 3.8, .35
+
+    # What stands in for a brick, by step. Beams only come late.
+    extras = {7: crate, 13: table, 19: couch, 26: can, 32: book, 38: die, 44: crate, 49: beam, 55: can, 60: table, 66: beam, 71: die, 75: crate, 80: beam}
+    climbs = {53, 69, 78}  # Too high to jump: grab the edge.
+    angle, top, last = 0.0, .6, None
+    for i in range(count):
+        t = i / (count - 1)
+        r = 15.4 + 2.4 * np.sin(i * .47)
+        thing = extras.get(i)
+        size = (2.4, 2.4, 2.0, 2.0, 1.6, 1.6, 1.3, 1.1, 1.0, .85)[min(int(t * 10), 9)]
+        # Measure it before placing it.
+        h2, h.parts = h.parts, []
+        wide, long, deep = thing(placing((0, 0, 0), 0)) if thing else (size, size, .6)
+        h.parts = h2
+        if last is not None:
+            gap = 1.2 + 2.1 * t + rng.uniform(-.2, .2)
+            rise = .25 + .85 * t + rng.uniform(-.1, .1)
+            if i in climbs:
+                gap, rise = 1.3, 2.0
+            apart = last[1] / 2 + gap + long / 2
+            here = ring(angle, last[0])
+            step = angle
+            while np.linalg.norm(ring(step, r) - here) < apart:
+                step += .002
+            angle, top = step, top + rise
+        (x, z), yaw = ring(angle, r), 90 - np.degrees(angle) + (0 if thing is beam else rng.uniform(-14, 14) * t)
+        put = placing((x, top, z), yaw)
+        if thing:
+            thing(put)
+        else:
+            brick(put, size, size)
+        solid(x, top, z, yaw, wide, long, deep)
+        if thing is couch:  # Its back stands up behind the seat.
+            h.hull([facing(yaw) @ np.array([a, b, c]) + [x, top, z] for a in (-1.2, 1.2) for b in (0, .7) for c in (-.55, -.3)])
+        last = (r, long)
+
+    # The end: a wide platform, with a pedestal for the button in the middle.
+    r, here = 15.4, ring(angle, last[0])
+    while np.linalg.norm(ring(angle, r) - here) < last[1] / 2 + 2.6 + 3:
+        angle += .002
+    (x, z), top = ring(angle, r), top + .8
+    yaw = 90 - np.degrees(angle)
+    for wide, low, high, tone in ((6, -.4, 0, 0.0), (4.6, -.85, -.4, -.08), (2.8, -1.3, -.85, -.15)):
+        h.put(bricks(wide, wide, low, high, tone, int(wide)), (x, top, z), facing(yaw) @ LAID)
+    h.put([Board(box(a - .3, a + .3, 0, .7), b - .3, b + .3, stamp="pkmerlon", stone="stack") for a in (-2.7, 2.7) for b in (-2.7, 2.7)]
+        + [Board(box(-.4, .4, 0, .85), -.4, .4, stamp="pkpedestal", stone="stack"), Board(box(-.52, .52, .85, 1.0), -.52, .52, .1, stamp="pkcap", stone="block")], (x, top, z), facing(yaw))
+    solid(x, top, z, yaw, 6, 6, 1.3)
+    solid(x, top + 1.0, z, yaw, 1.04, 1.04, 1.0)
+    for a in (-2.7, 2.7):
+        for b in (-2.7, 2.7):
+            solid(*(facing(yaw) @ np.array([a, .7, b]) + [x, top, z]), yaw, .6, .6, .7)
+    print("ParkourButton position = Vector3(%.3f, %.3f, %.3f)" % (x, top + 1.0, z))
+
+    h.scene("parkour", [], LOBBY)
+    return h.parts
+
+
+def parkour_button():
+    """The red button, a model of its own so that it gets an outline. Its origin is on top of the pedestal."""
+    h = House()
+    h.put([Loft([(0, 0, 0, .36), (.08, 0, 0, .34)], 0, "iron"), Loft([(.08, 0, 0, .25), (.22, 0, 0, .25), (.27, 0, 0, .19)], .1, "soda red")], turn=LAID)
+    return h.parts
 
 
 def poster(name):

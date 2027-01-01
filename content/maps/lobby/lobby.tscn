@@ -7,6 +7,9 @@
 [ext_resource type="PackedScene" path="res://content/maps/lobby/room.tscn" id="room"]
 [ext_resource type="ArrayMesh" path="res://content/maps/lobby/room_glow.obj" id="glow"]
 [ext_resource type="Texture2D" path="res://content/maps/lobby/room_glow.png" id="glow_png"]
+[ext_resource type="PackedScene" path="res://content/maps/lobby/parkour.tscn" id="parkour"]
+[ext_resource type="ArrayMesh" path="res://content/maps/lobby/parkour_button.obj" id="button"]
+[ext_resource type="Texture2D" path="res://content/maps/lobby/parkour_button.png" id="button_png"]
 [ext_resource type="PackedScene" path="res://content/maps/lobby/decor.tscn" id="decor"]
 [ext_resource type="ArrayMesh" path="res://content/maps/lobby/decor_glow.obj" id="decor_glow"]
 [ext_resource type="Texture2D" path="res://content/maps/lobby/decor_glow.png" id="decor_glow_png"]
@@ -32,6 +35,11 @@ texture_filter = 2
 emission_enabled = true
 emission_energy_multiplier = 0.7
 emission_texture = ExtResource("decor_glow_png")
+
+[sub_resource type="StandardMaterial3D" id="button_mat"]
+albedo_texture = ExtResource("button_png")
+metallic_specular = 0.1
+texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="screen_mat"]
 shading_mode = 0
@@ -78,6 +86,15 @@ script = ExtResource("root")
 kill_height = -14.0
 
 [node name="Room" parent="." instance=ExtResource("room")]
+
+[node name="Parkour" parent="." instance=ExtResource("parkour")]
+
+[node name="ParkourButton" type="Node3D" parent="."]
+position = Vector3(10.843, 62.611, 10.936)
+
+[node name="Mesh" type="MeshInstance3D" parent="ParkourButton"]
+mesh = ExtResource("button")
+surface_material_override/0 = SubResource("button_mat")
 
 [node name="Glow" type="MeshInstance3D" parent="."]
 cast_shadow = 0

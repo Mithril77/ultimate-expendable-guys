@@ -170,6 +170,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_dressing = true
 			&"Chests":
 				_looting = true
+			&"ParkourButton":
+				game.press_parkour_button()
 
 
 func _leave_wardrobe() -> void:
@@ -212,7 +214,7 @@ func _prompt_for(player: Player) -> String:
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if game.state.phase == MatchState.Phase.LOBBY or game.state.is_waiting_runner(player.player_id):
 		return {&"Laptop": "E  Use the laptop", &"Arcade": "E  Play the arcade machine", &"Wardrobe": "E  Change your look",
-			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests()}.get(_spot(), "")
+			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests(), &"ParkourButton": "E  Press the button"}.get(_spot(), "")
 	if player.is_knocked_out():
 		return ""
 	var lines := PackedStringArray()
