@@ -34,4 +34,4 @@ is_grenade = true
 blast = SubResource("pop")
 releases = &"rat"
 health = 25
-light = SubResource("throw")
+heavy = SubResource("throw")

@@ -486,7 +486,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 			player.knock_back(from.basis.z * attack.knockback)
 	elif held and held.is_c4():
 		_dirty = true
-		if heavy:
+		if not heavy:
 			var blast := state.blow_up(id)
 			if not blast.is_empty():
 				_explode(blast)
@@ -500,16 +500,19 @@ func _server_attack(heavy: bool, aside: float) -> void:
 			_dirty = true
 	elif held == null or not held.is_thrown():
 		_begin_swing(id, attack, heavy, aside)
-	elif held.is_hat or held.is_grenade:
+	elif held.is_hat:
 		var from := player.shot_from(aside)
-		var push := player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED)
-		if state.throw_item(id, from.origin, push, player.rotation.y):
-			if held.is_hat: # Grenades only hurt when they go off.
-				_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
+		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, HAT_THROW_SPEED), player.rotation.y):
+			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
+			_dirty = true
+	elif held.is_grenade: # Grenades only hurt when they go off.
+		var throw := player.throw_of(held, aside)
+		if state.throw_item(id, throw[0], throw[1], player.rotation.y):
 			_dirty = true
 	else:
-		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
-		var push := player.throw_velocity(player.toss_direction(spot, aside), Player.TOSS_SPEED)
+		var throw := player.throw_of(held, aside)
+		var spot := throw[0]
+		var push := throw[1]
 		if held.is_body and _carrying.has(id):
 			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})

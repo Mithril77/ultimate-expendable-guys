@@ -11,4 +11,4 @@ display_name = "C4 Trigger"
 scene = ExtResource("scene")
 icon = ExtResource("icon")
 is_trigger = true
-heavy = ExtResource("press")
+light = ExtResource("press")

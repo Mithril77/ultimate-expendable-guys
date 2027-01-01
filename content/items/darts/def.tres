@@ -21,6 +21,6 @@ script = ExtResource("script")
 display_name = "Darts"
 scene = ExtResource("scene")
 icon = ExtResource("icon")
-light = SubResource("throw")
+heavy = SubResource("throw")
 shots = 3
 is_dart = true

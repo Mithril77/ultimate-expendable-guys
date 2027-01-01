@@ -35,7 +35,7 @@ extends Resource
 @export var releases := &"" ## An enemy from content/items that jumps out of that blast.
 ## If above 0, an uncarried item can take damage and break when it hits 0; with `blast`, it explodes.
 @export var health := 0
-## C4: left click throws its brick, which sticks to what it hits, and leaves this item in hand. Right click blows it up, thrown or not.
+## C4: right click throws its brick, which sticks to what it hits, and leaves this item in hand. Left click blows it up, thrown or not.
 @export var trigger := &""
 ## What is left of C4 in the hand. In MatchState its `fired` is the uid of the brick it sets off.
 @export var is_trigger := false
@@ -56,7 +56,7 @@ extends Resource
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click. Throwing whatever is only carried or worn: hats, chests, bodies and animals.
+@export var heavy: AttackDef ## Right click. Every throw is here, so that right click always throws.
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
@@ -72,7 +72,7 @@ extends Resource
 @export var scope_fov := 0.0
 ## Optional model shown while an ammo weapon has 0 loaded ammo.
 @export var empty_scene: PackedScene
-## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
+## Darts: right click throws one of its `shots`, by `heavy`. They stay stuck where they hit, and nobody can pick them up again.
 ## They start each round stuck in their board.
 @export var is_dart := false
 ## Loaded or empty: worn flat on the belt.
@@ -123,9 +123,14 @@ func is_upright() -> bool:
 	return is_person or enemy != null and enemy.stands
 
 
-## Whether attacking with it throws it: a grenade by left click, the rest by right.
+## Whether attacking with it throws it.
 func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
+
+
+## Whether throwing is all there is to do with it, which leaves left click free to aim.
+func is_only_thrown() -> bool:
+	return is_dart or is_grenade or in_arms or is_body
 
 
 func is_c4() -> bool:
@@ -147,7 +152,7 @@ func turns_into(other: StringName) -> bool:
 	return other != &"" and other == trigger
 
 
-## Whether left click uses up one of its shots.
+## Whether attacking with it uses up one of its shots.
 func shoots() -> bool:
 	return uses_ammo or is_dart
 

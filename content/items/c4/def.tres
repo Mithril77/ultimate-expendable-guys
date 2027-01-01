@@ -33,5 +33,5 @@ icon = ExtResource("icon")
 trigger = &"c4_trigger"
 blast = SubResource("charge")
 health = 25
-light = SubResource("throw")
-heavy = ExtResource("press")
+light = ExtResource("press")
+heavy = SubResource("throw")

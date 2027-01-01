@@ -589,6 +589,17 @@ func throw_velocity(aim: Vector3, speed: float) -> Vector3:
 	return aim * (speed + maxf(velocity.dot(aim), 0.0))
 
 
+## Where something thrown by hand starts out and how fast, as [position, velocity]: a dart, a grenade, or something
+## heavy from the arms.
+func throw_of(held: ItemDef, aside: float) -> Array[Vector3]:
+	if held.is_dart or held.is_grenade:
+		var from := shot_from(aside)
+		var velocity := -from.basis.z * Arrow.DART_SPEED if held.is_dart else throw_velocity(-from.basis.z, Match.GRENADE_THROW_SPEED)
+		return [from.origin, velocity]
+	var spot := put_down_spot(TOSS_HEIGHT)
+	return [spot, throw_velocity(toss_direction(spot, aside), TOSS_SPEED)]
+
+
 ## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
 ## whatever is under the crosshair.
 func toss_direction(spot: Vector3, aside: float) -> Vector3:
