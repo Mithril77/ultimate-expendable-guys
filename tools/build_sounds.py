@@ -543,6 +543,14 @@ def _(i):
 @sound("uzi_hit", 0.5, 2)
 def _(i): return Mix(0.2).put(thump(0.1, near(120), 110, 42), 0, 1.0).put(burst(0.05, 1200, 6500, 75), 0, 0.9).done()
 
+@sound("fal", 0.88, 2)
+def _(i):
+    """A heavy self-loading rifle: a hard crack with some chest to it, then the bolt slamming home."""
+    return Mix(0.8).put(burst(0.1, 1000, 9000, 32), 0, 1.3, 0.2).put(thump(0.28, near(68), 180, 14), 0, 1.25, 0.2).put(boom(0.5), 0.01, 0.4, 0.2).put(knock("metal", near(1300), 0.06), 0.06, 0.45).done(0.7, 1.25)
+
+@sound("fal_hit", 0.82, 2)
+def _(i): return Mix(0.45).put(thump(0.2, near(80), 135, 26), 0, 1.15).put(burst(0.1, 1000, 6800, 50), 0, 1.1).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
