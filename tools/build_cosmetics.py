@@ -8362,6 +8362,13 @@ def knit_hat():
 # Every length is in metres. Each row is a height and then, for the sausage: half its width, its front, its middle and its back;
 # for the bun: half its width, its front lip and its back. Between the rows it runs straight.
 HOT_DOG = ["470e0f", "6b1717", "8d231f", "a93429", "c0503d", "d98a72"] + ["6a401f", "8d5c2e", "ae7a42", "c49458", "d4ad76"] + ["a48d68", "c4af88", "dccba6"] + ["87590f", "b9831f", "d9a636", "ecca6a"] + ["263d16", "3f5f20", "5f8230", "86a548"] + ["0b0b0d", "141416", "1d1d20", "29292d"] + ["2c0a0b"]
+# The same parts in the other colours: the sausage, the bun and its crumb, what is squeezed on (and her boots), and what lies beside it.
+OTHER_HOT_DOGS = [
+    ["4a2415", "6f3a20", "96552f", "b87343", "cf9160", "e8bd94"] + HOT_DOG[6:14] + ["5c0c0c", "8f1512", "bd2419", "dd5440"] + ["8d7f96", "bdb0bd", "dfd6d6", "f4efe8"] + HOT_DOG[22:],  # A bratwurst with ketchup and onions.
+    HOT_DOG[:14] + ["a59a80", "cfc6ac", "ebe4cf", "faf6e8"] + ["34122f", "55204b", "7b356b", "a25b90"] + HOT_DOG[22:],  # Mayonnaise and red cabbage.
+    ["260f0b", "3d1a12", "57271a", "723724", "8c4c33", "b57a58"] + ["4a2a16", "67401f", "875a2e", "a0733f", "b58c56"] + HOT_DOG[11:14] + ["94430c", "c96a12", "ee9423", "fbbd58"] + ["2c0f08", "4c1c0e", "702d16", "944526"] + HOT_DOG[22:],  # Grilled dark, with cheese and chili.
+]
+COLORS["hot_dog"] = ("HOT_DOG", OTHER_HOT_DOGS)
 HIS_HOT_DOG = dict(
     sausage=((.500, .126, .258, .150, .125), (.640, .136, .270, .145, .120), (.800, .148, .280, .120, .090), (1.000, .152, .285, .080, .020), (1.300, .150, .268, .050, -.040), (1.440, .142, .215, .030, -.080), (1.540, .134, .150, .010, -.124), (1.760, .134, .148, .010, -.126)),
     bun=((.650, .252, .150, -.205), (.900, .262, .150, -.225), (1.150, .248, .140, -.215), (1.300, .238, .160, -.205), (1.390, .236, .150, -.200), (1.500, .236, .125, -.195), (1.640, .225, .095, -.185)),

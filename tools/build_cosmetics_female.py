@@ -7018,6 +7018,7 @@ def hockey_pants():
     return cosmetics.hockey_pants(HER_RIDER_PANTS)
 
 
+cosmetics.COLORS["hot_dog"] = ("HOT_DOG", cosmetics.OTHER_HOT_DOGS)
 # The same rows as his. It follows her figure, and her arms are bare.
 HER_HOT_DOG = dict(
     sausage=((.580, .084, .156, .098, .080), (.700, .092, .160, .093, .072), (.800, .104, .166, .080, .050), (.930, .112, .164, .060, .020), (1.090, .078, .140, .050, .010), (1.250, .108, .176, .076, 0), (1.310, .106, .170, .072, -.020), (1.370, .088, .140, .010, -.060), (1.440, .104, .100, -.020, -.145), (1.540, .117, .108, -.025, -.165), (1.660, .115, .100, -.030, -.165)),
