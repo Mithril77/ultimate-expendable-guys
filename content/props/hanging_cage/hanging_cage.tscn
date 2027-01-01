@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/hanging_cage/hanging_cage.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/hanging_cage/hanging_cage.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="flat"]
+size = Vector3(1.56, 0.1, 1.56)
+
+[sub_resource type="BoxShape3D" id="side"]
+size = Vector3(1.56, 2.1, 0.08)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="HangingCage" type="Node3D"]
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Bottom" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.33, 0)
+shape = SubResource("flat")
+
+[node name="Top" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 2.43, 0)
+shape = SubResource("flat")
+
+[node name="Front" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 1.38, -0.74)
+shape = SubResource("side")
+
+[node name="Back" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 1.38, 0.74)
+shape = SubResource("side")
+
+[node name="Left" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.74, 1.38, 0)
+shape = SubResource("side")
+
+[node name="Right" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.74, 1.38, 0)
+shape = SubResource("side")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

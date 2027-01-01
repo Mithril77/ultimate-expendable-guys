@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
+[ext_resource type="Script" path="res://content/maps/coliseum/arena.gd" id="arena"]
+[ext_resource type="Script" path="res://content/maps/coliseum/show.gd" id="show"]
+[ext_resource type="Script" path="res://content/maps/coliseum/cell_weapons.gd" id="weapons"]
+[ext_resource type="Shader" path="res://content/maps/coliseum/sand.gdshader" id="sand"]
+
+[sub_resource type="BoxShape3D" id="ground_box"]
+size = Vector3(90, 4, 70)
+
+[sub_resource type="BoxShape3D" id="lid_box"]
+size = Vector3(90, 1, 70)
+
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+shader = ExtResource("sand")
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_mat")
+size = Vector2(600, 600)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.24, 0.42, 0.64, 1)
+sky_horizon_color = Color(0.93, 0.8, 0.64, 1)
+sky_curve = 0.2
+ground_bottom_color = Color(0.6, 0.47, 0.34, 1)
+ground_horizon_color = Color(0.93, 0.8, 0.64, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.72, 0.84, 1)
+ambient_light_energy = 0.7
+fog_enabled = true
+fog_light_color = Color(0.86, 0.72, 0.55, 1)
+fog_density = 0.0015
+fog_sky_affect = 0.0
+
+[node name="Coliseum" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-16, 0, -12)
+build_max = Vector3i(16, 10, 12)
+kill_height = -10.0
+protects_start = false
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_mask = 0
+metadata/sound_material = &"grass"
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -2, 0)
+shape = SubResource("ground_box")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+cast_shadow = 0
+mesh = SubResource("ground_mesh")
+
+[node name="Lid" type="StaticBody3D" parent="."]
+position = Vector3(0, 30.5, 0)
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Lid"]
+shape = SubResource("lid_box")
+
+[node name="Arena" type="Node3D" parent="."]
+script = ExtResource("arena")
+
+[node name="Show" type="Node3D" parent="."]
+script = ExtResource("show")
+
+[node name="CellWeapons" type="Node" parent="."]
+script = ExtResource("weapons")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(0, 0.15, 0)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(20.860, 0, 18.652)
+rotation = Vector3(0, 0.5350, 0)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(7.147, 0, 23.500)
+rotation = Vector3(0, 0.1586, 0)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-7.216, 0, 23.489)
+rotation = Vector3(0, -0.1603, 0)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-20.915, 0, 18.620)
+rotation = Vector3(0, -0.5369, 0)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-20.860, 0, -18.652)
+rotation = Vector3(0, -2.6066, 0)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-7.147, 0, -23.500)
+rotation = Vector3(0, -2.9830, 0)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(7.216, 0, -23.489)
+rotation = Vector3(0, 2.9813, 0)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(20.915, 0, -18.620)
+rotation = Vector3(0, 2.6047, 0)
+
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, 35, 0)
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 100.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")

@@ -3044,7 +3044,177 @@ def feud(name):
     print(f"{name}: {image.width}x{image.height} texture")
 
 
+COLISEUM = PROPS.parent / "maps/coliseum"
+COLISEUM_MODELS = {"pillar_tall": 1024, "pillar_short": 1024, "gibbet": 512, "gate": 1024, "cell_0": 1024, "cell_1": 1024, "cell_2": 1024, "cell_3": 1024, "cell_glow": 256}
+TRAVERTINE = ["2b2724", "3f3934", "564e47", "6e655b", "85796c", "9a8d7d", "aea08e", "c3b6a2"]
+
+
+def ashlar():
+    """The squared stones that the Coliseum is made of: a picture 4 m wide that repeats, in the same few flat tones as the stone props."""
+    n, rng = 4 * DENSITY, np.random.default_rng(93)
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    tone, rough = np.zeros((n, n), int), rng.choice([-1, 0, 0, 1], 2 * n)[(X + Y) // 7]
+    for row in range(8):
+        cuts = np.cumsum(rng.uniform(.7, 1.3, 5))
+        cuts = np.round(cuts / cuts[-1] * n).astype(int)
+        x = (X - rng.integers(0, n)) % n
+        for left, right in zip([0, *cuts], cuts):
+            here = (Y // 64 == row) & (x >= left) & (x < right)
+            side, top = np.minimum(x - left, right - 1 - x), Y % 64
+            base = int(rng.choice([4, 5, 5, 5, 6]))
+            tone[here] = base
+            tone[here & ((top + rough < 4) | (x - left + rough < 4))] = base + 1
+            tone[here & ((top + rough > 58) | (right - x + rough < 5))] = base - 1
+            tone[here & ((side < 1) | (top < 1) | (top > 62) | (side + np.minimum(top, 63 - top) < 5))] = 2
+            for _ in range(rng.integers(2, 6)):  # Worn or stained areas.
+                cx, cy, w, h = rng.integers(left, right), rng.integers(8, 56), rng.uniform(4, 18), rng.uniform(3, 9)
+                tone[here & (side > 5) & (abs(top - 32) < 26) & (abs(x - cx) / w + abs(top - cy) / h < 1)] = base + int(rng.choice([-1, -1, 1]))
+            if rng.random() < .35:  # A crack.
+                cx, cy = int(rng.integers(left + 8, right - 8)), 2
+                while cy < rng.integers(24, 62):
+                    tone[here & (top == cy) & (abs(x - cx) < 1.5)] = base - 2
+                    cx, cy = cx + int(rng.integers(-1, 2)), cy + 1
+    Image.fromarray(np.array([rgb(c) for c in TRAVERTINE], np.uint8)[np.clip(tone, 0, 7)]).save(COLISEUM / "ashlar.png")
+    print(f"ashlar: {n}x{n} texture")
+
+
+def trap_pillar(high, courses):
+    """The Axe Trap's pillar half as big again and taller, with its groove in front and behind."""
+    def block(x0, x1, y0, y1, z, tone, stone="block", stamp=""):
+        return Board(box(x0, x1, y0, y1), -z, z, tone, stone=stone, stamp=stamp)
+
+    top = high - .33
+    boards = [block(-.74, .74, 0, .22, .74, -.04), block(-.65, .65, .22, .4, .69, .09), block(-.67, .67, top, top + .16, .71, .06), block(-.75, .75, top + .16, high, .75, -.03)]
+    rows = np.linspace(.4, top, courses + 1)
+    for a, b in zip(rows, rows[1:]):  # The stone at the back of the groove.
+        boards.append(block(-.26, .26, a, b, .4, -.12, stamp="groove"))
+    for s in (-1, 1):
+        for i, (a, b) in enumerate(zip(rows, rows[1:])):
+            wide, deep, tone = ((.6, .58, .01), (.585, .58, -.09), (.595, .64, .03), (.615, .69, -.02))[(3 if i == courses - 1 else i % 3)]
+            boards.append(block(*sorted((s * .24, s * wide)), a + .008, b - .008, deep, tone, stamp=f"side{(i + (s > 0)) % 4}{deep}"))
+        boards.append(block(*sorted((s * .2, s * .48)), .3, .8, .63, -.05, "dark iron", "plate"))
+        for y in (.36, .7):
+            boards.append(block(*sorted((s * .31, s * .38)), y - .03, y + .03, .655, .15, "steel", "bolt"))
+    return [(boards, [], STANDING, HERE)]
+
+
+def pillar_tall():
+    return trap_pillar(6.6, 7)
+
+
+def pillar_short():
+    return trap_pillar(3.3, 3)
+
+
+def gibbet():
+    """The beam that holds a hanging cage, sticking out of a tall pillar along +X. Origin under the pillar."""
+    boards = [Board(box(-.95, 2.35, 6.0, 6.24), -.12, .12), Board([(.5, 4.8), (.72, 4.8), (1.75, 6.02), (1.5, 6.02)], -.08, .08, -.05),
+        Board(box(1.9, 2.1, 5.97, 6.27), -.15, .15, stone="iron"), Board(box(.62, .74, 5.94, 6.3), -.16, .16, stone="iron")]
+    return [(boards, [], STANDING, HERE)]
+
+
+def gate():
+    """The portcullis of a cell, like the Dungeon's but 3.2 m wide and high."""
+    boards = [Board(box(-1.66, 1.66, 3.02, 3.26), -.09, .09, .06, stone="dark iron")]
+    boards += [Board(box(*sorted((s * 1.5, s * 1.66)), .14, 3.1), -.08, .08, .04, stamp="gframe", stone="dark iron") for s in (-1, 1)]
+    xs = np.linspace(-1.25, 1.25, 6)
+    for x in xs:
+        boards.append(Board(box(x - .05, x + .05, .26, 3.06), -.05, .05, .04, stamp="gbar", stone="dark iron"))
+        boards.append(Board([(x - .055, .26), (x + .055, .26), (x + .008, 0), (x - .008, 0)], -.045, .045, .02, stamp="gspike", stone="iron"))
+    for y in (.4, 1.2, 2.0, 2.8):
+        boards.append(Board(box(-1.58, 1.58, y - .05, y + .05), -.07, .07, .04, stamp="gcross", stone="dark iron"))
+        boards += [Board(box(x - .07, x + .07, y - .07, y + .07), -.09, .09, .08, stamp="grivet", stone="iron") for x in xs]
+    return [(boards, [], STANDING, HERE)]
+
+
+def cell(look):
+    """What is in a prisoner's cell, in the space of its piece of wall (see arena.gd): the room is 5.2 m wide and goes from z = 1 to 6. The table on
+    the left and the cot on the right are solid and the same in all of them. The rest is only to look at, flat on the floor or against the walls."""
+    h, rng = House(), np.random.default_rng(940 + look)
+    put = lambda o, back, front, at=HERE, turn=STANDING, tone=0.0, stone=None, stamp="": h.put([Board(o, back, front, tone, stone=stone, stamp=stamp)], at, turn)
+    left, right, BACK = facing(90), facing(-90), facing(180)
+    # The table, where the weapon is.
+    for i in range(3):
+        put(box(-.8, .8, -.42 + i * .28, -.15 + i * .28), .82, .9, (-2.16, 0, 3.4), facing(90) @ LAID, .06 * (i - 1))
+    for z in (2.72, 4.08):
+        put(box(-.4, .36, .68, .82), -.05, .05, (-2.16, 0, z), tone=-.08)
+        for x in (-.32, .3):
+            put(box(x - .05, x + .05, 0, .7), -.05, .05, (-2.16, 0, z), tone=-.05)
+    # The cot, on chains, with straw and a blanket.
+    put(box(-1.0, 1.0, .36, .46), -.42, .42, (2.17, 0, 4.7), right)
+    put(box(-.94, .94, .46, .56), -.37, .37, (2.17, 0, 4.7), right, stone="hay")
+    put(box(-.95, .25, .5, .6), -.4, .4, (2.17, 0, 4.7), right, stone="rope" if look % 2 else "green")
+    for z in (3.8, 5.6):
+        for i in range(6):
+            w = .05 if i % 2 else .02
+            put(box(-w, w, 0, .17), -.02 - .03 * (i % 2 == 0), .02 + .03 * (i % 2 == 0), (1.8 + i * .145, .44 + i * .13, z), np.array([[.67, .74, 0], [-.74, .67, 0], [0, 0, 1.0]]), stone="iron", stamp=f"chain{i % 2}")
+    # A barred window high up at the back.
+    for s in (-1, 1):
+        put(box(*sorted((s * .5, s * .68)), 2.1, 2.95), -.06, .1, (0, 0, 5.98), BACK, .08, "block", "jamb")
+        put(box(s * .2 - .025, s * .2 + .025, 2.1, 2.95), .02, .07, (0, 0, 5.98), BACK, 0, "iron", "windowbar")
+    for y in (1.95, 2.9):
+        put(box(-.75, .75, y, y + .17), -.06, .14, (0, 0, 5.98), BACK, .1, "block", "sill")
+    h.put([Board(b.outline, b.back, b.front, b.tone, stone=b.stone) for b in lantern(0, 1.95, 0)[0]], (-1.95, 0, 5.98), BACK)
+    # Shackles on the back wall.
+    for x in ((.95, 1.5) if look % 2 else (1.1, 1.75)):
+        put(box(-.07, .07, 1.72, 1.86), 0, .05, (x, 0, 5.98), BACK, stone="iron", stamp="ring")
+        for i in range(5):
+            w = .035 if i % 2 else .015
+            put(box(-w, w, 1.62 - i * .1, 1.74 - i * .1), .02 - .0 * i, .05, (x, 0, 5.98), BACK, .05, "iron", f"link{i % 2}")
+        put(box(-.08, .08, 1.08, 1.2), 0, .12, (x, 0, 5.98), BACK, -.05, "rusty", "cuff")
+    # Days counted on the walls.
+    at = np.array([(-2.58, 0, 5.2), (2.58, 0, 2.6), (2.58, 0, 2.9), (-2.58, 0, 1.9)][look], float)
+    for row in range(2 + look % 2):
+        for group in range(2 + (look > 1)):
+            x, y = -.35 + group * .42, 1.75 - row * .3 + rng.uniform(-.02, .02)
+            for i in range(4):
+                put([(x + i * .07, y), (x + i * .07 + .02, y), (x + i * .07 + .035, y + .2), (x + i * .07 + .015, y + .2)], 0, .006, at, left if at[0] < 0 else right, .1, "enamel", "tally")
+            put([(x - .03, y + .04), (x + .25, y + .14), (x + .25, y + .16), (x - .03, y + .06)], 0, .008, at, left if at[0] < 0 else right, .1, "enamel", "struck")
+    # Straw on the floor.
+    for x, z in ((1.6, 2.0), (-1.9, 5.3), (.4, 5.5), (-2.1, 1.7)):
+        for _ in range(16):
+            a, long = rng.uniform(0, np.pi), rng.uniform(.14, .32)
+            put(box(-long, long, -.012, .012), .02, .032 + rng.uniform(0, .012), (x + rng.normal(0, .26), 0, min(z + rng.normal(0, .2), 5.85)), facing(np.degrees(a)) @ LAID, rng.choice([-.1, 0, .1]), "hay", f"straw{rng.integers(3)}{long > .23}")
+    # And something of their own.
+    if look in (0, 2):  # A bucket.
+        for k in range(8):
+            a = np.radians(k * 45)
+            h.put([Board([(-.075, 0), (.075, 0), (.095, .36), (-.095, .36)], .17, .2, .05 * (k % 2), stamp=f"stave{k % 2}")], (-2.25, 0, 5.62), facing(k * 45))
+            h.put([Board(box(-.09, .09, .22, .26), .18, .215, stone="iron", stamp="hoop")], (-2.25, 0, 5.62), facing(k * 45))
+    if look in (1, 2):  # Bones of whoever was here before.
+        for x, z, a in ((-2.2, 5.3, 20), (-2.35, 5.6, 75), (-1.95, 5.65, -30)):
+            put(box(-.2, .2, -.022, .022), .03, .07, (x, 0, z), facing(a) @ LAID, stone="enamel", stamp="bone")
+            for e in (-.2, .2):
+                put(box(e - .035, e + .035, -.045, .045), .025, .08, (x, 0, z), facing(a) @ LAID, .05, "enamel", "knuckle")
+    if look in (1, 3):  # A skull on the end of the table, or under the window.
+        spot = np.array([-2.3, .9, 2.8] if look == 3 else [-2.3, .05, 5.45])
+        put(box(-.09, .09, .07, .23), -.11, .1, spot, left, .05, "enamel")
+        put(box(-.065, .065, 0, .09), -.03, .09, spot, left, -.05, "enamel")
+        for s in (-1, 1):
+            put(box(s * .045 - .022, s * .045 + .022, .1, .15), .09, .104, spot, left, -.4, "black", "socket")
+    if look == 0:  # A plate and a cup.
+        put(box(-.13, .13, -.1, .1), .9, .925, (-2.3, 0, 2.85), LAID, stone="steel")
+        put(box(-.045, .045, .9, 1.02), -.045, .045, (-2.4, 0, 3.05), stone="dark iron")
+    if look == 3:  # A ball and chain.
+        h.put([Loft([(-.17, 0, 0, .08), (-.1, 0, 0, .16), (.1, 0, 0, .16), (.17, 0, 0, .08)], 0, "cast iron")], (-2.2, .16, 5.5))
+        for i in range(6):
+            put(box(-.05, .05, -.025, .025), .01, .04, (-2.0 + i * .1, 0, 5.55 + .03 * (i % 3)), facing(i * 25) @ LAID, stone="iron", stamp="drag")
+    return h.parts
+
+
+def cell_0(): return cell(0)
+def cell_1(): return cell(1)
+def cell_2(): return cell(2)
+def cell_3(): return cell(3)
+
+
+def cell_glow():
+    """The lantern's flame and the daylight in the window of a cell."""
+    return [(lantern(0, 1.95, 0)[1], [], facing(180), np.array([-1.95, 0, 5.98])), ([Board(box(-.5, .5, 2.1, 2.95), -.02, .01, .1, keep=(0,), stone="glow")], [], facing(180), np.array([0, 0, 5.98]))]
+
+
 if __name__ == "__main__":
+    COLISEUM.mkdir(exist_ok=True)
     CLASH.mkdir(exist_ok=True)
     FEUD.mkdir(exist_ok=True)
     GULCH.mkdir(exist_ok=True)
@@ -3059,7 +3229,7 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, *FEUD_TEXTURES, *CLASH_MODELS, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, *FEUD_TEXTURES, *CLASH_MODELS, "ashlar", *COLISEUM_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -3068,6 +3238,10 @@ if __name__ == "__main__":
             street(name)
         elif name in GORGE_TEXTURES:
             gorge(name)
+        elif name == "ashlar":
+            ashlar()
+        elif name in COLISEUM_MODELS:
+            build(name, globals()[name](), False, COLISEUM, COLISEUM_MODELS[name])
         elif name in GULCH_TEXTURES:
             gulch(name)
         elif name in FEUD_TEXTURES:

@@ -3937,6 +3937,32 @@ def princess():
     return parts, False
 
 
+def hanging_cage():
+    """Hanging Cage: rusty bars on a floor of old planks, 1.6 m square, on a chain. It fills two cells and hangs in the upper part of them, so
+    that people can walk below. Keep it in step with the scene's collision."""
+    metal, half = "rusty", .74
+    parts = [([Board(level(-.76, .76, .34, .34, .035), z - .145, z + .145, tone, stone="rotten")], [], np.eye(3), HERE) for z, tone in zip((-.6, -.3, 0, .3, .6), (0, .08, -.06, .05, -.03))]
+    for x in (-half, half):
+        for z in (-half, half):
+            parts.append(limb((x, .28, z), (x, 2.46, z), .05, .05, -.06, metal, ahead=(0, 0, z), stamp="post"))
+            parts.append(limb((x, 2.42, z), (0, 2.95, 0), .035, .035, .04, metal, ahead=(x, 1, z), stamp="roof"))
+    for k in range(4):
+        way = np.pi * k / 2
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        out = turn @ [0, 0, 1]
+        for y, tone in ((.33, -.1), (1.3, .04), (2.42, .06)):
+            parts.append(limb(turn @ [-.79, y, half + .02], turn @ [.79, y, half + .02], .05, .035, tone, metal, ahead=out, stamp="rail%s" % (y > 1)))
+        for n, x in enumerate((-.49, -.245, 0, .245, .49)):
+            lean = .025 * ((n * 3 + k) % 3 - 1)
+            parts.append(limb(turn @ [x, .34, half], turn @ [x + lean, 2.42, half], .022, .022, .06 * ((n + k) % 3 - 1), metal, ahead=out, stamp="bar%d" % (n % 3)))
+    parts.append(limb((0, 2.86, 0), (0, 3.06, 0), .09, .09, -.05, "iron", stamp="boss"))
+    for i, y in enumerate(np.arange(3.04, 3.98, .13)):  # Links, every other one turned.
+        across = np.array([1, 0, 0]) if i % 2 else np.array([0, 0, 1])
+        for s in (-1, 1):
+            parts.append(limb(across * s * .04 + [0, y, 0], across * s * .04 + [0, min(y + .16, 4), 0], .016, .016, .05, "iron", ahead=across, stamp="link"))
+    return parts, False
+
+
 def testing_block():
     """Testing Block: a 4 m cube of moulded panels, the same on every side. Its bevelled edges make a
     grid when blocks sit together, and its seams and ticks mark every 2 m and 1 m.
@@ -4096,7 +4122,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "hanging_cage", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")

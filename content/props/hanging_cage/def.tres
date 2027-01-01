@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/hanging_cage/hanging_cage.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hanging Cage"
+scene = ExtResource("scene")
+size = Vector3i(1, 2, 1)
+floats = true
+stands_alone = true
+health = 300
+sound_material = &"metal"
+weight = 0.0
