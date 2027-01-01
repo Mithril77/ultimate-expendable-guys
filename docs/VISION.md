@@ -113,4 +113,4 @@ Every track:
 | Wizard Tax | Electro-swing and acid jazz | Swung walking upright bass, muted trumpet, sax, Rhodes, vibraphone solos, finger snaps, ride cymbal, adding-machine clicks, coins | 114 BPM, D minor |
 
 - Wizard Tax has no brush swishes and no rising harp or mallet runs: the owner found both awkward.
-- Every track is at -16 LUFS, and has a playlist of its band on the tape player.
+- Every track is at -8 LUFS, and has a playlist of its band on the tape player.

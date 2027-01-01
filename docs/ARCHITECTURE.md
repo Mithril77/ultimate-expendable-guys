@@ -19,7 +19,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/player/` | Movement, input and camera |
 | `core/sfx.gd` (autoload `Sfx`) | Plays sounds by name from `content/sounds`, and gives every button its clicks |
 | `core/match/match_sounds.gd`, `core/player/player_sounds.gd` | Sounds for whatever changes in the match, and for how a player moves |
-| `core/match/music.gd` | What the lobby's tape player plays, and the list of tracks. To add one, put an Ogg at -16 LUFS in `content/music` and a line in `TRACKS` |
+| `core/match/music.gd` | What the lobby's tape player plays, and the list of tracks. To add one, put an Ogg at -8 LUFS in `content/music` and a line in `TRACKS` |
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
