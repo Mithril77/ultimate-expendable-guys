@@ -614,11 +614,11 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 	elif state.shoot(id):
 		_dirty = true
 		var from := player.shot_from(aside)
-		if held.spread > 0.0:
-			from.basis = _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0))
-		shoot_arrow(from, id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
+		for i in held.pellets:
+			var aim := _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0)) if held.spread > 0.0 else from.basis
+			shoot_arrow(Transform3D(aim, from.origin), id, true, held.id if held.is_dart or held.stone or held.bullet else &"")
 		if attack.self_knockback:
-			player.knock_back(from.basis.z * attack.knockback)
+			player.knock_back(from.basis.z * attack.knockback * held.pellets)
 	elif attack.shoots_puck:
 		shoot_arrow(player.puck_from(aside), id, true, Arrow.PUCK)
 	elif held and held.is_c4():
@@ -1003,6 +1003,7 @@ func _hittable() -> Array:
 ## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
 func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false, cause := &"") -> bool:
 	var push := direction * attack.knockback
+	push.y = maxf(push.y, attack.lift)
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
 		if attack.lifts:
@@ -1186,7 +1187,7 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 
 func _strike_pig(found: Dictionary, attack: AttackDef, direction: Vector3, knockout_chance: float) -> bool:
 	var push := Vector3(direction.x, 0, direction.z) * attack.knockback
-	push += Vector3.UP * (Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE)
+	push += Vector3.UP * maxf(Player.KNOCK_LIFT + push.length() * Player.KNOCK_LIFT_SHARE, attack.lift)
 	if found.pig.health <= 0 and found.body and not found.body.freeze and not found.pig.has("caged"): # Like dead players.
 		hear(attack.sound_name() + "_hit", found.at)
 		if attack.lifts:

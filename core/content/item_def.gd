@@ -76,6 +76,10 @@ extends Resource
 @export var zoom_fov := 0.0
 ## For guns: how far off the crosshair a shot from the hip can go, in degrees.
 @export var spread := 0.0
+## For shotguns: how many bullets leave at once. Each does what `light` says by itself.
+@export var pellets := 1
+## For guns: how many metres a bullet flies before it is gone, or 0 for as far as it likes.
+@export var shot_range := 0.0
 ## Optional model shown while an ammo weapon has 0 loaded ammo.
 @export var empty_scene: PackedScene
 ## Darts: right click throws one of its `shots`, by `heavy`. They stay stuck where they hit, and nobody can pick them up again.

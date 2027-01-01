@@ -28,7 +28,9 @@ extends Resource
 @export var knockback := 7.0
 ## Turn off for rapid fire, which would otherwise keep whoever it hits hopping in the air: even with no `knockback` a hit lifts them a little.
 @export var lifts := true
-## Throws whoever fired this back with the same `knockback`, opposite to the shot.
+## Lifts whoever it hits at least this fast, in metres per second. For pellets, whose lift doesn't add up as their push does.
+@export var lift := 0.0
+## Throws whoever fired this back with the same `knockback`, times the `pellets`, opposite to the shot.
 @export var self_knockback := false
 ## The chance that a hit knocks someone out, from 0 to 1.
 @export var knockout_chance := 0.0

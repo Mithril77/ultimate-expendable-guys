@@ -124,6 +124,9 @@ func _physics_process(delta: float) -> void:
 		if absf(_velocity.normalized().y) < 0.999:
 			basis = Basis.looking_at(_velocity)
 	var to := from + _velocity * delta
+	var is_spent := dart != null and dart.shot_range > 0.0 and _origin.distance_to(to) >= dart.shot_range
+	if is_spent:
+		to = _origin + _velocity.normalized() * dart.shot_range
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Player.SOLID_MASK))
 	if not hit.is_empty():
 		to = hit.position
@@ -141,6 +144,8 @@ func _physics_process(delta: float) -> void:
 		Sfx.play(land_sound(), position)
 		if multiplayer.is_server():
 			_game.hit_prop_with_arrow(hit.collider, prop_damage(), by)
+	elif is_spent:
+		queue_free()
 
 
 ## The item or prop that it came from.

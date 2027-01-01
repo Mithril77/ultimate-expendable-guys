@@ -2730,6 +2730,51 @@ def empty_m16():
     return m16(False)
 
 
+def double_barrel(loaded=True):
+    """The Double Barrel, a short side-by-side shotgun, shooting towards +Y with its top towards +X and its grip on the origin.
+    Empty, it hangs open at the hinge."""
+    top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    parts = [
+        # Wooden buttstock and its steel plate, then the slim wrist at the hand.
+        limb((-.012, -.29, 0), (.036, -.05, 0), (.056, .028), .02, -.02, None, side),
+        limb((-.014, -.303, 0), (-.012, -.287, 0), .059, .022, .05, "dark iron", side),
+        limb((.018, -.075, 0), (.056, .065, 0), (.026, .03), .019, -.05, None, side),
+        # Steel action with its side plates and the lever that opens it.
+        limb((.062, .05, 0), (.062, .155, 0), .032, .032, .02, "steel", top),
+        *[limb((.062, .03, z), (.062, .125, z), .02, .004, .12, "steel", (0, 0, z)) for z in (-.031, .031)],
+        limb((.096, .035, .004), (.096, .09, 0), (.007, .01), .005, .1, "dark iron", top),
+        # Two hammers.
+        *[limb((.088, .05, z), (.122, .026 if loaded else .066, z), (.008, .006), .006, .05, "dark iron", side) for z in (-.02, .02)],
+        # Trigger guard with two triggers.
+        limb((.032, .035, 0), (-.006, .046, 0), .007, .005, .05, "dark iron", front),
+        limb((-.006, .042, 0), (-.006, .118, 0), .007, .005, .05, "dark iron", top),
+        limb((-.006, .113, 0), (.034, .125, 0), .007, .005, .05, "dark iron", front),
+        *[limb((.034, y, z), (.006, y - .008, z), .004, .005, .12, "steel", front) for y, z in ((.07, -.006), (.094, .006))],
+    ]
+    # What swings down: the barrels, the rib between them, a band, and the wooden forestock.
+    barrels = [
+        *[limb((.072, .157, z), (.072, .54, z), (.0225, .0195), .021, -.02, "dark iron", top) for z in (-.021, .021)],
+        limb((.095, .16, 0), (.095, .535, 0), .006, .004, .14, "steel", top),
+        limb((.101, .522, 0), (.101, .532, 0), .005, .005, .1, "enamel", top),
+        limb((.072, .43, 0), (.072, .445, 0), .044, .024, .1, "steel", top),
+        *[limb((.072, .538, z), (.072, .543, z), .0135, .0135, 0, "black", top) for z in (-.021, .021)],
+        limb((.045, .165, 0), (.05, .375, 0), (.034, .026), .02, 0, None, top),
+    ]
+    if not loaded:
+        barrels += [limb((.072, .153, z), (.072, .158, z), .0135, .0135, 0, "black", top) for z in (-.021, .021)]
+        a, hinge = np.radians(-32), np.array([.04, .155, 0])
+        # Top is +X and front +Y, so the muzzles drop towards -X.
+        drop = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
+        barrels = [(boards, nails, drop @ way, drop @ (at - hinge) + hinge) for boards, nails, way, at in barrels]
+    shift = np.array([-.03, 0, 0])
+    return [(boards, nails, way, at + shift) for boards, nails, way, at in parts + barrels], False, PROPS.parent / "items/double_barrel", 256
+
+
+def empty_double_barrel():
+    """The same shotgun hanging open after both shots."""
+    return double_barrel(False)
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -3789,7 +3834,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3812,10 +3857,10 @@ if __name__ == "__main__":
             a = np.radians(-40)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]]), 42, np.array([0, .4, -.07]), item="hockey_stick")
-        if name in ("uzi", "fal", "m16"):
+        if name in ("uzi", "fal", "m16", "double_barrel"):
             a = np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0]))))
+            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0])) if name == "m16" else (80, np.array([.03, .12, 0]))))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
