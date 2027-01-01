@@ -3,6 +3,8 @@
 [ext_resource type="ArrayMesh" path="res://content/props/haunted_graveyard/haunted_graveyard.obj" id="mesh"]
 [ext_resource type="Texture2D" path="res://content/props/haunted_graveyard/haunted_graveyard.png" id="texture"]
 [ext_resource type="Texture2D" path="res://content/props/haunted_graveyard/smoke.png" id="smoke"]
+[ext_resource type="ArrayMesh" path="res://content/props/haunted_graveyard/bones.res" id="bones"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/skeleton/skeleton_texture.png" id="bones_texture"]
 
 [sub_resource type="BoxShape3D" id="ground"]
 size = Vector3(4, 0.248, 4)
@@ -22,6 +24,12 @@ size = Vector3(0.52, 0.42, 0.14)
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")
 metallic_specular = 0.05
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="bones_mat"]
+albedo_color = Color(0.72, 0.68, 0.6, 1)
+albedo_texture = ExtResource("bones_texture")
+metallic_specular = 0.1
 texture_filter = 2
 
 [sub_resource type="StandardMaterial3D" id="smoke_mat"]
@@ -45,7 +53,7 @@ point_count = 2
 
 [sub_resource type="Gradient" id="fade"]
 offsets = PackedFloat32Array(0, 0.25, 0.6, 1)
-colors = PackedColorArray(0.42, 0.85, 0.5, 0, 0.42, 0.85, 0.5, 0.45, 0.34, 0.76, 0.44, 0.34, 0.28, 0.66, 0.4, 0)
+colors = PackedColorArray(0.72, 0.78, 0.76, 0, 0.72, 0.78, 0.76, 0.42, 0.68, 0.74, 0.73, 0.32, 0.62, 0.68, 0.68, 0)
 
 [node name="HauntedGraveyard" type="Node3D"]
 
@@ -73,21 +81,13 @@ shape = SubResource("pointed")
 position = Vector3(-0.5, 0.340, -1.5)
 shape = SubResource("broken")
 
-[node name="Pointed2" type="CollisionShape3D" parent="Body"]
-position = Vector3(-0.5, 0.490, 1.62)
-shape = SubResource("pointed")
-
-[node name="Broken2" type="CollisionShape3D" parent="Body"]
-position = Vector3(1.5, 0.340, 1.4)
-shape = SubResource("broken")
-
-[node name="Cross2" type="CollisionShape3D" parent="Body"]
-position = Vector3(-1.5, 0.490, -1.45)
-shape = SubResource("cross")
-
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
+
+[node name="Bones" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("bones")
+surface_material_override/0 = SubResource("bones_mat")
 
 [node name="Smoke" type="CPUParticles3D" parent="."]
 position = Vector3(0, 0.38, 0)

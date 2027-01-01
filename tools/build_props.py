@@ -2962,13 +2962,12 @@ def box_of_bones():
     return parts, False
 
 
-GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1)),
-    (-.5, 1.62, "pointed", (.09, -.05)), (1.5, 1.4, "broken", (-.05, -.08)), (-1.5, -1.45, "cross", (.11, .06))]  # x, z, kind, lean
+GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1))]  # x, z, kind, lean
 RIP = ["XX..X.XX.", "X.X.X.X.X", "XX..X.XX.", "X.X.X.X..", "X.X.X.X.."]
 
 
-def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="ash mud", seed=666):
-    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with seven old tombstones.
+def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="grave mud", seed=666):
+    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones.
     The first `plots` of the graves have bare earth in front."""
     rng = np.random.default_rng(seed)
     ramp = lambda name: np.array([rgb(c) for c in PLAIN[name]])
@@ -3067,18 +3066,19 @@ def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="ash mud
     return parts, False
 
 
-INFESTED = [(-1.5, 1.5, "cross", (-.1, .06)), (.5, 1.5, "round", (.06, -.07)), (1.5, -1.5, "broken", (.05, .1))]
+INFESTED = [(-1.5, 1.5, "cross", (-.1, .06)), (.5, 1.5, "round", (.06, -.07)), (1.5, -1.5, "broken", (.05, .1)),
+    (-.5, 1.62, "broken", (.09, -.05)), (1.5, 1.4, "pointed", (-.05, -.08)), (-1.5, -1.45, "pointed", (.11, .06)), (.5, -1.5, "cross", (-.08, .07))]
 
 
 def infested_graveyard():
-    """Infested Graveyard: like the haunted one, with sicklier grass, three stones, and a rotten hand that claws its way out of a grave."""
-    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", "grave mud", 1313)
+    """Infested Graveyard: like the haunted one, with sicklier grass, grey mud, seven stones, and a rotten hand that claws its way out of a grave."""
+    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", "ash mud", 1313)
     rng = np.random.default_rng(4)
     x, z = -1.5, .6
     for i in range(13):  # Clods, thrown up around it.
         way, far, size = i / 13 * 2 * np.pi + rng.uniform(-.2, .2), rng.uniform(.11, .27), rng.uniform(.03, .065)
         at = np.array([x + np.cos(way) * far, .15 + size * .3, z + np.sin(way) * far])
-        parts.append(limb(at, at + [0, size, 0], (size, size * .6), size * .8, rng.uniform(-.3, .3), "grave mud", rng.normal(size=3) * [1, 0, 1] + [0, 0, .01]))
+        parts.append(limb(at, at + [0, size, 0], (size, size * .6), size * .8, rng.uniform(-.3, .3), "ash mud", rng.normal(size=3) * [1, 0, 1] + [0, 0, .01]))
     wrist, palm = np.array([x + .04, .42, z - .02]), np.array([x + .03, .53, z - .05])
     parts.append(limb([x, .1, z], wrist, (.05, .034), .034, -.1, "dead flesh"))
     parts.append(limb(wrist, palm, (.036, .05), .019, 0, "dead flesh"))
