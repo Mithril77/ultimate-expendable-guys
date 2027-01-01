@@ -8215,11 +8215,11 @@ def traffic_cone():
 
 
 def dunce_cap():
-    """A tall rolled paper cone that says DUNCE downwards, tight round the head and tipped back, its tip a little bent."""
+    """A tall rolled paper cone that says DUNCE above the rim, tight round the head and tipped back, its tip a little bent."""
     cloth = Cloth()
     LINING, PAPER = range(2)
     HEAD, TALL, TIP = {"head": 1}, .500, math.radians(6)
-    rim, turns = Vector((0, .010, 1.708)), np.arange(16) * 22.5 + 11.25
+    rim, turns = Vector((0, .010, 1.708)), [0, 22.5, 48, 67.5, 90, 112.5, 135, 157.5, 180, 202.5, 225, 247.5, 270, 292.5, 312, 337.5]  # The word fits between 312 and 48.
     STEPS = np.linspace(0, TALL, 101)
     lean = np.radians(np.interp(STEPS, (0, .395, .430, TALL), (0, 0, 10, 15)))
     ups = np.stack([np.sin(lean), -.35 * np.sin(lean), np.cos(lean)], 1)
@@ -8252,20 +8252,15 @@ def dunce_cap():
     cloth.face([f"out{len(outer) - 1}_{c}" for c in range(16)], PAPER, rim)
     cloth.face([f"in{len(inner) - 1}_{c}" for c in range(16)], LINING, (0, 0, 9))
 
-    # From the top down, larger where the cone is wider.
-    LETTERS = (("1111.", "11.11", "11.11", "11.11", "11.11", "11.11", "1111."),
-               ("11.11", "11.11", "11.11", "11.11", "11.11", "11.11", ".111."),
-               ("11...11", "111..11", "1111.11", "11.1111", "11..111", "11...11", "11...11", "11...11"),
-               (".11111.", "11...11", "11.....", "11.....", "11.....", "11.....", "11...11", ".11111."),
-               ("1111111", "11.....", "11.....", "11.....", "111111.", "11.....", "11.....", "11.....", "1111111"))
-    page = np.zeros((45, 9), bool)
-    line = 0
-    for letter in LETTERS:
-        for row in letter:
-            left = (9 - len(row)) // 2
-            page[line, left:left + len(row)] = [spot == "1" for spot in row]
-            line += 1
-        line += 1
+    PAGE = ("11..1.1.1...1.111.111",
+            "1.1.1.1.11..1.1...1..",
+            "1.1.1.1.11..1.1...1..",
+            "1.1.1.1.1.1.1.1...11.",
+            "1.1.1.1.1.1.1.1...1..",
+            "1.1.1.1.1..11.1...1..",
+            "1.1.1.1.1..11.1...1..",
+            "11..111.1...1.111.111")
+    page = np.array([[spot == "1" for spot in row] for row in PAGE])
 
     def paint(p, n, stuff):
         q = (p - np.array(rim)) @ back
@@ -8280,10 +8275,10 @@ def dunce_cap():
         tone = np.where(grime(p, h, .05), tone - 1, tone)
         tone = np.where(h < .008, 3, tone)
         # The word is laid out on the texture's own pixels, as seen from straight ahead.
-        across = np.floor(-p[:, 0] * DENSITY + .5).astype(int) + 4
-        down = np.floor((rim.z + .400 - p[:, 2]) * DENSITY).astype(int)
-        on = (n[:, 1] > .5) & (across >= 0) & (across < 9) & (down >= 0) & (down < len(page))
-        ink = on & page[np.clip(down, 0, len(page) - 1), np.clip(across, 0, 8)]
+        across = np.floor(-p[:, 0] * DENSITY + .5).astype(int) + page.shape[1] // 2
+        down = np.floor((rim.z + .098 - p[:, 2]) * DENSITY).astype(int)
+        on = (n[:, 1] > .2) & (across >= 0) & (across < page.shape[1]) & (down >= 0) & (down < len(page))
+        ink = on & page[np.clip(down, 0, len(page) - 1), np.clip(across, 0, page.shape[1] - 1)]
         return dye(DUNCE, np.where(stuff == LINING, 2, np.where(ink, 0, tone)))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
