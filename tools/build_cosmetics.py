@@ -8292,7 +8292,7 @@ def dunce_cap():
 
 
 def knit_hat():
-    """A chunky striped hat with a thick ribbed cuff, gathered at the top. One shape, tight over any squeezed hair."""
+    """A chunky striped hat with a thick ribbed cuff, gathered at the top, and much lower at the back. One shape, tight over any squeezed hair."""
     cloth = Cloth()
     LINING, CUFF, CROWN = range(3)
     HEAD, TIP, RIBS = {"head": 1}, math.radians(8), 24
@@ -8304,22 +8304,29 @@ def knit_hat():
         ahead, side = math.cos(turn), math.sin(turn)
         return (abs(side / .117) ** 2.4 + abs(ahead / (.136 if ahead > 0 else .124)) ** 2.4) ** (-1 / 2.4)
 
+    def drop(ahead, h):
+        """How much lower the hat is there than if it only leaned back: most at the nape, and less the higher up the crown."""
+        return .20 * (.145 - ahead) * np.clip((.191 - h) / .141, 0, 1)
+
+    def place(across, ahead, h):
+        return rim + Vector(back @ np.array((across, ahead, h))) - Vector((0, 0, drop(ahead, h)))
+
     def rows(title, heights, stuff, columns, centre=None, inwards=False):
         """heights: for each row its height, its share of the rim, how much further out, and how deep the ribs are."""
         for r, (h, share, more, deep) in enumerate(heights):
             for c in range(columns):
                 turn = math.tau * c / columns
                 wide = reach(turn) * share + more + deep * (1 if c % 2 == 0 else -1)
-                cloth.add(f"{title}{r}_{c}", rim + Vector(back @ np.array((math.sin(turn) * wide, math.cos(turn) * wide, h))), HEAD)
+                cloth.add(f"{title}{r}_{c}", place(math.sin(turn) * wide, math.cos(turn) * wide, h), HEAD)
         for r in range(len(heights) - 1):
             for c in range(columns):
                 d = (c + 1) % columns
                 names = [f"{title}{r}_{c}", f"{title}{r}_{d}", f"{title}{r + 1}_{d}", f"{title}{r + 1}_{c}"]
-                inside = rim + Vector(back @ np.array((0, 0, .03)))
+                inside = place(0, 0, .03)
                 if title == "cuff":  # It is a roll, so it faces away from its own middle.
                     at = sum((cloth.points[n] for n in names), Vector()) / 4 - rim
                     turn = math.atan2(at.x, at.y)
-                    inside = rim + Vector(back @ np.array((math.sin(turn) * reach(turn), math.cos(turn) * reach(turn), .032)))
+                    inside = place(math.sin(turn) * reach(turn), math.cos(turn) * reach(turn), .032)
                 cloth.face(names, stuff, inside, inwards)
         return [f"{title}{len(heights) - 1}_{c}" for c in range(columns)]
 
@@ -8339,6 +8346,8 @@ def knit_hat():
 
     def paint(p, n, stuff):
         q = (p - np.array(rim)) @ back
+        for _ in range(8):  # Undoes place().
+            q = (p - np.array(rim) + np.outer(drop(q[:, 1], q[:, 2]), (0, 0, 1))) @ back
         turn = np.arctan2(q[:, 0], q[:, 1])
         share = np.hypot(q[:, 0], q[:, 1]) / np.array([reach(t) for t in turn])
         s = fine[np.argmin(np.hypot(share[:, None] * .125 - curve[None, :, 0], q[:, 2, None] - curve[None, :, 1]), 1)]
