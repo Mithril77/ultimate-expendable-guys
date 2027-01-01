@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="Script" path="res://core/content/enemy_def.gd" id="enemy"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+[ext_resource type="PackedScene" path="res://content/items/rat/rat.tscn" id="scene"]
+
+[sub_resource type="Resource" id="bite"]
+script = ExtResource("attack")
+sound = &"rat_bite"
+damage = 10
+reach = 0.9
+duration = 1.0
+knockback = 0.0
+status = &"bleeding"
+status_chance = 0.2
+
+[sub_resource type="Resource" id="hunts"]
+script = ExtResource("enemy")
+bite = SubResource("bite")
+
+[resource]
+script = ExtResource("script")
+display_name = "Rat"
+scene = ExtResource("scene")
+fits_on_back = false
+in_arms = true
+animal_health = 30
+enemy = SubResource("hunts")
+cry = &"rat_hurt"

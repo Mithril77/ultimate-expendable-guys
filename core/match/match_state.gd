@@ -57,7 +57,7 @@ var props: Array = []
 ## Used crossbows also have {fired}: how many shots are gone.
 ## Lit bombs and thrown grenades also have {fuse, by}, as in players, and `thrown` if they go off when they hit something. So do thrown potions, but no fuse.
 ## Thrown C4 also has {armed, by}: who threw it. Nobody can pick that up.
-## Pigs also have {pig}, as in players.
+## Pigs also have {pig}, as in players. Enemies are pigs that also have {owner}: who placed the prop they came out of.
 ## Anything a Magic Cannon has swallowed also has {inside}, and a pig in the barrel of a Pig Cannon {loaded}, the uid of that.
 ## Awake pigs, and everything that has been let go of or knocked off its prop, also have {turn, push}: at is their middle, and Match keeps
 ## at and turn up to date while they tumble. push is the speed they start with.
@@ -698,6 +698,18 @@ func _put_up(id: StringName, cell: Vector3i, rot: int, owner: int, map: MapRoot)
 	_next_uid += 1
 	_join_up(props[-1], map)
 	_lay_out_item(props[-1])
+	if phase == Phase.FIGHT:
+		_let_out(props[-1])
+
+
+## Brings in the enemies that live in a prop.
+func _let_out(placed: Dictionary) -> void:
+	var def: PropDef = Registry.props[placed.id]
+	for spot in def.spawn_spots:
+		var at: Vector3 = def.transform_at(placed.cell, placed.rot) * spot + Vector3.UP * Registry.items[def.spawns].animal_middle()
+		_add_item(def.spawns, at, placed.rot * PI / 2.0)
+		items[-1].owner = placed.owner
+		_loosen(items[-1], Vector3.ZERO)
 
 
 ## Notes what a new prop touches, so nothing has to be measured when one breaks.
@@ -1266,7 +1278,7 @@ func swap_to(player_id: int, slot: int, spot: Vector3, yaw := 0.0) -> bool:
 ## in hand, which is dropped at `spot`.
 func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
-	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]) or items[index].get("pig", {}).has("caged"):
+	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]) or items[index].get("pig", {}).has("caged") or Registry.items[items[index].id].enemy:
 		return false
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
@@ -1646,6 +1658,8 @@ func _begin_fight() -> void:
 	for item: Dictionary in items:
 		if item.has("pig") and not item.has("loaded"):
 			loosen(item)
+	for placed: Dictionary in props:
+		_let_out(placed)
 	_set_phase(Phase.FIGHT, rules.fight_seconds)
 
 

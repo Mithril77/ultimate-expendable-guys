@@ -312,6 +312,19 @@ def _(i):
 @sound("pig_squeal", 0.55, 2)
 def _(i): return Mix(1.0).put(squeal([0.55, 0.4][i], [480, 560][i], [1050, 1250][i]), 0, 1, 0.2).done(0.5)
 
+@sound("rat_squeak", 0.3, 3)
+def _(i):
+    x = Mix(0.5)
+    for at, d in (((0, 0.07), (0.1, 0.09)), ((0, 0.12),), ((0, 0.05), (0.08, 0.05), (0.16, 0.08)))[i]:
+        x.put(squeal(d, near(2100), near(3300)), at, 1)
+    return x.done()
+
+@sound("rat_hurt", 0.45, 2)
+def _(i): return Mix(0.5).put(squeal(near(0.28), near(1900), near(3800))).done()
+
+@sound("rat_bite_hit", 0.55, 2)
+def _(i): return Mix(0.4).put(burst(0.06, 1800, 7000, 60), 0, 1).put(burst(0.12, 500, 2600, 35), 0.02, 0.8).put(thump(0.12, near(110), 70, 30), 0.01, 0.5).put(squeal(0.1, near(1700), near(2600)), 0.05, 0.3).done()
+
 @sound("pony_whinny", 0.35, 2)
 def _(i):
     """Soft nasal whicker / snort while wandering."""

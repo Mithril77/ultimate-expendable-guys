@@ -1033,10 +1033,55 @@ func _tend_pigs(delta: float) -> void:
 		if body == null:
 			continue
 		body.nudge = Vector3.ZERO
+		if body.def.enemy:
+			_tend_enemy(body, delta)
+			continue
 		for id: int in state.living_ids():
 			var player := get_player(id)
 			if player and player.form == Player.Form.ALIVE and player.carried_by == 0:
 				body.nudge_from(player.global_position)
+
+
+## Keeps enemies out of each other, and has them bite whoever is in reach.
+func _tend_enemy(body: Pig, delta: float) -> void:
+	body.bite_wait -= delta
+	if body.freeze or PigModel.mood_of(body.pig) != PigModel.Mood.AWAKE:
+		return
+	for other in item_holder.get_children():
+		if other is Pig and other != body and other.def.enemy:
+			var gap: Vector3 = (body.position - other.position) * Vector3(1, 0, 1)
+			if gap.length() < body.def.enemy.length:
+				body.nudge += gap.normalized() * 1.5
+	var bite := body.def.enemy.bite
+	var prey := prey_near(body.position, bite.reach) if body.bite_wait <= 0.0 else null
+	if prey == null:
+		return
+	var by := 0
+	for item: Dictionary in state.items:
+		if str(item.uid) == body.name:
+			by = item.get("owner", 0)
+	if _strike(prey.player_id, bite, body.position.direction_to(prey.global_position), by, bite.knockout_chance):
+		body.bite_wait = bite.duration
+		body.knock(Vector3.UP * 3.0) # A little leap.
+
+
+## The nearest living player that something at `from` can see within `reach`, or null. Nobody before the fight has started.
+func prey_near(from: Vector3, reach: float) -> Player:
+	var nearest: Player = null
+	if state.phase != MatchState.Phase.FIGHT or state.hold_left > 0.0:
+		return nearest
+	for id: int in state.living_ids():
+		var player := get_player(id)
+		if player == null or player.form != Player.Form.ALIVE or player.is_inside():
+			continue
+		var low := player.global_position + Vector3.UP * 0.2
+		var high := player.global_position + Vector3.UP * (0.4 if player.is_limp() else player.body_height())
+		var gap := Geometry3D.get_closest_point_to_segment(from, low, high).distance_to(from)
+		var sight := PhysicsRayQueryParameters3D.create(from, low.lerp(high, 0.5), Player.SOLID_MASK)
+		if gap < reach and get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+			nearest = player
+			reach = gap
+	return nearest
 
 
 func _on_pig_fell(distance: float, body: Pig) -> void:
@@ -1828,7 +1873,7 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded") and not item.get("pig", {}).has("caged"):
+		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded") and not item.get("pig", {}).has("caged") and not Registry.items[item.id].enemy:
 			nearest = item
 			distance = gap
 	return nearest

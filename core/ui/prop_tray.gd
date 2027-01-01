@@ -258,7 +258,7 @@ func _hover(index: int) -> void:
 	_name.text = ""
 	if index >= 0:
 		var def: PropDef = Registry.props[_offers()[index].id]
-		_name.text = Registry.items[def.item].display_name if _is_item_tray() else def.display_name
+		_name.text = Registry.items[def.item].display_name if _is_item_tray() else def.display_name + (" (Enemy)" if def.category == PropDef.Category.ENEMY else "")
 		_name.modulate = PropDef.RARITY_COLORS[def.rarity]
 		_put_label(_name, _bodies[index])
 

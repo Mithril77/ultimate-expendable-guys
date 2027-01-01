@@ -179,13 +179,13 @@ func _drag_pig(pig: Pig) -> void:
 	if PigModel.mood_of(pig.pig) == PigModel.Mood.AWAKE and not _slips(pig):
 		_last.erase(pig.get_instance_id())
 	else:
-		_slide(pig, pig.global_position, MatchState.PIG_MIDDLE, PIG_RADIUS)
+		_slide(pig, pig.global_position, pig.def.animal_middle(), PIG_RADIUS)
 
 
 ## Whether an animal on its feet goes somewhere that it isn't walking to.
 func _slips(pig: Pig) -> bool:
 	var speed := pig.speed() * Vector3(1, 0, 1)
-	var walk := Pig.FLEE_SPEED if pig.def.is_person else Pig.WALK_SPEED
+	var walk := pig.def.enemy.speed if pig.def.enemy else pig.top_speed()
 	return speed.length() > walk * FASTER or speed.length() > SLIDE_LEAST and speed.normalized().dot(-pig.global_basis.z) < ASTRAY
 
 

@@ -48,6 +48,8 @@ extends Resource
 @export var is_person := false
 ## A rideable animal: pressing E while awake mounts it for speed and jump height; crouch dismounts. Knocked out or dead, it is carried like a pig and drops when it wakes up.
 @export var is_mount := false
+## If set, this animal hunts players, and can't be picked up.
+@export var enemy: EnemyDef
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
 @export var complaint := &"" ## What it says when someone picks it up awake, if anything.
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
@@ -108,6 +110,11 @@ static func for_prop(def: PropDef) -> ItemDef:
 
 func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
+
+
+## For animals: how high their middle is above their feet.
+func animal_middle() -> float:
+	return enemy.radius if enemy else MatchState.PIG_MIDDLE
 
 
 ## Whether left click throws it.

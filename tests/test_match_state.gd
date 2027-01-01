@@ -867,9 +867,27 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.players[1].brought == &"", "a dead pig is worth nothing")
 
 
+func test_rats_come_out_of_their_box_every_round() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"rat_box"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a rat box")
+	map.free()
+	check(state.items.is_empty(), "nobody is out yet")
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> Array: return [item.id, item.owner, item.has("turn")]), [[&"rat", 1, true], [&"rat", 1, true]])
+	check(not state.pick_up(2, state.items[0].uid, Vector3.ZERO), "nobody can carry a rat")
+	state.hurt_pig(state.items[0].pig, 1000)
+	state._begin_pick(Registry.props)
+	check(state.items.is_empty(), "gone after the round")
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> int: return item.pig.health), [Registry.items[&"rat"].animal_health, Registry.items[&"rat"].animal_health])
+
+
 func test_every_animal_that_can_be_brought_to_the_finish_has_a_score_block() -> void:
 	for id: StringName in Registry.items:
-		if Registry.items[id].animal_health > 0:
+		if Registry.items[id].animal_health > 0 and not Registry.items[id].enemy:
 			check(ScoreScroll.KINDS.has(id), "no score block for %s" % id)
 
 

@@ -5,10 +5,13 @@ extends Resource
 enum Rarity { COMMON, UNCOMMON, RARE }
 const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Color(0.35, 0.6, 1.0)]
 
+enum Category { NORMAL, ENEMY } ## Enemies bring creatures that hunt players. They are dealt like any other prop.
+
 const WEAK_SPOT := &"weak_spot"
 
 @export var display_name := ""
 @export var scene: PackedScene
+@export var category := Category.NORMAL
 ## Footprint in grid cells before rotation.
 @export var size := Vector3i.ONE
 ## Stands on the gridline at one side of its tile and ignores `size`.
@@ -54,6 +57,9 @@ const WEAK_SPOT := &"weak_spot"
 ## An item that lies on top of this at the start of each round, from content/items.
 @export var item := &""
 @export var item_at := Vector3.ZERO
+## An enemy from content/items that comes out at the start of each fight, one at each of these spots at its feet, facing -Z.
+@export var spawns := &""
+@export var spawn_spots := PackedVector3Array()
 ## A cannon that `item`, a pig, comes loaded in: its middle at `item_at`, facing 45 degrees up. Its scene uses pig_cannon.gd.
 @export var in_barrel := false
 ## How much damage it takes before it breaks. It is whole again the next round.
