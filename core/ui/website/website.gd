@@ -195,14 +195,17 @@ func _visit_mode(id: StringName) -> void:
 	_go(&"mode")
 
 
-## Any mode but Debug Testing, on any map it can be played on. The mode's page then shows
-## what came up.
+## Starts a match right away: any mode but Debug Testing that there are enough players for,
+## on any map it can be played on.
 func _pick_random() -> void:
-	var modes := Registry.modes.keys().filter(func(id: StringName) -> bool: return Registry.modes[id].order < GameMode.LAST)
+	var modes := Registry.modes.keys().filter(func(id: StringName) -> bool:
+		return Registry.modes[id].order < GameMode.LAST and Registry.modes[id].rules.min_players <= game.state.playing_count())
+	if modes.is_empty():
+		return
 	var mode_id: StringName = modes.pick_random()
 	game.choose_mode(mode_id)
 	game.choose_map(Registry.playable_maps(mode_id).pick_random())
-	_go(&"mode")
+	start_pressed.emit()
 
 
 ## The last one before Debug Testing, as they are in the order they were added.
