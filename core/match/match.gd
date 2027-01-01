@@ -6,6 +6,7 @@ extends Node3D
 
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
+signal achieved(achievement: StringName) ## The local player has just earned this for the first time.
 
 var new_hat := &"" ## The hat the local player has just unlocked by finishing, until the round is over.
 
@@ -1660,6 +1661,8 @@ func _receive_hat(id: StringName) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _receive_achievement(achievement: StringName) -> void:
+	if not Collection.achieved(achievement):
+		achieved.emit(achievement)
 	var id := Collection.achieve(achievement)
 	if id != &"":
 		new_hat = id

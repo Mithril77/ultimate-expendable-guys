@@ -331,8 +331,7 @@ func _build_achievements() -> void:
 		if not done:
 			continue
 		_text(words, Collection.ACHIEVEMENTS[id].description, 22, Color.WHITE)
-		var rewards := Registry.cosmetics.values().filter(func(def: CosmeticDef) -> bool: return def.achievement == id and def.id == def.base)
-		_text(words, "Unlocked: %s" % ", ".join(rewards.map(func(def: CosmeticDef) -> String: return def.display_name)), 22, LIME)
+		_text(words, "Unlocked: %s" % Collection.rewards(id), 22, LIME)
 
 
 # --- Parts -----------------------------------------------------------------

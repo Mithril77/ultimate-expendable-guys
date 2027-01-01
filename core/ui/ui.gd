@@ -59,6 +59,9 @@ func _ready() -> void:
 		game.request_start()
 		_using_laptop = false)
 	game.changed.connect(_refresh_slots)
+	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
+	add_child(popups)
+	game.achieved.connect(popups.pop)
 	game.hit_landed.connect($Crosshair/HitMarker.flash)
 	$PropTray.setup(game)
 	$PropPicker.setup(game)

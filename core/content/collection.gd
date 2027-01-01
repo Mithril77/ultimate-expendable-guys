@@ -73,6 +73,12 @@ static func achieved(achievement: StringName) -> bool:
 	return achievement in _load().get_value("collection", "achieved", [])
 
 
+## The names of what this achievement gives.
+static func rewards(achievement: StringName) -> String:
+	var found := Registry.cosmetics.values().filter(func(def: CosmeticDef) -> bool: return def.achievement == achievement and def.id == def.base)
+	return ", ".join(found.map(func(def: CosmeticDef) -> String: return def.display_name))
+
+
 ## Notes it down and unlocks whatever it gives. Returns what is new, or &"".
 static func achieve(achievement: StringName) -> StringName:
 	if not achieved(achievement):
