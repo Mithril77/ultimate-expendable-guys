@@ -2800,17 +2800,30 @@ def rat_body():
 
 def rat_head(eyes="open"):
     """A rat's head, where it sits on rat_body. `eyes` are open, shut or dead."""
-    def face(image, at):
-        for s in (-1, 1):
-            p, q = at[..., 2] + .245, at[..., 1] - .172
-            on = {"open": p ** 2 + q ** 2 < .0155 ** 2, "shut": (abs(q) < .005) & (abs(p) < .018), "dead": (abs(abs(p) - abs(q)) < .007) & (abs(p) < .018)}[eyes]
-            image[on & (at[..., 0] * s > .02)] = rgb("c22a1c" if eyes == "open" else "0c0707")
-            if eyes == "open":
-                image[((p + .004) ** 2 + (q - .004) ** 2 < .006 ** 2) & (at[..., 0] * s > .02)] = rgb("ffd0a0")
+    def eye(s):
+        """A round bead on the side of its head: red with a glint when open, and with a line or an X across it otherwise."""
+        out = np.array([s, .35, -.3]) / np.linalg.norm([s, .35, -.3])
+        across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
+        middle = np.array([s * .05, .174, -.243])
 
-    parts = [([Loft([(.14, 0, .145, .055), (.19, 0, .155, .07), (.25, 0, .15, .06), (.31, 0, .133, .037), (.35, 0, .125, .02)], .02, "rat", face)], [], TURNED, HERE),
+        def look(image, at):
+            p, q = (at - middle) @ across * -s, (at - middle) @ np.cross(out, across)  # Ahead, and up.
+            if eyes == "open":
+                image[:] = rgb("a81f16")
+                image[np.hypot(p, q) < .0135] = rgb("d8321f")
+                image[(abs(p - .006) < .0045) & (abs(q - .006) < .0045)] = rgb("ffe3c4")
+            elif eyes == "shut":
+                image[abs(q) < .0045] = rgb("0c0707")
+            else:
+                image[:] = rgb("d9cfc0")
+                image[abs(abs(p) - abs(q)) < .0055] = rgb("0c0707")
+
+        return sweep(middle, middle + out * .024, [(0, 0, 0, .024), (.016, 0, 0, .023), (.024, 0, 0, .017)], 0, "rat", decal=look)
+
+    parts = [([Loft([(.14, 0, .145, .055), (.19, 0, .155, .07), (.25, 0, .15, .06), (.31, 0, .133, .037), (.35, 0, .125, .02)], .02, "rat")], [], TURNED, HERE),
         ([Loft([(.345, 0, .13, .015), (.368, 0, .13, .011)], .1, "rat skin")], [], TURNED, HERE)]
     for s in (-1, 1):
+        parts.append(eye(s))
         parts.append(limb((s * .04, .2, -.19), (s * .075, .262, -.18), (.026, .034), .006, -.05, "rat skin"))
         parts.append(limb((s * .073, .258, -.18), (s * .087, .283, -.177), (.034, .016), .006, -.05, "rat skin"))
         parts.append(limb((s * .007, .112, -.34), (s * .007, .084, -.338), .006, .004, .2, "enamel", (0, 0, -1)))
@@ -2828,60 +2841,57 @@ SCRAWL = ["XXX...X..XXXXX..XXX", "X..X.X.X...X...X...", "X..X.X.X...X...X...", "
 
 
 def rat_box():
-    """Rat Box: a filthy cardboard box, open on top, with a hole chewed in its front, which is at -z."""
-    wide, high, front, back = .45, .6, -.25, .55
+    """Rat Box: a filthy cardboard box lying on its side, so that its open top faces -z."""
+    wide, high, front, back = .36, .5, -.2, .35
     ramp = np.array([rgb(c) for c in PLAIN["cardboard"]])
     mud = np.array([rgb(c) for c in PLAIN["mud"]])
-    hole = lambda x, y: np.hypot(x / .2, np.maximum(y, 0) / .3) + .07 * np.sin(x * 70 + y * 40) + .05 * np.sin(y * 95)
-    stains = [(.3, .42, .11), (-.33, .2, .09), (.1, .58, .08), (-.1, .1, .13), (.42, .15, .1)]
+    stains = [(.2, .36, .09), (-.2, .16, .08), (.02, .47, .07), (-.05, .1, .1), (.3, .13, .08)]
 
     def grubby(image, at):
         """Painted by where it is, so that it runs on from one piece to the next."""
         a = np.floor(at * 128) / 128
         x, y, z = np.moveaxis(a, -1, 0)
-        side = np.ptp(at[..., 0]) < np.ptp(at[..., 2])
-        along = z if side else -x  # Left to right, seen from the front.
-        tone = .54 + .07 * np.sin(along * 9 + y * 5) + .06 * np.sin(along * 23 - y * 17) - .1 * (np.mod(np.floor(along * 128), 6) == 0)
+        spans = np.ptp(at.reshape(-1, 3), 0)
+        side, flat = spans[0] < spans[2], spans[1] < .2
+        along, up = (-z * np.sign(x.mean()) if side else -x), (z if flat else y)  # Left to right as seen from outside.
+        if flat:
+            along = -x
+        tone = .54 + .07 * np.sin(along * 9 + up * 5) + .05 * np.sin(along * 21 - up * 15)
         for p, q, r in stains:
-            away = np.hypot(along - p, y - q) + .012 * np.sin(along * 55 + y * 31)
-            tone = np.where(away < r, tone - .13, tone)
-            tone = np.where(abs(away - r) < .009, tone - .12, tone)
+            away = np.hypot(along - p, up - q) + .012 * np.sin(along * 55 + up * 31)
+            tone = np.where(away < r, tone - .1, tone)
         image[:] = ramp[np.clip(tone * 8, 0, 7).astype(int)]
-        outside = (abs(at[..., 2] - front + .012) < .004) & (abs(x) <= wide + .01) & (y < high)
-        if not side:
-            image[outside & (hole(x, y) < 1.16)] = ramp[7]  # Torn paper round the hole.
-            u, v = np.floor((along + .225) / .0235).astype(int), np.floor((.55 - y) / .0235).astype(int)
-            for row, line in enumerate(SCRAWL):
-                for column, dot in enumerate(line):
-                    if dot == "X":
-                        image[outside & (u == column) & (v == row)] = rgb("1b1410")
-        grime = y < .07 + .035 * np.sin(along * 15) + .025 * np.sin(along * 41)
-        image[grime] = mud[np.where(np.sin(along * 50 + y * 70) > .3, 4, 3)][grime]
-
-    def wall(outline, turn, offset):
-        parts.append(([Board(outline, -.012, .012, stone="cardboard", decal=grubby)], [], turn, np.array(offset, float)))
+        ridge = np.mod(np.floor(along * 128), 6) == 0  # A hint of the corrugation inside.
+        image[ridge] = (image[ridge] * .95).astype(np.uint8)
+        outside = (abs(at[..., 0]) > wide + .008) & (z > front) & side & ~flat
+        u, v = np.floor((along - (-.075 * np.sign(x.mean()) - .225)) / .0235).astype(int), np.floor((.4 - y) / .0235).astype(int)
+        for row, line in enumerate(SCRAWL):
+            for column, dot in enumerate(line):
+                if dot == "X":
+                    image[outside & (u == column) & (v == row)] = rgb("1b1410")
+        if not flat:
+            grime = y < .05 + .025 * np.sin(along * 15) + .018 * np.sin(along * 41)
+            image[grime] = mud[3]
 
     parts = []
+    def wall(outline, turn, offset):
+        parts.append(([Board(outline, -.01, .01, stone="cardboard", decal=grubby)], [], turn, np.array(offset, float)))
+
     quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
-    whole = lambda half: [(-half, 0), (half, 0), (half, high), (-half, high)]
     middle, deep = (front + back) / 2, (back - front) / 2
-    # The front goes round the hole, in strips that follow its edge.
-    steps = [(0, .2), (.07, .175), (.13, .19), (.19, .14), (.25, .115), (.3, .045)]
-    for (low, a), (top, b) in zip(steps, steps[1:]):
-        wall([(-wide, low), (-a, low), (-b, top), (-wide, top)], TURNED, (0, 0, front))
-        wall([(a * .93, low), (wide, low), (wide, top), (b * .93, top)], TURNED, (0, 0, front))
-    wall([(-wide, .3), (wide, .3), (wide, high), (-wide, high)], TURNED, (0, 0, front))
-    wall(whole(wide), STANDING, (0, 0, back))
-    wall(whole(deep), quarter, (wide, 0, middle))
-    wall(whole(deep), quarter.T, (-wide, 0, middle))
-    flap = lambda a, b, ends, ahead: parts.append(limb(a, b, ends, .01, 0, "cardboard", ahead, decal=grubby))
-    flap((0, high, front), (0, .72, front - .2), (wide, wide - .03), (0, 1, 0))
-    flap((0, high, back), (.03, .83, back + .1), (wide, wide - .05), (0, 1, 0))
-    flap((wide, high, middle), (wide + .24, .55, middle + .03), (deep, deep - .04), (0, 1, 0))
-    flap((-wide, high, middle + .1), (-wide - .17, .68, middle + .12), (deep - .1, deep - .2), (0, 1, 0))  # Half torn off.
-    parts.append(([Board([(-wide, front), (wide, front), (wide, back), (-wide, back)], 0, .02, -.3, stone="cardboard")], [], np.array([[-1., 0, 0], [0, 0, 1], [0, 1, 0]]), HERE))
-    for x, z, r, tone in ((-.14, .22, .25, -.2), (.16, .3, .22, -.1), (.02, .05, .17, -.25)):  # Their nest.
-        parts.append(([Loft([(.0, x, -z, r), (.1, x, -z, r * .9), (.17, x, -z, r * .5)], tone, "hay")], [], LAID, HERE))
+    whole = lambda half, low, tall: [(-half, low), (half, low), (half, tall), (-half, tall)]
+    wall(whole(wide, 0, high), STANDING, (0, 0, back))
+    wall(whole(deep, 0, high), quarter, (wide, 0, middle))
+    wall(whole(deep, 0, high), quarter.T, (-wide, 0, middle))
+    wall(whole(wide + .01, -deep, deep), LAID, (0, high, middle))
+    wall(whole(wide, -deep, deep), LAID, (0, .011, middle))
+    flap = lambda a, b, ends, ahead: parts.append(limb(a, b, ends, .009, 0, "cardboard", ahead, decal=grubby))
+    flap((0, .011, front), (.01, .012, front - .22), (wide, wide - .03), (0, 1, 0))  # On the ground.
+    flap((0, high, front), (0, high + .07, front - .2), (wide, wide - .04), (0, 1, 0))
+    flap((wide, high / 2 + .01, front), (wide + .15, high / 2 + .01, front - .15), (high / 2 - .01, high / 2 - .04), (1, 0, 1))
+    flap((-wide, high / 2 - .04, front), (-wide - .19, high / 2 - .07, front - .06), (high / 2 - .05, high / 2 - .12), (-1, 0, 1))  # Half torn off.
+    for x, z, r, tone in ((-.14, .2, .16, -.2), (.15, .22, .15, -.1)):  # Their nest, at the back.
+        parts.append(([Loft([(.01, x, -z, r), (.06, x, -z, r * .85), (.1, x, -z, r * .45)], tone, "hay")], [], LAID, HERE))
     return parts, False
 
 
@@ -3204,6 +3214,7 @@ if __name__ == "__main__":
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
             "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_leg", "rat_box", "princess", "start_banner", "finish_banner", "dice_tray"]:
+        DENSITY = 256 if name == "rat_head" else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):

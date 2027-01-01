@@ -40,7 +40,7 @@ script = ExtResource("script")
 skins = Array[Material]([SubResource("open"), SubResource("shut"), SubResource("dead")])
 idle_sound = &"rat_squeak"
 leg_length = 0.08
-stride = 14.0
+stride = 9.0
 thickness = 0.42
 
 [node name="Body" type="MeshInstance3D" parent="."]
