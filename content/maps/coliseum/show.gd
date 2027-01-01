@@ -12,7 +12,7 @@ const HUNT_AFTER := 90.0 ## Seconds after that until the dens open.
 const LIFT_SPEED := 5.0
 
 ## What is in the cages, each time in another order.
-const CAPTIVES: Array[Array] = [[&"pig", &"pig"], [&"skeleton"], [&"zombie"], [&"rat", &"rat", &"rat"], [&"pony"], [&"skeleton", &"skeleton"], [&"rat", &"rat"], [&"zombie", &"rat"]]
+const CAPTIVES: Array[Array] = [[&"pig", &"pig"], [&"skeleton"], [&"zombie"], [&"rat", &"rat", &"rat"], [&"pony"], [&"skeleton", &"skeleton"], [&"wolf"], [&"zombie", &"rat"]]
 const HANGS_AT := 2.0 ## The height of a cage's origin,
 const FALL := 2.28 ## and how far it drops.
 const FALL_SPEEDUP := 20.0 ## In m/s².
@@ -20,7 +20,7 @@ const FLOOR := 0.39 ## Of a cage, above its origin.
 const WARNING := 1.4 ## Seconds that a cage shakes before it drops.
 const DROPS_EVERY := Vector2(12, 22)
 
-const HUNTERS := {&"rat": 3.0, &"zombie": 2.0, &"skeleton": 2.0} ## How often the dens let out each.
+const HUNTERS := {&"rat": 3.0, &"zombie": 2.0, &"skeleton": 2.0, &"wolf": 1.0} ## How often the dens let out each.
 const WAVES_EVERY := Vector2(11, 6) ## Seconds between them, at first and in the end.
 const MOST_HUNTERS := 12 ## At once.
 const MOST_DEAD := 8 ## The bodies of the others go away.
@@ -209,8 +209,9 @@ func _hang_cages(game: Match) -> void:
 		for j: int in who[i].size():
 			var id: StringName = who[i][j]
 			var aside := Vector3.ZERO if who[i].size() == 1 else Vector3(0.34, 0, 0).rotated(Vector3.UP, j * TAU / who[i].size())
+			var yaw := 0.0 if who[i].size() == 2 else randf() * TAU if who[i].size() > 2 else PI / 4.0 + randi_range(0, 3) * PI / 2.0 # A wolf only fits from corner to corner.
 			# The little push keeps them upright, see MatchState._loosen().
-			game.state.add_enemy(id, at + aside + Vector3.UP * (FLOOR + Registry.items[id].animal_middle()), 0.0 if who[i].size() == 2 else randf() * TAU, 0, Vector3.UP * 0.01)
+			game.state.add_enemy(id, at + aside + Vector3.UP * (FLOOR + Registry.items[id].animal_middle()), yaw, 0, Vector3.UP * 0.01)
 			_captives.append(game.state.last_uid())
 			game.state.items[-1].from = cage
 			game.state.items[-1].pig.caged = true # Nobody can take or hurt it, except with explosions.
