@@ -49,7 +49,7 @@ PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "7
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
 PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
-PLAIN["firecracker"] = ["3d0a0a", "5e1010", "821614", "a31d18", "bd281f", "d03b2c", "de5743", "ea7f68"]
+PLAIN["firecracker"] = ["1f0606", "300909", "430d0c", "56110f", "6a1613", "7d1f1a", "922e26", "a84538"]
 PLAIN["duct tape"] = ["3c4a57", "4c5c6b", "5d6f7f", "6e8292", "8095a5", "90a4b3", "a3b7c5", "bccdd8"]
 PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058", "b9946b", "ccab83"]
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
@@ -2861,13 +2861,9 @@ def fitted(parts, scale, turn, offset):
 
 def rat_grenade():
     """The Rat Grenade item: a fat firecracker held at the origin, with a rat duct-taped to its front, looking up."""
-    def label(image, at):
-        y = at[..., 1]
-        image[(abs(y + .115) < .014) | (abs(y - .315) < .014)] = rgb(PLAIN["hay"][5])
-
-    parts = [([Loft([(-.14, 0, 0, .042), (-.13, 0, 0, .05), (.33, 0, 0, .05), (.34, 0, 0, .042)], 0, "firecracker", label)], [], LAID, HERE),
-        ([Loft([(.338, 0, 0, .03), (.346, 0, 0, .026)], .1, "enamel")], [], LAID, HERE),
-        limb((0, .34, 0), (-.012, .39, -.012), .008, .008, .1, "rope"), limb((-.012, .386, -.012), (-.045, .425, -.03), .008, .008, .1, "rope")]
+    parts = [([Loft([(-.06, 0, 0, .042), (-.05, 0, 0, .05), (.26, 0, 0, .05), (.27, 0, 0, .042)], 0, "firecracker")], [], LAID, HERE),
+        ([Loft([(.268, 0, 0, .03), (.276, 0, 0, .026)], .1, "enamel")], [], LAID, HERE),
+        limb((0, .27, 0), (-.012, .32, -.012), .008, .008, .1, "rope"), limb((-.012, .316, -.012), (-.045, .355, -.03), .008, .008, .1, "rope")]
     rat = rat_body()[0] + rat_head()[0] + rat_eyes()[0]
     for x, z in ((-.072, -.11), (.072, -.11), (-.08, .12), (.08, .12)):
         rat += [(boards, nails, turn, np.array(at) + [x, .082, z]) for boards, nails, turn, at in rat_leg()[0]]
