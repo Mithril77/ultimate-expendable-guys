@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="pixel"]
 [ext_resource type="Script" path="res://core/player/player.gd" id="player"]
 [ext_resource type="Script" path="res://core/player/player_input.gd" id="input"]
 [ext_resource type="Script" path="res://core/player/camera_rig.gd" id="rig"]
@@ -31,8 +32,9 @@ script = ExtResource("model")
 position = Vector3(0, 2.1, 0)
 billboard = 1
 fixed_size = true
-font_size = 19
-outline_size = 5
+font = ExtResource("pixel")
+font_size = 26
+outline_size = 6
 vertical_alignment = 2
 
 [node name="CameraRig" type="Node3D" parent="."]

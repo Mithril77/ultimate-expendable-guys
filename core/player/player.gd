@@ -11,10 +11,11 @@ enum Step { FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, SPRINT = 16 }
 
 # Movement started out as StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
 # Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
-const NAME_SIZE := 19.0 ## Text height of a name NAME_NEAR away, on a 720 pixel high screen.
+const NAME_SIZE := 26.0 ## Text height of a name NAME_NEAR away, on a 720 pixel high screen.
 const NAME_NEAR := 6.0
-const NAME_SHRINK := 0.3 ## 1 would shrink like everything else.
+const NAME_SHRINK := 0.45 ## 1 would shrink like everything else.
 const NAME_BIGGEST := 2.0 ## Times NAME_SIZE, right up close.
+const NAME_SMALLEST := 15.0 ## Smaller than this the pixel font can't be read.
 const NAME_FADES := 35.0 ## Metres away where names start to fade,
 const NAME_GONE := 40.0 ## and where they are gone.
 const NAME_FOV := 75.0 ## What those distances are for.
@@ -1502,7 +1503,7 @@ func _size_name() -> void:
 	name_label.modulate.a = alpha
 	name_label.outline_modulate.a = alpha
 	var height := float(get_viewport().size.y)
-	var size := NAME_SIZE * minf(pow(NAME_NEAR / maxf(away, 0.1), NAME_SHRINK), NAME_BIGGEST) * height / 720.0
+	var size := clampf(NAME_SIZE * pow(NAME_NEAR / maxf(away, 0.1), NAME_SHRINK), NAME_SMALLEST, NAME_SIZE * NAME_BIGGEST) * height / 720.0
 	name_label.font_size = maxi(roundi(size), 1)
 	name_label.outline_size = maxi(roundi(size / 4.0), 2)
 	name_label.pixel_size = 2.0 * zoom / height # One pixel of text to one of screen.
