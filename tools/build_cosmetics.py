@@ -8215,40 +8215,70 @@ def traffic_cone():
 
 
 def dunce_cap():
-    """A tall rolled paper cone with a big inked D, worn tipped back, its tip bent over. As roomy as the traffic cone."""
+    """A tall rolled paper cone that says DUNCE downwards, tight round the head and tipped back, its tip a little bent. Over thick hair it is wider."""
     cloth = Cloth()
     LINING, PAPER = range(2)
-    HEAD, TALL, TIP = {"head": 1}, .480, math.radians(6)
-    rim, turns = Vector((0, .010, 1.702)), np.linspace(0, 360, 17)[:-1]
-    radius = lambda h: .160 + (.006 - .160) * h / TALL
-    STEPS = np.linspace(0, TALL, 97)
-    # Straight up to above the D, and then over to one side.
-    lean = np.radians(np.interp(STEPS, (0, .300, .350, TALL), (0, 0, 26, 42)))
+    HEAD, TALL, TIP = {"head": 1}, .500, math.radians(6)
+    rim, turns, skull = Vector((0, .010, 1.708)), np.arange(16) * 22.5 + 11.25, bare_skull()
+    STEPS = np.linspace(0, TALL, 101)
+    lean = np.radians(np.interp(STEPS, (0, .395, .430, TALL), (0, 0, 10, 15)))
     ups = np.stack([np.sin(lean), -.35 * np.sin(lean), np.cos(lean)], 1)
     ups /= np.linalg.norm(ups, axis=1)[:, None]
     middles = np.cumsum(ups, 0) * STEPS[1] - ups[0] * STEPS[1]
     back = np.array(Matrix.Rotation(TIP, 3, "X"))
+    way = lambda turn: Vector(back @ np.array((abs(math.sin(math.radians(turn))), math.cos(math.radians(turn)), 0)))  # The skull is only the right half.
 
-    def on(turn, wide, h):
+    def reach(turn, hair):
+        """How wide the rim has to be this way, for the whole head to fit in the cone above it."""
+        wide = 0
+        for h in np.arange(0, .13, .01):
+            axis = rim + Vector(back @ np.array((0, 0, h)))
+            skin = max(skull.ray_cast(axis, way(turn + off))[3] or 0 for off in (-8, 0, 8))
+            if skin:
+                wide = max(wide, (skin + (BAND_ROOM + .011 if hair else .014)) / (1 - h / TALL))
+        return wide
+
+    fits = [{t: reach(t, hair) for t in turns} for hair in (False, True)]
+    over = {}
+
+    def add(name, turn, h, less=0):
         k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
         up, a = Vector(ups[k]), math.radians(turn)
-        flat = Vector((0, 0, 1)).rotation_difference(up) @ Vector((math.sin(a) * wide, math.cos(a) * wide, 0))
-        return rim + Vector(back @ np.array(Vector(middles[k]) + flat))
+        spots = []
+        for fit, bulge in zip(fits, (0, float(np.interp(h, (0, .050, .100, .200, .300), (0, .012, .024, .014, 0))))):
+            wide = fit[turn] + (.005 - fit[turn]) * h / TALL + bulge - less  # Hair is thickest over the crown.
+            flat = Vector((0, 0, 1)).rotation_difference(up) @ Vector((math.sin(a) * wide, math.cos(a) * wide, 0))
+            spots.append(rim + Vector(back @ np.array(Vector(middles[k]) + flat)))
+        cloth.add(name, spots[0], HEAD)
+        over[name] = spots[1]
+        return spots[0]
 
-    outer = [[on(t, radius(h), h) for t in turns] for h in (0, .075, .150, .225, .300, .325, .350, .415, TALL)]
-    inner = [[on(t, radius(h) - .006, h) for t in turns] for h in (0, .150, .300)]
-    for title, rows, stuff in (("out", outer, PAPER), ("in", inner, LINING), ("edge", [outer[0], inner[0]], PAPER)):
-        for r, row in enumerate(rows):
-            for c, at in enumerate(row):
-                cloth.add(f"{title}{r}_{c}", at, HEAD)
+    outer, inner = [(h, 0) for h in (0, .050, .100, .200, .300, .395, .430, TALL)], [(h, .005) for h in (0, .050, .100, .200)]
+    for title, heights, stuff in (("out", outer, PAPER), ("in", inner, LINING), ("edge", [outer[0], inner[0]], PAPER)):
+        rows = [[add(f"{title}{r}_{c}", t, *height) for c, t in enumerate(turns)] for r, height in enumerate(heights)]
         for r in range(len(rows) - 1):
             for c in range(16):
                 d = (c + 1) % 16
                 names = [f"{title}{r}_{c}", f"{title}{r}_{d}", f"{title}{r + 1}_{d}", f"{title}{r + 1}_{c}"]
                 centre = sum(rows[r] + rows[r + 1], Vector()) / 32
                 cloth.face(names, stuff, centre + Vector((0, 0, 1)) if title == "edge" else centre, title == "in")
-    cloth.face([f"out8_{c}" for c in range(16)], PAPER, rim)
-    cloth.face([f"in2_{c}" for c in range(16)], LINING, (0, 0, 9))
+    cloth.face([f"out{len(outer) - 1}_{c}" for c in range(16)], PAPER, rim)
+    cloth.face([f"in{len(inner) - 1}_{c}" for c in range(16)], LINING, (0, 0, 9))
+
+    # From the top down, larger where the cone is wider.
+    LETTERS = (("1111.", "11.11", "11.11", "11.11", "11.11", "11.11", "1111."),
+               ("11.11", "11.11", "11.11", "11.11", "11.11", "11.11", ".111."),
+               ("11...11", "111..11", "1111.11", "11.1111", "11..111", "11...11", "11...11", "11...11"),
+               (".11111.", "11...11", "11.....", "11.....", "11.....", "11.....", "11...11", ".11111."),
+               ("1111111", "11.....", "11.....", "11.....", "111111.", "11.....", "11.....", "11.....", "1111111"))
+    page = np.zeros((45, 9), bool)
+    line = 0
+    for letter in LETTERS:
+        for row in letter:
+            left = (9 - len(row)) // 2
+            page[line, left:left + len(row)] = [spot == "1" for spot in row]
+            line += 1
+        line += 1
 
     def paint(p, n, stuff):
         q = (p - np.array(rim)) @ back
@@ -8257,23 +8287,20 @@ def dunce_cap():
         off, h = away[np.arange(len(p)), k], STEPS[k]
         turn = np.degrees(np.arctan2(off[:, 0], off[:, 1]))
         tone = 5 + (np.abs(turn + 35) < 30) - (np.abs(turn) > 115)
-        # Where the paper overlaps at the back, the creases where it bends, and a worn edge.
-        seam = turn - 158 + 40 * h
-        tone = np.where(np.abs(seam) < np.degrees(.005 / np.maximum(radius(h), .02)), 2, tone)
-        tone = np.where((np.abs(h - .318 - .010 * np.sin(np.radians(turn * 2))) < .0045) & (off[:, 0] > -.01), 3, tone)
-        tone = np.where((np.abs(h - .350) < .0045) & (off[:, 0] > .012), 3, tone)
+        # Where the paper overlaps at the back, a faint crease where it bends, and a worn edge.
+        tone = np.where(np.abs(turn - 158 + 40 * h) < np.degrees(.005 / np.maximum(.125 * (1 - h / TALL), .02)), 2, tone)
+        tone = np.where((np.abs(h - .410) < .0045) & (off[:, 0] > .004), 4, tone)
         tone = np.where(grime(p, h, .05), tone - 1, tone)
         tone = np.where(h < .008, 3, tone)
-        # The D, seen from the front: u to the reader's right, v up.
-        u, v = -np.radians(turn) * radius(h), h - .165
-        HIGH, WIDE, THICK = .078, .052, .025
-        bowl = lambda grow: (np.maximum(u + WIDE - .045, 0) / (2 * WIDE - .045 + grow)) ** 2 + (v / (HIGH + grow)) ** 2 < 1
-        ink = (u > -WIDE) & bowl(0) & ~((u > -WIDE + THICK) & bowl(-THICK * .9))
-        tone = np.where(ink, 0 + (np.abs(turn + 35) < 22), tone)
-        return dye(DUNCE, np.where(stuff == LINING, 2, tone))
+        # The word is laid out on the texture's own pixels, as seen from straight ahead.
+        across = np.floor(-p[:, 0] * DENSITY + .5).astype(int) + 4
+        down = np.floor((rim.z + .400 - p[:, 2]) * DENSITY).astype(int)
+        on = (n[:, 1] > .5) & (across >= 0) & (across < 9) & (down >= 0) & (down < len(page))
+        ink = on & page[np.clip(down, 0, len(page) - 1), np.clip(across, 0, 8)]
+        return dye(DUNCE, np.where(stuff == LINING, 2, np.where(ink, 0, tone)))
 
     points, polygons, painted, second, *_ = cloth.result(paint)
-    return points, polygons, painted, second, None, None, None, None, False
+    return points, polygons, painted, second, None, None, None, list(over.values()), False
 
 
 if __name__ == "__main__":
