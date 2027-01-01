@@ -35,5 +35,5 @@ shots = 2
 reload_seconds = 2.4
 bullet = ExtResource("bullet")
 pellets = 8
-shot_range = 8.0
+shot_range = 5.0
 spread = 8.0
