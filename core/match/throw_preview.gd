@@ -1,12 +1,12 @@
 extends MultiMeshInstance3D
-## The dotted line that shows where something would fly if thrown now, up to the first thing in the way.
+## The dotted line that shows where something would fly if thrown or slung now, up to the first thing in the way.
 
 const STEP := 1.0 / 60.0
 const STEPS := 180
 const FIRST_DOT := 0.8 ## Metres along the way, so the dots don't fill the screen.
 const GAP := 0.45
 const RADIUS := 0.035
-const MOST_DOTS := 80
+const MOST_DOTS := 150
 
 
 func _init() -> void:
@@ -30,9 +30,10 @@ func draw(player: Player, held: ItemDef) -> void:
 	var throw := player.throw_of(held, player.camera_rig.aside())
 	var at := throw[0]
 	var velocity := throw[1]
-	# Darts fly by Arrow's rules, the rest are rigid bodies.
-	var fall: float = Arrow.DART_FALL if held.is_dart else ProjectSettings.get_setting("physics/3d/default_gravity")
-	var damp: float = 0.0 if held.is_dart else ProjectSettings.get_setting("physics/3d/default_linear_damp")
+	# Darts and stones fly by Arrow's rules, the rest are rigid bodies.
+	var by_arrow := held.is_dart or held.stone != null
+	var fall: float = Arrow.DART_FALL if by_arrow else ProjectSettings.get_setting("physics/3d/default_gravity")
+	var damp: float = 0.0 if by_arrow else ProjectSettings.get_setting("physics/3d/default_linear_damp")
 	var space := player.get_world_3d().direct_space_state
 	var dots := 0
 	var travelled := 0.0

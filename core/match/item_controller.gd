@@ -26,8 +26,9 @@ func _process(delta: float) -> void:
 		var held := game.state.held_item(id) if can_act else null
 		var scoping := captured and held != null and held.scope_fov > 0.0 and Input.is_action_pressed(&"alt_fire") and not player.is_knocked_out() and not player.is_inside()
 		player.camera_rig.scope_fov = held.scope_fov if scoping else 0.0
-		# Holding left click aims whatever has nothing else to do than be thrown.
-		if captured and held and held.is_only_thrown() and game.state.attack_of(id, true) and Input.is_action_pressed(&"fire") and not player.is_knocked_out() and not player.is_inside():
+		# Holding left click aims whatever has nothing else to do than be thrown. The slingshot is aimed by right click.
+		var aiming := held != null and (held.is_only_thrown() and game.state.attack_of(id, true) != null and Input.is_action_pressed(&"fire") or held.is_slingshot and game.state.attack_of(id, false) != null and Input.is_action_pressed(&"alt_fire"))
+		if captured and aiming and not player.is_knocked_out() and not player.is_inside():
 			_preview.draw(player, held)
 		else:
 			_preview.visible = false

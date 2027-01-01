@@ -227,7 +227,7 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Left click  Drink")
 		lines.append("Right click  Throw")
 	if held and held.scope_fov > 0.0:
-		lines.append("Right click (hold)  Scope")
+		lines.append("Right click (hold)  %s" % ("Aim" if held.is_slingshot else "Scope"))
 	if game.state.can_reload(player.player_id):
 		lines.append("R  Reload")
 	var item := game.item_in_reach(player)
