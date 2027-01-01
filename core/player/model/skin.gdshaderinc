@@ -69,6 +69,9 @@ void fragment() {
 		NORMAL = facing * sign(dot(facing, VIEW));
 	}
 #ifdef GHOST
-	ALPHA = 0.4;
+	vec4 glow = ghost(ALBEDO, NORMAL, VIEW);
+	ALBEDO = vec3(0.0);
+	EMISSION = glow.rgb;
+	ALPHA = glow.a;
 #endif
 }

@@ -141,8 +141,12 @@ func test_ghosts_can_carry_meshes_without_a_material() -> void:
 	next.mesh.material = StandardMaterial3D.new()
 	model._skeleton.add_child(next)
 	model.set_ghost(true)
-	var faded := next.get_surface_override_material(0) as BaseMaterial3D
-	check(faded != null and faded.albedo_color.a < 1.0, "what comes after the wounds fades too")
+	var faded := next.get_surface_override_material(0) as ShaderMaterial
+	check(faded != null and faded.shader == CharacterModel.GHOST, "what comes after the wounds turns ghostly too")
+	model.set_ghost(true)
+	check(next.get_surface_override_material(0) == faded, "and stays the same ghost")
+	model.set_ghost(false)
+	check(next.get_surface_override_material(0) is BaseMaterial3D, "and turns back")
 	model._skeleton.free()
 	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
 		modifier.free()
