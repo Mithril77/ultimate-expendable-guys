@@ -181,6 +181,6 @@ func test_modes_have_what_the_website_shows() -> void:
 
 func test_a_robot_has_no_hair_or_face() -> void:
 	var shown := Outfit.shown(Outfit.cleaned({skin = &"robot", hair = &"wolf_cut", beard = &"long_beard", hat = &"bucket", upper = &"linen_shirt"}))
-	for slot: StringName in [&"eyes", &"hair_color", &"hair", &"beard", &"face", &"under"]:
+	for slot: StringName in [&"hair_color", &"hair", &"beard", &"face", &"under"]:
 		check_equal(shown[slot], &"")
-	check_equal([shown.skin, shown.hat, shown.upper], [&"robot", &"bucket", &"linen_shirt"])
+	check_equal([shown.skin, shown.hat, shown.upper, shown.eyes], [&"robot", &"bucket", &"linen_shirt", &"eyes"]) # Its lens has the eye colour.

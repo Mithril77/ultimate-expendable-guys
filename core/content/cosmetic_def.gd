@@ -34,6 +34,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var her_skin: Texture2D ## Only for skin colours: the same for the female.
 @export var bones: PackedScene ## Only for skin colours: a skeleton in place of the body, for the male. Only the eyes and undergarments of the body still show.
 @export var her_bones: PackedScene ## The same for the female.
+@export var lens := false ## Only for `bones`: they have a lens that glows in the eye colour, instead of the irises of the body.
 @export var on_skin := false ## Only for thin hair: its textures are see-through where the skin shows.
 @export var lid := Color.TRANSPARENT ## Only for faces: the colour of closed eyes, if they are painted.
 @export var painted_lids := false ## Only for faces: closed eyes have the swatch's colour, so each colour has its own.
@@ -77,6 +78,10 @@ func attach(skeleton: Skeleton3D, on_female := false) -> Node3D:
 		(skeleton.get_node(NodePath(part)) as Node3D).hide()
 	if slot == &"hair_color": # For the hair and the beard that go on after it.
 		skeleton.set_meta(&"hair_color", self)
+	elif slot == &"eyes":
+		skeleton.set_meta(&"iris", swatch)
+		for material in lenses(skeleton):
+			material.set_shader_parameter(&"iris", swatch)
 	elif slot == &"face":
 		_paint_face(skeleton)
 	elif skin or bones:
@@ -215,7 +220,7 @@ func _paint_body(skeleton: Skeleton3D, on_female: bool) -> void:
 			mat.set_shader_parameter(layer, own)
 			if slot == &"skin":
 				mat.set_shader_parameter(&"hollow", bones != null)
-				mat.set_shader_parameter(&"eyeless", &"eyes" in replaces)
+				mat.set_shader_parameter(&"eyeless", lens)
 			if slot == &"under":
 				mat.set_shader_parameter(&"under_upper", upper)
 	if slot == &"skin": # Also for the eyelids, and hair that is already on.
@@ -245,9 +250,24 @@ static func shader_on(skeleton: Skeleton3D) -> Shader:
 	return SKIN_HOLLOW if skeleton.get_meta(&"hollow", false) else SKIN
 
 
+## The material of whatever on this skeleton has a lens for an eye.
+static func lenses(skeleton: Skeleton3D) -> Array[ShaderMaterial]:
+	var found: Array[ShaderMaterial] = []
+	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", false, false):
+		var material := mesh.get_surface_override_material(0) as ShaderMaterial if mesh.get_surface_override_material_count() > 0 else null
+		if material and material.get_shader_parameter(&"has_lens"):
+			found.append(material)
+	return found
+
+
 ## The feet are only there while the legs of the body would be. Clothes that hide those bring shoes, and not all shoes stand where bare feet do.
 func _attach_bones(skeleton: Skeleton3D, from: PackedScene) -> MeshInstance3D:
 	var rest := _attach_skinned(skeleton, from)
+	if lens:
+		var material: ShaderMaterial = rest.get_surface_override_material(0)
+		material.set_shader_parameter(&"has_lens", true)
+		if skeleton.has_meta(&"iris"):
+			material.set_shader_parameter(&"iris", skeleton.get_meta(&"iris"))
 	var feet := _attach_skinned(skeleton, from, "Feet")
 	skeleton.remove_child(feet)
 	rest.add_child(feet)

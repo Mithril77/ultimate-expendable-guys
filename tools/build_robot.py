@@ -1,8 +1,8 @@
 """Builds the Robot skin: content/cosmetics/robot/robot.glb for the male and robot_her.glb for the female.
 
 Run after editing, or after changing a body: python tools/build_robot.py
-A dark frame, the body itself but slimmer, bends like the body does. Stiff armour plates lie over it, each on one bone.
-They are measured off the skin, so the robot keeps the shape of either body, and stay just under it, so that clothes and
+A thin dark frame, the body itself drawn in towards its bones, bends like the body does, and so do the wires along it.
+Stiff, boxy armour plates lie over them, each on one bone. They are measured off the skin, so the robot keeps the shape of either body, and stay just under it, so that clothes and
 hats fit. Only the right half is given.
 """
 import shutil
@@ -17,17 +17,19 @@ from mathutils.bvhtree import BVHTree
 from paint_character import DENSITY
 
 NAME = "robot"
-FRAME, GREY, NAVY, STEEL, ORANGE, LENS, RIM = range(7)
+FRAME, GREY, NAVY, STEEL, LENS, RIM, RED, YELLOW, BLUE, GREEN = range(10)
 # Each dark to light.
 GREYS = ["4b4d50", "696b6d", "878887", "9c9d9a", "aeaeaa", "c1c0ba"]
 NAVYS = ["0e1420", "151e30", "1d2942", "263553", "324465", "47597a"]
 STEELS = ["0e0f11", "17191c", "23262a", "33373c", "4a4f55", "686d73"]
-ORANGES = ["6b2c10", "a3481a", "c9642a", "e39048"]
-TONES = GREYS + NAVYS + STEELS + ORANGES
-START = {GREY: 0, NAVY: 6, FRAME: 12, STEEL: 12, RIM: 12}
+WIRES = {RED: ["54171a", "8f2c2b", "b04a42"], YELLOW: ["6e511a", "a98332", "c9a655"], BLUE: ["1d4a63", "34789a", "5b9fbc"], GREEN: ["23452c", "3c7348", "619a69"]}
+GLASS = ["5a5a5a", "a0a0a0", "ffffff"]  # The game puts the eye colour on it.
+TONES = GREYS + NAVYS + STEELS + GLASS + sum(WIRES.values(), [])
+START = {GREY: 0, NAVY: 6, FRAME: 12, STEEL: 12, RIM: 12, LENS: 18, RED: 21, YELLOW: 24, BLUE: 27, GREEN: 30}
 UNDER = .0035  # How far the plates are below the skin.
-# And the frame, on each part. Deeper than the plates are flat, or it would stick out between their corners.
-SLIM = {"chest": .024, "spine": .016, "hips": .020, "thigh": .022, "knee": .012, "shin": .016, "clavicle": .014, "shoulder": .016, "upper_arm": .016, "elbow": .010, "forearm": .013, "hand": .0075, "head": .012}
+# How thick the frame is next to the body, and right at the joints.
+THIN, JOINT = .62, .46
+WIRE = .0058
 
 
 def measured():
@@ -46,7 +48,8 @@ def measured():
                     pass  # It lies on the centre line.
     bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
     shape.normal_update()
-    return BVHTree.FromBMesh(shape), [v.normal.copy() for v in verts], ears
+    shape.verts.index_update()
+    return BVHTree.FromBMesh(shape), [v.normal.copy() for v in verts], ears, [[v.index for v in f.verts] for f in shape.faces]
 
 
 def make(place):
@@ -54,7 +57,8 @@ def make(place):
     cloth = cosmetics.Cloth()
     cloth.marks = []
     V = Vector
-    skin, normals, ears = measured()
+    skin, normals, ears, corners = measured()
+    small = 1 if place is fits_him else .85
     at_height = lambda z: place("trunk", V((0, 0, z))).z
     ends = {name: [V(end) for end in both[1:]] for name, both in body.BONES.items()}
 
@@ -82,37 +86,37 @@ def make(place):
         far = skin.ray_cast(start, way)[3]
         return min(far if far is not None else most, most)
 
-    def finer(columns):
-        """With another column in between each two."""
-        between = [tuple((a + b) / 2 for a, b in zip(*pair)) for pair in zip(columns, columns[1:])]
-        return [c for pair in zip(columns, between) for c in pair] + [columns[-1]]
-
-    def around(name, held, start, end, columns, stuff, rows=3, most=.13, under=UNDER):
-        """A plate round a limb. columns: (degrees, from where, to where), 0 in front, 90 outside; the rest as a share of the bone."""
+    def round_bone(start, end):
+        """Which way is ahead and which is out from a bone. For a collarbone, out is up."""
         along = (end - start).normalized()
         ahead = (V((0, 1, 0)) - along * along.y).normalized()
         out = ahead.cross(along)
-        out = out if out.x > 0 else -out
-        grid = []
-        for r in range(rows):
-            row = []
-            for degrees, low, high in finer(columns):
-                a = np.radians(degrees)
-                way, at = ahead * np.cos(a) + out * np.sin(a), start.lerp(end, low + (high - low) * r / (rows - 1))
-                row.append(at + way * (reach(at, way, most) - under))
-            grid.append(row)
+        return along, ahead, out if (out.z if abs(along.x) > .7 else out.x) > 0 else -out
+
+    def around(name, held, start, end, columns, stuff, rows=3, most=.13, under=UNDER):
+        """A plate round a limb, straight from end to end. columns: (degrees, from where, to where), 0 in front, 90 outside; the rest as a share of the bone."""
+        along, ahead, out = round_bone(start, end)
+        grid = [[] for _ in range(rows)]
+        for degrees, low, high in columns:
+            a = np.radians(degrees)
+            way = ahead * np.cos(a) + out * np.sin(a)
+            spots = [start.lerp(end, low + (high - low) * r / (rows - 1)) for r in range(rows)]
+            far = [reach(at, way, most) - under for at in spots]
+            for r, at in enumerate(spots):
+                grid[r].append(at + way * min(far[r], far[0] + (far[-1] - far[0]) * r / (rows - 1)))
         cloth.plate(name, grid, held, stuff, lambda at: start + along * (at - start).dot(along), lining=FRAME, thick=.008)
+
+    def centre(z):
+        """The middle of the trunk at this height."""
+        inside = V((0, -.035 if z > 1.0 else 0, z))
+        return V((0, inside.y + (reach(inside, V((0, 1, 0)), .2) - reach(inside, V((0, -1, 0)), .2)) / 2, z))
 
     def trunk(name, held, columns, stuff, rows=3, most=.2, under=UNDER):
         """The same round the trunk, 180 behind, and from top to bottom by his height."""
-        def centre(z):
-            inside = V((0, -.035 if z > 1.0 else 0, z))
-            return V((0, inside.y + (reach(inside, V((0, 1, 0)), .2) - reach(inside, V((0, -1, 0)), .2)) / 2, z))
-
         grid = []
         for r in range(rows):
             row = []
-            for degrees, high, low in finer(columns):
+            for degrees, high, low in columns:
                 a = np.radians(degrees)
                 at, way = centre(at_height(high + (low - high) * r / (rows - 1))), V((np.sin(a), np.cos(a), 0))
                 spot = at + way * (reach(at, way, most) - under)
@@ -120,28 +124,99 @@ def make(place):
             grid.append(row)
         cloth.plate(name, grid, held, stuff, lambda at: centre(at.z), lining=FRAME, thick=.008)
 
-    def mark(part, a, b, wide=.0045, stuff=ORANGE, flat=False):
-        """flat: on whatever is straight behind it, seen from the front."""
-        cloth.marks.append((place(part, V(a)), place(part, V(b)), wide, stuff, flat))
+    def held_like(at):
+        """How the skin nearest to this spot hangs on the bones."""
+        near, _, f, _ = skin.find_nearest(at)
+        found, total = {}, 0
+        for i in corners[f]:
+            i = i if i < len(body.verts) else twin_of[i]
+            share = 1 / ((body.verts[i] - near).length + .004)
+            total += share
+            for bone, w in body.weights[i].items():
+                found[bone] = found.get(bone, 0) + w * share
+        found = {bone: w / total for bone, w in found.items() if w / total > .04}
+        return {bone: w / sum(found.values()) for bone, w in found.items()}
+
+    def wire(name, stuff, *path, wide=WIRE):
+        """A cable just under the skin. path: (a bone, degrees, share of it, how deep), or "trunk" with his height for the share."""
+        spots = []
+        for part, degrees, t, deep in path:
+            a = np.radians(degrees)
+            if part == "trunk":
+                at, way = centre(at_height(t)), V((np.sin(a), np.cos(a), 0))
+            else:
+                start, end = ends[part + "_r"]
+                _, ahead, out = round_bone(start, end)
+                at, way = start.lerp(end, t), ahead * np.cos(a) + out * np.sin(a)
+            spots.append(at + way * (reach(at, way, .2 if part == "trunk" else .1) - deep * small))
+        whole = [spots[0] * 2 - spots[1], *spots, spots[-1] * 2 - spots[-2]]
+        bent = []
+        for a, b, c, d in zip(whole, whole[1:], whole[2:], whole[3:]):  # Curved through all of them.
+            for t in (0, .25, .5, .75):
+                bent.append((b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t ** 2 + (b * 3 - a - c * 3 + d) * t ** 3) / 2)
+        bent.append(spots[-1])
+        for at in bent:
+            at.x = max(at.x, .0062)
+        tube(name, [held_like(at) for at in bent], *((at, wide * small) for at in bent), sides=5, stuff=stuff, turn=(.3, .9, .2))
+
+    def mark(a, b, wide=.004, stuff=RIM):
+        """A dark line on the plates, between two of their points."""
+        cloth.marks.append((a, b, wide, stuff))
+
+    limb = lambda name: ends[name + "_r"]
 
     # --- Frame ---
     chin = place("head", V((0, 0, 1.575))).z
     only_foot = lambda i: all(bone.startswith("foot") for bone in body.weights[i])
     used = [f for f in body.faces if not ears & set(f) and max(body.verts[i].z for i in f) < chin + .03 and not all(only_foot(i) for i in f)]
+    joints = [(part, limb(part)[end], reaches) for part, end, reaches in (("forearm", 0, .09), ("shin", 0, .11), ("hand", 0, .05), ("foot", 0, .06))]
+    waist, neck = at_height(1.12), at_height(1.53)
+
+    def drawn_in(i):
+        """Where a point of the skin goes, towards each bone that holds it."""
+        v, goal = body.verts[i], V()
+        for bone, share in body.weights[i].items():
+            part = bone.removesuffix("_r")
+            if part in ("hand", "fingers", "tips", "thumb"):
+                at = v - normals[i] * .0035
+            elif part == "clavicle":
+                at = v - normals[i] * .016 * small
+            elif part in ("hips", "spine", "chest", "head"):
+                middle = centre(v.z)
+                thin = (.76 if small == 1 or part != "chest" else .60) - .30 * np.exp(-((v.z - waist) / .07) ** 2) - .20 * np.exp(-((v.z - neck) / .05) ** 2)
+                at = middle + (v - middle) * thin
+            else:
+                part = {"shoulder": "upper_arm", "elbow": "forearm", "knee": "shin"}.get(part, part)
+                start, end = limb(part)
+                along = (end - start).normalized()
+                middle = start + along * (v - start).dot(along)
+                thin = (.50 if part == "shin" else THIN) - sum((THIN - JOINT) * np.exp(-((v - joint).length / reaches) ** 2) for _, joint, reaches in joints)
+                at = middle + (v - middle) * max(thin, JOINT)
+            goal += at * share
+        return goal
+
+    twin_of = {}
+    count = len(body.verts)
+    for i, v in enumerate(body.verts):
+        if abs(v.x) >= 1e-5:
+            twin_of[count] = i
+            count += 1
     for i in sorted({i for f in used for i in f}):
-        slim = sum(SLIM.get(bone.removesuffix("_r"), .0035) * share for bone, share in body.weights[i].items())
-        at = body.verts[i] - normals[i] * slim * (1 if place is fits_him else .85)
+        at = drawn_in(i)
         cloth.add(f"frame{i}", (0 if abs(body.verts[i].x) < 1e-5 else max(at.x, .001), at.y, at.z), body.weights[i])
+    digits = {"hand": GREY, "fingers": NAVY, "tips": GREY, "thumb": NAVY}
     for f in used:
         names, outside = [f"frame{i}" for i in f], sum((normals[i] for i in f), V())
-        cloth.face(names, FRAME, sum((cloth.points[n] for n in names), V()) / len(f) - outside)
+        holds = [max(body.weights[i], key=body.weights[i].get).removesuffix("_r") for i in f]
+        stuff = digits.get(max(holds, key=holds.count), FRAME)
+        cloth.face(names, stuff, sum((cloth.points[n] for n in names), V()) / len(f) - outside)
 
     # --- Head: a box with its corners cut off, and one big lens ---
     HEAD = {"head": 1}
     spot = lambda *at: place("head", V(at))
     #           height, half its width, where the corner starts, front, front at the side, back at the side, back
-    sections = ((1.584, .047, .034, .084, .066, -.018, -.034), (1.606, .066, .046, .102, .080, -.034, -.054), (1.660, .078, .052, .110, .084, -.054, -.078),
-                (1.728, .081, .055, .109, .080, -.058, -.086), (1.772, .077, .053, .096, .068, -.054, -.080), (1.793, .060, .042, .066, .044, -.036, -.056))
+    sections = ((1.590, .060, .046, .098, .078, -.022, -.040), (1.606, .070, .054, .105, .084, -.036, -.056), (1.660, .080, .060, .110, .088, -.056, -.080),
+                (1.735, .082, .060, .110, .084, -.060, -.088), (1.776, .079, .057, .099, .072, -.056, -.082), (1.795, .062, .046, .070, .046, -.038, -.058))
     for i, (z, wide, corner, front, front_side, back_side, back) in enumerate(sections):
         for k, at in enumerate(((0, front), (corner, front), (wide, front_side), (wide, back_side), (corner, back), (0, back))):
             cloth.add(f"head{i}_{k}", spot(*at, z), HEAD)
@@ -177,75 +252,82 @@ def make(place):
         cloth.face(loops[-1], glass, middle - V((0, .05, 0)))
 
     lens("eye", 0, 1.690, .033, .117, 12, LENS)
-    lens("sensor", .047, 1.727, .0095, .112, 6, LENS)
-    tube("ear", HEAD, (spot(.066, -.010, 1.672), .021 * (spot(1, 0, 0) - spot(0, 0, 0)).x), (spot(.0815, -.010, 1.672), .019 * (spot(1, 0, 0) - spot(0, 0, 0)).x), sides=8, turn=(0, 0, 1))
-    for z in (1.617, 1.634):  # Vents where a mouth would be.
-        mark("head", (0, .1, z), (.026, .1, z), .0042, RIM, True)
-    tube("neck", [HEAD, {"head": .5, "chest": .5}, {"chest": 1}], *((place("trunk", V(at)), .0065) for at in ((.040, .030, 1.585), (.044, .024, 1.525), (.056, .022, 1.465))), sides=6)
-    mark("head", (.076, .050, 1.735), (.076, .050, 1.705))
+    lens("sensor0", .052, 1.733, .0085, .111, 6, LENS)
+    lens("sensor1", .050, 1.646, .0085, .111, 6, LENS)
+    size = .93 if small < 1 else 1
+    tube("ear", HEAD, (spot(.066, -.010, 1.680), .025 * size), (spot(.0815, -.010, 1.680), .022 * size), turn=(0, 0, 1))
+    tube("jaw", HEAD, (spot(.058, .070, 1.598), .007 * size), (spot(.050, .094, 1.598), .007 * size), (spot(.006, .100, 1.598), .007 * size), sides=6, turn=(0, 0, 1))
 
     # --- Trunk ---
     HIPS, SPINE, CHEST = {"hips": 1}, {"spine": 1}, {"chest": 1}
-    trunk("breast", CHEST, ((0, 1.418, 1.262), (18, 1.420, 1.254), (36, 1.420, 1.246), (52, 1.414, 1.244), (66, 1.400, 1.262)), GREY, rows=7)
-    trunk("gorget", CHEST, ((0, 1.458, 1.430), (35, 1.462, 1.432), (62, 1.468, 1.432)), NAVY, rows=2)
-    trunk("side", CHEST, ((80, 1.300, 1.235), (98, 1.300, 1.225), (116, 1.300, 1.235)), NAVY)
-    trunk("back", CHEST, ((180, 1.440, 1.262), (160, 1.440, 1.256), (142, 1.436, 1.246), (126, 1.420, 1.262)), GREY, rows=5)
-    for i, (top, low, wide) in enumerate(((1.240, 1.188, 40), (1.178, 1.126, 33), (1.116, 1.062, 27))):
-        trunk(f"belly{i}_", SPINE if i else {"spine": .5, "chest": .5}, ((0, top, low), (wide / 2, top, low), (wide, top - .008, low + .008)), (NAVY, GREY, GREY)[i], rows=2)
-    for i in range(5):
-        z = 1.232 - i * .046
-        held = {"chest": .6, "spine": .4} if i == 0 else SPINE if i < 4 else {"spine": .5, "hips": .5}
-        trunk(f"vertebra{i}_", held, ((180, z, z - .034), (166, z - .004, z - .030)), STEEL, rows=2)
-    trunk("waist", SPINE, ((78, 1.170, 1.075), (100, 1.176, 1.070), (122, 1.170, 1.075)), NAVY)
-    trunk("front", HIPS, ((0, 1.040, .880), (20, 1.040, .890), (40, 1.030, .930)), GREY)
-    trunk("hip", HIPS, ((62, 1.020, .955), (90, 1.030, .935), (118, 1.020, .945)), NAVY)
-    trunk("seat", HIPS, ((180, 1.000, .890), (160, 1.006, .880), (138, 1.000, .895)), GREY)
-    for i, (degrees, high, low) in enumerate(((56, 1.240, 1.030), (143, 1.240, 1.020))):  # Pistons beside the belly and the spine.
-        spots = []
-        for z in (high, (high + low) / 2, low):
-            at, a = V((0, 0, at_height(z))), np.radians(degrees)
-            way = V((np.sin(a), np.cos(a), 0))
-            spots.append(at + way * (reach(at, way, .2) - .0135))
-        tube(f"rod{i}_", [CHEST, SPINE, HIPS], *((at, .0055) for at in spots), sides=6)
-        tube(f"sleeve{i}_", [{"chest": .9, "spine": .1}, SPINE], (spots[0].lerp(spots[1], .15), .0095), (spots[1], .0095), sides=6, stuff=STEEL)
-    breast = lambda r, c: cloth.points[f"breast{r}_{c}"]  # Measured, because her chest stands out.
-    a, b = (cloth.points[f"gorget0_{c}"].lerp(cloth.points[f"gorget1_{c}"], .5) for c in (1, 2))
-    cloth.marks.append((a, b, .0045, ORANGE, False))
-    for r in range(6):
-        cloth.marks.append((breast(r, 0), breast(r + 1, 0), .004, RIM, False))  # A seam down the middle.
-    for r in (2, 3):
-        cloth.marks.append((cloth.points[f"side{r - 1}_0"], cloth.points[f"side{r - 1}_4"], .003, RIM, False))
-    mark("trunk", (.030, -.120, 1.300), (.030, -.120, 1.270))
+    trunk("breast", CHEST, ((0, 1.424, 1.250), (38, 1.424, 1.242), (54, 1.420, 1.246), (67, 1.402, 1.262)), GREY, under=UNDER if small == 1 else .013)
+    trunk("flank", CHEST, ((63, 1.330, 1.240), (90, 1.305, 1.228), (121, 1.330, 1.240)), NAVY)
+    trunk("gorget", CHEST, ((0, 1.462, 1.434), (35, 1.466, 1.436), (64, 1.470, 1.436)), NAVY, rows=2)
+    trunk("back", CHEST, ((170, 1.446, 1.250), (150, 1.446, 1.242), (130, 1.436, 1.246), (117, 1.414, 1.262)), GREY)
+    for i, (top, low) in enumerate(((1.236, 1.160), (1.150, 1.058))):
+        trunk(f"belly{i}_", SPINE if i else {"spine": .5, "chest": .5}, ((0, top, low), (22, top, low + .012)), (NAVY, GREY)[i], rows=2)
+    for i, top in enumerate((1.216, 1.160, 1.104)):  # Like a shutter.
+        trunk(f"slat{i}_", ({"chest": .5, "spine": .5}, SPINE, SPINE)[i], ((56, top, top - .046), (90, top + .004, top - .046), (132, top, top - .046)), (GREY, NAVY, GREY)[i], rows=2)
+    for i in range(11):
+        z = 1.440 - i * .0385
+        held = CHEST if z > 1.27 else {"chest": .6, "spine": .4} if z > 1.21 else SPINE if z > 1.08 else {"spine": .5, "hips": .5}
+        trunk(f"vertebra{i}_", held, ((180, z, z - .030), (171, z - .004, z - .026)), STEEL, rows=2)
+    trunk("front", HIPS, ((0, 1.046, .880), (22, 1.046, .890), (36, 1.036, .930)), GREY)
+    trunk("hip", HIPS, ((54, 1.046, .925), (90, 1.050, .895), (126, 1.046, .905)), NAVY)
+    trunk("seat", HIPS, ((180, 1.010, .885), (160, 1.016, .875), (134, 1.010, .890)), GREY)
 
     # --- Arms ---
-    limb = lambda name: ends[name + "_r"]
     CLAVICLE, UPPER, FORE, HAND = {"clavicle": 1}, {"upper_arm": 1}, {"forearm": 1}, {"hand": 1}
+    a, b = limb("clavicle")
+    around("yoke", CLAVICLE, a, b, ((8, .42, .90), (48, .32, .90), (90, .30, .90), (132, .32, .90), (172, .42, .90)), GREY, most=.10, under=.0075)
     a, b = limb("upper_arm")
-    around("pauldron", UPPER, a, b, ((-40, .10, .34), (0, -.02, .38), (45, -.10, .42), (90, -.13, .44), (135, -.10, .42), (180, -.02, .38), (215, .10, .34)), NAVY, rows=4, most=.085)
-    around("sleeve", UPPER, a, b, ((-70, .52, .80), (-20, .50, .84), (30, .49, .86), (90, .49, .87), (150, .49, .86), (200, .50, .84), (250, .52, .80)), GREY, most=.075)
+    around("pauldron", UPPER, a, b, ((-45, .10, .40), (0, -.10, .42), (45, -.16, .44), (90, -.18, .46), (135, -.16, .44), (180, -.10, .42), (225, .10, .40)), NAVY, most=.085)
+    around("sleeve", UPPER, a, b, [(k * 45 - 22.5, .50, .84) for k in range(8)] + [(337.4, .50, .84)], GREY, rows=2, most=.075)
     a, b = limb("forearm")
-    around("elbow_guard", FORE, a, b, ((20, .17, .50), (60, .14, .54), (110, .12, .56), (160, .14, .54), (210, .17, .50)), GREY, most=.075)
-    around("inner_guard", FORE, a, b, ((235, .20, .50), (285, .20, .50), (355, .20, .50)), NAVY, rows=2, most=.075)
-    around("cuff", FORE, a, b, [(k * 60 - 30, .60, .90) for k in range(6)] + [(329.9, .60, .90)], NAVY, most=.06)
+    around("outer_guard", FORE, a, b, ((8, .16, .64), (50, .13, .64), (100, .11, .64), (150, .13, .64), (192, .16, .64)), GREY, most=.075)
+    around("inner_guard", FORE, a, b, ((206, .20, .64), (255, .22, .64), (305, .22, .64), (354, .20, .64)), NAVY, most=.075)
+    around("cuff", FORE, a, b, [(k * 60 - 30, .69, .95) for k in range(6)] + [(329.9, .69, .95)], NAVY, rows=2, most=.06)
     a, b = limb("hand")
-    around("knuckles", HAND, a, b, ((40, .15, .85), (70, .08, .95), (100, .08, .95), (130, .15, .85)), GREY, rows=2, most=.05)
+    around("knuckles", HAND, a, b, ((40, .15, .85), (70, .08, .95), (100, .08, .95), (130, .15, .85)), NAVY, rows=2, most=.05)
+
+    def hinge(name, held, joint, bone, share, most):
+        """A round joint right through the limb."""
+        _, _, out = round_bone(*limb(bone))
+        there, back = (reach(joint, way, most) - .005 for way in (out, -out))
+        wide = min(there, back) * share
+        tube(name, held, (joint - out * back, wide * .8), (joint - out * back * .8, wide), (joint + out * there * .8, wide), (joint + out * there, wide * .8), sides=10)
+        tube(name + "_cap", held, (joint, wide * .55), (joint + out * (there + .0015), wide * .55), sides=8, stuff=NAVY)
+
+    hinge("elbow", {"elbow": 1}, limb("forearm")[0], "forearm", .72, .06)
 
     # --- Legs ---
     THIGH, SHIN, FOOT = {"thigh": 1}, {"shin": 1}, {"foot": 1}
     a, b = limb("thigh")
-    around("thigh", THIGH, a, b, ((-50, .26, .74), (-15, .16, .82), (25, .10, .84), (65, .06, .82), (100, .08, .76)), GREY, rows=5, most=.12)
-    around("hamstring", THIGH, a, b, ((125, .14, .74), (160, .20, .80), (195, .24, .80), (230, .28, .74)), NAVY, rows=4, most=.12)
-    around("kneecap", {"knee": 1}, a, b, ((-48, .95, 1.03), (-18, .91, 1.07), (18, .91, 1.07), (48, .95, 1.03)), NAVY, most=.08)
+    around("thigh", THIGH, a, b, ((-62, .22, .84), (-25, .12, .87), (20, .04, .87), (65, .01, .87), (108, .01, .84)), GREY, most=.12)
+    around("hamstring", THIGH, a, b, ((124, .03, .84), (160, .12, .86), (200, .17, .86), (238, .22, .84)), NAVY, most=.12)
+    hinge("knee", {"knee": 1}, limb("shin")[0], "shin", .80, .08)
+    around("kneecap", {"knee": 1}, a, b, ((-40, .95, 1.05), (0, .92, 1.08), (40, .95, 1.05)), GREY, most=.08)
     a, b = limb("shin")
-    around("shin", SHIN, a, b, ((-75, .20, .76), (-35, .14, .84), (0, .12, .86), (35, .14, .84), (80, .20, .76)), GREY, rows=5, most=.09)
-    around("calf", SHIN, a, b, ((110, .18, .66), (150, .14, .72), (190, .14, .72), (235, .18, .66)), NAVY, rows=4, most=.09)
-    out = lambda name, t: limb(name)[0].lerp(limb(name)[1], t)
-    for name, lows in (("thigh", (.36, .46)), ("upper_arm", (.60, .70))):  # A short orange line on the outside.
-        line = []
-        for t in lows:
-            start, way = out(name, t), V((.8, .6, 0)) if name == "thigh" else V((1, 0, 0))
-            line.append(start + way * (reach(start, way, .12) - UNDER))
-        cloth.marks.append((*line, .0045, ORANGE, False))
+    around("shin", SHIN, a, b, ((-88, .15, .86), (-40, .11, .90), (0, .11, .92), (40, .11, .90), (90, .15, .86)), GREY, most=.09)
+    around("calf", SHIN, a, b, ((105, .15, .84), (150, .13, .86), (205, .13, .86), (256, .15, .84)), NAVY, most=.09)
+
+    # --- Wires ---
+    wire("neck0", RED, ("trunk", 52, 1.592, .012), ("trunk", 55, 1.53, .009), ("trunk", 50, 1.475, .010), ("trunk", 48, 1.43, .022))
+    wire("neck1", BLUE, ("trunk", 88, 1.592, .012), ("trunk", 84, 1.53, .009), ("trunk", 76, 1.50, .012), ("trunk", 66, 1.465, .026))
+    wire("neck2", YELLOW, ("trunk", 150, 1.592, .014), ("trunk", 148, 1.53, .010), ("trunk", 156, 1.475, .012), ("trunk", 158, 1.43, .024))
+    wire("belly_a", RED, ("trunk", 34, 1.270, .024), ("trunk", 32, 1.215, .010), ("trunk", 40, 1.15, .010), ("trunk", 32, 1.085, .010), ("trunk", 40, 1.02, .018))
+    wire("belly_b", YELLOW, ("trunk", 48, 1.270, .024), ("trunk", 48, 1.215, .010), ("trunk", 32, 1.15, .013), ("trunk", 45, 1.085, .010), ("trunk", 46, 1.02, .010), ("trunk", 44, .95, .012))
+    wire("belly_c", BLUE, ("trunk", 42, 1.270, .026), ("trunk", 40, 1.20, .016), ("trunk", 50, 1.13, .010), ("trunk", 40, 1.06, .012), ("trunk", 52, .99, .014))
+    wire("spine_a", GREEN, ("trunk", 163, 1.44, .014), ("trunk", 161, 1.34, .010), ("trunk", 161, 1.24, .010), ("trunk", 152, 1.15, .010), ("trunk", 160, 1.06, .010), ("trunk", 158, 1.00, .020))
+    wire("spine_b", RED, ("trunk", 142, 1.26, .024), ("trunk", 146, 1.21, .010), ("trunk", 161, 1.14, .010), ("trunk", 146, 1.06, .010), ("trunk", 146, 1.00, .020))
+    wire("arm_a", RED, ("upper_arm", 60, .36, .020), ("upper_arm", 40, .47, .009), ("upper_arm", 20, .60, .018), ("upper_arm", 20, .88, .010), ("forearm", 350, .06, .009), ("forearm", 358, .20, .016))
+    wire("arm_b", YELLOW, ("upper_arm", 130, .36, .020), ("upper_arm", 150, .47, .009), ("upper_arm", 160, .60, .018), ("upper_arm", 165, .90, .010), ("forearm", 185, .07, .009), ("forearm", 199, .20, .009), ("forearm", 199, .62, .009), ("forearm", 190, .74, .016))
+    wire("arm_c", BLUE, ("upper_arm", 340, .84, .018), ("upper_arm", 345, .95, .009), ("forearm", 325, .10, .009), ("forearm", 320, .28, .016))
+    wire("thigh_a", BLUE, ("trunk", 46, 1.00, .012), ("trunk", 46, .94, .010), ("thigh", 10, .05, .012), ("thigh", 20, .16, .020))
+    wire("thigh_b", GREEN, ("thigh", 116, .08, .010), ("thigh", 116, .45, .009), ("thigh", 116, .82, .009), ("thigh", 140, .95, .010), ("shin", 125, .06, .010), ("shin", 98, .18, .009), ("shin", 98, .55, .009), ("shin", 98, .86, .010))
+    wire("knee_a", RED, ("thigh", 165, .80, .020), ("thigh", 168, .92, .009), ("shin", 160, .03, .009), ("shin", 165, .18, .016))
+    wire("knee_b", YELLOW, ("thigh", 205, .80, .020), ("thigh", 205, .92, .009), ("shin", 200, .03, .009), ("shin", 205, .18, .016))
+    wire("ankle_a", BLUE, ("shin", 60, .84, .016), ("shin", 70, .93, .008), ("foot", 20, .05, .012), ("foot", 0, .22, .012))
 
     # --- Feet: a heel, a middle and a toe ---
     foot = lambda *at: place("foot", V(at))
@@ -274,6 +356,18 @@ def make(place):
     tube("ankle", FOOT, (ankle + V((0, 0, .004)), .026 if place is fits_him else .021), (foot(.174, -.038, .055), .030 if place is fits_him else .022), turn=(0, 1, 0))
 
     under_skin(cloth)
+    for r in range(3):  # One straight slab, also across her chest.
+        middle, side = cloth.points[f"breast{r}_0"], cloth.points[f"breast{r}_1"]
+        gap = max(side.y - (0 if small == 1 else .008) - middle.y, 0)
+        middle.y += gap
+        cloth.points[f"breast{r}_0_in"].y += gap
+    breast = lambda r, c, t: cloth.points[f"breast0_{c}"].lerp(cloth.points[f"breast1_{c}"], t) if r == 0 else cloth.points[f"breast1_{c}"].lerp(cloth.points[f"breast2_{c}"], t)
+    for r, t in ((0, .55), (0, .90), (1, .25)):  # A grille.
+        mark(breast(r, 0, t), breast(r, 0, t).lerp(breast(r, 1, t), .5), .006)
+    for name in ("thigh1", "shin1", "back1"):
+        across = [cloth.points[f"{name}_{c}"] for c in range(5) if f"{name}_{c}" in cloth.points]
+        for p, q in zip(across, across[1:]):
+            mark(p, q, .0045)
     cloth.mirror()
     kept = [i for i, f in enumerate(cloth.polygons) if not all(n.startswith("sensor") and n.endswith("*") for n in f)]  # Only on one side.
     cloth.polygons, cloth.stuff = [cloth.polygons[i] for i in kept], [cloth.stuff[i] for i in kept]
@@ -310,13 +404,12 @@ def painter(cloth):
         frame = 1 + light * .5 + np.where(ribs, 1, 0)
         tone = np.where(stuff == FRAME, frame, np.where(stuff == RIM, 1 + light + (grain > .8), tone))
         code = np.array([START.get(int(kind), 0) for kind in stuff]) + np.clip(np.round(tone), 0, 5)
-        for a, b, wide, kind, flat in cloth.marks:
-            far = far_from(p * [1, 0, 1], np.array(a) * [1, 0, 1], np.array(b) * [1, 0, 1]) + (n[:, 1] < .2) if flat else far_from(p, a, b)
-            near = (far < wide) & np.isin(stuff, (GREY, NAVY))
-            code = np.where(near, 18 + 2 if kind == ORANGE else 13, code)
+        for a, b, wide, kind in cloth.marks:
+            code = np.where((far_from(p, a, b) < wide) & np.isin(stuff, (GREY, NAVY)), 13, code)
         glass = stuff == LENS
         off = np.linalg.norm(p[:, [0, 2]] - np.array([cloth.eye.x, cloth.eye.z]), axis=1)
-        code = np.where(glass, 18 + np.where(off > .018, 1, np.where(off > .009, 2, 3)), code)
+        code = np.where(glass, 18 + np.where(off > .010, 1, 2), code)
+        code = np.where(stuff >= RED, np.array([START.get(int(kind), 0) for kind in stuff]) + 1 + light, code)
         return cosmetics.dye(TONES, code.astype(int))
 
     return paint
@@ -327,7 +420,8 @@ def save(place, name):
     points, polygons, *rest = cloth.result(painter(cloth), exact=True)
     leg = [all(bone.startswith(("thigh", "knee", "shin", "foot")) for bone in weight) for weight in rest[2]]
     # The game hides these in clothes that hide the legs. They would stick out through trousers and shoes.
-    cosmetics.build(name, points, polygons, *rest, apart=("Feet", lambda corners: all(leg[i] for i in corners)))
+    lit = {i for f, stuff in zip(polygons, cloth.stuff) if stuff == LENS for i in f}
+    cosmetics.build(name, points, polygons, *rest, lit=lit, apart=("Feet", lambda corners: all(leg[i] for i in corners)))
 
 
 if __name__ == "__main__":

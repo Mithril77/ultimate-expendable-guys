@@ -338,6 +338,8 @@ func wear_face(source: Skeleton3D) -> void:
 func mark(dead: bool) -> void:
 	var face: MeshInstance3D = _simulator.get_parent().get_node(^"Body")
 	face.get_surface_override_material(0).set_shader_parameter(&"eyes", 2 if dead else 1)
+	for material in CosmeticDef.lenses(_simulator.get_parent()):
+		material.set_shader_parameter(&"eyes", 2 if dead else 1)
 	if dead and _stars:
 		_stars.queue_free()
 	elif not dead:
