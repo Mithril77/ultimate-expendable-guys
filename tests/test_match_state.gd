@@ -1784,7 +1784,7 @@ func _tdm_fight(state: MatchState) -> void:
 
 
 func test_team_deathmatch_draws_props_then_weapons() -> void:
-	check_equal(Registry.playable_maps(&"team_deathmatch"), [&"farm_fight", &"fast_food_feud"])
+	check_equal(Registry.playable_maps(&"team_deathmatch"), [&"cloud_clash", &"farm_fight", &"fast_food_feud"])
 	check(&"farm_fight" not in Registry.playable_maps(&"normal"), "only for Team Deathmatch")
 	var state := _tdm_match()
 	check_equal([state.phase, state.team_ids(0).size(), state.team_ids(1).size()], [Phase.PICK, 2, 2])

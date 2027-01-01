@@ -9,6 +9,7 @@
 - Teams and scores are Pig Basketball's: `team_scores`, `teams_earned`, `scored_team`, `rules.has_teams()`.
 - `MapRoot.keep_clear` holds boxes that nothing can be placed in, walls included; `protected_cells()` lets walls through. `core/content/team_map.gd`, the root of every Team Deathmatch map, shows them as glowing walls while props are placed.
 - The second map, `fast_food_feud`, is built in code by `feud.gd`, with the kit of Downtown Dash. Its signs come from `feud()` in `tools/build_maps.py`.
+- The third map, `cloud_clash`, is made of the pieces of Cloud Turrets. Its tower is `twin_keep()` in `tools/build_maps.py`: the keep with stairs on both sides.
 - The old Farm is unchanged. `field.gd` and `ground.gdshader` now take the yard's size, so both maps share them.
 
 **Files:** `core/match/match_state.gd`, `core/match/objectives/team_deathmatch.gd`, `core/match/match.gd`, `core/ui/` (ui, score_scroll, website), `content/modes/team_deathmatch/`, `content/maps/farm_fight/`, `team_shed()` in `tools/build_maps.py`, tests at the end of `tests/test_match_state.gd`.

@@ -12,6 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 from build_props import DENSITY, HERE, LAID, PLAIN, PROPS, STANDING, STONE, Board, Loft, Masonry, arch, build, level, rgb
 
 OUT = PROPS.parent / "maps/cloud_turrets"
+CLASH = PROPS.parent / "maps/cloud_clash"
+CLASH_MODELS = {"twin_keep": 4096, "flag_blue": 1024}
 WIDE = 6.0  # From the middle of a turret to each of its eight sides.
 SIDE = WIDE * np.tan(np.pi / 8)  # Half the length of a side.
 BODY = 5.6  # The same distance for the tower below the overhang.
@@ -566,12 +568,18 @@ def farmhouse():
     return h.parts
 
 
-def keep():
+def twin_keep():
+    return keep(True)
+
+
+def keep(twin=False):
     """The big tower beside the bridge: a turret with two rooms and a deck stacked on it. Stairs follow the wall round its
     -X side, the upper flight right above the lower one. Doors on +Z, +X and -Z, and one upstairs over the +X landing.
-    Its middle is the middle of a tile. Also writes keep.tscn, with the matching collision."""
+    Its middle is the middle of a tile. Also writes keep.tscn, with the matching collision.
+    The twin has stairs on both sides and doors on +Z and -Z only, so it's the same after half a turn."""
     h = House()
     h.parts += shaft()
+    turns = (1, -1) if twin else (1,)
     ring, well, bottom, top, gap = 5.48, 3.9, 208, 328, 244  # The walls, the stairs' inner edge, where they start and end, and where the floor above opens.
     slope = lambda t: 1 / np.cos(np.radians((t + 22.5) % 45 - 22.5))
     spot = lambda r, t: np.array([np.sin(np.radians(t)), np.cos(np.radians(t))]) * r * slope(t)
@@ -584,16 +592,20 @@ def keep():
         inner = -reach(well, z) if abs(z) < well else np.inf
         return min(inner, max(-reach(r, z), z * np.tan(np.radians(gap if z < 0 else top))))
 
+    def east(r, z, open_):
+        return -west(r, -z, open_) if twin else reach(r, z)
+
     def strips(r, wide, open_):
         """Cuts an octagon into strips along X, leaving out the stairwell."""
         rows = np.linspace(-r, r, round(2 * r / wide) + 1)
-        return [[(west(r, b, open_), -b), (reach(r, b), -b), (reach(r, a), -a), (west(r, a, open_), -a)] for a, b in zip(rows, rows[1:])]
+        return [[(west(r, b, open_), -b), (east(r, b, open_), -b), (east(r, a, open_), -a), (west(r, a, open_), -a)] for a, b in zip(rows, rows[1:])]
 
     def floor(y, r, open_):
         for quad in strips(r, .8, open_):
             h.hull([(x, y + v, -z) for x, z in quad for v in (-.1, .1)])
         # Only level boxes count as floors that things can be placed on.
-        for x0, x1, z in ((-2, 2.2, 5.45), (-3.9, 5.45, 1.6), (-2.7, 3.8, 2.8), (-1.6, 3.8, 3.8)) if open_ else ((-2.2, 2.2, 5.45), (-5.45, 5.45, 2.2), (-3.8, 3.8, 3.8)):
+        split = ((-2, 2, 5.45), (-3.85, 3.85, 1.6), (-2.7, 2.7, 2.8), (-1.6, 1.6, 3.8))
+        for x0, x1, z in split if twin and open_ else ((-2, 2.2, 5.45), (-3.9, 5.45, 1.6), (-2.7, 3.8, 2.8), (-1.6, 3.8, 3.8)) if open_ else ((-2.2, 2.2, 5.45), (-5.45, 5.45, 2.2), (-3.8, 3.8, 3.8)):
             h.slab(x0, x1, y - .1, y + .1, -z, z)
 
     def paved(y, r, open_):
@@ -606,7 +618,7 @@ def keep():
             cut = -1 + 1.3 * (i % 3)
             for j, piece in enumerate(([(a, v), (cut, v), (cut, w), (d, w)], [(cut, v), (b, v), (c, w), (cut, w)])):
                 h.put([Board(piece, -.05, .09 - .006 * ((i + j) % 3), .05 * ((i * 2 + j) % 4) - .1, stamp=f"plank{(i * 2 + j) % 5}")], (0, y, 0), LAID)
-        for x in (-1.5, .5, 2.5, 4.4):
+        for x in (-1.5, 0, 1.5) if twin else (-1.5, .5, 2.5, 4.4):
             z = reach(ring, x)
             h.put([Board(box(-z, z, -.34, -.05), -.13, .13, -.08, stamp=f"joist{x}")], (x, y, 0), facing(-90))
 
@@ -626,6 +638,8 @@ def keep():
     door = (side, 2.2, 0, 3, "door")
     below = (door, big(1.2), door, big(1.2), door, slit(1.7), slit(2.7), None)
     above = (big(1.2), big(1.2), (side, 1.8, 0, 2.7, "door"), big(1.2), big(1.2), slit(1.7), slit(2.7), None)
+    if twin:
+        below, above = (door, slit(1.7), slit(2.7), None) * 2, (big(1.2), slit(1.7), slit(2.7), None) * 2
     for k in range(8):
         turn = facing(k * 45)
         a, b = [turn @ np.array([x, 0, ring]) for x in (-side, side)]
@@ -643,21 +657,26 @@ def keep():
 
     # Two flights, with a smooth ramp under the steps. Rings keep the outer part of it as gentle as it looks.
     steps = np.linspace(bottom, top, 21)
-    for y in (0, 4):
+    for y, way in [(y, way) for y in (0, 4) for way in turns]:
         height = lambda t: y + .1 + 4 * (t - bottom) / (top - bottom)
         for i, (a, b) in enumerate(zip(steps, steps[1:])):
-            quad = [spot(r, t) * [1, -1] for r, t in ((well, a), (5.4, a), (5.4, b), (well, b))]
+            quad = [spot(r, t) * [way, -way] for r, t in ((well, a), (5.4, a), (5.4, b), (well, b))]
             high = height(b)
             h.put([Board(quad, high - .34, high - .07, stamp="stair", stone="block"), Board(quad, high - .07, high, .06 * (i % 3), stamp=f"tread{i % 3}", stone="block")], turn=LAID)
         for a, b in zip(steps[::2], steps[2::2]):
             for near, far in ((well, 4.4), (4.4, 4.9), (4.9, 5.4)):
-                h.hull([(x, height(t) - d, z) for r in (near, far) for t in (a, b) for x, z in [spot(r, t)] for d in (0, .3)])
+                h.hull([(x * way, height(t) - d, z * way) for r in (near, far) for t in (a, b) for x, z in [spot(r, t)] for d in (0, .3)])
         # A rail round the opening above.
         half = well * np.tan(np.pi / 8)
         for k, x0, x1 in ((6, -half, half), (7, -half, .9)):
             h.put([Board(box(x0, x1, v, v + .1), well - .15, well - .05, stamp=f"rail{k}") for v in (.55, 1)]
-                + [Board(box(x - .07, x + .07, 0, 1.1), well - .17, well - .03, stamp="railpost") for x in (x0 + .1, (x0 + x1) / 2, x1 - .07)], (0, y + 4.08, 0), facing(k * 45), True)
+                + [Board(box(x - .07, x + .07, 0, 1.1), well - .17, well - .03, stamp="railpost") for x in (x0 + .1, (x0 + x1) / 2, x1 - .07)], (0, y + 4.08, 0), facing(k * 45 + 90 - 90 * way), True)
 
+    if twin:
+        h.table(0, .1, 0)
+        h.table(0, 4.1, 0)
+        h.scene("twin_keep", [(x, y, 1.7 * x, 1.8, 9.0) for y in (3.1, 7.1) for x in (-1.5, 1.5)], CLASH)
+        return h.parts
     h.table(1.5, .1, .5)
     h.table(1.5, 4.1, -2.5)
     h.scene("keep", [(3, 3.1, 2.5, 1.8, 9.0), (-1.5, 3.1, -2.5, 1.6, 9.0), (3, 7.1, 2, 1.8, 9.0), (-1.5, 7.1, -2.5, 1.5, 9.0)], OUT)
@@ -2867,6 +2886,7 @@ def feud(name):
 
 
 if __name__ == "__main__":
+    CLASH.mkdir(exist_ok=True)
     FEUD.mkdir(exist_ok=True)
     GULCH.mkdir(exist_ok=True)
     DOWNTOWN.mkdir(exist_ok=True)
@@ -2880,7 +2900,7 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, *FEUD_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, *FEUD_TEXTURES, *CLASH_MODELS, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -2893,6 +2913,8 @@ if __name__ == "__main__":
             gulch(name)
         elif name in FEUD_TEXTURES:
             feud(name)
+        elif name in CLASH_MODELS:
+            build(name, twin_keep() if name == "twin_keep" else flag("barn_blue"), False, CLASH, CLASH_MODELS[name])
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in FIGHT_MODELS:
