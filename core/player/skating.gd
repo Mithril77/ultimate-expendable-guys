@@ -133,6 +133,7 @@ static func step(player: Player, delta: float, tick: int, knocked: bool) -> void
 	var rise := player.velocity.y
 	if grounded:
 		player.ground_tick = tick
+		player.skate_touched = tick
 		player.wall_jumped = false
 		player.air_jumped = false
 		flat = _roll(player, flat, normal, steer, delta, tick)

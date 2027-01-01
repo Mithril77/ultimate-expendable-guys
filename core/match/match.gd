@@ -83,6 +83,8 @@ var _jetpack_event: Dictionary[int, int] = {}
 var _skating: Dictionary[int, bool] = {} ## Server only: whether a player was last told they are on a skateboard.
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
+var _combos: Dictionary[int, TrickCombo] = {} ## Server only: what each racer is doing right now.
+var _judged_tick := 0 ## And the last tick that was looked at for that.
 var _on_the_line: Array = [] ## Server only: who has yet to step on their board at the start of a race.
 var _arrows_shot := 0
 var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
@@ -164,6 +166,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				for player: Player in player_holder.get_children():
 					player.stop()
+	if state.rules.race:
+		_judge_tricks()
 	for id: int in state.living_ids():
 		if id in _arriving:
 			continue
@@ -617,8 +621,35 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 	return false
 
 
+## Nobody earns anything after the finish. Called every frame, but looks once after every tick.
+func _judge_tricks() -> void:
+	if NetworkTime.tick == _judged_tick:
+		return
+	var before := _judged_tick
+	_judged_tick = NetworkTime.tick
+	if state.phase != MatchState.Phase.FIGHT or state.hold_left > 0.0:
+		return
+	for id: int in state.living_ids():
+		var player := get_player(id)
+		if player and not state.players[id].finished:
+			if not _combos.has(id):
+				_combos[id] = TrickCombo.new()
+			# Several ticks can go by at once, with a landing and the next jump in them.
+			if player.skate & Skating.AIR and player.skate_touched > before and player.skate_touched <= _judged_tick:
+				_add_tricks(id, _combos[id].follow(Skating.ON, 0.0, player.velocity, player.global_position))
+			_add_tricks(id, _combos[id].follow(0 if player.is_knocked_out() else player.skate, player.skate_spun, player.velocity, player.global_position))
+
+
+func _add_tricks(id: int, landed: Dictionary) -> void:
+	if not landed.is_empty():
+		state.add_tricks(id, landed.points, landed.text)
+		_dirty = true
+
+
 ## Takes whoever they carry along, or the round could end a moment before the body gets there.
 func _finish(id: int) -> void:
+	if _combos.has(id) and state.phase == MatchState.Phase.FIGHT and not state.players[id].finished: # Over the line in the middle of a trick still counts.
+		_add_tricks(id, _combos[id].land())
 	if state.finish(id):
 		_dirty = true
 		if state.players[id].alive and get_player(id):
@@ -1644,6 +1675,7 @@ func _forget_fight() -> void:
 	_jetpack_event.clear()
 	_skating.clear()
 	_on_the_line.clear()
+	_combos.clear()
 
 
 func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:

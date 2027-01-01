@@ -53,6 +53,48 @@ func test_places_score_and_kills_do_not() -> void:
 	check_equal(range(1, 7).map(func(id: int) -> int: return state.players[id].score), [3, 1, 5, 1, 2, 0])
 
 
+func test_the_best_tricks_over_the_line_score() -> void:
+	var state := _race(4)
+	state.start_match(Registry.props)
+	_to_start(state)
+	state.add_tricks(1, 900, "")
+	state.add_tricks(2, 300, "")
+	state.add_tricks(3, 300, "")
+	state.damage(1, 1000)
+	for id: int in [4, 2, 3]:
+		state.finish(id)
+	state.tick(0.1, Registry.props)
+	check_equal(range(1, 5).map(func(id: int) -> int: return state.players[id].score), [0, 5, 4, 5])
+
+
+func test_tricks_count_once_landed() -> void:
+	var fly := Skating.ON | Skating.AIR
+	var slide := Skating.ON | Skating.GRIND
+	var combo := TrickCombo.new()
+	check_equal(_ride(combo, [[Skating.ON, 1.0, 0.0], [fly, 0.7, 0.0], [Skating.ON, 0.1, 0.0]]), [])
+	check_equal(_ride(combo, [[fly, 0.7, TAU], [Skating.ON, 0.1, 0.0]]), [{points = 300, text = "360 Spin"}])
+	check_equal(_ride(combo, [[fly, 0.7, TAU], [0, 0.1, 0.0], [Skating.ON, 0.1, 0.0]]), []) # Fell off.
+	check_equal(_ride(combo, [[slide, 0.55, 0.0], [fly, 0.1, 0.0], [slide, 0.55, 0.0], [fly, 0.5, -PI], [Skating.ON, 0.1, 0.0]]),
+		[{points = 500, text = "Grind + 180 Spin  x2"}]) # 10.7 m of grinding, between the first and the last look at each.
+
+
+var _ridden := Vector3.ZERO
+
+
+## Goes through [Player.skate, seconds, skate_spun at the end], at 10 m/s. Returns what was landed.
+func _ride(combo: TrickCombo, parts: Array) -> Array:
+	var landed := []
+	for part: Array in parts:
+		var steps := roundi(part[1] * 60.0)
+		for i in steps:
+			_ridden += Vector3.FORWARD / 6.0
+			var rise: float = Skating.GRAVITY * (part[1] / 2.0 - i / 60.0) if part[0] & Skating.AIR else 0.0
+			var got := combo.follow(part[0], part[2] * (i + 1) / steps, Vector3(0, rise, -10.0), _ridden)
+			if not got.is_empty():
+				landed.append(got)
+	return landed
+
+
 func test_the_most_points_after_three_rounds_win() -> void:
 	var state := _race(2)
 	state.start_match(Registry.props)

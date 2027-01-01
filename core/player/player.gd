@@ -191,6 +191,7 @@ var skate_spun := 0.0 ## How far they have spun since taking off.
 var crashed := false ## Server only: whether they last fell off the board by hitting something, not by a bad landing.
 var fall_damage := 0 ## Server only: what the last landing cost, until Match has dealt it.
 var _fall_damage_tick := LONG_AGO ## Server only: so that a replayed landing only costs once.
+var skate_touched := 0 ## The last tick in which the wheels were on the ground. Not synced: only the server's judging of tricks reads it.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match

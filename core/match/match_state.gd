@@ -112,6 +112,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false, sit_out = false,
+		tricks = 0, trick = "",
 	}
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
@@ -177,7 +178,7 @@ func placement_limit() -> int:
 
 func win_goal() -> int:
 	if rules.race: # Only winning every round gets there, so all of them are raced.
-		return rules.place_points[0] * rules.rounds
+		return (rules.place_points[0] + rules.trick_points) * rules.rounds
 	return score_goal if rules.builder_vs_runners else rules.win_score
 
 
@@ -286,6 +287,19 @@ func has_winner() -> bool:
 
 func is_last_round() -> bool:
 	return rules.rounds > 0 and round_number >= rules.rounds
+
+
+## Counts a landed combo towards this round's trick points. `text` says what was in it.
+func add_tricks(player_id: int, points: int, text: String) -> void:
+	players[player_id].tricks += points
+	players[player_id].trick = text
+
+
+## Everyone who finished this race with the most trick points, usually just one. Nobody, if there were none.
+func best_tricksters() -> Array:
+	var racers := finishers.filter(func(id: int) -> bool: return players.has(id))
+	var most: int = racers.reduce(func(top: int, id: int) -> int: return maxi(top, players[id].tricks), 0)
+	return racers.filter(func(id: int) -> bool: return most > 0 and players[id].tricks == most)
 
 
 ## What finishing a race in this place is worth, counting from 1.
@@ -1753,6 +1767,7 @@ func _begin_fight() -> void:
 		player.health = rules.max_health
 		player.alive = true
 		player.in_round = true
+		player.tricks = 0
 		if rules.race:
 			player.slots[0] = &"skateboard"
 	for item: Dictionary in items:

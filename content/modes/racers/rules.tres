@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 min_players = 1
-win_score = 15
+win_score = 21
 rounds = 3
 race = true
 countdown_seconds = 5.0

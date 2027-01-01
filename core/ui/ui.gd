@@ -11,6 +11,7 @@ const CLEAR_SECONDS := 0.6 ## For the dark after a round to go away.
 
 var _dark := ColorRect.new()
 var _feed := KillFeed.new()
+var _tricks := TrickCounter.new()
 
 @onready var _stage: Control = $Stage
 @onready var _logo: Control = $Logo
@@ -64,6 +65,8 @@ func _ready() -> void:
 	add_child(_feed)
 	move_child(_feed, _dark.get_index()) # Goes dark with the rest.
 	game.killed.connect(_feed.add)
+	add_child(_tricks)
+	move_child(_tricks, _dark.get_index())
 	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
 	add_child(popups)
 	game.achieved.connect(popups.pop)
@@ -370,6 +373,7 @@ func _process(delta: float) -> void:
 	$ScopeOverlay.visible = scoped
 	_crosshair.visible = in_body and not watching and not spectating and not scoped
 	if not online:
+		_tricks.follow({})
 		return
 	if _prompt.visible:
 		var held_for: float = $"../ItemController".give_up_time
@@ -383,6 +387,8 @@ func _process(delta: float) -> void:
 		_health.follow(shown.health, state.rules.max_health)
 	$Statuses.follow(me.get("statuses", {}))
 	_top.text = _headline(state, me)
+	_tricks.follow(me if state.rules.race and state.phase == MatchState.Phase.FIGHT and state.hold_left <= 0.0 and _top.visible else {})
+	_tricks.position.y = _top.position.y + _top.get_minimum_size().y
 	var lines := PackedStringArray()
 	if not in_lobby and state.rules.builder_vs_runners:
 		lines.append("Runners  %d / %d" % [state.team_score, state.win_goal()])

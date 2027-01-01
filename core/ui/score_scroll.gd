@@ -8,6 +8,7 @@ const KINDS: Dictionary[StringName, Dictionary] = {
 	&"finish": {label = "Finished", art = preload("res://core/ui/theme/score_finish.png")},
 	&"post_mortem": {label = "Post-mortem", art = preload("res://core/ui/theme/score_post_mortem.png")},
 	&"first": {label = "First", art = preload("res://core/ui/theme/score_first.png")},
+	&"tricks": {label = "Best tricks", art = preload("res://core/ui/theme/score_tricks.png")},
 	&"pig": {label = "Pig", art = preload("res://core/ui/theme/score_pig.png")},
 	&"pony": {label = "Pony", art = preload("res://core/ui/theme/score_pony.png")},
 	&"princess": {label = "Princess", art = preload("res://core/ui/theme/score_princess.png")},
