@@ -4,9 +4,10 @@ extends Control
 
 signal closed
 
-## Every game on the machine. `id` is what its best result is saved under.
+## Every game on the machine. `id` is what its best result is saved under, which is a percentage, or seconds if it is `timed`.
 const GAMES: Array[Dictionary] = [
 	{id = "sir_square_2", title = "Sir Square", script = preload("res://core/ui/arcade/sir_square.gd")},
+	{id = "pig_panic", title = "Pig Panic", script = preload("res://core/ui/arcade/pig_panic.gd"), timed = true},
 ]
 const PIXEL := 3 ## Screen pixels to one of a game's.
 const SLIDE := 0.35
@@ -24,6 +25,7 @@ var _menu := PanelContainer.new()
 var _list := VBoxContainer.new()
 var _status := Label.new()
 var _message := Label.new()
+var _front := Front.new()
 var _start: Label ## Blinks at the bottom of the menu.
 
 
@@ -34,18 +36,17 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var front := Front.new()
-	front.size = Vector2(1280, 720)
-	add_child(front)
-	front.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
-	_add_button(front, Vector2(744, 654), "Games", Color("ffd959"), _toggle_menu)
-	_add_button(front, Vector2(942, 654), "Leave", Color("5999ff"), closed.emit)
+	_front.size = Vector2(1280, 720)
+	add_child(_front)
+	_front.set_anchors_and_offsets_preset(PRESET_CENTER, PRESET_MODE_KEEP_SIZE)
+	_add_button(_front, Vector2(744, 654), "Games", Color("ffd959"), _toggle_menu)
+	_add_button(_front, Vector2(942, 654), "Leave", Color("5999ff"), closed.emit)
 
 	var screen := Control.new()
 	screen.position = Front.SCREEN.position
 	screen.size = Front.SCREEN.size
 	screen.clip_contents = true
-	front.add_child(screen)
+	_front.add_child(screen)
 	var holder := SubViewportContainer.new()
 	holder.stretch = true
 	holder.stretch_shrink = PIXEL
@@ -116,6 +117,8 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	_status.text = _game.status if _game else ""
+	_front.stick_label = _game.stick_label if _game else ""
+	_front.button_label = _game.button_label if _game else "Start (Space)"
 	_message.text = _game.message if _game else ""
 	_start.self_modulate.a = 1.0 if Time.get_ticks_msec() % 1000 < 600 else 0.0
 
@@ -148,7 +151,8 @@ func _fill_menu() -> void:
 			row.add_theme_color_override(state, GOLD)
 		for look: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"focus"]:
 			row.add_theme_stylebox_override(look, StyleBoxEmpty.new())
-		var words := "%s   BEST %d%%" % [game.title.to_upper(), ArcadeGame.best(game.id)]
+		var best := ArcadeGame.best(game.id)
+		var words := "%s   BEST %s" % [game.title.to_upper(), ArcadeGame.clock(best) if game.get("timed", false) else "%d%%" % best]
 		row.text = words
 		row.focus_entered.connect(func() -> void: row.text = "> %s <" % words)
 		row.focus_exited.connect(func() -> void: row.text = words)

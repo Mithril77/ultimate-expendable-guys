@@ -34,6 +34,7 @@ var _song: AudioStreamPlayer
 
 
 func _ready() -> void:
+	button_label = "Jump (Space)"
 	_start()
 
 

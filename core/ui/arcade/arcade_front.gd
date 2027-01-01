@@ -18,6 +18,9 @@ const RED := Color("b02a22")
 const GOLD := Color("ffd959")
 const CREAM := Color("ded1b8")
 
+var stick_label := ""
+var button_label := ""
+
 
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
@@ -71,12 +74,16 @@ func _draw_panel(left: float, right: float, below: float) -> void:
 	var down := Input.is_action_pressed(&"jump") or Input.is_action_pressed(&"fire")
 	disc(self, STICK, Vector2(36, 15), INK)
 	disc(self, STICK, Vector2(24, 9), EDGE)
-	draw_rect(Rect2(STICK + Vector2(-3, -36), Vector2(6, 36)), SHINE)
-	disc(self, STICK + Vector2(0, -39), Vector2(18, 18), INK)
-	disc(self, STICK + Vector2(0, -39), Vector2(15, 15), RED)
-	draw_rect(Rect2(STICK + Vector2(-9, -48), Vector2(6, 6)), RED.lightened(0.5))
+	var lean := (Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back") + Input.get_vector(&"ui_left", &"ui_right", &"ui_up", &"ui_down")).limit_length(1.0)
+	var knob := STICK + (Vector2(0, -39) + lean * Vector2(18, 6)).snappedf(PIXEL)
+	for i in 12:
+		draw_rect(Rect2(STICK.lerp(knob, i / 12.0).snappedf(PIXEL) + Vector2(-3, -3), Vector2(6, 6)), SHINE)
+	disc(self, knob, Vector2(18, 18), INK)
+	disc(self, knob, Vector2(15, 15), RED)
+	draw_rect(Rect2(knob + Vector2(-9, -9), Vector2(6, 6)), RED.lightened(0.5))
+	draw_string(FONT, Vector2(110, JUMP.y + 6), stick_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CREAM)
 	round_button(self, JUMP, RED, down)
-	draw_string(FONT, JUMP + Vector2(48, 6), "Jump (Space)", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CREAM)
+	draw_string(FONT, JUMP + Vector2(48, 6), button_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, CREAM)
 
 
 ## A button like those on the machine, seen from a little above.

@@ -902,6 +902,51 @@ def _(i):
     put(216, thump(0.4, 45, 140, 9), 0.9)
     return np.tanh(x * 0.9)
 
+@sound("pig_panic_loop", 0.3)
+def _(i):
+    """A barn dance for Pig Panic: 32 bars at 150 beats a minute, with no seam where it starts over."""
+    beat = 60 / 150
+    x = np.zeros(round(SR * beat * 128))
+
+    def put(at, part, loud):
+        np.add.at(x, (int(at * beat * SR) + np.arange(len(part))) % len(x), part * loud)
+
+    chords = {"G": (55, 59, 62), "C": (48, 52, 55), "D": (50, 54, 57), "e": (52, 55, 59), "a": (57, 60, 64), "B": (47, 51, 54)}
+    first = ((79, 0, 74, 76, 79, 0, 83, 0), (81, 79, 76, 74, 76, 0, 74, 0), (72, 0, 76, 79, 84, 0, 83, 79), (81, 0, 78, 0, 74, 76, 78, 0),
+        (79, 0, 74, 76, 79, 0, 83, 0), (86, 0, 83, 79, 76, 0, 79, 0), (84, 83, 81, 79, 78, 81, 74, 78), (79, 0, 79, 79, 79, 0, 0, 0))
+    dark = ((76, 0, 76, 79, 83, 0, 79, 0), (78, 0, 75, 78, 83, 0, 0, 0), (76, 79, 83, 88, 86, 0, 83, 0), (84, 83, 79, 76, 79, 0, 0, 0),
+        (81, 0, 81, 84, 88, 0, 84, 0), (83, 0, 79, 83, 88, 0, 83, 0), (84, 0, 81, 78, 81, 0, 78, 0), (87, 0, 83, 0, 78, 0, 75, 0))
+    parts = [("GGCDGeDG", first), ("GGCDGeDG", first), ("eBeCaeDB", dark), ("GGCDGeDG", first)]
+    for bar in range(32):
+        names, tune = parts[bar // 8]
+        chord, notes, start, grim = chords[names[bar % 8]], tune[bar % 8], bar * 4, bar // 8 == 2
+        for b in range(4):  # Oom-pah.
+            put(start + b, chip_bass(chord[0] - (12 if chord[0] > 50 else 0) + (7 if b == 2 else 0), beat * 0.45), 0.6)
+            for note in chord:
+                put(start + b + 0.5, chip(note + 12, beat * 0.3, 0.25, 12), 0.13)
+            put(start + b, thump(0.16, 55, 140, 22), 0.6 if b % 2 == 0 or grim else 0.25)
+            put(start + b + 0.5, burst(0.05, 5000, 11000, 110), 0.3)
+            if b % 2:
+                put(start + b, burst(0.13, 900, 7000, 30), 0.5)
+        for e, note in enumerate(notes):
+            if note:
+                length = next((k for k in range(1, 8 - e) if notes[e + k]), 8 - e)
+                put(start + e / 2, chip(note, beat * length / 2 * 0.9, 0.25 if grim else 0.5, 3), 0.28)
+                if bar >= 24 or grim:  # A second fiddle below.
+                    put(start + e / 2, chip(note - 12, beat * length / 2 * 0.9, 0.5, 4), 0.14)
+        if bar % 8 == 7:
+            for s in range(4):
+                put(start + 3 + s / 4, burst(0.09, 900, 7000, 36), 0.25 + 0.07 * s)
+    return np.tanh(x * 0.9)
+
+@sound("arcade_pick", 0.18)
+def _(i):
+    return np.concatenate([chip(83, 0.04, 0.5, 4), chip(88, 0.1, 0.5, 18)])
+
+@sound("arcade_level", 0.35)
+def _(i):
+    return np.concatenate([chip(note, 0.07, 0.5, 4) for note in (67, 71, 74, 79, 83)] + [chip(86, 0.4, 0.5, 7)])
+
 @sound("arcade_crash", 0.4)
 def _(i):
     """Sir Square falling to pieces."""
