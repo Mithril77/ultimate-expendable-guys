@@ -90,7 +90,7 @@ kill_height = -14.0
 [node name="Parkour" parent="." instance=ExtResource("parkour")]
 
 [node name="ParkourButton" type="Node3D" parent="."]
-position = Vector3(10.843, 62.611, 10.936)
+position = Vector3(94.054, 45.784, 29.050)
 
 [node name="Mesh" type="MeshInstance3D" parent="ParkourButton"]
 mesh = ExtResource("button")

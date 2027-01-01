@@ -1269,15 +1269,14 @@ def room_glow():
 
 
 def parkour():
-    """The parkour path off the lobby's balcony: floating stone bricks, and now and then something else, that spiral and weave up round
-    the tower, getting harder, to a platform with the red button. Also writes parkour.tscn, with the matching collision."""
-    h, rng, count = House(), np.random.default_rng(23), 84
-    ring = lambda a, r: np.array([r * np.sin(a), -r * np.cos(a)])  # 0 is out over the balcony.
-    placing = lambda at, yaw: lambda boards, turn=STANDING: h.put(boards, at, facing(yaw) @ turn)
+    """The parkour path off the lobby's balcony: floating stone bricks, and now and then something else, that weave out over the clouds and
+    slowly climb, getting harder, to a platform with the red button. Also writes parkour.tscn, with the matching collision."""
+    h, rng, count = House(), np.random.default_rng(23), 68
+    placing = lambda at, facing_: lambda boards, turn=STANDING: h.put(boards, at, facing_ @ turn)
 
-    def solid(x, y, z, yaw, wide, long, deep):
+    def solid(x, y, z, turn, wide, long, deep):
         """What can be stood on: a box with its top at y."""
-        h.hull([facing(yaw) @ np.array([a, b, c]) + [x, y, z] for a in (-wide / 2, wide / 2) for b in (-deep, 0) for c in (-long / 2, long / 2)])
+        h.hull([turn @ np.array([a, b, c]) + [x, y, z] for a in (-wide / 2, wide / 2) for b in (-deep, 0) for c in (-long / 2, long / 2)])
 
     def bricks(wide, long, low, high, tone=0.0, shift=0):
         """A course of stone bricks, laid flat in a running bond, from height low to high."""
@@ -1339,55 +1338,82 @@ def parkour():
         return .44, 3.8, .35
 
     # What stands in for a brick, by step. Beams only come late.
-    extras = {7: crate, 13: table, 19: couch, 26: can, 32: book, 38: die, 44: crate, 49: beam, 55: can, 60: table, 66: beam, 71: die, 75: crate, 80: beam}
-    climbs = {53, 69, 78}  # Too high to jump: grab the edge.
-    angle, top, last = 0.0, .6, None
+    extras = {5: crate, 10: table, 15: couch, 21: can, 26: book, 31: die, 36: crate, 40: beam, 45: can, 49: table, 54: beam, 58: die, 61: crate, 65: beam}
+    climbs = {43, 56, 63}  # Too high to jump: grab the edge.
+    tilted = lambda yaw, most: facing(yaw) @ np.array([[1, 0, 0], [0, np.cos(most[0]), -np.sin(most[0])], [0, np.sin(most[0]), np.cos(most[0])]]) @ np.array(
+        [[np.cos(most[1]), -np.sin(most[1]), 0], [np.sin(most[1]), np.cos(most[1]), 0], [0, 0, 1]])
+    half = lambda turn, way, wide, long: abs(way @ turn[[0, 2], 0]) * wide / 2 + abs(way @ turn[[0, 2], 2]) * long / 2  # How far it reaches that way.
+    placed = [(np.array([0, -11.0]), .1, 3.4)]  # Where, how high and how wide: the balcony first.
+
+    def next_spot(turn_of, wide, long, gap, y, heading):
+        """Somewhere a jump of `gap` away, roughly onwards, clear of the tower and of everything before."""
+        here, last_turn, last_wide, last_long = last
+        for attempt in range(600):
+            bend = rng.normal(0, .65 + attempt / 300)
+            angle = heading + bend
+            way = np.array([np.sin(angle), -np.cos(angle)])
+            yaw_turn = turn_of(angle)
+            at = here + way * (half(last_turn, way, last_wide, last_long) + gap + half(yaw_turn, way, wide, long))
+            far, size = np.linalg.norm(at), max(wide, long) / 2
+            if not 16 < far < 130:
+                continue
+            if all(np.linalg.norm(at - p) > size + w + 1.6 or abs(y - q) > 6 for p, q, w in placed[:-1]):
+                return at, angle, yaw_turn
+        raise RuntimeError(f"No room for step {len(placed)}")
+
+    top, heading = .6, 0.0
+    last = (np.array([0, -13.0]), STANDING, 6.8, 0.0)
     for i in range(count):
         t = i / (count - 1)
-        r = 15.4 + 2.4 * np.sin(i * .47)
         thing = extras.get(i)
-        size = (2.4, 2.4, 2.0, 2.0, 1.6, 1.6, 1.3, 1.1, 1.0, .85)[min(int(t * 10), 9)]
-        # Measure it before placing it.
-        h2, h.parts = h.parts, []
-        wide, long, deep = thing(placing((0, 0, 0), 0)) if thing else (size, size, .6)
+        size = (2.4, 2.2, 2.0, 1.8, 1.7, 1.5, 1.4, 1.2, 1.1, 1.0)[min(int(t * 10), 9)]
+        h2, h.parts = h.parts, []  # Measure it before placing it.
+        wide, long, deep = thing(placing((0, 0, 0), STANDING)) if thing else (size, size, .6)
         h.parts = h2
-        if last is not None:
-            gap = 1.2 + 2.1 * t + rng.uniform(-.2, .2)
-            rise = .25 + .85 * t + rng.uniform(-.1, .1)
-            if i in climbs:
-                gap, rise = 1.3, 2.0
-            apart = last[1] / 2 + gap + long / 2
-            here = ring(angle, last[0])
-            step = angle
-            while np.linalg.norm(ring(step, r) - here) < apart:
-                step += .002
-            angle, top = step, top + rise
-        (x, z), yaw = ring(angle, r), 90 - np.degrees(angle) + (0 if thing is beam else rng.uniform(-14, 14) * t)
-        put = placing((x, top, z), yaw)
+        gap = 3.6 + 1.5 * t + rng.uniform(-.25, .25)
+        rise = rng.uniform(.1, .5) + .55 * t
+        if i == 0:
+            gap, rise = 3.4, 0.0
+        if i in climbs:
+            gap, rise = 2.4, 1.95
+        top += rise
+        if i:
+            drift = i * .065 - .3  # Out from the balcony at first, then round in one long open curve.
+            trend = drift + 1.15 * np.sin(i * .5) + .5 * np.sin(i * 1.3) + rng.normal(0, .2)
+            heading += np.angle(np.exp(1j * (trend - heading))) * .8
+        spin = 0 if thing is beam else rng.uniform(-40, 40)
+        tilt = (0, 0) if thing else tuple(np.radians(rng.uniform(-5, 5, 2)))
+        turn_of = lambda angle: tilted(90 - np.degrees(angle) + spin if thing is beam else -np.degrees(angle) + spin, tilt)
+        if i:
+            at, heading, turn = next_spot(turn_of, wide, long, gap, top, heading)
+        else:
+            turn = turn_of(0)
+            at = np.array([rng.uniform(-1, 1), -13 - gap - half(turn, np.array([0, -1]), wide, long)])
+            heading = 0.0
+        put = placing((at[0], top, at[1]), turn)
         if thing:
             thing(put)
         else:
             brick(put, size, size)
-        solid(x, top, z, yaw, wide, long, deep)
+        solid(at[0], top, at[1], turn, wide, long, deep)
         if thing is couch:  # Its back stands up behind the seat.
-            h.hull([facing(yaw) @ np.array([a, b, c]) + [x, top, z] for a in (-1.2, 1.2) for b in (0, .7) for c in (-.55, -.3)])
-        last = (r, long)
+            h.hull([turn @ np.array([a, b, c]) + [at[0], top, at[1]] for a in (-1.2, 1.2) for b in (0, .7) for c in (-.55, -.3)])
+        last = (at, turn, wide, long)
+        placed.append((at, top, max(wide, long) / 2))
 
     # The end: a wide platform, with a pedestal for the button in the middle.
-    r, here = 15.4, ring(angle, last[0])
-    while np.linalg.norm(ring(angle, r) - here) < last[1] / 2 + 2.6 + 3:
-        angle += .002
-    (x, z), top = ring(angle, r), top + .8
-    yaw = 90 - np.degrees(angle)
+    top += .6
+    at, heading, turn = next_spot(lambda angle: facing(-np.degrees(angle)), 6, 6, 4.6, top, heading)
+    (x, z), yaw = at, -np.degrees(heading)
     for wide, low, high, tone in ((6, -.4, 0, 0.0), (4.6, -.85, -.4, -.08), (2.8, -1.3, -.85, -.15)):
         h.put(bricks(wide, wide, low, high, tone, int(wide)), (x, top, z), facing(yaw) @ LAID)
     h.put([Board(box(a - .3, a + .3, 0, .7), b - .3, b + .3, stamp="pkmerlon", stone="stack") for a in (-2.7, 2.7) for b in (-2.7, 2.7)]
         + [Board(box(-.4, .4, 0, .85), -.4, .4, stamp="pkpedestal", stone="stack"), Board(box(-.52, .52, .85, 1.0), -.52, .52, .1, stamp="pkcap", stone="block")], (x, top, z), facing(yaw))
-    solid(x, top, z, yaw, 6, 6, 1.3)
-    solid(x, top + 1.0, z, yaw, 1.04, 1.04, 1.0)
+    solid(x, top, z, facing(yaw), 6, 6, 1.3)
+    solid(x, top + 1.0, z, facing(yaw), 1.04, 1.04, 1.0)
     for a in (-2.7, 2.7):
         for b in (-2.7, 2.7):
-            solid(*(facing(yaw) @ np.array([a, .7, b]) + [x, top, z]), yaw, .6, .6, .7)
+            solid(*(facing(yaw) @ np.array([a, .7, b]) + [x, top, z]), facing(yaw), .6, .6, .7)
     print("ParkourButton position = Vector3(%.3f, %.3f, %.3f)" % (x, top + 1.0, z))
 
     h.scene("parkour", [], LOBBY)
