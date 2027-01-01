@@ -163,7 +163,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7064,7 +7064,7 @@ def hot_dog():
 # Her snowboarding outfit is in his colours, with the first two the other way round.
 swapped = lambda tones: tones[5:10] + tones[:5] + tones[10:]
 cosmetics.SNOW = swapped(cosmetics.SNOW)
-cosmetics.COLORS |= {name: cosmetics.snow_colors([swapped(tones) for tones in cosmetics.OTHER_SNOW]) for name in ("snow_jacket", "snow_tights")}
+cosmetics.COLORS |= {name: cosmetics.snow_colors([swapped(tones) for tones in cosmetics.OTHER_SNOW]) for name in ("snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants")}
 HER_SNOW_JACKET = HER_HOODIE | dict(
     thick=.019, clear=(1.17, 1.40), more={"clav2": .022, "arm1p": .025, "arm0q": .020, "arm1q": .024, "arm1r": .026, "arm1s": .023, "trap0": .017},
     own={"pec0": (0, .148, 1.262), "pec1": (.078, .152, 1.260), "pec2": (.128, .086, 1.258)},
@@ -7168,6 +7168,117 @@ def snow_tights():
         return np.where((stuff == FUR)[:, None], cosmetics.dye(cosmetics.SNOW_FUR, cosmetics.fleece(p) - (n[:, 2] < -.3)), cosmetics.dye(cosmetics.SNOW, color))
 
     return cloth.result(paint)
+
+
+def thermal_shirt():
+    """A skintight shirt with a high neck, that ends just inside any waist. Only what an open jacket with sleeves can show."""
+    THICK = .003
+    parts = ("base", "throat", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2")
+    called = {i: name for name, i in body.points.items()}
+    chosen = [tuple(f) for f in body.faces if all(called[v].startswith(parts) for v in f)]
+
+    def reshape(points, weights):
+        for i in range(7):  # The collar ends a little below her chin.
+            points[f"throat{i}"] = points[f"throat{i}"].lerp(points[f"base{i}"], .30)
+        for name in list(points):  # Tight across the bust in place of every curve, like the baby tee.
+            if name.startswith(("sternum", "pec", "under", "rib", "waist", "bust")):
+                del points[name], weights[name]
+        rows = {"high": ({"chest": 1}, ((0, .046, 1.352), (.036, .054, 1.352), (.074, .050, 1.352))),
+                "top": ({"chest": 1}, ((0, .084, 1.316), (.036, .092, 1.316), (.072, .090, 1.316), (.104, .074, 1.316))),
+                "bust": ({"chest": 1}, ((0, .1240, 1.262), (.036, .1262, 1.262), (.080, .1272, 1.262), (.1275, .0930, 1.262))),
+                "low": ({"chest": .85, "spine": .15}, ((0, .113, 1.205), (.036, .115, 1.205), (.078, .112, 1.205), (.116, .068, 1.205), (.119, -.010, 1.205), (.109, -.070, 1.205), (.068, -.106, 1.205), (0, -.098, 1.205))),
+                "rib": ({"spine": .6, "chest": .4}, ((0, .099, 1.150), (.036, .099, 1.150), (.066, .092, 1.150), (.096, .048, 1.150), (.100, -.009, 1.150), (.090, -.046, 1.150), (.054, -.070, 1.150), (0, -.062, 1.150))),
+                "waist": ({"spine": 1}, ((0, .097, 1.100), (.030, .096, 1.100), (.056, .090, 1.100), (.084, .048, 1.100), (.091, -.006, 1.100), (.082, -.038, 1.100), (.048, -.057, 1.100), (0, -.050, 1.100))),
+                "navel": ({"spine": .65, "hips": .35}, ((0, .102, 1.040), (.040, .102, 1.040), (.073, .095, 1.040), (.108, .052, 1.040), (.116, -.006, 1.040), (.104, -.051, 1.040), (.060, -.079, 1.040), (0, -.069, 1.040))),
+                "tuck": ({"hips": .65, "spine": .35}, ((0, .1075, .988), (.044, .1065, .988), (.083, .0985, .988), (.123, .053, .988), (.138, -.006, .988), (.123, -.060, .988), (.071, -.100, .988), (0, -.087, .988)))}
+        for row, (weight, spots) in rows.items():
+            for i, at in enumerate(spots):
+                points[f"{row}{i}"], weights[f"{row}{i}"] = Vector(at), weight
+        panel = Cloth()
+        panel.points = points
+        for line in """
+clav0 clav1 high1 high0
+clav1 clav2 high2 high1
+clav2 arm1p high2
+high0 high1 top1 top0
+high1 high2 top2 top1
+high2 top3 top2
+high2 arm1p top3
+top0 top1 bust1 bust0
+top1 top2 bust2 bust1
+top2 top3 bust3 bust2
+top3 arm1p arm2p bust3
+bust0 bust1 low1 low0
+bust1 bust2 low2 low1
+bust2 bust3 low3 low2
+bust3 arm2p low4 low3
+arm2p arm2v low4
+arm2v arm2t low5 low4
+arm2t blade2 low6 low5
+blade2 blade3 low7 low6
+""".strip().splitlines() + [f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}" for high, low in (("low", "rib"), ("rib", "waist"), ("waist", "navel"), ("navel", "tuck")) for i in range(7)]:
+            panel.face(line, 0, (.01, -.010, 1.25) if points[line.split()[0]].z > 1.21 else (0, -.004, points[line.split()[-1]].z))
+        panel.clear(0, 1.045, 1.385, THICK, arms=False)
+        return [tuple(f) for f in panel.polygons]
+
+    return second_skin(chosen, THICK, reshape)
+
+
+def snow_open_jacket():
+    """Her loose jacket, unzipped over a tight shirt."""
+    shape = HER_SNOW_JACKET | dict(shirt=thermal_shirt(), pocket=((.106, 1.045), (.140, .945)), more=HER_SNOW_JACKET["more"] | {"arm1p": .030}, own={"pec0": (.060, .158, 1.262), "pec1": (.094, .152, 1.260), "pec2": (.130, .088, 1.258)})
+    shape["neck"] = [((.052, .056, 1.362), {"chest": 1}), ((.066, .040, 1.376), {"chest": .9, "clavicle": .1}), *HER_SNOW_JACKET["neck"][2:]]
+    fronts = {"ribs": ((.060, .156), (.094, .146)), "belly": ((.062, .150), (.098, .139)), "belt": ((.068, .154), (.110, .142)), "slack": ((.076, .164), (.124, .152)), "gather": ((.078, .160), (.124, .147)), "hem": ((.078, .154), (.120, .141))}
+    shape["rows"] = {name: (z, (*fronts[name], *spots[2:]), weights) for name, (z, spots, weights) in HER_SNOW_JACKET["rows"].items()}
+    return cosmetics.snow_jacket(shape)
+
+
+def snow_pants():
+    """Loose nylon pants like his, with a drawcord, that come down over the boots that go with her tights."""
+    cloth = Cloth()
+    PANTS, BOOT, SOLE, FUR = range(4)
+    hips = lambda leg: {"hips": 1 - leg, "thigh": leg} if leg else {"hips": 1}
+    # The seat, from the front centre round to the back centre.
+    seat = {"edge": (.997, ((0, .097), (.058, .094), (.106, .062), (.126, -.005), (.113, -.054), (.064, -.092), (0, -.079)), [{"hips": .65, "spine": .35}] * 7),
+            "waist": (1.001, ((0, .112), (.066, .109), (.120, .073), (.143, -.005), (.128, -.065), (.074, -.107), (0, -.093)), [{"hips": .65, "spine": .35}] * 7),
+            "band": (.960, ((0, .114), (.074, .111), (.130, .075), (.156, -.006), (.147, -.072), (.084, -.127), (0, -.105)), [{"hips": .85, "spine": .15}] * 7),
+            "hip": (.885, ((0, .126), (.087, .129), (.158, .088), (.188, -.006), (.173, -.085), (.098, -.146), (0, -.124)), [hips(leg) for leg in (0, .25, .35, .4, .35, .25, 0)])}
+    for name, (z, spots, weights) in seat.items():
+        for i, (x, y) in enumerate(spots):
+            cloth.add(f"{name}{i}", (x, y, z), weights[i])
+    for (high, _), (low, _) in zip(seat.items(), list(seat.items())[1:]):
+        for i in range(6):
+            cloth.face(f"{high}{i} {high}{i + 1} {low}{i + 1} {low}{i}", PANTS, (0, 0, .5 if high == "edge" else seat[low][0]))
+    cloth.add("hip7", (0, -.055, .806), {"hips": 1})
+    cloth.add("hip8", (0, .048, .812), {"hips": 1})
+    # The legs, in rings that go on round the inside: front, outside, back, inside. Below they bunch up, and lie on the boots in front.
+    corners = ((-.60, .88), (.06, 1), (.72, .72), (1, 0), (.74, -.72), (.08, -1), (-.60, -.88), (-1, -.36), (-1, .36))
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.770, .004, .198, .128, -.136, 0, body.THIGH), "thigh": (.665, .004, .198, .126, -.132, 0, body.THIGH), "over": (.575, .004, .194, .126, -.124, 0, body.THIGH),
+             "knee": (.505, .003, .190, .130, -.116, 0, knee), "under": (.440, .003, .190, .118, -.126, .006, body.SHIN), "calf": (.330, .003, .192, .108, -.138, 0, body.SHIN),
+             "fold0": (.250, .001, .200, .116, -.150, .004, body.SHIN), "fold1": (.216, .005, .182, .102, -.134, .008, body.SHIN), "fold2": (.180, .001, .198, .118, -.148, .024, body.SHIN),
+             "fold3": (.148, .005, .184, .110, -.136, .030, body.SHIN), "cuff": (.118, .001, .194, .126, -.146, .044, body.SHIN), "inner": (.132, .020, .130, .066, -.090, .044, body.SHIN)}
+    middles = {}
+    for name, (z, near, far, front, back, tilt, weight) in rings.items():
+        middle = middles[name] = Vector(((near + far) / 2, (front + back) / 2, z))
+        for k, (u, v) in enumerate(corners):
+            lean = .007 * math.sin(k * 2.4 + z * 40) if name.startswith("fold") else 0
+            cloth.add(f"{name}{k}", middle + Vector((u * (far - near) / 2, v * (front - back) / 2, tilt * v + lean)), weight[k] if isinstance(weight, list) else weight)
+    names = ["hip", *rings]
+    for high, low in zip(names, names[1:]):
+        for k in range(9):
+            m = (k + 1) % 9
+            inside = (middles.get(high, middles["crotch"] + Vector((0, 0, .06))) + middles[low]) / 2
+            cloth.face(f"{high}{k} {high}{m} {low}{m} {low}{k}", PANTS, inside + Vector((0, 0, .3)) if low == "inner" else inside)
+    slim = {"loft": (.063, .055), "instep": (.062, .050), "crease0": (.060, .043), "calf0": (.062, .050), "crease1": (.060, .046)}  # To fit inside them.
+    boot = HER_SNOW_BOOT | dict(rings=[(name, ahead, behind, *slim.get(name, (x, wide)), *rest) for name, ahead, behind, x, wide, *rest in HER_SNOW_BOOT["rings"][:9]])
+    cosmetics.snow_boot(cloth, boot, BOOT, SOLE, FUR)
+    cloth.mirror()
+    legs = cosmetics.HIS_SNOW_LEGS | dict(
+        creases=((((.020, .860), (.100, .815)), ((.030, .775), (.096, .742)), ((.030, .560), (.110, .530)), ((.176, .525), (.110, .492)), ((.040, .420), (.120, .385)), ((.180, .350), (.110, .308))),
+                 (((.020, .850), (.110, .800)), ((.030, .545), (.140, .518)), ((.036, .490), (.120, .465)), ((.176, .400), (.090, .348)))),
+        crotch=.85, cuff=(.074, .158), pocket=((.084, .935), (.122, .862)), band=.963, cord=(.885, .975))
+    return cloth.result(cosmetics.snow_pants_paint(cloth, legs, boot, sorted((at.z, at.x, at.y) for at in middles.values()), (PANTS, SOLE, FUR)))
 
 
 if __name__ == "__main__":

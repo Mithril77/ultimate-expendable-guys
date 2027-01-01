@@ -333,12 +333,14 @@ class Cloth:
             below = joints[k + 1] if k + 1 < len(joints) else at + (at - joints[k - 1]) * .2
             self.bones[f"{name}_{k}"] = (f"{name}_{k - 1}" if k else holder, at, below)
 
-    def clear(self, stuff, low, high, margin=.005, arms=True):
+    def clear(self, stuff, low, high, margin=.005, arms=True, over=None):
         """Moves this stuff out until the skin between these heights is this far under it, wherever it covers it.
-        arms: whether to mind those too. Not for what only covers the torso, next to them."""
-        body.build()
-        skin = []
-        for part in [o for o in bpy.data.objects if o.type == "MESH"]:
+        arms: whether to mind those too. Not for what only covers the torso, next to them.
+        over: spots on other cloth, as (place, way out), to cover instead of the skin."""
+        if not over:
+            body.build()
+        skin = list(over or [])
+        for part in [] if over else [o for o in bpy.data.objects if o.type == "MESH"]:
             arm = {g.index for g in part.vertex_groups if g.name.startswith(("upper_arm", "shoulder", "elbow", "forearm", "hand"))}
             for polygon in part.data.polygons:
                 if not arms and any(g.group in arm and g.weight > .4 for v in polygon.vertices for g in part.data.vertices[v].groups):
@@ -7380,7 +7382,8 @@ def baggy_top(cloth, shape, BODY, SLEEVE, HEM, CUFF, LINING):
     neck = shape["neck"]
     for i, (at, weight) in enumerate(neck):
         cloth.add(f"neck{i}", at, weight)
-        cloth.add(f"deep{i}", Vector(at).lerp(Vector((0, middle_y, at[2] - .030)), .45), weight)
+        if "shirt" not in shape:
+            cloth.add(f"deep{i}", Vector(at).lerp(Vector((0, middle_y, at[2] - .030)), .45), weight)
     for name in "clav2 trap0 trap1 blade0 blade1 blade2 blade3".split() + ["arm0" + k for k in "qrst"] + ["arm1" + k for k in "pqrst"]:
         by = shape["more"].get(name, shape["thick"])
         cloth.add(name, let_out(name, by), {"shoulder": .6, "clavicle": .4} if name == "arm1s" else held(name))
@@ -7471,7 +7474,7 @@ blade2 blade3 ribs6 ribs5
         for a, b in zip(letters, letters[1:] + letters[:1]):
             cloth.face(f"{high}{a} {high}{b} {low}{b} {low}{a}", {"cuff": CUFF, "wrist": LINING}.get(low, SLEEVE), (core[high] + core[low]) / 2, low == "wrist")
     cloth.clear(BODY, *shape["clear"], .012, arms=False)
-    for i in range(5):
+    for i in range(0 if "shirt" in shape else 5):
         cloth.face(f"neck{i} neck{i + 1} deep{i + 1} deep{i}", LINING, (0, middle_y, neck[2][0][2] - .010), True)
     return core
 
@@ -9347,7 +9350,8 @@ MODERN_SNOW = [("panels", SNOW_BLUSH + SNOW_CHARCOAL + SNOW_WHITE + SNOW_CHARCOA
                ("stripe", SNOW_LILAC + SNOW_PLUM + SNOW_WHITE + SNOW_PLUM + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS),  # Lilac, with one white stripe.
                ("panels", SNOW_WHITE + SNOW_BLACK + SNOW_WHITE + SNOW_BLACK + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS)]  # White with black.
 SNOW_PATTERN = "retro"
-snow_colors = lambda others: (None, [{"SNOW": tones} for tones in others] + [{"SNOW": tones, "SNOW_PATTERN": pattern} for pattern, tones in MODERN_SNOW])
+SNOW_SHIRT = 2  # Which of them the shirt under an open jacket is. Black under the white one.
+snow_colors = lambda others: (None, [{"SNOW": tones} for tones in others] + [{"SNOW": tones, "SNOW_PATTERN": pattern, "SNOW_SHIRT": 1 if tones[:5] == SNOW_WHITE else 2} for pattern, tones in MODERN_SNOW])
 COLORS |= {name: snow_colors(OTHER_SNOW) for name in ("snow_jacket", "snow_pants")}
 SNOW_FUR = ["8d8b8c", "aeabaa", "c9c6c2", "dddad5", "ebe9e4", "f6f5f1"]
 # The hat: shell (0-4), the goggles' frame and strap (5-9), and their glass (10-13).
@@ -9376,9 +9380,10 @@ HIS_SNOW_JACKET = HIS_HOODIE | dict(
 
 def snow_jacket(shape=HIS_SNOW_JACKET):
     """A loose nylon shell: baggy and smooth, creased where it hangs, with a stand-up collar, wide cuffs and a zip under a flap.
-    Painted in zigzag blocks of colour, or for the modern ones mostly in one: see SNOW_PATTERN."""
+    Painted in zigzag blocks of colour, or for the modern ones mostly in one: see SNOW_PATTERN.
+    shape: with a "shirt", its points, polygons and weights, it hangs open over that."""
     cloth = Cloth()
-    BODY, SLEEVE, HEM, CUFF, LINING, COLLAR = range(6)
+    BODY, SLEEVE, HEM, CUFF, LINING, COLLAR, SHIRT = range(7)
     core = baggy_top(cloth, shape, BODY, SLEEVE, HEM, CUFF, LINING)
     neck, rows, middle_y = shape["neck"], shape["rows"], shape["middle"]
     fat, tall = shape["collar"]
@@ -9395,6 +9400,36 @@ def snow_jacket(shape=HIS_SNOW_JACKET):
         middle = (Vector(neck[i][0]) + Vector(neck[i + 1][0])) / 2 + Vector((0, 0, tall * .5))
         for a, b in zip(roll, roll[1:]):
             cloth.face(f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}", LINING if b in ("collar4_", "collar5_") else COLLAR, middle)
+    front_edge = []
+    if "shirt" in shape:  # Its inside, the edges down the front, and what is under it.
+        points, polygons, weights = shape["shirt"]
+        under = []
+        for f in polygons:
+            q = [Vector(points[v]) for v in f]
+            way, middle = sum((a.cross(b) for a, b in zip(q, q[1:] + q[:1])), Vector()).normalized(), sum(q, Vector()) / len(q)
+            if min(at.x for at in q) > -1e-5 and middle.z < neck[1][0][2] and way.y > -.2:
+                under += [(at, way) for at in (middle, *(a.lerp(middle, .02) for a in q), *(a.lerp(b, .5).lerp(middle, .02) for a, b in zip(q, q[1:] + q[:1])))]
+        cloth.clear(BODY, 0, 0, .012, over=under)
+        own = [f for f, stuff in zip(cloth.polygons, cloth.stuff) if stuff in (BODY, HEM) and not any(n.startswith("arm") for n in f)]
+        for n in {n: 0 for f in own for n in f}:
+            at = cloth.points[n]
+            inwards = (Vector((0 if at.x == 0 else at.x * .5, middle_y, at.z)) - at).normalized() * .006
+            cloth.add(n + "_in", at + inwards, cloth.weights[n])
+        for f in own:
+            cloth.polygons.append([n + "_in" for n in reversed(f)])
+            cloth.stuff.append(LINING)
+        front_edge = ["neck0", "pec0"] + [f"{name}0" for name in rows]
+        for a, b in zip(front_edge, front_edge[1:]):
+            cloth.face([a, b, b + "_in", a + "_in"], BODY, cloth.points[a] + Vector((.2, -.02, 0)))
+        cloth.face([f"{name}0" for name in roll], COLLAR, cloth.points["neck0"] + Vector((.2, -.05, .02)))
+        for i in range(5):
+            cloth.face(f"collar5_{i} collar5_{i + 1} neck{i + 1}_in neck{i}_in", LINING, (0, middle_y, neck[2][0][2]), True)
+        for v, (at, weight) in enumerate(zip(points, weights)):
+            cloth.add(f"shirt{v}", at, weight)
+        cloth.polygons += [[f"shirt{v}" for v in f] for f in polygons]
+        cloth.stuff += [SHIRT] * len(polygons)
+        front_edge = [cloth.points[n] for n in ["hem0", *reversed(front_edge[:-1]), "collar0_0", "collar1_0", "collar2_0"]]
+        front_edge = list(zip(front_edge, front_edge[1:]))
     cloth.mirror()
 
     hoop = lambda name: [(cloth.points[f"{name}{i}"], cloth.points[f"{name}{i + 1}"]) for i in range(6)]
@@ -9461,25 +9496,33 @@ def snow_jacket(shape=HIS_SNOW_JACKET):
         slant = np.where(front & (stuff == BODY), plate_edge(q * (1, 0, 1), [((ends[0][0], 0, ends[0][1]), (ends[1][0], 0, ends[1][1]))]), 9)
         block, tone = np.where(slant < .0125, zips, block), np.where(slant < .0125, 2, tone)
         flap = front & (body_ | (stuff == COLLAR))
+        gap = plate_edge(q, front_edge) if front_edge else side  # How far from the zip.
+        zip_ = gap < .0050 if front_edge else column == 0
         collar = stuff == COLLAR
         block = np.where(collar, trim, block)
         tone = np.where(collar, np.where(plate_edge(q, sewn) < .006, 0, np.clip(2 + shade, 0, 4)), tone)
         if SNOW_PATTERN == "retro":
-            block, tone = np.where(flap & (side < .0200), 3, block), np.where(flap & (side < .0200), 2 + (side < .0120), tone)
+            block, tone = np.where(flap & (gap < .0200), 3, block), np.where(flap & (gap < .0200), 2 + (gap < .0120), tone)
         else:
-            tone = np.where(flap & (side < .0240) & (side >= .0160), 0, np.where(flap & (side < .0160), 2 + (shade > 0), tone))
-        block = np.where(flap & (column == 0), zips, block)
+            tone = np.where(flap & (gap < .0240) & (gap >= .0160), 0, np.where(flap & (gap < .0160), 2 + (shade > 0), tone))
+        block = np.where(flap & zip_, zips, block)
         # Cuffs with a strap, and the hem.
         edge = (stuff == HEM) | (stuff == CUFF)
         block = np.where(edge & (SNOW_PATTERN == "retro"), 3, block)
         tone = np.where(edge, np.where(z < rows["hem"][0] + .009, 1, tone), tone)
         strap = (stuff == CUFF) & (outward > .1)
         block, tone = np.where(strap, 2 if SNOW_PATTERN == "retro" else 1, block), np.where(strap, 2 + (ahead > .2), tone)
-        teeth = (flap & (column == 0)) | (slant < .0042)
+        teeth = (flap & zip_) | (slant < .0042)
         color = np.where(teeth, 20 + (np.mod(row, 2) == 0), block * 5 + np.clip(tone, 0, 4))
-        return dye(SNOW, np.where(stuff == LINING, 15 + (np.mod(row, 4) != 0), color))
+        lining = 15 + (np.mod(row, 4) != 0) + (len(front_edge) > 0)
+        # The shirt: skintight, with flat seams that curve under the bust and down the sides.
+        arch = np.abs(z - shape["yoke"] + .030 - .55 * np.clip(side - .030, 0, 1)) < .0042
+        flat = (front & arch & (side > .004)) | (front & (np.abs(side - np.interp(z, (1.00, 1.10, 1.20), (.074, .050, .066))) < .0042) & (z < shape["yoke"] - .022))
+        flat |= back & (np.abs(side - np.interp(z, (1.00, 1.10, 1.30), (.060, .040, .074))) < .0042)
+        shirt = SNOW_SHIRT * 5 + np.where(flat, 1, np.clip(2 + (n[:, 2] > .45) - (n[:, 2] < -.35), 0, 4))
+        return dye(SNOW, np.select([stuff == LINING, stuff == SHIRT], [lining, shirt], color))
 
-    return cloth.result(paint)
+    return cloth.result(paint, exact="shirt" in shape)
 
 
 HIS_SNOW_BOOT = dict(
@@ -9556,6 +9599,59 @@ def fleece(p):
     return np.where(clump > .72, 5, np.where(clump > .28, 4, np.where(clump > .10, 3, 2)))
 
 
+HIS_SNOW_LEGS = dict(
+    creases=((((.034, .850), (.120, .800)), ((.040, .770), (.110, .735)), ((.070, .560), (.150, .530)), ((.215, .520), (.150, .490)), ((.090, .420), (.170, .385)), ((.225, .350), (.160, .310))),
+             (((.030, .830), (.130, .775)), ((.080, .540), (.190, .515)), ((.085, .490), (.170, .465)), ((.215, .400), (.130, .350)))),
+    crotch=.84, zigzag=.220, cuff=(.082, .174), pocket=((.096, .945), (.140, .872)), band=.955)
+
+
+def snow_pants_paint(cloth, shape, boot_shape, middles, stuffs):
+    """Loose nylon and the boots under it. middles: the height of every ring of a leg, and where its middle is."""
+    PANTS, SOLE, FUR = stuffs
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+        outward = n[:, 0] * np.sign(p[:, 0])
+        front, back = n[:, 1] > .45, n[:, 1] < -.45
+        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        q = np.stack([side, forward, z], 1)
+        tone = 2 + (n[:, 2] > .28) - (n[:, 2] < -.28)
+        # Long, sharp creases from the crotch, across the knee and into the cuffs, with a bright ridge beside each.
+        ahead, behind = shape["creases"]
+        tone = np.where(slashes(q - (0, 0, .011), front, ahead, .0050) | slashes(q - (0, 0, .011), back, behind, .0050), 3, tone)
+        tone = np.where(slashes(q, front, ahead, .0044) | slashes(q, back, behind, .0044), 1, tone)
+        tone = np.where((column == 0) & (z > shape["crotch"]) & (front | back), 0, tone)
+        x, y = (np.interp(z, [m[0] for m in middles], [m[k] for m in middles]) for k in (1, 2))
+        turn = np.degrees(np.arctan2(forward - y, side - x))  # 0 on the outside, 90 in front.
+        if SNOW_PATTERN == "retro":  # Down the outside a block in the other colour, with a zigzag edge and a stripe along it.
+            edge = 30 + 42 * np.abs(np.mod((z - .352) / shape["zigzag"], 1) - .5) * 2
+            block = np.where(np.abs(turn) < edge, 1, np.where(np.abs(turn) < edge + 11, 2, 3))
+            block = np.where((z > .90) & (block != 3), 1, block)
+        else:
+            block = np.zeros(len(p), int)
+            tone = np.where((np.abs(turn) < 2.6) & (z > .15), 0, tone)
+            if SNOW_PATTERN == "panels":  # A dark wedge that runs from the hip to a point at the knee, and another up from the cuff.
+                wedge = np.maximum(np.interp(z, (.470, .930), (0, 46)), np.interp(z, (.130, .400), (52, 0)))
+                block = np.where(np.abs(turn - 14) < wedge, 1, np.where((np.abs(turn - 14) < wedge + 4.5) & (wedge > 1), 2, 0))
+        last = z < np.interp(forward, (-.19, .11), shape["cuff"]) + .010
+        tone = np.where(last & (z > np.interp(forward, (-.19, .11), shape["cuff"]) + .002), 1, tone)
+        # A zip at each hip, and the waistband.
+        hip = slashes(np.stack([side, forward, z], 1), front, (shape["pocket"],), .0095)
+        teeth = slashes(np.stack([side, forward, z], 1), front, (shape["pocket"],), .0040)
+        block, tone = np.where(hip, 2 if SNOW_PATTERN == "retro" else 3, block), np.where(hip, 1, tone)
+        color = np.where(teeth, 20 + (np.mod(row, 2) == 0), block * 5 + tone)
+        color = np.where(z > shape["band"], (15 if SNOW_PATTERN == "retro" else 0) + (np.mod(round_, 2) == 0) + (n[:, 2] < .8), color)
+        if "cord" in shape:  # Tied in front, with both ends hanging down.
+            low, high = shape["cord"]
+            hanging = (n[:, 1] > .3) & (z > low) & (z < high) & (np.abs(side - np.interp(z, (low, high), (.026, .010))) < .0046)
+            color = np.where(hanging, (2 if SNOW_PATTERN == "retro" else 1) * 5 + np.where(z < low + .018, 1, 3), color)
+        boot = boot_tones(cloth, boot_shape, p, n, stuff == SOLE)
+        return np.where((stuff == FUR)[:, None], dye(SNOW_FUR, fleece(p) - (n[:, 2] < -.3)), dye(SNOW, np.where(stuff == PANTS, color, boot)))
+
+    return paint
+
+
 def snow_pants():
     """Loose nylon pants that hang wide and straight, creased, and bunch up where they come down over big snow boots."""
     spec = lambda name, z, x, y, wide, held, long=1.10: (name, z, (x, y), wide, wide * long, held)
@@ -9575,46 +9671,8 @@ def snow_pants():
             cloth.stuff.append(PANTS)
     snow_boot(cloth, HIS_SNOW_BOOT, BOOT, SOLE, FUR)
     cloth.mirror()
-    middles = sorted((own[1], *own[2]) for own in legs)
+    return cloth.result(snow_pants_paint(cloth, HIS_SNOW_LEGS, HIS_SNOW_BOOT, sorted((own[1], *own[2]) for own in legs), (PANTS, SOLE, FUR)))
 
-    def paint(p, n, stuff):
-        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
-        outward = n[:, 0] * np.sign(p[:, 0])
-        front, back = n[:, 1] > .45, n[:, 1] < -.45
-        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
-        q = np.stack([side, forward, z], 1)
-        tone = 2 + (n[:, 2] > .28) - (n[:, 2] < -.28)
-        # Long, sharp creases from the crotch, across the knee and into the cuffs, with a bright ridge beside each.
-        ahead = (((.034, .850), (.120, .800)), ((.040, .770), (.110, .735)), ((.070, .560), (.150, .530)), ((.215, .520), (.150, .490)), ((.090, .420), (.170, .385)), ((.225, .350), (.160, .310)))
-        behind = (((.030, .830), (.130, .775)), ((.080, .540), (.190, .515)), ((.085, .490), (.170, .465)), ((.215, .400), (.130, .350)))
-        tone = np.where(slashes(q - (0, 0, .011), front, ahead, .0050) | slashes(q - (0, 0, .011), back, behind, .0050), 3, tone)
-        tone = np.where(slashes(q, front, ahead, .0044) | slashes(q, back, behind, .0044), 1, tone)
-        tone = np.where((column == 0) & (z > .84) & (front | back), 0, tone)
-        x, y = (np.interp(z, [m[0] for m in middles], [m[k] for m in middles]) for k in (1, 2))
-        turn = np.degrees(np.arctan2(forward - y, side - x))  # 0 on the outside, 90 in front.
-        if SNOW_PATTERN == "retro":  # Down the outside a block in the other colour, with a zigzag edge and a stripe along it.
-            edge = 30 + 42 * np.abs(np.mod((z - .352) / .220, 1) - .5) * 2
-            block = np.where(np.abs(turn) < edge, 1, np.where(np.abs(turn) < edge + 11, 2, 3))
-            block = np.where((z > .90) & (block != 3), 1, block)
-        else:
-            block = np.zeros(len(p), int)
-            tone = np.where((np.abs(turn) < 2.6) & (z > .15), 0, tone)
-            if SNOW_PATTERN == "panels":  # A dark wedge that runs from the hip to a point at the knee, and another up from the cuff.
-                wedge = np.maximum(np.interp(z, (.470, .930), (0, 46)), np.interp(z, (.130, .400), (52, 0)))
-                block = np.where(np.abs(turn - 14) < wedge, 1, np.where((np.abs(turn - 14) < wedge + 4.5) & (wedge > 1), 2, 0))
-        last = z < np.interp(forward, (-.19, .11), (.092, .184))
-        tone = np.where(last & (z > np.interp(forward, (-.19, .11), (.082, .174)) + .002), 1, tone)
-        # A zip at each hip, and the waistband.
-        hip = slashes(np.stack([side, forward, z], 1), front, (((.096, .945), (.140, .872)),), .0095)
-        teeth = slashes(np.stack([side, forward, z], 1), front, (((.096, .945), (.140, .872)),), .0040)
-        block, tone = np.where(hip, 2 if SNOW_PATTERN == "retro" else 3, block), np.where(hip, 1, tone)
-        color = np.where(teeth, 20 + (np.mod(row, 2) == 0), block * 5 + tone)
-        color = np.where(z > .955, (15 if SNOW_PATTERN == "retro" else 0) + (np.mod(round_, 2) == 0) + (n[:, 2] < .8), color)
-        boot = boot_tones(cloth, HIS_SNOW_BOOT, p, n, stuff == SOLE)
-        return np.where((stuff == FUR)[:, None], dye(SNOW_FUR, fleece(p) - (n[:, 2] < -.3)), dye(SNOW, np.where(stuff == PANTS, color, boot)))
-
-    return cloth.result(paint)
 
 
 def snow_ushanka():
