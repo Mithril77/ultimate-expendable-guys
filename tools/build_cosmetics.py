@@ -8132,7 +8132,7 @@ def hard_hat():
 
 
 def traffic_cone():
-    """A soft, worn traffic cone as a hat, with two reflective bands. It leans over, and cone_motion.gd bends it further. As roomy as the bucket."""
+    """A worn traffic cone as a hat, with two reflective bands. It is straight and rigid, but cone_motion.gd bends its top a little. As roomy as the bucket."""
     cloth = Cloth()
     LINING, FOOT, CONE, BAND = range(4)
     HEAD, MIDDLE, BASE, TALL = {"head": 1}, .010, 1.706, .500
@@ -8168,43 +8168,26 @@ def traffic_cone():
     cloth.face([f"in2_{c}" for c in range(9)], LINING, (0, MIDDLE, 9))
     cloth.mirror()
 
-    STIFF, STEPS = .130, np.linspace(0, TALL + .02, 105)  # It bends from this height up, where his head ends.
-
-    def spine(right, ahead):
-        """Where the middle of the cone is at each of STEPS, and which way is up there, if its tip leans this many degrees."""
-        lean = np.clip((STEPS - STIFF) / (TALL - STIFF), 0, 1) ** 1.2 * math.radians(math.hypot(right, ahead))
-        way = Vector((right, ahead, 0)).normalized()
-        up = np.outer(np.sin(lean), way) + np.outer(np.cos(lean), (0, 0, 1))
-        return np.cumsum(up, 0) * STEPS[1] - up[0] * STEPS[1], up, way
+    STIFF, BEND, STEPS = .300, 16, np.linspace(0, TALL + .02, 105)  # It bends from this height up, its tip by that many degrees.
 
     def bent(right, ahead):
-        """Every point, with the cone leaning that way and the rubber foot hanging down at its corners, further on that side."""
-        middles, ups, way = spine(right, ahead)
+        """Every point, with the top of the cone bent that way."""
+        lean = np.clip((STEPS - STIFF) / (TALL - STIFF), 0, 1) ** 1.2 * math.radians(BEND)
+        ups = np.outer(np.sin(lean), (right, ahead, 0)) + np.outer(np.cos(lean), (0, 0, 1))
+        middles = (np.cumsum(ups, 0) - ups[0]) * STEPS[1]
         moved = {}
         for name, at in cloth.points.items():
-            flat, h = Vector((at.x, at.y - MIDDLE, 0)), at.z - BASE
-            if name.startswith("foot"):
-                sag = max(0, flat.length - .165)
-                side = flat.normalized().dot(Vector((right, ahead, 0)) / 60)
-                moved[name] = at - Vector((0, 0, sag * (.20 + .45 * side)))
-            else:
-                k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
-                up = Vector(ups[k])
-                moved[name] = Vector((0, MIDDLE, BASE)) + Vector(middles[k]) + up * (h - STEPS[k]) + Vector((0, 0, 1)).rotation_difference(up) @ flat
+            h = at.z - BASE
+            k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
+            up = Vector(ups[k])
+            moved[name] = at if h <= STIFF else Vector((0, MIDDLE, BASE)) + Vector(middles[k]) + up * (h - STEPS[k]) + Vector((0, 0, 1)).rotation_difference(up) @ Vector((at.x, at.y - MIDDLE, 0))
         return moved
 
-    REST, FURTHER = (12, -9), 12
-    shapes = {f"cone_{title}": bent(REST[0] + right * FURTHER, REST[1] + ahead * FURTHER) for title, right, ahead in (("left", -1, 0), ("right", 1, 0), ("forward", 0, 1), ("back", 0, -1))}
-    cloth.points.update(bent(*REST))
-    middles, ups, _ = spine(*REST)
+    shapes = {f"cone_{title}": bent(right, ahead) for title, right, ahead in (("left", -1, 0), ("right", 1, 0), ("forward", 0, 1), ("back", 0, -1))}
 
     def paint(p, n, stuff):
-        side, ahead = np.abs(p[:, 0]), p[:, 1] - MIDDLE
-        # How high each spot is on the cone while it is straight, and which way it faces from the middle.
-        away = p[:, None] - np.array((0, MIDDLE, BASE)) - middles[None]
-        k = np.argmin(np.abs((away * ups[None]).sum(2)), 1)
-        off = away[np.arange(len(p)), k]
-        h, turn = STEPS[k] + (off * ups[k]).sum(1), np.degrees(np.arctan2(off[:, 0], off[:, 1]))
+        side, ahead, h = np.abs(p[:, 0]), p[:, 1] - MIDDLE, p[:, 2] - BASE
+        turn = np.degrees(np.arctan2(p[:, 0], ahead))
         tone = 3 + (np.abs(turn + 35) < 24).astype(int) - (np.abs(turn) > 130)
         tone = np.where(stuff == BAND, 9 + (np.abs(turn + 35) < 24) - (np.abs(turn) > 130), tone)
         # Tyre marks and scrapes from a hard life.

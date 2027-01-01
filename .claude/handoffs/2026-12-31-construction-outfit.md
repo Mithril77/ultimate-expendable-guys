@@ -6,7 +6,7 @@
 - The cone is a hat, not a prop.
 - Hats sit just above the eyes. Any lower covers them.
 - The colours are faded, with dirt and no shine: Johnathan found the first bright neon too bright and shiny next to the older cosmetics.
-- The cone leans at rest, and bends with four blend shapes that `cone_motion.gd` drives from `Dangle`, like the animal hats' ears. Johnathan asked for less wobble than the first version: how far it bends is `FURTHER` in `traffic_cone()`, and how quickly it settles is `drag` in `traffic_cone.tscn`.
+- The cone is straight and rigid, and only its top moves slightly, as Johnathan asked after trying floppier versions. `cone_motion.gd` bends it with four blend shapes, driven by `Dangle`. `BEND` and `STIFF` in `traffic_cone()` say how far and from what height.
 
 **Files:** `tools/build_cosmetics.py` (`hi_vis_vest`, `hard_hat`, `traffic_cone` and their palettes), `content/cosmetics/{hi_vis_vest,hard_hat,traffic_cone}`, `content/items/{hard_hat,traffic_cone}`.
 
@@ -14,4 +14,4 @@
 
 **Next steps:** Johnathan's verdict on the colours and the wobble.
 
-**Dead ends:** bands painted by height on the bent cone come out jagged. They follow the model's own edges instead.
+**Dead ends:** a cone that leans at rest or bends all the way down. Bands painted by height on it came out jagged, so they follow the model's own edges.

@@ -5,4 +5,4 @@
 [node name="TrafficCone" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("model")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.206, -1.69, 0.01)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.206, -1.706, 0.01)

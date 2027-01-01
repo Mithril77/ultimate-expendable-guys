@@ -1,5 +1,5 @@
 extends Dangle
-## Bends the soft traffic cone, using the pendulum as an invisible driver. Its tip stays behind and wobbles after.
+## Bends the top of the traffic cone a little, using the pendulum as an invisible driver.
 
 @onready var _mesh := get_parent() as MeshInstance3D
 @onready var _left := _mesh.find_blend_shape_by_name(&"cone_left")
