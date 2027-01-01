@@ -3,7 +3,7 @@ extends "res://content/props/autocrossbow/autocrossbow.gd"
 ## The stick and the puck lying there are only for show, timed so that it hits just as the real one comes, see Match.shoot_arrow().
 
 const REST := 0.35 ## Turns of the stick round its tower, in radians. At 0 it touches the puck, and above that it is behind it.
-const WOUND_UP := 1.75
+const WOUND_UP := 1.5
 const FOLLOW_THROUGH := -0.7
 const WIND_UP_TIME := 0.5
 const SLAP_TIME := 0.12 ## From all the way back to the puck.

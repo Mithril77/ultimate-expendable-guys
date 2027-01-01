@@ -10,6 +10,9 @@
 [sub_resource type="ConvexPolygonShape3D" id="base"]
 points = PackedVector3Array(0.97, 0, 0.4018, 0.97, 0.2, 0.4018, 0.4018, 0, 0.97, 0.4018, 0.2, 0.97, -0.4018, 0, 0.97, -0.4018, 0.2, 0.97, -0.97, 0, 0.4018, -0.97, 0.2, 0.4018, -0.97, 0, -0.4018, -0.97, 0.2, -0.4018, -0.4018, 0, -0.97, -0.4018, 0.2, -0.97, 0.4018, 0, -0.97, 0.4018, 0.2, -0.97, 0.97, 0, -0.4018, 0.97, 0.2, -0.4018)
 
+[sub_resource type="BoxShape3D" id="board"]
+size = Vector3(0.8, 0.36, 0.1)
+
 [sub_resource type="BoxShape3D" id="tower"]
 size = Vector3(0.28, 0.9, 0.28)
 
@@ -43,6 +46,34 @@ shape = SubResource("tower")
 [node name="Spares" type="CollisionShape3D" parent="Body"]
 position = Vector3(-0.58, 0.5, 0.3)
 shape = SubResource("spares")
+
+[node name="Board0" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0.92)
+shape = SubResource("board")
+
+[node name="Board1" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 0.65054, 0.18, 0.65054)
+shape = SubResource("board")
+
+[node name="Board2" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.92, 0.18, 0)
+shape = SubResource("board")
+
+[node name="Board3" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, 0.65054, 0.18, -0.65054)
+shape = SubResource("board")
+
+[node name="Board5" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, -0.65054, 0.18, -0.65054)
+shape = SubResource("board")
+
+[node name="Board6" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -0.92, 0.18, 0)
+shape = SubResource("board")
+
+[node name="Board7" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -0.65054, 0.18, 0.65054)
+shape = SubResource("board")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 mesh = ExtResource("mesh")

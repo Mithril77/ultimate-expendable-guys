@@ -46,6 +46,7 @@ PLAIN["bile potion"] = ["12120a", "201f10", "323017", "47431f", "5f5829", "7b713
 PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d33", "e4ba5a", "f2d58c"]
 PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
 PLAIN["hockey blue"] = ["0a1430", "0f1f49", "152c64", "1c3b80", "264c9b", "3a62b2", "5b80c6", "88a5da"]
+PLAIN["hockey yellow"] = ["3a2c08", "5e470c", "866612", "ab8419", "cda024", "e2b93c", "eecd63", "f7e094"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
@@ -2660,13 +2661,31 @@ def hockey_stick():
     return parts, False, PROPS / "hockey_launcher", 256
 
 
+def rink(high):
+    """A tiny hockey rink, as big as octagon(): ice 0.23 m up with its lines, and boards `high` round it, but for the front (-Z), which is open."""
+    parts, far = [], .97
+    near = far - .1
+    half, cut = far * np.tan(np.pi / 8), near * np.tan(np.pi / 8)
+    for a, b in ((-near, -cut), (-cut, cut), (cut, near)):
+        wide = [near - max(abs(z) - cut, 0) for z in (a, b)]
+        parts.append(([Board([(-wide[0], a), (wide[0], a), (wide[1], b), (-wide[1], b)], .17, .23, .12, stone="ice", keep=(0,))], [], LAID, HERE))
+    for z, thick, paint in ((-cut, .03, "hockey blue"), (0, .03, "red"), (cut, .03, "hockey blue")):
+        parts.append(limb((-near, .203, z), (near, .203, z), thick, .03, .1, paint, (0, 1, 0)))
+    for k in range(8):
+        way = np.pi * k / 4
+        turn = np.array([[np.cos(way), 0, np.sin(way)], [0, 1, 0], [-np.sin(way), 0, np.cos(way)]])
+        top = .24 if k == 4 else high
+        for low, up, out, tone, paint in ((0, .07, far, .1, "hockey yellow"), (.07, top - .045, far - .012, .1, "enamel"), (top - .045, top, far, .1, "red")):
+            wide = out * np.tan(np.pi / 8)
+            parts.append(([Board([(-wide, low), (wide, low), (wide, up), (-wide, up)], near, out, tone, stone=paint)], [], turn, HERE))
+    return parts
+
+
 def hockey_launcher():
-    """Hockey Launcher: a strip of rink on a low platform with a puck on it, and a little white tower beside it that turns a stick, see hockey_stick().
+    """Hockey Launcher: a tiny rink with a puck on it, and a little white tower beside it that turns a stick, see hockey_stick().
     2 m square and 1.15 m tall. The puck lies flat, 0.3 m up, and flies towards -Z."""
-    up, ahead = (0, 1, 0), (0, 0, -1)
-    parts = [limb((0, .2, .84), (0, .2, -.95), .38, .03, .12, "ice", up)]
-    for z, half, paint in ((-.05, .03, "red"), (.4, .025, "hockey blue")):  # Lines across the ice.
-        parts.append(limb((-.382, .203, z), (.382, .203, z), half, .03, .1, paint, up))
+    ahead = (0, 0, -1)
+    parts = rink(.36)
     x, z = .6, -.3  # The tower.
     parts.append(limb((x, .17, z), (x, .25, z), .16, .16, -.05, "steel", ahead))
     parts.append(limb((x, .25, z), (x, .85, z), .12, .12, .06, "enamel", ahead))
@@ -2678,7 +2697,7 @@ def hockey_launcher():
         parts += puck_parts((-.58, .25 + .13 * n, .3), (.05, .2, .1)[n % 3])
     for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
         parts.append(limb((-.58 + .155 * a, .17, .3 + .155 * b), (-.58 + .155 * a, .82, .3 + .155 * b), .018, .018, .05, "steel", ahead))
-    return parts + octagon(.2), False
+    return parts, False
 
 
 def saw():
