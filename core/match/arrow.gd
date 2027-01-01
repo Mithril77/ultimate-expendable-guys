@@ -12,6 +12,7 @@ const PUCK := &"hockey_launcher" ## The kind of shot that is a puck.
 const PUCK_MODEL := preload("res://content/props/hockey_launcher/puck.tscn")
 const PUCK_HIT := preload("res://content/props/hockey_launcher/puck.tres")
 const PUCK_SPEED := 90.0
+const SMALL_PUCK := 0.6 ## How big a hockey stick's puck is next to the launcher's.
 
 const DART_SPEED := 22.0
 const SLINGSHOT_SPEED := 48.0
@@ -46,6 +47,8 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 	arrow.is_puck = kind == PUCK
 	arrow.attack = PUCK_HIT if arrow.is_puck else arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
 	arrow._model = PUCK_MODEL.instantiate() if arrow.is_puck else arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
+	if arrow.is_puck and shot_by_hand:
+		arrow._model.scale = Vector3.ONE * SMALL_PUCK
 	arrow.add_child(arrow._model)
 	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else PUCK_SPEED if arrow.is_puck else SPEED
 	arrow._velocity = -from.basis.z * speed

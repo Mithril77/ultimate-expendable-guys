@@ -551,7 +551,7 @@ func travel() -> Vector3:
 const MUZZLE_SIDE := 0.28 ## Right-hand projectile spawn offset from the centre line.
 const MUZZLE_DROP := 0.15 ## Below eye height, matching the held weapon.
 const SHOT_AIM_RANGE := 80.0
-const PUCK_AT := Vector3(0.6, 0.06, -0.85) ## Where a puck lies while a hockey stick is wound up, seen from the feet.
+const PUCK_AT := Vector3(0.6, 0.036, -0.71) ## Where a puck lies while a hockey stick is wound up, seen from the feet.
 const PUCK_LIFT := 0.1 ## How much higher it flies off, to clear bumps.
 const SHOT_AIM_NEAREST := 2.0 ## Closer than this, fire straight ahead instead of bending sideways.
 const MAX_SHOT_BEND := deg_to_rad(15.0) ## Most a close crosshair hit can steer a shot off forward.

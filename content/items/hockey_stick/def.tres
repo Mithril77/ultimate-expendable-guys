@@ -25,10 +25,10 @@ sound = &"puck"
 damage = 20
 hit_delay = 0.12
 duration = 0.6
-cooldown = 3.0
+cooldown = 5.0
 knockback = 14.0
 knockout_chance = 1.0
-charge_seconds = 1.0
+charge_seconds = 1.75
 shoots_puck = true
 
 [resource]

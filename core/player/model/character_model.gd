@@ -320,6 +320,7 @@ func charge(attack_def: AttackDef) -> void:
 	if attack_def and attack_def.shoots_puck:
 		_puck = Arrow.PUCK_MODEL.instantiate()
 		_puck.position = Player.PUCK_AT
+		_puck.scale = Vector3.ONE * Arrow.SMALL_PUCK
 		_player.add_child(_puck)
 
 
