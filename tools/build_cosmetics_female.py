@@ -7437,15 +7437,20 @@ def jumpmaster_pants():
              "knee": (.505, .003, .196, .126, -.126, 0, knee), "under": (.452, .003, .192, .116, -.136, .004, body.SHIN), "bunch": (.412, .002, .172, .092, -.134, .012, body.SHIN),
              "fall": (.394, .002, .140, .058, -.116, .012, body.SHIN), "tuck": (.408, .005, .094, .010, -.084, 0, body.SHIN), "calf": (.370, .005, .094, .008, -.088, 0, body.SHIN),
              "mid": (.280, .004, .094, .012, -.088, 0, body.SHIN), "low": (.190, .010, .078, .012, -.066, 0, body.SHIN), "end": (.120, .010, .078, .020, -.064, 0, body.SHIN)}
-    WRAP = 4
-    cloth, _, SHOE, SOLE = jeans_cut(rings, .130, lambda own: cosmetics.wind_legs(own, WRAP, (2, 3), .402, .100, 7, (.047, .020, .052)))
+    WRAP, METAL = 4, 5
+    cloth, _, SHOE, SOLE = jeans_cut(rings, .130, lambda own: cosmetics.wind_legs(own, WRAP, (2, 3), .402, .100, 7, (.047, .020, .052), METAL))
     cloth.edges[WRAP] += [tuple(Vector((-at.x, at.y, at.z)) for at in edge) for edge in cloth.edges[WRAP]]
-    cosmetics.wind_waist(cloth, WRAP, .952, 1.008)
-    creases = ((((.020, .850), (.100, .805)), ((.030, .775), (.096, .742)), ((.030, .500), (.110, .478)), ((.186, .520), (.110, .490)), ((.180, .650), (.110, .620))),
-               (((.020, .840), (.110, .800)), ((.030, .535), (.140, .510)), ((.176, .495), (.090, .465)), ((.060, .660), (.150, .630))))
+    cosmetics.wind_waist(cloth, WRAP, .952, 1.008, METAL)
+    cosmetics.hang_charms(cloth, METAL, WRAP)
+    upright = sorted((z, (near + far) / 2, (front + back) / 2) for z, near, far, front, back, *_ in list(rings.values())[:6]) + [(.885, .090, -.006), (.960, .080, -.006)]
+    cut = dict(
+        wrap=WRAP, bunch=(.388, .470), leg=lambda z: [np.interp(z, [spot[0] for spot in upright], [spot[k] for spot in upright]) for k in (1, 2)],
+        creases=((((.020, .820), (.065, .795)), ((.150, .700), (.182, .676)), ((.020, .690), (.052, .672))), (((.020, .780), (.090, .745)), ((.030, .535), (.140, .510)), ((.060, .660), (.150, .630)))),
+        knee=(.030, .150, .488, .592), pocket=[(.066, .940), (.076, .900), (.100, .868), (.140, .850)], panel=[(.088, .862), (.092, .760), (.098, .618)],
+        yoke=[(0, .880), (.065, .900), (.140, .925)], back=[(.034, .865), (.104, .873), (.104, .800), (.069, .784), (.034, .796)], flap=[(.034, .843), (.069, .828), (.104, .849)])
 
     def paint(p, n, stuff):
-        return cosmetics.jump_cloth(p, n, (stuff == WRAP, stuff == SHOE, stuff == SOLE), cloth.edges[WRAP], creases, (.388, .470), (.090, -.020))
+        return cosmetics.jump_cloth(p, n, (stuff == WRAP, stuff == SHOE, stuff == SOLE, stuff == METAL), cloth, cut)
 
     return cloth.result(paint, exact=True)
 

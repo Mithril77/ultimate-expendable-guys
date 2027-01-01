@@ -149,7 +149,7 @@ func _update_under() -> void:
 				mat.set_shader_parameter(&"under_upper", null)
 			else:
 				mat.set_shader_parameter(&"under", null if hide_lower else lower_tex)
-				mat.set_shader_parameter(&"under_upper", null if hide_upper else upper_tex)
+				mat.set_shader_parameter(&"under_upper", null if hide_upper or _worn.has(&"upper") and _worn[&"upper"].bares_chest else upper_tex)
 
 
 ## Makes room for the hat. Only thick hair has the shape for it.

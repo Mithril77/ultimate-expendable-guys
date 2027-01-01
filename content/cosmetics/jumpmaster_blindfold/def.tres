@@ -13,7 +13,6 @@ slot = &"hat"
 rarity = 2
 achievement = &"finish_parkour"
 shared = true
-hair_fit = 1
 bone = &"head"
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])

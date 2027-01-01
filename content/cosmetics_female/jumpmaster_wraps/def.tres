@@ -12,6 +12,7 @@ display_name = "The Jumpmaster's Wraps"
 slot = &"upper"
 rarity = 2
 achievement = &"finish_parkour"
+bares_chest = true
 bone = &""
 scene = ExtResource("scene")
 colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])

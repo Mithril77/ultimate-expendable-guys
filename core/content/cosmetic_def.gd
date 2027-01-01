@@ -42,6 +42,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var shared := false ## Only for hats, and skin, eye and hair colours, in content/cosmetics: the female can wear it too, and owning it counts for both.
 @export var hair_fit := HairFit.LOOSE ## Only for hats, and costumes that replace them.
 @export var replaces: Array[StringName] = [] ## Only for uppers: whole costumes that are worn alone. These slots stay empty while it is on: hat, lower.
+@export var bares_chest := false ## Only for uppers that take the place of a bra: the upper half of the undergarments doesn't show around them.
 @export var hides_beard := false ## Only for hats that close over the chin, and costumes like that.
 @export var bald_under_helmet := false ## Only for thick hair: for cuts with bare skin, where a buzz cut would add hair.
 @export var hides: Array[StringName] = [] ## Parts of the body it covers completely, so they can't poke through: Torso, Legs.

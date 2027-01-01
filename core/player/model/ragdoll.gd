@@ -386,6 +386,9 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 			_hair = holder
 		elif cosmetic.slot == &"beard":
 			beard = holder
+	if worn.any(func(cosmetic: CosmeticDef) -> bool: return cosmetic.bares_chest):
+		for part in CosmeticDef.BODY_PARTS:
+			((skeleton.get_node(part) as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter(&"under_upper", null)
 	if CosmeticDef.fit_together(_hair, hat, fit) and fit == CosmeticDef.HairFit.BUZZED:
 		_covered.append(_hair)
 	if beard and hides_beard:
