@@ -971,6 +971,27 @@ func test_an_infested_graveyard_grows_by_whoever_it_turned() -> void:
 	map.free()
 
 
+func test_infection_potions_do_not_grow_a_graveyard() -> void:
+	var state := _match_with(3)
+	_start_placing(state)
+	var map := _map()
+	state._put_up(&"infested_graveyard", Vector3i(3, 0, 3), 0, 3, map)
+	map.free()
+	state._begin_fight()
+	state.hold_left = 0.0
+	var potion: StringName = Registry.items[&"infection_potion"].drinks[0]
+	state.give_status(state.players[1], potion, 2)
+	state.damage(1, 1000)
+	check(state.turn(1, Vector3.ZERO, 0.0, 5.0), "turns all the same")
+	check_equal(state.props[0].get("kills", 0), 0)
+	state.give_status(state.players[2], potion, 3)
+	state.note_bite(2, state.items[0]) # By the graveyard's zombie,
+	state.give_status(state.players[2], potion, 3) # and another potion,
+	state.note_bite(2, state.items[-1]) # and the one that the potion made.
+	state.damage(2, 1000)
+	check_equal(state.props[0].get("kills", 0), 1)
+
+
 func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
 	var state := _fighter_with([&"rat_grenade", &""])
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")

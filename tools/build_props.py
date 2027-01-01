@@ -41,6 +41,7 @@ PLAIN["polished steel"] = ["7c838c", "a0a8b2", "c0c7cf", "d4dce4", "e4e9ef", "ef
 PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
 PLAIN["red potion"] = ["220a0c", "3a0f12", "551619", "731d20", "932629", "ad3835", "c55a50", "da8a7a"]
 PLAIN["green potion"] = ["0e1c0c", "183013", "24481b", "326225", "427d30", "579840", "78b45c", "a2d088"]
+PLAIN["bile potion"] = ["12120a", "201f10", "323017", "47431f", "5f5829", "7b7137", "9b904e", "c2b87c"]
 PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d33", "e4ba5a", "f2d58c"]
 PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
@@ -2011,6 +2012,11 @@ def poison_potion():
     return mystery_potion("poison_potion", "green potion", "01110 11111 10101 11111 01110 01010 00000")
 
 
+def infection_potion():
+    """The same flask, but full of murky bile and with a clawing hand on it."""
+    return mystery_potion("infection_potion", "bile potion", "01010 11010 11011 11111 01110 01110 00100")
+
+
 def speed_potion():
     """The same flask, but yellow and with a lightning bolt on it."""
     return mystery_potion("speed_potion", "gold potion", "00011 00110 01100 11111 00110 01100 11000")
@@ -3426,7 +3432,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3444,5 +3450,8 @@ if __name__ == "__main__":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 92, np.array([0, .125, .06]))
+        if name == "infection_potion":
+            a = np.radians(-14)
+            item_icon(name, np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), 240, np.array([0, .045, 0]))
         if name == "saw_blade":
             half_blades()

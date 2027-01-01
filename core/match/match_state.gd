@@ -740,7 +740,7 @@ func note_bite(player_id: int, biter: Dictionary) -> void:
 	if not player.alive:
 		if player.turning.is_empty(): # They weren't infected yet.
 			_infect_to_death(player, Registry.statuses[id].turns_into, biter.get("owner", 0), home)
-	elif player.statuses.has(id):
+	elif player.statuses.has(id) and home != 0:
 		player.statuses[id].home = home
 
 
@@ -1034,7 +1034,10 @@ func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
 		return false
 	var def: StatusDef = Registry.statuses[id]
 	var wait: float = holder.statuses[id].wait if holder.statuses.has(id) else def.interval
+	var home: int = holder.statuses[id].get("home", 0) if holder.statuses.has(id) else 0
 	holder.statuses[id] = {left = def.seconds, wait = wait, by = by}
+	if home != 0: # A potion on top doesn't undo what a graveyard did.
+		holder.statuses[id].home = home
 	return true
 
 
