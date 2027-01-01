@@ -26,9 +26,9 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 ## For testing: everyone picks from a list of every prop, instead of a few dealt at random.
 @export var pick_any := false
 ## Relative chance of each PropDef.Rarity, common first, when a match starts, halfway up the ramp and at its end.
-@export var rarity_chances: Array[float] = [80.0, 18.0, 2.0]
-@export var mid_rarity_chances: Array[float] = [35.0, 45.0, 20.0]
-@export var late_rarity_chances: Array[float] = [15.0, 30.0, 55.0]
+@export var rarity_chances: Array[float] = [80.0, 17.8, 2.0, 0.2]
+@export var mid_rarity_chances: Array[float] = [35.0, 44.0, 19.5, 1.5]
+@export var late_rarity_chances: Array[float] = [15.0, 29.0, 51.0, 5.0]
 ## Rounds into a match until the late chances apply.
 @export var rarity_ramp := 7
 ## Where there is a `deal_seconds`, this much fighting counts as a round for the ramp.

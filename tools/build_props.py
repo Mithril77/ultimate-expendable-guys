@@ -48,6 +48,7 @@ PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e
 PLAIN["hockey blue"] = ["0a1430", "0f1f49", "152c64", "1c3b80", "264c9b", "3a62b2", "5b80c6", "88a5da"]
 PLAIN["hockey yellow"] = ["3a2c08", "5e470c", "866612", "ab8419", "cda024", "e2b93c", "eecd63", "f7e094"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
+PLAIN["tan"] = ["2c2318", "463826", "624f36", "7d6748", "96805c", "ab9570", "c0ab86", "d5c3a0"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
@@ -2832,6 +2833,68 @@ def empty_spas_12():
     return spas_12(False)
 
 
+def scar(loaded=True):
+    """The SCAR, a modern assault rifle in tan with a red dot sight, shooting towards +Y with its top towards +X and its grip on the origin."""
+    top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    parts = [
+        # Tan stock with a cheek rest, a hollow and a rubber pad.
+        limb((.05, -.285, 0), (.07, -.085, 0), (.05, .036), .02, .05, "tan", side),
+        limb((.103, -.25, 0), (.103, -.12, 0), .016, .01, .18, "tan", top),
+        limb((.046, -.303, 0), (.046, -.282, 0), .056, .023, .05, "black", side),
+        *[limb((.045, -.23, z), (.053, -.15, z), .016, .002, 0, "black", (0, 0, z)) for z in (-.0195, .0195)],
+        limb((.07, -.09, 0), (.07, -.055, 0), .019, .03, .1, "black", top),
+        # Pistol grip, leaning back.
+        limb((-.1, -.042, 0), (.04, .0, 0), (.024, .019), .025, .08, "black", front),
+        # Black lower receiver, and the long tan upper that runs on over the barrel.
+        limb((.045, -.06, 0), (.045, .17, 0), .021, .022, .1, "black", top),
+        limb((.087, -.06, 0), (.087, .41, 0), .025, .026, .06, "tan", top),
+        limb((.055, .19, 0), (.055, .405, 0), .023, .012, -.06, "tan", top),
+        limb((.046, .168, 0), (.046, .192, 0), .024, .02, .15, "tan", top),
+        # Rail along the whole top, and one on either side in front.
+        limb((.117, -.05, 0), (.117, .405, 0), .011, .005, .05, "black", top),
+        *[limb((.1235, y, 0), (.1235, y + .012, 0), .0125, .0035, .15, "black", top) for y in np.arange(-.045, .4, .0265)],
+        *[limb((.082, .25, z), (.082, .39, z), .009, .004, .15, "black", (0, 0, z)) for z in (-.028, .028)],
+        # Collar for the magazine.
+        limb((-.002, .13, 0), (.05, .126, 0), .0225, .039, .14, "black", front),
+        # Trigger guard and trigger.
+        limb((-.008, .022, 0), (-.008, .096, 0), .008, .005, .14, "black", top),
+        limb((.028, .024, 0), (-.012, .028, 0), .008, .005, .14, "black", front),
+        limb((.03, .064, 0), (.001, .054, 0), .005, .006, .1, "steel", front),
+        # Barrel, gas block, and a flash hider with slots.
+        limb((.08, .41, 0), (.08, .575, 0), .012, .012, .05, "dark iron", top),
+        limb((.088, .41, 0), (.088, .455, 0), .018, .024, .1, "dark iron", top),
+        limb((.08, .565, 0), (.08, .635, 0), .0175, .0175, .12, "dark iron", top),
+        *[limb((.08, y, z), (.08, y + .014, z), .007, .002, 0, "black", (0, 0, z)) for z in (-.017, .017) for y in (.58, .605)],
+        limb((.08, .633, 0), (.08, .638, 0), .01, .01, 0, "black", top),
+        # Folded front sight, and the red dot sight: a base, a hood and its glass.
+        limb((.13, .36, 0), (.13, .392, 0), .009, .006, .15, "black", top),
+        limb((.133, .03, 0), (.133, .13, 0), .019, .009, .1, "black", top),
+        *[limb((.138, .08, z), (.19, .08, z), (.024, .018), .0035, .14, "black", side) for z in (-.02, .02)],
+        limb((.191, .06, 0), (.191, .1, 0), .0235, .004, .14, "black", top),
+        limb((.14, .08, 0), (.189, .08, 0), .0175, .002, .2, "glass", front),
+        limb((.161, .08, 0), (.168, .08, 0), .0035, .0035, .35, "red", front),
+        # Ejection port on the right, cocking handle on the left, and pins through the lower receiver.
+        limb((.085, .07, .0255), (.085, .145, .0255), .012, .002, .1, "steel", side),
+        limb((.1, .175, -.02), (.1, .175, -.052), .008, .008, .15, "black", front),
+        *[limb((.046, y - .006, z), (.046, y + .006, z), .006, .002, .1, "steel", (0, 0, z)) for z in (-.0215, .0215) for y in (-.03, .085)],
+    ]
+    if loaded:
+        # Magazine in tan too, leaning forward, with a dark foot.
+        parts += [
+            limb((-.07, .137, 0), (.005, .129, 0), .0165, .034, -.05, "tan", front),
+            limb((-.135, .15, 0), (-.065, .1365, 0), .0165, .034, .02, "tan", front),
+            limb((-.147, .152, 0), (-.133, .1495, 0), .021, .038, .1, "black", front),
+            *[limb((-.12, .147 + y, z), (-.02, .132 + y, z), .004, .002, .15, "tan", (0, 0, z)) for z in (-.017, .017) for y in (-.013, .013)],
+        ]
+    shift = np.array([.01, .01, 0])
+    return [(boards, nails, way, at + shift) for boards, nails, way, at in parts], False, PROPS.parent / "items/scar", 256
+
+
+def empty_scar():
+    """The same SCAR without its magazine."""
+    return scar(False)
+
+
 def c4():
     """The C4 item: a wrapped brick pointing up +Y with its grip at the origin, 6 cm thick, its works on the side towards +X."""
     front = (1, 0, 0)
@@ -3891,7 +3954,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3914,10 +3977,10 @@ if __name__ == "__main__":
             a = np.radians(-40)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[0, 0, -1.0], [0, 1, 0], [1, 0, 0]]), 42, np.array([0, .4, -.07]), item="hockey_stick")
-        if name in ("uzi", "fal", "m16", "double_barrel", "spas_12"):
+        if name in ("uzi", "fal", "m16", "double_barrel", "spas_12", "scar"):
             a = np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0])) if name == "m16" else (80, np.array([.03, .12, 0])) if name == "double_barrel" else (74, np.array([.03, .17, 0]))))
+            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0])) if name == "m16" else (80, np.array([.03, .12, 0])) if name == "double_barrel" else (74, np.array([.03, .17, 0])) if name == "spas_12" else (72, np.array([.03, .17, 0]))))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])

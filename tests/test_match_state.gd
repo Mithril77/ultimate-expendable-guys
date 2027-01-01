@@ -55,6 +55,9 @@ func test_rarity_ramps_up_over_a_match() -> void:
 	var late := rules.rarity_chances_at(rules.rarity_ramp)
 	check_equal(late, rules.late_rarity_chances)
 	check(late[2] > late[1] and late[1] > late[0], "rare ends up ahead, then uncommon")
+	for steps in rules.rarity_ramp + 1:
+		var chances := rules.rarity_chances_at(steps)
+		check(chances[PropDef.Rarity.EPIC] > 0.0 and chances[PropDef.Rarity.EPIC] < chances[PropDef.Rarity.RARE], "epic stays rarer than rare")
 	check_equal(rules.rarity_chances_at(100), late)
 
 
@@ -72,10 +75,10 @@ func test_team_deathmatch_max_health_grows_each_round() -> void:
 
 func test_rarity_decides_what_is_dealt() -> void:
 	var state := MatchState.new()
-	state.rules.rarity_chances = [0.0, 1.0, 0.0]
+	state.rules.rarity_chances = [0.0, 1.0, 0.0, 0.0]
 	for i in 20:
 		check_equal(Registry.props[state._random_prop(Registry.props)].rarity, PropDef.Rarity.UNCOMMON)
-	state.rules.rarity_chances = [1.0, 0.0, 0.0]
+	state.rules.rarity_chances = [1.0, 0.0, 0.0, 0.0]
 	for i in 20:
 		var id := state._random_prop(Registry.props)
 		check(Registry.props[id].rarity == PropDef.Rarity.COMMON and id != &"testing_block", "dealt %s" % id)

@@ -2,8 +2,8 @@ class_name PropDef
 extends Resource
 ## One placeable prop. Lives at content/props/<id>/def.tres
 
-enum Rarity { COMMON, UNCOMMON, RARE }
-const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Color(0.35, 0.6, 1.0)]
+enum Rarity { COMMON, UNCOMMON, RARE, EPIC }
+const RARITY_COLORS: PackedColorArray = [Color.WHITE, Color(0.3, 0.9, 0.35), Color(0.35, 0.6, 1.0), Color(0.75, 0.35, 1.0)]
 
 enum Category { NORMAL, ENEMY } ## Enemies bring creatures that hunt players. They are dealt like any other prop.
 

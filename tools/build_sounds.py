@@ -575,6 +575,14 @@ def _(i):
 @sound("spas_12_hit", 0.8, 2)
 def _(i): return Mix(0.45).put(thump(0.2, near(78), 135, 25), 0, 1.15).put(burst(0.12, 800, 6000, 42), 0, 1.15).done()
 
+@sound("scar", 0.74, 3)
+def _(i):
+    """One round of a burst, deeper and harder than the M16's."""
+    return Mix(0.35).put(burst(0.08, 900, 9000, 40), 0, 1.3, 0.15).put(thump(0.18, near(72), 175, 21), 0, 1.3, 0.15).put(boom(0.2), 0.005, 0.3, 0.1).put(knock("metal", near(1500), 0.04), 0.035, 0.3).done(0.65, 1.25)
+
+@sound("scar_hit", 0.65, 2)
+def _(i): return Mix(0.3).put(thump(0.15, near(88), 125, 32), 0, 1.1).put(burst(0.08, 1000, 6800, 56), 0, 1.0).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""

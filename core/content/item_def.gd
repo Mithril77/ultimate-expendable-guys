@@ -26,7 +26,7 @@ extends Resource
 @export var drinks: Array[StringName] = []
 @export var liquid := Color.WHITE ## The colour of a potion's splash.
 ## Relative chance of each PropDef.Rarity coming out of a chest, common first.
-@export var loot_chances: Array[float] = [70.0, 30.0, 0.0]
+@export var loot_chances: Array[float] = [70.0, 30.0, 0.0, 0.0]
 ## If set, this is a bomb that goes off this long after it is first picked up. Its scene uses bomb_fuse.gd.
 @export var fuse_seconds := 0.0
 ## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
