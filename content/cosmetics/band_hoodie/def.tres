@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/band_hoodie/band_hoodie.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/band_hoodie/band_hoodie_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/band_hoodie/band_hoodie_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/band_hoodie/band_hoodie_3.png" id="color_3"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/band_hoodie/band_hoodie_4.png" id="color_4"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Band Hoodie"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4")])
+swatches = Array[Color]([Color(0.651, 0.490, 0.157, 1), Color(0.086, 0.125, 0.227, 1), Color(0.227, 0.137, 0.329, 1), Color(0.106, 0.094, 0.102, 1), Color(0.647, 0.612, 0.525, 1)])

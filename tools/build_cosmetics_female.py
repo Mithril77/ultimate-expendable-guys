@@ -36,6 +36,7 @@ cosmetics.CARGOS = ["4a3d27", "655537", "806d49", "927e57", "a08c63", "b09d75"] 
 cosmetics.COLORS |= {
     "baby_tee": ("TEE", [["0e0e10", "161619", "1f1f23", "28282d", "313137", "3d3d44"] + ["b9b3a4"], ["5c3335", "774547", "905859", "a06868", "ad7877", "bb8a87"] + ["ded2c2"]]),  # Black, dusty rose.
     "band_tee": ("BAND", [band for band in cosmetics.BANDS if band != cosmetics.BAND]),
+    "band_hoodie": ("BAND", [band for band in cosmetics.BANDS if band != cosmetics.BAND]),
     "baggy_jeans": ("JEANS", [cosmetics.JEANS_LIGHT, cosmetics.JEANS_GREY]),
     "baggy_cargos": ("CARGOS", [["131316", "1d1d21", "29292e", "34343a", "3e3e45", "4c4c54"] + ["6b675e", "8f8a7e", "aca698", "c2bcad", "d8d2c4"] + ["8a857a", "bdb7a9", "d5cfc1"],
                                 ["23271a", "333925", "444b32", "50583b", "5b6445", "6b7453"] + ["2b1d15", "3f2c20", "543c2c", "6b4f3b", "87684f"] + ["8f8468", "b9ad8d", "cdc2a3"]]),  # Charcoal with pale sneakers, olive with brown ones.
@@ -163,7 +164,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie", "jumpmaster_wraps", "jumpmaster_pants"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "band_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis", "custard_cone", "knight_onesie", "jumpmaster_wraps", "jumpmaster_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7148,6 +7149,20 @@ HER_HOODIE = dict(
 def oversized_hoodie():
     """The baggy sweatshirt with its hood down, in her size."""
     return cosmetics.oversized_hoodie(HER_HOODIE)
+
+
+# Straighter at the waist, and flatter behind, than the plain one, so that a band's whole name fits across it.
+HER_BAND_HOODIE = HER_HOODIE | dict(
+    rows=HER_HOODIE["rows"] | {
+        "ribs": (1.190, ((0, .137), (.074, .132), (.120, .085), (.134, -.006), (.122, -.094), (.076, -.118), (0, -.113)), [{"chest": .85, "spine": .15}] * 7),
+        "belly": (1.100, ((0, .123), (.074, .119), (.118, .077), (.134, -.006), (.122, -.089), (.076, -.111), (0, -.105)), [{"spine": 1}] * 7),
+        "belt": (1.020, ((0, .126), (.080, .122), (.128, .078), (.146, -.006), (.133, -.087), (.078, -.124), (0, -.115)), [{"spine": .45, "hips": .55}] * 7)},
+    pocket=(.960, 1.030, .056, .088), cords=((.030, 1.342), (.035, 1.335), (.040, 1.328), (.043, 1.321), (.044, 1.314)), prints=(166, 161))
+
+
+def band_hoodie():
+    """His band hoodie, in her size."""
+    return cosmetics.band_hoodie(HER_BAND_HOODIE)
 
 
 HER_JERSEY = HER_HOODIE | dict(

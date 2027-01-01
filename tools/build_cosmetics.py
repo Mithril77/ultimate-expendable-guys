@@ -6,6 +6,7 @@ place as the body in build_character.py, and a paint function like the one in pa
 Clothes also return which polygons are the second material, and each point's bone weights.
 """
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -132,6 +133,7 @@ COLORS["bomber_jacket"] = (None, [
 OVERSIZED = ["171d27", "222b38", "303b4b", "3e4b5e", "4b5a6e", "5b6b80"] + ["141922", "1c232e"] + ["a9a498", "5d626c"]
 OTHER_OVERSIZED = [["34201f", "4b3130", "664544", "7f5a58", "926b68", "a57e7a"] + ["2b1a1a", "3a2524"] + ["cfc6b8", "5d626c"], ["0f0f11", "19191c", "242428", "2f2f34", "3a3a40", "47474e"] + ["0b0b0d", "121215"] + ["a9a498", "5d626c"]]  # Faded rose, charcoal.
 COLORS["oversized_hoodie"] = ("OVERSIZED", OTHER_OVERSIZED)
+COLORS["band_hoodie"] = ("BAND", [band for band in BANDS if band != BAND])
 # The skate helmet: shell (0-5), lining (6-7), and the rubber edge (8-9).
 SKATE = ["16282b", "22403f", "315a58", "437572", "5b908a", "7dada4"] + ["17181a", "26282b"] + ["141416", "222326"]
 COLORS["skate_helmet"] = ("SKATE", [["0e0e10", "18181b", "242428", "323237", "44444a", "5c5c63"] + SKATE[6:], ["35120f", "511c18", "712a23", "8f3a31", "a85147", "c0736a"] + SKATE[6:], ["2f2d29", "7f796e", "9b9589", "b0a99c", "c3bdb0", "d5d0c5"] + SKATE[6:]])  # Black, red, bone.
@@ -7690,9 +7692,10 @@ blade2 blade3 ribs6 ribs5
     return core
 
 
-def oversized_hoodie(shape=HIS_HOODIE):
+def oversized_hoodie(shape=HIS_HOODIE, band=False):
     """A baggy sweatshirt with its hood down: loose cloth that bunches up over a ribbed hem and cuffs.
-    shape: everything that depends on the body, as in HIS_HOODIE above, and HER_HOODIE in build_cosmetics_female.py."""
+    shape: everything that depends on the body, as in HIS_HOODIE above, and HER_HOODIE in build_cosmetics_female.py.
+    band: whether it is in the colours of a band, BAND, with its print."""
     cloth = Cloth()
     BODY, SLEEVE, RIB, HOOD, LINING, CORD = range(6)
     core, chest = baggy_top(cloth, shape, BODY, SLEEVE, RIB, RIB, LINING), {"chest": 1}
@@ -7774,9 +7777,42 @@ def oversized_hoodie(shape=HIS_HOODIE):
         rib = np.where((stuff == RIB) & (z > rows["ribs"][0]), 4, rib)
         lining = 6 + (np.mod(rows_ + round_, 5) != 0)
         cord = np.where(z < shape["cords"][-1][1] + .015, 9, 8)
-        return dye(OVERSIZED, np.select([stuff == SLEEVE, stuff == RIB, stuff == HOOD, stuff == LINING, stuff == CORD], [arm, rib, cap, lining, cord], tone))
+        tones = np.select([stuff == SLEEVE, stuff == RIB, stuff == HOOD, stuff == LINING, stuff == CORD], [arm, rib, cap, lining, cord], tone)
+        if band:
+            return print_hoodie(p, tones, (n[:, 1] > 0) & (stuff == BODY), (n[:, 1] < 0) & (stuff == BODY), *shape["prints"])
+        return dye(OVERSIZED, tones)
 
     return cloth.result(paint)
+
+
+def print_hoodie(p, tones, front, back, top, back_top):
+    """Paints a hoodie in the colours of a band, BAND: its print on the chest, and its name over a list of tour dates on the back.
+    tones: as in OVERSIZED. top, back_top: the rows that the prints start at."""
+    across, row = (np.floor(v * DENSITY + .5).astype(int) for v in (p[:, 0], p[:, 2]))
+    cloth, ink, spot, picture = BANDS[BAND]
+    shades = [np.array(rgb(cloth)) * by for by in (.42, .60, .80, 1, 1.12, 1.24)] + [np.array(rgb(spot)) * by for by in (.55, .72, 1)] + [np.array(rgb(ink))]
+    result = np.clip(np.array(shades), 0, 255)[tones.astype(int)]
+    lines = picture.split()
+    wide = len(lines[0])
+    blank = "." * wide
+    blocks = [block.split("\n") for block in re.split(r"\n(?:\.+\n)+", "\n".join(lines)) if block]
+    title = [line for block in (blocks[0], blocks[-1]) for line in block + [blank]]
+    dates = [line for town in (9, 6, 10, 7, 8) for line in (("####." + "." * (10 - town) + "o" * town).center(wide, "."), blank)]
+    for where, drawn, start, middle in ((front, lines, top, wide // 2 - across), (back, title + [blank] + dates, back_top, wide // 2 + across)):
+        marks = np.where(where, stamp("\n".join(drawn), start - row, middle), ".")
+        for mark, code in (("#", ink), ("o", spot)):
+            result = np.where((marks == mark)[:, None], np.array(rgb(code)) * np.where(tones < 3, .86, 1)[:, None], result)
+    return result
+
+
+HIS_BAND_HOODIE = HIS_HOODIE | dict(
+    pocket=(.952, 1.050, .088, .142), cords=((.034, 1.424), (.040, 1.405), (.045, 1.390), (.048, 1.377), (.049, 1.364)), prints=(172, 170))
+
+
+def band_hoodie(shape=HIS_BAND_HOODIE):
+    """The baggy sweatshirt as a band sells it: its print on the chest, tour dates on the back, and a hood lined in its second colour."""
+    return oversized_hoodie(shape, True)
+
 
 def team_tones():
     """The colours of the TEAM: the jersey's (0-4), the second (5-8), the light one (9-11), the dark one (12-15), one more (16-18), steel (19-21),
@@ -12335,5 +12371,5 @@ def jumpmaster_blindfold():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "greenwood_tunic", "greenwood_trousers", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor", "custard_cone", "knight_onesie", "jumpmaster_blindfold", "jumpmaster_wraps", "jumpmaster_pants"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "band_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "greenwood_tunic", "greenwood_trousers", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka", "colbys_polo", "ivory_keep_polo", "khakis", "colbys_visor", "ivory_keep_visor", "custard_cone", "knight_onesie", "jumpmaster_blindfold", "jumpmaster_wraps", "jumpmaster_pants"]:
         build(name, *globals()[name]())
