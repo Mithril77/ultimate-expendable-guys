@@ -1717,12 +1717,10 @@ def barbed_wire():
 
 
 def ice_floor():
-    """Ice Floor: a tile of cracked ice that hides the floor below it. Its rim is lower, so that it slips under the next tile's top."""
+    """Ice Floor: a tile of cracked ice under snow, which hides the floor below it. Its rim is lower, so that it slips under the next tile's top."""
     rng = np.random.default_rng(82)
     square = lambda half: [(-half, -half), (half, -half), (half, half), (-half, half)]
-    boards = [Board(square(2.175), -.165, .154, -.12, stone="ice"), Board(square(2), -.185, .163, stone="ice")]
-    for x, y, w, h in ((-1.2, 1.15, .5, .36), (1.1, -1.2, .55, .42), (1.35, 1.3, .32, .36), (-1.35, -.9, .34, .48), (.15, .2, .42, .3), (-.3, -1.5, .3, .22)):
-        boards.append(Board([(x - w, y - h * .7), (x + w * .8, y - h), (x + w, y + h * .8), (x - w * .7, y + h)], .1, rng.uniform(.168, .172), .1, stone="ice"))
+    boards = [Board(square(2.175), -.165, .154, -.12, stone="ice"), Board(square(2), -.185, .157, stone="ice")]
     return [(boards, [], LAID, HERE)], False
 
 

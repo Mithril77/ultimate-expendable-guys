@@ -33,7 +33,7 @@ var _last: Dictionary[int, Vector3] = {} ## Instance id -> where its last mark i
 var _sprays: Dictionary[int, CPUParticles3D] = {}
 var _game: Match
 
-@onready var _glacier: Glacier = get_parent().get_node(^"Glacier")
+var _glacier: Glacier
 var _round := -1
 var _wipes := true ## Whether all trails go.
 var _paints := false ## Whether the picture is due to be drawn. Godot also asks for it by itself, when nobody would see it.
@@ -56,12 +56,26 @@ func _ready() -> void:
 	_painter.draw.connect(_paint)
 	_picture.add_child(_painter)
 	_brush = _make_brush()
-	# The ground is there already; this only repaints it.
+	_cover()
+
+
+## The ground is there already; this only repaints it.
+func _cover() -> void:
+	_glacier = get_parent().get_node(^"Glacier")
 	_glacier.set_surface_override_material(_glacier.mesh.get_surface_count() - 1, _make_material(false))
 	(get_parent().get_node(^"Course/Ice") as MeshInstance3D).material_override = _make_material(true)
 	for track: Dictionary in get_parent().get_node(^"Course").tracks:
 		for stretch in Course.stretches(track):
 			_tracks.append(Course.corners(track, stretch[0], stretch[1]))
+
+
+func _is_used() -> bool:
+	return _game.map == get_parent()
+
+
+## Whether something is close enough to bother with.
+func _is_near(_thing: Node3D) -> bool:
+	return true
 
 
 func _make_material(on_ice: bool) -> ShaderMaterial:
@@ -78,12 +92,12 @@ func _make_material(on_ice: bool) -> ShaderMaterial:
 func _process(_delta: float) -> void:
 	if _game == null:
 		_game = get_tree().get_first_node_in_group(&"match") as Match
-	if _game and _game.map == get_parent():
+	if _game and _is_used():
 		if _game.state.round_number != _round:
 			_round = _game.state.round_number
 			_freshen()
 		for player: Player in _game.player_holder.get_children():
-			var shows := player.is_seen() and player.form != Player.Form.GHOST
+			var shows := _is_near(player) and player.is_seen() and player.form != Player.Form.GHOST
 			var limp := player.limp_model()
 			if shows and limp:
 				_drag_body(limp)
@@ -91,12 +105,14 @@ func _process(_delta: float) -> void:
 			else:
 				_spray(player, shows and _plough(player, player.global_position, PLAYER_RADIUS))
 		for item: Node3D in _game.item_holder.get_children():
-			if item is Pig:
+			if not _is_near(item):
+				_last.erase(item.get_instance_id())
+			elif item is Pig:
 				_drag_pig(item)
 			else:
 				_drag(item)
 		for bit: RigidBody3D in _game.debris.get_children():
-			if not bit.sleeping:
+			if not bit.sleeping and _is_near(bit):
 				_drag(bit)
 	if _marks or _wipes:
 		if _wipes:
