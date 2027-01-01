@@ -53,7 +53,7 @@ var players: Dictionary = {}
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner, health}]. Broken ones, with no health, stay listed: they return next round.
-## `looted` is true once someone has got the chest that stood on it. Those that grow also have {kills}: how many players their enemies have killed in this match.
+## `looted` is true once someone has got the chest that stood on it. Those that grow also have {kills}: how many players died infected by their enemies in this match.
 var props: Array = []
 ## Items lying around to be picked up: [{uid, id, at, yaw}]
 ## Chests also have {from}: uid of the prop they came from.
@@ -738,14 +738,15 @@ func note_bite(player_id: int, biter: Dictionary) -> void:
 		return
 	var home: int = biter.get("home", 0)
 	if not player.alive:
-		count_kill(home)
-		player.turning = {id = Registry.statuses[id].turns_into, left = TURN_SECONDS, by = biter.get("owner", 0), home = home}
+		if player.turning.is_empty(): # They weren't infected yet.
+			_infect_to_death(player, Registry.statuses[id].turns_into, biter.get("owner", 0), home)
 	elif player.statuses.has(id):
 		player.statuses[id].home = home
 
 
-## Adds to the enemies that come out of a prop in the next round.
-func count_kill(home: int) -> void:
+## Has a dead player become an enemy soon, which also adds one to those that come out of the prop where it began, from the next round on.
+func _infect_to_death(player: Dictionary, id: StringName, by: int, home: int) -> void:
+	player.turning = {id = id, left = TURN_SECONDS, by = by, home = home}
 	for placed: Dictionary in props:
 		if placed.uid == home:
 			placed.kills = placed.get("kills", 0) + 1
@@ -1038,7 +1039,7 @@ func give_status(holder: Dictionary, id: StringName, by := 0) -> bool:
 
 
 ## Counts down every status. Returns what became of them: {player} or {pig}, and the {amount} it hurts them,
-## {by} whom and which {death} that is, and the {home} of an infection. The amount is 0 for one that just ended or healed them.
+## {by} whom and which {death} that is. The amount is 0 for one that just ended or healed them.
 ## {blast} is the item to blow up like, if that is how it ends.
 func run_statuses(delta: float) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
@@ -1065,8 +1066,6 @@ func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Arr
 		if def.damage > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death, status = id}))
-			if status.has("home"):
-				events[-1].home = status.home
 		elif def.heal > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			holder.health = mini(rules.max_health, holder.health + def.heal)
@@ -1540,7 +1539,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 		player.back = LOBBY_RESPAWN
 		for id: StringName in player.statuses:
 			if Registry.statuses[id].turns_into != &"":
-				player.turning = {id = Registry.statuses[id].turns_into, left = TURN_SECONDS, by = player.statuses[id].by, home = player.statuses[id].get("home", 0)}
+				_infect_to_death(player, Registry.statuses[id].turns_into, player.statuses[id].by, player.statuses[id].get("home", 0))
 		player.statuses = {}
 	if not player.alive and by != player_id and players.has(by):
 		if not rules.builder_vs_runners or is_builder(player_id) and is_runner(by):

@@ -944,7 +944,7 @@ func test_an_infection_never_ends_and_makes_zombies() -> void:
 	check(not state.turn(3, Vector3.ZERO, 0.0, 60.0), "was healthy")
 
 
-func test_an_infested_graveyard_grows_by_whoever_it_killed() -> void:
+func test_an_infested_graveyard_grows_by_whoever_it_turned() -> void:
 	var state := _match_with(4)
 	_start_placing(state)
 	var map := _map()
@@ -956,13 +956,12 @@ func test_an_infested_graveyard_grows_by_whoever_it_killed() -> void:
 	var zombie: Dictionary = state.items[0]
 	state.damage(1, 1000, 4) # By its hands.
 	state.note_bite(1, zombie)
-	state.give_status(state.players[2], &"infected", 4) # By its infection.
+	state.give_status(state.players[2], &"infected", 4) # Infected, and then by something else.
 	state.note_bite(2, zombie)
-	var events := state.run_statuses(1.0)
-	check_equal(events[0].home, zombie.home)
-	state.damage(2, 1000, 4)
-	state.count_kill(events[0].home)
+	state.damage(2, 1000)
 	check(state.turn(1, Vector3.ZERO, 0.0, 5.0) and state.turn(2, Vector3.ZERO, 0.0, 5.0), "both turn")
+	state.give_status(state.players[3], &"infected", 4)
+	state.note_bite(3, state.items[-1])
 	state.damage(3, 1000, 4)
 	state.note_bite(3, state.items[-1]) # Those count for it too.
 	state._begin_pick(Registry.props)

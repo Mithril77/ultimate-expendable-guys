@@ -1333,8 +1333,7 @@ func _run_statuses(delta: float) -> void:
 		if event.amount == 0:
 			continue
 		if event.has("player"):
-			if damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status) and not state.players[event.player].alive:
-				state.count_kill(event.get("home", 0))
+			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status)
 			continue
 		for found in _pigs():
 			if is_same(found.pig, event.pig):

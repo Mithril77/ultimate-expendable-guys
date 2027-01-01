@@ -4,7 +4,9 @@ extends SkeletonModel
 ## or gets up from where a player died, in their clothes. It goes limp like a ragdoll. Only for show: each machine works out its own.
 
 const SKIN: CosmeticDef = preload("res://content/items/zombie/skin.tres")
-const IRIS := Color("d8dfa0")
+const IRIS := Color("7dff4a")
+const HIS_EYE := Vector3(0.0395, 1.680, -0.1) ## Where its right eye is, standing.
+const HER_EYE := Vector3(0.039, 1.562, -0.056)
 ## What those from a grave wear. `look` in its state picks one.
 const LOOKS: Array[Dictionary] = [
 	{female = false, upper = &"ragged_tunic", lower = &"ragged_trousers", under = &"thrall", hair_color = &"hair_dark_grey", hair = &"shaggy_hair"},
@@ -53,6 +55,9 @@ func _ready() -> void:
 	_twitch = Vector2(0.8, 2.6)
 	_twitch_rate = 5.0
 	_hunch = 8.0
+	_eye_at = HER_EYE if _female else HIS_EYE
+	_ember = Color("9dff5c")
+	_halo = Color(0.2, 1.0, 0.08)
 	_skeleton.add_child(_get_up)
 	_skeleton.add_child(_half_turns)
 	_get_up.seconds = STRETCH
@@ -68,6 +73,7 @@ func _ready() -> void:
 	face.set_shader_parameter(&"iris_shade", IRIS * 0.8)
 	for drape: Drape in _skeleton.find_children("*", "Drape", false, false):
 		_skeleton.move_child(drape, -1) # After the body has moved.
+	_light_eyes()
 	_start_moving()
 	if mood == Mood.AWAKE:
 		_rise()

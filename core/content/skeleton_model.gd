@@ -60,6 +60,9 @@ var _reaching: Dictionary = REACHING ## when it is after someone.
 var _twitch := TWITCH
 var _twitch_rate := 28.0 ## How suddenly its head goes.
 var _hunch := HUNCH
+var _eye_at := SOCKET
+var _ember := Color("ff2a12") ## What its eyes are like, and
+var _halo := Color(1.0, 0.1, 0.03) ## what they shine.
 var _worn: MeshInstance3D
 
 @onready var _skeleton: Skeleton3D = find_children("*", "Skeleton3D")[0]
@@ -69,10 +72,7 @@ var _worn: MeshInstance3D
 func _ready() -> void:
 	_start_moving()
 	_worn = BONES.attach(_skeleton)
-	var holder := BoneAttachment3D.new()
-	_skeleton.add_child(holder)
-	holder.bone_name = "head"
-	holder.add_child(_make_eyes(Vector3.ZERO))
+	_light_eyes()
 	if _cut_up.is_empty():
 		_cut_up = _split(_worn)
 	if mood == Mood.AWAKE:
@@ -83,6 +83,13 @@ func _ready() -> void:
 		_rise()
 	else:
 		_fall_apart()
+
+
+func _light_eyes() -> void:
+	var holder := BoneAttachment3D.new()
+	_skeleton.add_child(holder)
+	holder.bone_name = "head"
+	holder.add_child(_make_eyes(Vector3.ZERO))
 
 
 func _start_moving() -> void:
@@ -221,7 +228,7 @@ func _make_eyes(middle: Vector3) -> Node3D:
 	eyes.transform = Transform3D(Basis.IDENTITY, -middle) * _skeleton.get_bone_global_rest(_skeleton.find_bone("head")).affine_inverse()
 	var ember := StandardMaterial3D.new()
 	ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ember.albedo_color = Color("ff2a12")
+	ember.albedo_color = _ember
 	var ball := SphereMesh.new()
 	ball.radius = 0.011
 	ball.height = 0.022
@@ -229,8 +236,8 @@ func _make_eyes(middle: Vector3) -> Node3D:
 	ball.rings = 4
 	ball.material = ember
 	var fade := Gradient.new()
-	fade.set_color(0, Color(1.0, 0.1, 0.03, 0.75))
-	fade.set_color(1, Color(1.0, 0.0, 0.0, 0.0))
+	fade.set_color(0, Color(_halo, 0.75))
+	fade.set_color(1, Color(_halo, 0.0))
 	var picture := GradientTexture2D.new()
 	picture.gradient = fade
 	picture.width = 32
@@ -252,7 +259,7 @@ func _make_eyes(middle: Vector3) -> Node3D:
 			var eye := MeshInstance3D.new()
 			eye.mesh = mesh
 			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			eye.position = SOCKET * Vector3(side, 1, 1) + (Vector3.FORWARD * 0.01 if mesh == halo else Vector3.ZERO)
+			eye.position = _eye_at * Vector3(side, 1, 1) + (Vector3.FORWARD * 0.01 if mesh == halo else Vector3.ZERO)
 			eyes.add_child(eye)
 	return eyes
 
