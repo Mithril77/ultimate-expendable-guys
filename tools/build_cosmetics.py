@@ -1639,15 +1639,6 @@ def baggy_jeans():
     return trousers(legs, folds, paint, waist=.976)
 
 
-def muscle_tones(p, n, soft):
-    """The muscles that show through tight cloth: the skin's own light and dark, a step up or down, from 0 to 5."""
-    ramp = np.array([rgb(c) for c in SKIN])
-    ramp = np.concatenate([ramp, ramp * .78 + BLOOD * .22])
-    under = paint_skin(p, n, soft, np.zeros(len(p), bool)).astype(float)
-    tone = np.argmin(np.linalg.norm(under[:, None] - ramp[None], axis=2), axis=1) % len(SKIN)
-    return np.where((np.hypot(p[:, 0], p[:, 2] - 1.066) < .02) & (n[:, 1] > .3), 3, tone)  # But no navel.
-
-
 def compression_shirt():
     """A tight, short-sleeved shirt: the body's own polygons, let out a little, so it moves just like the skin."""
     called = {i: name for name, i in body.points.items()}
@@ -1706,8 +1697,13 @@ def compression_shirt():
 
     def paint(p, n, soft, _):
         side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        tone = muscle_tones(p, n, soft)
+        # The muscles underneath show through: the skin's own light and dark, a step up or down.
+        ramp = np.array([rgb(c) for c in SKIN])
+        ramp = np.concatenate([ramp, ramp * .78 + BLOOD * .22])
+        under = paint_skin(p, n, soft, np.zeros(len(p), bool)).astype(float)
+        tone = np.argmin(np.linalg.norm(under[:, None] - ramp[None], axis=2), axis=1) % len(SKIN)
         deep = np.floor(forward * DENSITY + .5)
+        tone = np.where((np.hypot(side, z - 1.066) < .02) & (n[:, 1] > .3), 3, tone)  # But no navel.
         down = ((np.stack([side, forward, z], 1) - shoulder) @ (elbow - shoulder)) / (elbow - shoulder).length_squared
         tone = np.where((side < .2) & (np.abs(n[:, 0]) > .6) & (deep == -1) & (z < 1.28), 1, tone)  # The side seam.
         tone = np.where((side > .215) & (down > .47) & (down < .50), 1, tone)
@@ -2018,9 +2014,9 @@ def band_tee():
     cuff = sum((body.verts[body.points["arm2" + k]].lerp(body.verts[body.points["arm3" + k]], .72) for k in "pqrstv"), Vector()) / 6
 
     def paint(p, n, soft, _):
-        tone, sleeve, along = tee_tones(p, n, neck, .905, .200, shoulder, cuff)
-        muscles = np.array([1, 2, 2, 3, 3, 4])[muscle_tones(p, n, soft)]
-        return print_tee(p, n, (np.where(tone == 3, muscles, tone), sleeve, along), 176)
+        flat = n.copy()
+        flat[:, 2] = np.maximum(n[:, 2], -.3)  # Thin cloth: no painted shadow under the chest.
+        return print_tee(p, n, tee_tones(p, flat, neck, .905, .200, shoulder, cuff), 176)
 
     return points, polygons, paint, second, weights
 

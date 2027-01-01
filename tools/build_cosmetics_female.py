@@ -1949,16 +1949,22 @@ def fitted_tee(collar=(.40,) * 7, tucked=False):
         if tucked:
             for name in points:  # Closer to her skin towards the bottom, to stay inside what she wears below.
                 if name.startswith(("waist", "navel", "band", "side")):
-                    points[name] = points[name].lerp(body.verts[body.points[name]], .3 if name.startswith("waist") else .6)
+                    points[name] = points[name].lerp(body.verts[body.points[name]], .6)
             for row in ("rib", "mid", "hip", "over", "lap", "hem"):
                 del rows[row]
-            rows["low"] = (1.205, {"chest": .85, "spine": .15}, ((0, .1080), (.036, .1090), (.078, .1020), (.114, .066), (.118, -.010), (.108, -.070), (.066, -.090), (0, -.085)))
+            # Round over the bust, and then hanging a little clear of the hollow under it.
+            rows |= {"up": (1.292, {"chest": 1}, ((0, .1060), (.036, .1120), (.078, .1135), (.120, .0900))),
+                     "bust": (1.256, {"chest": 1}, ((0, .1230), (.036, .1265), (.080, .1275), (.1270, .0910))),
+                     "below": (1.222, {"chest": 1}, ((0, .1200), (.036, .1230), (.080, .1215), (.1235, .0840))),
+                     "low": (1.190, {"chest": .85, "spine": .15}, ((0, .1160), (.036, .1180), (.076, .1130), (.1165, .072), (.1165, -.010), (.104, -.062), (.063, -.078), (0, -.072)))}
+            for name, (x, y) in {"rib0": (0, .0165), "rib1": (.006, .0185), "rib2": (.007, .016), "rib3": (.007, 0), "rib4": (.004, 0), "rib5": (.003, -.005), "rib6": (0, -.005)}.items():
+                points[name] += Vector((x, y, 0))
         for row, (z, weight, spots) in rows.items():
             for i, (x, y) in enumerate(spots):
                 points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
         panel = Cloth()
         panel.points = points
-        for line in """
+        lines = """
 clav0 clav1 high1 high0
 clav1 clav2 high2 high1
 clav2 arm1p high2
@@ -1978,7 +1984,14 @@ arm2p arm2v low4
 arm2v arm2t low5 low4
 arm2t blade2 low6 low5
 blade2 blade3 low7 low6
-""".strip().splitlines() + (["low0 low1 rib0", "low1 low2 rib1 rib0"] + [f"low{i + 1} low{i + 2} rib{i + 1} rib{i}" for i in range(1, 6)] if tucked else  # From there down, her own shape.
+""".strip()
+        if tucked:  # Two more rows, over and under the bust.
+            for old, new in (("top0 top1 bust1 bust0", "top0 top1 up1 up0\nup0 up1 bust1 bust0"), ("top1 top2 bust2 bust1", "top1 top2 up2 up1\nup1 up2 bust2 bust1"),
+                             ("top2 top3 bust3 bust2", "top2 top3 up3 up2\nup2 up3 bust3 bust2"), ("top3 arm1p arm2p bust3", "top3 arm1p arm2p up3\nup3 arm2p bust3"),
+                             ("bust0 bust1 low1 low0", "bust0 bust1 below1 below0\nbelow0 below1 low1 low0"), ("bust1 bust2 low2 low1", "bust1 bust2 below2 below1\nbelow1 below2 low2 low1"),
+                             ("bust2 bust3 low3 low2", "bust2 bust3 below3 below2\nbelow2 below3 low3 low2"), ("bust3 arm2p low4 low3", "bust3 arm2p below3\nbelow3 arm2p low4 low3")):
+                lines = lines.replace(old, new)
+        for line in lines.splitlines() + (["low0 low1 rib0", "low1 low2 rib1 rib0"] + [f"low{i + 1} low{i + 2} rib{i + 1} rib{i}" for i in range(1, 6)] if tucked else  # From there down, her own shape.
                                             [f"{a}{i} {a}{i + 1} {b}{i + 1} {b}{i}" for a, b in (("low", "rib"), ("rib", "mid"), ("mid", "hip"), ("hip", "over"), ("over", "lap"), ("lap", "hem")) for i in range(7)]):
             panel.face(line, 0, (.01, -.010, 1.25))
         panel.clear(0, 1.165 if tucked else .97, 1.385, THICK, arms=False)
@@ -1997,7 +2010,7 @@ def band_tee():
 
     def paint(p, n, soft, _):
         flat = n.copy()
-        flat[:, 2] = np.where(n[:, 1] < -.3, np.maximum(n[:, 2], -.3), n[:, 2])  # No shadow across the small of her back.
+        flat[:, 2] = np.maximum(n[:, 2], -.3)  # Thin cloth: no painted shadow under the bust or across her back.
         return cosmetics.print_tee(p, n, tones(p, flat), 167)
 
     return points, polygons, paint, None, weights
