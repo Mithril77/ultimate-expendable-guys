@@ -4,7 +4,7 @@ extends Camera3D
 
 const CameraRig := preload("res://core/player/camera_rig.gd")
 const SPEED := 12.0
-const FAST := 2.5 ## Times as fast with sprint held.
+const FAST := 5.0 ## Times as fast with sprint held.
 
 var game: Match
 var watched: Player ## Whoever it follows, or null while flying.
