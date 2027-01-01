@@ -15,6 +15,8 @@ const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"killed_by_skeleton": {title = "Bone Appetit", description = "Get killed by a skeleton."},
 	&"beat_sir_square": {title = "Fair and Square", description = "Finish Sir Square on the arcade machine."},
 	&"survive_pig_panic": {title = "Hog Wild", description = "Last 6 minutes in Pig Panic on the arcade machine."},
+	&"win_ivory_keep": {title = "King of the Castle", description = "Win Fast Food Feud for Ivory Keep, on the red team."},
+	&"win_colbys": {title = "Employee of the Month", description = "Win Fast Food Feud for Colby's, on the blue team."},
 }
 
 
@@ -81,7 +83,7 @@ static func achieved(achievement: StringName) -> bool:
 static func rewards(achievement: StringName) -> String:
 	var found: Dictionary[String, bool] = {}
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.achievement == achievement and def.id == def.base:
+		if def.given_by(achievement) and def.id == def.base:
 			found[def.display_name] = true
 	return ", ".join(found.keys())
 
@@ -94,7 +96,7 @@ static func achieve(achievement: StringName) -> StringName:
 		file.save(FILE)
 	var found := &""
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.achievement == achievement and def.id == def.base and unlock(def.id):
+		if def.given_by(achievement) and def.id == def.base and unlock(def.id):
 			found = def.id
 	return found
 

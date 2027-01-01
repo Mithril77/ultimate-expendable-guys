@@ -24,6 +24,8 @@ extends Resource
 @export var pig_basketball := false
 ## For Team Deathmatch: a place for each of two teams to start, and no finish.
 @export var team_deathmatch := false
+## What winning a match on it achieves, if that is special: for Red, then for Blue.
+@export var team_achievements: Array[StringName] = []
 
 ## For races: a long course from a starting row to a finish line.
 @export var race := false

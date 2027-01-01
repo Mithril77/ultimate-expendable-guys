@@ -60,6 +60,16 @@ func test_achievement_cosmetics_stay_out_of_chests() -> void:
 func test_achievement_cosmetics_are_listed() -> void:
 	for def: CosmeticDef in Registry.cosmetics.values():
 		check(def.achievement == &"" or Collection.ACHIEVEMENTS.has(def.achievement), "%s: no such achievement" % def.id)
+		check(def.other_achievement == &"" or Collection.ACHIEVEMENTS.has(def.other_achievement), "%s: no such achievement" % def.id)
+
+
+func test_winning_fast_food_feud_gives_the_uniform_of_that_side() -> void:
+	var given: Array[StringName] = Registry.maps[&"fast_food_feud"].team_achievements
+	check_equal(given, [&"win_ivory_keep", &"win_colbys"] as Array[StringName])
+	for team in 2:
+		var chain: String = ["ivory_keep", "colbys"][team]
+		for piece: String in ["%s_visor" % chain, "%s_polo" % chain, "khakis", "female/%s_polo" % chain, "female/khakis"]:
+			check(Registry.cosmetics[StringName(piece)].given_by(given[team]), "%s: not given by %s" % [piece, given[team]])
 
 
 func test_cosmetics_fit_the_body() -> void:

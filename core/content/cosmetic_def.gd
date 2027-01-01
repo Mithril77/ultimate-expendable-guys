@@ -26,6 +26,7 @@ const TO_HER_HEAD := Transform3D(Basis(Vector3(0.93, 0, 0), Vector3(0, 0.93, 0),
 @export var starter := false ## Everyone owns it from the start. Anything else has to be unlocked, one colour at a time.
 @export var archived := false ## Out of the loot chests, so only the debug key gives it. Whoever has it already keeps it.
 @export var achievement := &"" ## What unlocks it, instead of the loot chests. Match gives it out, through Collection.achieve().
+@export var other_achievement := &"" ## Another that unlocks it too, for a piece that two sets share.
 @export var bone := &"head"
 @export var scene: PackedScene ## None if it is only a colour or painted on: eyes, skin, hair colours, faces, undergarments, or the eyebrows of someone bald.
 @export var skin: Texture2D ## Only for what is painted on, which has no scene. Laid out like the body. For skin colours, the bare body. For undergarments and faces, only the cloth or the paint, see-through elsewhere.
@@ -58,6 +59,10 @@ var texture_upper: Texture2D ## Null for the model's own.
 var swatch := Color.BLACK
 
 static var _dyed: Dictionary[String, Texture2D] = {} ## Hair and beards in every colour seen so far.
+
+
+func given_by(what: StringName) -> bool:
+	return what != &"" and what in [achievement, other_achievement]
 
 
 ## Whether this body can choose it.
