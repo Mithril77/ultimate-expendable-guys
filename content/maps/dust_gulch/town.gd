@@ -2,6 +2,7 @@ extends Node3D
 ## Two rows of five wooden houses along a street that leads into the open ground south of them, and the canyon round it all.
 
 const Kit := preload("res://content/modes/racers/kit.gd")
+const Furniture := preload("res://content/maps/dust_gulch/furniture.gd")
 const BOARDS := preload("res://content/maps/dust_gulch/boards.png")
 const ROCK := preload("res://content/maps/dust_gulch/sandstone.png")
 const SIGNS := preload("res://content/maps/dust_gulch/signs.png")
@@ -10,7 +11,7 @@ const PAINT := preload("res://content/maps/downtown_dash/paint.png")
 const HALF := 4.0 ## A house is two tiles wide and deep,
 const ROOF := 4.0 ## and one high.
 const THICK := 0.2
-const TABLE := Vector3(-2.7, 1.0, -2.2) ## The middle of its top, in a house.
+const TABLE := Vector3(-3.35, 1.0, 0.0) ## The middle of its top, in a house.
 const SIGN_CELL := Vector2(5.5, 1.125) ## Metres that each has in signs.png.
 const DOOR := 2.5 ## The height of doors and windows.
 
@@ -23,7 +24,7 @@ const BONE := Color("e6dcc0")
 const CLOTH := Color("d9cba8")
 const SANDSTONE := Color("e0a06c")
 
-## The room is the same in all of them. `z` is the middle, and `west` the side of the street. `front` is the shape of the false front and `top` its
+## The room and where things stand in it are the same in all of them, and furniture.gd has what suits each. `z` is the middle, and `west` the side of the street. `front` is the shape of the false front and `top` its
 ## height. `windows` are those beside the front door, as [from, to, sill], and `left` and `right` how far forward those in the sides are:
 ## never the same as the one they look out at, or the one opposite. `sign` is how long the sign is and `tilt` how crooked, in degrees.
 const HOUSES: Array[Dictionary] = [
@@ -101,18 +102,13 @@ func _house(place: Transform3D, house: Dictionary) -> void:
 	_wall(place, PI, tint, [[1.0, 2.6, 0.0]])
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
-			kit.box(&"boards", place, Vector3(x * 3.92, 0, z * 3.92), Vector3(0.26, ROOF - 0.01, 0.26), TRIM)
+			kit.box(&"boards", place, Vector3(x * 3.95, 0, z * 3.95), Vector3(0.26, ROOF - 0.01, 0.26), TRIM)
 	_front(place, house)
 	_sign(place, house)
 	_porch(place, house.porch, tint)
 	for extra: StringName in house.extras:
 		call("_add_" + extra, place, house)
-	# What is inside, clear of the middle, where someone starts.
-	_box(&"boards", place, TABLE + Vector3.DOWN * 0.1, Vector3(1.7, 0.1, 1.0), WOOD)
-	for x: float in [-3.4, -2.0]:
-		kit.box(&"boards", place, Vector3(x, 0.1, -2.2), Vector3(0.12, 0.8, 0.8), OLD_WOOD)
-	_crate(place.translated_local(Vector3(3.1, 0.1, 1.0)), 0.9)
-	_barrel(place.translated_local(Vector3(-3.2, 0.1, 2.9)), 1.0)
+	Furniture.new(kit).fill(place, house, TABLE)
 
 
 ## One side of a house, turned `turn` from its front. Each hole is [from, to, height of its sill], and all end at DOOR.
@@ -131,9 +127,9 @@ func _wall(house: Transform3D, turn: float, tint: Color, holes: Array) -> void:
 		if hole[2] > 0.0:
 			_planks(place, Vector3(middle, 0, z), Vector3(wide, hole[2], THICK), tint)
 			kit.box(&"boards", place, Vector3(middle, hole[2] - 0.08, z + 0.05), Vector3(wide + 0.3, 0.1, THICK + 0.1), TRIM)
-		for x: float in [hole[0] - 0.07, hole[1] + 0.07]:
+		for x: float in [hole[0] - 0.06, hole[1] + 0.06]: # A little into the opening, or the two flicker.
 			kit.box(&"boards", place, Vector3(x, hole[2], z), Vector3(0.14, DOOR - hole[2], THICK + 0.08), TRIM)
-		kit.box(&"boards", place, Vector3(middle, DOOR, z), Vector3(wide + 0.3, 0.16, THICK + 0.08), TRIM)
+		kit.box(&"boards", place, Vector3(middle, DOOR - 0.015, z), Vector3(wide + 0.3, 0.16, THICK + 0.08), TRIM)
 	_planks(place, Vector3(0, DOOR, z), Vector3(half * 2.0, ROOF - THICK - DOOR, THICK), tint)
 
 

@@ -28,5 +28,5 @@ func _lay_weapon(game: Match, place: Transform3D) -> void:
 		if game.state.is_builder_weapon(Registry.props[id]) and not Registry.items[Registry.props[id].item].is_skateboard:
 			crates[id] = Registry.props[id]
 	var weapon: StringName = Registry.props[game.state._random_prop(crates)].item
-	game.state._add_item(weapon, place * Town.TABLE, place.basis.get_euler().y)
+	game.state._add_item(weapon, place * Town.TABLE, place.basis.get_euler().y + PI / 2.0) # Along the table.
 	game._dirty = true
