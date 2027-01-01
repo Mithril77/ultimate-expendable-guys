@@ -117,6 +117,12 @@ func _add_block(blocks: Array[Dictionary], entry: Array, at: float) -> void:
 
 
 func _write_title(state: MatchState) -> void:
+	_write_result(state)
+	if state.rules.round_chests and state.phase == MatchState.Phase.MATCH_OVER:
+		_subtitle = "Every round won gave a %s!" % Registry.items[Match.WIN_CHEST].display_name
+
+
+func _write_result(state: MatchState) -> void:
 	if state.rules.builder_vs_runners:
 		var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
 		if state.phase == MatchState.Phase.MATCH_OVER:

@@ -125,9 +125,13 @@ func _physics_process(delta: float) -> void:
 		_dirty = true
 		if before == MatchState.Phase.LOBBY and state.phase != before:
 			_sync_players() # Those sitting out lose their bodies before anything looks for them.
+		if before != state.phase and state.phase == MatchState.Phase.SCORE and state.rules.round_chests:
+			for id in state.round_winners():
+				_receive_chest.rpc_id(id, WIN_CHEST)
 		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
 			for id in state.winners():
-				_receive_chest.rpc_id(id, WIN_CHEST)
+				if not state.rules.round_chests:
+					_receive_chest.rpc_id(id, WIN_CHEST)
 				_receive_achievement.rpc_id(id, &"win_match")
 			for id: int in state.players:
 				_receive_achievement.rpc_id(id, &"play_match")

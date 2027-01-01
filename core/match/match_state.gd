@@ -279,6 +279,20 @@ func winners() -> Array[int]:
 	return result
 
 
+## Who won the round that just ended: the last one standing, or a whole side in Builder vs Runners, where the runners need
+## someone to make it alive. Only for modes with `round_chests`.
+func round_winners() -> Array[int]:
+	var result: Array[int] = []
+	if rules.builder_vs_runners:
+		if runner_ids().any(func(id: int) -> bool: return players[id].finished and players[id].alive):
+			result.assign(runner_ids())
+		elif players.has(builder_id):
+			result.append(builder_id)
+	elif rules.deal_seconds > 0.0 and living_ids().size() == 1:
+		result.assign(living_ids())
+	return result
+
+
 func has_winner() -> bool:
 	if rules.builder_vs_runners:
 		return team_score >= score_goal

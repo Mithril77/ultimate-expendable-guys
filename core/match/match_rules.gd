@@ -58,6 +58,8 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var over_seconds := 12.0
 @export var max_health := 100
 @export var win_points := 1
+## A chest for everyone who wins a round, as often as they do, instead of one for winning the match.
+@export var round_chests := false
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.
 @export var finish_points := 5
 @export var first_points := 1
