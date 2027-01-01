@@ -8,6 +8,7 @@ const FILE := "user://collection.cfg"
 ## What the website on the laptop lists. A cosmetic's `achievement` is one of these.
 const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"extract_pig": {title = "Bring Home the Bacon", description = "Reach the finish alive with the pig."},
+	&"extract_pony": {title = "Ride Off into the Sunset", description = "Reach the finish alive with the pony."},
 }
 
 

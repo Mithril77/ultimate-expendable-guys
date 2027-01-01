@@ -9,6 +9,7 @@ display_name = "Patchwork Horse Hat"
 slot = &"hat"
 shared = true
 rarity = 1
+achievement = &"extract_pony"
 hair_fit = 2
 hides_beard = true
 bone = &"head"

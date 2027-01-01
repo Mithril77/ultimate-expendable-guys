@@ -593,8 +593,9 @@ func _finish(id: int) -> void:
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if state.players[id].alive and state.stolen_hat(id) != &"":
 			_receive_hat.rpc_id(id, state.stolen_hat(id))
-		if state.players[id].alive and state.players[id].brought == &"pig":
-			_receive_achievement.rpc_id(id, &"extract_pig")
+		var animal: StringName = state.players[id].brought
+		if state.players[id].alive and animal in [&"pig", &"pony"]:
+			_receive_achievement.rpc_id(id, StringName("extract_%s" % animal))
 		if _carrying.has(id):
 			_finish(_carrying[id])
 
