@@ -163,7 +163,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants", "colbys_polo", "ivory_keep_polo", "khakis"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -1889,9 +1889,9 @@ blade2 blade3 low7 low6
     return points, polygons, paint, None, weights
 
 
-def band_tee():
-    """A skintight T-shirt that ends right at the waistline, with short, snug sleeves and the print of a band from the lobby's posters.
-    It is pulled straight across the bust and follows her down to the waist, with her skin under it."""
+def fitted_tee(collar=(.40,) * 7):
+    """A skintight T-shirt that ends right at the waistline, with short, snug sleeves. collar: how far below the neck it starts, from the front round.
+    Returns its points, polygons and weights, the spots along the collar, and tee_tones() for it. It is pulled straight across the bust and follows her down to the waist, with her skin under it."""
     THICK = .003
     parts = ("base", "clav", "trap", "blade", "sternum", "pec", "under", "rib", "waist", "bust", "arm0", "arm1", "arm2", "arm3")
     called = {i: name for name, i in body.points.items()}
@@ -1906,7 +1906,7 @@ def band_tee():
             weights[name] = {bone: w for bone in both if (w := weights[name].get(bone, 0) * (1 - t) + weights[to].get(bone, 0) * t) > .001}
 
         for i in range(7):  # The collar, a little below the neck.
-            move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], .40)
+            move(f"base{i}", ("clav0", "clav1", "clav2", "trap0", "trap1", "blade0", "blade1")[i], collar[i])
         # The sleeves are snug, and only stand off a little at the end.
         for row, by, t in (("arm1", .004, 0), ("arm2", .007, 0), ("arm3", .012, .12)):
             here = {k: body.verts[body.points[row + k]].lerp(body.verts[body.points[row[:3] + str(int(row[3]) + 1) + k]], t) for k in "pqrstv" if row + k in points}
@@ -1963,8 +1963,29 @@ blade2 blade3 low7 low6
         return [tuple(f) for f in panel.polygons]
 
     points, polygons, weights = second_skin(chosen, THICK, reshape, 1.260)
-    paint = lambda p, n, soft, _: cosmetics.print_tee(p, n, necks, .966, .126, ends["shoulder"], ends["sleeve"], 167)
-    return points, polygons, paint, None, weights
+    return points, polygons, weights, necks, lambda p, n: cosmetics.tee_tones(p, n, necks, .966, .126, ends["shoulder"], ends["sleeve"])
+
+
+def band_tee():
+    """The fitted T-shirt, with the print of a band from the lobby's posters."""
+    points, polygons, weights, _, tones = fitted_tee()
+    return points, polygons, lambda p, n, soft, _: cosmetics.print_tee(p, n, tones(p, n), 167), None, weights
+
+
+def work_polo(chain):
+    """The fitted T-shirt with the folded collar of his."""
+    points, polygons, weights, necks, tones = fitted_tee((.85, .45, .30, .30, .30, .30, .30))
+    order = [min(range(len(points)), key=lambda i: (points[i] - Vector(at)).length) for at in necks]
+    kinds = cosmetics.polo_collar(points, polygons, weights, order, .80)
+    return points, polygons, cosmetics.polo_paint(chain, kinds, tones, necks[0][2], 171, 163, 8), kinds, weights
+
+
+def colbys_polo():
+    return work_polo("colbys")
+
+
+def ivory_keep_polo():
+    return work_polo("ivory_keep")
 
 
 def baggy_cargos():
@@ -2119,8 +2140,9 @@ def baggy_cargos():
     return cloth.result(paint)
 
 
-def baggy_jeans():
-    """Like his: they fit at the waist, get wider all the way down, and rest on a pair of high-top sneakers."""
+def jeans_cut(rings, collar):
+    """Pants that fit at the waist and rest on a pair of shoes. rings: the legs from the top down, as name -> (height, inside, outside, front, back, tilt, weight).
+    collar: how high the shoes reach. Returns the cloth, and what its stuffs are."""
     cloth = Cloth()
     CLOTH, LINING, SHOE, SOLE = range(4)
     hips = lambda leg: {"hips": 1 - leg, "thigh": leg} if leg else {"hips": 1}
@@ -2141,13 +2163,6 @@ def baggy_jeans():
 
     # The legs, in rings that go on round the inside: front, outside, back, inside.
     corners = ((-.60, .88), (.06, 1), (.72, .72), (1, 0), (.74, -.72), (.08, -1), (-.60, -.88), (-1, -.36), (-1, .36))
-    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
-    rings = {"crotch": (.775, .004, .178, .112, -.126, 0, body.THIGH), "thigh": (.665, .004, .178, .112, -.120, 0, body.THIGH), "over": (.575, .004, .181, .116, -.116, 0, body.THIGH),
-             "knee": (.505, .003, .183, .120, -.114, 0, knee), "under": (.445, .003, .186, .116, -.124, .004, body.SHIN), "shin": (.340, .003, .194, .115, -.138, 0, body.SHIN),
-             "calf": (.235, .002, .197, .115, -.144, .003, body.SHIN),
-             "fold0": (.172, .001, .200, .122, -.149, -.014, body.SHIN), "fold1": (.152, .003, .192, .114, -.141, -.014, body.SHIN),
-             "fold2": (.114, .001, .201, .126, -.150, .012, body.SHIN), "fold3": (.095, .003, .194, .118, -.143, .014, body.SHIN),
-             "hem": (.043, .002, .199, .130, -.152, .036, body.SHIN), "inner": (.075, .018, .130, .070, -.095, .030, body.SHIN)}
     middles = {}
     for name, (z, near, far, front, back, tilt, weight) in rings.items():
         middle = Vector(((near + far) / 2, (front + back) / 2, z))
@@ -2163,13 +2178,41 @@ def baggy_jeans():
             cloth.face(f"{high}{k} {high}{m} {low}{m} {low}{k}", LINING if low == "inner" else CLOTH, inside + Vector((0, 0, .3)) if low == "inner" else inside)
     cloth.clear(CLOTH, .84, .972, arms=False)
     shoe(cloth, {"ankle": (.104, ((.070, .046), (.085, -.016), (.072, -.068), (.046, -.078), (.020, -.068), (.006, -.020), (.024, .048)), body.FOOT),
-                 "collar": (.150, ((.068, .030), (.082, -.020), (.070, -.066), (.046, -.074), (.021, -.066), (.007, -.024), (.027, .032)), body.FOOT),
-                 "rim": (.146, ((.056, .010), (.064, -.022), (.056, -.050), (.046, -.054), (.034, -.050), (.022, -.024), (.036, .010)), body.FOOT)}, SHOE, SOLE, thick=.032, lift=.012)
+                 "collar": (collar, ((.068, .030), (.082, -.020), (.070, -.066), (.046, -.074), (.021, -.066), (.007, -.024), (.027, .032)), body.FOOT),
+                 "rim": (collar - .004, ((.056, .010), (.064, -.022), (.056, -.050), (.046, -.054), (.034, -.050), (.022, -.024), (.036, .010)), body.FOOT)}, SHOE, SOLE, thick=.032, lift=.012)
     cloth.mirror()
+    return cloth, LINING, SHOE, SOLE
+
+
+def baggy_jeans():
+    """Like his: they fit at the waist, get wider all the way down, and rest on a pair of high-top sneakers."""
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.775, .004, .178, .112, -.126, 0, body.THIGH), "thigh": (.665, .004, .178, .112, -.120, 0, body.THIGH), "over": (.575, .004, .181, .116, -.116, 0, body.THIGH),
+             "knee": (.505, .003, .183, .120, -.114, 0, knee), "under": (.445, .003, .186, .116, -.124, .004, body.SHIN), "shin": (.340, .003, .194, .115, -.138, 0, body.SHIN),
+             "calf": (.235, .002, .197, .115, -.144, .003, body.SHIN),
+             "fold0": (.172, .001, .200, .122, -.149, -.014, body.SHIN), "fold1": (.152, .003, .192, .114, -.141, -.014, body.SHIN),
+             "fold2": (.114, .001, .201, .126, -.150, .012, body.SHIN), "fold3": (.095, .003, .194, .118, -.143, .014, body.SHIN),
+             "hem": (.043, .002, .199, .130, -.152, .036, body.SHIN), "inner": (.075, .018, .130, .070, -.095, .030, body.SHIN)}
+    cloth, LINING, SHOE, SOLE = jeans_cut(rings, .150)
 
     def paint(p, n, stuff):
         result = cosmetics.denim(p, n, lambda z: np.full(len(z), .092), (.934, .974), (1, .152, (), .087, .0555), (-.086, .168, .046, .020, .032), stuff == SHOE, stuff == SOLE)
         return np.where((stuff == LINING)[:, None], cosmetics.dye(cosmetics.JEANS, np.full(len(p), 21)), result)
+
+    return cloth.result(paint)
+
+
+def khakis():
+    """Like his: straight, with a crease ironed down the front, resting on a pair of black shoes."""
+    knee = [body.KNEECAP if k < 3 else body.KNEE_CORNER if k in (3, 7, 8) else body.KNEE_CREASE for k in range(9)]
+    rings = {"crotch": (.775, .004, .172, .108, -.122, 0, body.THIGH), "thigh": (.665, .004, .164, .104, -.110, 0, body.THIGH), "over": (.575, .004, .156, .102, -.100, 0, body.THIGH),
+             "knee": (.505, .004, .151, .102, -.094, 0, knee), "under": (.445, .004, .150, .096, -.102, .003, body.SHIN), "shin": (.340, .004, .151, .088, -.114, 0, body.SHIN),
+             "calf": (.210, .004, .150, .086, -.114, .002, body.SHIN), "fold0": (.122, .002, .154, .094, -.122, -.012, body.SHIN), "fold1": (.102, .005, .148, .088, -.116, -.012, body.SHIN),
+             "hem": (.046, .003, .154, .104, -.126, .030, body.SHIN), "inner": (.075, .016, .122, .066, -.090, .026, body.SHIN)}
+    cloth, LINING, SHOE, SOLE = jeans_cut(rings, .130)
+
+    def paint(p, n, stuff):
+        return cosmetics.paint_khakis(p, n, lambda z: np.full(len(z), .080), (.934, .974), (1, .084, .030), stuff == SHOE, stuff == SOLE, stuff == LINING)
 
     return cloth.result(paint)
 

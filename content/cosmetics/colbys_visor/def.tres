@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/colbys_visor/colbys_visor.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Colby's Visor"
+slot = &"hat"
+rarity = 1
+shared = true
+bone = &"head"
+scene = ExtResource("scene")
+swatches = Array[Color]([Color(0.196, 0.420, 0.690, 1)])
