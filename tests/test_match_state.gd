@@ -885,6 +885,16 @@ func test_rats_come_out_of_their_box_every_round() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> int: return item.pig.health), [Registry.items[&"rat"].animal_health, Registry.items[&"rat"].animal_health])
 
 
+func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
+	var state := _fighter_with([&"rat_grenade", &""])
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	var blasts := state.burn_fuses(60.0)
+	check_equal(blasts.size(), 1)
+	check_equal(Registry.items[blasts[0].id].releases, &"rat")
+	state.add_enemy(&"rat", blasts[0].at, 0.0, blasts[0].by)
+	check_equal([state.items[-1].id, state.items[-1].owner, state.items[-1].pig.health], [&"rat", 1, 30])
+
+
 func test_every_animal_that_can_be_brought_to_the_finish_has_a_score_block() -> void:
 	for id: StringName in Registry.items:
 		if Registry.items[id].animal_health > 0 and not Registry.items[id].enemy:

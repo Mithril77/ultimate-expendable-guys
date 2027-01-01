@@ -13,4 +13,3 @@ is_danger = true
 spawns = &"rat"
 spawn_spots = PackedVector3Array(-0.17, 0.03, -0.02, 0.17, 0.03, -0.02)
 health = 200
-rarity = 1

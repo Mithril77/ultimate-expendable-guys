@@ -1193,6 +1193,9 @@ func _explode(first: Dictionary) -> void:
 			state.damage_item(found.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close), blast.by, found.at, chain)
 			if chain.size() > before:
 				_thrown.erase(found.uid)
+		var released: StringName = &"" if blast.has("prop") else Registry.items[blast.id].releases
+		if released != &"":
+			state.add_enemy(released, at + Vector3.UP * 0.1, randf() * TAU, blast.by, Vector3.UP * 6.0)
 		for next_blast in chain:
 			if not next_blast.has("uid") or not _is_spent_prop(next_blast.uid):
 				queue.append(next_blast)

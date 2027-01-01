@@ -49,6 +49,8 @@ PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "7
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
 PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
+PLAIN["firecracker"] = ["3d0a0a", "5e1010", "821614", "a31d18", "bd281f", "d03b2c", "de5743", "ea7f68"]
+PLAIN["duct tape"] = ["3c4a57", "4c5c6b", "5d6f7f", "6e8292", "8095a5", "90a4b3", "a3b7c5", "bccdd8"]
 PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058", "b9946b", "ccab83"]
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
 RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
@@ -2843,6 +2845,40 @@ def rat_leg():
     return [limb((0, -.07, 0), (0, .025, 0), (.014, .03), .026, -.12, "rat"), limb((0, -.074, .014), (0, -.074, -.045), (.015, .021), .008, 0, "rat skin", (0, 1, 0))], False, PROPS.parent / "items/rat", 128
 
 
+def fitted(parts, scale, turn, offset):
+    """Finished parts made smaller, turned and moved, to put one model in another. Their paint goes along."""
+    def along(decal):
+        return lambda image, at: decal(image, (at - offset) @ turn / scale)
+
+    result = []
+    for boards, nails, was, at in parts:
+        for board in boards:
+            board.faces = [(corners * scale, sawn) for corners, sawn in board.faces]
+            board.decal = board.decal and along(board.decal)
+        result.append((boards, nails, turn @ was, turn @ (np.array(at) * scale) + offset))
+    return result
+
+
+def rat_grenade():
+    """The Rat Grenade item: a fat firecracker held at the origin, with a rat duct-taped to its front, looking up."""
+    def label(image, at):
+        y = at[..., 1]
+        image[(abs(y + .115) < .014) | (abs(y - .315) < .014)] = rgb(PLAIN["hay"][5])
+
+    parts = [([Loft([(-.14, 0, 0, .042), (-.13, 0, 0, .05), (.33, 0, 0, .05), (.34, 0, 0, .042)], 0, "firecracker", label)], [], LAID, HERE),
+        ([Loft([(.338, 0, 0, .03), (.346, 0, 0, .026)], .1, "enamel")], [], LAID, HERE),
+        limb((0, .34, 0), (-.012, .39, -.012), .008, .008, .1, "rope"), limb((-.012, .386, -.012), (-.045, .425, -.03), .008, .008, .1, "rope")]
+    rat = rat_body()[0] + rat_head()[0] + rat_eyes()[0]
+    for x, z in ((-.072, -.11), (.072, -.11), (-.08, .12), (.08, .12)):
+        rat += [(boards, nails, turn, np.array(at) + [x, .082, z]) for boards, nails, turn, at in rat_leg()[0]]
+    parts += fitted(rat, .62, np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]]), np.array([0, .16, .03]))
+    for y, size, wide, tilt in ((.085, .13, .68, .005), (.215, .121, .66, -.005)):
+        band = Loft([(y - .02, 0, -.064 - tilt, size), (y + .02, 0, -.064 + tilt, size)], 0, "duct tape", wide=wide)
+        band.faces = band.faces[:8]  # Only the outside.
+        parts.append(([band], [], LAID, HERE))
+    return parts, False, PROPS.parent / "items/rat_grenade", 256
+
+
 SCRAWL = ["XXX...X..XXXXX..XXX", "X..X.X.X...X...X...", "X..X.X.X...X...X...", "XXX.XXXXX..X....XX.", "X.X.X...X..X......X", "X..XX...X..X......X", "X..XX...X..X...XXX."]
 
 
@@ -3227,7 +3263,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
@@ -3241,5 +3277,9 @@ if __name__ == "__main__":
             a, b = np.radians(-45), np.radians(145)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
+        if name == "rat_grenade":
+            a, b = np.radians(-38), np.radians(-50)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 92, np.array([0, .125, .06]))
         if name == "saw_blade":
             half_blades()

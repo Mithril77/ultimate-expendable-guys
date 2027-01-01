@@ -32,6 +32,7 @@ extends Resource
 ## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
 @export var is_grenade := false
 @export var blast: BlastDef ## For bombs, grenades and C4.
+@export var releases := &"" ## An enemy from content/items that jumps out of that blast.
 ## If above 0, an uncarried item can take damage and break when it hits 0; with `blast`, it explodes.
 @export var health := 0
 ## C4: left click throws its brick, which sticks to what it hits, and leaves this item in hand. Right click blows it up, thrown or not.

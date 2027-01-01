@@ -707,9 +707,14 @@ func _let_out(placed: Dictionary) -> void:
 	var def: PropDef = Registry.props[placed.id]
 	for spot in def.spawn_spots:
 		var at: Vector3 = def.transform_at(placed.cell, placed.rot) * spot + Vector3.UP * Registry.items[def.spawns].animal_middle()
-		_add_item(def.spawns, at, placed.rot * PI / 2.0)
-		items[-1].owner = placed.owner
-		_loosen(items[-1], Vector3.ZERO)
+		add_enemy(def.spawns, at, placed.rot * PI / 2.0, placed.owner)
+
+
+## Brings in an enemy with its middle at `at`, that kills for `by`.
+func add_enemy(id: StringName, at: Vector3, yaw: float, by: int, push := Vector3.ZERO) -> void:
+	_add_item(id, at, yaw)
+	items[-1].owner = by
+	_loosen(items[-1], push)
 
 
 ## Notes what a new prop touches, so nothing has to be measured when one breaks.
