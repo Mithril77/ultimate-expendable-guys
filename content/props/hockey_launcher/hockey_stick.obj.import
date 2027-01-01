@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bcx13b5po8fnb"
+path="res://.godot/imported/hockey_stick.obj-2e03c4e3515fdad65c4e324d891bf734.mesh"
+
+[deps]
+
+files=["res://.godot/imported/hockey_stick.obj-2e03c4e3515fdad65c4e324d891bf734.mesh"]
+
+source_file="res://content/props/hockey_launcher/hockey_stick.obj"
+dest_files=["res://.godot/imported/hockey_stick.obj-2e03c4e3515fdad65c4e324d891bf734.mesh", "res://.godot/imported/hockey_stick.obj-2e03c4e3515fdad65c4e324d891bf734.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

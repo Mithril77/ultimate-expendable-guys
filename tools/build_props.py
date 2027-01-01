@@ -2649,32 +2649,41 @@ def puck():
     return puck_parts((0, 0, .18), .1), False, PROPS / "hockey_launcher", 256
 
 
+STICK_PIVOT = np.array([0, 1.7, -.33])  # Where the Hockey Launcher's stick swings from. Hanging straight down, it touches the puck.
+
+
+def hockey_stick():
+    """The Hockey Launcher's stick, hanging from its axle at the origin. Its blade hits towards -Z."""
+    ahead = (0, 0, -1)
+    parts = [limb((.3, .05, 0), (.17, -1.0, 0), .035, .024, .1, None, ahead),
+        limb((.302, .07, 0), (.285, -.07, 0), .06, .055, .05, "steel", ahead),
+        limb((.206, -.71, 0), (.18, -.92, 0), .04, .029, .1, "red", ahead),
+        limb((.21, -.995, 0), (-.2, -.995, 0), .055, .02, .15, "black", ahead)]
+    return parts, False, PROPS / "hockey_launcher", 256
+
+
 def hockey_launcher():
-    """Hockey Launcher: a white puck machine with rink stripes, a stack of pucks on top and a stick on either side.
-    2 m square, 1.5 m tall, and it shoots out of a flat chute towards -Z from 0.7 m up, low enough to hit a pig."""
+    """Hockey Launcher: a slab of rink with a puck on it, and a frame over it that a stick swings from, see hockey_stick().
+    2 m square and 1.95 m tall. The puck lies 0.7 m up, low enough to hit a pig, and flies towards -Z."""
     up, ahead = (0, 1, 0), (0, 0, -1)
-    parts = []
+    high, axle = STICK_PIVOT[1:]
+    parts = [limb((0, .19, 0), (0, .52, 0), .36, .66, .05, "enamel", ahead),
+        limb((0, .58, .72), (0, .58, -.78), .41, .06, .12, "ice", up)]
+    for z, half, paint in ((-.2, .035, "red"), (.3, .03, "hockey blue")):  # Lines across the ice and down its sides.
+        parts.append(limb((0, .516, z), (0, .643, z), .413, half, .1, paint, ahead))
+    parts.append(limb((0, .24, 0), (0, .32, 0), .364, .664, .1, "red", ahead))
     for s in (-1, 1):
-        parts.append(limb((s * .3, .24, .6), (s * .3, .24, -.56), .07, .06, .04, None, up))  # Skids.
-        parts.append(limb((s * .345, .7, -.48), (s * .345, .7, -.86), .16, .03, .05, "steel", (s, 0, 0)))  # The chute's sides.
-        # A stick leaning on the side, blade down at the front.
-        parts.append(limb((s * .5, .36, -.42), (s * .5, 1.2, .56), .035, .02, .1, None, (s, 0, 0)))
-        parts.append(limb((s * .5, 1.02, .35), (s * .5, 1.215, .5775), .04, .026, .1, "black", (s, 0, 0)))  # Its taped grip.
-        parts.append(limb((s * .5, .4, -.36), (s * .5, .33, -.72), .055, .024, .15, "black", (s, 0, 0)))
-        for z in (.13, .47):  # What holds the stack.
-            parts.append(limb((s * .17, .98, z), (s * .17, 1.46, z), .02, .02, .05, "steel", ahead))
-    parts.append(limb((0, .3, .02), (0, 1.0, .02), .42, .5, .06, "enamel", ahead))
-    for z, half, paint in ((-.3, .05, "red"), (-.1, .03, "hockey blue"), (.34, .03, "hockey blue")):  # Stripes right round it.
-        parts.append(limb((0, .296, z), (0, 1.004, z), .424, half, .1, paint, ahead))
-    parts.append(limb((0, .56, -.47), (0, .56, -.88), .375, .03, .05, "steel", up))
-    parts.append(limb((0, .84, -.47), (0, .84, -.88), .375, .03, .1, "steel", up))
-    parts.append(limb((0, .875, -.8), (0, .875, -.88), .375, .012, .1, "red", up))
-    parts.append(limb((0, .58, -.485), (0, .82, -.485), .32, .006, -.3, "black", ahead))  # The dark inside.
-    parts += puck_parts((0, .67, -.66), .15)
-    for n in range(3):
-        parts += puck_parts((0, 1.07 + .135 * n, .3), (.05, .2, .1)[n])
-    parts.append(limb((0, 1.0, -.3), (0, 1.05, -.3), .09, .09, .05, "steel", ahead))  # The warning light.
-    parts.append(limb((0, 1.05, -.3), (0, 1.17, -.3), (.07, .05), .06, .3, "red", ahead))
+        for way in (-1, 1):
+            parts.append(limb((s * .5, .17, axle + way * .33), (s * .5, high, axle + way * .03), .05, .04, .05 * way, None, (s, 0, 0)))
+        parts.append(limb((s * .5, .8, axle - .2), (s * .5, .8, axle + .2), .045, .03, -.05, None, (s, 0, 0)))
+        parts.append(limb((s * .5, high - .09, axle), (s * .5, high + .07, axle), .075, .08, .05, "steel", ahead))
+    parts.append(limb((-.5, high, axle), (.5, high, axle), .032, .032, .05, "steel", ahead))  # The axle.
+    parts.append(limb((.5, high + .07, axle), (.5, high + .11, axle), .07, .07, -.05, "steel", ahead))  # The warning light.
+    parts.append(limb((.5, high + .11, axle), (.5, high + .23, axle), (.06, .045), .05, .3, "red", ahead))
+    for n in range(7):  # Spare pucks beside the ice.
+        parts += puck_parts((-.64, .25 + .13 * n, .32), (.05, .2, .1)[n % 3])
+    for x, z in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        parts.append(limb((-.64 + .155 * x, .17, .32 + .155 * z), (-.64 + .155 * x, 1.2, .32 + .155 * z), .018, .018, .05, "steel", ahead))
     return parts + octagon(.2), False
 
 
@@ -3581,7 +3590,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
