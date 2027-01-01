@@ -1,6 +1,8 @@
 extends HBoxContainer
 ## The icons and names of the statuses the local player has.
 
+const FONT := preload("res://core/ui/theme/fonts/jersey_15.ttf")
+
 const ICON_SIZE := 32.0
 
 var _shown: Array = []
@@ -22,6 +24,7 @@ func follow(statuses: Dictionary) -> void:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var title := Label.new()
+		title.add_theme_font_override(&"font", FONT)
 		title.text = def.display_name
 		title.modulate = def.color
 		title.add_theme_constant_override(&"outline_size", 8)
