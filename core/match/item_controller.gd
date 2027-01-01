@@ -55,7 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out() or game.get_player(id).is_inside():
 		return
-	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
+	if held and held.is_hat and event.is_action_pressed(&"fire"):
 		game.request_wear()
 	elif held and held.is_skateboard and event.is_action_pressed(&"alt_fire"):
 		game.request_skate()

@@ -571,7 +571,7 @@ func test_bodies_are_carried_like_chests() -> void:
 	state.items.clear()
 	check(state.carry_body(1, Vector3.ZERO), "pick up")
 	check_equal(state.players[1].slots, [&"bat", MatchState.BODY]) # The bat goes on the back.
-	check(state.attack_of(1, true) == null, "no attacking meanwhile")
+	check(state.attack_of(1, false) == null, "no attacking meanwhile")
 	state.swap_to(1, 0, Vector3.ZERO)
 	check(not state.is_carrying_body(1) and state.items.is_empty(), "swapping drops the body, which is no item")
 	state.players[1].slots = [&"bat", &"bat"]
@@ -922,7 +922,7 @@ func test_ponies_can_be_ridden_dismounted_and_carried_when_out() -> void:
 	check(state.hurt_pig(state.items[0].pig, 20, true), "knocked out")
 	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "carried while out")
 	check(not state.is_riding(1), "carrying KO pony, not riding")
-	check(state.attack_of(1, false) != null, "can throw carried KO pony")
+	check(state.attack_of(1, true) != null, "can throw carried KO pony")
 	# Waking up and releasing puts it back on the ground.
 	check(state.rest_pig(state.players[1].pig, 60.0), "wakes up")
 	check(state.release_held(1, Vector3(4, 0, 0)), "dropped when awake")

@@ -56,7 +56,7 @@ extends Resource
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
+@export var heavy: AttackDef ## Right click. Throwing whatever is only carried or worn: hats, chests, bodies and animals.
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
@@ -118,7 +118,7 @@ func animal_middle() -> float:
 	return enemy.radius if enemy else MatchState.PIG_MIDDLE
 
 
-## Whether left click throws it.
+## Whether attacking with it throws it: a grenade by left click, the rest by right.
 func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
 

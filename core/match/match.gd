@@ -1274,7 +1274,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 		hurt_pig(loose.pig, loose, at, 0, true)
 	var def: ItemDef = Registry.items[state.items[index].id]
 	if speed != Vector3.ZERO and not def.is_grenade and not state.items[index].has("armed"):
-		_thrown[uid] = [by, def.light if def.is_hat else def.heavy if def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
+		_thrown[uid] = [by, def.heavy if def.is_hat or def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
 	_dirty = true
 
 

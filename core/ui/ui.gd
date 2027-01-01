@@ -202,13 +202,18 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Carry %s to the finish for bonus points!" % ("her" if held.is_person else "it"))
 	if riding:
 		lines.append("Ctrl  Dismount")
-	elif held and (held.in_arms or held.is_body or held.is_grenade):
+	elif held and (held.in_arms or held.is_body):
+		lines.append("Right click  Throw")
+	elif held and held.is_grenade:
 		lines.append("Left click  Throw")
 	if game.state.is_skating(player.player_id):
 		lines.append("Space  Jump off" if player.skate & Skating.GRIND else "A / D  Spin" if player.skate & Skating.GRAB else "Left click  Grab" if player.skate & Skating.AIR else "Left click  Pump")
 		lines.append("Right click  Get off")
 	elif held and held.is_skateboard:
 		lines.append("Right click  Ride")
+	if held and held.is_hat:
+		lines.append("Left click  Put on")
+		lines.append("Right click  Throw")
 	if held and held.places != &"":
 		lines.append("Left click  Place")
 		lines.append("R  Rotate")

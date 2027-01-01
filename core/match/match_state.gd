@@ -472,7 +472,7 @@ func is_runner_gear(def: PropDef) -> bool:
 
 
 func is_weapon_or_potion(def: PropDef) -> bool:
-	return is_runner_gear(def) and (Registry.items[def.item].light != null or not Registry.items[def.item].drinks.is_empty())
+	return is_runner_gear(def) and (Registry.items[def.item].light != null or Registry.items[def.item].heavy != null or not Registry.items[def.item].drinks.is_empty())
 
 
 ## Whether this prop brings a weapon (not a potion) for the builder's weapon roll.

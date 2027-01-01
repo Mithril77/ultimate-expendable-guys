@@ -15,4 +15,4 @@ in_arms = true
 animal_health = 120
 is_mount = true
 cry = &"pony_neigh"
-light = ExtResource("throw")
+heavy = ExtResource("throw")

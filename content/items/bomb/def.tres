@@ -19,4 +19,4 @@ in_arms = true
 fuse_seconds = 5.0
 blast = SubResource("big")
 health = 50
-light = ExtResource("throw")
+heavy = ExtResource("throw")
