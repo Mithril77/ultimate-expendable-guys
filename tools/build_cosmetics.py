@@ -6,12 +6,11 @@ place as the body in build_character.py, and a paint function like the one in pa
 Clothes also return which polygons are the second material, and each point's bone weights.
 """
 import math
-import re
 import sys
 from pathlib import Path
 
 import build_character as body
-from band_prints import BANDS
+from band_prints import BACKS, BANDS
 import bmesh
 import bpy
 import numpy as np
@@ -7786,31 +7785,25 @@ def oversized_hoodie(shape=HIS_HOODIE, band=False):
 
 
 def print_hoodie(p, tones, front, back, top, back_top):
-    """Paints a hoodie in the colours of a band, BAND: its print on the chest, and its name over a list of tour dates on the back.
+    """Paints a hoodie in the colours of a band, BAND: its print on the chest, and another picture on the back.
     tones: as in OVERSIZED. top, back_top: the rows that the prints start at."""
     across, row = (np.floor(v * DENSITY + .5).astype(int) for v in (p[:, 0], p[:, 2]))
     cloth, ink, spot, picture = BANDS[BAND]
     shades = [np.array(rgb(cloth)) * by for by in (.42, .60, .80, 1, 1.12, 1.24)] + [np.array(rgb(spot)) * by for by in (.55, .72, 1)] + [np.array(rgb(ink))]
     result = np.clip(np.array(shades), 0, 255)[tones.astype(int)]
-    lines = picture.split()
-    wide = len(lines[0])
-    blank = "." * wide
-    blocks = [block.split("\n") for block in re.split(r"\n(?:\.+\n)+", "\n".join(lines)) if block]
-    title = [line for block in (blocks[0], blocks[-1]) for line in block + [blank]]
-    dates = [line for town in (9, 6, 10, 7, 8) for line in (("####." + "." * (10 - town) + "o" * town).center(wide, "."), blank)]
-    for where, drawn, start, middle in ((front, lines, top, wide // 2 - across), (back, title + [blank] + dates, back_top, wide // 2 + across)):
-        marks = np.where(where, stamp("\n".join(drawn), start - row, middle), ".")
+    for where, drawn, start, way in ((front, picture, top, -1), (back, BACKS[BAND], back_top, 1)):
+        marks = np.where(where, stamp(drawn, start - row, len(drawn.split()[0]) // 2 + way * across), ".")
         for mark, code in (("#", ink), ("o", spot)):
             result = np.where((marks == mark)[:, None], np.array(rgb(code)) * np.where(tones < 3, .86, 1)[:, None], result)
     return result
 
 
 HIS_BAND_HOODIE = HIS_HOODIE | dict(
-    pocket=(.952, 1.050, .088, .142), cords=((.034, 1.424), (.040, 1.405), (.045, 1.390), (.048, 1.377), (.049, 1.364)), prints=(172, 170))
+    pocket=(.952, 1.050, .088, .142), cords=((.034, 1.424), (.040, 1.405), (.045, 1.390), (.048, 1.377), (.049, 1.364)), prints=(172, 168))
 
 
 def band_hoodie(shape=HIS_BAND_HOODIE):
-    """The baggy sweatshirt as a band sells it: its print on the chest, tour dates on the back, and a hood lined in its second colour."""
+    """The baggy sweatshirt as a band sells it: its print on the chest, another picture on the back, and a hood lined in its second colour."""
     return oversized_hoodie(shape, True)
 
 
