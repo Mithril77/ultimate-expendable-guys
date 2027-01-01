@@ -116,14 +116,17 @@ const THROW_KNIFE := {
 	0.72: {turn = 40.0, arm = Vector3(-0.05, -0.45, -0.9), fore = Vector3(-0.35, -0.4, -0.85), item = Vector3(-0.2, -0.3, -0.95)},
 	1.0: HOLD,
 }
-## Held out in front while the left hand draws the band back to the cheek, and lets go halfway. `draw` is how much the left arm does.
+## Held out in front while the left hand draws the band back to the cheek, which charges it, and lets go. `draw` is how much the left arm does.
 const SLING_HOLD := {turn = 0.0, arm = HOLD.arm, fore = HOLD.fore, item = HOLD.item, face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.2, -0.6, -0.8), left_fore = Vector3(0.5, 0.3, -0.8)}
-const SLING := {
+const SLING_DRAWN := {turn = 42.0, arm = Vector3(0.1, -0.05, -1.0), fore = Vector3(-0.05, 0.1, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.15), left_fore = Vector3(0.85, 0.35, -0.4), draw = 1.0}
+const SLING_CHARGE := {
 	0.0: SLING_HOLD,
-	0.22: {turn = 15.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.1, 0.12, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.1, -0.35, -0.95), left_fore = Vector3(0.6, 0.35, -0.75), draw = 1.0},
-	0.42: {turn = 40.0, arm = Vector3(0.1, -0.05, -1.0), fore = Vector3(-0.05, 0.1, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.1), left_fore = Vector3(0.85, 0.35, -0.45), draw = 1.0},
-	0.5: {turn = 42.0, arm = Vector3(0.1, -0.05, -1.0), fore = Vector3(-0.05, 0.1, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.15), left_fore = Vector3(0.85, 0.35, -0.4), draw = 1.0},
-	0.6: {turn = 38.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.05, 0.0, -1.0), item = Vector3(0.0, 0.95, -0.3), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.3), left_fore = Vector3(0.4, 0.8, -0.1), draw = 1.0},
+	0.45: {turn = 15.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.1, 0.12, -1.0), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.1, -0.35, -0.95), left_fore = Vector3(0.6, 0.35, -0.75), draw = 1.0},
+	1.0: SLING_DRAWN,
+}
+const SLING := {
+	0.0: SLING_DRAWN,
+	0.25: {turn = 38.0, arm = Vector3(0.1, -0.1, -1.0), fore = Vector3(-0.05, 0.0, -1.0), item = Vector3(0.0, 0.95, -0.3), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.95, -0.15, 0.3), left_fore = Vector3(0.4, 0.8, -0.1), draw = 1.0},
 	1.0: SLING_HOLD,
 }
 ## A hockey stick, drawn back while it is charged and then swept low past the feet, where the puck lies, and up again in front.
@@ -278,9 +281,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var gloved := item != null and item.glove != null
 	var bow := item != null and item.is_bow
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(BOW_CHARGE if bow else SLAP_CHARGE, _charge) if _charge > 0.0 else SLING_HOLD if bow else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(BOW_CHARGE if bow else SLING_CHARGE if item and item.is_slingshot else SLAP_CHARGE, _charge) if _charge > 0.0 else SLING_HOLD if bow else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
 	var level := facing
-	var pitched := aimed or bow and _charge > 0.0 or (is_attacking() and _attack.move in PITCHED_MOVES)
+	var pitched := aimed or (bow or item and item.is_slingshot) and _charge > 0.0 or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:
 		facing *= Basis(Vector3.RIGHT, clampf(pitch, TorsoTwist.MIN_PITCH, TorsoTwist.MAX_PITCH))
 	if is_attacking() and _attack.move == &"spin":

@@ -253,7 +253,7 @@ func _prompt_for(player: Player) -> String:
 		lines.append("Right click (hold)  Aim")
 	if held and held.heavy and held.heavy.charge_seconds > 0.0:
 		lines.append("Right click (hold, then let go)  Shoot a puck")
-	if held and held.is_bow:
+	if held and held.light and held.light.charge_seconds > 0.0:
 		lines.append("Left click (hold, then let go)  Shoot")
 	if held and held.scope_fov > 0.0:
 		lines.append("Right click (hold)  Scope")
@@ -402,6 +402,7 @@ func _process(delta: float) -> void:
 	else:
 		_ammo.visible = false
 	_reload_ring.left = game.reload_left() if held_ammo != null and held_ammo.uses_ammo else 0.0
+	_reload_ring.charge = $"../ItemController".charge_share() if online else 0.0
 	_prop_slot.visible = online and in_body and not building and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or spectating and in_body or (in_lobby or state.is_waiting_runner(local_id)) and in_body or state.can_act(local_id))
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()

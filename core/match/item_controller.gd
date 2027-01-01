@@ -12,7 +12,7 @@ var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
 var _preview := ThrowPreview.new()
 var _charging_since := -1 ## Milliseconds on the clock, or -1.
-var _has_rung := false ## Whether they heard that the bow is fully drawn.
+var _has_rung := false ## Whether they heard that the bow or slingshot is fully drawn.
 
 
 func _ready() -> void:
@@ -67,7 +67,7 @@ func _follow_charge(id: int, player: Player, can_act: bool) -> void:
 		return
 	var is_ready := attack != null and now - _charging_since >= attack.charge_seconds * 1000.0
 	if is_holding:
-		if is_ready and not _has_rung and game.state.held_item(id).is_bow:
+		if is_ready and not _has_rung and not is_heavy:
 			_has_rung = true
 			Sfx.play_flat(&"longbow_ready")
 		return
@@ -77,6 +77,12 @@ func _follow_charge(id: int, player: Player, can_act: bool) -> void:
 		_attack(id, is_heavy, true)
 	else:
 		game.request_charge(false)
+
+
+## How far the local player has charged their attack, from 0 to 1.
+func charge_share() -> float:
+	var attack := game.state.charge_of(multiplayer.get_unique_id()) if _charging_since >= 0 else null
+	return clampf((Time.get_ticks_msec() - _charging_since) / (attack.charge_seconds * 1000.0), 0.0, 1.0) if attack else 0.0
 
 
 func _attack(id: int, heavy: bool, charged := false) -> void:
