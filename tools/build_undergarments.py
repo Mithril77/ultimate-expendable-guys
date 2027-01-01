@@ -4,7 +4,7 @@ Run after changing a body or its paint: python tools/build_undergarments.py
 Saves the skin colours as content/cosmetics/<id>/<id>.png and <id>_her.png. Undergarments are only the cloth, see-through elsewhere:
 content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
 Every texture is laid out like the body's own, so that they can be swapped.
-Pass --female-one-piece, --bikini or --wolf at the end to rebuild just that one, including both layers.
+Pass --female-one-piece, --bikini, --wolf or --robot at the end to rebuild just that one, including both layers.
 """
 import sys
 from pathlib import Path
@@ -14,11 +14,12 @@ from PIL import Image
 
 import build_character as body
 import paint_character as male
+import robot_plates
 import tattoos
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
-SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"], "tattooed": ["6f473d", "966251", "b98370", "d0a086", "dcb298"]}
+SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"], "tattooed": ["6f473d", "966251", "b98370", "d0a086", "dcb298"], "robot": robot_plates.STEEL}
 FRECKLES = {"ginger": "9c5638"}  # The skins that have them, and their colour.
 # Dark to light. The first is each one's own colour.
 LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
@@ -409,11 +410,23 @@ def freckled(paint):
 freckle, female_colors = None, {}
 
 
-def save_skins(ending, draw, body_layout, tattoo):
+def save_skins(ending, draw, body_layout, tattoo, plates):
     global freckle
+    blood, faces = male.BLOOD.copy(), [(colors, dict(colors)) for colors in (male.FACE_COLORS, female_colors)]
     for name, male.SKIN[:] in SKINS.items():
+        if name != "robot" and sys.argv[-1:] == ["--robot"]:
+            continue
         freckle = FRECKLES.get(name)
+        if name == "robot":  # No blood under it, and steel lips.
+            male.BLOOD[:] = [int(robot_plates.STEEL[2][i:i + 2], 16) for i in (0, 2, 4)]
+            for colors, _ in faces:
+                colors.update({key: tone for key, tone in robot_plates.MOUTH.items() if key in colors})
         sheet = draw()
+        male.BLOOD[:] = blood
+        for colors, own in faces:
+            colors.update(own)
+        if name == "robot":
+            sheet = robot_plates.draw(sheet, unwrap(*body_layout)[1], *body_layout[:2], unwrap, plates)
         if name == "tattooed":
             sheet = tattoos.draw(sheet, unwrap(*body_layout)[1], *body_layout[:2], unwrap, tattoo)
         save("cosmetics", name, ending, None, sheet)
@@ -436,19 +449,19 @@ body.build()
 if sys.argv[-1:] == ["--wolf"]:
     save_wolf()
     sys.exit()
-save_skins(0, bare["cosmetics"], layout["male"], tattoos.tattooed(**tattoos.HIS))
-for number, male.CLOTH in enumerate(BOXERS):
-    save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
-for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
-    save("cosmetics", "thrall", number, lambda: unwrap(*layout["male"], thrall)[0])
-
-for number, CLOTH in enumerate(ONE_PIECE):
-    save("cosmetics", "one_piece", number, lambda: unwrap(*layout["male"], one_piece)[0])
-for number, (CLOTH, GOLD) in enumerate(DESIGNER):
-    save("cosmetics", "designer", number, lambda: unwrap(*layout["male"], designer)[0])
-for number, CLOTH in enumerate(PLAID):
-    save("cosmetics", "plaid", number, lambda: unwrap(*layout["male"], plaid)[0])
-save_wolf()
+save_skins(0, bare["cosmetics"], layout["male"], tattoos.tattooed(**tattoos.HIS), robot_plates.plates(tattoos.HIS, robot_plates.his_head()))
+if sys.argv[-1:] != ["--robot"]:
+    for number, male.CLOTH in enumerate(BOXERS):
+        save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
+    for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
+        save("cosmetics", "thrall", number, lambda: unwrap(*layout["male"], thrall)[0])
+    for number, CLOTH in enumerate(ONE_PIECE):
+        save("cosmetics", "one_piece", number, lambda: unwrap(*layout["male"], one_piece)[0])
+    for number, (CLOTH, GOLD) in enumerate(DESIGNER):
+        save("cosmetics", "designer", number, lambda: unwrap(*layout["male"], designer)[0])
+    for number, CLOTH in enumerate(PLAID):
+        save("cosmetics", "plaid", number, lambda: unwrap(*layout["male"], plaid)[0])
+    save_wolf()
 
 import build_character_female as female  # Only now: it reshapes the body.
 
@@ -457,7 +470,10 @@ female_colors = female.COLORS
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
-save_skins("her", her_bare, layout["female"], tattoos.tattooed(**tattoos.HERS, on_arm=lambda p: female.on_arm(p) | (p[:, 2] >= 1.22) & (p[:, 2] < 1.37) & (np.abs(p[:, 0]) > .116)))
+HERS = tattoos.HERS | {"on_arm": lambda p: female.on_arm(p) | (p[:, 2] >= 1.22) & (p[:, 2] < 1.37) & (np.abs(p[:, 0]) > .116)}
+save_skins("her", her_bare, layout["female"], tattoos.tattooed(**HERS), robot_plates.plates(HERS, robot_plates.her_head(female)))
+if sys.argv[-1:] == ["--robot"]:
+    sys.exit()
 for number, female.LINGERIE in enumerate(UNDERWEAR):
     save("cosmetics_female", "underwear", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.thrall

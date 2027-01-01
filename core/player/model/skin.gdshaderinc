@@ -6,8 +6,6 @@ uniform sampler2D albedo : source_color, filter_nearest_mipmap;
 uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments (lower), or thin hair: goes over the skin.
 uniform sampler2D under_upper : source_color, filter_nearest_mipmap, hint_default_transparent; // Upper undergarments: goes over skin and lower.
 uniform bool hollow = false; // For the body around a skeleton: only the undergarments and the irises are there.
-uniform bool eyeless = false; // Together with hollow: no irises either.
-uniform bool has_lens = false; // For a robot: it glows in the colour of the iris where UV2.x is 1, unless the eyes are closed or dead.
 uniform bool on_skin = false; // For thin hair: there is only skin_tone under it, no albedo.
 uniform vec3 skin_tone : source_color = vec3(0.749, 0.537, 0.424);
 // Where to paint the irises (red) and their shaded top (green). UV2.x is 1 on the eyebrows. Clothes have neither.
@@ -58,19 +56,11 @@ void fragment() {
 	}
 	if (hollow) {
 		float eye = eyes == 0 ? part.r + part.g : eyes == 1 ? texture(marks, UV).g : 0.0; // The dead have empty sockets.
-		if (eyeless) {
-			eye = 0.0;
-		}
 		if (eye < 0.5 && max(worn.a, worn_upper.a) < 0.5) {
 			discard;
 		}
 		ALBEDO = eye < 0.5 ? body : iris;
 		EMISSION = eye < 0.5 ? vec3(0.0) : iris * 0.8;
-	}
-	if (has_lens && UV2.x > 0.5) {
-		vec3 bright = mix(iris, iris / max(max(iris.r, max(iris.g, iris.b)), 0.01), 0.5); // Dark eyes would hardly show.
-		ALBEDO = texture(albedo, UV).rgb * bright * (eyes == 0 ? 1.0 : 0.12);
-		EMISSION = eyes == 0 ? ALBEDO * 0.8 : vec3(0.0);
 	}
 	ROUGHNESS = outline_mark;
 	SPECULAR = 0.0;

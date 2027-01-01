@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvda5yagon7f5"
-path="res://.godot/imported/robot_texture.png-af962740fc3067ea3c5af864719dda50.ctex"
+uid="uid://70flr7t12dew"
+path="res://.godot/imported/robot_her.png-fac1bc52c3575b6bcd21878e9bf1699a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "ae0fd20bf4fb9ae6be61ffe95b52dd10"
 }
 
 [deps]
 
-source_file="res://content/cosmetics/robot/robot_texture.png"
-dest_files=["res://.godot/imported/robot_texture.png-af962740fc3067ea3c5af864719dda50.ctex"]
+source_file="res://content/cosmetics/robot/robot_her.png"
+dest_files=["res://.godot/imported/robot_her.png-fac1bc52c3575b6bcd21878e9bf1699a.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
