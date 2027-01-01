@@ -804,17 +804,21 @@ def bikini(result, p, n, soft, cloth):
     strings &= ~((z > 1.372) & (n[:, 2] < .4) & (side < .052) & (forward > -.050))  # Never on the front of the neck.
     # Tied behind, in a small bow with two ends.
     bow = ~ahead & (((across == 1) & np.isin(row, (155, 153))) | ((across == 2) & np.isin(row, (156, 155, 152, 151))) | ((across == 3) & np.isin(row, (156, 155))))
-    # The briefs: low in front, cut high over the legs, and a narrow band over the hips.
+    # The briefs: low in front, cut high over the legs, a narrow band over the hips, and behind a small triangle that runs in between the cheeks.
     top = np.where(ahead, np.interp(side, (0, .050, .090, .130, .160), (.928, .937, .954, .973, .984)), np.interp(side, (0, .160), (.974, .984)))
-    low = np.where(ahead, np.interp(side, (.016, .050, .090, .130, .160), (.864, .906, .938, .957, .966)), np.interp(side, (.012, .050, .090, .130, .160), (.856, .912, .944, .960, .966)))
-    briefs = (side < .175) & (z < top) & (z > np.where(side < .014, .845, low))
-    edge = briefs & ((z > top - pixel) | (z < low + pixel) & (across > 2))
-    weave = 1.9 + .8 * soft[:, 2] + 1.3 * (hem | edge | strings) + 1.8 * bow
-    return np.where((cup | strings | bow | briefs)[:, None], garment_pick(CLOTH, weave), result)
+    def leg(side):
+        return np.where(ahead, np.interp(side, (.016, .050, .090, .130, .160), (.864, .906, .938, .957, .966)), np.interp(side, (.012, .022, .045, .090, .160), (.870, .922, .948, .962, .966)))
+
+    briefs = (side < .175) & (z < top) & (z > np.where(side < np.where(ahead, .014, .011), .845, leg(side)))
+    edge = briefs & ((z > top - pixel) | (side > .014) & ((z < leg(side) + pixel) | (z < leg(side + pixel))))
+    trim = hem | edge | strings | bow
+    sheet = np.where(trim[:, None], garment_pick(TRIM, 2.4 + .8 * soft[:, 2] + bow), garment_pick(CLOTH, 1.9 + .8 * soft[:, 2]))
+    return np.where((cup | strings | bow | briefs)[:, None], sheet, result)
 
 
 GARMENT = underwear
 CLOTH, STITCH = ["08080c", "121219", "1e1e28", "2d2d3a", "464658"], ["c04a86", "ee7fb4", "f9b3d3"]
+TRIM = ["a9a7ad", "c9c7ca", "e2e0df", "f1efec", "fbfaf7"]  # White, on the bikini in every colour.
 SATIN = ["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"]
 FABRIC = ["08080c", "101017", "191922", "262633", "3d3d50"]
 LEATHER = ["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"]
