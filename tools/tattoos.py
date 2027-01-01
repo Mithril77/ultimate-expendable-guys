@@ -63,91 +63,101 @@ class Sheet:
         """A black lash that swells in the middle and ends in a point."""
         self.line(curve(*points), thick * .62, start=.2, end=.2)
 
-    def leaf(self, x, y, angle, length, width, bend=0.0, tone=0, veins=1):
-        """A petal or leaf from its root: outlined, with shading lines that start at the root."""
+    def shaded(self, outline, x, y, angle, length, width, bend, tones, rib):
+        """A leaf or petal from its root: darkest there, with a crisp edge and a bare rib. outline is half of it, from root to tip."""
         way = np.radians(angle)
         along, across = np.array([np.cos(way), np.sin(way)]), np.array([-np.sin(way), np.cos(way)])
-        put = lambda l, w: np.array([x, y]) + along * l * length + across * (w * width / 2 + bend * length * l * l)
-        edge = curve(put(0, 0), put(.3, .75), put(.7, 1), put(.97, .35), put(1, -.1), put(.75, -1), put(.3, -.7), closed=True)
-        self.fill(edge, tone)
-        self.line(curve(put(.04, 0), put(.5, 0), put(.88, .05)), THIN, 190, end=.5)
-        for w in np.linspace(-.66, .66, min(veins * 2, int(width * self.scale / .0065))):  # Shading from the root, and a few short lines from the tip.
-            self.line(curve(put(.08, w * .3), put(.3, w * .8), put(.52, w)), THIN * .8, FAINT, end=.4)
-        self.line(np.vstack([edge, edge[:1]]), LINE * .85)
+        half = np.array(outline, float)
+        put = lambda q: np.array([x, y]) + along * q[:, :1] * length + across * (q[:, 1:] * width / 2 + bend * length * q[:, :1] ** 2)
+        full = np.vstack([half, half[-2::-1] * [1, -1]])
+        small = length * self.scale < .020
+        for share, tone in zip((1, .74, .48), tones):
+            self.fill(put(full * [share, share]), max(tone, 200) if small else tone)
+        edge = put(full)
+        self.line(np.vstack([edge, edge[:1]]), LINE * .75)
+        if rib and not small:
+            self.line(put(np.stack([np.linspace(.12, .86, 12), np.zeros(12)], 1)), THIN, 0, end=.4)
 
-    def petal(self, x, y, angle, length, width, tone=0, veins=5):
-        """A broad petal with a ruffled rim, shaded with fine lines from its root and its rim."""
+    def frond(self, x, y, angle, length, bend=0.0, width=.50):
+        """An acanthus leaf with a toothed edge."""
+        teeth = (0, .08), (.14, .42), (.37, 1), (.35, .52), (.61, .80), (.58, .38), (.83, .46), (.80, .18), (1, 0)
+        self.shaded(teeth, x, y, angle, length, length * width, bend, (60, 130, 230), True)
+
+    def petal(self, x, y, angle, length, width, tones=(40, 120, 225), rib=False):
+        self.shaded(((0, .16), (.18, .60), (.40, .95), (.60, 1), (.80, .66), (.93, .24), (1, 0)), x, y, angle, length, width, 0, tones, rib)
+
+    def rosette(self, x, y, size, turn=90.0):
+        """A dark flower with eight pointed petals."""
+        for offset, share in ((22.5, .94), (0, 1)) if size * self.scale > .016 else ((0, 1),):
+            for i in range(4 if share < 1 or size * self.scale > .016 else 6):
+                self.petal(x, y, turn + offset * 2 + i * (90 if size * self.scale > .016 else 60), size * share, size * .46, (90, 165, 250), True)
+        self.dot(x, y, size * .20)
+        self.dot(x, y, size * .11, 0)
+
+    def rose(self, x, y, size, angle=90.0):
+        """A rosebud seen from the side, opening towards an angle. x and y are its root."""
+        for turn, long in ((100, .55), (-100, .55), (150, .42), (-150, .42)):
+            self.frond(x, y, angle + turn, size * long, .15 if turn > 0 else -.15)
+        for turn, long, wide in ((58, .78, .46), (-58, .78, .46), (0, 1.0, .60), (34, .96, .50), (-34, .96, .50), (15, .74, .46), (-15, .74, .46), (0, .56, .42)):
+            self.petal(x, y, angle + turn, size * long, size * wide)
         way = np.radians(angle)
-        along, across = np.array([np.cos(way), np.sin(way)]), np.array([-np.sin(way), np.cos(way)])
-        put = lambda l, w: np.array([x, y]) + along * l * length + across * w * width / 2
-        veins = min(veins, int(width * self.scale / .0065))
-        edge = curve(put(0, -.1), put(.35, -.78), put(.72, -1), put(.93, -.62), put(.90, -.28), put(1.02, .06), put(.94, .42), put(.97, .70), put(.70, 1), put(.35, .76), put(0, .1), closed=True)
-        self.fill(edge, tone)
-        for i, w in enumerate(np.linspace(-.7, .7, veins)):
-            self.line(curve(put(.10, w * .25), put(.36, w * .75), put(.60 if i % 2 else .74, w)), THIN * .8, 150, end=.4)
-            self.line([put(.86, w * .95), put(.72, w * .97)], THIN * .7, FAINT, end=.4)
-        self.line(np.vstack([edge, edge[:1]]), LINE * .9)
+        self.line(spiral(x + np.cos(way) * size * .74, y + np.sin(way) * size * .74, size * .10, angle, 1.3), THIN)
 
-    def flower(self, x, y, size, turn=0.0):
-        """A peony in four rings of ruffled petals, round a heart of stamens."""
-        for count, length, width, offset, veins, tone in ((7, 1.0, .92, 0, 6, 0), (6, .74, .74, 26, 5, 0), (5, .50, .58, 8, 4, 30), (4, .30, .42, 40, 2, 60)):
-            if size * length * self.scale < .0135:
-                continue
-            for i in range(count):
-                self.petal(x, y, turn + offset + i * 360 / count, size * length * (1 - .10 * (i % 2)), size * width, tone, veins)
-        self.dot(x, y, size * .09)
-        for i in range(9):
-            a = np.radians(turn + i * 40)
-            self.line([(x, y), (x + size * .20 * np.cos(a), y + size * .20 * np.sin(a))], THIN)
-            self.dot(x + size * .21 * np.cos(a), y + size * .21 * np.sin(a), .0016)
-
-    def blossom(self, x, y, size, turn=0.0):
-        """A small open flower with five petals."""
-        for i in range(5):
-            self.petal(x, y, turn + i * 72, size, size * .86, 0, 3)
-        self.dot(x, y, size * .13)
-        for i in range(5):
-            a = np.radians(turn + 36 + i * 72)
-            self.line([(x, y), (x + size * .38 * np.cos(a), y + size * .38 * np.sin(a))], THIN)
-            self.dot(x + size * .40 * np.cos(a), y + size * .40 * np.sin(a), .0016)
-
-    def sprig(self, *points, size=.022, leaves=6):
-        """A thin stem with small leaves on both sides, ending in a bud."""
+    def vine(self, *points, thick=.0052, curl=0, size=.014, leaves=0, long=.034, sides=(1, -1)):
+        """A stem that thins out. It can end in a curl, and bear leaves that take turns along its sides."""
         stem = curve(*points)
-        self.line(stem, LINE * .9, end=.6)
+        way = lambda i: np.degrees(np.arctan2(*(stem[min(i + 1, len(stem) - 1)] - stem[i])[::-1]))
         for i in range(leaves):
-            at = int((i + .6) / (leaves + .6) * (len(stem) - 2))
-            way = np.degrees(np.arctan2(*(stem[at + 1] - stem[at])[::-1]))
-            self.leaf(*stem[at], way + (48 if i % 2 else -48), size * (1 - .35 * i / leaves), size * .42, .1, 0, 1)
-        way = np.degrees(np.arctan2(*(stem[-1] - stem[-3])[::-1]))
-        for turn in (-24, 24, 0):
-            self.petal(*stem[-1], way + turn, size * .85, size * .5, 0, 2)
+            t = (i + .7) / (leaves + .4)
+            at, side = int(t * (len(stem) - 2)), sides[i % len(sides)]
+            self.frond(*stem[at], way(at) + side * 48, long * (1.1 - .35 * t), -side * .22)
+        self.line(stem, thick, start=1.1, end=.55)
+        if curl:
+            x, y = stem[-1]
+            a = np.radians(way(len(stem) - 2) + 90 * curl)
+            line = spiral(x + size * np.cos(a), y + size * np.sin(a), size, np.degrees(a) - 180, 1.05 * curl)
+            self.line(line, thick * .6, end=.7)
+            self.dot(*line[-1], thick * .55)
 
-    def acanthus(self, *points, size=.05, lobes=6, curl=1, both=True):
-        """A scrolling leaf: lobes along a curve, from the root to a curled end."""
-        spine = curve(*points)
-        for i in range(lobes):
-            t = i / lobes
-            at = int(t * (len(spine) - 2))
-            way = np.degrees(np.arctan2(*(spine[at + 1] - spine[at])[::-1]))
-            long = size * (1 - .45 * t)
-            for side in (1, -1) if both else (curl,):
-                self.leaf(*spine[at], way + side * 46, long, long * .44, -side * .32, 0, 1)
-        self.line(spine, LINE * 1.1, end=.6)
-        x, y = spine[-1]
-        way = np.degrees(np.arctan2(*(spine[-1] - spine[-3])[::-1]))
-        r, a = size * .30, np.radians(way + 90 * curl)
-        self.line(spiral(x + r * np.cos(a), y + r * np.sin(a), r, way - 90 * curl, 1.2 * curl), LINE * 1.2, end=.9)
+    def palmette(self, x, y, size, angle=90.0):
+        """A fan of five leaves over two curls."""
+        for turn, long in ((84, .60), (-84, .60), (44, .76), (-44, .76), (0, 1)):
+            self.frond(x, y, angle + turn, size * long, -.18 * np.sign(turn), .40)
+        for side in (1, -1):
+            a = np.radians(angle + side * 118)
+            self.line(spiral(x + np.cos(a) * size * .24, y + np.sin(a) * size * .24, size * .17, angle - side * 60, side * 1.1), LINE)
 
-    def cross(self, x, y, tall):
-        """An ornament like a compass needle: long points up and down, short ones beside, and curls between."""
-        for dx, dy in ((0, 1), (0, -1), (.56, 0), (-.56, 0)):
-            tip = np.array([dx, dy]) * tall / 2
-            self.line([(x, y), (x + tip[0], y + tip[1])], LINE * 1.2, end=.4)
-        for end in (1, -1):
-            for side in (1, -1):
-                self.line(curve((x, y + end * tall * .30), (x + side * tall * .12, y + end * tall * .22), (x + side * tall * .13, y + end * tall * .10)), LINE * .9, end=.6)
-        self.fill([(x, y + tall * .10), (x + tall * .08, y), (x, y - tall * .10), (x - tall * .08, y)], SOLID)
+    def star(self, x, y, tall, wide):
+        """Four long points with hollow sides, and a bare heart if there is room."""
+        for share, tone in ((1, SOLID), (.30, 0))[:2 if tall > .05 else 1]:
+            a, b, c = tall / 2 * share, wide / 2 * share, min(tall, wide) * .15 * share
+            self.fill([(x, y + a), (x + c, y + c), (x + b, y), (x + c, y - c), (x, y - a), (x - c, y - c), (x - b, y), (x - c, y + c)], tone)
+
+    def beads(self, *points):
+        """A fine chain of beads."""
+        line = curve(*points)
+        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+        for i, at in enumerate(np.arange(0, far[-1], .0074)):
+            self.dot(np.interp(at, far, line[:, 0]), np.interp(at, far, line[:, 1]), .0029 if i % 4 == 2 else .0019)
+
+    def girdle(self):
+        """Across the lower belly: thorned vines that sweep up from a star to the hips, hung with beads and little stars."""
+        self.beads((.024, 1.008), (.036, .984), (.064, .976), (.088, .992), (.097, 1.026))
+        self.beads((.104, 1.030), (.120, 1.006), (.142, 1.016), (.152, 1.060))
+        self.beads((.014, 1.010), (.013, .985), (0, .970))
+        self.star(.064, .966, .036, .020)
+        self.star(.128, .990, .038, .021)
+        for path in (((.034, 1.016), (.056, 1.028), (.060, 1.050)), ((.050, 1.020), (.074, 1.034), (.086, 1.056)), ((.092, 1.032), (.110, 1.048), (.112, 1.072)),
+                ((.040, 1.014), (.062, 1.010), (.076, .994)), ((.096, 1.030), (.124, 1.030), (.146, 1.006)), ((.126, 1.056), (.150, 1.052), (.170, 1.030))):
+            self.tendril(*path, thick=.0075)
+        self.tendril((.004, 1.018), (.045, 1.014), (.088, 1.026), (.126, 1.054), (.148, 1.090), (.152, 1.130), thick=.012)
+        for x, y, angle in ((.070, 1.022, 62), (.112, 1.044, -38), (.136, 1.072, 110)):
+            self.frond(x, y, angle, .026, .15)
+        self.star(.032, 1.046, .026, .017)
+        self.star(.126, 1.090, .028, .018)
+        self.line([(0, 1.060), (0, .925)], THIN)
+        self.star(0, 1.018, .090, .060)
+        self.star(0, .962, .034, .022)
 
     def mirror(self):
         """Makes the left half match the right."""
@@ -166,186 +176,172 @@ class Sheet:
 
 
 def front(warp):
-    """A needle cross on the breastbone, an ornament with flowers under the chest, and another cross below the navel."""
+    """Scrolls that cradle her breasts, over a pendant with a rosebud on each side."""
     s = Sheet(.26, .75, 1.55, warp)
-    # Flowers out to the ribs, with lashes that hang from them.
-    s.tendril((.085, 1.245), (.100, 1.190), (.088, 1.135), (.062, 1.112))
-    s.tendril((.105, 1.245), (.126, 1.195), (.120, 1.150), thick=.008)
-    for angle, long in ((-100, .075), (-72, .085), (-46, .080)):
-        s.leaf(.070, 1.268, angle, long, .030, .14, 0, 1)
-    s.sprig((.090, 1.215), (.118, 1.165), (.108, 1.105), (.128, 1.060))
-    s.sprig((.050, .965), (.085, .990), (.100, 1.040), size=.020, leaves=5)
-    s.flower(.122, 1.258, .056, 15)
-    s.blossom(.072, 1.238, .024, 40)
-    s.blossom(.086, 1.150, .019, 10)
-    s.tendril((.040, 1.290), (.095, 1.318), (.150, 1.312), (.188, 1.335), thick=.007)
-    # The ornament between them.
-    s.fill(curve((0, 1.325), (.030, 1.275), (.040, 1.235), (.022, 1.195), (0, 1.155)), 60)
-    s.line(curve((.010, 1.375), (.020, 1.335), (.046, 1.292), (.080, 1.285)), LINE * 1.5, start=.5, end=.5)
-    s.line(curve((0, 1.325), (.030, 1.275), (.040, 1.235), (.022, 1.195), (0, 1.150)), LINE * 1.3)
-    s.line(spiral(.050, 1.222, .015, 150, -1.1), LINE * 1.2)
-    s.line(spiral(.034, 1.180, .012, 150, -1.1), LINE * 1.1)
-    s.fill([(0, 1.285), (.014, 1.255), (0, 1.222), (-.014, 1.255)], SOLID)
-    s.fill([(0, 1.268), (.005, 1.255), (0, 1.240), (-.005, 1.255)])
-    s.line([(0, 1.160), (0, 1.100)], LINE * 1.2, end=.5)
-    s.dot(0, 1.136, .0060)
-    # Collarbones.
-    s.tendril((.030, 1.440), (.085, 1.466), (.165, 1.456), thick=.008)
-    s.acanthus((.172, 1.385), (.140, 1.425), (.075, 1.428), size=.044, lobes=3, curl=1)
-    s.blossom(.150, 1.418, .030, 20)
-    s.blossom(.108, 1.440, .020, 50)
-    s.cross(0, 1.415, .125)
-    s.cross(0, .998, .120)
+    s.girdle()
+    # Down the ribs to the waist.
+    s.vine((.030, 1.262), (.074, 1.205), (.112, 1.160), (.104, 1.112), curl=-1, leaves=5)
+    s.vine((.150, 1.262), (.168, 1.215), (.150, 1.165), curl=-1, leaves=3, long=.030)
+    s.rose(.086, 1.236, .050, -28)
+    # Under the breasts and up beside them.
+    for x, y, angle, long in ((.046, 1.292, -62, .034), (.140, 1.292, -66, .040), (.168, 1.312, -40, .036)):
+        s.frond(x, y, angle, long, .12)
+    s.vine((.004, 1.345), (.022, 1.308), (.066, 1.290), (.122, 1.290), (.168, 1.316), (.186, 1.362), thick=.0064)
+    s.vine((.010, 1.322), (.036, 1.282), (.064, 1.268), curl=-1, size=.010, thick=.0042)
+    # The pendant.
+    s.vine((0, 1.322), (.026, 1.278), (.024, 1.236), (0, 1.196), thick=.0046)
+    s.rosette(0, 1.262, .024)
+    s.palmette(0, 1.190, .052, -90)
+    s.line([(0, 1.145), (0, 1.108)], LINE, end=.5)
+    s.dot(0, 1.124, .0042)
+    collar(s)
+    s.rosette(.136, 1.424, .024)
     return s.mirror()
 
 
+def collar(s):
+    """Along the collarbones, from a tall ornament on the breastbone."""
+    s.vine((.012, 1.428), (.060, 1.440), (.105, 1.462), (.150, 1.456), leaves=5, long=.030)
+    s.vine((.010, 1.415), (.045, 1.418), (.078, 1.428), curl=-1, size=.010, thick=.0042)
+    s.palmette(0, 1.424, .050)
+    s.palmette(0, 1.408, .042, -90)
+    s.rosette(0, 1.416, .016)
+
+
 def his_front(warp):
-    """Ink along the edges of his muscles, which stay bare: under the chest, down both sides of the abs, and along the hip lines."""
+    """Ink along the edges of his muscles, which stay bare: round the chest, down both sides of the abs, and along the hip lines,
+    which the girdle follows."""
     s = Sheet(.26, .75, 1.55, warp)
-    # The abs: stems that follow the arch of the ribs down, and scrolls along the hip lines.
-    s.sprig((.030, 1.282), (.070, 1.254), (.092, 1.205), (.094, 1.140), (.084, 1.085), size=.026, leaves=10)
-    s.tendril((.108, 1.225), (.114, 1.165), (.102, 1.105), (.086, 1.060), thick=.008)
-    s.acanthus((.158, 1.075), (.128, 1.022), (.088, .982), (.046, .962), size=.040, lobes=6, curl=-1)
-    s.tendril((.140, 1.090), (.108, 1.035), (.066, 1.000), thick=.008)
-    s.flower(.158, 1.072, .036, 20)
-    s.blossom(.122, 1.108, .020, 40)
-    # Under the chest: leaves that fan out along its lower edge, from the breastbone to the flower below the armpit.
-    for x, z, angle, long in ((.046, 1.298, -28, .052), (.078, 1.296, -42, .054), (.108, 1.292, -62, .056), (.128, 1.262, -98, .070), (.160, 1.250, -84, .074)):
-        s.leaf(x, z, angle, long, .024, .14, 0, 1)
-    s.flower(.158, 1.278, .046, 15)
-    s.blossom(.106, 1.288, .022, 40)
-    for low, thick in ((0, .011), (-.010, .006)):
-        s.tendril((.010, 1.385 + low), (.020, 1.345 + low), (.052, 1.322 + low), (.110, 1.316 + low), (.154, 1.320 + low), (.174, 1.346 + low), (.170, 1.388 + low), thick=thick)
-    # Above it: along the collarbone, and down the groove beside the shoulder.
-    s.tendril((.022, 1.438), (.070, 1.452), (.125, 1.465), (.164, 1.458), thick=.009)
-    s.sprig((.060, 1.440), (.090, 1.446), (.122, 1.444), size=.018, leaves=5)
-    s.acanthus((.162, 1.372), (.158, 1.405), (.140, 1.434), size=.030, lobes=3, curl=1)
-    s.blossom(.146, 1.440, .022, 20)
-    # Between the ribs: a narrow ornament, hung from the cross.
-    gem = curve((0, 1.330), (.016, 1.292), (.020, 1.268), (.010, 1.238), (0, 1.212))
-    s.fill(np.vstack([gem, gem[::-1] * [-1, 1]]), 60)
-    s.line(gem, LINE * 1.3)
-    s.fill([(0, 1.300), (.009, 1.272), (0, 1.244), (-.009, 1.272)], SOLID)
-    s.fill([(0, 1.284), (.0035, 1.272), (0, 1.260), (-.0035, 1.272)])
-    s.line(spiral(.030, 1.250, .009, 150, -1.1), LINE)
-    s.line([(0, 1.214), (0, 1.160)], LINE * 1.2, end=.5)
-    s.dot(0, 1.192, .0045)
-    s.cross(0, 1.415, .125)
-    s.cross(0, .998, .110)
+    s.girdle()
+    s.rosette(.158, 1.108, .030)
+    # Down the sides of the abs, along the arch of the ribs.
+    s.vine((.016, 1.292), (.066, 1.256), (.092, 1.205), (.095, 1.140), (.084, 1.092), curl=1, size=.010, leaves=9, long=.032)
+    s.vine((.140, 1.235), (.132, 1.185), (.140, 1.140), curl=1, size=.010, leaves=3, long=.030)
+    # Under the chest, and up its outer edge.
+    for x, y, angle, long in ((.050, 1.312, -50, .036), (.082, 1.308, -58, .042), (.114, 1.308, -70, .038)):
+        s.frond(x, y, angle, long, .12)
+    s.rose(.136, 1.292, .052, -72)
+    s.vine((.006, 1.392), (.018, 1.345), (.052, 1.320), (.110, 1.314), (.156, 1.320), (.175, 1.348), (.168, 1.392), thick=.0066)
+    s.vine((.012, 1.335), (.034, 1.302), (.058, 1.290), curl=-1, size=.009, thick=.0042)
+    s.vine((.166, 1.372), (.162, 1.405), (.146, 1.432), leaves=3, long=.030)
+    collar(s)
+    s.rosette(.142, 1.436, .022)
+    # Between the ribs.
+    s.rosette(0, 1.312, .018)
+    s.palmette(0, 1.290, .046, -90)
+    s.line([(0, 1.250), (0, 1.200)], LINE, end=.5)
+    s.dot(0, 1.222, .0042)
     return s.mirror()
 
 
 def back(warp):
-    """A sword down the spine with bat wings, in scrolls of acanthus."""
+    """One tall ornament down the spine, with a rosebud held in scrolls on each shoulder blade."""
     s = Sheet(.26, .75, 1.55, warp)
-    s.tendril((.040, 1.080), (.085, 1.120), (.098, 1.170), (.070, 1.215), thick=.014)
-    s.tendril((.120, 1.010), (.152, 1.060), (.140, 1.120), thick=.010)
-    s.acanthus((.020, 1.180), (.050, 1.235), (.110, 1.262), size=.046, lobes=4, curl=1)
-    s.acanthus((.175, .900), (.120, .985), (.060, 1.045), (.042, 1.110), (.075, 1.160), size=.062, lobes=7, curl=-1)
-    s.sprig((.060, 1.215), (.105, 1.225), (.150, 1.200), (.172, 1.160), leaves=7)
-    s.sprig((.030, 1.000), (.050, .965), (.095, .950), leaves=5)
-    s.flower(.112, 1.010, .050, 30)
-    s.flower(.062, 1.205, .036, 0)
-    s.blossom(.152, 1.085, .026, 15)
-    s.blossom(.046, 1.120, .020, 60)
-    # The wing: fingers from the wrist, and the skin between them darker towards the sword.
-    wrist, tips = (.105, 1.452), ((.196, 1.300), (.150, 1.262), (.092, 1.252), (.026, 1.290))
-    edge = [(.020, 1.400), (.060, 1.418), wrist, (.160, 1.425), (.188, 1.370), tips[0]]
-    for a, b in zip(tips, tips[1:]):
-        edge += [((a[0] + b[0]) / 2 + (wrist[0] - (a[0] + b[0]) / 2) * .30, (a[1] + b[1]) / 2 + (wrist[1] - (a[1] + b[1]) / 2) * .30), b]
-    s.fill(edge, 95)
-    for share in np.linspace(.22, .92, 12):
-        s.line(curve(*[(wrist[0] + (x - wrist[0]) * share, wrist[1] + (y - wrist[1]) * share) for x, y in tips]), THIN, 200)
-    s.line(edge + edge[:1], LINE)
-    for (x, y), bow in zip(tips, (.040, .022, .004, -.012)):
-        bone = curve(wrist, ((wrist[0] + x) / 2 + bow, (wrist[1] + y) / 2 + .012), (x, y))
-        s.line(bone, .0115, end=.5)
-        s.line(bone, .0064, 0, end=.25)
-    arm = curve((.020, 1.395), (.060, 1.408), wrist)
-    s.line(arm, .0130)
-    s.line(arm, .0078, 0)
-    s.line(curve(wrist, (.112, 1.478), (.102, 1.492)), .007, end=.3)
-    # The sword: a bare blade, and a black cross in a carved frame.
-    s.fill([(-.019, 1.240), (.019, 1.240), (.019, 1.035), (0, .975), (-.019, 1.035)])
-    s.line([(.019, 1.240), (.019, 1.035), (0, .975)], LINE * 1.2)
-    s.line([(0, 1.230), (0, 1.010)], THIN, FAINT)
-    frame = curve((0, 1.505), (.016, 1.478), (.022, 1.430), (.034, 1.402), (.085, 1.404), (.112, 1.386), (.085, 1.366), (.040, 1.366), (.026, 1.330), (.026, 1.262), (.030, 1.236), (0, 1.205))
-    s.fill(np.vstack([frame, frame[::-1] * [-1, 1]]))
-    s.line(frame, LINE * 1.3)
-    for x, z, turn in ((.100, 1.386, 1), (.030, 1.415, -1), (.020, 1.225, 1)):  # Carving in the frame.
-        s.line(spiral(x, z, .008, 90, turn), THIN)
-    s.fill([(-.011, 1.475), (.011, 1.475), (.011, 1.394), (.078, 1.394), (.078, 1.376), (.011, 1.376), (.011, 1.245), (-.011, 1.245)], SOLID)
+    # The shoulder blades: a great curl round each bud, and leaves off the outside of it.
+    for x, y, angle, long in ((.088, 1.296, -58, .050), (.112, 1.318, -34, .052), (.126, 1.350, -8, .046), (.126, 1.392, 24, .046), (.060, 1.286, -84, .040)):
+        s.frond(x, y, angle, long, .12)
+    s.vine((.118, 1.332), (.150, 1.322), (.168, 1.348), curl=1, size=.011, thick=.0042)
+    s.vine((.118, 1.415), (.146, 1.450), (.172, 1.448), thick=.0046, leaves=2, long=.030)
+    s.rosette(.158, 1.410, .028)
+    s.vine((.004, 1.262), (.050, 1.286), (.098, 1.308), (.124, 1.358), (.114, 1.420), (.080, 1.444), curl=1, size=.016, thick=.0070)
+    s.vine((.010, 1.425), (.036, 1.440), (.062, 1.424), curl=-1, size=.011, thick=.0044)
+    s.rose(.076, 1.338, .062, 80)
+    # The spine.
+    s.vine((0, 1.438), (.022, 1.408), (.042, 1.360), (.028, 1.305), (0, 1.262), thick=.0064)
+    s.vine((.040, 1.370), (.052, 1.392), (.050, 1.415), thick=.0040)
+    s.line([(0, 1.430), (0, 1.000)], LINE)
+    s.rosette(0, 1.352, .032)
+    s.palmette(0, 1.432, .072)
+    for y, long in ((1.236, .078), (1.120, .058)):
+        s.frond(.008, y, 6, long, .10)
+        s.frond(.008, y - .010, -28, long * .62, -.10)
+    for y, size in ((1.262, .015), (1.160, .013), (1.075, .012)):
+        s.vine((.002, y - .030), (.020, y - .016), (.034, y), curl=1, size=size, thick=.0044)
+    s.palmette(0, 1.215, .056, -90)
+    s.palmette(0, 1.100, .050, -90)
+    s.rosette(0, 1.040, .020)
+    s.palmette(0, 1.020, .050, -90)
+    # The small of the back and the flanks.
+    s.vine((.010, 1.000), (.060, .990), (.112, 1.020), (.140, 1.075), (.122, 1.130), (.090, 1.140), curl=1, size=.013, leaves=7, long=.040, sides=(-1,), thick=.0062)
+    s.rose(.078, 1.030, .050, 62)
+    s.vine((.150, 1.120), (.166, 1.175), (.140, 1.222), curl=1, size=.011, leaves=4, long=.034)
     return s.mirror()
 
 
 def leg(warp):
-    """Peonies over the hip and down the thigh with black lashes, then scrolls round the shin."""
+    """The same ornament down the outside, with vines down the front and the back of the leg."""
     s = Sheet(.34, .05, 1.10, warp)
-    for path in (((.010, .960), (.040, 1.010), (.080, 1.035)), ((-.010, .960), (-.030, 1.020), (-.075, 1.040)), ((.040, .760), (.075, .700), (.060, .630), (.030, .600)), ((.010, .745), (.030, .680), (.008, .610)), ((-.060, .760), (-.095, .700), (-.080, .640))):
-        s.tendril(*path, thick=.012)
-    for x, y, angle, long in ((.060, .935, 40, .085), (.070, .905, 12, .080), (-.060, .935, 140, .085), (-.070, .890, 175, .085), (.060, .770, -30, .085), (-.050, .745, -130, .085), (-.010, .740, -92, .090)):
-        s.leaf(x, y, angle, long, .038, .16, 60, 2)
-    s.flower(-.055, .800, .070, 40)
-    s.flower(.020, .880, .088, 10)
-    s.flower(.055, .775, .052, 70)
-    s.acanthus((-.120, .560), (-.100, .640), (-.135, .720), size=.045, lobes=4, curl=1)
-    s.flower(-.130, .690, .042, 20)
-    s.flower(.155, .715, .042, 50)
-    s.blossom(-.118, .600, .026, 0)
-    s.blossom(.150, .610, .026, 30)
-    s.blossom(.118, .840, .028, 10)
-    s.blossom(-.130, .840, .030, 40)
-    s.sprig((.030, .700), (.045, .640), (.030, .570), (.045, .510), leaves=8)
-    s.sprig((-.050, .690), (-.045, .620), (-.060, .550), leaves=6)
+    # The hip.
+    for x, y, angle, long in ((.092, .822, -36, .060), (.106, .866, -4, .056), (.100, .912, 30, .056), (.060, .790, -66, .052)):
+        s.frond(x, y, angle, long, .12)
+    s.vine((.004, .760), (.060, .788), (.100, .842), (.098, .912), (.060, .948), curl=1, size=.020, thick=.0074)
+    s.rose(0, .826, .092)
+    s.rose(.148, .842, .050, 70)
+    s.palmette(0, .960, .076)
+    s.rosette(0, .952, .022)
+    # Down the thigh.
+    s.line([(0, .770), (0, .580)], LINE)
+    s.palmette(0, .768, .072, -90)
+    s.frond(.006, .690, 8, .060, .12)
+    s.vine((.002, .640), (.028, .655), (.046, .680), curl=1, size=.013, thick=.0046)
+    s.rosette(0, .664, .026)
+    s.palmette(0, .640, .056, -90)
+    s.vine((.168, .800), (.136, .742), (.164, .676), (.138, .600), curl=-1, leaves=8, long=.046, thick=.0060)
+    s.rosette(.158, .716, .026)
+    s.vine((.060, .745), (.082, .690), (.066, .630), curl=-1, leaves=4, long=.036)
+    # The knee.
+    s.rosette(.104, .525, .030)
+    s.palmette(.104, .555, .036)
+    s.palmette(.104, .496, .040, -90)
     # Below the knee.
-    s.acanthus((.085, .130), (.070, .230), (.095, .330), (.075, .430), size=.050, lobes=6, curl=-1)
-    s.acanthus((-.040, .150), (-.075, .250), (-.040, .340), (-.085, .420), size=.052, lobes=6, curl=1)
-    s.tendril((.020, .170), (.008, .260), (.014, .350), (-.006, .440), thick=.011)
-    s.acanthus((.150, .590), (.172, .670), (.135, .745), (.165, .810), size=.046, lobes=5, curl=-1)
-    s.cross(.105, .525, .105)
-    s.flower(-.058, .345, .046, 15)
-    s.flower(.080, .300, .036, 40)
-    s.blossom(-.060, .215, .026, 10)
-    s.blossom(.030, .410, .024, 30)
-    s.blossom(.082, .165, .022, 0)
-    return s
+    s.vine((.090, .125), (.072, .215), (.100, .310), (.084, .440), leaves=10, long=.042, thick=.0056)
+    s.rosette(.092, .300, .024)
+    s.line([(0, .430), (0, .130)], LINE)
+    s.rose(0, .345, .062)
+    s.vine((.002, .300), (.040, .328), (.044, .385), (.020, .420), curl=1, size=.011, thick=.0054)
+    s.palmette(0, .425, .050)
+    s.palmette(0, .312, .056, -90)
+    s.frond(.004, .235, 20, .042, .12)
+    s.rosette(0, .215, .022)
+    s.palmette(0, .190, .050, -90)
+    for y in (.108, .120):
+        s.line([(-.34, y), (.34, y)], THIN)
+    return s.mirror()
 
 
-def arm(warp, flowers):
-    """One sleeve. Down is how far below the shoulder a spot is, and below 0 from there to the hand."""
+def arm(warp, roses):
+    """One sleeve, with a rosebud or a rosette on the shoulder. Down is how far below the shoulder a spot is, and below 0 from there to the hand."""
     s = Sheet(.20, -.72, .12, warp)
-    if flowers:
-        s.tendril((.020, -.110), (.050, -.170), (.030, -.225), thick=.010)
-        s.tendril((-.020, -.110), (-.045, -.160), (-.030, -.215), thick=.009)
-        for x, y, angle in ((.030, -.010, 50), (-.030, -.010, 130), (.030, -.085, -35), (-.030, -.085, -145), (0, -.100, -92)):
-            s.leaf(x, y, angle, .062, .030, .14, 60, 1)
-        s.flower(0, -.045, .064, 20)
-        s.flower(.010, -.330, .046, 0)
-        s.acanthus((-.010, -.375), (.020, -.430), (-.010, -.490), size=.036, lobes=5, curl=1)
-        s.tendril((-.040, -.300), (-.055, -.360), (-.035, -.430), thick=.009)
+    for x, y, angle, long in ((.056, -.078, -40, .040), (.064, -.042, 0, .038), (.054, -.008, 36, .038)):
+        s.frond(x, y, angle, long, .12)
+    s.vine((.002, -.108), (.040, -.090), (.062, -.045), (.046, .000), (.022, .012), curl=1, size=.011, thick=.0062)
+    if roses:
+        s.rose(0, -.076, .066)
     else:
-        s.sprig((-.030, -.060), (-.050, -.120), (-.035, -.190))
-        s.acanthus((.000, -.215), (.030, -.130), (-.015, -.050), (.020, .025), size=.052, lobes=7, curl=-1)
-        s.tendril((-.045, -.200), (-.062, -.120), (-.045, -.040), thick=.011)
-        s.tendril((.055, -.190), (.072, -.120), (.055, -.060), thick=.009)
-        s.acanthus((.000, -.495), (-.025, -.420), (.015, -.350), (-.010, -.290), size=.042, lobes=6, curl=1)
-        s.tendril((.045, -.460), (.056, -.390), (.040, -.320), thick=.009)
-        s.flower(.005, -.020, .050, 10)
-        s.flower(-.005, -.150, .036, 30)
-        s.flower(0, -.350, .038, 0)
-        s.blossom(-.010, -.450, .024, 20)
-    s.tendril((.085, -.215), (.105, -.140), (.085, -.060), thick=.010)
-    s.tendril((-.085, -.215), (-.105, -.140), (-.085, -.060), thick=.010)
-    s.tendril((.075, -.470), (.092, -.390), (.070, -.300), thick=.009)
-    for y, turn in ((-.095, 0), (-.400, 30)):
-        s.blossom(.088, y, .024, turn)
-        s.blossom(-.088, y, .024, turn + 20)
-    s.sprig((.045, -.270), (.060, -.330), (.045, -.400), leaves=6)
-    s.cross(0, -.255, .095)
-    for y in (-.508, -.520):  # A band at the wrist.
-        s.line([(-.2, y), (.2, y)], LINE)
-    s.cross(0, -.580, .090)
-    return s
+        s.rosette(0, -.045, .040)
+    s.palmette(0, .016, .050)
+    s.line([(0, -.100), (0, -.500)], LINE)
+    s.palmette(0, -.108, .054, -90)
+    s.rosette(0, -.180, .022)
+    s.palmette(0, -.196, .046, -90)
+    s.vine((.088, -.040), (.070, -.100), (.094, -.160), (.076, -.225), curl=-1, size=.010, leaves=7, long=.034)
+    # Below the elbow.
+    if roses:
+        s.rosette(0, -.325, .034)
+    else:
+        s.rose(0, -.350, .056)
+    s.vine((.002, -.372), (.036, -.350), (.040, -.305), (.016, -.280), curl=1, size=.010, thick=.0054)
+    s.palmette(0, -.282, .040)
+    s.palmette(0, -.366, .048, -90)
+    s.frond(.004, -.430, -24, .034, .12)
+    s.palmette(0, -.440, .044, -90)
+    s.vine((.078, -.285), (.064, -.350), (.080, -.420), (.066, -.480), leaves=7, long=.030)
+    for y in (-.506, -.522):  # A band at the wrist.
+        s.line([(-.2, y), (.2, y)], THIN)
+    for x in np.arange(-.19, .2, .010):
+        s.dot(x, -.514, .0019)
+    s.palmette(0, -.545, .046, -90)
+    return s.mirror()
 
 
 def tattooed(joints, widths, heights, on_arm, front=front):
@@ -388,7 +384,7 @@ def tattooed(joints, widths, heights, on_arm, front=front):
         trunk_ink = np.where(forward > 0, ahead.at(across, z), behind.at(across, z))
         found = np.where(arm_here, sleeve, np.maximum(hips, trunk_ink))
         found = np.where((z > heights[1][-1]) | (z < .05), 0, found)
-        return np.round(np.clip((found - .12) * 1.45, 0, 1) * 4) / 4 * .94
+        return np.round(np.clip((found - .12) * 1.45, 0, 1) * 6) / 6 * .94
     return ink
 
 
@@ -400,7 +396,7 @@ def his_arm(p):
 HIS = dict(joints={"arm": [(.236, -.022, 1.408), (.316, -.030, 1.166), (.425, .049, .933), (.471, .083, .826)], "leg": [(.110, .004, .860), (.141, .004, .505), (.155, -.045, .370), (.172, -.050, .110)]},
     widths=(1, 1, 1), heights=((.75, 1.52), (.75, 1.52)), on_arm=his_arm, front=his_front)
 HERS = dict(joints={"arm": [(.133, -.040, 1.332), (.154, -.046, 1.090), (.204, -.012, .881), (.237, .012, .804)], "leg": [(.085, .004, .860), (.044, -.014, .505), (.044, -.036, .370), (.044, -.030, .110)]},
-    widths=(.74, .84, .72), heights=((.75, .95, 1.066, 1.310, 1.400, 1.520), (.75, .95, 1.022, 1.190, 1.270, 1.385)))
+    widths=(.74, .84, .72), heights=((.75, .95, 1.066, 1.310, 1.400, 1.520), (.75, .920, 1.022, 1.190, 1.270, 1.385)))
 
 
 def draw(sheet, uvs, points, polygons, unwrap, ink):
