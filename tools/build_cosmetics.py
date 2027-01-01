@@ -8603,6 +8603,14 @@ NORTH_LEATHER = ["1b0f0a", "301b13", "48291c", "603a28", "7b523a"]  # Belts, str
 NORTH_STEEL = ["3a3d41", "6a6f75", "9a9fa5", "cacdd0"]
 NORTH_CREAM = ["72684f", "8e8369", "a89d82", "bdb298", "cbc1a9", "d6cdb8"]
 NORTH_WOOL = ["0d1013", "15191d", "1e2328", "282e34", "333a41"]  # His trousers.
+# Black wolf with oxblood hide, brown bear with moss green hide and brass, and grey wolf with dusk blue hide. Hers match, in this order.
+NORTH_BLACK_LEATHER, NORTH_BRASS = ["0b0a0b", "19171a", "29262a", "39353a", "4d484e"], ["4a3518", "7a5b2a", "a58345", "cfb06f"]
+NORTH_TAN_LEATHER = ["23160b", "3d2814", "5a3d20", "75522d", "916b3f"]
+COLORS |= {name: (None, [
+    {"NORTH_FUR": ["131215", "1f1d21", "2d2a2f", "3c393f", "4e4a50", "66616a"], "NORTH_HIDE": ["1f0809", "340f11", "4b181a", "622426", "7a3434"], "NORTH_LEATHER": NORTH_BLACK_LEATHER, "NORTH_WOOL": ["0c0b0c", "151315", "1f1c1f", "2a262a", "363136"]},
+    {"NORTH_FUR": ["2a1a10", "40291a", "583a25", "714d33", "8b6344", "a67d5a"], "NORTH_HIDE": ["12170d", "1e2616", "2d3820", "3d4b2c", "50603b"], "NORTH_LEATHER": NORTH_TAN_LEATHER, "NORTH_STEEL": NORTH_BRASS, "NORTH_WOOL": ["17110c", "241b14", "33271d", "433427", "544333"]},
+    {"NORTH_FUR": ["3c4147", "555b62", "70767d", "8b9197", "a6abaf", "c3c6c8"], "NORTH_HIDE": ["10131d", "1b2030", "282f45", "37405b", "495372"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WOOL": ["101013", "19191d", "242429", "303036", "3d3d44"]},
+]) for name in ("northern_furs", "northern_boots")}
 
 
 class Tufts:

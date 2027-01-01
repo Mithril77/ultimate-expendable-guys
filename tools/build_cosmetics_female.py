@@ -158,6 +158,11 @@ cosmetics.NORTH_TEAL = ["0c1e23", "13303a", "1b424d", "24535f", "2f6470", "3e788
 cosmetics.NORTH_THREAD = ["5f7577", "93a5a3", "bfcac4"]
 cosmetics.NORTH_WRAP = ["1a0b09", "2f1612", "46231c", "5c3128"]
 cosmetics.NORTH_BOOT = ["17110c", "2c2218", "433526", "594936", "6f5d47"]
+cosmetics.COLORS |= {name: (None, [
+    {"NORTH_TEAL": ["240709", "3b0e11", "54171b", "6c2326", "833133", "9a4343"], "NORTH_THREAD": ["7f7466", "b0a48f", "dccfb5"], "NORTH_LEATHER": cosmetics.NORTH_BLACK_LEATHER, "NORTH_WRAP": cosmetics.NORTH_BLACK_LEATHER[:4], "NORTH_BOOT": cosmetics.NORTH_BLACK_LEATHER},
+    {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
+    {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
+]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
 CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
