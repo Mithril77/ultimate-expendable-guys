@@ -8359,12 +8359,12 @@ def knit_hat():
 def bascinet():
     """A knight's helmet: a bell of steel, drawn up to a small point and turned out round the neck, with a ribbed visor over
     the brow, one wide angular slit, and a pointed chin. All of it turns with the head.
-    Its borders and ribs are polygons of one tone each, and not painted, so that their edges stay sharp at any angle."""
+    Each border and groove is a strip of polygons wide enough for whole pixels, so that its line never breaks up."""
     cloth = Cloth()
-    LINING, SKULL, BROW, JAW, CHIN, SHADE, RIM, LINE, RIDGE, DOWN, UP, HINGE, STUD = range(13)
+    LINING, SKULL, BROW, JAW, CHIN, SHADE, RIM, LINE, RIDGE, DOWN, UP, HINGE = range(12)
     HEAD, around = {"head": 1}, lambda at: Vector((0, -.020, at.z))
     core = lambda at: Vector((0, .005, min(at.z, 1.76)))
-    LIP, GAP = .0085, .0135  # How wide a border is, and how far the dark line inside it goes.
+    LIP, GAP = .0110, .0200  # How wide a border is, and how far the dark line inside it goes.
 
     def row(turns, wide, front, back, heights):
         """Round the head, by degrees from the front."""
@@ -8386,15 +8386,6 @@ def bascinet():
                 stuff = pick(min(r for r, _ in spots), min(c for _, c in spots))
                 cloth.stuff[k] = cloth.stuff[k] if stuff is None else stuff
 
-    def stud(title, at, way, size):
-        """A rivet with a dark ring round it, facing this way."""
-        way = way.normalized()
-        flat = way.cross(Vector((0, 0, 1))).normalized()
-        high = flat.cross(way)
-        ring = lambda wide, out: [at + way * out + (flat * math.cos(k * math.tau / 8) + high * math.sin(k * math.tau / 8)) * wide for k in range(8)]
-        cloth.plate(title, [ring(size * 1.5, -.002), ring(size * 1.45, .0012), ring(size, .0014), ring(size * .7, .0040), ring(.0003, .0044)], HEAD, STUD, lambda _: at - way * .02, closed=True, rims=())
-        restuff(title, lambda r, c: LINE if r < 2 else None)
-
     turns = (0, 22, 44, 66, 88, 112, 135, 158, 180)
     rows = [row(turns, .122, .122, .136, 1.716), row(turns, .121, .122, .136, 1.754), row(turns, .111, .113, .126, 1.800), row(turns, .088, .089, .101, 1.839),
             row(turns, .053, .054, .062, 1.865), row(turns, .020, .021, .024, 1.880), row(turns, .008, .009, .010, 1.894)]
@@ -8410,7 +8401,7 @@ def bascinet():
     wall[-1:] = [along(wall[-1], wall[-2], GAP), along(wall[-1], wall[-2], LIP), wall[-1]]
     last = len(wall) - 2
     cloth.plate("wall", wall, HEAD, SKULL, around, lining=LINING, rims=(last + 1,))
-    restuff("wall", lambda r, c: RIM if r == last or c == 0 else LINE if r == last - 1 or c == 1 else SHADE if r == 2 else None)
+    restuff("wall", lambda r, c: RIM if r == last or c == 0 else LINE if c == 1 and r < last - 1 else SHADE if r == 2 else None)
 
     def spread(spots, ways):
         """Points along the line through these spots, at these shares of its length."""
@@ -8421,7 +8412,7 @@ def bascinet():
         return result
 
     # The visor. Between its ribs are narrow grooves, each with a slope down and one up again.
-    FLAT, SLOPE, RIBS = .088, .024, 5
+    FLAT, SLOPE, RIBS = .096, .031, 4
     ways, kinds = [0, FLAT / 2], [RIDGE]
     for k in range(RIBS):
         ways += [ways[-1] + SLOPE, ways[-1] + SLOPE * 2]
@@ -8440,13 +8431,11 @@ def bascinet():
     def grooved(line, much):
         return [at - Vector((at.x, at.y + .02, 0)).normalized() * much if low else at for at, low in zip(line, deep)]
 
-    brow = [slit, along(slit, crease, LIP), along(slit, crease, GAP), crease, grooved(along(crease, middle, .006), .006), grooved(middle, .006),
-            grooved(along(top, middle, GAP), .006), grooved(along(top, middle, LIP), .001), top]
+    brow = [slit, along(slit, crease, LIP), along(slit, crease, GAP), crease, grooved(along(crease, middle, .006), .002), grooved(middle, .002),
+            grooved(along(top, middle, GAP), .002), grooved(along(top, middle, LIP), .001), top]
     cloth.plate("brow", brow, HEAD, BROW, around, lining=LINING)
     restuff("brow", lambda r, c: RIM if r in (0, 7) else LINE if r in (1, 6) else kinds[c] if r > 2 and c < len(kinds) else None)
-    for k, way in enumerate((.10, .30, .50, .70)):
-        at = spread(crease, [0, way])[1]
-        stud(f"studs{'abcd'[k]}", at, Vector((at.x, at.y * .8, 0)), .0042)
+    studs = [spread(along(crease, middle, .004), [0, way])[1] for way in (.158, .316, .474, .632)]  # One at the foot of every rib.
 
     edge = lambda *spots: [Vector(at) for at in spots]
     upper = edge((0, .186, 1.655), (.0065, .181, 1.656), (.043, .153, 1.663), (.086, .105, 1.676), (.118, .029, 1.697), (.114, -.010, 1.699))
@@ -8461,14 +8450,12 @@ def bascinet():
         cloth.face(f"dark0_{c} dark0_{c + 1} dark1_{c + 1} dark1_{c}", LINING, (0, -.02, 1.69))
     # The bolt at the temple that the visor turns on, and the rivets that hold the padding in.
     corners = [(math.cos(math.radians(k * 45 + 22.5)), math.sin(math.radians(k * 45 + 22.5))) for k in range(8)]
-    cloth.plate("hinge", [edge(*((x, -.004 + a * size, 1.738 + b * size) for a, b in corners)) for x, size in ((.118, .021), (.135, .020), (.138, .016), (.138, .008), (.141, .006), (.141, .0005))], HEAD, HINGE, lambda at: Vector((.110, -.004, 1.738)), closed=True, lip=.004, rims=(1,))
-    restuff("hinge", lambda r, c: {0: LINE, 1: RIM, 3: LINE, 4: STUD}.get(r))
-    for k, turn in enumerate((84, 108, 132, 156)):
-        at = row((turn,), .1235, .121, .1305, (1.652,))[0]
-        stud(f"rivet{'abcd'[k]}", at, Vector((at.x, at.y - .008, 0)), .0055)
+    cloth.plate("hinge", [edge(*((x, -.004 + a * size, 1.738 + b * size) for a, b in corners)) for x, size in ((.118, .024), (.136, .023), (.139, .014), (.139, .0005))], HEAD, HINGE, lambda at: Vector((.110, -.004, 1.738)), closed=True, lip=.004, rims=(1,))
+    restuff("hinge", lambda r, c: {0: LINE, 1: RIM}.get(r))
+    rivets = [row((turn,), .1235, .121, .1305, (1.652,))[0] for turn in (84, 108, 132, 156)]
     cloth.mirror()
 
-    TONES = {LINING: 0, BROW: 3, JAW: 3, CHIN: 2, SHADE: 1, RIM: 4, LINE: 1, RIDGE: 3, DOWN: 0, UP: 1, HINGE: 2, STUD: 5}
+    TONES = {LINING: 0, BROW: 3, JAW: 3, CHIN: 2, SHADE: 1, RIM: 4, LINE: 1, RIDGE: 3, DOWN: 1, UP: 1, HINGE: 1}
 
     def paint(p, n, stuff):
         tone = np.where(n[:, 2] > .45, 3, 2)
@@ -8476,10 +8463,18 @@ def bascinet():
         tone = np.where(p[:, 2] > 1.885, 4, tone)
         for own, flat in TONES.items():
             tone = np.where(stuff == own, flat, tone)
+        # Rivets: two pixels wide, whichever way the steel faces.
+        q, face = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1), np.argmax(np.abs(n), axis=1)
+        for at, ring, on in [(at, False, (RIDGE, BROW)) for at in studs] + [(at, True, (SKULL,)) for at in rivets] + [((.139, -.004, 1.738), False, (HINGE,))]:
+            off = np.abs(np.floor(q * DENSITY + .5) - np.floor(np.array(at) * DENSITY) - .5)
+            off[np.arange(len(p)), face] = 0
+            near = np.isin(stuff, on) & (np.linalg.norm(q - np.array(at), axis=1) < .03)
+            tone = np.where(near & ring & (off.max(1) < 2) & (off.sum(1) < 2.5), 1, tone)
+            tone = np.where(near & (off.max(1) < 1), 5, tone)
         return dye(STEEL, tone) * np.where(stuff == LINING, .45, 1)[:, None]
 
-    points, polygons, painted, *_ = cloth.result(paint, exact=True)
-    return points, polygons, painted, list(cloth.stuff), None, None, None, None, False  # Every stuff is a piece of its own in the texture.
+    points, polygons, painted, second, *_ = cloth.result(paint, exact=True)
+    return points, polygons, painted, second, None, None, None, None, False
 
 
 if __name__ == "__main__":
