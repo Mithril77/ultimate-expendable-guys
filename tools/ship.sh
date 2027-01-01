@@ -29,8 +29,9 @@ for try in 1 2 3; do
 
 	if git diff --name-only origin/next HEAD | grep -qvE '\.md$'; then
 		tools/setup.sh > /dev/null
-		if ! /tmp/godot/godot --headless --path . res://tests/run_tests.tscn > /tmp/godot/tests.log 2>&1; then
-			echo "FAILED: the unit tests. Nothing was pushed."
+		if ! /tmp/godot/godot --headless --path . res://tests/run_tests.tscn > /tmp/godot/tests.log 2>&1 ||
+			grep -qE '^SCRIPT ERROR: (Parse|Compile) Error' /tmp/godot/tests.log; then # Tests can pass without a script that doesn't compile.
+			echo "FAILED: the unit tests, or a script does not compile. Nothing was pushed."
 			grep -E '^FAIL|ERROR' /tmp/godot/tests.log | head -20 || true
 			exit 1
 		fi
