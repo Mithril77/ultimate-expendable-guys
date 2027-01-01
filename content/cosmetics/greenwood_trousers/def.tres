@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/greenwood_trousers/greenwood_trousers.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Greenwood Trousers"
+slot = &"lower"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
