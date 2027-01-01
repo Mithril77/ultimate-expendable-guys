@@ -9,6 +9,7 @@ script = ExtResource("script")
 display_name = "Skeleton"
 slot = &"skin"
 rarity = 2
+achievement = &"killed_by_skeleton"
 shared = true
 bone = &""
 bones = ExtResource("bones")

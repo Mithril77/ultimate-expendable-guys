@@ -1096,6 +1096,8 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
 	else:
 		landed = _strike((prey as Player).player_id, bite, way, biter.get("owner", 0), bite.knockout_chance, -1, false, body.def.id)
+		if landed and body.def.id == &"skeleton" and not state.players[(prey as Player).player_id].alive:
+			_receive_achievement.rpc_id((prey as Player).player_id, &"killed_by_skeleton")
 		if landed and not biter.is_empty():
 			state.note_bite((prey as Player).player_id, biter)
 	if landed and not winding_up:
