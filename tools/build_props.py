@@ -2957,42 +2957,42 @@ def empty_awp():
 
 
 def desert_eagle(loaded=True):
-    """The Desert Eagle, a huge chunky steel pistol with black grips, shooting towards +Y with its top towards +X and its grip on the origin."""
+    """The Desert Eagle, a huge steel pistol with black grips, shooting towards +Y with its top towards +X and its grip on the origin."""
     top, front, side = (1, 0, 0), (0, 1, 0), (0, 0, 1)
     back = 0 if loaded else -.062
     parts = [
         # Wide steel grip with black plates on both sides, and the foot of the magazine.
-        limb((-.11, -.052, 0), (.05, .016, 0), (.035, .038), .022, -.06, "steel", side),
-        *[limb((-.094, -.045, z), (.03, .006, z), (.028, .031), .006, .1, "black", (0, 0, z)) for z in (-.022, .022)],
-        *[limb((-.036, -.022, z), (-.022, -.016, z), .007, .002, .2, "steel", (0, 0, z)) for z in (-.028, .028)],
-        limb((-.126, -.059, 0), (-.108, -.051, 0), .026, .04, .1, "black", front),
+        limb((-.1088, -.0508, 0), (.05, .0172, 0), (.0315, .0339), .0205, -.06, "steel", side),
+        *[limb((-.0928, -.0438, z), (.03, .0072, z), (.0251, .0275), .0054, .1, "black", (0, 0, z)) for z in (-.0205, .0205)],
+        *[limb((-.036, -.0208, z), (-.022, -.0148, z), .007, .002, .2, "steel", (0, 0, z)) for z in (-.026, .026)],
+        limb((-.1237, -.0573, 0), (-.1068, -.0498, 0), .0237, .0359, .1, "black", front),
         # Deep frame, running on under the barrel.
-        limb((.054, -.05, 0), (.054, .262, 0), .0255, .021, -.08, "steel", top),
-        limb((.078, -.084, 0), (.052, -.04, 0), .017, .012, -.04, "steel", top),
+        limb((.0528, -.0471, 0), (.0528, .2521, 0), .0226, .0181, -.0684, "steel", top),
+        limb((.0745, -.077, 0), (.0508, -.0371, 0), .0147, .0103, -.0284, "steel", top),
         # Big squared trigger guard, and a black trigger.
-        limb((.045, .038, 0), (-.01, .048, 0), .012, .008, -.04, "steel", front),
-        limb((-.012, .042, 0), (-.012, .136, 0), .012, .008, 0, "steel", top),
-        limb((-.012, .13, 0), (.045, .148, 0), .012, .008, -.04, "steel", front),
-        limb((.045, .09, 0), (.006, .076, 0), .008, .008, .15, "black", front),
+        limb((.045, .0368, 0), (-.0065, .0457, 0), .0103, .0068, -.0168, "steel", front),
+        limb((-.0085, .0408, 0), (-.0085, .1296, 0), .0103, .0068, .0116, "steel", top),
+        limb((-.0085, .1242, 0), (.045, .1405, 0), .0103, .0068, -.0168, "steel", front),
+        limb((.045, .0854, 0), (.0083, .0725, 0), .0068, .0074, .15, "black", front),
         # Very heavy barrel that stays put: flat sides, a narrower top, and a rail in it.
-        limb((.104, .12, 0), (.104, .302, 0), .034, .034, 0, "steel", top),
-        limb((.143, .1, 0), (.143, .299, 0), .022, .011, .12, "steel", top),
-        *[limb((.154, y, 0), (.154, y + .012, 0), .015, .002, 0, "black", top) for y in (.145, .171, .197, .223, .249)],
-        limb((.11, .299, 0), (.11, .306, 0), .018, .018, 0, "black", top),
-        limb((.152, .274, 0), (.168, .28, 0), .006, .011, .15, "black", front),
+        limb((.0959, .12, 0), (.0959, .2997, 0), .0285, .0282, .0232, "steel", top),
+        limb((.1279, .1, 0), (.1279, .2973, 0), .0176, .0093, .1316, "steel", top),
+        *[limb((.1375, y, 0), (.1375, y + .0114, 0), .0121, .0017, 0, "black", top) for y in (.1479, .1733, .1987, .2242, .2496)],
+        limb((.1019, .2973, 0), (.1019, .3037, 0), .0148, .0148, 0, "black", top),
+        limb((.1363, .2752, 0), (.1512, .28, 0), .0048, .0098, .15, "black", front),
         # The slide: a great block at the back and an arm along either side of the barrel.
-        limb((.104, -.07 + back, 0), (.104, .055 + back, 0), .037, .041, .04, "steel", top),
-        *[limb((.084, .05 + back, z), (.084, .215 + back, z), .018, .0055, .1, "steel", (0, 0, z)) for z in (-.036, .036)],
-        *[limb((.08, y + back, z), (.13, y + .005 + back, z), .0042, .002, 0, "black", (0, 0, z)) for z in (-.0375, .0375) for y in (-.056, -.042, -.028, -.014)],
+        limb((.0959, -.0654 + back, 0), (.0959, .055 + back, 0), .0309, .034, .0516, "steel", top),
+        *[limb((.0776, .05 + back, z), (.0776, .2063 + back, z), .0151, .0046, .1, "steel", (0, 0, z)) for z in (-.0299, .0299)],
+        *[limb((.0754, y + back, z), (.1172, y + .0044 + back, z), .0038, .0017, 0, "black", (0, 0, z)) for z in (-.0315, .0315) for y in (-.0525, -.0397, -.0268, -.014)],
         # Back sight, hammer and safety.
-        *[limb((.143, -.045 + back, z), (.164, -.045 + back, z), .011, .007, .1, "black", side) for z in (-.015, .015)],
-        limb((.1, -.07, 0), (.13, -.096, 0), .01, .01, .15, "black", front),
-        *[limb((.112, .0 + back, z), (.118, .034 + back, z), .008, .004, .15, "black", (0, 0, z)) for z in (-.039, .039)],
+        *[limb((.1279, -.0421 + back, z), (.1466, -.0421 + back, z), .0098, .0058, .1, "black", side) for z in (-.0127, .0127)],
+        limb((.0913, -.0665, 0), (.1172, -.089, 0), .0083, .0088, .15, "black", front),
+        *[limb((.1027, -.0012 + back, z), (.1081, .0294 + back, z), .0068, .0034, .15, "black", (0, 0, z)) for z in (-.0326, .0326)],
     ]
     if loaded:
-        parts.append(limb((.12, .054, 0), (.12, .122, 0), .029, .021, .1, "dark iron", top))
+        parts.append(limb((.1096, .0552, 0), (.1096, .1208, 0), .0238, .0181, .1, "dark iron", top))
     else:
-        parts.append(limb((.09, -.01, 0), (.09, .122, 0), .028, .016, 0, "black", top))
+        parts.append(limb((.0842, -.01, 0), (.0842, .122, 0), .0234, .0137, 0, "black", top))
     shift = np.array([.03, .016, 0])
     return [(boards, nails, way, at + shift) for boards, nails, way, at in parts], False, PROPS.parent / "items/desert_eagle", 256
 
@@ -4087,7 +4087,7 @@ if __name__ == "__main__":
         if name in ("uzi", "fal", "m16", "double_barrel", "spas_12", "scar", "awp", "desert_eagle"):
             a = np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0])) if name == "m16" else (80, np.array([.03, .12, 0])) if name == "double_barrel" else (74, np.array([.03, .17, 0])) if name == "spas_12" else (72, np.array([.03, .17, 0])) if name == "scar" else (57, np.array([.04, .27, 0])) if name == "awp" else (138, np.array([.05, .12, 0]))))
+            item_icon(name, lean @ np.array([[-1.0, 0, 0], [0, 1, 0], [0, 0, -1]]), *((142, np.array([.04, .06, 0])) if name == "uzi" else (66, np.array([.04, .225, 0])) if name == "fal" else (72, np.array([.03, .2, 0])) if name == "m16" else (80, np.array([.03, .12, 0])) if name == "double_barrel" else (74, np.array([.03, .17, 0])) if name == "spas_12" else (72, np.array([.03, .17, 0])) if name == "scar" else (57, np.array([.04, .27, 0])) if name == "awp" else (146, np.array([.047, .12, 0]))))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
