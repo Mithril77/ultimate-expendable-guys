@@ -6,6 +6,7 @@ extends PigModel
 const BONES: CosmeticDef = preload("res://content/cosmetics/skeleton/def.tres")
 const WALK := 3.2 ## What the walking animation is made for, in m/s.
 const RISEN := 0.74 ## How much its legs are straighter than in that one.
+const TOES := 0.16 ## Metres that they are in front of its ankles.
 const STEPS := 1.5 ## How much faster it takes them, because they are shorter.
 const HUNCH := 13.0 ## Degrees that it bends forward at each of two places in its back,
 const LUNGE := 4.0 ## and this much more at speed.
@@ -157,6 +158,7 @@ func _stoop(delta: float, hurry: float) -> void:
 	for part: String in ["hips", "thigh_l", "thigh_r", "knee_l", "knee_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
 		var bone := _skeleton.find_bone(part)
 		_skeleton.set_bone_pose_rotation(bone, _skeleton.get_bone_pose_rotation(bone).slerp(_skeleton.get_bone_rest(bone).basis.get_rotation_quaternion(), RISEN))
+	_plant_feet()
 	_phase += delta * lerpf(1.7, 7.0, hurry)
 	_attack += delta
 	_reach = move_toward(_reach, hurry, 4.0 * delta)
@@ -189,6 +191,19 @@ func _stoop(delta: float, hurry: float) -> void:
 			fore = fore.normalized().slerp(rake.fore.normalized(), much)
 		_arm._pose_arm(_skeleton, side, arm * mirror, fore * mirror, 1.0, false)
 		_arm._pose_fingers(_skeleton, side, CLAWS, 1.0)
+
+
+## Raises or lowers it until its lower foot is on the ground, now that its legs bend less than they were made to.
+func _plant_feet() -> void:
+	var lowest := INF
+	for side: String in ["_l", "_r"]:
+		var foot := _skeleton.find_bone("foot" + side)
+		var rest := _skeleton.get_bone_global_rest(foot)
+		var pose := _skeleton.get_bone_global_pose(foot)
+		for sole: Vector3 in [Vector3(rest.origin.x, 0, rest.origin.z), Vector3(rest.origin.x, 0, rest.origin.z - TOES)]:
+			lowest = minf(lowest, (pose * (rest.affine_inverse() * sole)).y)
+	var hips := _skeleton.find_bone("hips")
+	_skeleton.set_bone_pose_position(hips, _skeleton.get_bone_pose_position(hips) + Vector3.DOWN * lowest)
 
 
 ## Two burning points, for whatever its head is. `middle` is where that is in the space of its bone.

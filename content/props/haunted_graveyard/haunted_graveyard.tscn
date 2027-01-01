@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://content/props/haunted_graveyard/haunted_graveyard.png" id="texture"]
 
 [sub_resource type="BoxShape3D" id="ground"]
-size = Vector3(4, 0.24, 4)
+size = Vector3(4, 0.248, 4)
 
 [sub_resource type="BoxShape3D" id="round"]
 size = Vector3(0.54, 0.7, 0.14)
@@ -30,7 +30,7 @@ collision_layer = 4
 collision_mask = 0
 
 [node name="Ground" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0.02, 0)
+position = Vector3(0, 0.024, 0)
 shape = SubResource("ground")
 
 [node name="Round" type="CollisionShape3D" parent="Body"]

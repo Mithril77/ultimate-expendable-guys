@@ -2985,14 +2985,18 @@ def haunted_graveyard():
             bare = np.minimum(bare, np.hypot((x - gx) / .42, (z - gz + .95) / .75))
         return noise(x, z, .9) * .6 + noise(x + 7, z, .3) * .3 + noise(x, z + 5, .1) * .1 - .6 * np.clip(1.25 - bare, 0, 1)
 
+    column_shift = lambda x: np.floor(x / .047).astype(int) * 3
+
     def soil(image, at):
         a = np.floor(at * DENSITY / 2) / DENSITY * 2
         x, y, z = np.moveaxis(a, -1, 0)
         wet = noise(x + 3, z + 9, .5) * .55 + noise(x, z + y, .12) * .3 + noise(x + 1, z + y * 2, .04) * .15
         image[:] = mud[np.clip((wet - .2) * 6.5, 0, 4).astype(int)]
         on = (grassy(x, z) > .5) & (y > .05)
-        blades = noise(x * 2.2, z * .8, .05)
-        image[on] = grass[np.clip(1 + blades * 5, 1, 5).astype(int)][on]
+        tone = 3 + (noise(x + 2, z + 4, .45) > .62) - (grassy(x, z) < .53)  # Broad, flat shades, darker round the edge.
+        column, row = np.floor(x / .047).astype(int), np.floor((z + .04 * np.mod(column_shift(x), 5)) / .19).astype(int)
+        blade = (table[column % 64, row % 64] > .86) & (np.mod(x, .047) < .017) & (np.mod(z + .04 * np.mod(column_shift(x), 5), .19) < .075)
+        image[on] = grass[tone + blade][on]  # And a few single blades.
 
     def worn(carved, top):
         def paint(image, at):
@@ -3021,9 +3025,9 @@ def haunted_graveyard():
     parts.append(([slab], [], LAID, HERE))
     mound = lambda x, z, size, tall, wide: parts.append(([Loft([(.1, x, -z, size), (.155 + tall * .6, x, -z, size * .86), (.155 + tall, x, -z, size * .5)], 0, "mud", decal=soil, wide=wide)], [], LAID, HERE))
     for x, z, kind, _ in GRAVES[:3]:
-        mound(x, z - .95, .72, .06, .56)
+        mound(x, z - .95, .72, .012, .56)  # Barely: feet would sink into it.
     for x, z, size in ((-1.75, -1.1, .3), (.55, -1.75, .26), (-.55, .9, .3), (1.8, 1.7, .22)):
-        mound(x, z, size, .035, 1.1)
+        mound(x, z, size, .015, 1.1)
 
     for x, z, kind, (roll, pitch) in GRAVES:
         c, s, e, f = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch)
