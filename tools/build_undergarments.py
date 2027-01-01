@@ -4,7 +4,7 @@ Run after changing a body or its paint: python tools/build_undergarments.py
 Saves the skin colours as content/cosmetics/<id>/<id>.png and <id>_her.png. Undergarments are only the cloth, see-through elsewhere:
 content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
 Every texture is laid out like the body's own, so that they can be swapped.
-Pass --female-one-piece at the end to rebuild just her One-Piece, including both layers.
+Pass --female-one-piece or --bikini at the end to rebuild just that one, including both layers.
 """
 import sys
 from pathlib import Path
@@ -213,7 +213,7 @@ def save(folder, name, number, draw, sheet=None):
     Image.fromarray(sheet[::-1]).save(CONTENT / folder / name / (f"{name}_{number}.png" if number else f"{name}.png"))
 
 
-def save_female_one_piece(female):
+def save_in_layers(female, name, garment, stuff, colors):
     """Use the shipped body's UVs so repacking islands cannot move the painted cloth."""
     bpy = body.bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -237,7 +237,7 @@ def save_female_one_piece(female):
             uvs.append(np.array([tuple(uv[i].uv) for i in face.loop_indices]))
     with Image.open(CONTENT / 'cosmetics' / 'skin' / 'skin_her.png') as skin:
         atlas = uvs, skin.size
-    cloth = [False] * len(polygons)  # The One-Piece paints its own coverage.
+    cloth = [False] * len(polygons)  # These garments paint their own coverage.
 
     def paint(painter):
         return male.unwrap(points, polygons, cloth, painter, atlas=atlas)[0]
@@ -251,19 +251,27 @@ def save_female_one_piece(female):
         return 255 * np.stack([p[:, 2] < 1.035, p[:, 2] >= 1.005, p[:, 2] > 0], axis=1)
 
     layers = paint(waist)
-    directory = CONTENT / 'cosmetics_female' / 'one_piece'
-    for number, female.SUIT in enumerate(ONE_PIECE):
-        sheet = male.see_through(lambda: draw(female.one_piece), lambda: draw(lambda skin, *_: skin))
-        name = 'one_piece' if number == 0 else f'one_piece_{number}'
+    for number, color in enumerate(colors):
+        setattr(female, stuff, color)
+        sheet = male.see_through(lambda: draw(garment), lambda: draw(lambda skin, *_: skin))
+        file = f'{name}_{number}' if number else name
         for channel, suffix in enumerate(('', '_upper')):
             layer = np.where(layers[..., channel, None] > 0, sheet, 0)
-            Image.fromarray(layer[::-1]).save(directory / f'{name}{suffix}.png')
+            Image.fromarray(layer[::-1]).save(CONTENT / 'cosmetics_female' / name / f'{file}{suffix}.png')
 
 
-if sys.argv[-1:] == ['--female-one-piece']:
+def save_female_one_piece(female):
+    save_in_layers(female, 'one_piece', female.one_piece, 'SUIT', ONE_PIECE)
+
+
+def save_bikini(female):
+    save_in_layers(female, 'bikini', female.bikini, 'CLOTH', BIKINI)
+
+
+if sys.argv[-1:] in (['--female-one-piece'], ['--bikini']):
     import build_character_female as female
 
-    save_female_one_piece(female)
+    (save_bikini if sys.argv[-1] == '--bikini' else save_female_one_piece)(female)
     sys.exit()
 
 
@@ -350,7 +358,5 @@ for number, female.SATIN in enumerate(SATIN):
 female.GARMENT = female.kitty
 for number, (female.CLOTH, female.STITCH) in enumerate(KITTY):
     save("cosmetics_female", "kitty", number, lambda: unwrap(*layout["female"], female.paint)[0])
-female.GARMENT = female.bikini
-for number, female.CLOTH in enumerate(BIKINI):
-    save("cosmetics_female", "bikini", number, lambda: unwrap(*layout["female"], female.paint)[0])
+save_bikini(female)
 save_female_one_piece(female)
