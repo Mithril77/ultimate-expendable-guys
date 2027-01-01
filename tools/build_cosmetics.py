@@ -8363,9 +8363,9 @@ def knit_hat():
 # for the bun: half its width, its front lip and its back. Between the rows it runs straight.
 HOT_DOG = ["470e0f", "6b1717", "8d231f", "a93429", "c0503d", "d98a72"] + ["6a401f", "8d5c2e", "ae7a42", "c49458", "d4ad76"] + ["a48d68", "c4af88", "dccba6"] + ["87590f", "b9831f", "d9a636", "ecca6a"] + ["263d16", "3f5f20", "5f8230", "86a548"] + ["0b0b0d", "141416", "1d1d20", "29292d"] + ["2c0a0b"]
 HIS_HOT_DOG = dict(
-    sausage=((.590, .128, .262, .150, .125), (.800, .148, .280, .120, .090), (1.000, .152, .285, .080, .020), (1.300, .150, .268, .050, -.040), (1.440, .142, .215, .030, -.080), (1.540, .134, .150, .010, -.124), (1.760, .134, .148, .010, -.126)),
+    sausage=((.500, .126, .258, .150, .125), (.640, .136, .270, .145, .120), (.800, .148, .280, .120, .090), (1.000, .152, .285, .080, .020), (1.300, .150, .268, .050, -.040), (1.440, .142, .215, .030, -.080), (1.540, .134, .150, .010, -.124), (1.760, .134, .148, .010, -.126)),
     bun=((.650, .252, .150, -.205), (.900, .262, .150, -.225), (1.150, .248, .140, -.215), (1.300, .238, .160, -.205), (1.390, .236, .150, -.200), (1.500, .236, .125, -.195), (1.640, .225, .095, -.185)),
-    bottom=.590, hem=.655, top=1.640, crown=1.930, neck=(1.470, 1.560), face=(1.545, 1.755, .080), mustard=(.700, 1.440, .066, 6), joints=(.915, .625), slack=(.850, .970))
+    bottom=.500, hem=.655, top=1.640, crown=1.930, neck=(1.470, 1.560), face=(1.545, 1.755, .080), mustard=(.610, 1.440, .066, 7), waist=.970)
 
 
 def hot_dog(shape=HIS_HOT_DOG, limbs=None):
@@ -8377,11 +8377,10 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
     cloth.mirror()
     row_of = lambda rows, z: [float(np.interp(z, [r[0] for r in rows], [r[k] for r in rows])) for k in range(1, len(rows[0]))]
     low, high = shape["neck"]
-    waist, chest = shape["slack"][1], low - .25
-    top_joint = shape["joints"][0]
+    waist, chest = shape["waist"], low - .25
 
     def held(at, stuffed=False):
-        """stuffed: for the bun and what lies in it, which neither the head nor the legs move. The sausage swings up in one piece, mostly with the strip in front. On the head, the trunk, or below the hips one stiff length for each of ten strips of bones, as in the ragged tunic."""
+        """stuffed: for the bun and what lies in it, which the head doesn't move either. Nothing bends with the legs."""
         z = at.z
         if z > low and not stuffed:
             nod = float(np.interp(z, (low, high), (0, 1)))
@@ -8389,16 +8388,7 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
         if z > waist:
             parts = np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2))
             return {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1)), ("chest", max(parts - 1, 0))) if w > .001}
-        if stuffed:
-            return {"hips": 1}
-        loose = .5 * float(np.interp(z, shape["slack"], (1, 0)))  # It is thick enough to keep a raised leg covered by swinging half as far.
-        result = {"hips": 1 - loose} if loose < 1 else {}
-        turn = math.degrees(math.atan2(at.x, at.y)) * .3 % 360
-        first, share = int(turn // 36) % 10, turn % 36 / 36
-        for strip, own in ((first, 1 - share), ((first + 1) % 10, share)):
-            if own * loose > .001:
-                result[f"skirt{strip}_0"] = own * loose
-        return result
+        return {"hips": 1}
 
     def add(name, at):
         cloth.add(name, at, held(Vector(at), name.startswith(("bun", "lining", "leaf"))))
@@ -8545,15 +8535,6 @@ def hot_dog(shape=HIS_HOT_DOG, limbs=None):
             for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
                 middle = sum((cloth.points[n] for n in f), Vector()) / 3
                 cloth.face(f, LETTUCE, middle - Vector((0, 1, 0)))
-
-    for k in range(10):
-        a = math.radians(k * 36)
-        joints = []
-        for z in shape["joints"]:
-            wide, lip, back = row_of(shape["bun"], z)
-            deep = row_of(shape["sausage"], z)[1] if math.cos(a) > 0 else -back
-            joints.append(Vector((math.sin(a) * wide, math.cos(a) * deep, z)))
-        cloth.strip(f"skirt{k}", joints)
 
     def paint(p, n, stuff):
         x, y, z = p[:, 0], p[:, 1], p[:, 2]
