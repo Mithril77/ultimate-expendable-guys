@@ -22,7 +22,7 @@ var _ghost_id := &""
 func _process(_delta: float) -> void:
 	var data := game.local_player_data()
 	var player := game.get_player(multiplayer.get_unique_id())
-	_camera.current = player == null or player.form == Player.Form.NONE
+	_camera.current = (player == null or player.form == Player.Form.NONE) and not game.is_sitting_out()
 	var placing: bool = game.state.phase == MatchState.Phase.PLACE and not data.is_empty() and not data.placed \
 		and player != null and player.form == Player.Form.GHOST
 	var held := _held()

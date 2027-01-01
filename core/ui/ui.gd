@@ -50,6 +50,7 @@ func _ready() -> void:
 	_esc_menu.closed.connect(func() -> void:
 		if _in_body():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	_esc_menu.sit_out_toggled.connect(game.request_sit_out)
 	_website.game = game
 	_website.name_typed.connect(_save_name)
 	_website.host_pressed.connect(_host)
@@ -178,7 +179,15 @@ func _lobby_spot() -> StringName:
 ## True while the local player steers a character or watches one, so the mouse aims.
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
-	return player != null and player.form != Player.Form.NONE and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_laptop or _dressing or _looting or $PropTray.is_open())
+	var has_view := game.is_sitting_out() or player != null and player.form != Player.Form.NONE
+	return has_view and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_laptop or _dressing or _looting or $PropTray.is_open())
+
+
+func _spectator_prompt() -> String:
+	var watched := game.spectator_camera.watched
+	if is_instance_valid(watched):
+		return "Watching %s      Left click  Switch view" % watched.name_label.text
+	return "WASD  Fly      Space / Ctrl  Up / down      Shift  Faster      Left click  Watch a player"
 
 
 func _prompt_for(player: Player) -> String:
@@ -298,7 +307,10 @@ var _was_in_body := false
 func _process(delta: float) -> void:
 	var state := game.state
 	var me := game.local_player_data()
-	var online := not me.is_empty()
+	var spectating := game.is_sitting_out()
+	var online := spectating or not me.is_empty()
+	var mine: Dictionary = state.spectators.get(multiplayer.get_unique_id(), me)
+	_esc_menu.show_sit_out(online and not Session.alone, mine.get("sit_out", false))
 	var in_lobby := state.phase == MatchState.Phase.LOBBY
 	_using_laptop = _using_laptop and online and in_lobby
 	if online and not in_lobby: # The match has begun without them.
@@ -328,12 +340,14 @@ func _process(delta: float) -> void:
 	_code.visible = _top.visible and in_lobby and not Session.alone
 	_code.text = "Room code: " + Session.lobby_code if Session.lobby_code != "" else "No room code: not on Steam"
 	_top.position.y = 92.0 if _code.visible else 16.0
-	var watching := in_body and game.get_player(multiplayer.get_unique_id()).is_spectating()
+	var watching := in_body and not spectating and game.get_player(multiplayer.get_unique_id()).is_spectating()
 	var watched: Dictionary = {}
 	if watching:
 		var local := game.get_player(multiplayer.get_unique_id())
 		if is_instance_valid(local.camera_rig.watched) and local.camera_rig.watched != local:
 			watched = state.players.get(local.camera_rig.watched.player_id, {})
+	if spectating and is_instance_valid(game.spectator_camera.watched):
+		watched = state.players.get(game.spectator_camera.watched.player_id, {})
 	var shown: Dictionary = me if fighting else watched if watched.get("alive", false) and not watched.finished and not in_lobby else {}
 	_health.visible = not shown.is_empty()
 	$Statuses.visible = fighting
@@ -350,22 +364,24 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo, local_id)]
 	else:
 		_ammo.visible = false
-	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and (not state.rules.builder_vs_runners or state.is_builder(local_id))
-	_prompt.visible = online and not scoring and (watching or in_lobby and in_body or state.can_act(local_id))
+	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
+	_prompt.visible = online and not scoring and (watching or spectating and in_body or in_lobby and in_body or state.can_act(local_id))
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
 	$ScopeOverlay.visible = scoped
-	_crosshair.visible = in_body and not watching and not scoped
+	_crosshair.visible = in_body and not watching and not spectating and not scoped
 	if not online:
 		return
 	if _prompt.visible:
 		var held_for: float = $"../ItemController".give_up_time
-		if held_for > 0.0:
+		if spectating:
+			_prompt.text = _spectator_prompt()
+		elif held_for > 0.0:
 			_prompt.text = "Giving up... %d" % ceili($"../ItemController".GIVE_UP_SECONDS - held_for)
 		else:
 			_prompt.text = _prompt_for(game.get_player(local_id))
 	if _health.visible:
 		_health.follow(shown.health, state.rules.max_health)
-	$Statuses.follow(me.statuses)
+	$Statuses.follow(me.get("statuses", {}))
 	_top.text = _headline(state, me)
 	var lines := PackedStringArray()
 	if not in_lobby and state.rules.builder_vs_runners:
@@ -386,7 +402,7 @@ func _process(delta: float) -> void:
 	else:
 		for player: Dictionary in state.players.values():
 			if in_lobby:
-				lines.append(player.name)
+				lines.append(player.name + ("  (sitting out)" if player.sit_out else ""))
 				continue
 			lines.append("%s  %d%s" % [player.name, player.score, "" if state.phase != MatchState.Phase.FIGHT else "  (finished)" if player.finished else "" if player.alive else "  (out)"])
 	_scores.text = "\n".join(lines)
@@ -408,11 +424,14 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	var limit := state.placement_limit()
 	if limit > 1 and not state.is_builder_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
 		round_name += ", prop %d of %d" % [state.placement_round, limit]
+	if game.is_sitting_out():
+		return "You're sitting this one out\n%s" % round_name
 	match state.phase:
 		MatchState.Phase.LOBBY:
 			var next := "%s, %s" % [Registry.maps[state.next_map].display_name, Registry.modes[game.mode_id].display_name]
-			if state.players.size() < state.rules.min_players:
-				return "%s\n%d of at least %d players" % [next, state.players.size(), state.rules.min_players]
+			if state.playing_count() < state.rules.min_players:
+				var why := "\nYou're sitting out (change it in the Escape menu)" if me.get("sit_out", false) else ""
+				return "%s\n%d of at least %d players%s" % [next, state.playing_count(), state.rules.min_players, why]
 			if Session.alone:
 				return "%s\nUse the laptop to play alone, host or join" % next
 			return "%s\n%s" % [next, "Use the laptop to start the match" if multiplayer.is_server() else "Waiting for the host to start"]

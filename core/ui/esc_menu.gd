@@ -4,6 +4,7 @@ extends Control
 ## Also applies the settings when the game starts.
 
 signal closed
+signal sit_out_toggled(out: bool)
 
 ## Off where there is nothing to leave.
 var can_leave := false
@@ -11,6 +12,7 @@ var can_leave := false
 const FILE := "user://settings.cfg"
 
 @onready var _main: Control = $Center/Main
+@onready var _sit_out: Button = $Center/Main/Box/SitOut
 @onready var _leave: Button = $Center/Main/Box/Leave
 @onready var _settings: Control = $Center/Settings
 @onready var _volume: HSlider = $Center/Settings/Box/Volume/Slider
@@ -20,6 +22,7 @@ func _ready() -> void:
 	$Center/Main/Box/Resume.pressed.connect(close)
 	$Center/Main/Box/Settings.pressed.connect(_show_settings.bind(true))
 	_leave.pressed.connect(Session.leave)
+	_sit_out.toggled.connect(sit_out_toggled.emit)
 	$Center/Main/Box/Quit.pressed.connect(func() -> void: get_tree().quit())
 	Session.ended.connect(hide.unbind(1))
 	$Center/Settings/Box/Back.pressed.connect(_show_settings.bind(false))
@@ -34,6 +37,13 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_leave.disabled = not can_leave
+
+
+## Whether there is a match to sit out, and whether the local player has asked to.
+func show_sit_out(offered: bool, out: bool) -> void:
+	_sit_out.visible = offered
+	_sit_out.set_pressed_no_signal(out)
+	_sit_out.text = "Sitting out next game" if out else "Sit out next game"
 
 
 func open() -> void:

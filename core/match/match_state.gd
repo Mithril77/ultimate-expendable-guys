@@ -50,6 +50,7 @@ var starting := false
 ## ready: they have pressed the button in the lobby. back: seconds until they are, after falling out of it.
 ## outfit: see Outfit. Everyone gets their own hat back each round.
 var players: Dictionary = {}
+var spectators := {} ## Those sitting this match out, kept out of `players` so that no rule counts them.
 ## This round's choices: [{id, taken_by}], where taken_by is 0 while free.
 var offers: Array = []
 ## [{uid, id, cell, rot, owner, health}]. Broken ones, with no health, stay listed: they return next round.
@@ -110,7 +111,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		name = player_name, score = 0, earned = [], team = -1, health = 0, alive = false, death = Death.NORMAL, finished = false, kills = 0, prop = &"", laid = 0, placed = true,
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
-		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false,
+		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false, sit_out = false,
 	}
 	if phase == Phase.LOBBY:
 		_wake_in_lobby(players[id])
@@ -125,6 +126,21 @@ func _per_slot(what: Variant) -> Array:
 
 func remove_player(id: int) -> void:
 	players.erase(id)
+	spectators.erase(id)
+
+
+## Sitting out takes effect when the next match starts, and they are back in the lobby after it.
+func sit_out(id: int, out: bool) -> bool:
+	var player: Dictionary = players.get(id, spectators.get(id, {}))
+	if player.is_empty() or player.sit_out == out:
+		return false
+	player.sit_out = out
+	return true
+
+
+## How many of those in the lobby would play a match started now.
+func playing_count() -> int:
+	return players.values().filter(func(player: Dictionary) -> bool: return not player.sit_out).size()
 
 
 func living_ids() -> Array:
@@ -286,6 +302,8 @@ func open_lobby() -> void:
 	_joined.clear()
 	_anchors.clear()
 	starting = false
+	players.merge(spectators)
+	spectators.clear()
 	for player: Dictionary in players.values():
 		_wake_in_lobby(player)
 	_set_phase(Phase.LOBBY, 0.0)
@@ -333,10 +351,11 @@ func request_start() -> bool:
 
 ## Only in the lobby, or right after it for someone who was still at the wardrobe when the match began.
 func dress(player_id: int, outfit: Dictionary) -> bool:
-	if not players.has(player_id) or phase != Phase.LOBBY and not (phase == (Phase.FIGHT if rules.deal_seconds > 0.0 else Phase.PICK) and round_number == 1):
+	var player: Dictionary = players.get(player_id, spectators.get(player_id, {}))
+	if player.is_empty() or phase != Phase.LOBBY and not (phase == (Phase.FIGHT if rules.deal_seconds > 0.0 else Phase.PICK) and round_number == 1):
 		return false
-	players[player_id].outfit = outfit
-	players[player_id].hat = outfit.hat
+	player.outfit = outfit
+	player.hat = outfit.hat
 	return true
 
 
@@ -364,7 +383,7 @@ func darkness() -> float:
 
 
 func can_start() -> bool:
-	return phase in [Phase.LOBBY, Phase.MATCH_OVER] and players.size() >= rules.min_players
+	return phase in [Phase.LOBBY, Phase.MATCH_OVER] and playing_count() >= rules.min_players
 
 
 func start_match(prop_defs: Dictionary) -> bool:
@@ -375,6 +394,10 @@ func start_match(prop_defs: Dictionary) -> bool:
 	_anchors.clear()
 	round_number = 0
 	_forget_teams()
+	for id: int in players.keys():
+		if players[id].sit_out:
+			spectators[id] = players[id]
+			players.erase(id)
 	if rules.builder_vs_runners:
 		var ids := players.keys()
 		builder_id = ids[_rng.randi_range(0, ids.size() - 1)]
@@ -1558,7 +1581,7 @@ func to_dict() -> Dictionary:
 		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, builder_weapon_pick = builder_weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
-		players = players.duplicate(true), props = props.duplicate(true),
+		players = players.duplicate(true), spectators = spectators.duplicate(true), props = props.duplicate(true),
 		offers = offers.duplicate(true), items = items.duplicate(true),
 	}
 
@@ -1586,6 +1609,7 @@ func from_dict(data: Dictionary) -> void:
 	scored_points = data.get("scored_points", 0)
 	finishers = data.get("finishers", [])
 	players = data.players
+	spectators = data.get("spectators", {})
 	props = data.props
 	offers = data.offers
 	items = data.items

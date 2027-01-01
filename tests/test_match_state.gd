@@ -1714,3 +1714,17 @@ func test_jetpack_fuel() -> void:
 	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"propane_jetpack", 1, 1])
 	check(state.held_item(1) == null, "exploded propane jetpack cleared from slot")
 	map.free()
+
+
+func test_sitting_out_of_a_match() -> void:
+	var state := _match_with(3)
+	check(state.sit_out(3, true), "asked to sit out")
+	check_equal(state.playing_count(), 2)
+	check(state.start_match(Registry.props), "the other two can play")
+	check(not state.players.has(3) and state.spectators.has(3), "not in the match")
+	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
+	state.remove_player(2)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+	check(state.players.has(3) and state.spectators.is_empty(), "back in the lobby")
+	check(not state.can_start(), "still sitting out, so only one would play")

@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var state := game.state
-	var now := [_page, game.mode_id, state.next_map, state.settings.duplicate(), state.players.size(), Session.alone, Session.lobby_code]
+	var now := [_page, game.mode_id, state.next_map, state.settings.duplicate(), state.players.size(), state.playing_count(), Session.alone, Session.lobby_code]
 	if now != _shown:
 		var same_page: bool = not _shown.is_empty() and _shown[0] == _page
 		_shown = now

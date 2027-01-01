@@ -75,7 +75,7 @@ func _refresh() -> void:
 	if runner:
 		picking = game.state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE] and not me.is_empty() and not me.picked_item and not game.state.runner_offers.is_empty()
 	else:
-		picking = game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
+		picking = game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any and not me.is_empty()
 	var list := _offers()
 	if _open:
 		for i in mini(_bodies.size(), list.size()):

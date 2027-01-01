@@ -12,6 +12,7 @@ signal achieved(achievement: StringName) ## The local player has just earned thi
 var new_hat := &"" ## The hat the local player has just unlocked by finishing, until the round is over.
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
+const SpectatorCamera := preload("res://core/match/spectator_camera.gd")
 const GRAPPLE := preload("res://content/items/grapple_hook/grapple.gd")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"normal"
@@ -57,6 +58,7 @@ const MOUNT_MIDDLE := 0.55 ## Of an animal being ridden, above its rider's feet.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
+var spectator_camera: SpectatorCamera
 var mode_id := &""
 var map_id := &""
 var map: MapRoot
@@ -97,6 +99,9 @@ func _ready() -> void:
 	var grapple := GRAPPLE.new()
 	grapple.name = "Grapple"
 	add_child(grapple)
+	spectator_camera = SpectatorCamera.new()
+	spectator_camera.game = self
+	add_child(spectator_camera)
 	set_mode(DEFAULT_MODE)
 	set_map(LOBBY_MAP)
 	Session.started.connect(_on_session_started)
@@ -116,6 +121,8 @@ func _physics_process(delta: float) -> void:
 	var before := state.phase
 	if state.tick(delta, Registry.props):
 		_dirty = true
+		if before == MatchState.Phase.LOBBY and state.phase != before:
+			_sync_players() # Those sitting out lose their bodies before anything looks for them.
 		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
 			for id in state.winners():
 				_receive_chest.rpc_id(id, WIN_CHEST)
@@ -145,6 +152,7 @@ func _physics_process(delta: float) -> void:
 			set_map(LOBBY_MAP)
 			_forget_fight()
 			_arriving.assign(state.players.keys())
+			_outfits_dirty = true # Clients don't have those of anyone who sat out.
 		elif before != state.phase and state.phase == MatchState.Phase.PICK:
 			set_map(state.next_map)
 			if state.rules.builder_vs_runners:
@@ -255,6 +263,11 @@ func local_player_data() -> Dictionary:
 	return state.players.get(multiplayer.get_unique_id(), {})
 
 
+## True while the local player is only watching the match.
+func is_sitting_out() -> bool:
+	return state.spectators.has(multiplayer.get_unique_id())
+
+
 # --- Requests from clients -------------------------------------------------
 
 ## These four are for the host only.
@@ -307,6 +320,10 @@ func change_outfit() -> void:
 	_server_dress.rpc_id(1, Outfit.load_saved())
 
 
+func request_sit_out(out: bool) -> void:
+	_server_sit_out.rpc_id(1, out)
+
+
 func request_pick(index: int) -> void:
 	_server_pick.rpc_id(1, index)
 
@@ -355,10 +372,16 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if not state.players.has(id):
+	if not state.players.has(id) and not state.spectators.has(id):
 		state.add_player(id, player_name.strip_edges().left(20), Outfit.shown(Outfit.cleaned(outfit)))
 		_arriving.append(id)
 		_outfits_dirty = true
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _server_sit_out(out: bool) -> void:
+	if multiplayer.is_server() and state.sit_out(multiplayer.get_remote_sender_id(), out):
 		_dirty = true
 
 
@@ -2021,6 +2044,6 @@ func _on_session_ended(_reason: String) -> void:
 
 func _on_peer_left(id: int) -> void:
 	_swings.erase(id)
-	if multiplayer.is_server() and state.players.has(id):
+	if multiplayer.is_server() and (state.players.has(id) or state.spectators.has(id)):
 		state.remove_player(id)
 		_dirty = true
