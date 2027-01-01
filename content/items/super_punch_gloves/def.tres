@@ -19,17 +19,6 @@ cooldown = 1.2
 knockback = 20.0
 knockout_chance = 0.25
 
-[sub_resource type="Resource" id="shove"]
-script = ExtResource("attack")
-move = &"shove"
-damage = 0
-reach = 1.8
-arc_degrees = 80.0
-hit_delay = 0.45
-duration = 1.5
-knockback = 10.0
-knockout_chance = 0.2
-
 [resource]
 script = ExtResource("script")
 display_name = "Super Punch Gloves"
@@ -37,5 +26,4 @@ scene = ExtResource("scene")
 icon = ExtResource("icon")
 sound_material = &"cloth"
 light = SubResource("punch")
-heavy = SubResource("shove")
 glove = ExtResource("glove")

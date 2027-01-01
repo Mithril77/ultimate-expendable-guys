@@ -6,6 +6,7 @@ so a new wooden prop only needs a new function at the bottom.
 Axes are Godot's, in metres: x right, y up, z towards the viewer.
 """
 import sys
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -1993,44 +1994,48 @@ def iron_glove_parts(side=1, offset=HERE, lean=STANDING):
     return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
 
 
-def glove_pair(name, glove, cuff, apart):
+def glove_pair(name, glove, cuff, apart, tied=True):
     """Both gloves, knotted together by their laces. Upside down, that is how they hang on a back, one a little lower."""
     knot = np.array([0, -.36, -.11])
     parts = [sweep(knot - [0, .024, 0], knot + [0, .024, 0], [(0, 0, 0, .012), (.012, 0, 0, .022), (.036, 0, 0, .022), (.048, 0, 0, .012)], 0, "rope", (0, 0, 1))]
     for side in (-1, 1):
         a = np.radians(-5 * side)
         lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-        offset = np.array([side * apart, side * .03, 0])
+        offset = np.array([side * apart, side * .03 * tied, 0])
         parts += glove(side, offset, lean)
+        if not tied:
+            continue
         for x in (-.035, .035):
             parts.append(limb(lean @ [x, cuff, -.045] + offset, knot, .008, .008, 0, "rope"))
         parts.append(limb(knot, knot + [side * .05, .075, .02], .007, .007, .1, "rope"))  # A loose end.
-    return parts, False, PROPS.parent / "items" / name, 512
+    return parts if tied else parts[1:], False, PROPS.parent / "items" / name, 512
 
 
-def boxing_gloves():
-    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .13)
+def boxing_gloves(tied=True):
+    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .13, tied)
 
 
 def boxing_glove():
     return boxing_glove_parts(), False, PROPS.parent / "items/boxing_gloves", 256
 
 
-def super_punch_gloves():
-    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .145)
+def super_punch_gloves(tied=True):
+    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .145, tied)
 
 
 def super_punch_glove():
     return iron_glove_parts(), False, PROPS.parent / "items/super_punch_gloves", 256
 
 
-def item_icon(name, turn, scale, middle):
-    """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left."""
+def item_icon(name, turn, scale, middle, model=None):
+    """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left.
+    `model` is the folder of another model to draw instead."""
     folder = PROPS.parent / "items" / name
-    rows = [line.split() for line in (folder / f"{name}.obj").read_text().splitlines()]
+    model = model or folder
+    rows = [line.split() for line in (model / f"{name}.obj").read_text().splitlines()]
     points = np.array([r[1:] for r in rows if r[0] == "v"], float)
     spots = np.array([r[1:] for r in rows if r[0] == "vt"], float)
-    image = np.array(Image.open(folder / f"{name}.png").convert("RGB"))
+    image = np.array(Image.open(model / f"{name}.png").convert("RGB"))
     n, fine = 64, 4
     seen = (points - middle) @ turn.T * scale * fine
     depth, picture = np.full((n * fine,) * 2, -1e9), np.zeros((n * fine, n * fine, 4))
@@ -3545,7 +3550,10 @@ if __name__ == "__main__":
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
             item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
         if name in ("boxing_gloves", "super_punch_gloves"):
-            item_icon(name, np.diag([-1., -1., 1.]), 112, np.array([0, -.115, 0]))
+            with tempfile.TemporaryDirectory() as folder:  # Without the laces.
+                parts, muddy, _, sheet = globals()[name](False)
+                build(name, parts, muddy, Path(folder), sheet)
+                item_icon(name, STANDING, 102, np.array([0, -.035, 0]), Path(folder))
         if name == "rat_grenade":
             a, b = np.radians(-38), np.radians(-50)
             lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
