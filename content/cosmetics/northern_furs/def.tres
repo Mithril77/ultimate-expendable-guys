@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/northern_furs/northern_furs.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Northern Furs"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+swatches = Array[Color]([Color(0.792, 0.757, 0.690, 1)])

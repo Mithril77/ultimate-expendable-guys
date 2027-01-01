@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics_female/northern_skirt/northern_skirt.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Northern Skirt"
+slot = &"lower"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Legs"])
+swatches = Array[Color]([Color(0.141, 0.325, 0.373, 1)])
