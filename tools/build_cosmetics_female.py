@@ -4191,10 +4191,17 @@ def crimson_greaves():
         front, outside = n[:, 1] > .35, np.where(p[:, 0] < 0, -1, 1) * n[:, 0] > .6
         shade = np.where(n[:, 2] > .45, 1, np.where(n[:, 2] < -.35, -1, 0))
         middle_ = np.interp(z, heights, (.045, .043, .050, .044, .060, .080))
-        # The breeches: quilted lengthwise, with a plain band at the waist.
+        # The breeches: quilted lengthwise, with a belt at the waist. Only painted, because the tops leave no room for more.
         tone = 2 + shade - (np.mod(u, 5) == 0) - cosmetics.threads(column, deep, rows)
-        tone = np.where(z > .966, 1 + (np.mod(column + deep, 4) == 0), tone)
-        result = dye(cosmetics.GAMBESON_DARK, np.maximum(tone, 0))
+        up = np.floor((z - .9605) * cosmetics.DENSITY)
+        result = dye(cosmetics.GAMBESON_DARK, np.where(up == 0, 0, np.maximum(tone, 0)))
+        loop = (up >= 1) & (np.abs(np.abs(np.degrees(np.arctan2(side, forward + .004)) - 90) - 48) < 4)
+        strap = np.select([up == 1, up >= 4], [1, 3], 2) - ((up > 1) & (np.mod(column * 3 + deep * 5, 11) == 0))
+        result = np.where((up >= 1)[:, None], dye(cosmetics.KNIGHT_LEATHER, strap), result)
+        result = np.where(loop[:, None], dye(cosmetics.GAMBESON_DARK, np.full(len(p), 2)), result)
+        buckle = (up >= 1) & (n[:, 1] > 0) & (column <= 3)
+        frame = (column >= 2) | (up == 1) | (up >= 4)
+        result = np.where((buckle & frame)[:, None], dye(cosmetics.KNIGHT_STEEL, 3 + (up >= 4)), result)
         result = np.where((stuff == LINING)[:, None], dye(cosmetics.GAMBESON_DARK, np.zeros(len(p))), result)
         for own in (CUISSE, SECOND, UPPER, KNEE, FAN, SHINS, GREAVE, *range(SHOE, SHOE + 6)):
             plate = cosmetics.steel(p, n, own, edges, rivets, (u, v), own in (CUISSE, GREAVE))
@@ -4757,12 +4764,12 @@ def azure_greaves():
 
     # A belt, and a guard of padded leather on each hip, that goes along with the thigh like the skin under it.
     TURNS = [15 * k for k in range(13)]
-    for r, (z, out) in enumerate(((.998, .003), (.996, .0065), (.966, .0065), (.964, .003))):
+    for r, (z, out) in enumerate(((1.006, -.002), (1.005, .0095), (.966, .0095), (.964, .003))):
         for k, turn in enumerate(TURNS):
-            cloth.add(f"belt{r}_{k}", spot(turn, z - .012 * max(0, 1 - turn / 50), out), {"hips": .75, "spine": .25})
+            cloth.add(f"belt{r}_{k}", spot(turn, z - .004 * max(0, 1 - turn / 50), out + float(np.interp(turn, (130, 155, 180), (0, .005, .009 if r < 2 else .0065)))), {"hips": .75, "spine": .25})
     for r in range(3):
         for k in range(12):
-            cloth.face(f"belt{r}_{k} belt{r}_{k + 1} belt{r + 1}_{k + 1} belt{r + 1}_{k}", BELT, (0, -.004, (.5, .98, 1.5)[r]))
+            cloth.face(f"belt{r}_{k} belt{r}_{k + 1} belt{r + 1}_{k + 1} belt{r + 1}_{k}", BELT, (0, -.004, (.5, .985, 1.5)[r]))
     GUARD_ROWS = ((.985, 30, 104, .013), (.955, 27, 110, .019), (.915, 25, 113, .026), (.870, 28, 112, .037), (.828, 36, 107, .043), (.800, 46, 98, .043))
     COUNT = 8
     for r, (z, first, last, out) in enumerate(GUARD_ROWS):
@@ -4924,8 +4931,14 @@ def azure_greaves():
         grain = np.modf(np.abs(np.sin(np.floor((column + deep) / 2) * 12.9898 + np.floor(rows / 2) * 78.233) * 43758.5453))[0]
         hide = 2 + shade + (grain > .82) - (grain < .14)
         about = np.degrees(np.arctan2(side, forward + .004))
-        tone = np.where(line(np.mod(rows, 999) * 0 + np.abs(z - .981 + .012 * np.maximum(0, 1 - about / 50)) - .010) & (np.mod(column + deep, 4) > 0), 4, hide)
+        tone = np.where(line(np.mod(rows, 999) * 0 + np.abs(z - .9855 + .004 * np.maximum(0, 1 - about / 50)) - .0135) & (np.mod(column + deep, 4) > 0), 4, hide)
         result = np.where((stuff == BELT)[:, None], dye(cosmetics.AZURE_LEATHER, np.clip(tone, 0, 4)), result)
+        # Its buckle is only painted, because the tops leave no room for more.
+        wide, tall = side / .024, np.abs(z - .9815) / .0165
+        size = np.maximum(wide, tall)
+        buckle = (stuff == BELT) & (forward > 0)
+        result = np.where((buckle & (size < 1.15))[:, None], dye(cosmetics.AZURE_LEATHER, np.zeros(len(p))), result)
+        result = np.where((buckle & (size < 1) & ((size > .68) | (tall < .14)))[:, None], dye(cosmetics.AZURE_WHITE, 3 + (z > .9815) + (z > .990)), result)
         rim = cosmetics.plate_edge(q, guard_edges)
         tone = hide + ((z < .90) & (z > .86)) * 0
         tone = np.where(rim < .0045, 4, np.where(rim < .010, 1, np.where(line(rim - .0145) & (np.mod(column + deep + rows, 4) > 1), 4, tone)))

@@ -1359,6 +1359,56 @@ def leg_middle(legs, z):
 KNEE_WEIGHTS = lambda k: body.KNEECAP if k in "ab" else body.KNEE_CREASE if k in "de" else body.KNEE_CORNER
 
 
+def high_waist(cloth, wool, strap, buckle=None, middle=1.012, half=.016, top=1.040, out=.007, thick=.006, loops=(28, 80, 140, -28, -80, -140)):
+    """Trousers go on up from the hips to a belt round the waist, with loops over it if it has a buckle, so that they look finished
+    without a top. Close to him, to fit under the tops that have belts of their own. Call it after mirror()."""
+    ROUND = 36
+    for r, z in enumerate((.955, .985, 1.015, top, top - .002)):
+        for k in range(ROUND):
+            cloth.add(f"waist{r}_{k}", waist(k * 360 / ROUND, z, .013 if r == 0 else out if r < 4 else -.004), waist_weight(z))
+    for r in range(4):
+        for k in range(ROUND):
+            j = (k + 1) % ROUND
+            cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", wool, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
+    place = lambda turn, up, away: waist(turn, middle + up, out + away)
+    belt(cloth, "belt", strap, place, lambda at: waist_weight(at.z), half, thick, ROUND)
+    if buckle is None:
+        return
+    north_buckle(cloth, "buckle", buckle, place(0, 0, .002), (0, 1, 0), (0, 0, 1), .025, .023, waist_weight(middle))
+    for turn in loops:
+        way = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+        ribbon(cloth, f"loop{turn}", wool, [(place(turn, up, lift), Vector((way.y, -way.x, 0)) * .007, way) for up, lift in ((-half - .008, .002), (-half - .001, thick + .003), (half + .001, thick + .003), (half + .008, .002))], waist_weight(middle), .005)
+
+
+def buckle_tone(n):
+    return 1 + (n[:, 2] > -.2) + (n[:, 2] > .5) - (n[:, 2] < -.6)
+
+
+def with_waist(made, add, colours):
+    """Puts more on trousers that are made of plain points and polygons. add: adds it to a Cloth, with stuff from 1 and up, and 0 for more
+    of the trousers. colours: (places, ways they face, stuff, edges) -> what to paint the rest."""
+    points, polygons, paint, boots, weights = made
+    cloth = Cloth()
+    for i, (at, weight) in enumerate(zip(points, weights)):
+        cloth.add(f"p{i}", at, weight)
+    for f, boot in zip(polygons, boots):
+        cloth.polygons.append([f"p{i}" for i in f])
+        cloth.stuff.append(-1 if boot else 0)
+    cloth.mirror()
+    add(cloth)
+    stuff = np.array(cloth.stuff)
+
+    def painted(p, n, soft, polygon):
+        own = stuff[polygon]
+        result = paint(p, n, soft, own == -1)
+        return np.where((own > 0)[:, None], colours(p, n, own, cloth.edges), result)
+
+    painted.by_polygon = True
+    result = list(cloth.result(lambda p, n, own: None))
+    result[2] = painted
+    return tuple(result)
+
+
 def linen_pants():
     """Loose linen pants, bunched up round the ankles."""
     legs = [("hem", .765, (.116, .000), .112, .124, body.THIGH),
@@ -2823,7 +2873,20 @@ def ragged_trousers():
         shoes = np.where(muddy[:, None], dye(RAGS_DIRT, np.clip(hide - 1, 0, 2)), shoes)
         return np.where((boot | (z < .400))[:, None], shoes, cloth)
 
-    return points, polygons, paint, boots, weights
+    def tie(cloth):
+        """A strip of rag, knotted in front. Flat, because his tunic is tight there."""
+        high_waist(cloth, 0, 1, None, 1.006, .010, 1.022, .0045, .003)
+        wide, out = Vector((1, 0, 0)), Vector((0, 1, 0))
+        ribbon(cloth, "knot", 1, [(waist(0, 1.006 + up, by), wide * .010, out) for up, by in ((.013, .006), (.008, .009), (-.008, .009), (-.013, .006))], waist_weight(1.006))
+        for name, x, low in (("long", .010, .942), ("short", -.011, .958)):
+            ends = [waist(0, z, by) + wide * x * more for z, by, more in ((.998, .009, .6), (.975, .014, 1.2), (low, .0165, 1.7))]
+            ribbon(cloth, name, 1, [(at, wide * .007, out) for at in ends], [waist_weight(at.z) for at in ends], .003)
+
+    def rag(p, n, stuff, edges):
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in p.T)
+        return dye(RAGS_SASH, 2 + (n[:, 2] > .3) - (n[:, 2] < -.3) - (np.mod(column + deep + row * 2, 7) == 0) - (plate_edge(p, edges[1]) < .003))
+
+    return with_waist((points, polygons, paint, boots, weights), tie, rag)
 
 
 def kilt():
@@ -3542,7 +3605,10 @@ def gambeson_breeches():
         shoes = np.where(lined[:, None], dye(GAMBESON_CORD, 3 + (z > .195)), shoes)
         return np.where(boot[:, None], shoes, cloth)
 
-    return points, polygons, paint, boots, weights
+    def belted(p, n, stuff, edges):
+        return np.where((stuff == 1)[:, None], dye(GAMBESON_STRAP, north_leather(p, n, edges[1], False)), dye(NORTH_STEEL, buckle_tone(n)))
+
+    return with_waist((points, polygons, paint, boots, weights), lambda cloth: high_waist(cloth, 0, 1, 2, top=1.034, out=.005, thick=.004, loops=(28, 80, -28, -80)), belted)
 
 
 def waist(turn, z, out):
@@ -4704,7 +4770,7 @@ def emberguard_breeches():
              (.169, .054, .065, 0, 90, ())]
     points, faces, _, boots, weights = trousers(legs, folds, None)
     cloth = Cloth()
-    WOOL, LEATHER, KNEE, BOOT_GUARD, LINING = range(5)
+    WOOL, LEATHER, KNEE, BOOT_GUARD, LINING, BELT, BUCKLE = range(7)
     for i, (at, held) in enumerate(zip(points, weights)):
         cloth.add(f"p{i}", at, held)
     for f, leather in zip(faces, boots):
@@ -4728,6 +4794,7 @@ def emberguard_breeches():
     cloth.mirror()
     rim = cloth.edges[BOOT_GUARD]
     knee = cloth.edges[KNEE]
+    high_waist(cloth, WOOL, BELT, BUCKLE)
 
     def paint(p, n, stuff):
         x, y, z = p.T
@@ -4753,6 +4820,8 @@ def emberguard_breeches():
         guard = np.where((edge < .020)[:, None], dye(EMBER_HIDE, piping), panel)
         result = np.where((stuff == BOOT_GUARD)[:, None], guard, result)
         result = np.where((stuff == LINING)[:, None], dye(EMBER_HIDE, 1 + shade), result)
+        result = np.where((stuff == BELT)[:, None], dye(EMBER_HIDE, north_leather(p, n, cloth.edges[BELT], False)), result)
+        result = np.where((stuff == BUCKLE)[:, None], dye(EMBER_PEWTER, buckle_tone(n)), result)
         return np.where((stuff == KNEE)[:, None], emberguard_iron(q, n, plate_edge(q, knee)), result)
 
     return cloth.result(paint)
@@ -9707,7 +9776,7 @@ def northern_boots():
     folds = [(.273, .058, .068, 0, 90, ()), (.218, .055, .063, 0, 90, ()), (.169, .052, .060, 0, 90, ())]
     points, faces, _, shoes, weights = trousers(legs, folds, None)
     cloth = Cloth()
-    WOOL, SHOE, BOOT, BAND, LEATHER, STEEL, LOCK = range(7)
+    WOOL, SHOE, BOOT, BAND, LEATHER, STEEL, LOCK, BELT = range(8)
     for i, (at, held) in enumerate(zip(points, weights)):
         cloth.add(f"p{i}", at, held)
     for f, own in zip(faces, shoes):
@@ -9750,6 +9819,7 @@ def northern_boots():
         at = leg(turn, z, wide + .010, deep + .010, x, y)
         north_buckle(cloth, f"boot{i}", STEEL, at, (math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0), (0, 0, 1), .025, .023, body.SHIN)
     cloth.mirror()
+    high_waist(cloth, WOOL, BELT, STEEL)
 
     def paint(p, n, stuff):
         q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
@@ -9765,7 +9835,7 @@ def northern_boots():
         boot = np.where((np.mod(rows + np.floor(side * 40), 11) == 0) & (z < .29) & (z > .15) & (np.abs(n[:, 1]) < .8), 1, boot)
         band = north_leather(q, n, cloth.edges[BAND], False) + (np.abs(z - .458 + .12 * forward) < .004)
         result = wool
-        for own, color in ((SHOE, dye(NORTH_LEATHER, shoe)), (BOOT, dye(NORTH_LEATHER, boot)), (BAND, dye(NORTH_LEATHER, band + 1)), (LEATHER, dye(NORTH_LEATHER, north_leather(q, n, cloth.edges[LEATHER], False) - 1)), (STEEL, dye(NORTH_STEEL, north_steel(p, n)))):
+        for own, color in ((BELT, dye(NORTH_LEATHER, north_leather(p, n, cloth.edges[BELT], False))), (SHOE, dye(NORTH_LEATHER, shoe)), (BOOT, dye(NORTH_LEATHER, boot)), (BAND, dye(NORTH_LEATHER, band + 1)), (LEATHER, dye(NORTH_LEATHER, north_leather(q, n, cloth.edges[LEATHER], False) - 1)), (STEEL, dye(NORTH_STEEL, north_steel(p, n)))):
             result = np.where((stuff == own)[:, None], color, result)
         locks = stuff == LOCK
         if locks.any():
@@ -11681,21 +11751,8 @@ def greenwood_trousers():
     cloth.mirror()
     edges = cloth.edges[STRAP]
 
-    # The waist goes on up from the hips, with the belt round it and loops over that.
-    ROUND, MIDDLE = 36, 1.012
-    for r, z in enumerate((.955, .985, 1.015, 1.040, 1.038)):
-        for k in range(ROUND):
-            cloth.add(f"waist{r}_{k}", waist(k * 360 / ROUND, z, .013 if r == 0 else .007 if r < 4 else -.004), waist_weight(z))
-    for r in range(4):
-        for k in range(ROUND):
-            j = (k + 1) % ROUND
-            cloth.face(f"waist{r}_{k} waist{r}_{j} waist{r + 1}_{j} waist{r + 1}_{k}", PANTS, (0, 0, 0 if r == 3 else cloth.points[f"waist{r}_{k}"].z))
-    place = lambda turn, up, out: waist(turn, MIDDLE + up, .007 + out)
-    belt(cloth, "belt", BELT, place, lambda at: waist_weight(at.z), .016, .006, ROUND)
-    north_buckle(cloth, "buckle", BUCKLE, place(0, 0, .002), (0, 1, 0), (0, 0, 1), .025, .023, waist_weight(MIDDLE))
-    for turn in (28, 80, 140, -28, -80, -140):
-        out = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
-        ribbon(cloth, f"loop{turn}", PANTS, [(place(turn, up, lift), Vector((out.y, -out.x, 0)) * .007, out) for up, lift in ((-.024, .002), (-.017, .009), (.017, .009), (.024, .002))], waist_weight(MIDDLE), .005)
+    MIDDLE = 1.012
+    high_waist(cloth, PANTS, BELT, BUCKLE, MIDDLE)
     belted = cloth.edges[BELT]
 
     def paint(p, n, stuff):
