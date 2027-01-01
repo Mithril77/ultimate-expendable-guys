@@ -156,7 +156,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pick_up") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		match _lobby_spot():
+		match _spot():
 			&"Laptop":
 				_using_laptop = true
 				_website.open()
@@ -181,10 +181,10 @@ func _close_screens() -> void:
 	_looting = false
 
 
-## What E would do in the lobby. The laptop, the arcade machine, the wardrobe or the chests, if the local player is near it and has a use for it.
-func _lobby_spot() -> StringName:
+## What E would do in the lobby, or while waiting to run. The laptop, the arcade machine, the wardrobe or the chests, if the local player is near it and has a use for it.
+func _spot() -> StringName:
 	var player := game.get_player(multiplayer.get_unique_id())
-	var spot := game.lobby_spot(player) if player else &""
+	var spot := game.spot_in_reach(player) if player else &""
 	return spot if game.has_use_for(spot) else &""
 
 
@@ -208,9 +208,9 @@ func _prompt_for(player: Player) -> String:
 		var watching := "" if watched == player else "Watching %s" % watched.name_label.text
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
-	if game.state.phase == MatchState.Phase.LOBBY:
+	if game.state.phase == MatchState.Phase.LOBBY or game.state.is_waiting_runner(player.player_id):
 		return {&"Laptop": "E  Use the laptop", &"Arcade": "E  Play the arcade machine", &"Wardrobe": "E  Change your look",
-			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests()}.get(_lobby_spot(), "")
+			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests()}.get(_spot(), "")
 	if player.is_knocked_out():
 		return ""
 	var lines := PackedStringArray()
@@ -326,7 +326,7 @@ func _process(delta: float) -> void:
 	_esc_menu.show_sit_out(online and not Session.alone, mine.get("sit_out", false))
 	var in_lobby := state.phase == MatchState.Phase.LOBBY
 	_using_laptop = _using_laptop and online and in_lobby
-	_at_arcade = _at_arcade and online and in_lobby
+	_at_arcade = _at_arcade and online and (in_lobby or state.is_waiting_runner(multiplayer.get_unique_id()) and not $PropTray.is_open())
 	if online and not in_lobby: # The match has begun without them.
 		_looting = false
 		if _dressing:
@@ -380,7 +380,7 @@ func _process(delta: float) -> void:
 	else:
 		_ammo.visible = false
 	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
-	_prompt.visible = online and not scoring and (watching or spectating and in_body or in_lobby and in_body or state.can_act(local_id))
+	_prompt.visible = online and not scoring and (watching or spectating and in_body or (in_lobby or state.is_waiting_runner(local_id)) and in_body or state.can_act(local_id))
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
 	$ScopeOverlay.visible = scoped
 	_crosshair.visible = in_body and not watching and not spectating and not scoped

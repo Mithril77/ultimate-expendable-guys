@@ -8,7 +8,7 @@ enum Level { NONE, THIN, THICK }
 const MARKS: Dictionary[Level, float] = {Level.NONE: 0.05, Level.THIN: 0.08, Level.THICK: 0.125}
 const LOOK_EVERY := 0.25 ## Seconds between looks for new clothes and moods.
 const LOBBY_PARTS: Dictionary[StringName, Array] = {
-	Laptop = [^"Laptop", ^"Screen"], Arcade = [^"ArcadeMachine"], Wardrobe = [^"Wardrobe"], Chests = [^"Chest", ^"RareChest", ^"CommonChest"]}
+	Laptop = [^"Laptop", ^"Screen"], Arcade = [^"Arcade"], Wardrobe = [^"Wardrobe"], Chests = [^"Chest", ^"RareChest", ^"CommonChest"]}
 
 @export var game: Match
 
@@ -48,9 +48,10 @@ func _usable() -> Dictionary[Node, Level]:
 	var player := game.get_player(id)
 	if player == null:
 		return found
-	if game.state.phase == MatchState.Phase.LOBBY and game.map_id == Match.LOBBY_MAP:
-		var near := game.lobby_spot(player)
-		for spot in LOBBY_PARTS:
+	var spots := game.spots_for(player)
+	if spots:
+		var near := game.spot_in_reach(player)
+		for spot in spots:
 			if game.has_use_for(spot):
 				for path: NodePath in LOBBY_PARTS[spot]:
 					found[game.map.get_node(path)] = Level.THICK if spot == near else Level.THIN

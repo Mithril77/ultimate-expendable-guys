@@ -129,12 +129,23 @@ func _play(delta: float) -> void:
 func _end() -> void:
 	_song.queue_free()
 	Sfx.play_flat(&"arcade_crash")
-	var record := int(_run.time) > _best
-	if record:
-		_best = int(_run.time)
-		ArcadeGame.save_best(GAME, _best)
+	var record := _save()
 	var by := "a skeleton" if _run.killer == PigPanicRun.Kind.SKELETON else "a King Rat" if _run.killer == PigPanicRun.Kind.KING_RAT else "the rats"
 	message = "Eaten by %s!\nYou lasted %s%s\nSpace to play again" % [by, clock(int(_run.time)), ", a new best!" if record else ""]
+
+
+## Also when the match starts in the middle of it.
+func _exit_tree() -> void:
+	_save()
+
+
+## Whether it is a new best.
+func _save() -> bool:
+	if int(_run.time) <= _best:
+		return false
+	_best = int(_run.time)
+	ArcadeGame.save_best(GAME, _best)
+	return true
 
 
 func _say(text: String) -> void:

@@ -156,6 +156,11 @@ func is_runner(id: int) -> bool:
 	return rules.builder_vs_runners and builder_id != 0 and players.has(id) and id != builder_id
 
 
+## Whether they are behind the gate while the builder builds. That ends with the countdown before the gate opens.
+func is_waiting_runner(id: int) -> bool:
+	return is_runner(id) and phase in [Phase.PICK, Phase.PLACE]
+
+
 func runner_ids() -> Array:
 	return players.keys().filter(is_runner)
 

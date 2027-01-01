@@ -1,0 +1,42 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://content/maps/lobby/arcade.tscn" id="arcade"]
+[ext_resource type="Texture2D" path="res://content/maps/lobby/arcade_sign.png" id="arcade_sign_png"]
+[ext_resource type="Texture2D" path="res://content/maps/lobby/arcade_screen.png" id="arcade_screen_png"]
+
+[sub_resource type="StandardMaterial3D" id="arcade_sign_mat"]
+shading_mode = 0
+albedo_texture = ExtResource("arcade_sign_png")
+texture_filter = 2
+
+[sub_resource type="QuadMesh" id="arcade_sign"]
+material = SubResource("arcade_sign_mat")
+size = Vector2(0.71875, 0.265625)
+
+[sub_resource type="StandardMaterial3D" id="arcade_screen_mat"]
+shading_mode = 0
+albedo_texture = ExtResource("arcade_screen_png")
+texture_filter = 2
+
+[sub_resource type="QuadMesh" id="arcade_screen"]
+material = SubResource("arcade_screen_mat")
+size = Vector2(0.6, 0.34)
+
+[node name="Arcade" type="Node3D"]
+
+[node name="Machine" parent="." instance=ExtResource("arcade")]
+position = Vector3(0, -1, -0.56)
+
+[node name="Screen" type="MeshInstance3D" parent="Machine"]
+transform = Transform3D(1, 0, 0, 0, 0.97437, 0.22495, 0, -0.22495, 0.97437, 0, 1.29276, 0.48446)
+mesh = SubResource("arcade_screen")
+
+[node name="Sign" type="MeshInstance3D" parent="Machine"]
+position = Vector3(0, 1.75, 0.583)
+mesh = SubResource("arcade_sign")
+
+[node name="Light" type="OmniLight3D" parent="Machine"]
+position = Vector3(0, 1.5, 1.1)
+light_color = Color(1, 0.55, 0.35, 1)
+light_energy = 0.5
+omni_range = 2.0

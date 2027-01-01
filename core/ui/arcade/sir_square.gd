@@ -90,7 +90,17 @@ func _play(delta: float, pressed: bool) -> void:
 		Sfx.play_flat(&"arcade_crash")
 	elif _run.won:
 		message = "You made it!\nSpace to play again"
-	if (_run.dead or _run.won) and _percent() > _best:
+	if _run.dead or _run.won:
+		_save()
+
+
+## Also when the match starts in the middle of it.
+func _exit_tree() -> void:
+	_save()
+
+
+func _save() -> void:
+	if _percent() > _best:
 		_best = _percent()
 		ArcadeGame.save_best(GAME, _best)
 

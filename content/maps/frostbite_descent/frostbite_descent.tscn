@@ -20,6 +20,7 @@
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
+[ext_resource type="PackedScene" path="res://content/maps/lobby/arcade_machine.tscn" id="arcade_machine"]
 
 [sub_resource type="ShaderMaterial" id="flakes_mat"]
 shader = ExtResource("flakes")
@@ -534,6 +535,9 @@ position = Vector3(0, 40.02, 160)
 
 [node name="Finish" parent="." instance=ExtResource("finish")]
 position = Vector3(0, 0, -160)
+
+[node name="Arcade" parent="." instance=ExtResource("arcade_machine")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 4, 41.02, 163.32)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(0, 40.07, 160)

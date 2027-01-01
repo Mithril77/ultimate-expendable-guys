@@ -1992,16 +1992,26 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
-## What a player in the lobby can reach: Laptop, Arcade, Wardrobe, Chests or nothing.
-func lobby_spot(player: Player) -> StringName:
+## What there is on the map for a player to use: everything in the lobby, and the arcade machine for runners who are waiting.
+func spots_for(player: Player) -> Array[StringName]:
+	if not player.alive:
+		return []
+	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP:
+		return [&"Laptop", &"Arcade", &"Wardrobe", &"Chests"]
+	if state.is_waiting_runner(player.player_id) and map.has_node(^"Arcade"):
+		return [&"Arcade"]
+	return []
+
+
+## The nearest of those that the player can reach, or nothing.
+func spot_in_reach(player: Player) -> StringName:
 	var nearest := &""
 	var distance := LOBBY_REACH
-	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
-		for spot: StringName in [&"Laptop", &"Arcade", &"Wardrobe", &"Chests"]:
-			var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
-			if gap < distance:
-				nearest = spot
-				distance = gap
+	for spot in spots_for(player):
+		var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
+		if gap < distance:
+			nearest = spot
+			distance = gap
 	return nearest
 
 

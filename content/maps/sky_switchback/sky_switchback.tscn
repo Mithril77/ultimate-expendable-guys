@@ -22,6 +22,7 @@
 [ext_resource type="Texture2D" path="res://content/maps/dungeon/portcullis.png" id="portcullis_png"]
 [ext_resource type="ArrayMesh" path="res://content/maps/cloud_turrets/pillar.obj" id="pillar_mesh"]
 [ext_resource type="Texture2D" path="res://content/maps/cloud_turrets/pillar.png" id="pillar_png"]
+[ext_resource type="PackedScene" path="res://content/maps/lobby/arcade_machine.tscn" id="arcade_machine"]
 
 [sub_resource type="StandardMaterial3D" id="floor_mat"]
 albedo_texture = ExtResource("floor_png")
@@ -1446,6 +1447,9 @@ position = Vector3(2, 32, -36)
 [node name="BuilderSpawn" type="Marker3D" parent="."]
 position = Vector3(43.5, 18.05, 0)
 rotation = Vector3(0, 1.5708, 0)
+
+[node name="Arcade" parent="." instance=ExtResource("arcade_machine")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 1.1, 51.32)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(2, 0.05, 48)

@@ -1473,6 +1473,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
 	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
 	check(not state.players[b].alive and runners.all(func(id: int) -> bool: return state.players[id].alive), "runners wait alive in clearing while builder picks")
+	check(state.is_waiting_runner(runners[0]) and not state.is_waiting_runner(b), "only runners can play the arcade machine meanwhile")
 	# Runners can also get ways to get around, which are no weapons for the builder.
 	for id: StringName in [&"grapple_hook_crate", &"double_jump_spring_crate", &"propane_jetpack_crate"]:
 		check(state.is_runner_gear(Registry.props[id]) and not state.is_builder_weapon(Registry.props[id]), "%s is only for runners" % id)

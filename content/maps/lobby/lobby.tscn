@@ -15,27 +15,7 @@
 [ext_resource type="PackedScene" path="res://content/items/common_loot_chest/common_loot_chest.tscn" id="common_loot_chest"]
 [ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="font"]
 [ext_resource type="FontFile" path="res://core/ui/theme/fonts/pirata_one.ttf" id="sign_font"]
-[ext_resource type="PackedScene" path="res://content/maps/lobby/arcade.tscn" id="arcade"]
-[ext_resource type="Texture2D" path="res://content/maps/lobby/arcade_sign.png" id="arcade_sign_png"]
-[ext_resource type="Texture2D" path="res://content/maps/lobby/arcade_screen.png" id="arcade_screen_png"]
-
-[sub_resource type="StandardMaterial3D" id="arcade_sign_mat"]
-shading_mode = 0
-albedo_texture = ExtResource("arcade_sign_png")
-texture_filter = 2
-
-[sub_resource type="QuadMesh" id="arcade_sign"]
-material = SubResource("arcade_sign_mat")
-size = Vector2(0.71875, 0.265625)
-
-[sub_resource type="StandardMaterial3D" id="arcade_screen_mat"]
-shading_mode = 0
-albedo_texture = ExtResource("arcade_screen_png")
-texture_filter = 2
-
-[sub_resource type="QuadMesh" id="arcade_screen"]
-material = SubResource("arcade_screen_mat")
-size = Vector2(0.6, 0.34)
+[ext_resource type="PackedScene" path="res://content/maps/lobby/arcade_machine.tscn" id="arcade_machine"]
 
 [sub_resource type="StandardMaterial3D" id="glow_mat"]
 albedo_texture = ExtResource("glow_png")
@@ -183,25 +163,8 @@ font = ExtResource("font")
 font_size = 48
 outline_size = 0
 
-[node name="Arcade" type="Node3D" parent="."]
-position = Vector3(-5.551, 1.100, -6.046)
-
-[node name="ArcadeMachine" parent="." instance=ExtResource("arcade")]
-transform = Transform3D(0.70711, 0.00000, 0.70711, 0.00000, 1.00000, 0.00000, -0.70711, 0.00000, 0.70711, -5.94700, 0.10000, -6.44200)
-
-[node name="Screen" type="MeshInstance3D" parent="ArcadeMachine"]
-transform = Transform3D(1, 0, 0, 0, 0.97437, 0.22495, 0, -0.22495, 0.97437, 0, 1.29276, 0.48446)
-mesh = SubResource("arcade_screen")
-
-[node name="Sign" type="MeshInstance3D" parent="ArcadeMachine"]
-position = Vector3(0, 1.75, 0.583)
-mesh = SubResource("arcade_sign")
-
-[node name="ArcadeLight" type="OmniLight3D" parent="ArcadeMachine"]
-position = Vector3(0, 1.5, 1.1)
-light_color = Color(1, 0.55, 0.35, 1)
-light_energy = 0.5
-omni_range = 2.0
+[node name="Arcade" parent="." instance=ExtResource("arcade_machine")]
+transform = Transform3D(0.70711, 0.00000, 0.70711, 0.00000, 1.00000, 0.00000, -0.70711, 0.00000, 0.70711, -5.55100, 1.10000, -6.04600)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 position = Vector3(0, 0.15, 3.5)
