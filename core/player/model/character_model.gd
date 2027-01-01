@@ -366,11 +366,12 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 		var body: Skeleton3D = head.get_parent()
 		var fell_off := _board != null and _player.skate == 0 # And lost the board.
 		if _held and not _held.is_body and not fell_off:
-			ragdoll.loose.append(_hold(body, _held))
+			ragdoll.gear[_hold(body, _held)] = _held
 			if _held.glove:
-				ragdoll.loose.append(_put_on_glove(body, _held, true))
+				ragdoll.gear[_put_on_glove(body, _held, true)] = _held
 		if _stowed:
-			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed)))
+			ragdoll.gear[_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed))] = _stowed
+		ragdoll.loose.append_array(ragdoll.gear.keys())
 	return ragdoll
 
 

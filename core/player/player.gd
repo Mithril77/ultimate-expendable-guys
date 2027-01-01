@@ -410,6 +410,8 @@ func apply_data(data: Dictionary) -> void:
 	var stowed_item: ItemDef = Registry.items.get(data.slots[stowed_slot]) if stowed_slot >= 0 else null
 	var stowed_empty: bool = stowed_item != null and stowed_item.uses_ammo and stowed_item.shots > 0 and int(data.fired[stowed_slot]) >= stowed_item.shots
 	visual.carry(held_item, stowed_item, held_empty, stowed_empty)
+	if _limp: # Items dropped since going down.
+		_limp.keep_only([held_item, stowed_item])
 	if not data.bomb.is_empty():
 		visual.burn(data.bomb.fuse)
 	if not data.pig.is_empty():

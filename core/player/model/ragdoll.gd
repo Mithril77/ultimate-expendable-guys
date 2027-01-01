@@ -56,6 +56,7 @@ const DROOP: Dictionary[String, Vector3] = {
 var follow: Player
 ## Things that come off if the player dies.
 var loose: Array[Node3D] = []
+var gear: Dictionary[Node3D, ItemDef] = {} ## The items among those.
 
 var _hair: Node3D
 var _covered: Array[Node3D] = [] ## Hair and beard that a helmet hides until it comes off.
@@ -305,8 +306,18 @@ func burn() -> void:
 	Burn.smoke(skeleton)
 
 
+## Takes away the copies of items they no longer have.
+func keep_only(items: Array) -> void:
+	for node: Node3D in gear.keys():
+		if gear[node] not in items:
+			loose.erase(node)
+			gear.erase(node)
+			node.queue_free()
+
+
 ## They died: leave the hat and items to the game.
 func let_go() -> void:
+	gear.clear()
 	for node in loose:
 		node.queue_free()
 	loose.clear()
