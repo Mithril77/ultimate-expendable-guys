@@ -2798,32 +2798,38 @@ def rat_body():
     return parts, False, PROPS.parent / "items/rat", 256
 
 
+def rat_eye(s):
+    """Which way the eye on one side of a rat's head looks, what is across it, and its middle."""
+    out = np.array([s, .35, -.3]) / np.linalg.norm([s, .35, -.3])
+    return out, np.cross([0, 1, 0], out) / np.hypot(out[0], out[2]), np.array([s * .05, .174, -.243])
+
+
+def rat_eyes():
+    """Round beads on rat_head, which only show while it is awake."""
+    def look(image, at):
+        out, across, middle = rat_eye(np.sign(at[..., 0].mean()))
+        p, q = (at - middle) @ across * -np.sign(out[0]), (at - middle) @ np.cross(out, across)  # Ahead, and up.
+        image[:] = rgb("a81f16")
+        image[np.hypot(p, q) < .0135] = rgb("d8321f")
+        image[(abs(p - .006) < .0045) & (abs(q - .006) < .0045)] = rgb("ffe3c4")
+
+    beads = [(out, middle) for out, _, middle in map(rat_eye, (-1, 1))]
+    return [sweep(middle, middle + out * .024, [(0, 0, 0, .024), (.016, 0, 0, .023), (.024, 0, 0, .017)], 0, "rat", decal=look) for out, middle in beads], False, PROPS.parent / "items/rat", 128
+
+
 def rat_head(eyes="open"):
     """A rat's head, where it sits on rat_body. `eyes` are open, shut or dead."""
-    def eye(s):
-        """A round bead on the side of its head: red with a glint when open, and with a line or an X across it otherwise."""
-        out = np.array([s, .35, -.3]) / np.linalg.norm([s, .35, -.3])
-        across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
-        middle = np.array([s * .05, .174, -.243])
+    def face(image, at):
+        """Like the Pig's: lines when shut, and Xs when dead. Open, its eyes are rat_eyes()."""
+        for s in (-1, 1):
+            out, across, middle = rat_eye(s)
+            p, q = (at - middle) @ across, (at - middle) @ np.cross(out, across)
+            on = {"open": p > 9, "shut": (abs(q) < .005) & (abs(p) < .021), "dead": (abs(abs(p) - abs(q)) < .0062) & (abs(p) < .019)}[eyes]
+            image[on & (at[..., 0] * s > .01) & (np.linalg.norm(at - middle, axis=-1) < .045)] = rgb("120b0b")
 
-        def look(image, at):
-            p, q = (at - middle) @ across * -s, (at - middle) @ np.cross(out, across)  # Ahead, and up.
-            if eyes == "open":
-                image[:] = rgb("a81f16")
-                image[np.hypot(p, q) < .0135] = rgb("d8321f")
-                image[(abs(p - .006) < .0045) & (abs(q - .006) < .0045)] = rgb("ffe3c4")
-            elif eyes == "shut":
-                image[abs(q) < .0045] = rgb("0c0707")
-            else:
-                image[:] = rgb("d9cfc0")
-                image[abs(abs(p) - abs(q)) < .0055] = rgb("0c0707")
-
-        return sweep(middle, middle + out * .024, [(0, 0, 0, .024), (.016, 0, 0, .023), (.024, 0, 0, .017)], 0, "rat", decal=look)
-
-    parts = [([Loft([(.14, 0, .145, .055), (.19, 0, .155, .07), (.25, 0, .15, .06), (.31, 0, .133, .037), (.35, 0, .125, .02)], .02, "rat")], [], TURNED, HERE),
+    parts = [([Loft([(.14, 0, .145, .055), (.19, 0, .155, .07), (.25, 0, .15, .06), (.31, 0, .133, .037), (.35, 0, .125, .02)], .02, "rat", face)], [], TURNED, HERE),
         ([Loft([(.345, 0, .13, .015), (.368, 0, .13, .011)], .1, "rat skin")], [], TURNED, HERE)]
     for s in (-1, 1):
-        parts.append(eye(s))
         parts.append(limb((s * .04, .2, -.19), (s * .075, .262, -.18), (.026, .034), .006, -.05, "rat skin"))
         parts.append(limb((s * .073, .258, -.18), (s * .087, .283, -.177), (.034, .016), .006, -.05, "rat skin"))
         parts.append(limb((s * .007, .112, -.34), (s * .007, .084, -.338), .006, .004, .2, "enamel", (0, 0, -1)))
@@ -2845,7 +2851,6 @@ def rat_box():
     wide, high, front, back = .36, .5, -.2, .35
     ramp = np.array([rgb(c) for c in PLAIN["cardboard"]])
     mud = np.array([rgb(c) for c in PLAIN["mud"]])
-    stains = [(.2, .36, .09), (-.2, .16, .08), (.02, .47, .07), (-.05, .1, .1), (.3, .13, .08)]
 
     def grubby(image, at):
         """Painted by where it is, so that it runs on from one piece to the next."""
@@ -2856,10 +2861,7 @@ def rat_box():
         along, up = (-z * np.sign(x.mean()) if side else -x), (z if flat else y)  # Left to right as seen from outside.
         if flat:
             along = -x
-        tone = .54 + .07 * np.sin(along * 9 + up * 5) + .05 * np.sin(along * 21 - up * 15)
-        for p, q, r in stains:
-            away = np.hypot(along - p, up - q) + .012 * np.sin(along * 55 + up * 31)
-            tone = np.where(away < r, tone - .1, tone)
+        tone = .57 + .03 * np.sin(along * 9 + up * 5) + .03 * np.sin(along * 21 - up * 15)
         image[:] = ramp[np.clip(tone * 8, 0, 7).astype(int)]
         ridge = np.mod(np.floor(along * 128), 6) == 0  # A hint of the corrugation inside.
         image[ridge] = (image[ridge] * .95).astype(np.uint8)
@@ -2869,9 +2871,21 @@ def rat_box():
             for column, dot in enumerate(line):
                 if dot == "X":
                     image[outside & (u == column) & (v == row)] = rgb("1b1410")
-        if not flat:
-            grime = y < .05 + .025 * np.sin(along * 15) + .018 * np.sin(along * 41)
-            image[grime] = mud[3]
+        # Packing tape: one strip over the seam, across the top and down the back, and one round the sides and the back.
+        on_back, on_side, on_top = at[..., 2] > back + .008, outside, flat & (at[..., 1] > high + .008)
+        ragged = .008 * np.sin(x * 260) + .006 * np.sin(x * 610)
+        seam = (on_back | on_top) & (z > front - .11 + ragged)
+        for taped, p in ((seam, x), ((on_back | on_side) & (z > front + .03), y - .45)):
+            taped = taped & (abs(p) < .032)
+            image[taped] = (image[taped] * .35 + np.array(rgb("d9ba82")) * .65).astype(np.uint8)
+            image[taped & (abs(p) > .025)] = rgb("b08a55")  # Its edges,
+            image[taped & (abs(p - .01) < .004) & (np.sin(along * 31 + up * 31) > -.3)] = rgb("ead3a2")  # and its shine.
+        if not flat:  # Grime creeps up from the ground, thinning out fast.
+            line = .03 + .014 * np.sin(along * 15) + .008 * np.sin(along * 41)
+            smudge = np.sin(along * 37 + y * 60) + np.sin(along * 83 - y * 47)
+            damp = (y < line + .05) | (y < line + .11) & (smudge > .9)
+            image[damp] = (image[damp] * .8).astype(np.uint8)
+            image[(y < line) | (y < line + .035) & (smudge > .7)] = mud[4]
 
     parts = []
     def wall(outline, turn, offset):
@@ -2890,7 +2904,7 @@ def rat_box():
     flap((0, high, front), (0, high + .07, front - .2), (wide, wide - .04), (0, 1, 0))
     flap((wide, high / 2 + .01, front), (wide + .15, high / 2 + .01, front - .15), (high / 2 - .01, high / 2 - .04), (1, 0, 1))
     flap((-wide, high / 2 - .04, front), (-wide - .19, high / 2 - .07, front - .06), (high / 2 - .05, high / 2 - .12), (-1, 0, 1))  # Half torn off.
-    for x, z, r, tone in ((-.14, .2, .16, -.2), (.15, .22, .15, -.1)):  # Their nest, at the back.
+    for x, z, r, tone in ((-.14, .17, .16, -.2), (.15, .18, .15, -.1)):  # Their nest, at the back.
         parts.append(([Loft([(.01, x, -z, r), (.06, x, -z, r * .85), (.1, x, -z, r * .45)], tone, "hay")], [], LAID, HERE))
     return parts, False
 
@@ -3213,8 +3227,8 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_leg", "rat_box", "princess", "start_banner", "finish_banner", "dice_tray"]:
-        DENSITY = 256 if name == "rat_head" else 128  # Its eyes are too small for a round shape or an X otherwise.
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "princess", "start_banner", "finish_banner", "dice_tray"]:
+        DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):

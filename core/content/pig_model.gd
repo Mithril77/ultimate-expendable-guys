@@ -46,6 +46,8 @@ func show_pig(pig: Dictionary) -> void:
 		return
 	mood = mood_of(pig)
 	$Head/Mesh.set_surface_override_material(0, skins[mood])
+	if has_node(^"Head/Eyes"): # Round ones stick out. Shut or dead, they are painted on.
+		$Head/Eyes.visible = mood == Mood.AWAKE
 	if pig.has("cut"):
 		_lose_legs(pig.cut, _shown) # If not, this one lost them before somebody picked it up or dropped it.
 	_shown = true
