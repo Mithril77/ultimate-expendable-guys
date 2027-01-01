@@ -66,4 +66,4 @@ Only for big tasks (a new system, a style change, a major refactor, or work that
 ## Read when needed
 
 - For content-authoring rules (props, cosmetics, hair/hats), read `docs/CONTENT_RULES.md`.
-- For visual/design work, read `docs/VISION.md` first.
+- For visual, design or music work, read `docs/VISION.md` first.

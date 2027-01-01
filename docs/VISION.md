@@ -1,6 +1,6 @@
 # Vision: the design contract
 
-Read this before any visual or design work. Every rule here can be checked with yes or no.
+Read this before any visual, design or music work. Every rule here can be checked with yes or no.
 
 - The values are what the game used on 2026-12-31, taken from the code. They stand until the owner changes them here. When one changes, change the game to match.
 - **Open** marks what the game doesn't settle. Ask the owner, and never invent a value.
@@ -90,3 +90,26 @@ No other fonts in the UI, except on the laptop (see Visual style). They are in `
 - Gore is part of the look: blood sprays, and some deaths take limbs off.
 - **Open:** what must never appear.
 - **Open:** reference games or images for the look. `docs/DECISIONS.md` names inspirations for how it plays, not how it looks.
+
+## Music
+
+Lobby music is by the bands on the game's posters. The owner hears a track before it goes in the game. The first five tracks, and the scripts that make them, are in the Claude project's shared folder under `music/`; none are in the repo or the game yet.
+
+Every track:
+
+- Is electronic, made in code, including any "live" instruments.
+- Runs about 2 to 3.5 minutes, changes as it goes, and ends in a long fade or a quiet tail.
+- Has melodies that develop. No short, piercing hook on repeat (bells were rejected for this).
+- Sounds distinct from the other bands.
+- Has no noise effect that can be mistaken for something rude (low buzzing frog croaks were).
+
+| Band | Style | Signature sounds | Tempo and key of the first track |
+|---|---|---|---|
+| Void Casserole | Bassy house trance with a mystic side | Rolling off-beat bass, wordless choir, gliding lead, santur-like hammered strings, Eastern-sounding scale | 124 BPM, F Phrygian dominant |
+| Rat Tribunal | Electronic prog rock and metal, long builds in the manner of Godspeed You! Black Emperor, dungeon synth | Movements instead of verse and chorus, 7/8 against 4/4, distorted riffs, tremolo strings, organ, gavels, drips, muttering | 132 BPM, D minor |
+| Goosefist | Upbeat electric pop-punk and emo | Twinkly tapped guitar, palm-muted verses, big choruses with gang "whoa" shouts, half-time bridge, last chorus up a key, goose honks | 168 BPM, E major |
+| Sir Mildew | Swamp-medieval EDM | Harpsichord, recorder, war horns carrying a knight's tune, squelchy and wobble bass, tabor, bubbles, high frog whistles | 128 BPM, G minor |
+| Wizard Tax | Electro-swing and acid jazz | Swung walking upright bass, muted trumpet, sax, Rhodes, vibraphone solos, finger snaps, ride cymbal, adding-machine clicks, coins | 114 BPM, D minor |
+
+- Wizard Tax has no brush swishes and no rising harp or mallet runs: the owner found both awkward.
+- **Open:** how lobby tracks are picked, looped and mixed in game.
