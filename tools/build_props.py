@@ -1924,13 +1924,11 @@ def skateboard():
     return parts, False, PROPS.parent / "items/skateboard", 512
 
 
-def glove(name, side=1, offset=HERE, lean=STANDING):
+def boxing_glove_parts(side=1, offset=HERE, lean=STANDING):
     """A padded glove with its fingers up +Y and the back of the hand towards +z. `side` is 1 for the right one, -1 for the left."""
     rng = np.random.default_rng(31)
-    great = name == "super_punch_gloves"
-    leather, cuff = ("padding", "mud") if great else ("black", "cast iron")
     scuffs = [(rng.uniform(-.09, .09), rng.uniform(-.02, .11), rng.uniform(.008, .016)) for _ in range(7)]
-    worn = rgb(PLAIN[leather][6])
+    worn = rgb(PLAIN["black"][6])
 
     def scuffed(image, at):
         a = np.floor((at - offset) @ lean * 128) / 128
@@ -1942,54 +1940,87 @@ def glove(name, side=1, offset=HERE, lean=STANDING):
     def laced(image, at):
         """Two bands round the cuff, and crossed laces on the palm side."""
         a = np.floor((at - offset) @ lean * 128) / 128
-        image[abs(a[..., 1] + .155) < .008] = rgb(PLAIN["gold potion"][4] if great else CREAM[4])
+        image[abs(a[..., 1] + .155) < .008] = rgb(CREAM[4])
         way = np.mod(a[..., 1] * 32, 2)
         image[(a[..., 2] < -.03) & (abs(abs(a[..., 0]) - abs(way - 1) * .03) < .008)] = rgb(CREAM[4])
 
     back, foot = (0, 0, 1), (0, -.175, 0)
     parts = [
-        sweep(foot, (0, 0, 0), [(0, 0, 0, .06), (.012, 0, 0, .068), (.08, 0, 0, .06), (.1, 0, 0, .05)], 0, cuff, back, decal=laced),
-        sweep(foot, (0, 0, 0), [(.07, 0, 0, .05), (.095, 0, .002, .074), (.15, 0, .006, .09), (.215, 0, .004, .094), (.262, 0, -.006, .078), (.285, 0, -.016, .046)], .02, leather, back, decal=scuffed),
+        sweep(foot, (0, 0, 0), [(0, 0, 0, .06), (.012, 0, 0, .068), (.08, 0, 0, .06), (.1, 0, 0, .05)], 0, "cast iron", back, decal=laced),
+        sweep(foot, (0, 0, 0), [(.07, 0, 0, .05), (.095, 0, .002, .074), (.15, 0, .006, .09), (.215, 0, .004, .094), (.262, 0, -.006, .078), (.285, 0, -.016, .046)], .02, "black", back, decal=scuffed),
         # The fingers, curled over into the palm.
-        sweep((-.085, .05, -.055), (.085, .05, -.055), [(0, 0, 0, .026), (.02, 0, 0, .046), (.15, 0, 0, .046), (.17, 0, 0, .026)], -.1, leather, back),
-        sweep((-side * .07, -.065, -.02), (-side * .098, .065, -.05), [(0, 0, 0, .022), (.025, 0, 0, .035), (.1, 0, 0, .038), (.13, 0, 0, .022)], .1, leather, back),
+        sweep((-.085, .05, -.055), (.085, .05, -.055), [(0, 0, 0, .026), (.02, 0, 0, .046), (.15, 0, 0, .046), (.17, 0, 0, .026)], -.1, "black", back),
+        sweep((-side * .07, -.065, -.02), (-side * .098, .065, -.05), [(0, 0, 0, .022), (.025, 0, 0, .035), (.1, 0, 0, .038), (.13, 0, 0, .022)], .1, "black", back),
     ]
-    if great:  # An iron plate over the knuckles, with four brass studs.
-        parts.append(limb((-.085, .088, .03), (.085, .088, .03), .036, .034, .0, "dark iron", (0, .55, .83)))
-        for x in (-.06, -.02, .02, .06):
-            parts.append(sweep((x, .1, .045), (x, .129, .088), [(0, 0, 0, .017), (.033, 0, 0, .016), (.045, 0, 0, .007)], .05, "gold potion", back))
     return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
 
 
-def glove_pair(name):
+def iron_glove_parts(side=1, offset=HERE, lean=STANDING):
+    """A great iron glove, clenched, with a flared cuff. It faces like boxing_glove_parts."""
+    rng = np.random.default_rng(37)
+    dents = [(*rng.uniform((-.11, -.1, -.13), (.11, .13, .1)), rng.uniform(.008, .018)) for _ in range(26)]
+
+    def battered(image, at):
+        """Rust in the low spots, and bare metal where it has hit things."""
+        a = np.floor((at - offset) @ lean * 128) / 128
+        for k, (x, y, z, size) in enumerate(dents):
+            on = abs(a[..., 0] - x) + abs(a[..., 1] - y) + abs(a[..., 2] - z) * .5 < size * 1.6
+            image[on] = rgb(RUSTY[4] if k % 3 == 0 else STEEL[5])
+
+    iron, back = "dark iron", (0, 0, 1)
+    parts = [
+        # The cuff widens towards the elbow, with a rolled rim.
+        sweep((0, -.205, 0), (0, -.06, 0), [(0, 0, 0, .09), (.008, 0, 0, .096), (.022, 0, 0, .096), (.03, 0, 0, .088), (.1, 0, 0, .07), (.145, 0, 0, .068)], -.06, iron, back, decal=battered),
+        sweep((0, -.118, 0), (0, -.094, 0), [(0, 0, 0, .074), (.004, 0, 0, .079), (.02, 0, 0, .079), (.024, 0, 0, .074)], .1, "steel", back),
+        # The palm.
+        sweep((0, -.1, 0), (0, .09, 0), [(0, 0, 0, .066), (.016, 0, 0, .07), (.03, 0, 0, .07), (.06, 0, 0, .088), (.15, 0, 0, .094), (.185, 0, -.002, .08)], 0, iron, back, decal=battered, wide=1.12),
+    ]
+    for k, x in enumerate((-.078, -.026, .026, .078)):
+        x *= side
+        short = .012 * (k == 3)  # The little finger.
+        parts.append(limb((x, .098 - short, .072), (x, .112 - short, -.07), .0235, .03, .04 * (-1) ** k, iron, (0, 1, 0), decal=battered))
+        parts.append(limb((x, .125 - short, -.088), (x, .012 + short, -.1), (.0235, .021), .026, .04 * (-1) ** k - .05, iron, (0, 0, -1), decal=battered))
+        # Studded knuckles.
+        parts.append(sweep((x, .09 - short, .05), (x, .135 - short, .1), [(0, 0, 0, .023), (.046, 0, 0, .022), (.06, 0, 0, .01)], 0, "steel", back))
+    # The thumb, across the fingers.
+    parts.append(limb((-side * .1, -.05, -.02), (-side * .1, .035, -.1), .024, .027, .05, iron, (-side, 0, 0), decal=battered))
+    parts.append(limb((-side * .112, .03, -.132), (side * .01, .05, -.136), (.026, .021), .021, .08, iron, (0, 0, -1), decal=battered))
+    # A riveted plate on the back of the hand.
+    parts.append(limb((0, -.05, .09), (0, .06, .1), (.058, .08), .011, .1, "steel", back))
+    for x, y in ((-.045, -.035), (.045, -.035), (-.06, .04), (.06, .04)):
+        parts.append(sweep((x, y, .095), (x, y, .118), [(0, 0, 0, .009), (.02, 0, 0, .007)], 0, "steel", (0, 1, 0)))
+    return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
+
+
+def glove_pair(name, glove, cuff, apart):
     """Both gloves, knotted together by their laces. Upside down, that is how they hang on a back, one a little lower."""
     knot = np.array([0, -.36, -.11])
     parts = [sweep(knot - [0, .024, 0], knot + [0, .024, 0], [(0, 0, 0, .012), (.012, 0, 0, .022), (.036, 0, 0, .022), (.048, 0, 0, .012)], 0, "rope", (0, 0, 1))]
     for side in (-1, 1):
         a = np.radians(-9 * side)
         lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
-        offset = np.array([side * .105, side * .03, 0])
-        parts += glove(name, side, offset, lean)
+        offset = np.array([side * apart, side * .03, 0])
+        parts += glove(side, offset, lean)
         for x in (-.035, .035):
-            parts.append(limb(lean @ [x, -.16, -.045] + offset, knot, .008, .008, 0, "rope"))
+            parts.append(limb(lean @ [x, cuff, -.045] + offset, knot, .008, .008, 0, "rope"))
         parts.append(limb(knot, knot + [side * .05, .075, .02], .007, .007, .1, "rope"))  # A loose end.
     return parts, False, PROPS.parent / "items" / name, 512
 
 
 def boxing_gloves():
-    return glove_pair("boxing_gloves")
+    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .105)
 
 
 def boxing_glove():
-    return glove("boxing_gloves"), False, PROPS.parent / "items/boxing_gloves", 256
+    return boxing_glove_parts(), False, PROPS.parent / "items/boxing_gloves", 256
 
 
 def super_punch_gloves():
-    return glove_pair("super_punch_gloves")
+    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .125)
 
 
 def super_punch_glove():
-    return glove("super_punch_gloves"), False, PROPS.parent / "items/super_punch_gloves", 256
+    return iron_glove_parts(), False, PROPS.parent / "items/super_punch_gloves", 256
 
 
 def item_icon(name, turn, scale, middle):
