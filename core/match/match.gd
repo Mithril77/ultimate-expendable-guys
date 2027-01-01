@@ -759,6 +759,9 @@ func _check_carriers() -> void:
 		var threw_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0
 		if threw_off and player.crashed:
 			damage(id, Skating.CRASH_DAMAGE, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"skateboard")
+		if player and player.fall_damage > 0:
+			damage(id, player.fall_damage)
+			player.fall_damage = 0
 		if player and player.is_knocked_out():
 			_commit_jetpack_fuel(id)
 			var last := state.last_uid()
@@ -1133,8 +1136,12 @@ func prey_near(from: Vector3, reach: float) -> Node3D:
 
 
 func _on_pig_fell(distance: float, body: Pig) -> void:
-	if distance >= state.rules.fall_knockout_height and randf() < state.rules.fall_knockout_chance:
-		hurt_pig(body.pig, body, body.position, 0, true)
+	var tier := state.rules.fall_tier(distance)
+	if tier < 0:
+		return
+	var knocks_out := randf() < state.rules.fall_knockout_chances[tier]
+	if knocks_out or state.rules.fall_damages[tier] > 0:
+		hurt_pig(body.pig, body, body.position, state.rules.fall_damages[tier], knocks_out)
 
 
 func _is_spent_prop(uid: int) -> bool:

@@ -11,4 +11,4 @@ race = true
 countdown_seconds = 5.0
 place_seconds = 60.0
 fight_seconds = 180.0
-fall_knockout_height = 16.0
+fall_heights = Array[float]([16.0, 32.0, 48.0])

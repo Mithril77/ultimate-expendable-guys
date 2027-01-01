@@ -1123,6 +1123,12 @@ func test_the_screen_goes_dark_before_the_scores() -> void:
 	check(state.phase == Phase.SCORE and state.darkness() == 1.0, "dark")
 
 
+func test_higher_falls_reach_higher_tiers() -> void:
+	var rules := MatchRules.new()
+	for fall: Array in [[7.0, -1], [8.0, 0], [16.0, 1], [24.0, 2], [60.0, 2]]:
+		check(rules.fall_tier(fall[0]) == fall[1], "a %d m fall" % fall[0])
+
+
 func test_falling_out_of_the_lobby_is_not_for_long() -> void:
 	var state := _match_with(2)
 	check(state.damage(2, 999) and not state.players[2].alive, "the fall kills")

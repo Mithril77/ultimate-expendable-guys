@@ -68,6 +68,16 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var pig_points := 2
 @export var princess_points := 5 ## The same for the Princess, who can only be saved once.
 @export var knockout_seconds := 2.5
-## Landing after a fall of this many metres or more may knock the player out.
-@export var fall_knockout_height := 8.0
-@export var fall_knockout_chance := 0.5
+## Fall tiers, lowest first: landing after a fall of this many metres or more may knock the player out, and hurts.
+@export var fall_heights: Array[float] = [8.0, 16.0, 24.0]
+@export var fall_knockout_chances: Array[float] = [0.25, 0.5, 1.0]
+@export var fall_damages: Array[int] = [0, 10, 20]
+
+
+## The highest fall tier a fall of `distance` metres reaches, or -1 for a harmless one.
+func fall_tier(distance: float) -> int:
+	var tier := -1
+	for i in fall_heights.size():
+		if distance >= fall_heights[i] - 0.1:
+			tier = i
+	return tier

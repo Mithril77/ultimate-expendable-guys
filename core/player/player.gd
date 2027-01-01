@@ -189,6 +189,8 @@ var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
 var skate_turn := 0.0 ## How fast they are steering round, or spinning in a grab, in radians per second.
 var skate_spun := 0.0 ## How far they have spun since taking off.
 var crashed := false ## Server only: whether they last fell off the board by hitting something, not by a bad landing.
+var fall_damage := 0 ## Server only: what the last landing cost, until Match has dealt it.
+var _fall_damage_tick := LONG_AGO ## Server only: so that a replayed landing only costs once.
 var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match
@@ -1217,13 +1219,17 @@ func _propane_sputters(tick: int) -> bool:
 	return rand_from_seed(hash([player_id, window, 77]))[0] / float(0xffffffff) < PROPANE_SPUTTER_CHANCE
 
 
-## Server only. Whether landing now knocks the player out. The roll depends only on the tick,
-## so that replays agree.
+## Server only. Whether landing now knocks the player out, noting what it costs. The roll depends
+## only on the tick, so that replays agree.
 func _falls_unconscious(tick: int) -> bool:
 	var rules := _match.state.rules
-	if not multiplayer.is_server() or fall_top - global_position.y < rules.fall_knockout_height - 0.1:
+	var tier := rules.fall_tier(fall_top - global_position.y)
+	if not multiplayer.is_server() or tier < 0:
 		return false
-	if rand_from_seed(hash([player_id, tick]))[0] / float(0xffffffff) >= rules.fall_knockout_chance:
+	if absi(tick - _fall_damage_tick) > _to_ticks(0.5): # A replay may land a tick or so apart.
+		_fall_damage_tick = tick
+		fall_damage = rules.fall_damages[tier]
+	if rand_from_seed(hash([player_id, tick]))[0] / float(0xffffffff) >= rules.fall_knockout_chances[tier]:
 		return false
 	out_until = tick + _to_ticks(rules.knockout_seconds)
 	return true
