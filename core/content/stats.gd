@@ -5,6 +5,8 @@ extends RefCounted
 ## The server does the counting, see Match._count().
 
 const FILE := "user://stats.cfg"
+## The section for what belongs to no game mode: the arcade and the parkour.
+const MISC := &"misc"
 ## Causes of death that no item, prop or status has a name for.
 const CAUSES: Dictionary[String, String] = {"fall": "Falling", "out_of_map": "Out of the map", "gave_up": "Giving up", "skateboard": "Skateboard crash", "other": "Mishaps"}
 

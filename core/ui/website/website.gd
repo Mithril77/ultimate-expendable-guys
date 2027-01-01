@@ -372,11 +372,15 @@ func _build_stats() -> void:
 	_body.add_child(filters)
 	var ids: Array = [&""]
 	ids.append_array(Registry.modes.keys().filter(func(id: StringName) -> bool: return Registry.modes[id].order < GameMode.LAST))
+	ids.append(Stats.MISC)
 	for id: StringName in ids:
-		var label: String = "All modes" if id == &"" else Registry.modes[id].display_name
+		var label: String = "All modes" if id == &"" else "Misc" if id == Stats.MISC else Registry.modes[id].display_name
 		_button(filters, label, "orange" if id == _stats_mode else "blue", 22, Vector2(210, 48)).pressed.connect(func() -> void: _stats_mode = id)
 	var stats := Stats.totals(_stats_mode)
 	var n := func(key: String) -> int: return stats.get(key, 0)
+	if _stats_mode == Stats.MISC:
+		_build_misc_stats(n)
+		return
 	var seconds: int = n.call("seconds")
 	_table("Matches", [
 		["Played", n.call("matches")], ["Won", n.call("wins")], ["Lost", n.call("losses")], ["Drawn", n.call("draws")],
@@ -410,6 +414,40 @@ func _build_stats() -> void:
 		if key.begins_with("map.") and Registry.maps.has(id):
 			maps.append([Registry.maps[id].display_name, "%d played, %d won" % [stats[key], n.call("map_won.%s" % id)]])
 	_table("Maps", maps)
+
+
+## The arcade, the parkour and what has been collected.
+func _build_misc_stats(n: Callable) -> void:
+	_table("Sir Square", [
+		["Best", "%d%%" % ArcadeGame.best("sir_square_2")], ["Attempts", n.call("sir_square.plays")], ["Times finished", n.call("sir_square.wins")],
+	])
+	_table("Pig Panic", [
+		["Longest run", ArcadeGame.clock(ArcadeGame.best("pig_panic"))], ["Runs", n.call("pig_panic.plays")],
+		["Times lasted 6 minutes", n.call("pig_panic.goals")], ["Rats squashed", n.call("pig_panic.squashed")],
+	])
+	_table("Lobby", [["Parkour completed", n.call("parkour")]])
+	# One of each, not each colour. An archived one only counts for whoever has it, since nobody else can get it.
+	var his := Vector2i.ZERO # Owned, of how many.
+	var hers := Vector2i.ZERO
+	var all := Vector2i.ZERO
+	for def: CosmeticDef in Registry.cosmetics.values():
+		if def.id != def.base:
+			continue
+		var owned := Collection.owns(def.id)
+		if def.archived and not owned:
+			continue
+		var one := Vector2i(int(owned), 1)
+		all += one
+		if def.suits(false):
+			his += one
+		if def.suits(true):
+			hers += one
+	var share := func(count: Vector2i) -> String: return "%d of %d (%d%%)" % [count.x, count.y, 100 * count.x / maxi(1, count.y)]
+	var earned := Collection.ACHIEVEMENTS.keys().filter(Collection.achieved).size()
+	_table("Collection", [
+		["Cosmetics owned", share.call(all)], ["For him", share.call(his)], ["For her", share.call(hers)],
+		["Achievements", share.call(Vector2i(earned, Collection.ACHIEVEMENTS.size()))], ["Chests to open", Collection.all_chests()],
+	])
 
 
 ## Rows of [name, number] for the keys that start with `prefix`, the biggest first. `namer` names what follows it.

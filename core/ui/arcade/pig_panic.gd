@@ -80,6 +80,7 @@ func set_paused(paused: bool) -> void:
 
 func _start() -> void:
 	_run = PigPanicRun.new()
+	Stats.add(Stats.MISC, {"pig_panic.plays": 1})
 	_owed = 0.0
 	_over = 0.0
 	_say("WASD to run!")
@@ -116,6 +117,7 @@ func _play(delta: float) -> void:
 		_run.step(way)
 	if _run.time >= GOAL and before < GOAL:
 		achieved.emit(&"survive_pig_panic")
+		Stats.add(Stats.MISC, {"pig_panic.goals": 1})
 	for event in _run.events:
 		if event in SOUNDS:
 			Sfx.play_flat(SOUNDS[event], QUIETER.get(event, 0.0))
@@ -136,12 +138,15 @@ func _end() -> void:
 	_song.queue_free()
 	Sfx.play_flat(&"arcade_crash")
 	var record := _save()
+	Stats.add(Stats.MISC, {"pig_panic.squashed": _run.squashed})
 	var by := "a skeleton" if _run.killer == PigPanicRun.Kind.SKELETON else "a King Rat" if _run.killer == PigPanicRun.Kind.KING_RAT else "the rats"
 	message = "Eaten by %s!\nYou lasted %s%s\nSpace to play again" % [by, clock(int(_run.time)), ", a new best!" if record else ""]
 
 
 ## Also when the match starts in the middle of it.
 func _exit_tree() -> void:
+	if not _run.dead: # Or they were counted when it ended.
+		Stats.add(Stats.MISC, {"pig_panic.squashed": _run.squashed})
 	_save()
 
 

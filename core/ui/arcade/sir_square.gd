@@ -48,6 +48,7 @@ func set_paused(paused: bool) -> void:
 
 func _start() -> void:
 	_attempt += 1
+	Stats.add(Stats.MISC, {"sir_square.plays": 1})
 	_run = SirSquareRun.new()
 	_owed = 0.0
 	_over = 0.0
@@ -92,6 +93,7 @@ func _play(delta: float, pressed: bool) -> void:
 		Sfx.play_flat(&"arcade_crash")
 	elif _run.won:
 		message = "You made it!\nSpace to play again"
+		Stats.add(Stats.MISC, {"sir_square.wins": 1})
 	if _run.dead or _run.won:
 		_save()
 

@@ -448,6 +448,7 @@ func _server_press_parkour_button() -> void:
 		var spawns := map.spawn_transforms()
 		player.respawn(spawns[state.players.keys().find(id) % spawns.size()], Player.Form.ALIVE)
 		hear(&"click", map.get_node(^"ParkourButton").global_position)
+		_receive_stats.rpc_id(id, Stats.MISC, {"parkour": 1}) # The button is the end of the path.
 		_receive_achievement.rpc_id(id, &"finish_parkour")
 
 
