@@ -275,14 +275,26 @@ func _refresh_slots() -> void:
 	var prop: StringName = &"" if me.placed else me.prop
 	$PropSlot/Icon.show_prop(prop)
 	$PropSlot/Name.text = Registry.props[prop].display_name if prop != &"" else ""
-	while _slots.get_child_count() < me.slots.size():
+	# While placing, a builder's slots hold their props instead.
+	var hand: Array = me.get("hand", []) if game.state.phase == MatchState.Phase.PLACE else []
+	var count: int = me.slots.size() if hand.is_empty() else hand.size()
+	while _slots.get_child_count() < count:
 		var another := _slots.get_child(1).duplicate()
 		_slots.add_child(another)
 		another.get_node(^"Key").text = str(_slots.get_child_count())
 	for i in _slots.get_child_count():
 		var slot := _slots.get_child(i)
-		slot.visible = i < me.slots.size()
+		slot.visible = i < count
 		if not slot.visible:
+			continue
+		if not hand.is_empty():
+			var held_prop: StringName = hand[i].id
+			slot.get_node(^"Icon").texture = null
+			_show_prop_in(slot, held_prop)
+			var def: PropDef = Registry.props.get(held_prop)
+			var left: int = def.placements - (me.laid if i == me.held else hand[i].laid) if def else 0
+			slot.get_node(^"Name").text = "" if def == null else def.display_name if def.placements <= 1 else "%s x%d" % [def.display_name, left]
+			slot.add_theme_stylebox_override(&"panel", active_slot_style if i == me.held and not me.placed else slot_style)
 			continue
 		var item: ItemDef = Registry.items.get(me.slots[i])
 		slot.get_node(^"Icon").texture = item.icon if item else null
@@ -367,7 +379,8 @@ func _process(delta: float) -> void:
 	var shown: Dictionary = me if fighting else watched if watched.get("alive", false) and not watched.finished and not in_lobby else {}
 	_health.visible = not shown.is_empty()
 	$Statuses.visible = fighting
-	_slots.visible = fighting
+	var building: bool = state.phase == MatchState.Phase.PLACE and not me.get("hand", []).is_empty() and not me.get("placed", true)
+	_slots.visible = fighting or building and not spectating
 	var local_id := multiplayer.get_unique_id()
 	var local_player := game.get_player(local_id) if online else null
 	var held_ammo: ItemDef = state.held_item(local_id) if fighting else null
@@ -380,7 +393,7 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo)]
 	else:
 		_ammo.visible = false
-	_prop_slot.visible = online and in_body and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
+	_prop_slot.visible = online and in_body and not building and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or spectating and in_body or (in_lobby or state.is_waiting_runner(local_id)) and in_body or state.can_act(local_id))
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()
 	$ScopeOverlay.visible = scoped
@@ -462,6 +475,9 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return round_name
 			if state.is_weapon_pick():
 				return "%s: %s  %d" % [round_name, "grab a weapon!" if not me.picked_item else "waiting for others", clock]
+			if state.is_builder(local_id):
+				var left: int = state.builder_draw - me.hand.size()
+				return "%s: %s  %d" % [round_name, "waiting for others" if left <= 0 else "grab a prop!" if state.builder_draw == 1 else "grab %d more prop%s!" % [left, "" if left == 1 else "s"], clock]
 			return "%s: %s  %d" % [round_name, "grab a prop!" if me.prop == &"" else "waiting for others", clock]
 		MatchState.Phase.PLACE:
 			if is_bvr and state.is_runner(local_id):
@@ -470,7 +486,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 				return "%s: waiting for others  %d" % [round_name, clock]
 			var def: PropDef = Registry.props[me.prop]
 			var left := " (%d left)" % (def.placements - me.laid) if def.placements > 1 else ""
-			return "%s: place your %s%s  %d\nClick to place, R to rotate, %sSpace / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock, "T to tilt, " if def.tilts() else ""]
+			var switch := "Scroll or number keys to switch props, " if me.get("hand", []).size() > 1 else ""
+			return "%s: place your %s%s  %d\nClick to place, R to rotate, %s%sSpace / Ctrl to fly up / down, Shift to go faster" % [round_name, def.display_name, left, clock, "T to tilt, " if def.tilts() else "", switch]
 		MatchState.Phase.FIGHT:
 			if me.finished and game.new_hat != &"":
 				var also := " So is the %s!" % Registry.items[me.looted].display_name if me.looted != &"" else ""
@@ -530,4 +547,4 @@ func _runner_build_headline(state: MatchState, me: Dictionary, round_name: Strin
 	var verb := "are" if state.present_builder_ids().size() > 1 else "is"
 	if state.is_weapon_pick():
 		return "%s: %s %s picking a weapon" % [round_name, names, verb]
-	return "%s: %s %s building (prop %d of %d)" % [round_name, names, verb, state.placement_round, state.placement_limit()]
+	return "%s: %s %s %s" % [round_name, names, verb, "building" if state.phase == MatchState.Phase.PLACE else "picking props"]

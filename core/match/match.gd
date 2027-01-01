@@ -428,6 +428,9 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_swap(slot: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
+	if state.hold_prop(id, slot): # A builder switching props.
+		_dirty = true
+		return
 	_commit_jetpack_fuel(id)
 	var last := state.last_uid()
 	if _is_able(id) and state.swap_to(id, slot, get_player(id).global_position, get_player(id).rotation.y):

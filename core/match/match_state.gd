@@ -24,6 +24,8 @@ enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 ## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first; burned ones turn to smoking charcoal.
 enum Death { NORMAL, DISMEMBERED, BURNED }
 
+const BUILDER_PICK_SECONDS := 4.0 ## Added to the pick time for each prop after a builder's first.
+
 var rules: MatchRules
 var objective: Objective
 var phase := Phase.LOBBY
@@ -37,7 +39,8 @@ var next_map := &""
 var settings: Dictionary[StringName, float] = {}
 ## The host has pressed start, so the next tick begins the match. Only the server knows.
 var starting := false
-## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, turning, back}
+## peer id -> {name, score, earned, health, alive, death, finished, kills, prop, laid, placed, slots, fired, active, outfit, hat, chest_from, looted, bomb, pig, brought, statuses, turning, back, draw, hand, held}
+## draw: a builder's own offers in Builder vs Runners. hand: what they took from it, as {id, laid}, &"" once all put up. held: the one being placed.
 ## earned: where their score came from: [[round, kind, points]], with the kinds in ScoreScroll.KINDS.
 ## slots: the items they carry, as many as `rules.slots`, &"" for none. fired: how many shots, or placements of a prop, each of them has used, or the uid of the brick that a C4 trigger sets off. active: the slot in hand. An empty hand is "unarmed".
 ## prop: what they picked last. laid: how many of it they have placed. placed: they are done placing. hat: the item on their head, &"" for none.
@@ -74,6 +77,7 @@ var hold_left := 0.0
 ## Builder vs Runners: peer ids of the builders, the runners' collective score and history, the target score,
 ## and this round's gear pool for runners.
 var builder_ids: Array = []
+var builder_draw := 0 ## How many props each builder takes from their draw this round.
 var team_score := 0
 var team_earned: Array = []
 var score_goal := 0
@@ -112,7 +116,7 @@ func add_player(id: int, player_name: String, outfit: Dictionary = Outfit.DEFAUL
 		picked_item = false, in_round = false,
 		slots = _per_slot(&""), fired = _per_slot(0), active = 0, outfit = outfit, hat = outfit.hat,
 		chest_from = 0, looted = &"", bomb = {}, pig = {}, brought = &"", statuses = {}, turning = {}, back = 0.0, skating = false, sit_out = false,
-		tricks = 0, trick = "",
+		tricks = 0, trick = "", draw = [], hand = [], held = 0,
 	}
 	if rules.team_deathmatch and phase != Phase.LOBBY:
 		_join_team(players[id])
@@ -192,10 +196,7 @@ static func team_name(team: int) -> String:
 
 
 func placement_limit() -> int:
-	# Builders share the work: together they place about as many props as there are runners.
-	if rules.builder_vs_runners:
-		return maxi(1, ceili(float(runner_ids().size()) / maxi(1, present_builder_ids().size())))
-	return rules.placement_rounds
+	return 1 if rules.builder_vs_runners else rules.placement_rounds # Builders take all their props in one go.
 
 
 func win_goal() -> int:
@@ -384,7 +385,7 @@ func _forget_teams() -> void:
 
 func _wake_in_lobby(player: Dictionary) -> void:
 	player.merge({health = rules.max_health, alive = true, finished = false, prop = &"", placed = true, picked_item = false, in_round = false, slots = _per_slot(&""), fired = _per_slot(0),
-		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, turning = {}, back = 0.0}, true)
+		active = 0, hat = player.outfit.hat, bomb = {}, pig = {}, statuses = {}, turning = {}, back = 0.0, draw = [], hand = [], held = 0}, true)
 
 
 ## Changes one of MatchRules.SETTINGS for as long as the host stays in this mode.
@@ -532,7 +533,13 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 
 ## False while the props are still rolling around in the tray.
 func can_pick() -> bool:
-	return phase == Phase.PICK and time_left <= rules.pick_seconds
+	return phase == Phase.PICK and time_left <= pick_time()
+
+
+## How long there is to pick. Builders get longer, the more props they take.
+func pick_time() -> float:
+	var extra := maxi(0, builder_draw - 1) if rules.builder_vs_runners and not weapon_pick else 0
+	return rules.pick_seconds + extra * BUILDER_PICK_SECONDS
 
 
 ## True during the weapon roll after the prop placements: the builder's, or everyone's in Team Deathmatch.
@@ -569,6 +576,8 @@ func pick_prop(player_id: int, index: int) -> bool:
 		return pick_runner_item(player_id, index)
 	if not can_pick() or not players.has(player_id) or _is_done_picking(player_id):
 		return false
+	if is_builder(player_id) and not is_weapon_pick():
+		return _pick_from_draw(player_id, index)
 	if index < 0 or index >= offers.size() or offers[index].taken_by != 0:
 		return false
 	if is_weapon_pick():
@@ -579,6 +588,33 @@ func pick_prop(player_id: int, index: int) -> bool:
 		offers[index].taken_by = player_id
 	players[player_id].prop = offers[index].id
 	return true
+
+
+func _pick_from_draw(player_id: int, index: int) -> bool:
+	var player: Dictionary = players[player_id]
+	if index < 0 or index >= player.draw.size() or player.draw[index].taken_by != 0:
+		return false
+	player.draw[index].taken_by = player_id
+	player.hand.append({id = player.draw[index].id, laid = 0})
+	return true
+
+
+## Switches to another of the props a builder still has to place.
+func hold_prop(player_id: int, index: int) -> bool:
+	if phase != Phase.PLACE or not players.has(player_id):
+		return false
+	var player: Dictionary = players[player_id]
+	if player.placed or index < 0 or index >= player.hand.size() or index == player.held or player.hand[index].id == &"":
+		return false
+	player.hand[player.held].laid = player.laid
+	_take_in_hand(player, index)
+	return true
+
+
+func _take_in_hand(player: Dictionary, index: int) -> void:
+	player.held = index
+	player.prop = player.hand[index].id
+	player.laid = player.hand[index].laid
 
 
 ## Lets a runner pick a weapon or potion from this round's special pool, straight into their inventory.
@@ -758,7 +794,17 @@ func place_prop(player_id: int, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 		return false
 	_put_up(player.prop, cell, rot, player_id, map)
 	player.laid += 1
-	player.placed = player.laid >= Registry.props[player.prop].placements
+	if player.laid < Registry.props[player.prop].placements:
+		return true
+	# On to the next one in the hand, if there is one.
+	if not player.hand.is_empty():
+		player.hand[player.held].id = &""
+		for i in player.hand.size():
+			var next: int = (player.held + i) % player.hand.size()
+			if player.hand[next].id != &"":
+				_take_in_hand(player, next)
+				return true
+	player.placed = true
 	return true
 
 
@@ -1632,7 +1678,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 func to_dict() -> Dictionary:
 	return {
 		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, settings = settings.duplicate(),
-		builder_ids = builder_ids.duplicate(), team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
+		builder_ids = builder_ids.duplicate(), builder_draw = builder_draw, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, weapon_pick = weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
 		players = players.duplicate(true), spectators = spectators.duplicate(true), props = props.duplicate(true),
@@ -1651,6 +1697,7 @@ func from_dict(data: Dictionary) -> void:
 	for setting: StringName in data.settings:
 		change_setting(setting, data.settings[setting])
 	builder_ids = data.get("builder_ids", [])
+	builder_draw = data.get("builder_draw", 0)
 	team_score = data.get("team_score", 0)
 	team_earned = data.get("team_earned", [])
 	score_goal = data.get("score_goal", 0)
@@ -1673,6 +1720,8 @@ func _is_done_picking(player_id: int) -> bool:
 	# "placed" is already true for anyone sitting this round out.
 	if is_weapon_pick():
 		return players[player_id].placed or players[player_id].picked_item
+	if is_builder(player_id):
+		return players[player_id].placed or players[player_id].hand.size() >= builder_draw
 	return players[player_id].placed or players[player_id].prop != &""
 
 
@@ -1773,6 +1822,8 @@ func _deal_weapons(prop_defs: Dictionary) -> bool:
 		player.prop = &""
 		player.laid = 0
 		player.placed = is_runner(id)
+		player.hand = []
+		player.draw = []
 		if not is_runner(id):
 			player.picked_item = false
 	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
@@ -1797,12 +1848,14 @@ func _deal(prop_defs: Dictionary) -> void:
 				useful[id] = prop_defs[id]
 		prop_defs = useful
 	offers.clear()
+	if rules.builder_vs_runners:
+		_deal_builders(prop_defs)
+		return
 	if rules.pick_any:
 		for id: StringName in prop_defs:
 			offers.append({id = id, taken_by = 0})
 	else:
-		var pickers := present_builder_ids().size() if rules.builder_vs_runners else players.size()
-		for i in pickers + rules.spare_offers:
+		for i in players.size() + rules.spare_offers:
 			offers.append({id = _random_prop(prop_defs), taken_by = 0})
 	for id: int in players:
 		var player: Dictionary = players[id]
@@ -1812,15 +1865,34 @@ func _deal(prop_defs: Dictionary) -> void:
 	_set_phase(Phase.PICK, rules.roll_seconds + rules.pick_seconds)
 
 
+## Each builder gets a draw of their own, with a few more in it than they may take: one prop for each runner.
+func _deal_builders(prop_defs: Dictionary) -> void:
+	builder_draw = maxi(1, runner_ids().size())
+	for id: int in players:
+		var player: Dictionary = players[id]
+		player.prop = &""
+		player.laid = 0
+		player.placed = is_runner(id)
+		player.draw = []
+		player.hand = []
+		player.held = 0
+		if is_builder(id):
+			for i in builder_draw + rules.spare_offers:
+				player.draw.append({id = _random_prop(prop_defs), taken_by = 0})
+	_set_phase(Phase.PICK, rules.roll_seconds + pick_time())
+
+
 func _begin_place() -> void:
 	# Anyone too slow gets whatever is left.
 	for id: int in players:
 		if is_runner(id):
 			continue
-		for i in offers.size():
-			if pick_prop(id, i):
+		for i in players[id].draw.size() if is_builder(id) else offers.size():
+			if pick_prop(id, i) and _is_done_picking(id):
 				break
-	_set_phase(Phase.PLACE, rules.place_seconds)
+		if not players[id].hand.is_empty():
+			_take_in_hand(players[id], 0)
+	_set_phase(Phase.PLACE, rules.place_seconds * (builder_draw if rules.builder_vs_runners else 1))
 
 
 func _begin_fight() -> void:
@@ -1839,6 +1911,8 @@ func _begin_fight() -> void:
 		player.health = rules.max_health
 		player.alive = true
 		player.in_round = true
+		player.hand = []
+		player.draw = []
 		player.tricks = 0
 		if rules.race:
 			player.slots[0] = &"skateboard"

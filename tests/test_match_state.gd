@@ -1468,18 +1468,28 @@ func _bvr_match(player_count := 3, builders := 1) -> MatchState:
 	return state
 
 
-func test_builder_vs_runners_several_builders_share_the_building() -> void:
+func test_builder_vs_runners_each_builder_takes_their_own_draw() -> void:
 	var state := _bvr_match(5, 2)
-	check_equal([state.builder_ids.size(), state.runner_ids().size()], [2, 3])
-	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 3])
-	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
-	state.tick(state.rules.roll_seconds, Registry.props)
+	check_equal([state.builder_ids.size(), state.runner_ids().size(), state.builder_draw], [2, 3, 3])
+	check_equal(state.win_goal(), state.rules.win_score * 3)
 	for id: int in state.builder_ids:
-		check(state.pick_prop(id, state.builder_ids.find(id)), "each builder picks a prop")
-	state.remove_player(state.builder_ids[0])
+		check_equal(state.players[id].draw.size(), 3 + state.rules.spare_offers)
+	state.tick(state.rules.roll_seconds, Registry.props)
+	var first: int = state.builder_ids[0]
+	for i in 3:
+		check(state.pick_prop(first, i), "a builder picks a prop for each runner")
+	check(not state.pick_prop(first, 3), "and no more")
+	check_equal(state.phase, MatchState.Phase.PICK)
+	state.tick(state.pick_time(), Registry.props)
+	check_equal(state.phase, MatchState.Phase.PLACE)
+	for id: int in state.builder_ids:
+		check_equal(state.players[id].hand.size(), 3)
+	check(state.hold_prop(first, 2), "props are placed in any order")
+	check_equal(state.players[first].prop, state.players[first].hand[2].id)
+	state.remove_player(state.builder_ids[1])
 	state.tick(0.1, Registry.props)
 	check(state.phase == MatchState.Phase.PLACE, "the match goes on while a builder is left")
-	state.remove_player(state.builder_ids[1])
+	state.remove_player(first)
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, MatchState.Phase.LOBBY)
 	check_equal(_bvr_match(3, 4).builder_ids.size(), 2)
@@ -1490,7 +1500,7 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	var b: int = state.builder_ids[0]
 	var runners := state.runner_ids()
 	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
-	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
+	check_equal([state.builder_draw, state.win_goal()], [2, state.rules.win_score * 2])
 	check(not state.players[b].alive and runners.all(func(id: int) -> bool: return state.players[id].alive), "runners wait alive in clearing while builder picks")
 	check(state.is_waiting_runner(runners[0]) and not state.is_waiting_runner(b), "only runners can play the arcade machine meanwhile")
 	# Runners can also get ways to get around, which are no weapons for the builder.
@@ -1502,7 +1512,8 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is gear" % offer.id)
 	# Roll finishes; builder picks prop 1 and starts placing while runners can still pick gear.
 	state.tick(state.rules.roll_seconds, Registry.props)
-	check(state.pick_prop(b, 0), "builder picks first prop")
+	for i in 2:
+		check(state.pick_prop(b, i), "builder picks prop %d" % i)
 	state.tick(0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
 	var r0: int = runners[0]
@@ -1510,18 +1521,16 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	check(state.pick_prop(r0, 0), "runner picks gear simultaneously during builder PLACE")
 	check_equal(state.players[r0].slots[0], Registry.props[state.runner_offers[0].id].item)
 	check(not state.pick_prop(r0, 1), "runner cannot pick twice")
-	# Builder places round 1 -> moves to placement round 2 (since 2 runners).
+	# The builder places both props, one after the other.
 	var map := _map()
+	state.players[b].hand = [{id = &"box", laid = 0}, {id = &"box", laid = 0}]
 	state.players[b].prop = &"box"
 	check(not state.place_prop(r0, Vector3i(0, 0, 0), 0, map), "runners never place blocks")
-	for i in Registry.props[&"box"].placements:
+	for i in Registry.props[&"box"].placements * 2:
 		check(state.place_prop(b, Vector3i(i * 2, 0, 0), 0, map), "builder places box %d" % i)
+	check(state.players[b].placed, "both props are up")
 	state.tick(0.1, Registry.props)
-	check_equal([state.phase, state.placement_round], [Phase.PICK, 2])
-	# Finish round 2 -> builder gets a weapons-only roll before the fight begins.
-	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
-	check_equal(state.phase, Phase.PLACE)
-	state.tick(state.rules.place_seconds + 0.1, Registry.props)
+	# The builder gets a weapons-only roll before the fight begins.
 	check(state.is_weapon_pick(), "builder rolls a weapon after prop placements")
 	check_equal(state.offers.size(), 1 + state.rules.spare_offers)
 	for offer: Dictionary in state.offers:

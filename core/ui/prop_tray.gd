@@ -60,7 +60,14 @@ func _is_item_tray() -> bool:
 	return _is_runner_tray() or game != null and game.state.is_weapon_pick()
 
 
+## A builder's own draw in Builder vs Runners, which they take several props from.
+func _is_builder_tray() -> bool:
+	return game != null and game.state.is_builder(multiplayer.get_unique_id()) and not game.state.is_weapon_pick()
+
+
 func _offers() -> Array:
+	if _is_builder_tray():
+		return game.local_player_data().get("draw", [])
 	return game.state.runner_offers if _is_runner_tray() else game.state.offers
 
 
@@ -217,12 +224,14 @@ func _process(_delta: float) -> void:
 	var runner := _is_runner_tray()
 	var weapon_pick := game.state.is_weapon_pick()
 	var ready := _can_pick_now()
-	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner or weapon_pick else me.prop == &"" and not me.placed)
+	var free: bool = ready and not me.is_empty() and (not me.picked_item if runner or weapon_pick else me.hand.size() < game.state.builder_draw if _is_builder_tray() else me.prop == &"" and not me.placed)
 	_hover(_prop_at(get_local_mouse_position()) if free else -1)
 	if runner:
 		_call_out("Rolling Gear..." if not ready else "Pick a Weapon or Potion!" if free else "")
 	elif weapon_pick:
 		_call_out("Rolling Weapons..." if not ready else "Pick a Weapon!" if free else "")
+	elif _is_builder_tray() and not me.is_empty() and game.state.builder_draw > 1:
+		_call_out("Rolling Props..." if not ready else "Pick %d Props!" % (game.state.builder_draw - me.hand.size()) if free else "")
 	else:
 		_call_out("Rolling Props..." if not ready else "Pick a Prop!" if free else "")
 

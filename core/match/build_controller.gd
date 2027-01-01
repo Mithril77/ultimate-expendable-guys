@@ -44,6 +44,8 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or _ghost == null:
 		return
+	if _switch_prop(event):
+		return
 	if event.is_action_pressed(&"rotate_prop"):
 		if Registry.props[_ghost_id].turns_halfway():
 			_half = 1 - _half
@@ -57,6 +59,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not _is_allowed():
 			Sfx.play_flat(&"denied")
 		game.request_place(_cell, _placed_rot())
+
+
+## Builders with several props to place switch between them like between items.
+func _switch_prop(event: InputEvent) -> bool:
+	var data := game.local_player_data()
+	if game.state.phase != MatchState.Phase.PLACE or data.get("hand", []).is_empty() or data.placed:
+		return false
+	var count: int = data.hand.size()
+	if event.is_action_pressed(&"swap_item"):
+		var step := -1 if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		for i in range(1, count):
+			var next := posmod(data.held + step * i, count)
+			if data.hand[next].id != &"":
+				game.request_swap(next)
+				break
+		return true
+	for i in count:
+		if InputMap.has_action("slot_%d" % (i + 1)) and event.is_action_pressed("slot_%d" % (i + 1)):
+			game.request_swap(i)
+			return true
+	return false
 
 
 ## The prop in the local player's hand while they are alive, or null.
