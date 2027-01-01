@@ -54,8 +54,9 @@ func dress(outfit: Dictionary) -> void:
 	model.set_body(outfit.female)
 	model.set_hide_under(outfit.get("hide_under", false))
 	model.get_node(^"Model/AnimationPlayer").play(&"idle")
+	var shown := Outfit.shown(outfit)
 	for slot in Outfit.SLOTS:
-		model.put_on(slot, outfit[slot])
+		model.put_on(slot, shown[slot])
 
 
 ## Opens a chest in front of the camera. See chest_show.gd.

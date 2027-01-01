@@ -39,8 +39,9 @@ func _enter_tree() -> void:
 	if was:
 		outfit = (get_tree().get_first_node_in_group(&"match") as Match).state.players[was.player_id].outfit
 	_female = outfit.female
+	var costumed := Outfit.is_replaced(outfit, &"hat")
 	for slot: StringName in [&"hair_color", &"under", &"upper", &"lower", &"hair", &"beard", &"face"]:
-		if outfit.get(slot, &"") != &"":
+		if outfit.get(slot, &"") != &"" and not (costumed and slot in [&"hair", &"beard"]):
 			_outfit.append(Registry.cosmetics[outfit[slot]])
 	_outfit.push_front(SKIN)
 	var body: Node3D = (CharacterModel.FEMALE if _female else Ragdoll.CHARACTER).instantiate()

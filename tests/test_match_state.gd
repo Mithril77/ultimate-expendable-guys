@@ -566,6 +566,16 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	check_equal([state.items.size(), state.players[1].hat], [0, OUTFIT.hat])
 
 
+func test_whole_costumes_leave_no_room_for_a_hat() -> void:
+	var outfit := Outfit.shown(OUTFIT.merged({upper = &"hot_dog", lower = &"kilt", hat = &"pot"}, true))
+	check_equal([outfit.upper, outfit.lower, outfit.hat], [&"hot_dog", &"", &""])
+	var state := _fighter_with([&"bucket", &""])
+	state.players[1].outfit = outfit
+	state.players[1].hat = &""
+	check(not state.wear_hat(1), "the costume covers the head")
+	check_equal([state.players[1].hat, state.players[1].slots[0]], [&"", &"bucket"])
+
+
 func test_bodies_are_carried_like_chests() -> void:
 	var state := _fighter_with([&"bat", &""])
 	state.items.clear()

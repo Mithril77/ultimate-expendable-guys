@@ -156,6 +156,8 @@ func _fit_hair() -> void:
 		CosmeticDef.detach(_buzz_cut)
 		_buzz_cut = null
 	var hat: CosmeticDef = _worn.get(&"hat")
+	if _worn.has(&"upper") and &"hat" in _worn[&"upper"].replaces:
+		hat = _worn[&"upper"]
 	if _holders.has(&"beard"):
 		_holders[&"beard"].visible = not (hat and hat.hides_beard)
 	if not _holders.has(&"hair"):
@@ -178,6 +180,9 @@ func take_off(slot: StringName) -> void:
 		for part in _worn[slot].hides:
 			(_skeleton.get_node(NodePath(part)) as Node3D).show()
 		_worn.erase(slot)
+		for other: CosmeticDef in _worn.values(): # A costume hides the same parts as what it replaces.
+			for part in other.hides:
+				(_skeleton.get_node(NodePath(part)) as Node3D).hide()
 		CosmeticDef.detach(_holders[slot])
 		_holders.erase(slot)
 		_fit_hair()

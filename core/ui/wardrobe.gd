@@ -62,13 +62,23 @@ func _refresh() -> void:
 		_choose(slot, _outfit[slot])
 
 
+## Without the hat, or a costume that covers the head, if the face has to show.
+func _dress(close: bool) -> void:
+	var outfit := _outfit.duplicate()
+	if close:
+		if Outfit.is_replaced(outfit, &"hat"):
+			outfit.upper = &""
+		outfit.hat = &""
+	stage.dress(outfit)
+
+
 ## Looks are seen up close, without a hat in the way.
 func _show() -> void:
 	var close := visible and _tabs.get_current_tab_control().name == &"Appearance"
 	if visible: # They may have opened chests since.
 		_refresh()
 	stage.look(&"face" if close else &"body" if visible else &"menu")
-	stage.model.put_on(&"hat", &"" if close else _outfit.hat)
+	_dress(close)
 
 
 ## A slot's title, choice and colours, below a line that parts it from the one before.
@@ -217,12 +227,12 @@ func _choose(slot: StringName, id: StringName) -> void:
 		for base in bases:
 			for color in Outfit.colors(base):
 				swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
-	stage.model.put_on(slot, id)
 	if slot == &"skin":
 		_face.visible = def.bones == null
 	if id != _outfit[slot]:
 		_outfit[slot] = id
 		Outfit.save(_outfit)
+		_dress(_tabs.get_current_tab_control().name == &"Appearance")
 
 
 func _make_swatch(color: Color, chosen: bool, on_press: Callable) -> Button:

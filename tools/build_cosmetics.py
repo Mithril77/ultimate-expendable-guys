@@ -8359,6 +8359,261 @@ def knit_hat():
     return points, polygons, painted, second, None, None, None, None, False
 
 
+# Every length is in metres. Each row is a height and then, for the sausage: half its width, its front, its middle and its back;
+# for the bun: half its width, its front lip and its back. Between the rows it runs straight.
+HOT_DOG = ["470e0f", "6b1717", "8d231f", "a93429", "c0503d", "d98a72"] + ["6a401f", "8d5c2e", "ae7a42", "c49458", "d4ad76"] + ["a48d68", "c4af88", "dccba6"] + ["87590f", "b9831f", "d9a636", "ecca6a"] + ["263d16", "3f5f20", "5f8230", "86a548"] + ["0b0b0d", "141416", "1d1d20", "29292d"] + ["2c0a0b"]
+HIS_HOT_DOG = dict(
+    sausage=((.590, .128, .262, .150, .125), (.800, .148, .280, .120, .090), (1.000, .152, .285, .080, .020), (1.300, .150, .268, .050, -.040), (1.440, .142, .215, .030, -.080), (1.540, .134, .150, .010, -.124), (1.760, .134, .148, .010, -.126)),
+    bun=((.650, .252, .150, -.205), (.900, .262, .150, -.225), (1.150, .248, .140, -.215), (1.300, .238, .160, -.205), (1.390, .234, .148, -.195), (1.500, .222, .095, -.170)),
+    bottom=.590, hem=.655, top=1.500, crown=1.930, neck=(1.470, 1.560), face=(1.545, 1.755, .080), mustard=(.700, 1.440, .066, 6), joints=(.915, .625), slack=(.850, .970))
+
+
+def hot_dog(shape=HIS_HOT_DOG, limbs=None):
+    """A stuffed costume worn alone: a sausage from the knees to over the head, with a hole for the face, in a bun on the back.
+    shape: everything that depends on the body, as in HIS_HOT_DOG above. limbs: adds what is on the arms and legs, given the cloth and two stuffs."""
+    cloth = Cloth()
+    SAUSAGE, BUN, CRUMB, MUSTARD, LETTUCE, BLACK, SHOE, LINING = range(8)
+    (limbs or hot_dog_limbs)(cloth, BLACK, SHOE)
+    cloth.mirror()
+    row_of = lambda rows, z: [float(np.interp(z, [r[0] for r in rows], [r[k] for r in rows])) for k in range(1, len(rows[0]))]
+    low, high = shape["neck"]
+    waist, chest = shape["slack"][1], low - .25
+    top_joint = shape["joints"][0]
+
+    def held(at, stiff=False):
+        """stiff: for the sausage and what lies on it, which swing up in one piece, mostly with the strip in front. On the head, the trunk, or below the hips one stiff length for each of ten strips of bones, as in the ragged tunic."""
+        z = at.z
+        if z > low:
+            nod = float(np.interp(z, (low, high), (0, 1)))
+            return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
+        if z > waist:
+            parts = np.interp(z, (waist, waist + .10, chest - .04, chest + .06), (0, 1, 1, 2))
+            return {bone: w for bone, w in (("hips", 1 - min(parts, 1)), ("spine", 1 - abs(parts - 1)), ("chest", max(parts - 1, 0))) if w > .001}
+        loose = float(np.interp(z, shape["slack"], (1, 0)))
+        loose *= .5 if stiff else 1  # It is thick enough to keep a raised leg covered by swinging half as far.
+        result = {"hips": 1 - loose} if loose < 1 else {}
+        turn = math.degrees(math.atan2(at.x, at.y)) * (.3 if stiff else 1) % 360
+        first, share = int(turn // 36) % 10, turn % 36 / 36
+        for strip, own in ((first, 1 - share), ((first + 1) % 10, share)):
+            if own * loose > .001:
+                result[f"skirt{strip}_0"] = own * loose
+        return result
+
+    def add(name, at):
+        cloth.add(name, at, held(Vector(at), not name.startswith(("bun", "lining", "leaf"))))
+
+    def sausage(turn, z, size=1.0, out=0.0):
+        """A spot on the sausage, `turn` degrees round from the front. size: how much of its width is left near the ends."""
+        wide, front, middle, back = row_of(shape["sausage"], z)
+        a = math.radians(turn)
+        if math.cos(a) < 0:
+            deep = middle - back
+        else:
+            deep = front - middle
+        centre = (front + back) / 2
+        x, y = math.sin(a) * (wide + out), middle + math.cos(a) * (deep + out)
+        return Vector((x * size, centre + (y - centre) * size, z))
+
+    def bun(z, size=1.0):
+        """One row of the bun, from the lip on his right round the back to the other."""
+        wide, lip, back = row_of(shape["bun"], z)
+        own = row_of(shape["sausage"], z)[0]
+        half = [sausage(66, z, 1, -.012).to_2d(), Vector(((own + wide) / 2 + .002, lip + .008)), Vector((wide - .010, lip - .012)), Vector((wide, lip - .050))]
+        half += [Vector((wide * math.cos(a) ** .8, (lip - .060) - (lip - .060 - back) * math.sin(a) ** .9)) for a in (math.radians(d) for d in (18, 38, 58, 76))] + [Vector((0, back))]
+        row = half + [Vector((-p.x, p.y)) for p in half[-2::-1]]
+        # A crease down the back, where the two halves hold together.
+        return [Vector((p.x * size, (p.y + .03) * size - .03, z)) for p in row]
+
+    # --- The bun, rounded off at both ends, and its inside
+    top, hem = shape["top"], shape["hem"]
+    rows = [(top + .015, .36), (top, .62), (top - .025, .84), (top - .060, .96)] + [(float(z), 1) for z in np.linspace(top - .110, hem + .065, 8)] + [(hem + .025, .975), (hem + .004, .93), (hem, .89)]
+    inner = [(hem, .89), (hem + .030, .87), (waist, .90)]
+    for title, levels, inwards in (("bun", rows, False), ("lining", inner, True)):
+        for r, (z, size) in enumerate(levels):
+            for c, at in enumerate(bun(z, size)):
+                add(f"{title}{r}_{c}", at)
+        for r in range(len(levels) - 1):
+            for c in range(16):
+                names = [f"{title}{r}_{c}", f"{title}{r}_{c + 1}", f"{title}{r + 1}_{c + 1}", f"{title}{r + 1}_{c}"]
+                lip = c in (0, 15)
+                middle = sum((cloth.points[n] for n in names), Vector()) / 4
+                # The roll of the lip faces away from its own middle, and the rest from the body.
+                core = Vector((middle.x, -9, middle.z)) if lip else Vector((middle.x * .55, 0, middle.z - .002 * (r > 12) + .002 * (r < 3)))
+                cloth.face(names, LINING if inwards else CRUMB if lip else BUN, core, inwards)
+
+    # --- The sausage, with a hole for the face
+    COLUMNS, (chin, brow, cheek) = 20, shape["face"]
+    bottom, crown = shape["bottom"], shape["crown"]
+    face_rows = [chin, chin + (brow - chin) * .22, (chin + brow) / 2, chin + (brow - chin) * .78, brow]
+    levels = [(bottom, .30), (bottom + .010, .58), (bottom + .032, .82), (bottom + .070, .96)] + [(float(z), 1) for z in np.linspace(bottom + .130, low - .010, 9)] + [(z, 1) for z in face_rows]
+    tall = crown - brow
+    levels += [(brow + tall * share, size) for share, size in ((.28, .985), (.52, .90), (.74, .73), (.90, .48), (1, .22))]
+    first = len(levels) - 5 - len(face_rows)
+    # The edge of the hole: an oval of the grid's own points.
+    half_tall, middle_z = (brow - chin) / 2, (chin + brow) / 2
+    edge = {(0, -2): (-.50, -.90), (0, -1): (-.28, -.98), (0, 0): (0, -1), (1, -2): (-.88, -.56), (2, -2): (-1, 0), (3, -2): (-.90, .56), (4, -2): (-.52, .90), (4, -1): (-.28, .98), (4, 0): (0, 1)}
+    edge |= {(r, -c): (-x, z) for (r, c), (x, z) in edge.items()}
+    hole = {}
+    for r, (z, size) in enumerate(levels):
+        for c in range(COLUMNS):
+            around = c if c <= 10 else c - COLUMNS
+            name, at = f"dog{r}_{c}", sausage(around * 18, z, size)
+            if (r - first, around) in edge:
+                across, up = edge[r - first, around]
+                wide = row_of(shape["sausage"], middle_z + up * half_tall)[0]
+                at = sausage(math.degrees(math.asin(across * cheek / wide)), middle_z + up * half_tall)
+                hole[name] = at
+            add(name, at)
+    for r in range(len(levels) - 1):
+        for c in range(COLUMNS):
+            d = (c + 1) % COLUMNS
+            if first <= r < first + 4 and c in (18, 19, 0, 1):
+                continue
+            z, size = levels[r]
+            wide, front, middle, back = row_of(shape["sausage"], z)
+            core = Vector((0, (front + back) / 2, min(max((levels[r][0] + levels[r + 1][0]) / 2, bottom + .10), brow + .02)))
+            cloth.face([f"dog{r}_{c}", f"dog{r}_{d}", f"dog{r + 1}_{d}", f"dog{r + 1}_{c}"], SAUSAGE, core)
+    # The hole's rim, a padded roll that turns in to the cheeks.
+    ring = sorted(hole, key=lambda n: math.atan2(hole[n].x, hole[n].z - middle_z))
+    eye = Vector((0, 0, middle_z))
+    for title, size, out in (("roll", 1.015, .011), ("lip", .93, .007), ("deep", .90, -.085)):
+        for n in ring:
+            at = hole[n]
+            add(f"{title}_{n}", (at.x * size, at.y + out, middle_z + (at.z - middle_z) * size))
+    for a, b in zip(ring, ring[1:] + ring[:1]):
+        around = (hole[a] + hole[b]) / 2
+        core = Vector((around.x * .97, around.y - .004, middle_z + (around.z - middle_z) * .97))
+        for one, two, stuff in (("", "roll_", SAUSAGE), ("roll_", "lip_", SAUSAGE)):
+            cloth.face([one + a, one + b, two + b, two + a], stuff, core)
+        cloth.face(["lip_" + a, "lip_" + b, "deep_" + b, "deep_" + a], LINING, (0, around.y - .04, middle_z), True)
+    # The casing, tied off at both ends.
+    for title, row, way in (("crown", len(levels) - 1, 1), ("tail", 0, -1)):
+        end = [cloth.points[f"dog{row}_{c}"] for c in range(0, COLUMNS, 2)]
+        hub = sum(end, Vector()) / 10
+        tie = held(hub, True)
+        for c in range(10):
+            a = math.radians(c * 36)
+            spread = Vector((math.sin(a), math.cos(a), 0))
+            cloth.add(f"{title}0_{c}", hub + spread * .019 + Vector((0, 0, way * .010)), tie)
+            tip = c % 2 == 0
+            cloth.add(f"{title}1_{c}", hub + spread * (.056 if tip else .036) + Vector((0, 0, way * (.062 if tip else .044))), tie)
+        cloth.add(f"{title}2", hub + Vector((0, 0, way * .026)), tie)
+        for c in range(10):
+            d = (c + 1) % 10
+            cloth.face([f"dog{row}_{2 * c}", f"dog{row}_{2 * c + 1}", f"dog{row}_{2 * d}", f"{title}0_{d}", f"{title}0_{c}"], SAUSAGE, hub - Vector((0, 0, way)))
+            cloth.face([f"{title}0_{c}", f"{title}0_{d}", f"{title}1_{d}", f"{title}1_{c}"], SAUSAGE, hub + Vector((0, 0, way * .030)))
+            cloth.face([f"{title}1_{c}", f"{title}1_{d}", f"{title}2"], LINING, hub)
+
+    # --- Mustard, squeezed on in waves, and lettuce down his left side
+    start, end, swing, waves = shape["mustard"]
+    path = []
+    for i in range(waves * 10 + 1):
+        t = i / (waves * 10)
+        across = swing * math.sin(t * waves * math.tau) * min(1, .55 + 4 * t, .55 + 4 * (1 - t))
+        z = start + (end - start) * t - .011 * math.sin(2 * t * waves * math.tau)
+        path.append((across, z))
+
+    def on_front(x, z, out):
+        return sausage(math.degrees(math.asin(max(-.95, min(.95, x / row_of(shape["sausage"], z)[0])))), z, 1, out)
+
+    for i, (x, z) in enumerate(path):
+        (x0, z0), (x1, z1) = path[max(i - 1, 0)], path[min(i + 1, len(path) - 1)]
+        long = math.hypot(x1 - x0, z1 - z0)
+        nx, nz = -(z1 - z0) / long, (x1 - x0) / long
+        thick = .6 if i in (0, len(path) - 1) else 1
+        for k, (by, out) in enumerate(((-.021, -.006), (-.012, .013), (.012, .013), (.021, -.006))):
+            add(f"mustard{i}_{k}", on_front(x + nx * by * thick, z + nz * by * thick, out))
+    for i in range(len(path) - 1):
+        core = on_front((path[i][0] + path[i + 1][0]) / 2, (path[i][1] + path[i + 1][1]) / 2, -.03)
+        for k in range(3):
+            cloth.face([f"mustard{i}_{k}", f"mustard{i}_{k + 1}", f"mustard{i + 1}_{k + 1}", f"mustard{i + 1}_{k}"], MUSTARD, core)
+    for i in (0, len(path) - 1):
+        cloth.face([f"mustard{i}_{k}" for k in range(4)], MUSTARD, on_front(*path[1 if i == 0 else -2], 0))
+    leaves = int((top - hem - .13) / .030)
+    for i in range(leaves + 1):
+        z = hem + .035 + (top - hem - .13) * i / leaves
+        inner_, lip = bun(z)[0], bun(z)[1]
+        bump = .010 if i % 2 else -.004
+        for k, (t, out) in enumerate(((-.25, -.020), (.25, .020 + bump), (.72, .024 - bump), (1.12, -.014))):
+            at = inner_.lerp(lip, t)
+            add(f"leaf{i}_{k}", (-at.x - (.005 if i % 3 else -.004) * (k == 2), at.y + out, z))
+    for i in range(leaves):
+        for k in range(3):
+            q = [f"leaf{i}_{k}", f"leaf{i}_{k + 1}", f"leaf{i + 1}_{k + 1}", f"leaf{i + 1}_{k}"]
+            q = q if i % 2 else q[1:] + q[:1]
+            for f in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                middle = sum((cloth.points[n] for n in f), Vector()) / 3
+                cloth.face(f, LETTUCE, middle - Vector((0, 1, 0)))
+
+    for k in range(10):
+        a = math.radians(k * 36)
+        joints = []
+        for z in shape["joints"]:
+            wide, lip, back = row_of(shape["bun"], z)
+            deep = row_of(shape["sausage"], z)[1] if math.cos(a) > 0 else -back
+            joints.append(Vector((math.sin(a) * wide, math.cos(a) * deep, z)))
+        cloth.strip(f"skirt{k}", joints)
+
+    def paint(p, n, stuff):
+        x, y, z = p[:, 0], p[:, 1], p[:, 2]
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (x, y, z))
+        chance = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+        knot = (z > crown + .004) | (z < bottom - .004)
+        # Shiny red cloth: a long soft highlight on one side, darker where it curves away.
+        lit = n[:, 0] * -.45 + n[:, 1] * .80 + n[:, 2] * .40
+        red = np.select([lit > .93, lit > .60, lit > .05], [4, 3, 2], 1)
+        gleam = (np.abs(n[:, 0] + .62) < .055) & (n[:, 1] > .3) & (np.abs(n[:, 2]) < .5) & (z < low)
+        red = np.where(gleam & (chance(np.floor(row / 9), 3) > .18), 5, red)
+        angle = np.degrees(np.arctan2(x, y - .05))
+        red = np.where(knot, np.where(np.mod(np.floor(angle / 18), 2) == 0, 3, 1), red)
+        # Toasted: darkest at the back, paler towards the lips, and a seam down the middle.
+        toast = np.select([y > .09, y > -.02, y > -.13], [4, 3, 2], 2) + (n[:, 2] > .5) - (n[:, 2] < -.4)
+        mottled = chance(np.floor(column / 3) + np.floor(deep / 3) * 7, np.floor(row / 4))
+        toast = np.where(mottled > .90, toast - 1, toast)
+        toast = np.where((np.abs(x) < .006) & (y < 0), 0, toast)
+        toast = np.where((y < 0) & (np.abs(np.abs(x) - .010) < .004), 1, toast)
+        crumb = 2 - (chance(np.floor((column + deep) / 2), np.floor(row / 2)) > .86) - (n[:, 1] < .2)
+        yellow = np.select([n[:, 2] > .45, n[:, 2] < -.35], [3, 1], 2)
+        yellow = np.where(n[:, 1] < .3, np.minimum(yellow, 1), yellow)
+        green = 2 + (n[:, 2] > .30) - (n[:, 2] < -.30)
+        vein = chance(np.floor(row / 2), np.floor(column / 2))
+        green = np.where(vein > .82, green + 1, np.where(vein < .12, green - 1, green))
+        cloth_ = 1 + (n[:, 2] > .15) + (n[:, 1] > .8) - (n[:, 2] < -.35)
+        shoe = np.where(z < .022, 0, 2 + (n[:, 2] > .5) - (n[:, 1] < -.5))
+        return dye(HOT_DOG, np.select(
+            [stuff == SAUSAGE, stuff == BUN, stuff == CRUMB, stuff == MUSTARD, stuff == LETTUCE, stuff == BLACK, stuff == SHOE],
+            [np.clip(red, 0, 5), 6 + np.clip(toast, 0, 4), 11 + np.clip(crumb, 0, 2), 14 + np.clip(yellow, 0, 3), 18 + np.clip(green, 0, 3), 22 + np.clip(cloth_, 0, 3), (14 if shape.get("yellow_shoes") else 22) + np.clip(shoe, 0, 3)], 26))
+
+    return cloth.result(paint, exact=True)
+
+
+def hot_dog_limbs(cloth, stuff, shoe):
+    """The black shirt, trousers and shoes that he wears under it: his own skin down to the wrists, let out a little, and the linen pants."""
+    body.build()  # Its polygons all face outwards.
+    called = {tuple(round(v, 4) for v in body.verts[i]): name for name, i in body.points.items()}
+    skip, normals, own = {"head", "hips", "thigh", "hand", "fingers", "tips", "thumb"}, {}, []
+    for part in [o for o in bpy.data.objects if o.type == "MESH" and o.name != "Legs"]:
+        for polygon in part.data.polygons:
+            names = [called.get(tuple(round(v, 4) for v in part.data.vertices[v].co)) for v in polygon.vertices]
+            if None in names or max(body.verts[body.points[n]].z for n in names) > 1.56 or any(sum(w for bone, w in body.weights[body.points[n]].items() if bone in skip) > .7 for n in names):
+                continue
+            own.append((names, polygon.center - polygon.normal))
+            for n in names:
+                normals[n] = normals.get(n, Vector()) + polygon.normal
+    for n, out in normals.items():
+        was = body.verts[body.points[n]]
+        at = was + out.normalized() * .007
+        cloth.add(f"shirt_{n}", (0 if was.x == 0 else max(at.x, .001), at.y, at.z), body.weights[body.points[n]])
+    for names, inside in own:
+        cloth.face([f"shirt_{n}" for n in names], stuff, inside)
+    points, polygons, _, leather, weights, *_ = linen_pants()
+    for i, at in enumerate(points):
+        cloth.add(f"pants{i}", at, weights[i])
+    for f, boot in zip(polygons, leather):
+        cloth.polygons.append([f"pants{i}" for i in f])
+        cloth.stuff.append(shoe if boot else stuff)
+
+
 # The northern outfits, his and hers: what both are made with, and his.
 NORTH_FUR = ["6f6558", "93887a", "b2a796", "cac1b0", "dcd5c6", "ebe6da"]
 NORTH_HIDE = ["1d1411", "2d201b", "3f2e27", "513c33", "644d41"]  # His sleeve, coat and cape.
@@ -9072,5 +9327,5 @@ def bascinet():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog"]:
         build(name, *globals()[name]())

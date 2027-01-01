@@ -356,7 +356,7 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if not state.players.has(id):
-		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
+		state.add_player(id, player_name.strip_edges().left(20), Outfit.shown(Outfit.cleaned(outfit)))
 		_arriving.append(id)
 		_outfits_dirty = true
 		_dirty = true
@@ -364,7 +364,7 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_dress(outfit: Dictionary) -> void:
-	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.cleaned(outfit)):
+	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.shown(Outfit.cleaned(outfit))):
 		_outfits_dirty = true
 		_dirty = true
 

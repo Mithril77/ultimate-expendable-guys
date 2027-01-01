@@ -1261,11 +1261,13 @@ func shoot(player_id: int) -> bool:
 	return true
 
 
-## Puts on the hat in hand. A hat already on the head goes into the hand.
+## Puts on the hat in hand, unless a costume covers the head. A hat already on the head goes into the hand.
 func wear_hat(player_id: int) -> bool:
 	if not can_act(player_id) or not is_holding_hat(player_id):
 		return false
 	var player: Dictionary = players[player_id]
+	if Outfit.is_replaced(player.outfit, &"hat"):
+		return false
 	var worn: StringName = player.hat
 	player.hat = player.slots[player.active]
 	player.slots[player.active] = worn

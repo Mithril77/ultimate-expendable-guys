@@ -158,7 +158,7 @@ cosmetics.NORTH_TEAL = ["0c1e23", "13303a", "1b424d", "24535f", "2f6470", "3e788
 cosmetics.NORTH_THREAD = ["5f7577", "93a5a3", "bfcac4"]
 cosmetics.NORTH_WRAP = ["1a0b09", "2f1612", "46231c", "5c3128"]
 cosmetics.NORTH_BOOT = ["17110c", "2c2218", "433526", "594936", "6f5d47"]
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7011,6 +7011,25 @@ def hockey_jersey():
 def hockey_pants():
     """His hockey pants, shin guards and roller blades, cut for her."""
     return cosmetics.hockey_pants(HER_RIDER_PANTS)
+
+
+# The same rows as his. It follows her figure, and her arms are bare.
+HER_HOT_DOG = dict(
+    sausage=((.680, .088, .158, .095, .075), (.800, .104, .166, .080, .050), (.930, .112, .164, .060, .020), (1.090, .078, .140, .050, .010), (1.250, .108, .176, .076, 0), (1.310, .106, .170, .072, -.020), (1.370, .088, .140, .010, -.060), (1.440, .104, .100, -.020, -.145), (1.540, .117, .108, -.025, -.165), (1.660, .115, .100, -.030, -.165)),
+    bun=((.700, .158, .088, -.160), (.920, .176, .094, -.182), (1.090, .121, .074, -.120), (1.220, .134, .122, -.160), (1.300, .142, .130, -.168), (1.345, .136, .100, -.165), (1.400, .118, .030, -.158)),
+    bottom=.680, hem=.715, top=1.395, crown=1.810, neck=(1.370, 1.450), face=(1.447, 1.655, .070), mustard=(.765, 1.325, .044, 6), joints=(.900, .700), slack=(.830, .950), yellow_shoes=True)
+
+
+def hot_dog():
+    """His hot dog, slimmer and cut like a short dress, with black tights and mustard yellow boots."""
+    def limbs(cloth, stuff, shoe_stuff):
+        shoe(cloth, {"ankle": (.108, ((.068, .042), (.083, -.016), (.070, -.066), (.046, -.075), (.021, -.066), (.007, -.020), (.026, .044)), body.FOOT),
+                     "low": (.165, ((.064, .017), (.080, -.024), (.067, -.062), (.044, -.068), (.022, -.062), (.008, -.028), (.030, .020)), body.SHIN),
+                     "fold": (.205, ((.070, .018), (.087, -.028), (.073, -.073), (.046, -.080), (.018, -.073), (.003, -.032), (.028, .022)), body.SHIN),
+                     "rim": (.203, ((.056, .002), (.070, -.030), (.060, -.058), (.046, -.062), (.032, -.058), (.017, -.032), (.036, .006)), body.SHIN)}, shoe_stuff, shoe_stuff)
+        stockings(cloth, stuff, .200)
+
+    return cosmetics.hot_dog(HER_HOT_DOG, limbs)
 
 
 if __name__ == "__main__":

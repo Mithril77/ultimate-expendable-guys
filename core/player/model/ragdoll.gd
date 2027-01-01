@@ -368,6 +368,9 @@ func start(source: Skeleton3D, twist: TorsoTwist, worn: Array, player: Player, f
 			hat = holder
 			fit = cosmetic.hair_fit
 			hides_beard = cosmetic.hides_beard
+		elif &"hat" in cosmetic.replaces:
+			fit = cosmetic.hair_fit
+			hides_beard = cosmetic.hides_beard
 		elif cosmetic.slot == &"hair":
 			_hair = holder
 		elif cosmetic.slot == &"beard":

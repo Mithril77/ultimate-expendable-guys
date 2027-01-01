@@ -48,6 +48,21 @@ static func cleaned(outfit: Dictionary) -> Dictionary:
 	return result
 
 
+## What shows of an outfit: without what a whole costume takes the place of. The choices themselves are kept for when it comes off.
+static func shown(outfit: Dictionary) -> Dictionary:
+	var result := outfit.duplicate()
+	for slot in SLOTS:
+		if is_replaced(outfit, slot):
+			result[slot] = &""
+	return result
+
+
+## Whether they wear a costume that leaves no room for anything in this slot.
+static func is_replaced(outfit: Dictionary, slot: StringName) -> bool:
+	var upper: CosmeticDef = Registry.cosmetics.get(outfit.get("upper", &""))
+	return upper != null and slot in upper.replaces
+
+
 static func _fallback(slot: StringName, female: bool) -> StringName:
 	return (FALLBACK_FEMALE if female else FALLBACK).get(slot, &"")
 
