@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/desert_eagle/desert_eagle.tscn" id="scene"]
+[ext_resource type="PackedScene" path="res://content/items/desert_eagle/empty_desert_eagle.tscn" id="empty"]
+[ext_resource type="Texture2D" path="res://content/items/desert_eagle/icon.png" id="icon"]
+[ext_resource type="PackedScene" path="res://content/items/flintlock/bullet.tscn" id="bullet"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="shot"]
+script = ExtResource("attack")
+move = &"shoot"
+sound = &"desert_eagle"
+damage = 45
+head_damage = 100
+hit_delay = 0.0
+duration = 0.3
+cooldown = 0.5
+knockback = 9.0
+knockout_chance = 0.1
+head_knockout_chance = 0.5
+
+[resource]
+script = ExtResource("script")
+display_name = "Desert Eagle"
+scene = ExtResource("scene")
+empty_scene = ExtResource("empty")
+icon = ExtResource("icon")
+is_aimed = true
+is_pistol = true
+light = SubResource("shot")
+uses_ammo = true
+shots = 7
+reload_seconds = 1.8
+bullet = ExtResource("bullet")
+zoom_fov = 50.0
+spread = 2.5

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bf8a3j2n1mm04"
+path="res://.godot/imported/desert_eagle.obj-184bb97c6fa8efc843be9513558359d1.mesh"
+
+[deps]
+
+files=["res://.godot/imported/desert_eagle.obj-184bb97c6fa8efc843be9513558359d1.mesh"]
+
+source_file="res://content/items/desert_eagle/desert_eagle.obj"
+dest_files=["res://.godot/imported/desert_eagle.obj-184bb97c6fa8efc843be9513558359d1.mesh", "res://.godot/imported/desert_eagle.obj-184bb97c6fa8efc843be9513558359d1.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

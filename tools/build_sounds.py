@@ -591,6 +591,14 @@ def _(i):
 @sound("awp_hit", 0.95, 2)
 def _(i): return Mix(0.6).put(thump(0.3, near(58), 155, 18), 0, 1.35).put(burst(0.14, 900, 7000, 36), 0, 1.3).done()
 
+@sound("desert_eagle", 0.92, 2)
+def _(i):
+    """A hand cannon: a big flat bang with a heavy slide slamming behind it."""
+    return Mix(0.9).put(burst(0.11, 900, 9500, 28), 0, 1.4, 0.2).put(thump(0.34, near(60), 190, 12), 0, 1.4, 0.2).put(boom(0.55), 0.01, 0.5, 0.25).put(knock("metal", near(1700), 0.06), 0.05, 0.5).done(0.75, 1.3)
+
+@sound("desert_eagle_hit", 0.85, 2)
+def _(i): return Mix(0.45).put(thump(0.22, near(74), 145, 24), 0, 1.25).put(burst(0.11, 1000, 7000, 46), 0, 1.15).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
