@@ -1,7 +1,7 @@
 class_name Website
 extends Control
 ## What is on the lobby's laptop: a web browser, open on the game's own website, in the taste of the early 2000s.
-## Its looks are its own, not the menu theme's. Only the host uses it. Tells ui.gd what was pressed.
+## Its looks are its own, not the menu theme's. Guests only get the tabs to read, such as the achievements. Tells ui.gd what was pressed.
 
 signal closed
 signal start_pressed
@@ -138,9 +138,11 @@ func _build_index(mode: GameMode) -> void:
 	page.add_theme_constant_override(&"separation", 14)
 	page.size_flags_horizontal = SIZE_EXPAND_FILL
 	columns.add_child(page)
-	_sidebar = Control.new()
-	_sidebar.custom_minimum_size = AD_SIZE
-	columns.add_child(_sidebar)
+	var hosting := multiplayer.is_server() # Guests only read: nothing to set up or click wrong.
+	if hosting:
+		_sidebar = Control.new()
+		_sidebar.custom_minimum_size = AD_SIZE
+		columns.add_child(_sidebar)
 	var top := _row(page, 24)
 	var logo := TextureRect.new()
 	logo.texture = preload("res://core/ui/theme/logo.png")
@@ -155,6 +157,9 @@ func _build_index(mode: GameMode) -> void:
 	_text(choice, "~ Now playing ~", 22, PINK)
 	_text(choice, mode.display_name, 40, YELLOW)
 	_text(choice, "on %s" % Registry.maps[game.state.next_map].display_name, 26, CYAN)
+	if not hosting:
+		_add_tabs(_row(page, 24))
+		return
 	var plays := _row(page, 24)
 	_add_start(plays, Vector2(380, 96))
 	var select := _button(plays, "SELECT MODE", "pink", 40, Vector2(380, 96))
@@ -169,10 +174,10 @@ func _build_index(mode: GameMode) -> void:
 		var online := _row(page, 24)
 		_button(online, "HOST A GAME", "orange", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"host"))
 		_button(online, "JOIN A GAME", "blue", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"join"))
-		_add_achievements(online)
+		_add_tabs(online)
 	else:
 		_text(page, "You are HOSTING!  %s" % ("Room code: %s" % Session.lobby_code if Session.lobby_code != "" else "Friends can join by your address"), 28, LIME)
-		_add_achievements(_row(page, 0))
+		_add_tabs(_row(page, 24))
 	var guestbook := _row(page, 12)
 	_text(guestbook, "Sign the guestbook!  Your name:", 22, Color.WHITE)
 	var field := _field(guestbook, Session.player_name, "Your name", 280)
@@ -180,7 +185,8 @@ func _build_index(mode: GameMode) -> void:
 	field.text_changed.connect(name_typed.emit)
 
 
-func _add_achievements(parent: Control) -> void:
+## The pages that are for everyone, guests too. New ones go here.
+func _add_tabs(parent: Control) -> void:
 	_button(parent, "ACHIEVEMENTS", "purple", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"achievements"))
 
 

@@ -2007,7 +2007,7 @@ func lobby_spot(player: Player) -> StringName:
 
 ## Whether the local player can do anything with one of those now.
 func has_use_for(spot: StringName) -> bool:
-	return spot != &"Laptop" or multiplayer.is_server()
+	return spot != &""
 
 
 ## The nearest item a player could pick up, or an empty dictionary.
