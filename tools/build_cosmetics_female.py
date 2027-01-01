@@ -7139,8 +7139,8 @@ def snow_tights():
         turn = np.degrees(np.arctan2(forward - y, side - x))  # 0 on the outside, 90 in front.
         tone = 2 + (n[:, 2] > .40) - (n[:, 2] < -.40)
         # Slashes that wrap round from the outside of the leg, each a stripe of two colours that tapers to a point.
-        block = np.full(len(p), 3)
-        for middle, tall, lean, first, second in ((.790, .150, .20, 0, 2), (.610, .130, .18, 1, 2), (.440, .110, .15, 0, 2)):
+        block = np.full(len(p), cosmetics.SNOW_SHIRT)  # The same as the shirt under the open jacket.
+        for middle, tall, lean, first, second in ((.790, .150, .20, 0, 3), (.610, .130, .18, 1, 3), (.440, .110, .15, 0, 3)):
             reach = np.clip((np.abs(turn - 8)) / 128, 0, 1)
             centre = middle - lean * (turn - 8) / 96 * .5
             half = tall * .5 * (1 - reach)
@@ -7151,9 +7151,8 @@ def snow_tights():
         tone = np.where((column == 0) & (z > .87) & (front | back), 1, tone)
         for (a, b) in (((.020, .498), (.072, .506)), ((.024, .482), (.066, .486))):
             tone = np.where(back & (np.abs(z - np.interp(side, (a[0], b[0]), (a[1], b[1]))) < .0042) & (side > a[0]) & (side < b[0]), 1, tone)
-        block = np.where(z > .957, 1, block)
         if cosmetics.SNOW_PATTERN != "retro":  # One colour. Flat seams curve over the hip, along the thigh and round the knee and the calf.
-            block = np.zeros(len(p), int)
+            block = np.full(len(p), cosmetics.SNOW_SHIRT)
             flat = np.zeros(len(p), bool)
             path = lambda zs, turns, low, high: (z > low) & (z < high) & (np.abs(np.radians(np.mod(turn - np.interp(z, zs, turns) + 180, 360) - 180)) * np.hypot(side - x, forward - y) < .0042)
             flat |= path((.30, .46, .62, .80, .90), (38, 52, 40, 20, 6), .30, .90) | path((.30, .48, .66, .82), (-60, -96, -60, -18), .30, .82)
