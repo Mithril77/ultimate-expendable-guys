@@ -340,7 +340,7 @@ female_colors = female.COLORS
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
-save_skins("her", her_bare, layout["female"], tattoos.tattooed(**tattoos.HERS, on_arm=female.on_arm))
+save_skins("her", her_bare, layout["female"], tattoos.tattooed(**tattoos.HERS, on_arm=lambda p: female.on_arm(p) | (p[:, 2] >= 1.22) & (p[:, 2] < 1.37) & (np.abs(p[:, 0]) > .116)))
 for number, female.LINGERIE in enumerate(UNDERWEAR):
     save("cosmetics_female", "underwear", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.thrall
