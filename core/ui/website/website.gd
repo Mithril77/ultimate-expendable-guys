@@ -35,6 +35,7 @@ var address := "127.0.0.1"
 var status := ""
 
 var _page := &"index"
+var _stats_mode := &"" ## Which mode the stats page shows, or &"" for all of them.
 var _history: Array[StringName] = []
 var _shown := [] ## What the page was built from. It is built again once that changes.
 var _news: Label
@@ -76,7 +77,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var state := game.state
-	var now := [_page, game.mode_id, state.next_map, state.settings.duplicate(), state.players.size(), state.playing_count(), Session.alone, Session.lobby_code]
+	var now := [_page, game.mode_id, state.next_map, state.settings.duplicate(), state.players.size(), state.playing_count(), Session.alone, Session.lobby_code, _stats_mode]
 	if now != _shown:
 		var same_page: bool = not _shown.is_empty() and _shown[0] == _page
 		_shown = now
@@ -118,6 +119,9 @@ func _build() -> void:
 		&"achievements":
 			_open_page("Achievements", "achievements.html")
 			_build_achievements()
+		&"stats":
+			_open_page("My Stats", "stats.html")
+			_build_stats()
 		&"join":
 			_open_page("Join a Game", "join.html")
 			_build_join()
@@ -188,6 +192,7 @@ func _build_index(mode: GameMode) -> void:
 ## The pages that are for everyone, guests too. New ones go here.
 func _add_tabs(parent: Control) -> void:
 	_button(parent, "ACHIEVEMENTS", "purple", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"achievements"))
+	_button(parent, "STATS", "green", 26, Vector2(245, 64)).pressed.connect(_go.bind(&"stats"))
 
 
 func _visit_mode(id: StringName) -> void:
@@ -355,6 +360,82 @@ func _build_achievements() -> void:
 		_text(words, Collection.ACHIEVEMENTS[id].description, 22, Color.WHITE)
 		if Collection.rewards(id) != "":
 			_text(words, "Unlocked: %s" % Collection.rewards(id), 22, LIME)
+
+
+## Plain tables of this player's own numbers, for one mode or all of them.
+func _build_stats() -> void:
+	_heading("MY STATS")
+	var filters := HFlowContainer.new()
+	filters.alignment = FlowContainer.ALIGNMENT_CENTER
+	filters.add_theme_constant_override(&"h_separation", 8)
+	filters.add_theme_constant_override(&"v_separation", 8)
+	_body.add_child(filters)
+	var ids: Array = [&""]
+	ids.append_array(Registry.modes.keys().filter(func(id: StringName) -> bool: return Registry.modes[id].order < GameMode.LAST))
+	for id: StringName in ids:
+		var label: String = "All modes" if id == &"" else Registry.modes[id].display_name
+		_button(filters, label, "orange" if id == _stats_mode else "blue", 22, Vector2(210, 48)).pressed.connect(func() -> void: _stats_mode = id)
+	var stats := Stats.totals(_stats_mode)
+	var n := func(key: String) -> int: return stats.get(key, 0)
+	var seconds: int = n.call("seconds")
+	_table("Matches", [
+		["Played", n.call("matches")], ["Won", n.call("wins")], ["Lost", n.call("losses")], ["Drawn", n.call("draws")],
+		["Win rate", "%d%%" % roundi(100.0 * n.call("wins") / maxi(1, n.call("matches")))],
+		["Rounds played", n.call("rounds")], ["Time played", "%dh %02dm" % [seconds / 3600, seconds / 60 % 60]],
+	])
+	_table("Fighting", [
+		["Kills", n.call("kills")], ["Deaths", n.call("deaths")], ["Kills per death", "%.2f" % (float(n.call("kills")) / maxi(1, n.call("deaths")))],
+		["Own goals", n.call("self_kills")], ["Team kills", n.call("team_kills")],
+		["Damage dealt", n.call("damage_dealt")], ["Damage taken", n.call("damage_taken")],
+		["Knockouts dealt", n.call("knockouts")], ["Times knocked out", n.call("knocked_out")],
+		["Swings", n.call("swings")], ["Shots fired", n.call("shots")], ["Things thrown", n.call("throws")],
+	])
+	_table("Kills by weapon", _by_group(stats, "kill.", Stats.cause_name))
+	var deaths := _by_group(stats, "death.", Stats.cause_name)
+	if not deaths.is_empty():
+		deaths.append_array([["(burned to a crisp)", n.call("deaths_burned")], ["(lost some limbs)", n.call("deaths_dismembered")]])
+	_table("Deaths by cause", deaths)
+	var points := [["Total", n.call("points")]]
+	points.append_array(_by_group(stats, "score.", func(kind: StringName) -> String: return ScoreScroll.KINDS[kind].label if ScoreScroll.KINDS.has(kind) else String(kind).capitalize()))
+	_table("Points scored", points)
+	_table("Odds and ends", [
+		["Finishes", n.call("finishes")], ["First places", n.call("first_places")],
+		["Pigs brought home", n.call("brought.pig")], ["Ponies brought home", n.call("brought.pony")], ["Princesses rescued", n.call("brought.princess")],
+		["Chests looted", n.call("chests")], ["Hats stolen", n.call("hats_stolen")], ["Hats put on", n.call("hats_worn")],
+		["Props placed", n.call("placed")], ["Items picked up", n.call("pickups")], ["Potions drunk", n.call("drinks")],
+	])
+	var maps := []
+	for key: String in stats:
+		var id := StringName(key.get_slice(".", 1))
+		if key.begins_with("map.") and Registry.maps.has(id):
+			maps.append([Registry.maps[id].display_name, "%d played, %d won" % [stats[key], n.call("map_won.%s" % id)]])
+	_table("Maps", maps)
+
+
+## Rows of [name, number] for the keys that start with `prefix`, the biggest first. `namer` names what follows it.
+func _by_group(stats: Dictionary[String, int], prefix: String, namer: Callable) -> Array:
+	var keys := stats.keys().filter(func(key: String) -> bool: return key.begins_with(prefix))
+	keys.sort_custom(func(a: String, b: String) -> bool: return stats[a] > stats[b])
+	return keys.map(func(key: String) -> Array: return [namer.call(StringName(key.trim_prefix(prefix))), stats[key]])
+
+
+func _table(title: String, rows: Array) -> void:
+	_text(_body, "~ %s ~" % title, 28, PINK)
+	if rows.is_empty():
+		_text(_body, "Nothing yet!", 22, Color.WHITE)
+		return
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override(&"h_separation", 24)
+	_body.add_child(grid)
+	for row: Array in rows:
+		var label := _text(grid, row[0], 22, CYAN)
+		label.custom_minimum_size.x = 360
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var value := _text(grid, str(row[1]), 22, YELLOW)
+		value.custom_minimum_size.x = 360
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 
 # --- Parts -----------------------------------------------------------------

@@ -101,6 +101,11 @@ var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 @onready var debris: Debris = $Debris
 @onready var player_holder: Node3D = $Players
 
+const STATS_EVERY := 5.0 ## Seconds between sends of what has been counted.
+
+var _tally: Dictionary[int, Dictionary] = {} ## Server only: peer id -> what to add to their stats, not sent yet.
+var _stats_wait := STATS_EVERY
+
 
 func _ready() -> void:
 	add_to_group(&"match")
@@ -128,10 +133,22 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_reloads(delta)
 	var before := state.phase
+	_stats_wait -= delta
+	if _stats_wait <= 0.0:
+		_stats_wait += STATS_EVERY
+		for id: int in state.players:
+			_count(id, "seconds", roundi(STATS_EVERY))
+		_send_stats()
 	if state.tick(delta, Registry.props):
 		_dirty = true
 		if before == MatchState.Phase.LOBBY and state.phase != before:
 			_sync_players() # Those sitting out lose their bodies before anything looks for them.
+		if before != state.phase and state.phase == MatchState.Phase.SCORE:
+			_count_round()
+		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
+			_count_match()
+		if before != state.phase:
+			_send_stats()
 		if before != state.phase and state.phase == MatchState.Phase.SCORE and state.rules.round_chests:
 			for id in state.round_winners():
 				_receive_chest.rpc_id(id, WIN_CHEST)
@@ -194,7 +211,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var player := get_player(id)
 		if player and player.is_settled() and player.global_position.y < map.kill_height:
-			damage(id, FATAL)
+			damage(id, FATAL, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"out_of_map")
 		if player and player.is_settled() and map.is_at_finish(player.global_position):
 			_finish(id)
 	for player: Player in player_holder.get_children():
@@ -250,6 +267,8 @@ func _physics_process(delta: float) -> void:
 
 ## Starts from a clean slate with this mode's rules, and the map that was chosen last.
 func set_mode(id: StringName) -> void:
+	if not _tally.is_empty(): # Counted in the old one.
+		_send_stats()
 	mode_id = id
 	var next_map: StringName = state.next_map if state else StringName(Session.options.get("map", DEFAULT_MAP))
 	state = MatchState.new(_rules_of(id), Registry.modes[id].objective.new())
@@ -455,8 +474,10 @@ func _server_place(cell: Vector3i, rot: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and state.place_prop(id, cell, rot, map):
 		_dirty = true
+		_count(id, "placed")
 	elif _is_able(id) and is_free_of_players(state.held_item(id), cell, rot) and state.place_held(id, cell, rot, map):
 		_dirty = true
+		_count(id, "placed")
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -493,6 +514,7 @@ func _server_pick_up() -> void:
 		_jetpacking[id] = -2
 		_let_fall(id, last)
 		_dirty = true
+		_count(id, "pickups")
 		var def: ItemDef = Registry.items[item.id]
 		if def.complaint != &"" and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE:
 			hear(def.complaint, get_player(id).global_position + Vector3.UP * 1.5)
@@ -646,8 +668,10 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 	if held and not held.drinks.is_empty() and not heavy:
 		give_status(player, state.drink(id), id)
 		_dirty = true
+		_count(id, "drinks")
 	elif state.shoot(id):
 		_dirty = true
+		_count(id, "shots")
 		var from := player.shot_from(aside)
 		for i in held.pellets:
 			var aim := _scatter_shot(from.basis, held.spread * (ZOOMED_SPREAD if zoomed else 1.0)) if held.spread > 0.0 else from.basis
@@ -665,22 +689,27 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 		else:
 			var from := player.shot_from(aside)
 			state.throw_brick(id, from.origin, player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED), player.rotation.y)
+			_count(id, "throws")
 	elif attack.throw_speed > 0.0:
 		var from := player.shot_from(aside)
 		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, attack.throw_speed), player.rotation.y + PI / 2.0): # Edge first.
 			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, from.origin]
 			_dirty = true
+			_count(id, "throws")
 	elif held == null or not held.is_thrown():
+		_count(id, "swings")
 		_begin_swing(id, attack, heavy, aside)
 	elif held.is_hat:
 		var from := player.shot_from(aside)
 		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, HAT_THROW_SPEED), player.rotation.y):
 			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
 			_dirty = true
+			_count(id, "throws")
 	elif held.is_grenade: # Grenades only hurt when they go off.
 		var throw := player.throw_of(held, aside)
 		if state.throw_item(id, throw[0], throw[1], player.rotation.y):
 			_dirty = true
+			_count(id, "throws")
 	else:
 		var throw := player.throw_of(held, aside)
 		var spot := throw[0]
@@ -688,9 +717,11 @@ func _server_attack(heavy: bool, aside: float, zoomed: bool) -> void:
 		if held.is_body and _carrying.has(id):
 			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})
+			_count(id, "throws")
 		elif state.throw_item(id, spot, push, player.rotation.y + (PI / 2.0 if held.animal_health > 0 and not held.is_person else 0.0)):
 			_thrown[state.items[-1].uid] = [id, HEAVY_HIT, NetworkTime.tick, spot]
 			_dirty = true
+			_count(id, "throws")
 			if held.animal_health > 0 and state.items[-1].pig.health > 0:
 				hear(held.cry, spot)
 
@@ -721,13 +752,14 @@ func _server_wear() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if _is_able(id) and state.wear_hat(id):
 		_dirty = true
+		_count(id, "hats_worn")
 
 
 @rpc("any_peer", "call_local", "reliable")
 func _server_give_up() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and state.can_act(id):
-		damage(id, FATAL)
+		damage(id, FATAL, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"gave_up")
 
 
 ## Whether the prop that this item places would not go through anyone alive there.
@@ -747,8 +779,10 @@ func is_free_of_players(held: ItemDef, cell: Vector3i, rot: int) -> bool:
 ## `cause` is the item, prop or status that did it, for the kill feed.
 ## Returns true if it did.
 func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL, cause := &"") -> bool:
+	var health: int = state.players.get(player_id, {}).get("health", 0)
 	if multiplayer.is_server() and state.damage(player_id, amount, by, death):
 		_dirty = true
+		_count_hurt(player_id, health - state.players[player_id].health, by, death, cause)
 		var player := get_player(player_id)
 		if player and not state.players[player_id].alive:
 			var last := state.last_uid()
@@ -795,6 +829,16 @@ func _finish(id: int) -> void:
 		_add_tricks(id, _combos[id].land())
 	if state.finish(id):
 		_dirty = true
+		if state.players[id].alive:
+			_count(id, "finishes")
+			if state.first_finisher == id:
+				_count(id, "first_places")
+			if state.players[id].brought != &"":
+				_count(id, "brought.%s" % state.players[id].brought)
+			if state.stolen_hat(id) != &"":
+				_count(id, "hats_stolen")
+		if state.players[id].looted != &"":
+			_count(id, "chests")
 		if state.players[id].alive and get_player(id):
 			get_player(id).stop(Player.Form.FINISHED)
 		var brought: ItemDef = Registry.items.get(state.players[id].brought)
@@ -809,6 +853,69 @@ func _finish(id: int) -> void:
 			_receive_achievement.rpc_id(id, StringName("extract_%s" % animal))
 		if _carrying.has(id):
 			_finish(_carrying[id])
+
+
+## Adds to a player's stats, to be sent with the next lot. Nothing counts in the lobby or while debug testing.
+func _count(id: int, key: String, amount := 1) -> void:
+	if amount <= 0 or not state.players.has(id) or state.phase == MatchState.Phase.LOBBY or Registry.modes[mode_id].order >= GameMode.LAST:
+		return
+	var counts: Dictionary = _tally.get_or_add(id, {})
+	counts[key] = counts.get(key, 0) + amount
+
+
+func _count_hurt(id: int, amount: int, by: int, death: MatchState.Death, cause: StringName) -> void:
+	var other := by != id and state.players.has(by)
+	_count(id, "damage_taken", amount)
+	if other:
+		_count(by, "damage_dealt", amount)
+	if state.players[id].alive:
+		return
+	var what := String(cause) if cause != &"" else "other"
+	_count(id, "deaths")
+	_count(id, "death.%s" % what)
+	if death == MatchState.Death.BURNED:
+		_count(id, "deaths_burned")
+	elif death == MatchState.Death.DISMEMBERED:
+		_count(id, "deaths_dismembered")
+	if by == id:
+		_count(id, "self_kills")
+	elif other and state.rules.team_deathmatch and state.team_of(by) == state.team_of(id):
+		_count(by, "team_kills")
+	elif other:
+		_count(by, "kills")
+		_count(by, "kill.%s" % what)
+
+
+func _count_round() -> void:
+	for id: int in state.players:
+		var player: Dictionary = state.players[id]
+		_count(id, "rounds")
+		var earned: Array = player.earned
+		if state.is_runner(id): # Their side scores together.
+			earned = state.team_earned
+		elif state.rules.pig_basketball and state.team_of(id) >= 0:
+			earned = state.teams_earned[state.team_of(id)]
+		for entry: Array in earned:
+			if entry[0] == state.round_number:
+				_count(id, "points", entry[2])
+				_count(id, "score.%s" % entry[1], entry[2])
+
+
+func _count_match() -> void:
+	var winners := state.winners()
+	for id: int in state.players:
+		var result := "draws" if winners.is_empty() else "wins" if id in winners else "losses"
+		_count(id, "matches")
+		_count(id, result)
+		_count(id, "map.%s" % map_id)
+		if result == "wins":
+			_count(id, "map_won.%s" % map_id)
+
+
+func _send_stats() -> void:
+	for id: int in _tally:
+		_receive_stats.rpc_id(id, mode_id, _tally[id])
+	_tally.clear()
 
 
 func _is_able(id: int) -> bool:
@@ -959,7 +1066,7 @@ func _check_carriers() -> void:
 		if threw_off and player.crashed:
 			damage(id, Skating.CRASH_DAMAGE, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"skateboard")
 		if player and player.fall_damage > 0:
-			damage(id, player.fall_damage)
+			damage(id, player.fall_damage, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"fall")
 			player.fall_damage = 0
 		if player and player.is_knocked_out():
 			_commit_jetpack_fuel(id)
@@ -1054,6 +1161,10 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	var target := get_player(id)
 	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
 	var knocked_out: bool = state.players[id].alive and not target.is_knocked_out() and randf() < knockout_chance
+	if knocked_out:
+		_count(id, "knocked_out")
+		if by != id:
+			_count(by, "knockouts")
 	if attack.lifts or knocked_out:
 		target.knock_back(push, state.rules.knockout_seconds if knocked_out else 0.0)
 	if attack.status != &"" and randf() < attack.status_chance:
@@ -2010,6 +2121,11 @@ func _receive_hat(id: StringName) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
+func _receive_stats(mode: StringName, counts: Dictionary) -> void:
+	Stats.add(mode, counts)
+
+
+@rpc("authority", "call_local", "reliable")
 func _receive_achievement(achievement: StringName) -> void:
 	if not Collection.achieved(achievement):
 		achieved.emit(achievement)
@@ -2248,6 +2364,7 @@ func _on_session_started() -> void:
 
 
 func _on_session_ended(_reason: String) -> void:
+	_tally.clear()
 	set_mode(DEFAULT_MODE)
 	set_map(LOBBY_MAP)
 	_arriving.clear()
@@ -2261,6 +2378,7 @@ func _on_session_ended(_reason: String) -> void:
 func _on_peer_left(id: int) -> void:
 	_swings.erase(id)
 	_charging.erase(id)
+	_tally.erase(id)
 	if multiplayer.is_server() and (state.players.has(id) or state.spectators.has(id)):
 		state.remove_player(id)
 		_dirty = true
