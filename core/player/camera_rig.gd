@@ -16,6 +16,7 @@ const CLICK_DELAY := 0.7 ## So that a last swing doesn't skip past your own body
 
 var first_person := false
 var scope_fov := 0.0 ## Above 0 while holding right click on a scoped weapon.
+var zoom_fov := 0.0 ## Above 0 while zoomed in without a scope, which stays in third person.
 var watched: Player ## Whoever the camera follows.
 
 var _player: Player
@@ -70,7 +71,7 @@ func _process(delta: float) -> void:
 		watched = _player
 	var rushing := clampf(inverse_lerp(RUSH_FROM, RUSH_TO, watched.velocity.length()), 0.0, 1.0) if watched.skate else 0.0
 	_rush = lerpf(_rush, rushing, 1.0 - exp(-3.0 * delta))
-	var target_fov := scope_fov if is_scoped() else _default_fov + RUSH_FOV * _rush
+	var target_fov := scope_fov if is_scoped() else zoom_fov if zoom_fov > 0.0 and not watching else _default_fov + RUSH_FOV * _rush
 	_camera.fov = lerpf(_camera.fov, target_fov, 1.0 - exp(-SCOPE_SPEED * delta))
 	_eye = lerpf(_eye, watched.eye_height(), 1.0 - exp(-12.0 * delta))
 	global_position = watched.global_position + Vector3.UP * _eye

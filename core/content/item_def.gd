@@ -70,6 +70,8 @@ extends Resource
 @export var reload_seconds := 1.5
 ## If above 0, holding right click zooms into a scope at this vertical FOV.
 @export var scope_fov := 0.0
+## If above 0, holding right click zooms in to this vertical FOV, with no scope.
+@export var zoom_fov := 0.0
 ## Optional model shown while an ammo weapon has 0 loaded ammo.
 @export var empty_scene: PackedScene
 ## Darts: right click throws one of its `shots`, by `heavy`. They stay stuck where they hit, and nobody can pick them up again.

@@ -27,5 +27,5 @@ uses_ammo = true
 shots = 10
 reload_seconds = 1.2
 is_slingshot = true
-scope_fov = 45.0
+zoom_fov = 50.0
 stone = ExtResource("stone")

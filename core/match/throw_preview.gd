@@ -4,9 +4,9 @@ extends MultiMeshInstance3D
 const STEP := 1.0 / 60.0
 const STEPS := 180
 const FIRST_DOT := 0.8 ## Metres along the way, so the dots don't fill the screen.
-const GAP := 0.45
-const RADIUS := 0.035
-const MOST_DOTS := 150
+const GAP := 0.8
+const RADIUS := 0.05
+const MOST_DOTS := 90
 
 
 func _init() -> void:
