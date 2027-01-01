@@ -4965,10 +4965,9 @@ def northern_bodice():
         return {"hips": 1 - spine, "spine": spine} if spine < 1 else {"spine": 1}
 
     # The torso in rings, from the front centre round to the back centre. Below the bust they follow her waist and hips.
-    rows = {"top": (1.300, ((0, .104), (.036, .114), (.074, .118), (.116, .094)), chest),
-            "bust": (1.262, ((0, .122), (.034, .134), (.070, .139), (.129, .100)), chest),
-            "low": (1.204, ((0, .104), (.036, .108), (.070, .113), (.117, .070), (.113, -.007), (.102, -.056), (.061, -.086), (0, -.079)), {"chest": .8, "spine": .2})}
-    for name, z, out, own in (("rib", 1.155, .008, {"spine": .55, "chest": .45}), ("waist", 1.100, .007, {"spine": 1}), ("lap", 1.020, .014, hips(1.020)), ("hem", .930, .022, hips(.930)), ("tuck", .936, .012, hips(.936))):
+    rows = {"top": (1.300, ((0, .099), (.036, .111), (.073, .116), (.114, .090)), chest),
+            "bust": (1.262, ((0, .114), (.034, .123), (.070, .129), (.126, .094)), chest)}
+    for name, z, out, own in (("low", 1.200, .006, {"chest": .8, "spine": .2}), ("rib", 1.155, .005, {"spine": .55, "chest": .45}), ("waist", 1.100, .004, {"spine": 1}), ("lap", 1.020, .006, hips(1.020)), ("hem", .930, .014, hips(.930)), ("tuck", .936, .007, hips(.936))):
         rows[name] = z, [cosmetics.waist(turn, z, out).to_2d() for turn in TURNS], own
     for name, (z, spots, weight) in rows.items():
         for i, (x, y) in enumerate(spots):
@@ -5003,7 +5002,7 @@ def northern_bodice():
                 cloth.add(name + k, p + (p - core).normalized() * (by * (1 if by < .015 else .80 + .30 * (p - core).normalized().x)) - Vector((0, 0, droop)), held(source + k))
         return core
 
-    rings = {"arm2": ("arm2", .026), "full0": ("arm3", .030), "full1": ("arm4", .030), "full2": ("arm5", .040), "full3": ("arm5", .050, "arm6", .22), "full4": ("arm5", .040, "arm6", .40, .012), "tie": ("arm5", .011, "arm6", .42),
+    rings = {"arm2": ("arm2", .013), "full0": ("arm3", .010), "full1": ("arm4", .010), "full2": ("arm5", .014), "full3": ("arm5", .026, "arm6", .22), "full4": ("arm5", .024, "arm6", .40, .008), "tie": ("arm5", .011, "arm6", .42),
              "wrap0": ("arm5", .012, "arm6", .46), "wrap1": ("arm5", .012, "arm6", .70), "wrap2": ("arm5", .011, "arm6", .95), "wrist": ("arm5", .002, "arm6", .94)}
     middles = [sum((skin("arm1" + k) for k in "pqrst"), Vector()) / 5] + [ring(name, *spec) for name, spec in rings.items()]
     for line in ("arm1p arm1q arm0q", "arm0q arm1q arm1r arm0r", "arm0r arm1r arm1s arm0s", "arm0s arm1s arm1t arm0t"):
@@ -5020,7 +5019,8 @@ def northern_bodice():
             elif low == "tie":
                 inside = middles[i] + (middles[i - 1] - middles[i]) * .5
             cloth.face(f"{high}{a} {high}{b} {low}{b} {low}{a}", stuff, inside)
-    cloth.clear(VEST, 1.085, 1.40, .007, arms=False)
+    cloth.clear(VEST, 1.085, 1.29, .004, arms=False)
+    cloth.clear(VEST, 1.28, 1.40, .007, arms=False)
 
     # A frill round each shoulder. It starts flat on the shoulder, and falls over the top of the sleeve.
     seam = [cloth.points["arm1" + k].copy() for k in "pqrst"]
@@ -5092,10 +5092,10 @@ def northern_bodice():
         spots.append([middle, (ends[1] - ends[0]).normalized() * .0285, normal])
         weights.append(riding(index, hit))
     for i in [k for k in range(len(spots) - 1)] * 3:  # Everywhere at least this far off the vest, also between its rows.
-        for t in (0, .25, .5, .75, 1):
+        for t in np.linspace(0, 1, 9):
             middle, half, normal = (spots[i][k].lerp(spots[i + 1][k], t) for k in range(3))
             normal = normal.normalized()
-            for u in (-1, -.5, 0, .5, 1):
+            for u in np.linspace(-1, 1, 9):
                 at = middle + half * u
                 under = bodice.ray_cast(at + normal * .06, -normal, .09)[0]
                 short = .008 - (at - under).dot(normal) if under else 0
@@ -5107,8 +5107,8 @@ def northern_bodice():
 
     # The corset, closed in front with a lace, and two belts over the seam with the skirt.
     belts = lambda middle, tilt, more: lambda turn, up, out: cosmetics.waist(turn, middle + up + tilt * math.sin(math.radians(turn + 20)), out + more)
-    corset = belts(1.108, 0, .013)
-    for r, (up, out) in enumerate(((.053, -.008), (.052, .006), (.020, .004), (-.020, .005), (-.052, .010), (-.053, -.008))):
+    corset = belts(1.108, 0, .007)
+    for r, (up, out) in enumerate(((.053, -.008), (.052, .006), (.020, .004), (-.020, .005), (-.052, .007), (-.053, -.008))):
         for k in range(32):
             turn = k * 11.25
             dip = .012 * max(0, math.cos(math.radians(turn))) ** 3 * (1 if r < 2 else -1 if r > 3 else 0)
@@ -5121,17 +5121,17 @@ def northern_bodice():
             cloth.face(f"corset{r}_{k} corset{r}_{j} corset{r + 1}_{j} corset{r + 1}_{k}", CORSET, (0, 0, z + (-.15, 0, 0, 0, .15)[r]))
     for r in (1, 4):
         cloth.edges.setdefault(CORSET, []).extend((cloth.points[f"corset{r}_{k}"].copy(), cloth.points[f"corset{r}_{(k + 1) % 32}"].copy()) for k in range(32))
-    upper, lower = belts(1.030, .006, .024), belts(.962, -.022, .032)
+    upper, lower = belts(1.030, .006, .009), belts(.962, -.022, .014)
     around = lambda at: hips(at.z)
-    cosmetics.belt(cloth, "upper", LEATHER, upper, around, .019, .008)
-    cosmetics.belt(cloth, "lower", LEATHER, lower, around, .024, .009)
+    cosmetics.belt(cloth, "upper", LEATHER, upper, around, .019, .006)
+    cosmetics.belt(cloth, "lower", LEATHER, lower, around, .024, .007)
     away = lambda turn: Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
     for title, place, turn, wide, tall in (("one", upper, -24, .024, .027), ("two", lower, -22, .028, .032)):
         at = place(turn, 0, .011)
         cosmetics.north_buckle(cloth, title, STEEL, at, away(turn), (0, 0, 1), wide, tall, hips(at.z))
 
     # Three ends hang over the skirt at her left, each with a pointed steel tip.
-    for k, (turn, end, wide, lift) in enumerate(((-8, .640, .019, .030), (-25, .560, .021, .038), (-42, .600, .019, .030))):
+    for k, (turn, end, wide, lift) in enumerate(((-8, .640, .019, .022), (-25, .560, .021, .029), (-42, .600, .019, .022))):
         flat = Vector((math.cos(math.radians(turn)), -math.sin(math.radians(turn)), 0))
         levels = [.955, .955 - (.955 - end) * .36, .955 - (.955 - end) * .68, end + .045, end + .022, end]
         hang = [lower(turn, -.010, .006)] + [northern_drape(turn, z, lift) for z in levels[1:]]
@@ -5188,9 +5188,9 @@ def northern_drape(turn, z, out=0.0, folded=True):
     def fold(k):
         way, high = Vector((math.sin(math.radians(k * 12)), math.cos(math.radians(k * 12)), 0)), max(z, .900)
         near = max(((northern_drape.figure.ray_cast(Vector((0, -.004, level)) + way, -way)[0] or Vector()) - Vector((0, -.004, level))).to_2d().length for level in ((high,) if z > 1.0 else (high, high - .02)))
-        flare = float(np.interp(.960 - z, (0, .08, .25, .50, .78), (0, .018, .048, .078, .108)))
-        deep = (.5 - k % 2 + .3 * math.sin(k % 30 * 2.7)) * float(np.interp(z, (.18, .86, 1.0), (.032, .010, .003)))
-        return Vector((0, -.004, z)) + way * (near + .009 + flare + (deep if folded else 0))
+        flare = float(np.interp(.960 - z, (.14, .28, .50, .78), (0, .014, .050, .092)))
+        deep = (.5 - k % 2 + .3 * math.sin(k % 30 * 2.7)) * float(np.interp(z, (.18, .80, .95), (.032, .009, .001)))
+        return Vector((0, -.004, z)) + way * (near + .004 + flare + (deep if folded else 0))
 
     k = math.floor(turn / 12)
     at = fold(k).lerp(fold(k + 1), turn / 12 - k)
@@ -5226,17 +5226,17 @@ def northern_skirt():
         def place(r, c):
             turn = where(r, c)
             hidden = title == "linen" and -12 <= (turn + 90) % 360 - 90 <= 250  # Under the wool, so well inside it.
-            at = northern_drape(turn, levels[r], -.007 if hidden and levels[r] > .26 else out)
+            at = northern_drape(turn, levels[r], -.007 if hidden and levels[r] > .26 else .003 if title == "linen" and levels[r] > .88 else out * float(np.interp(levels[r], (.80, .95), (1, .75))))
             return at, at + (centre(at) - at).normalized() * .005
 
         cosmetics.sheet_of(cloth, title, len(levels), count, place, lambda r, c: weight(where(r, c), levels[r]), stuff, LINING, centre, sway)
 
     # The linen goes all the way round, and meets behind under the wool.
-    piece("linen", (1.000, .950, .890, .780, .640, .490, .340, .235, .185), lambda r, c: 180 + c * 12, 31, 0, LINEN)
-    LEVELS = (1.002, .950, .890, .780, .640, .490, .360, .268)
+    piece("linen", (1.000, .975, .950, .890, .780, .640, .490, .340, .235, .185), lambda r, c: 180 + c * 12, 31, 0, LINEN)
+    LEVELS = (1.002, .975, .950, .890, .780, .640, .490, .360, .268)
     START, STOP = (lambda z: float(np.interp(z, (.268, .950), (-32, -38)))), (lambda z: float(np.interp(z, (.268, .950), (-88, -76))))
     turns = list(range(-24, 265, 12))
-    piece("wool", LEVELS, lambda r, c: START(LEVELS[r]) if c == 0 else 360 + STOP(LEVELS[r]) if c == len(turns) + 1 else turns[c - 1], len(turns) + 2, .018, TEAL)
+    piece("wool", LEVELS, lambda r, c: START(LEVELS[r]) if c == 0 else 360 + STOP(LEVELS[r]) if c == len(turns) + 1 else turns[c - 1], len(turns) + 2, .008, TEAL)
     edge = [cloth.points[f"wool{r}_0"].copy() for r in range(len(LEVELS))]
     hem = [cloth.points[f"wool{len(LEVELS) - 1}_{c}"].copy() for c in range(len(turns) + 2)]
     skirt = cloth
