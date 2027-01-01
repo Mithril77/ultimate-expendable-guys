@@ -1946,7 +1946,8 @@ def boxing_glove_parts(side=1, offset=HERE, lean=STANDING):
 
     back, foot = (0, 0, 1), (0, -.175, 0)
     parts = [
-        sweep(foot, (0, 0, 0), [(0, 0, 0, .06), (.012, 0, 0, .068), (.08, 0, 0, .06), (.1, 0, 0, .05)], 0, "cast iron", back, decal=laced),
+        # The forearm is 3.4 cm behind the middle of the fist. The cuff goes round that, with room for the widest sleeve.
+        sweep(foot, (0, 0, 0), [(0, 0, .034, .098), (.008, 0, .034, .105), (.06, 0, .034, .103), (.085, 0, .034, .093), (.115, 0, .03, .082), (.14, 0, .02, .07)], 0, "cast iron", back, decal=laced),
         sweep(foot, (0, 0, 0), [(.07, 0, 0, .05), (.095, 0, .002, .074), (.15, 0, .006, .09), (.215, 0, .004, .094), (.262, 0, -.006, .078), (.285, 0, -.016, .046)], .02, "black", back, decal=scuffed),
         # The fingers, curled over into the palm.
         sweep((-.085, .05, -.055), (.085, .05, -.055), [(0, 0, 0, .026), (.02, 0, 0, .046), (.15, 0, 0, .046), (.17, 0, 0, .026)], -.1, "black", back),
@@ -1969,9 +1970,9 @@ def iron_glove_parts(side=1, offset=HERE, lean=STANDING):
 
     iron, back = "dark iron", (0, 0, 1)
     parts = [
-        # The cuff widens towards the elbow, with a rolled rim.
-        sweep((0, -.205, 0), (0, -.06, 0), [(0, 0, 0, .09), (.008, 0, 0, .096), (.022, 0, 0, .096), (.03, 0, 0, .088), (.1, 0, 0, .07), (.145, 0, 0, .068)], -.06, iron, back, decal=battered),
-        sweep((0, -.118, 0), (0, -.094, 0), [(0, 0, 0, .074), (.004, 0, 0, .079), (.02, 0, 0, .079), (.024, 0, 0, .074)], .1, "steel", back),
+        # The cuff widens towards the elbow, with a rolled rim. Like the boxing glove's, it goes round the forearm and any sleeve.
+        sweep((0, -.205, 0), (0, -.02, 0), [(0, 0, .034, .112), (.006, 0, .034, .12), (.02, 0, .034, .12), (.027, 0, .034, .112), (.06, 0, .034, .106), (.1, 0, .034, .1), (.13, 0, .034, .089), (.16, 0, .026, .08), (.18, 0, .016, .076)], -.06, iron, back, decal=battered),
+        sweep((0, -.1, 0), (0, -.07, 0), [(0, 0, .034, .099), (.004, 0, .034, .104), (.02, 0, .034, .1), (.026, 0, .034, .092)], .1, "steel", back),
         # The palm.
         sweep((0, -.1, 0), (0, .09, 0), [(0, 0, 0, .066), (.016, 0, 0, .07), (.03, 0, 0, .07), (.06, 0, 0, .088), (.15, 0, 0, .094), (.185, 0, -.002, .08)], 0, iron, back, decal=battered, wide=1.12),
     ]
@@ -1997,7 +1998,7 @@ def glove_pair(name, glove, cuff, apart):
     knot = np.array([0, -.36, -.11])
     parts = [sweep(knot - [0, .024, 0], knot + [0, .024, 0], [(0, 0, 0, .012), (.012, 0, 0, .022), (.036, 0, 0, .022), (.048, 0, 0, .012)], 0, "rope", (0, 0, 1))]
     for side in (-1, 1):
-        a = np.radians(-9 * side)
+        a = np.radians(-5 * side)
         lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
         offset = np.array([side * apart, side * .03, 0])
         parts += glove(side, offset, lean)
@@ -2008,7 +2009,7 @@ def glove_pair(name, glove, cuff, apart):
 
 
 def boxing_gloves():
-    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .105)
+    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .13)
 
 
 def boxing_glove():
@@ -2016,7 +2017,7 @@ def boxing_glove():
 
 
 def super_punch_gloves():
-    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .125)
+    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .145)
 
 
 def super_punch_glove():
