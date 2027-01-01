@@ -146,6 +146,12 @@ cosmetics.AZURE = ["101a33", "1a294e", "243a6c", "2e4b89", "3c5f9f", "5076b3"]
 cosmetics.AZURE_TRIM = ["253552", "3a4f70", "51698c", "6d86a5", "93a8bd"]  # What is sewn on the blue.
 cosmetics.AZURE_WHITE = ["6a6870", "918f95", "b4b1b3", "cecac8", "dfdcd7", "ece9e3"]
 cosmetics.AZURE_LEATHER = ["22120f", "3a221d", "523229", "6b4438", "8a5e4c"]
+cosmetics.COLORS |= {name: (None, [
+    {"AZURE": ["1c080d", "320f18", "4c1825", "652334", "7d3143", "964458"], "AZURE_TRIM": ["3a2420", "5c3d33", "80594a", "a47b66", "c4a189"], "AZURE_WHITE": ["5f5b58", "87817c", "aca59e", "c9c2b9", "dcd6cc", "ebe6dd"],
+     "AZURE_LEATHER": ["0c0b0c", "1a1718", "2a2627", "3b3637", "544d4e"], "KNIGHT_STEEL": cosmetics.DARK_STEEL},  # Wine with blackened steel and black leather.
+    {"AZURE": ["0a1f19", "113228", "1a483a", "245f4c", "31765f", "468f76"], "AZURE_TRIM": ["3d3016", "5f4c24", "866d38", "ab8f52", "cbb279"], "AZURE_WHITE": ["6b6252", "92876f", "b6ab92", "d0c6ae", "e0d8c3", "ede7d6"],
+     "AZURE_LEATHER": ["1d120b", "332014", "4b3120", "66462f", "836043"], "KNIGHT_STEEL": cosmetics.GOLD_STEEL},  # Emerald with burnished gold.
+]) for name in ("azure_plate", "azure_greaves")}
 cosmetics.FINE |= {"azure_plate": 2, "azure_greaves": 2}
 CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
