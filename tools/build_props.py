@@ -54,6 +54,7 @@ PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058"
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
 PLAIN["grave stone"] = ["141614", "20231f", "2d312b", "3b4039", "4a5047", "5b6156", "6e7467", "848a7b"]
 PLAIN["grave grass"] = ["090d08", "0e150c", "141d10", "1b2714", "233119", "2c3d1f", "384a28", "475a33"]
+PLAIN["ash mud"] = ["0e0e0f", "171718", "212122", "2c2c2c", "393938", "484746", "595856", "6c6a67"]
 PLAIN["plague grass"] = ["0e0f07", "17190b", "21240f", "2f3315", "3c411a", "4c5220", "5e652a", "747b38"]
 PLAIN["dead flesh"] = ["24281f", "373b31", "4b5041", "626852", "787f67", "90967b"]
 PLAIN["grave mud"] = ["0f0b08", "17110d", "201812", "2a2018", "35291f", "433528", "534334", "655342"]
@@ -2961,16 +2962,17 @@ def box_of_bones():
     return parts, False
 
 
-GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1))]  # x, z, kind, lean
+GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1)),
+    (-.5, 1.62, "pointed", (.09, -.05)), (1.5, 1.4, "broken", (-.05, -.08)), (-1.5, -1.45, "cross", (.11, .06))]  # x, z, kind, lean
 RIP = ["XX..X.XX.", "X.X.X.X.X", "XX..X.XX.", "X.X.X.X..", "X.X.X.X.."]
 
 
-def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", seed=666):
-    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones.
+def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="ash mud", seed=666):
+    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with seven old tombstones.
     The first `plots` of the graves have bare earth in front."""
     rng = np.random.default_rng(seed)
     ramp = lambda name: np.array([rgb(c) for c in PLAIN[name]])
-    mud, grass, stone = ramp("grave mud"), ramp(turf), ramp("grave stone")
+    mud, grass, stone = ramp(earth), ramp(turf), ramp("grave stone")
     table = rng.random((64, 64))
 
     def noise(x, y, size):
@@ -3070,7 +3072,7 @@ INFESTED = [(-1.5, 1.5, "cross", (-.1, .06)), (.5, 1.5, "round", (.06, -.07)), (
 
 def infested_graveyard():
     """Infested Graveyard: like the haunted one, with sicklier grass, three stones, and a rotten hand that claws its way out of a grave."""
-    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", 1313)
+    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", "grave mud", 1313)
     rng = np.random.default_rng(4)
     x, z = -1.5, .6
     for i in range(13):  # Clods, thrown up around it.
