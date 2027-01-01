@@ -10745,8 +10745,11 @@ def ivory_keep_visor():
 CONE_SUIT = ["93805a", "b5a179", "d2bf94", "e2d2aa", "ebdebd", "f4ead0"] + ["6b4220", "93602f", "b57d42", "cc9654", "dfb074"] + COLBY_BLUE + ["8f8d86", "b8b5ac", "d6d3c9", "ebe8de"] + ["5c4a33"] + ["1a3056", "efe8d6"]
 # Each tier of custard: from where to where, half its width, its front and its back. The third goes round the head. cone: height, half its width, front and back.
 HIS_CONE = dict(
-    tiers=((1.030, 1.265, .262, .262, -.205), (1.265, 1.500, .262, .235, -.200), (1.500, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
-    cone=((1.075, .245, .240, -.190), (.800, .246, .200, -.185), (.560, .236, .160, -.165)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.810, .140, .060), curl=1.0, drip=1.0)
+    tiers=((1.030, 1.215, .258, .258, -.200), (1.215, 1.522, .292, .250, -.212), (1.522, 1.800, .172, .153, -.158), (1.800, 1.905, .140, .122, -.132), (1.905, 1.985, .092, .080, -.090), (1.985, 2.040, .052, .042, -.052)),
+    cone=((1.075, .245, .240, -.190), (.800, .246, .200, -.185), (.560, .236, .160, -.165)), neck=(1.470, 1.560), face=(1.545, 1.755, .080), waist=.970, badge=(.810, .140, .060), curl=1.0, drip=1.0, ball=(.236, -.022, 1.400), puff=1.0)
+
+
+FLOPPY = .5  # How much of the swing of its bones the top of a mascot's costume takes over. The rest follows the head.
 
 
 def custard_cone(shape=HIS_CONE, limbs=None):
@@ -10755,12 +10758,36 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     cloth = Cloth()
     CUSTARD, WAFFLE, DRIP, LIMB, SHOE, LINING, RIM = range(7)
     (limbs or hot_dog_limbs)(cloth, LIMB, SHOE)
+    # A short puffed sleeve of custard on each arm, that comes out of the middle of a roll.
+    ring = lambda name: [body.verts[body.points[name + k]] for k in "pqrstv"]
+    ball, elbow, thick = Vector(shape["ball"]), sum(ring("arm4"), Vector()) / 6, max((at - sum(ring("arm3"), Vector()) / 6).length for at in ring("arm3"))
+    bare = [not any(n.startswith("shirt_") and cloth.points[n].z > ball.z - .035 for n in f) for f in cloth.polygons]  # Nothing may show through at the shoulder.
+    cloth.polygons, cloth.stuff = [f for f, keep in zip(cloth.polygons, bare) if keep], [of for of, keep in zip(cloth.stuff, bare) if keep]
+    thick *= shape["puff"]
+    way = (elbow - ball).normalized()
+    one = way.cross(Vector((0, 1, 0))).normalized()
+    two = way.cross(one)
+    for r, (along, size) in enumerate(((-.60, .95), (.0, 1.26), (.60, 1.36), (1.05, 1.34), (1.36, 1.20), (1.44, 1.04), (1.30, .80))):
+        for c in range(12):
+            a = math.tau * c / 12
+            cloth.add(f"puff{r}_{c}", ball + way * along * thick + (one * math.cos(a) + two * math.sin(a)) * thick * size, {"shoulder": .3, "upper_arm": .7})
+    for r in range(6):
+        for c in range(12):
+            d = (c + 1) % 12
+            cloth.face([f"puff{r}_{c}", f"puff{r}_{d}", f"puff{r + 1}_{d}", f"puff{r + 1}_{c}"], LINING if r == 5 else DRIP, ball + way * thick * ((-.1, .3, .8, 1.0, 1.1, 1.44)[r]), r == 5)
     cloth.mirror()
     tiers, cone, (low, high), (chin, brow, cheek), waist = shape["tiers"], shape["cone"], shape["neck"], shape["face"], shape["waist"]
     hem, chest = cone[-1][0], low - .25
+    floppy = (tiers[4][0], tiers[5][0], tiers[5][1], tiers[5][1] + .075 * shape["curl"])
+    cloth.strip("curl", [Vector((0, (tiers[4][3] + tiers[4][4]) / 2, z)) for z in floppy], "head")  # The top swings with the head.
+    droop = lambda z: .030 * shape["curl"] * max(0, (z - tiers[4][0]) / (tiers[5][1] - tiers[4][0])) ** 1.6
 
     def held(at):
         z = at.z
+        if z > floppy[0] - .03:
+            k = float(np.interp(z, (floppy[0] - .03, floppy[0] + .03, floppy[1] + .02, floppy[2] + .01), (0, 1, 2, 3)))
+            swung = {bone: w * FLOPPY for i, bone in enumerate(("curl_0", "curl_1", "curl_2"), 1) if (w := max(1 - abs(k - i), 0)) > .001}
+            return swung | {"head": 1 - sum(swung.values())}
         if z > low:
             nod = float(np.interp(z, (low, high), (0, 1)))
             return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
@@ -10791,7 +10818,7 @@ def custard_cone(shape=HIS_CONE, limbs=None):
             first = len(levels)
             levels += [(z, 1, k) for z in face_rows] + [(end - (end - brow) * .30, .84, k)]
         else:
-            levels += [(start + tall * t, size, k) for t, size in ((0, .90), (.14, .975), (.36, 1), (.64, .985), (.88, .90))]
+            levels += [(start + tall * t, size, k) for t, size in (((0, .84), (.12, .95), (.34, 1), (.66, 1), (.89, .93)) if k == 1 else ((0, .90), (.14, .975), (.36, 1), (.64, .985), (.88, .90)))]  # The arms come out of the middle of the second, so it is full up to the shoulders.
     spot = lambda turn, z, size, k, out=0.0: round_(turn, *tiers[k][2:], z, size, out)
     half_tall, middle_z = (brow - chin) / 2, (chin + brow) / 2
     edge = {(0, -2): (-.50, -.90), (0, -1): (-.28, -.98), (0, 0): (0, -1), (1, -2): (-.88, -.56), (2, -2): (-1, 0), (3, -2): (-.90, .56), (4, -2): (-.52, .90), (4, -1): (-.28, .98), (4, 0): (0, 1)}
@@ -10809,7 +10836,8 @@ def custard_cone(shape=HIS_CONE, limbs=None):
                 at = spot(math.copysign(turn, across), middle_z + up * half_tall, 1, k)
                 hole[name] = at
             else:
-                at.z += lean(around * 18, z)
+                at.z += lean(around * 18, z) - 9 * droop(z) * at.x * (z > tiers[4][0])
+                at.x += droop(z)
             add(name, at)
     for r in range(len(levels) - 1):
         for c in range(COLUMNS):
@@ -10823,13 +10851,13 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     # The curl on top, that droops to one side.
     top, by = levels[-1], shape["curl"]
     middle = (tiers[-1][3] + tiers[-1][4]) / 2
-    path = [Vector((x * by, middle, top[0] + z * by)) for x, z in ((0, .022), (.004, .046), (.018, .066), (.040, .072), (.058, .060), (.066, .044))]
-    for i, (at, thick) in enumerate(zip(path, (.040, .031, .024, .018, .012, .004))):
+    path = [Vector((x * by + droop(top[0]), middle, top[0] + z * by)) for x, z in ((.006, .020), (.020, .046), (.046, .064), (.076, .060), (.098, .036), (.104, .004))]
+    for i, (at, thick) in enumerate(zip(path, (.040, .033, .028, .022, .015, .005))):
         way = (path[min(i + 1, 5)] - path[max(i - 1, 0)]).normalized()
         one = Vector((way.z, 0, -way.x))
         for c in range(10):
             a = math.radians(c * 36)
-            cloth.add(f"curl{i}_{c}", at + (one * math.sin(a) + Vector((0, math.cos(a), 0))) * thick * by, body.HEAD)
+            cloth.add(f"curl{i}_{c}", at + (one * math.sin(a) + Vector((0, math.cos(a), 0))) * thick * by, held(Vector((0, 0, floppy[1] + .015 if i == 0 else floppy[2] + .01))))
     last = len(levels) - 1
     for c in range(10):
         d = (c + 1) % 10
@@ -10918,19 +10946,19 @@ def custard_cone(shape=HIS_CONE, limbs=None):
     return points, polygons, painted, cloth.stuff, *rest
 
 
-# Grey felt (0-5), red felt (6-9), ivory (10-12), the lining and what is embroidered in black (13-14), the belt (15-17), and gold buttons (18-19).
-KNIGHT_PLUSH = ["3f444d", "5c626d", "7a818c", "949ba6", "aab1ba", "c2c7cf"] + IVORY_RED[1:] + ["b9b2a0", "d8d1bf", "e7e1d1"] + ["202228", "33363e"] + ["432a18", "63401f", "85592f"] + ["a8802f", "d6b04f"]
+# Grey felt (0-5), red felt (6-9), ivory (10-12), the lining and what is embroidered in black (13-14), the belt (15-17), gold buttons (18-19), and the flecks in the grey felt (20-23).
+KNIGHT_PLUSH = ["4a4b50", "67686d", "828388", "97989c", "a9aaad", "bcbcbe"] + IVORY_RED[1:] + ["b9b2a0", "d8d1bf", "e7e1d1"] + ["202228", "33363e"] + ["432a18", "63401f", "85592f"] + ["a8802f", "d6b04f"] + ["7b7c81", "8d8e92", "a0a1a4", "b3b3b5"]
 HIS_KNIGHT = HIS_PIG | dict(
     cleft=0, legs=(*HIS_PIG["legs"][:6], (.245, .161, -.048, .040, body.SHIN), (.190, .168, -.046, .050, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
-    visor=(1.752, .076, 1.0), plume=(.100, .022), pads=1.0, tabard=(.118, 1.398, 1.000, .700), emblem=(1.330, True))
+    visor=(1.722, 1.0), plume=(.150, .026), pads=1.0, tabard=(.118, .150, .212, 1.000, .700), emblem=(1.330, True))
 
 
 def knight_onesie(shape=HIS_KNIGHT):
     """The mascot of Ivory Keep, worn alone: a cartoon knight sewn from felt, with a stuffed helmet for a hood, its visor up, a red plume,
-    padded shoulders, knees and gauntlets, and a red tabard with the castle on it. shape: like HIS_PIG, and where the visor is, how tall and how far out,
-    how high and thick the plume, how big the pads, the tabard's half width, top, belt and hem, and the top of the castle, and if it is the big one."""
+    padded shoulders, knees and gauntlets, and a red tabard with the castle on it. shape: like HIS_PIG, and how high the visor turns and how big it is,
+    how high and thick the plume, how big the pads, the tabard's half width at the belt, the chest and the shoulders, its belt and hem, and the top of the castle, and if it is the big one."""
     cloth = Cloth()
-    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, TABARD, BUTTON, SLIT = range(14)
+    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, TABARD, BUTTON, SLIT, TRIM, THREAD = range(16)
     on_hood, axis, middles, _, opening = plush_suit(cloth, shape, (PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, BOOT))
     hooded, (chin, brow, cheek), pads = shape["hooded"], shape["opening"], shape["pads"]
     suit = BVHTree.FromPolygons(list(cloth.points.values()), [[list(cloth.points).index(n) for n in f] for f in cloth.polygons])
@@ -10945,17 +10973,37 @@ def knight_onesie(shape=HIS_KNIGHT):
                 cloth.face([f"{title}{r}_{c}", f"{title}{r}_{c + 1}", f"{title}{r + 1}_{c + 1}", f"{title}{r + 1}_{c}"], stuff, core)
 
     # --- The helmet: a visor pushed up over the brow, with a button on either side that it turns on, and the plume
-    start, tall, far = shape["visor"]
-    turns, shares = (0, 9, 24, 40, 56, 70, 80), ((0, -.004), (.02, .024), (.22, .034), (.46, .036), (.64, .034), (.84, .024), (1, -.004))
-    for r, (t, out) in enumerate(shares):
-        for c, turn in enumerate(turns):
-            peak = .020 * (1 - abs(t - .4)) * max(0, math.cos(math.radians(turn * 1.15))) ** 3
-            at = on_hood(turn, start + tall * (t * .35 if out > 0 else t), (out + peak if out > 0 else out) * far * (.35 if turn == 80 and out > 0 else 1))
-            cloth.add(f"visor{r}_{c}", (at.x, at.y, start + tall * t + .012 * math.cos(math.radians(turn))), body.HEAD)
-    for r in range(len(shares) - 1):
+    turned_at, far = shape["visor"]
+    turns, tilt = (0, 10, 24, 38, 52, 66, 78, 87), math.radians(40)
+    heart = Vector((0, axis, turned_at))
+    wide, ahead = on_hood(90, turned_at).x, on_hood(0, turned_at).y - axis
+
+    def on_visor(turn, t, out):
+        """It is made as if it was down over the face, and then turned up. t: from its lower edge, -1, to its upper one, 1."""
+        a = math.radians(turn)
+        s_, c_ = math.sin(a), math.cos(a)
+        size, narrow = (abs(s_) ** 2.3 + abs(c_) ** 2.3) ** (-1 / 2.3), .30 + .70 * max(c_, 0) ** .8
+        x, y = s_ * size * (wide + out * far), c_ * size * (ahead + out * far) + .010 * far * max(c_, 0) ** 6
+        z = (t * .092 if t < 0 else t * .046) * narrow * far
+        return Vector((x if turn else 0, axis + y * math.cos(tilt) - z * math.sin(tilt), turned_at + y * math.sin(tilt) + z * math.cos(tilt)))
+
+    def on_hood_under(at):
+        hit = suit.ray_cast(Vector((max(at.x, .002), at.y, at.z)), heart - at)[0] or at.lerp(heart, .3)
+        hit = hit.lerp(heart, .05)
+        return Vector((at.x and hit.x, hit.y, hit.z))
+
+    rows = [[on_visor(turn, t, out) for turn in turns] for t, out in ((-1, .008), (-.96, .020), (-.84, .025), (-.50, .026), (-.27, .026), (.40, .023), (.86, .018), (1, .008))]
+    rows = [[on_hood_under(at) for at in rows[0]]] + rows + [[on_hood_under(at) for at in rows[-1]]]
+    for r, row in enumerate(rows):
+        for c, at in enumerate(row):
+            cloth.add(f"visor{r}_{c}", at, body.HEAD)
+    for r in range(len(rows) - 1):
         for c in range(len(turns) - 1):
-            cloth.face([f"visor{r}_{c}", f"visor{r}_{c + 1}", f"visor{r + 1}_{c + 1}", f"visor{r + 1}_{c}"], SLIT if r == 3 and c in (1, 2) else VISOR, (0, axis, start + tall / 2))
-    hinge = on_hood(84, start + tall * .45)
+            under, over = r == 0, r == len(rows) - 2
+            q = [f"visor{r}_{c}", f"visor{r}_{c + 1}", f"visor{r + 1}_{c + 1}", f"visor{r + 1}_{c}"]
+            at = sum((cloth.points[n] for n in q), Vector()) / 4
+            cloth.face(q, SLIT if r == 4 and 1 <= c <= 3 else LINING if under else VISOR, at + Vector((0, 0, .1)) if under else at - Vector((0, 0, .1)) if over else heart)
+    hinge = on_hood(88, turned_at, .010 * far)
     out = Vector((hinge.x, (hinge.y - axis) * .5, 0)).normalized()
     along, up, big = out.cross(Vector((0, 0, 1))).normalized(), Vector((0, 0, 1)), .024 * far
     for r, (size, lift) in enumerate(((1, -.006), (1, .018), (.72, .026))):
@@ -10967,27 +11015,41 @@ def knight_onesie(shape=HIS_KNIGHT):
             d = (c + 1) % 10
             cloth.face([f"hinge{r}_{c}", f"hinge{r}_{d}", f"hinge{r + 1}_{d}", f"hinge{r + 1}_{c}"], BUTTON, hinge - out * .03)
     cloth.face([f"hinge2_{c}" for c in range(10)], BUTTON, hinge - out * .03)
-    crown = [z for z, *_ in hooded if z > start + tall + .004]
-    spine = [on_hood(0, z) for z in [start + tall + .004] + crown] + [Vector((0, axis, hooded[-1][0] + .003))] + [on_hood(180, z) for z in crown[::-1]] + [on_hood(180, float(z)) for z in np.linspace(start + tall * .7, start - .10, 5)]
+    crown = [hooded[-1][0]]
+    spine = [on_hood(0, z) for z in crown] + [Vector((0, axis, hooded[-1][0] + .003))] + [on_hood(180, z) for z in crown[::-1]] + [on_hood(180, float(z)) for z in np.linspace(hooded[-3][0], turned_at - .085 * far, 7)]
     along_ = np.r_[0, np.cumsum([(b - a).length for a, b in zip(spine, spine[1:])])]
     at_ = lambda s: Vector([float(np.interp(s, along_, [p[k] for p in spine])) for k in range(3)])
     high, thick = shape["plume"]
     LOCKS = 7
     steps = LOCKS * 3
-    heart = Vector((0, axis, start + tall * .2))
-    for i in range(steps + 1):  # Puffs of felt, each one rounded, that lean back.
-        t = i / steps
-        root = at_(along_[-1] * t)
+
+    def standing(t):
+        """Where the plume grows from, and which ways are ahead and out from there."""
         ahead = (at_(along_[-1] * min(t + .03, 1)) - at_(along_[-1] * max(t - .03, 0))).normalized()
         way = Vector((0, -ahead.z, ahead.y))
-        way = way if way.dot(root - heart) > 0 else -way
-        puff = (.72, 1, 1)[i % 3] if 0 < i < steps else .25
-        rise = high * float(np.interp(t, (0, .12, .45, .8, 1), (.55, .95, 1, .85, .45))) * puff
-        for c, (wide, h) in enumerate(((.7, -.10), (1.0, .35), (.85, .78), (0, 1.0))):
-            cloth.add(f"plume{i}_{c}", root + Vector((wide * thick * (.75 + .25 * puff), 0, 0)) + way * rise * h + ahead * rise * h * .30, body.HEAD)
+        return at_(along_[-1] * t), ahead, way if way.dot(at_(along_[-1] * t) - heart) > 0 else -way
+
+    rise_at = lambda t: high * float(np.interp(t, (0, .12, .45, .8, 1), (.50, .95, 1, .90, .60)))
+    SWINGS = (.12, .5, .88)
+    for k, t in enumerate(SWINGS):  # It swings in three parts, that go over into each other.
+        root, ahead, way = standing(t)
+        cloth.strip(f"plume{k}", [root + way * rise_at(t) * h + ahead * rise_at(t) * h * h * .5 for h in (.12, .55, 1)], "head")
+    for i in range(steps + 1):  # Puffs of felt, each one rounded, that flop back.
+        t = i / steps
+        root, ahead, way = standing(t)
+        puff = (.74, 1, 1)[i % 3] if 0 < i < steps else .25
+        rise = rise_at(t) * puff
+        part = float(np.interp(t, SWINGS, (0, 1, 2)))
+        for c, (wide, h) in enumerate(((.7, -.10), (1.0, .35), (.9, .78), (.5, .97), (0, 1.0))):
+            upper = (0, 0, .5, 1, 1)[c]
+            holds = {"head": 1 - FLOPPY * (0, .65, 1, 1, 1)[c]}
+            for k in range(3):
+                for bone, w in ((0, 1 - upper), (1, upper)):
+                    holds[f"plume{k}_{bone}"] = (1 - holds["head"]) * w * max(0, 1 - abs(part - k))
+            cloth.add(f"plume{i}_{c}", root + Vector((wide * thick * (.75 + .25 * puff), 0, 0)) + way * rise * (h - .24 * h ** 3) + ahead * rise * (.20 * h + .55 * h * h) * float(np.interp(t, (0, .2), (.4, 1))), {bone: w for bone, w in holds.items() if w > .001})
     for i in range(steps):
-        core = (cloth.points[f"plume{i}_0"] + cloth.points[f"plume{i + 1}_3"]) / 2
-        for c in range(3):
+        core = (cloth.points[f"plume{i}_0"] + cloth.points[f"plume{i + 1}_4"]) / 2
+        for c in range(4):
             cloth.face([f"plume{i}_{c}", f"plume{i + 1}_{c}", f"plume{i + 1}_{c + 1}", f"plume{i}_{c + 1}"], PLUME, Vector((-.05, core.y, core.z)))
 
     # --- Pads: two rolls over each shoulder, one on each knee, and a flared gauntlet
@@ -11031,14 +11093,77 @@ def knight_onesie(shape=HIS_KNIGHT):
             cloth.face([f"gauntlet{r}_{c}", f"gauntlet{r}_{d}", f"gauntlet{r + 1}_{d}", f"gauntlet{r + 1}_{c}"], LINING if r == 0 else GAUNTLET, middle - way * .2 if r == 0 else middle, r == 0)
 
     # --- The tabard hangs in front and behind, from the belt down. Above that it is sewn to the suit.
-    half, high_, belt, hem = shape["tabard"]
+    half, half_chest, shoulder, belt, hem = shape["tabard"]
+    # Above the belt it lies on the suit, up over the shoulders and round the neck to the back, in one piece with a rolled collar.
+    on_neck = lambda f: all(n.startswith(("tuck", "drape0")) for n in f)  # The bottom of the hood, but not where it stands up.
+    worn, names = BVHTree.FromPolygons(list(cloth.points.values()), [[list(cloth.points).index(n) for n in f] for f, of in zip(cloth.polygons, cloth.stuff) if of in (PLUSH, SLEEVE) or on_neck(f)]), [f for f, of in zip(cloth.polygons, cloth.stuff) if of in (PLUSH, SLEEVE) or on_neck(f)]
+    throat = [cloth.points[f"drape0_{c}"].copy() for c in range(11)]
+    ball_y = ball.y
+
+    def lay(name, at, way, out):
+        """On the suit under this spot, moving as the suit does there."""
+        hit, _, index, _ = worn.ray_cast(Vector((max(at.x, .003), at.y, at.z)) + way * .09, -way)
+        hit, _, index, _ = (hit, _, index, _) if hit else worn.find_nearest(at)
+        near = [(1 / max((cloth.points[n] - hit).length, .002) ** 2, cloth.weights[n]) for n in names[index]]
+        total, holds = sum(w for w, _ in near), {}
+        for w, own in near:
+            for bone, share in own.items():
+                holds[bone] = holds.get(bone, 0) + w * share / total
+        best = dict(sorted(holds.items(), key=lambda own: -own[1])[:4])
+        spot = hit + way * out
+        cloth.add(name, (at.x if at.x == 0 else max(spot.x, .001), spot.y, spot.z), {})
+        cloth.weights[name] = {bone: w / sum(best.values()) for bone, w in best.items()}
+
+    path = []  # The inner and the outer edge, and the way out from the suit.
+    low_z = belt + .016
+    for k in range(9):
+        z = low_z + (throat[0].z - low_z) * k / 9
+        path.append((Vector((0, .12, z)), Vector((half + (half_chest - half) * (z - belt) / (throat[0].z - belt), .10, z)), Vector((0, 1, 0))))
+    for c in range(11):
+        a = math.pi * c / 10
+        way = Vector((0, math.cos(a), math.sin(a)))
+        x = float(np.interp(c, (0, 2.5, 5, 7.5, 10), (half_chest, shoulder * .93, shoulder, shoulder * .93, half_chest)))
+        reach_ = float(np.interp(abs(c - 5), (0, 5), (.06, .13)))
+        outer = Vector((x, ball_y + way.y * reach_, throat[0 if c < 5 else 10].z * abs(way.y) + (ball.z + .07) * (1 - abs(way.y))))
+        path.append((throat[c], outer, way))
+    for k in range(8, -1, -1):
+        z = low_z + (throat[10].z - low_z) * k / 9
+        path.append((Vector((0, -.12, z)), Vector((half + (half_chest - half) * (z - belt) / (throat[10].z - belt), -.10, z)), Vector((0, -1, 0))))
+    across_ = []
+    for inner, outer, way in path:
+        wide = (outer - inner).length
+        across_.append([0, .25, .5, .75, 1 - .0185 / wide, 1 - .0100 / wide, 1, 1])
+    for r, (inner, outer, way) in enumerate(path):
+        end = r in (0, len(path) - 1)
+        for c, t in enumerate(across_[r]):
+            lay(f"tabard{r}_{c}", inner.lerp(outer, t), way, -.003 if c == 7 else .012)
+            if c == 0 and 9 <= r < len(path) - 9:  # It ends under the collar.
+                cloth.points[f"tabard{r}_0"] = inner + Vector((0, 0, -.006))
+        if end:
+            for c in range(8):
+                cloth.points[f"tabard{r}_{c}"].y -= way.y * (.010 if c < 7 else 0)
+    for r in range(len(path) - 1):
+        for c in range(7):
+            q = [f"tabard{r}_{c}", f"tabard{r}_{c + 1}", f"tabard{r + 1}_{c + 1}", f"tabard{r + 1}_{c}"]
+            at = sum((cloth.points[n] for n in q), Vector()) / 4
+            way = (path[r][2] + path[r + 1][2]).normalized()
+            cloth.face(q, (TABARD, TABARD, TABARD, TABARD, THREAD, TRIM, TRIM)[c], at - way * .1 - Vector((.1 if c == 6 else 0, 0, 0)))
+    for c in range(11):
+        at = throat[c]
+        out = Vector((at.x, at.y - axis, 0)).normalized()
+        for k, (by, up_) in enumerate(((-.006, -.016), (.018, -.012), (.025, .002), (.018, .016), (-.006, .020))):
+            spot = at + out * by + Vector((0, 0, up_))
+            cloth.add(f"collar{k}_{c}", (0 if c in (0, 10) else spot.x, spot.y, spot.z), cloth.weights[f"drape0_{c}"])
+    for c in range(10):
+        for k in range(4):
+            cloth.face([f"collar{k}_{c}", f"collar{k}_{c + 1}", f"collar{k + 1}_{c + 1}", f"collar{k + 1}_{c}"], TRIM, (throat[c] + throat[c + 1]) / 2)
     for title, side in (("front", 1), ("back", -1)):
         reach = lambda x, z: (suit.ray_cast(Vector((x, side * .6, z)), Vector((0, -side, 0)))[0] or Vector((0, 0, 0))).y * side
         far_ = max(reach(x, z) for x in (half * .5, half * .9) for z in np.linspace(belt - .03, hem, 8))
         for r, t in enumerate((0, .12, .35, .68, 1)):
             z = belt - .012 + (hem - belt + .012) * t
             for c, share in enumerate((0, .35, .70, 1)):
-                flat = max(reach(max(half * share, .004), z) + .010, far_ * min(1, t * 2.2 + .55) + .012) if r else reach(max(half * share, .004), z) + .002
+                flat = max(reach(max(half * share, .004), z) + .016, far_ * min(1, t * 2.2 + .55) + .012) if r else reach(max(half * share, .004), z) + .002
                 leg = float(np.interp(t, (0, 1), (0, .42)))
                 for layer, by in (("", .006), ("_in", 0)):
                     cloth.add(f"{title}{r}_{c}{layer}", (half * share * (1 + .10 * t), side * (flat + by - .010 * share ** 2), z), {"hips": 1 - leg, "thigh_r": leg * (.5 + .5 * share), "thigh_l": leg * (.5 - .5 * share)} if leg * (.5 - .5 * share) > .001 else {"hips": 1 - leg, "thigh_r": leg} if leg else {"hips": 1})
@@ -11065,19 +11190,21 @@ def knight_onesie(shape=HIS_KNIGHT):
         shade = (n[:, 2] > .42).astype(int) - (n[:, 2] < -.30)
         noise = np.modf(np.abs(np.sin(np.floor((flat + 2 * np.mod(np.floor(row / 2), 2)) / 3) * 12.9898 + np.floor(row / 2) * 78.233) * 43758.5453))[0]
         felt = 3 + shade
-        # Quilted in rolls, like the plates of a suit of armor: a deep seam, a light edge under it, and stitches.
-        roll = np.mod(row, 11)
-        quilt = np.where(roll == 0, 1, np.where(roll == 10, felt + 1, np.where((roll == 2) & (np.mod(flat, 5) < 2), 2, felt)))
-        tone = np.where(z > belt, felt, quilt)
+        # Heather grey felt: flecks that are hardly darker, and a few soft creases where it bends.
+        fleck = np.modf(np.abs(np.sin(np.floor((flat + np.mod(row, 2)) / 2) * 12.9898 + row * 78.233) * 43758.5453))[0] < .20
+        heather = lambda tones: np.where(fleck & (tones >= 2) & (tones <= 5), tones + 18, tones)
+        bent = slashes(q, front & (z < belt) & (z > .60), (((.045, .800), (.110, .815)), ((.150, .765), (.205, .785))), .0044) | slashes(q, back & (z > .40) & (z < .90), (((.080, .800), (.150, .790)), ((.100, .520), (.180, .505)), ((.110, .485), (.170, .475))), .0044)
+        tone = np.where(bent, 2, felt)
         tone = np.where((z > belt) & (np.abs(n[:, 0]) > .6) & (deep == -1), 1, tone)
         # The tabard on the chest and the back, with an ivory edge, and the belt that holds it.
         cloth_ = np.where((stuff == PLUSH) | (stuff == TABARD), 8 + np.clip(shade, -1, 1), 0)
-        on_it = ((stuff == PLUSH) & (front | back) & (side < half + .004) & (z < high_ + .02) & (z > belt)) | (stuff == TABARD)
+        on_it = stuff == TABARD
         wide = half * np.where(stuff == TABARD, 1 + .10 * np.clip((belt - z) / (belt - hem), 0, 1), 1)
-        trim = (side > wide - .010) | (stuff == TABARD) & (z < hem + .010)
+        below = z < belt
+        trim = below & ((side > wide - .010) | (z < hem + .010))
         wall = (stuff == TABARD) & (row < int(hem * DENSITY) + 7 + 3 * (np.mod(across + 3, 8) < 5))  # A wall with battlements along the bottom.
         cloth_ = np.where(trim | wall, 11 + np.clip(shade, -1, 1), cloth_)
-        cloth_ = np.where((side > wide - .0185) & (side < wide - .010) & ~wall & (np.mod(row, 4) < 2), 6, cloth_)
+        cloth_ = np.where((side > wide - .0185) & (side < wide - .010) & below & ~wall & (np.mod(row, 4) < 2), 6, cloth_)
         picture = castle_.split()
         letters = stamp(castle_, int(castle * DENSITY) - row, len(picture[0]) // 2 - across)
         cloth_ = np.where((front | back) & (letters == "r"), 12, np.where((front | back) & (letters == "g"), 19, cloth_))
@@ -11086,7 +11213,7 @@ def knight_onesie(shape=HIS_KNIGHT):
         tone = np.where(strap, 16 + (np.abs(z - belt - .001) < .010), tone)
         buckle = strap & front & (column <= 4)
         tone = np.where(buckle, np.where((column >= 3) | (np.abs(z - belt - .001) > .012), 19, 15), tone)
-        sleeve = quilt
+        sleeve = np.where((n[:, 2] < -.2) & (np.abs(n[:, 0]) < .5) & (row % 24 == 0), 2, felt)
         rib = np.where(np.mod(flat, 3) == 0, 1, 2) + (n[:, 2] > .5)
         # The helmet: a ridge down the middle, holes to breathe through on the cheeks, and a seam behind.
         hood = np.where((column == 0) & (back | (n[:, 2] > .5)) & (z > brow), 1, felt)
@@ -11097,18 +11224,16 @@ def knight_onesie(shape=HIS_KNIGHT):
         hood = np.where(collar, 1, np.where((row == int((chin - .022) * DENSITY) + 2) & (np.mod(flat, 5) < 3), 2, hood))
         rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4) * 2
         lining = 14 - (plate_edge(q, rim_line) > .05)
-        t = z - .012 * np.sqrt(np.clip(1 - (side / .17) ** 2, 0, 1)) - start
-        visor = 4 + (n[:, 2] > .5) - (n[:, 2] < -.35) * 2
-        visor = np.where((column == 0) & (n[:, 2] < .8), 5, visor)
-        visor = np.where((np.abs(t - tall * .20) < .0042) & (np.mod(flat, 5) < 3), 2, visor)
+        visor = 4 + (n[:, 2] > .55) - (n[:, 2] < -.35) * 2
         plume = 8 + (n[:, 2] > .30) - (n[:, 0] * p[:, 0] < 0) - (np.mod(flat + row, 7) == 0) * (noise > .4)
         padded = 4 + (n[:, 2] > .45) - (n[:, 2] < -.20) - (n[:, 2] < -.62)
         gauntlet = np.where(np.abs(n @ np.array(way)) > .8, 2, 4 + (n[:, 2] > .3) - (n[:, 2] < -.45) * 2)
         boot = np.where(z < ground + .018, 1, 3 + (n[:, 2] > .30) + (n[:, 2] > .75) - (n[:, 2] < -.4))
-        boot = np.where((z > ground + .018) & (np.mod(deep, 8) == 0) & (forward > .02) & (n[:, 2] > -.2), 1, boot)
+        boot = np.where((z > ground + .018) & (np.mod(deep, 14) == 9) & (forward > .02) & (n[:, 2] > -.2), 1, boot)
         button = 18 + (n[:, 0] * np.sign(p[:, 0]) > .8)
-        kinds = (SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, BUTTON, SLIT)
-        return dye(KNIGHT_PLUSH, np.select([stuff == kind for kind in kinds], [sleeve, rib, lining, np.clip(hood, 0, 13), rolled, boot, np.clip(visor, 0, 13), np.clip(plume, 6, 9), np.clip(padded, 0, 5), gauntlet, button, np.full(len(p), 13)], tone))
+        kinds = (SLEEVE, CUFF, LINING, HOOD, RIM, BOOT, VISOR, PLUME, PAD, GAUNTLET, BUTTON, SLIT, TRIM, THREAD)
+        return dye(KNIGHT_PLUSH, np.select([stuff == kind for kind in kinds], [heather(sleeve), rib, lining, heather(np.clip(hood, 0, 13)), rolled, heather(boot), heather(visor), np.clip(plume, 6, 9), heather(np.clip(padded, 0, 5)), heather(gauntlet), button, np.full(len(p), 13),
+                                                                                   11 + (n[:, 2] > .4) - (n[:, 2] < -.4), np.where(np.mod(row + deep, 4) < 2, 6, 8)], heather(tone)))
 
     points, polygons, painted, _, *rest = cloth.result(paint, exact=True)
     return points, polygons, painted, cloth.stuff, *rest

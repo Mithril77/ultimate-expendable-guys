@@ -90,7 +90,7 @@ static func _make_strip(body: Skeleton3D, strip_name: String, leg_radius: float)
 	strip.holder = body.get_bone_parent(strip.bones[0])
 	var last := strip.rest[-1]
 	if body.get_bone_name(strip.holder) != "hips": # A cord on the side of a limb.
-		strip.out = Vector3(signf(last.x), 0, 0)
+		strip.out = Vector3(signf(snappedf(last.x, 0.001)), 0, 0) # One in the middle, like a plume on the head, swings every way.
 		for point in strip.rest:
 			strip.legs.append({})
 		return strip
