@@ -27,16 +27,16 @@ const SANDSTONE := Color("e0a06c")
 ## height. `windows` are those beside the front door, as [from, to, sill], and `left` and `right` how far forward those in the sides are:
 ## never the same as the one they look out at, or the one opposite. `sign` is how long the sign is and `tilt` how crooked, in degrees.
 const HOUSES: Array[Dictionary] = [
-	{name = "Saloon", z = -8, west = true, paint = Color("b5654a"), front = &"steps", top = 5.7, porch = &"full", windows = [[-3.3, -1.3, 0.9], [1.5, 2.9, 1.1]], left = 1.9, right = -2.3, sign = 4.6, tilt = 1.0, extras = [&"lamps", &"bench"]},
-	{name = "Bank", z = -20, west = true, paint = Color("cdbb94"), front = &"peak", top = 5.9, porch = &"small", windows = [[-3.0, -2.0, 1.1], [1.4, 2.4, 1.1]], left = -0.3, right = 1.9, sign = 4.0, tilt = -0.6, extras = [&"bars"]},
-	{name = "Sheriff", z = -32, west = true, paint = Color("8a8f86"), front = &"flat", top = 6.0, porch = &"slant", windows = [[1.3, 3.2, 1.1]], left = -2.3, right = -0.3, sign = 4.3, tilt = 1.6, extras = [&"bars", &"bench", &"pipe"]},
-	{name = "Hotel", z = -44, west = true, paint = Color("c99a55"), front = &"steps", top = 6.5, porch = &"balcony", windows = [[-2.6, -1.3, 0.9], [2.0, 3.3, 0.9]], left = 1.9, right = -2.3, sign = 4.2, tilt = -1.2, extras = [&"shutters", &"lamps"]},
-	{name = "Smithy", z = -56, west = true, paint = Color("8c6a4e"), front = &"shed", top = 5.5, porch = &"slant", windows = [[-3.4, -1.4, 1.1]], left = -0.3, right = 1.9, sign = 4.1, tilt = -4.5, extras = [&"pipe", &"patches"]},
-	{name = "Undertaker", z = -8, west = false, paint = Color("77706d"), front = &"peak", top = 5.6, porch = &"slant", windows = [[-2.2, -1.2, 1.1], [2.3, 3.3, 1.1]], left = -2.3, right = 1.9, sign = 5.3, tilt = 2.2, extras = [&"coffin", &"patches"]},
-	{name = "Barber", z = -20, west = false, paint = Color("c7c3b2"), front = &"round", top = 5.8, porch = &"small", windows = [[-3.4, -1.4, 0.8], [2.2, 3.0, 1.2]], left = 1.9, right = -0.3, sign = 4.4, tilt = -1.5, extras = [&"pole", &"shutters"]},
-	{name = "General Store", z = -32, west = false, paint = Color("7f9276"), front = &"flat", top = 6.4, porch = &"full", windows = [[-3.2, -1.3, 0.8], [1.3, 3.2, 0.8]], left = -0.3, right = -2.3, sign = 5.5, tilt = 0.8, extras = [&"goods", &"lamps"]},
-	{name = "Gunsmith", z = -44, west = false, paint = Color("a5573f"), front = &"shed", top = 5.6, porch = &"small", windows = [[1.6, 3.4, 1.0]], left = -2.3, right = 1.9, sign = 4.9, tilt = -2.0, extras = [&"shutters", &"pipe"]},
-	{name = "Stables", z = -56, west = false, paint = Color("b08a5c"), front = &"round", top = 5.5, porch = &"full", windows = [[-3.3, -2.3, 1.1]], left = 1.9, right = -0.3, sign = 4.2, tilt = 3.2, extras = [&"hay", &"patches"]},
+	{name = "Saloon", z = -8, west = true, paint = Color("b5654a"), front = &"steps", top = 5.7, porch = &"full", windows = [[-3.3, -1.3, 0.9], [1.5, 2.9, 1.1]], left = 1.9, right = -2.3, sign = 4.6, tilt = 0.6, extras = [&"lamps", &"bench"]},
+	{name = "Bank", z = -20, west = true, paint = Color("cdbb94"), front = &"peak", top = 5.9, porch = &"small", windows = [[-3.0, -2.0, 1.1], [1.4, 2.4, 1.1]], left = -0.3, right = 1.9, sign = 4.0, tilt = -0.5, extras = [&"bars"]},
+	{name = "Sheriff", z = -32, west = true, paint = Color("8a8f86"), front = &"flat", top = 6.0, porch = &"slant", windows = [[1.3, 3.2, 1.1]], left = -2.3, right = -0.3, sign = 4.3, tilt = 0.8, extras = [&"bars", &"bench", &"pipe"]},
+	{name = "Hotel", z = -44, west = true, paint = Color("c99a55"), front = &"steps", top = 6.5, porch = &"balcony", windows = [[-2.6, -1.3, 0.9], [2.0, 3.3, 0.9]], left = 1.9, right = -2.3, sign = 4.2, tilt = -0.7, extras = [&"shutters", &"lamps"]},
+	{name = "Smithy", z = -56, west = true, paint = Color("8c6a4e"), front = &"shed", top = 5.5, porch = &"slant", windows = [[-3.4, -1.4, 1.1]], left = -0.3, right = 1.9, sign = 4.1, tilt = -1.5, extras = [&"pipe", &"patches"]},
+	{name = "Undertaker", z = -8, west = false, paint = Color("77706d"), front = &"peak", top = 5.6, porch = &"slant", windows = [[-2.2, -1.2, 1.1], [2.3, 3.3, 1.1]], left = -2.3, right = 1.9, sign = 5.3, tilt = 1.0, extras = [&"coffin", &"patches"]},
+	{name = "Barber", z = -20, west = false, paint = Color("c7c3b2"), front = &"round", top = 5.8, porch = &"small", windows = [[-3.4, -1.4, 0.8], [2.2, 3.0, 1.2]], left = 1.9, right = -0.3, sign = 4.4, tilt = -0.8, extras = [&"pole", &"shutters"]},
+	{name = "General Store", z = -32, west = false, paint = Color("7f9276"), front = &"flat", top = 6.4, porch = &"full", windows = [[-3.2, -1.3, 0.8], [1.3, 3.2, 0.8]], left = -0.3, right = -2.3, sign = 5.5, tilt = 0.4, extras = [&"goods", &"lamps"]},
+	{name = "Gunsmith", z = -44, west = false, paint = Color("a5573f"), front = &"shed", top = 5.6, porch = &"small", windows = [[1.6, 3.4, 1.0]], left = -2.3, right = 1.9, sign = 4.9, tilt = -1.0, extras = [&"shutters", &"pipe"]},
+	{name = "Stables", z = -56, west = false, paint = Color("b08a5c"), front = &"round", top = 5.5, porch = &"full", windows = [[-3.3, -2.3, 1.1]], left = 1.9, right = -0.3, sign = 4.2, tilt = 1.3, extras = [&"hay", &"patches"]},
 ]
 ## [what, X, Z, degrees to the left, size]
 const THINGS: Array[Array] = [
@@ -175,26 +175,21 @@ func _slab(place: Transform3D, corners: PackedVector3Array, tint: Color) -> void
 	kit.solid(place, corners)
 
 
-## Three old boards nailed to two battens, none of them quite straight. signs.png has a picture and a name for each house.
+## Old boards nailed to two battens. signs.png has the boards, a picture and a name for each house.
 func _sign(place: Transform3D, house: Dictionary) -> void:
 	var i := HOUSES.find(house)
-	var long: float = house.sign
-	var tall := SIGN_CELL.y / 3.0
+	var size := Vector2(house.sign, SIGN_CELL.y)
 	var board := place * Transform3D(Basis(Vector3.BACK, deg_to_rad(house.tilt)), Vector3(0, 4.72, HALF + 0.24))
 	for x: float in [-0.32, 0.32]:
-		kit.box(&"boards", board, Vector3(x * long, -0.68, 0), Vector3(0.16, 1.36, 0.08), OLD_WOOD)
-	for j in 3:
-		var off := 0.06 * sin(i * 5.0 + j * 2.3)
-		var plank := board * Transform3D(Basis(Vector3.BACK, 0.009 * sin(i * 3.0 + j * 4.1)), Vector3(off, (1.0 - j) * tall, 0.08 + 0.015 * (j % 2)))
-		var half := Vector2(long, tall - 0.012) / 2.0
-		kit.box(&"boards", plank, Vector3(0, -half.y, 0), Vector3(long, half.y * 2.0, 0.07), OLD_WOOD, [2])
-		var middle := Vector2(i % 2 + 0.5, i / 2) * SIGN_CELL + Vector2(0, (j + 0.5) * tall)
-		var at: Array[Vector3] = []
-		var spots: Array[Vector2] = []
-		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-			at.append(plank * Vector3(corner.x * half.x, -corner.y * half.y, 0.035))
-			spots.append((middle + corner * half) / (SIGN_CELL * Vector2(2, 5)) * Kit.TEXTURE_SIZE)
-		kit.face(&"signs", at, place.basis.z, Color.WHITE, spots)
+		kit.box(&"boards", board, Vector3(x * size.x, -0.68, 0), Vector3(0.16, 1.36, 0.08), OLD_WOOD)
+	kit.box(&"boards", board, Vector3(0, -size.y / 2.0, 0.08), Vector3(size.x, size.y, 0.08), OLD_WOOD, [2])
+	var middle := Vector2(i % 2 + 0.5, i / 2 + 0.5) * SIGN_CELL
+	var at: Array[Vector3] = []
+	var spots: Array[Vector2] = []
+	for corner: Vector2 in [Vector2(-0.5, 0.5), Vector2(0.5, 0.5), Vector2(0.5, -0.5), Vector2(-0.5, -0.5)]:
+		at.append(board * Vector3(corner.x * size.x, -corner.y * size.y, 0.12))
+		spots.append((middle + corner * size) / (SIGN_CELL * Vector2(2, 5)) * Kit.TEXTURE_SIZE)
+	kit.face(&"signs", at, place.basis.z, Color.WHITE, spots)
 
 
 func _porch(place: Transform3D, kind: StringName, tint: Color) -> void:

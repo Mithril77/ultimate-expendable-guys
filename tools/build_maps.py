@@ -2520,7 +2520,7 @@ GULCH_TEXTURES = ["boards", "sandstone", "signs"]
 # Name -> metres long (the same as in town.gd), the old coat of paint or none, the letters, and whether its picture is at both ends.
 SIGNS = {"Saloon": (4.6, "7a3327", "d9c08a", True), "Bank": (4.0, None, "2a2320", True), "Sheriff": (4.3, "39434a", "d2c6a2", False), "Hotel": (4.2, "8a6a32", "2b211b", True),
     "Smithy": (4.1, None, "231c19", False), "Undertaker": (5.3, "2c2a2c", "b9b3a4", False), "Barber": (4.4, "b9b09a", "7c3026", False), "General Store": (5.5, "44573f", "d8c795", False),
-    "Gunsmith": (4.9, None, "6e2b22", False), "Stables": (4.2, "5b4230", "cdb686", False)}
+    "Gunsmith": (4.9, None, "2b1a17", False), "Stables": (4.2, "5b4230", "cdb686", False)}
 OLD_BOARD = ["2b231d", "3c3129", "4d4035", "5f5042", "706050", "81705e", "94826e", "a89680"]
 
 
@@ -2569,7 +2569,7 @@ def sign_picture(name, size):
 
 
 def signs():
-    """The signs of Dust Gulch's houses: lettered by hand on three boards each, long ago. Two columns of five, each in the middle of its cell."""
+    """The signs of Dust Gulch's houses: lettered by hand on three boards each, long ago. town.gd shows each as one piece. Two columns of five, each in the middle of its cell."""
     wide, tall = int(5.5 * DENSITY), 144
     sheet = np.zeros((tall * 5, wide * 2, 3), np.uint8)
     for i, (name, (long, coat, ink, both)) in enumerate(SIGNS.items()):
@@ -2619,7 +2619,7 @@ def signs():
             one = one.rotate(rng.uniform(-3.5, 3.5), Image.BICUBIC, center=(x + font.getlength(letter) / 2, tall / 2))
             stencil |= np.array(one) > 127
             x += font.getlength(letter) + 2
-        paint(stencil, ink, .43)
+        paint(stencil, ink, .36)
         for _ in range(5):  # Cracks along the grain.
             x, y = rng.integers(0, n - 60), rng.integers(4, tall - 4)
             for x in range(x, min(n, x + rng.integers(40, 190))):
