@@ -282,6 +282,7 @@ func change_setting(setting: StringName, value: float) -> void:
 func blow_up_host() -> void:
 	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and get_player(multiplayer.get_unique_id()):
 		_explode({id = &"bomb", by = 0, holder = multiplayer.get_unique_id()})
+		_receive_achievement(&"click_ad")
 
 
 ## Starts the match for everyone in the lobby.

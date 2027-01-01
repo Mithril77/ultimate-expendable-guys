@@ -11,6 +11,7 @@ const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"extract_pony": {title = "Ride Off into the Sunset", description = "Reach the finish alive with the pony."},
 	&"play_match": {title = "Kicked the Bucket", description = "Play a match to the end."},
 	&"win_match": {title = "Top of the Pot", description = "Win a match."},
+	&"click_ad": {title = "100% Real", description = "Click the ad for free skins."},
 }
 
 

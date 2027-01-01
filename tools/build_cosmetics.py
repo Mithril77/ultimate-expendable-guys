@@ -144,6 +144,7 @@ COLORS["hi_vis_vest"] = ("HI_VIS", [NEON_ORANGE + ["6b7a2c", "93a447", "a9b862"]
 # The hard hat: shell (0-5), and lining (6-8). The cone: plastic (0-5), its inside (6-7), and the bands (8-10).
 HARD_HAT = ["3f2c0f", "6a4b18", "957026", "b28b36", "c2a04f", "cfb471"] + ["121213", "1d1d1f", "2a2a2d"]
 COLORS["hard_hat"] = ("HARD_HAT", [NEON_ORANGE + HARD_HAT[6:], NEON_GREEN + HARD_HAT[6:], ["4a4740", "7a756a", "9b9589", "b0a99c", "c3bdb0", "d0cabd"] + HARD_HAT[6:]])  # Orange, green, white.
+DUNCE = ["15130f", "2a2620", "6d6555", "8f8672", "aea48d", "c4bba4", "d3cbb6"]  # Ink, then paper.
 CONE_TONES = NEON_ORANGE + ["1c0b04", "3a1506"] + ["77736a", "a39f95", "b8b3a7"]
 COLORS["traffic_cone"] = ("CONE_TONES", [NEON_GREEN + ["0c1604", "1c3207"] + CONE_TONES[8:]])
 BRASS = ["4a3518", "7a5b2a", "a08044"]
@@ -8213,6 +8214,68 @@ def traffic_cone():
     return points, polygons, painted, second, None, None, None, None, False, None, None, {title: list(moved.values()) for title, moved in shapes.items()}
 
 
+def dunce_cap():
+    """A tall rolled paper cone with a big inked D, worn tipped back, its tip bent over. As roomy as the traffic cone."""
+    cloth = Cloth()
+    LINING, PAPER = range(2)
+    HEAD, TALL, TIP = {"head": 1}, .480, math.radians(6)
+    rim, turns = Vector((0, .010, 1.702)), np.linspace(0, 360, 17)[:-1]
+    radius = lambda h: .160 + (.006 - .160) * h / TALL
+    STEPS = np.linspace(0, TALL, 97)
+    # Straight up to above the D, and then over to one side.
+    lean = np.radians(np.interp(STEPS, (0, .300, .350, TALL), (0, 0, 26, 42)))
+    ups = np.stack([np.sin(lean), -.35 * np.sin(lean), np.cos(lean)], 1)
+    ups /= np.linalg.norm(ups, axis=1)[:, None]
+    middles = np.cumsum(ups, 0) * STEPS[1] - ups[0] * STEPS[1]
+    back = np.array(Matrix.Rotation(TIP, 3, "X"))
+
+    def on(turn, wide, h):
+        k = min(int(round(h / STEPS[1])), len(STEPS) - 1)
+        up, a = Vector(ups[k]), math.radians(turn)
+        flat = Vector((0, 0, 1)).rotation_difference(up) @ Vector((math.sin(a) * wide, math.cos(a) * wide, 0))
+        return rim + Vector(back @ np.array(Vector(middles[k]) + flat))
+
+    outer = [[on(t, radius(h), h) for t in turns] for h in (0, .075, .150, .225, .300, .325, .350, .415, TALL)]
+    inner = [[on(t, radius(h) - .006, h) for t in turns] for h in (0, .150, .300)]
+    for title, rows, stuff in (("out", outer, PAPER), ("in", inner, LINING), ("edge", [outer[0], inner[0]], PAPER)):
+        for r, row in enumerate(rows):
+            for c, at in enumerate(row):
+                cloth.add(f"{title}{r}_{c}", at, HEAD)
+        for r in range(len(rows) - 1):
+            for c in range(16):
+                d = (c + 1) % 16
+                names = [f"{title}{r}_{c}", f"{title}{r}_{d}", f"{title}{r + 1}_{d}", f"{title}{r + 1}_{c}"]
+                centre = sum(rows[r] + rows[r + 1], Vector()) / 32
+                cloth.face(names, stuff, centre + Vector((0, 0, 1)) if title == "edge" else centre, title == "in")
+    cloth.face([f"out8_{c}" for c in range(16)], PAPER, rim)
+    cloth.face([f"in2_{c}" for c in range(16)], LINING, (0, 0, 9))
+
+    def paint(p, n, stuff):
+        q = (p - np.array(rim)) @ back
+        away = q[:, None] - middles[None]
+        k = np.argmin(np.abs((away * ups[None]).sum(2)), 1)
+        off, h = away[np.arange(len(p)), k], STEPS[k]
+        turn = np.degrees(np.arctan2(off[:, 0], off[:, 1]))
+        tone = 5 + (np.abs(turn + 35) < 30) - (np.abs(turn) > 115)
+        # Where the paper overlaps at the back, the creases where it bends, and a worn edge.
+        seam = turn - 158 + 40 * h
+        tone = np.where(np.abs(seam) < np.degrees(.005 / np.maximum(radius(h), .02)), 2, tone)
+        tone = np.where((np.abs(h - .318 - .010 * np.sin(np.radians(turn * 2))) < .0045) & (off[:, 0] > -.01), 3, tone)
+        tone = np.where((np.abs(h - .350) < .0045) & (off[:, 0] > .012), 3, tone)
+        tone = np.where(grime(p, h, .05), tone - 1, tone)
+        tone = np.where(h < .008, 3, tone)
+        # The D, seen from the front: u to the reader's right, v up.
+        u, v = -np.radians(turn) * radius(h), h - .165
+        HIGH, WIDE, THICK = .078, .052, .025
+        bowl = lambda grow: (np.maximum(u + WIDE - .045, 0) / (2 * WIDE - .045 + grow)) ** 2 + (v / (HIGH + grow)) ** 2 < 1
+        ink = (u > -WIDE) & bowl(0) & ~((u > -WIDE + THICK) & bowl(-THICK * .9))
+        tone = np.where(ink, 0 + (np.abs(turn + 35) < 22), tone)
+        return dye(DUNCE, np.where(stuff == LINING, 2, tone))
+
+    points, polygons, painted, second, *_ = cloth.result(paint)
+    return points, polygons, painted, second, None, None, None, None, False
+
+
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap"]:
         build(name, *globals()[name]())
