@@ -9341,9 +9341,11 @@ SNOW_CHARCOAL = ["191a1e", "26282d", "35373e", "44474f", "555962"]
 SNOW_BLUSH, SNOW_WHITE, SNOW_CORAL = ["8a5a5e", "b07a7c", "cf9a9a", "e0b1af", "edc9c5"], ["8f9196", "b1b3b6", "d0d1d1", "e3e3e1", "f2f1ee"], ["7a1f2b", "a92f3c", "d44851", "e86d70", "f29a98"]
 SNOW_GLACIER, SNOW_DEEP = ["3f757c", "5b979d", "7ab5b9", "97cacb", "b8dfde"], ["1c4650", "2a5f6a", "3a7884", "4e909b", "69a7b0"]
 SNOW_LILAC, SNOW_PLUM = ["675682", "8875a6", "a794c4", "bdacd6", "d4c7e6"], ["3a2c50", "4f3e6a", "665385", "7d699c", "9784b3"]
+SNOW_BLACK = ["08080a", "101013", "1b1b1f", "28282d", "38383e"]
 MODERN_SNOW = [("panels", SNOW_BLUSH + SNOW_CHARCOAL + SNOW_WHITE + SNOW_CHARCOAL + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS),  # Blush with charcoal.
                ("panels", SNOW_GLACIER + SNOW_DEEP + SNOW_WHITE + SNOW_CORAL + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS),  # Glacier blue, with coral zips.
-               ("stripe", SNOW_LILAC + SNOW_PLUM + SNOW_WHITE + SNOW_PLUM + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS)]  # Lilac, with one white stripe.
+               ("stripe", SNOW_LILAC + SNOW_PLUM + SNOW_WHITE + SNOW_PLUM + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS),  # Lilac, with one white stripe.
+               ("panels", SNOW_WHITE + SNOW_BLACK + SNOW_WHITE + SNOW_BLACK + SNOW_ZIP + SNOW_SOLE + SNOW_DARK_GLASS)]  # White with black.
 SNOW_PATTERN = "retro"
 snow_colors = lambda others: (None, [{"SNOW": tones} for tones in others] + [{"SNOW": tones, "SNOW_PATTERN": pattern} for pattern, tones in MODERN_SNOW])
 COLORS |= {name: snow_colors(OTHER_SNOW) for name in ("snow_jacket", "snow_pants")}
@@ -9353,7 +9355,7 @@ SNOW_HAT = SNOW_PURPLE + SNOW_TEAL + SNOW_GLASS
 COLORS["snow_ushanka"] = (None, [
     {"SNOW_HAT": SNOW_SLATE + SNOW_INK + SNOW_DARK_GLASS, "SNOW_FUR": ["857c74", "a39a90", "bcb3a8", "cec6bb", "ddd6cc", "e9e4db"]},
     {"SNOW_HAT": SNOW_SAGE + SNOW_BARK + SNOW_DARK_GLASS, "SNOW_FUR": ["6b5138", "876a4b", "a28463", "b99c7a", "cab193", "d9c5aa"]},
-    {"SNOW_HAT": SNOW_BLUSH + SNOW_CHARCOAL + ["5c2230", "93394a", "c9606a", "f3b8b0"]}, {"SNOW_HAT": SNOW_GLACIER + SNOW_WHITE + ["5a1a2c", "8f2c41", "cf5560", "f7b9a8"]}, {"SNOW_HAT": SNOW_LILAC + SNOW_WHITE + ["123a63", "1e5f94", "3f8fc2", "b5dff2"]}])
+    {"SNOW_HAT": SNOW_BLUSH + SNOW_CHARCOAL + ["5c2230", "93394a", "c9606a", "f3b8b0"]}, {"SNOW_HAT": SNOW_GLACIER + SNOW_WHITE + ["5a1a2c", "8f2c41", "cf5560", "f7b9a8"]}, {"SNOW_HAT": SNOW_LILAC + SNOW_WHITE + ["123a63", "1e5f94", "3f8fc2", "b5dff2"]}, {"SNOW_HAT": SNOW_BLACK + SNOW_WHITE + SNOW_DARK_GLASS}])
 
 
 HIS_SNOW_JACKET = HIS_HOODIE | dict(
@@ -9661,11 +9663,11 @@ def snow_ushanka():
     # The goggles, resting on the flap, tipped up a little, and their strap round the back.
     def goggle(turn, z, out):
         lift = (z - 1.745) * .16
-        return spot(turn, 1.755, 0) + Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0)) * (out - lift) + Vector((0, 0, z - 1.755))
+        return spot(turn, 1.755, 0) + Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0)) * (out * .82 - lift) + Vector((0, 0, z - 1.755))
 
-    notch = lambda turn: .020 * max(0, 1 - turn / 16)
-    ends = lambda turn, by: by * max(0, (turn - 36) / 18) ** 1.5
-    across, low = (0, 10, 24, 38, 48, 54), 1.77
+    notch = lambda turn: .020 * max(0, 1 - turn / 13)
+    ends = lambda turn, by: by * max(0, (turn - 20) / 13) ** 1.5
+    across, low = (0, 8, 15, 23, 29, 33), 1.77  # As wide as the head.
     bow = lambda turn, z, by: notch(turn) * (z < low) + ends(turn, by if z < low + .008 else -by)
     around = lambda at: Vector((0, MIDDLE, min(max(at.z, 1.752), 1.806)))
     # Thick foam against the hat, a deep frame on it, and glass that bulges out of that.
@@ -9674,7 +9676,7 @@ def snow_ushanka():
                           for z, out in ((1.726, .044), (1.720, .050), (1.720, .066), (1.727, .075), (1.738, .076), (1.822, .076), (1.833, .075), (1.840, .066), (1.840, .050), (1.834, .044))], HEAD, FRAME, around, thick=.004)
     cloth.plate("glass", [[goggle(turn, z + bow(turn, z, .010), out) for turn in across[:-1]]
                           for z, out in ((1.738, .074), (1.745, .084), (1.780, .090), (1.815, .084), (1.822, .074))], HEAD, GLASS, lambda at: Vector((0, MIDDLE, at.z)), thick=.003)
-    cloth.plate("strap", [[spot(turn, z + .004 * math.cos(math.radians(turn)), max(.011, .056 - max(0, turn - 48) * .0026)) for turn in (48, 54, 64, 78, 92, 106, 120, 140, 160, 180)] for z in (1.758, 1.800)], HEAD, STRAP, core, thick=.006)
+    cloth.plate("strap", [[spot(turn, z + .004 * math.cos(math.radians(turn)), max(.011, .046 - max(0, turn - 29) * .0010)) for turn in (29, 36, 44, 54, 64, 78, 92, 106, 120, 140, 160, 180)] for z in (1.758, 1.800)], HEAD, STRAP, core, thick=.006)
     cloth.mirror()
 
     def paint(p, n, stuff):

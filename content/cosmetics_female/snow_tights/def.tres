@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/snow_tights/snow_tights_3.png" id="color_3"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/snow_tights/snow_tights_4.png" id="color_4"]
 [ext_resource type="Texture2D" path="res://content/cosmetics_female/snow_tights/snow_tights_5.png" id="color_5"]
+[ext_resource type="Texture2D" path="res://content/cosmetics_female/snow_tights/snow_tights_6.png" id="color_6"]
 
 [resource]
 script = ExtResource("script")
@@ -16,5 +17,5 @@ rarity = 1
 bone = &""
 scene = ExtResource("scene")
 hides = Array[StringName]([&"Legs"])
-colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4"), ExtResource("color_5")])
-swatches = Array[Color]([Color(0.427, 0.302, 0.702, 1), Color(0.200, 0.216, 0.243, 1), Color(0.294, 0.271, 0.239, 1), Color(0.878, 0.694, 0.686, 1), Color(0.592, 0.792, 0.796, 1), Color(0.741, 0.675, 0.839, 1)])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4"), ExtResource("color_5"), ExtResource("color_6")])
+swatches = Array[Color]([Color(0.427, 0.302, 0.702, 1), Color(0.200, 0.216, 0.243, 1), Color(0.294, 0.271, 0.239, 1), Color(0.878, 0.694, 0.686, 1), Color(0.592, 0.792, 0.796, 1), Color(0.741, 0.675, 0.839, 1), Color(0.890, 0.890, 0.882, 1)])
