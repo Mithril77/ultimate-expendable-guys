@@ -68,6 +68,9 @@ var _outfits_dirty := true ## Server only: whether the next snapshot must includ
 var _last_state_frame := -10 ## Server only: physics frame of the last state broadcast.
 ## Server only: peer id -> the tick their current swing ends.
 var _busy_until: Dictionary[int, int] = {}
+var _reloading: Dictionary[int, Dictionary] = {} ## On the server, who is reloading what.
+var _reload_until := 0 ## When the local player's reload ends, in milliseconds.
+var _reload_msec := 0
 var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
 ## Server only: active melee swings during their hit window, peer id -> swing state.
 var _swings: Dictionary[int, Dictionary] = {}
@@ -121,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		state.hold_left = maxf(state.hold_left - delta, 0.0)
 		state.runner_pick_left = maxf(state.runner_pick_left - delta, 0.0)
 		return
+	_tick_reloads(delta)
 	var before := state.phase
 	if state.tick(delta, Registry.props):
 		_dirty = true
@@ -501,17 +505,57 @@ func _server_skate() -> void:
 @rpc("any_peer", "call_local", "reliable")
 func _server_reload() -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not _is_able(id) or not state.can_reload(id):
-		return
+	if _is_able(id) and not is_reloading(id) and state.can_reload(id):
+		_start_reload(id)
+
+
+## On the server, whether `id` is in the middle of reloading.
+func is_reloading(id: int) -> bool:
+	return _reloading.has(id)
+
+
+## How much of the local player's reload is still to come, from 1 to 0.
+func reload_left() -> float:
+	return clampf(float(_reload_until - Time.get_ticks_msec()) / maxi(_reload_msec, 1), 0.0, 1.0)
+
+
+func _start_reload(id: int) -> void:
 	var held := state.held_item(id)
-	_busy_until[id] = NetworkTime.tick + roundi((held.reload_seconds - LAG_SLACK) / NetworkTime.ticktime)
+	_reloading[id] = {item = held, slot = state.players[id].active, left = held.reload_seconds}
 	hear(&"swap", get_player(id).global_position + Vector3.UP)
-	await get_tree().create_timer(held.reload_seconds).timeout
-	if not Session.is_online() or not state.can_act(id) or get_player(id).is_knocked_out() or state.held_item(id) != held:
-		return
-	if state.reload(id):
-		hear(&"swap", get_player(id).global_position + Vector3.UP)
-		_dirty = true
+	_show_reload.rpc_id(id, held.reload_seconds)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_reload(seconds: float) -> void:
+	_reload_msec = roundi(seconds * 1000.0)
+	_reload_until = Time.get_ticks_msec() + _reload_msec
+
+
+## Starts a reload for anyone holding an empty weapon, and finishes those under way.
+## Putting the weapon away or being knocked out means starting over.
+func _tick_reloads(delta: float) -> void:
+	for id: int in _reloading.keys():
+		if not state.players.has(id):
+			_reloading.erase(id)
+	for id: int in state.players:
+		var player := get_player(id)
+		var able := player != null and state.can_act(id) and not player.is_knocked_out()
+		if not _reloading.has(id):
+			if able and state.can_reload(id) and state.ammo_of(id) <= 0:
+				_start_reload(id)
+			continue
+		var reload: Dictionary = _reloading[id]
+		if not able or state.held_item(id) != reload.item or state.players[id].active != reload.slot:
+			_reloading.erase(id)
+			_show_reload.rpc_id(id, 0.0)
+			continue
+		reload.left -= delta
+		if reload.left <= 0.0:
+			_reloading.erase(id)
+			if state.reload(id):
+				hear(&"swap", player.global_position + Vector3.UP)
+				_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -546,7 +590,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 	if not _is_able(id):
 		return
 	var attack := state.attack_of(id, heavy)
-	if attack == null:
+	if attack == null or not heavy and is_reloading(id) and state.held_item(id) == _reloading[id].item:
 		return
 	if NetworkTime.tick < _cooling_until.get([id, attack.move], 0):
 		return
@@ -1728,6 +1772,8 @@ func _settle_items() -> void:
 func _forget_fight() -> void:
 	_thrown.clear()
 	_busy_until.clear() # Ticks start over with every game that is hosted.
+	_reloading.clear()
+	_reload_until = 0
 	_cooling_until.clear()
 	_swings.clear()
 	_charging.clear()

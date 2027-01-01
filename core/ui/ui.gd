@@ -31,6 +31,7 @@ var _arcade := Arcade.new()
 @onready var _prop_slot: Control = $PropSlot
 @onready var _prompt: Label = $Prompt
 @onready var _crosshair: Label = $Crosshair
+@onready var _reload_ring := $ReloadRing
 @onready var _esc_menu: EscMenu = $EscMenu
 
 
@@ -395,6 +396,7 @@ func _process(delta: float) -> void:
 		_ammo.text = "%d/%d" % [state.ammo_of(local_id), state.max_ammo_of(held_ammo)]
 	else:
 		_ammo.visible = false
+	_reload_ring.left = game.reload_left() if held_ammo != null and held_ammo.uses_ammo else 0.0
 	_prop_slot.visible = online and in_body and not building and state.phase == MatchState.Phase.PLACE and not spectating and (not state.rules.builder_vs_runners or state.is_builder(local_id))
 	_prompt.visible = online and not scoring and (watching or spectating and in_body or (in_lobby or state.is_waiting_runner(local_id)) and in_body or state.can_act(local_id))
 	var scoped: bool = in_body and not watching and local_player != null and local_player.camera_rig.is_scoped()

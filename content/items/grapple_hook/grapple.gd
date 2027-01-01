@@ -186,7 +186,7 @@ func _fire(player: Player, aside: float) -> void:
 		return
 
 	# Spend one shot from the grappler's ammo pool (6 max), even on a miss.
-	if not game.state.shoot(id):
+	if game.is_reloading(id) or not game.state.shoot(id):
 		return
 	game._dirty = true
 

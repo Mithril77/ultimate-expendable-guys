@@ -14,6 +14,7 @@
 [ext_resource type="Texture2D" path="res://core/ui/theme/logo.png" id="logo"]
 [ext_resource type="PackedScene" path="res://core/ui/esc_menu.tscn" id="esc_menu"]
 [ext_resource type="Script" path="res://core/ui/hit_marker.gd" id="hit_marker"]
+[ext_resource type="Script" path="res://core/ui/reload_ring.gd" id="reload_ring"]
 [ext_resource type="Script" path="res://core/ui/prop_picker.gd" id="prop_picker"]
 [ext_resource type="Script" path="res://core/ui/health_bar.gd" id="health_bar"]
 [ext_resource type="Texture2D" path="res://core/ui/theme/health_frame.png" id="health_frame"]
@@ -209,6 +210,19 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("hit_marker")
+
+[node name="ReloadRing" type="Control" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+mouse_filter = 2
+script = ExtResource("reload_ring")
 
 [node name="Slots" type="HBoxContainer" parent="."]
 anchors_preset = 7

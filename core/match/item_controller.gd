@@ -77,6 +77,9 @@ func _attack(id: int, heavy: bool, charged := false) -> void:
 	var now := Time.get_ticks_msec()
 	if attack == null or attack.charge_seconds > 0.0 and not charged or player.visual.is_attacking() or player.is_knocked_out() or now < _cooling_until.get(attack.move, 0):
 		return
+	var held := game.state.held_item(id)
+	if not heavy and held != null and held.uses_ammo and game.reload_left() > 0.0:
+		return
 	_cooling_until[attack.move] = now + roundi(attack.cooldown * 1000.0)
 	player.visual.attack(heavy)
 	game.request_attack(heavy, player.camera_rig.aside())
