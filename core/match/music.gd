@@ -11,6 +11,11 @@ const TRACKS: Array[Dictionary] = [
 	{id = "honk_if_you_miss_me", title = "Honk If You Miss Me", artist = "Goosefist"},
 	{id = "joust_in_the_bog", title = "Joust in the Bog", artist = "Sir Mildew"},
 	{id = "itemized_deductions", title = "Itemized Deductions", artist = "Wizard Tax"},
+	{id = "second_helping_of_nothing", title = "Second Helping of Nothing", artist = "Void Casserole"},
+	{id = "motion_to_dismiss_the_sun", title = "Motion to Dismiss the Sun", artist = "Rat Tribunal"},
+	{id = "south_for_the_winter", title = "South for the Winter", artist = "Goosefist"},
+	{id = "moat_party", title = "Moat Party", artist = "Sir Mildew"},
+	{id = "offshore_cauldron", title = "Offshore Cauldron", artist = "Wizard Tax"},
 ]
 const STOPPED := -1
 const REACH_SLACK := 1.0 ## Metres someone may have been pushed away from the tape player with its menu open.

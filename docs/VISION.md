@@ -94,7 +94,7 @@ No other fonts in the UI, except on the laptop (see Visual style). They are in `
 
 ## Music
 
-Lobby music is by the bands on the game's posters. The owner hears a track before it goes in the game. The tape player in the lobby plays them, from `content/music/`. The scripts that make the first five are in the Claude project's shared folder under `music/`.
+Lobby music is by the bands on the game's posters. The owner hears a track before it goes in the game. The tape player in the lobby plays them, from `content/music/`. The scripts that make them are in the Claude project's shared folder under `music/`.
 
 Every track:
 

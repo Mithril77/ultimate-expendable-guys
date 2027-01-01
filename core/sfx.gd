@@ -7,6 +7,7 @@ const MOST_AT_ONCE := 40
 const REPEAT_GAP := 40 ## Milliseconds before the same sound may start again, or a pile of them would blare.
 const PITCH_SPREAD := 0.06
 const FULL_VOLUME_RANGE := 8.0
+const BUS := &"SFX" ## Has its own slider in the settings.
 const HEARING_RANGE := 60.0
 
 ## Name -> its variants. "punch_hit_2" is a variant of "punch_hit".
@@ -76,6 +77,7 @@ func loop(sound: StringName, parent: Node) -> Node:
 		player = AudioStreamPlayer.new()
 	player.stream = _streams[sound][0]
 	player.autoplay = true
+	player.bus = BUS
 	parent.add_child(player)
 	return player
 
@@ -94,6 +96,7 @@ func _may_play(sound: StringName) -> bool:
 func _start(player: Node, sound: StringName, volume_db: float) -> void:
 	player.stream = _streams[sound].pick_random()
 	player.volume_db = volume_db
+	player.bus = BUS
 	player.finished.connect(player.queue_free)
 	add_child(player)
 	player.play()
