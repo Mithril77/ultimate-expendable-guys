@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://content/maps/lobby/tape_player.tscn" id="model"]
+[ext_resource type="Script" path="res://content/maps/lobby/tape_deck.gd" id="script"]
+[ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="font"]
+
+[sub_resource type="StandardMaterial3D" id="glass_mat"]
+shading_mode = 0
+albedo_color = Color(0.016, 0.063, 0.059, 1)
+
+[sub_resource type="QuadMesh" id="glass"]
+material = SubResource("glass_mat")
+size = Vector2(0.488, 0.056)
+
+[sub_resource type="StandardMaterial3D" id="bar_mat"]
+shading_mode = 0
+albedo_color = Color(0.435, 1, 0.9, 1)
+
+[sub_resource type="QuadMesh" id="bar"]
+material = SubResource("bar_mat")
+size = Vector2(0.46, 0.005)
+
+[node name="TapePlayer" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="Glass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.216, 0.0955)
+cast_shadow = 0
+mesh = SubResource("glass")
+
+[node name="Bar" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1955, 0.0965)
+cast_shadow = 0
+mesh = SubResource("bar")
+
+[node name="Text" type="Label3D" parent="."]
+position = Vector3(-0.23, 0.221, 0.0965)
+pixel_size = 0.0011
+modulate = Color(0.435, 1, 0.9, 1)
+font = ExtResource("font")
+font_size = 36
+outline_size = 0
+horizontal_alignment = 0

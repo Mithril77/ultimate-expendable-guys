@@ -9,7 +9,7 @@ const MARKS: Dictionary[Level, float] = {Level.NONE: 0.05, Level.THIN: 0.08, Lev
 const LOOK_EVERY := 0.25 ## Seconds between looks for new clothes and moods.
 const LOBBY_PARTS: Dictionary[StringName, Array] = {
 	Laptop = [^"Laptop", ^"Screen"], Arcade = [^"Arcade"], Wardrobe = [^"Wardrobe"], Chests = [^"Chest", ^"RareChest", ^"CommonChest"],
-	ParkourButton = [^"ParkourButton"]}
+	TapePlayer = [^"TapePlayer"], ParkourButton = [^"ParkourButton"]}
 
 @export var game: Match
 

@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://core/match/build_controller.gd" id="build"]
 [ext_resource type="Script" path="res://core/match/item_controller.gd" id="items"]
 [ext_resource type="Script" path="res://core/match/match_sounds.gd" id="sounds"]
+[ext_resource type="Script" path="res://core/match/music.gd" id="music"]
 [ext_resource type="PackedScene" path="res://core/ui/ui.tscn" id="ui"]
 
 [node name="Main" type="Node3D"]
@@ -25,6 +26,9 @@ script = ExtResource("match")
 script = ExtResource("debris")
 
 [node name="Players" type="Node3D" parent="Match"]
+
+[node name="Music" type="Node" parent="Match"]
+script = ExtResource("music")
 
 [node name="ItemController" type="Node" parent="." node_paths=PackedStringArray("game")]
 script = ExtResource("items")

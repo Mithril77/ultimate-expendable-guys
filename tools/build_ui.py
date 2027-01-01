@@ -181,6 +181,71 @@ def score_block(name, color, symbol):
     write("score_" + name, image)
 
 
+def tape_player():
+    """The lobby's tape player from up close, for its menu. Its displays are left dark; TapeMenu knows where they are."""
+    wide, high = 270, 232
+    rng = np.random.default_rng(5)
+    image = Image.new("RGBA", (wide, high))
+    d = ImageDraw.Draw(image)
+    black, *steel = [rgb("0b0b0d"), *STEEL]
+    def slab(box, fill, light, dark, cut=1):
+        """A block with its corners cut, lit from above."""
+        x0, y0, x1, y1 = box
+        for i in range(cut + 1):
+            d.rectangle((x0 + cut - i, y0 + i, x1 - cut + i, y1 - i), fill=fill)
+        d.line((x0 + cut, y0, x1 - cut, y0), fill=light)
+        d.line((x0 + cut, y1, x1 - cut, y1), fill=dark)
+    slab((64, 0, 205, 4), steel[1], steel[3], black, 2)  # The handle.
+    for x in (64, 199):
+        d.rectangle((x, 3, x + 6, 11), fill=steel[1], outline=black)
+    slab((0, 9, wide - 1, high - 4), black, black, black, 4)
+    slab((1, 10, wide - 2, high - 5), steel[0], steel[2], black, 4)
+    slab((4, 13, wide - 5, high - 8), steel[0], black, steel[1], 3)
+    for x in (24, 218):
+        d.rectangle((x, high - 4, x + 28, high - 1), fill=black)
+    for _ in range(90):  # Scuffs.
+        x, y = rng.integers(6, wide - 9), rng.integers(15, high - 10)
+        d.line((x, y, x + rng.integers(0, 3), y), fill=steel[1])
+    def window(x0, y0, x1, y1):
+        d.rectangle((x0 - 3, y0 - 3, x1 + 3, y1 + 3), fill=steel[1])
+        d.line((x0 - 3, y0 - 3, x1 + 3, y0 - 3), fill=steel[3])
+        d.line((x0 - 3, y1 + 3, x1 + 3, y1 + 3), fill=black)
+        d.rectangle((x0 - 1, y0 - 1, x1 + 1, y1 + 1), fill=black)
+    window(12, 20, 257, 63)
+    window(60, 101, 209, 216)
+    for left in (10, 219):  # Three speakers a side, behind grilles.
+        for top, size in ((76, 41), (122, 41), (168, 41)):
+            box_ = (left, top, left + size - 1, top + size - 1)
+            d.ellipse(box_, fill=black, outline=steel[2])
+            d.ellipse((left + 3, top + 3, left + size - 4, top + size - 4), fill=steel[0], outline=steel[1])
+            d.ellipse((left + 13, top + 13, left + size - 14, top + size - 14), fill=steel[1], outline=black)
+            d.arc((left + 15, top + 15, left + size - 16, top + size - 16), 180, 290, fill=steel[3])
+            for y in range(top + 1, top + size - 1, 3):
+                for x in range(left + 1 + (y - top) % 2, left + size - 1, 2):
+                    if (x - left - 20) ** 2 + (y - top - 20) ** 2 < 360:
+                        image.putpixel((x, y), (*black, 255))
+    # The tape deck, between the keys.
+    slab((104, 72, 165, 94), steel[1], steel[3], black, 1)
+    d.rectangle((108, 75, 161, 91), fill=CREAM[4], outline=black)
+    d.rectangle((109, 76, 160, 79), fill=RED[3])
+    d.rectangle((120, 81, 149, 89), fill=black)
+    for x in (122, 141):
+        d.ellipse((x, 82, x + 6, 88), fill=steel[5], outline=steel[2])
+        d.point((x + 3, 85), fill=black)
+    d.rectangle((131, 83, 138, 87), fill=WOOD[2])
+    write("tape_player", np.array(image))
+    for name, base, sunk in (("tape_key", 2, False), ("tape_key_hover", 3, False), ("tape_key_pressed", 1, True)):
+        key = Image.new("RGBA", (12, 12))
+        d = ImageDraw.Draw(key)
+        d.rectangle((0, 0, 11, 11), fill=black)
+        d.rectangle((1, 1, 10, 10 if sunk else 8), fill=steel[base])
+        d.line((1, 1, 10, 1), fill=steel[base - 1 if sunk else base + 2])
+        if not sunk:
+            d.line((1, 9, 10, 9), fill=steel[base - 1])
+            d.line((1, 10, 10, 10), fill=steel[0])
+        write(name, np.array(key))
+
+
 for size, suffix in ((48, ""), (16, "_small")):
     plank("button" + suffix, size, 4)
     plank("button_hover" + suffix, size, 5)
@@ -200,3 +265,4 @@ score_block("win", rgb("5b8fb5"), ["......", "#.##.#", "######", "######", "####
 score_block("pig", rgb("e39a9c"), ["#....#", ".####.", "######", "#.##.#", "######", ".####."])
 score_block("pony", rgb("a8764a"), ["...#..", "..###.", ".##.##", "######", "#..###", "..###."])
 score_block("princess", rgb("b5607a"), ["..##..", "..##..", ".####.", ".####.", "######", "######"])
+tape_player()

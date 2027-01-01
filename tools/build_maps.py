@@ -1182,7 +1182,7 @@ bloom_white, bloom_violet, bloom_gold = (lambda: bloom(311, "bloom_white")), (la
 
 # --- Lobby -----------------------------------------------------------------------------
 LOBBY = PROPS.parent / "maps/lobby"
-LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024, "parkour": 4096, "parkour_button": 256}
+LOBBY_MODELS = {"room": 4096, "room_glow": 512, "decor": 2048, "decor_glow": 512, "arcade": 1024, "tape_player": 512, "parkour": 4096, "parkour_button": 256}
 PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873", "6a7f89", "8699a1"],
     "soda red": ["3d0a0c", "5c0f12", "801619", "a51f20", "c22b28", "d6443a", "e3695a", "f0998a"],
     "bone": ["3a3326", "5a5140", "7d725b", "9f9378", "bbb095", "d0c6ac", "e0d8c2", "eee8d8"],
@@ -1596,9 +1596,9 @@ def decor():
 
     # The long table, the laptop's desk and the floor.
     skull((-4.7, 1.06, 4.1), 150), candles((-4.2, 1.06, 4.0), 5, .15)
-    can((-3.4, 1.06, 3.75), "soda red"), can((-3.3, 1.06, 4.1), "crisps"), can((-5.3, 1.06, 4.25), "ice", 20, True)
+    can((-5.3, 1.06, 4.25), "ice", 20, True)
     bag((-3.75, 1.06, 4.3), "soda red", 160), bag((-5.35, 1.06, 3.75), "crisps", 200)
-    potion((-4.95, 1.06, 3.8), 0, "potion", 1.2), potion((-3.05, 1.06, 4.0), 1, "brew", 1.2)
+    potion((-4.95, 1.06, 3.8), 0, "potion", 1.2)  # The near end is the tape player's, which is in lobby.tscn.
     desk = lambda x, z: facing(135) @ np.array([x, 0, z]) + [0, 1, 0]
     can(desk(-.62, 7.75), "brew"), can(desk(-.78, 7.9), "soda red"), bag(desk(.72, 7.55), "crisps", 350), candles(desk(.8, 8), 2, .1), skull(desk(-.85, 7.45), 330, 1.1)
     can((5.2, .1, -1.75), "ice", 40, True), can((-2.2, .1, 5.3), "soda red", 110, True), can((7.5, .1, 4.3), "crisps"), bag((5.0, .1, 1.95), "blade", 130), bag((-6.9, .1, 1.8), "crisps", 30)
@@ -1811,6 +1811,33 @@ def arcade():
     d.rectangle((1, 1, 90, 32), outline="#FFD959")
     d.text((46, 17), "ARCADE", "#FFD959", ImageFont.truetype(PROPS.parents[1] / "core/ui/theme/fonts/jersey_15.ttf", 30), "mm")
     sign.save(LOBBY / "arcade_sign.png")
+    return h.parts
+
+
+def tape_player():
+    """A little black radio with a tape deck and a CD lid: 58 cm wide, standing on y = 0 with its front towards +z. Also writes
+    tape_player.tscn, with its collision. What its display shows is in tape_deck.tscn."""
+    h = House()
+    dot = lambda x, y, r, back, front, stone, tone=0.0: Loft([(back, x, y, r), (front, x, y, r * .92)], tone, stone)
+    h.put([Board(box(-.27, .27, .012, .262), -.1, .09, stone="black", stamp="radio", tone=.05), Board(box(-.29, .29, .03, .245), -.085, .075, stone="black", stamp="radioside")]
+        + [Board(box(x - .03, x + .03, 0, .014), -.07, .06, stone="black", stamp="radiofoot") for x in (-.21, .21)])
+    # The display's window across the top, with a steel rim.
+    h.put([Board(box(-.25, .25, .182, .25), .09, .094, stone="black", stamp="window")] + [Board(o, .09, .1, stone="steel", stamp="windowrim") for o in framed(-.244, .244, .188, .244, .007)])
+    for x in (-.182, .182):  # Speakers.
+        h.put([dot(x, .097, .078, .088, .1, "dark iron", .05), dot(x, .097, .066, .096, .102, "black"), dot(x, .097, .046, .1, .105, "trash", .05), dot(x, .097, .02, .102, .112, "dark iron", .1)])
+    # The tape deck's door, with a tape behind its window.
+    h.put([Board(box(-.092, .092, .045, .165), .09, .102, stone="trash", stamp="door"), Board(box(-.072, .072, .07, .145), .1, .105, stone="black", stamp="doorwindow"), Board(box(-.058, .058, .08, .135), .104, .108, stone="bone", stamp="tape"),
+        Board(box(-.03, .03, .096, .116), .107, .11, stone="black", stamp="tapewindow"), Board(box(-.05, .05, .122, .13), .107, .11, stone="soda red", stamp="tapestripe")] + [dot(x, .106, .012, .108, .113, "steel", .1) for x in (-.034, .034)])
+    # Knobs under the door, and the row of keys along the top.
+    h.put([dot(x, .028, .011, .088, .106, "steel", .05) for x in (-.06, 0, .06)])
+    h.put([Board(box(-.13 + .044 * i, -.092 + .044 * i, .255, .276), .045, .085, stone="soda red" if i == 0 else "steel", stamp=f"radiokey{i == 0}") for i in range(6)])
+    # The CD lid, and the handle folded up at the back with the aerial beside it.
+    h.put([Loft([(.255, 0, .025, .098), (.27, 0, .025, .092)], .12, "trash"), Loft([(.268, 0, .025, .03), (.275, 0, .025, .026)], .1, "dark iron")], turn=LAID)
+    h.put([Board(box(x - .014, x + .014, .225, .335), -.096, -.07, stone="trash", stamp="handlearm") for x in (-.235, .235)] + [Board(box(-.249, .249, .328, .356), -.1, -.066, stone="trash", stamp="handle")])
+    lean = np.radians(-24)
+    h.put([Board(box(-.005, .005, 0, .34), -.005, .005, stone="steel", stamp="aerial"), Board(box(-.009, .009, .335, .353), -.009, .009, stone="steel", stamp="aerialtip")], (.262, .25, -.05), np.array([[np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]]))
+    h.hull([(x, y, z) for x in (-.29, .29) for y in (0, .3) for z in (-.1, .1)])
+    h.scene("tape_player", [], LOBBY)
     return h.parts
 
 

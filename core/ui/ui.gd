@@ -13,6 +13,7 @@ var _dark := ColorRect.new()
 var _feed := KillFeed.new()
 var _tricks := TrickCounter.new()
 var _arcade := Arcade.new()
+var _tape_menu := TapeMenu.new()
 
 @onready var _stage: Control = $Stage
 @onready var _logo: Control = $Logo
@@ -73,6 +74,10 @@ func _ready() -> void:
 	move_child(_arcade, _website.get_index())
 	_arcade.achieved.connect(game.earn)
 	_arcade.closed.connect(func() -> void: _at_arcade = false)
+	_tape_menu.music = game.music
+	add_child(_tape_menu)
+	move_child(_tape_menu, _website.get_index())
+	_tape_menu.closed.connect(func() -> void: _at_tapes = false)
 	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
 	add_child(popups)
 	game.achieved.connect(popups.pop)
@@ -143,6 +148,8 @@ func _input(event: InputEvent) -> void:
 			_using_laptop = false
 		elif _at_arcade:
 			_at_arcade = _arcade.back()
+		elif _at_tapes:
+			_at_tapes = false
 		elif Session.is_online() and _dressing:
 			_leave_wardrobe()
 		elif Session.is_online() and _looting:
@@ -166,6 +173,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			&"Arcade":
 				_at_arcade = true
 				_arcade.open()
+			&"TapePlayer":
+				_at_tapes = true
 			&"Wardrobe":
 				_dressing = true
 			&"Chests":
@@ -185,7 +194,7 @@ func _close_screens() -> void:
 	_looting = false
 
 
-## What E would do in the lobby, or while waiting to run. The laptop, the arcade machine, the wardrobe or the chests, if the local player is near it and has a use for it.
+## What E would do in the lobby, or while waiting to run. The laptop, the arcade machine, the tape player, the wardrobe or the chests, if the local player is near it and has a use for it.
 func _spot() -> StringName:
 	var player := game.get_player(multiplayer.get_unique_id())
 	var spot := game.spot_in_reach(player) if player else &""
@@ -196,7 +205,7 @@ func _spot() -> StringName:
 func _in_body() -> bool:
 	var player := game.get_player(multiplayer.get_unique_id())
 	var has_view := game.is_sitting_out() or player != null and player.form != Player.Form.NONE
-	return has_view and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_laptop or _at_arcade or _dressing or _looting or $PropTray.is_open())
+	return has_view and game.state.phase != MatchState.Phase.MATCH_OVER and not (_using_laptop or _at_arcade or _at_tapes or _dressing or _looting or $PropTray.is_open())
 
 
 func _spectator_prompt() -> String:
@@ -213,7 +222,7 @@ func _prompt_for(player: Player) -> String:
 		var click := "" if watched == player and player.others_alive().is_empty() else "Left click  Switch view"
 		return "      ".join(PackedStringArray([watching, click])).strip_edges()
 	if game.state.phase == MatchState.Phase.LOBBY or game.state.is_waiting_runner(player.player_id):
-		return {&"Laptop": "E  Use the laptop", &"Arcade": "E  Play the arcade machine", &"Wardrobe": "E  Change your look",
+		return {&"Laptop": "E  Use the laptop", &"Arcade": "E  Play the arcade machine", &"TapePlayer": "E  Use the tape player", &"Wardrobe": "E  Change your look",
 			&"Chests": "E  Open loot chests (%d)" % Collection.all_chests(), &"ParkourButton": "E  Press the button"}.get(_spot(), "")
 	if player.is_knocked_out():
 		return ""
@@ -333,6 +342,7 @@ func _show_prop_in(slot: Control, id: StringName) -> void:
 
 var _using_laptop := false
 var _at_arcade := false
+var _at_tapes := false
 var _dressing := false
 var _looting := false
 var _was_in_body := false
@@ -352,6 +362,7 @@ func _process(delta: float) -> void:
 		_looting = false
 		if _dressing:
 			_leave_wardrobe()
+	_at_tapes = _at_tapes and online and in_lobby
 	var tray_open: bool = $PropTray.is_open()
 	var fighting: bool = me.get("alive", false) and not me.finished and not in_lobby and not tray_open
 	var in_body := _in_body()
@@ -361,17 +372,18 @@ func _process(delta: float) -> void:
 	var scoring := state.darkness() >= 1.0
 	_darken(state.darkness() if online else 0.0, delta if online else INF)
 	_stage.visible = not online or _dressing or _looting
-	_logo.visible = Session.alone and in_lobby and not _stage.visible and not _using_laptop and not _at_arcade
-	_status.visible = not online or in_lobby and not _stage.visible and not _using_laptop and not _at_arcade
+	_logo.visible = Session.alone and in_lobby and not _stage.visible and not _using_laptop and not _at_arcade and not _at_tapes
+	_status.visible = not online or in_lobby and not _stage.visible and not _using_laptop and not _at_arcade and not _at_tapes
 	_esc_menu.can_leave = not (Session.alone and in_lobby)
 	_wardrobe.visible = _dressing
 	_loot.visible = _looting
 	_website.visible = _using_laptop and not _esc_menu.visible
 	_arcade.visible = _at_arcade
+	_tape_menu.visible = _at_tapes
 	_website.status = _status.text
 	_scroll.follow(state, online)
 	_leave.visible = online and state.phase == MatchState.Phase.MATCH_OVER
-	_top.visible = online and not scoring and not _stage.visible and not _at_arcade
+	_top.visible = online and not scoring and not _stage.visible and not _at_arcade and not _at_tapes
 	_scores.visible = _top.visible and not (Session.alone and in_lobby)
 	_code.visible = _top.visible and in_lobby and not Session.alone
 	_code.text = "Room code: " + Session.lobby_code if Session.lobby_code != "" else "No room code: not on Steam"

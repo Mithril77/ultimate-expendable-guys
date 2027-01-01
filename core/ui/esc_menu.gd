@@ -16,6 +16,7 @@ const FILE := "user://settings.cfg"
 @onready var _leave: Button = $Center/Main/Box/Leave
 @onready var _settings: Control = $Center/Settings
 @onready var _volume: HSlider = $Center/Settings/Box/Volume/Slider
+@onready var _music: HSlider = $Center/Settings/Box/Music/Slider
 
 
 func _ready() -> void:
@@ -28,10 +29,13 @@ func _ready() -> void:
 	$Center/Settings/Box/Back.pressed.connect(_show_settings.bind(false))
 	_volume.value_changed.connect(_set_volume)
 	_volume.drag_ended.connect(func(_changed: bool) -> void: Sfx.play_flat(&"click")) # To hear how loud it is now.
+	_music.value_changed.connect(_set_music)
 	var file := ConfigFile.new()
 	file.load(FILE)
 	_volume.set_value_no_signal(clampf(file.get_value("sound", "volume", 100.0), 0.0, 100.0))
 	_set_volume(_volume.value)
+	_music.set_value_no_signal(clampf(file.get_value("sound", "music", 100.0), 0.0, 100.0))
+	_set_music(_music.value)
 	visibility_changed.connect(_save)
 
 
@@ -75,9 +79,15 @@ func _set_volume(percent: float) -> void:
 	$Center/Settings/Box/Volume/Percent.text = "%d%%" % percent
 
 
+func _set_music(percent: float) -> void:
+	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(&"Music"), percent / 100.0)
+	$Center/Settings/Box/Music/Percent.text = "%d%%" % percent
+
+
 func _save() -> void:
 	if visible:
 		return
 	var file := ConfigFile.new()
 	file.set_value("sound", "volume", _volume.value)
+	file.set_value("sound", "music", _music.value)
 	file.save(FILE)

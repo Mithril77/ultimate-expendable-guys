@@ -82,7 +82,8 @@ No other fonts in the UI, except on the laptop (see Visual style). They are in `
 ## Visual style
 
 - Low-poly models with pixel textures at 128 pixels per metre on everything, shaded in a few flat tones, in a pseudo-gritty medieval fantasy look (settled in `docs/DECISIONS.md`).
-- The website on the lobby's laptop is the one exception to the palette, fonts, sizes and spacing here, by the owner's choice (2026-12-31): an early 2000s homepage in loud colours, with bevelled buttons, Comic Neue on the page and Arimo in the browser round it. Its looks are in `core/ui/website/` and `tools/build_website.py`, and stay on the laptop.
+- The website on the lobby's laptop is an exception to the palette, fonts, sizes and spacing here, by the owner's choice (2026-12-31): an early 2000s homepage in loud colours, with bevelled buttons, Comic Neue on the page and Arimo in the browser round it. Its looks are in `core/ui/website/` and `tools/build_website.py`, and stay on the laptop.
+- The tape player's menu is another exception, by the owner's choice (2027-01-01): a black plastic tape player with blue-green vacuum fluorescent displays, `#6FFFE6` lit, `#1C5952` unlit, on `#04100F` glass. Its looks are in `core/ui/tape_menu.gd` and `tape_player()` in `tools/build_ui.py`, and stay on the tape player.
 - Menus look like carved wood with steel trim, scores like ink on a paper scroll, and picking like a dice tray.
 - UI pixel art is drawn sharp, never blurred: nearest filtering.
 - The build scripts in `tools/` make the UI art, props and cosmetics. Reuse the colour sets in them before adding one.
@@ -93,7 +94,7 @@ No other fonts in the UI, except on the laptop (see Visual style). They are in `
 
 ## Music
 
-Lobby music is by the bands on the game's posters. The owner hears a track before it goes in the game. The first five tracks, and the scripts that make them, are in the Claude project's shared folder under `music/`; none are in the repo or the game yet.
+Lobby music is by the bands on the game's posters. The owner hears a track before it goes in the game. The tape player in the lobby plays them, from `content/music/`. The scripts that make the first five are in the Claude project's shared folder under `music/`.
 
 Every track:
 
@@ -112,4 +113,4 @@ Every track:
 | Wizard Tax | Electro-swing and acid jazz | Swung walking upright bass, muted trumpet, sax, Rhodes, vibraphone solos, finger snaps, ride cymbal, adding-machine clicks, coins | 114 BPM, D minor |
 
 - Wizard Tax has no brush swishes and no rising harp or mallet runs: the owner found both awkward.
-- **Open:** how lobby tracks are picked, looped and mixed in game.
+- Every track is at -16 LUFS, and has a playlist of its band on the tape player.

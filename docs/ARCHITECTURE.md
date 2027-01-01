@@ -19,6 +19,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/player/` | Movement, input and camera |
 | `core/sfx.gd` (autoload `Sfx`) | Plays sounds by name from `content/sounds`, and gives every button its clicks |
 | `core/match/match_sounds.gd`, `core/player/player_sounds.gd` | Sounds for whatever changes in the match, and for how a player moves |
+| `core/match/music.gd` | What the lobby's tape player plays, and the list of tracks. To add one, put an Ogg at -16 LUFS in `content/music` and a line in `TRACKS` |
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
@@ -34,6 +35,7 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 - **Bodies:** while a player is knocked out or dead, the server has a real physics body for them (`limp_body.gd`), notes where it is every tick, and the player follows those notes, so that replayed ticks agree. Clients guess with a simple slide until they hear from it.
 - **The dice tray:** not synced. Each machine rolls its own from the same seed; a pick is sent as the offer's number.
 - **Sounds:** worked out on each machine from what it sees. Only what the server alone notices, such as a hit landing, is sent, unreliably, with `Match.hear()`.
+- **Music:** the server sends which track started and how far along it is, once per track and to whoever joins. Everyone plays their own copy.
 - **Debris:** not synced. Each machine breaks its own copy of a destroyed prop, so it must never affect the game.
 - **Ragdolls:** not synced. Each machine drops its own when a player dies, so poses can differ. They are free physics. A knocked out or dead player's real position is synced: on the server, the hidden body flies by itself until something is hit, and from then on is pulled along with the server's ragdoll. On clients, a ragdoll that strays too far from the real position is steered back.
 

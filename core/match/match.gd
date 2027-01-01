@@ -20,7 +20,7 @@ const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const LOBBY_MAP := &"lobby"
 const CANNON_REACH := 2.4 ## From the middle of a player to the pig in it.
-const LOBBY_REACH := 2.4 ## For the laptop, the arcade machine, the wardrobe and the chests.
+const LOBBY_REACH := 2.4 ## For everything in the lobby that can be used.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
@@ -100,6 +100,7 @@ var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 @onready var item_holder: Node3D = $Items
 @onready var debris: Debris = $Debris
 @onready var player_holder: Node3D = $Players
+@onready var music: Music = $Music
 
 const STATS_EVERY := 5.0 ## Seconds between sends of what has been counted.
 
@@ -2292,7 +2293,7 @@ func spots_for(player: Player) -> Array[StringName]:
 	if not player.alive:
 		return []
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP:
-		return [&"Laptop", &"Arcade", &"Wardrobe", &"Chests", &"ParkourButton"]
+		return [&"Laptop", &"Arcade", &"Wardrobe", &"Chests", &"TapePlayer", &"ParkourButton"]
 	if state.is_waiting_runner(player.player_id) and map.has_node(^"Arcade"):
 		return [&"Arcade"]
 	return []
