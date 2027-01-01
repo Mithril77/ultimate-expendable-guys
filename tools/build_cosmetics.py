@@ -10092,7 +10092,15 @@ def snow_trunks():
                     cloth.add(f"pants{v}", points[v], weights[v])
             cloth.polygons.append([f"pants{v}" for v in f])
             cloth.stuff.append(PANTS)
-    cloth.clear(PANTS, .66, .98, .012, arms=False)
+    # A loose waist, and straight down from the hips and the seat, instead of in and out with his body.
+    for at in cloth.points.values():
+        if at.z > .95:
+            at.x *= 1.075
+        elif at.x > .22 and at.z > .83:
+            at.x = .219
+        if at.z < .87 and at.y < -.05:
+            at.y -= .024 if at.x > 0 else .012
+    cloth.clear(PANTS, .66, .98, .008, arms=False)
     # Inside the openings the cloth goes up to his thighs.
     low = [n for n, at in cloth.points.items() if at.z < .72]
     middle = sum((cloth.points[n] for n in low), Vector()) / len(low)
