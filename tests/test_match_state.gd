@@ -1386,6 +1386,25 @@ func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	check(not state.can_reload(r), "runners still cannot reload on Sky Switchback")
 
 
+func test_knocked_out_drop_everything_but_what_their_role_needs() -> void:
+	var state := _bvr_match(2)
+	state.next_map = &"sky_switchback"
+	state._begin_fight()
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	var b := state.builder_id
+	var r: int = state.runner_ids()[0]
+	state.players[b].alive = true
+	state.players[b].slots.assign([&"hunting_rifle", &"bat"])
+	state.players[r].slots.assign([&"hunting_rifle", &"skateboard"])
+	check(state.drop_on_knockout(b, Vector3.ZERO) and state.drop_on_knockout(r, Vector3.ZERO), "both drop something")
+	check_equal(state.players[b].slots, [&"hunting_rifle", &""])
+	check_equal(state.players[r].slots, [&"", &""])
+	state.rules = Registry.modes[&"racers"].rules
+	state.players[r].slots.assign([&"skateboard", &"bat"])
+	state.drop_on_knockout(r, Vector3.ZERO)
+	check_equal(state.players[r].slots, [&"skateboard", &""])
+
+
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 	var state := _bvr_match(4)
 	var b := state.builder_id

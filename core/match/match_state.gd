@@ -1353,6 +1353,26 @@ func drop_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
 	return true
 
 
+## Someone knocked out lets go of everything in every slot, apart from what their role can't do without: the weapon a map
+## gives its builder, and a racer's skateboard. Match puts bodies down itself. Returns true if anything was dropped.
+func drop_on_knockout(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
+	if not can_act(player_id):
+		return false
+	var map_def: MapDef = Registry.maps.get(next_map)
+	var player: Dictionary = players[player_id]
+	var dropped := false
+	for i in player.slots.size():
+		var id: StringName = player.slots[i]
+		var item: ItemDef = Registry.items.get(id)
+		if item == null or item.is_body:
+			continue
+		if rules.race and item.is_skateboard or is_builder(player_id) and map_def and id == map_def.builder_weapon:
+			continue
+		_drop(player, i, spot, yaw + i * PI / 2.0)
+		dropped = true
+	return dropped
+
+
 ## Forces a held item (such as a mount) onto the ground even when the holder is knocked out or dead.
 func release_held(player_id: int, spot: Vector3, yaw := 0.0) -> bool:
 	if not players.has(player_id):

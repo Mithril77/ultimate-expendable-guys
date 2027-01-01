@@ -756,15 +756,19 @@ func _check_carriers() -> void:
 		var threw_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0
 		if threw_off and player.crashed:
 			damage(id, Skating.CRASH_DAMAGE, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"skateboard")
-		var held := state.held_item(id)
-		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
-		var fell_off := threw_off and state.is_skating(id) and not state.rules.race # After a bad landing. Racers keep hold of their board.
-		if drop_heavy or fell_off or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
+		if player and player.is_knocked_out():
+			_commit_jetpack_fuel(id)
+			var last := state.last_uid()
+			if state.drop_on_knockout(id, player.global_position, player.rotation.y):
+				_jetpacking[id] = -2
+				_let_fall(id, last)
+				_dirty = true
+		elif state.is_riding(id) and (player == null or not state.can_act(id)):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
 				_let_fall(id, last)
 				_dirty = true
-			held = state.held_item(id)
+		var held := state.held_item(id)
 		var burden := 0 if held == null or not held.in_arms else Player.MOUNT if state.is_riding(id) else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
 		if player and burden != _hauling.get(id, 0):
 			_hauling[id] = burden
