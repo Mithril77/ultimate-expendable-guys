@@ -77,7 +77,7 @@ func _draw() -> void:
 		var def: ItemDef = Registry.items[item.id]
 		var node := game.item_holder.get_node_or_null(str(item.uid)) as Pig
 		if node and item.pig.health > 0 and item.pig.health < def.animal_health:
-			var top := 1.5 if def.is_person or def.is_mount else 0.4 if def.enemy else 0.8
+			var top := 1.5 if def.is_upright() or def.is_mount else 0.4 if def.enemy else 0.8
 			_draw_over(camera, body, node.global_position + Vector3.UP * top, float(item.pig.health) / def.animal_health)
 
 

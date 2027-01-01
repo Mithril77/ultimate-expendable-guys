@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/box_of_bones/box_of_bones.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Box of Bones"
+scene = ExtResource("scene")
+category = 1
+needs_floor = true
+is_danger = true
+spawns = &"skeleton"
+spawn_spots = PackedVector3Array(0, 0.03, -0.45)
+health = 400
+rarity = 1

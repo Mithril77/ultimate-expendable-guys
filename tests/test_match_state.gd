@@ -885,6 +885,20 @@ func test_rats_come_out_of_their_box_every_round() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> int: return item.pig.health), [Registry.items[&"rat"].animal_health, Registry.items[&"rat"].animal_health])
 
 
+func test_a_skeleton_comes_out_of_its_box() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"box_of_bones"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a box of bones")
+	map.free()
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> Array: return [item.id, item.owner, item.pig.health]), [[&"skeleton", 1, 60]])
+	check(is_equal_approx(state.items[0].at.y, 0.03 + MatchState.PIG_MIDDLE), "on its feet")
+	var punch: AttackDef = Registry.items[&"skeleton"].enemy.bite
+	check_equal([punch.damage, punch.knockout_chance], [MatchState.UNARMED.light.damage, MatchState.UNARMED.light.knockout_chance])
+
+
 func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
 	var state := _fighter_with([&"rat_grenade", &""])
 	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")

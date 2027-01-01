@@ -32,6 +32,7 @@ const CLOSE_ENOUGH := 0.8 ## Less than any bite reaches.
 const HUNTING_ACCEL := 60.0
 const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
 const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
+const CHEST := 0.8 ## Above the middle of a tall enemy.
 const PERSON_TOP := 1.15 ## Above the middle, for things that fly past her.
 
 ## See MatchState.players.
@@ -40,7 +41,9 @@ var def: ItemDef
 var nudge := Vector3.ZERO ## Server only: how fast players push it aside.
 var stuck := 0.0 ## Server only: seconds until a trap lets go of it.
 var fall_speed := 0.0 ## The most it had within the last HazardArea.FALL_MEMORY.
-var bite_wait := 0.0 ## Server only: seconds until an enemy can bite again.
+var bite_wait := 0.0 ## Server only: seconds until an enemy can bite again,
+var bite_left := 0.0 ## and until the one that it winds up for lands, or 0.
+var rise_left := 0.0 ## Server only: seconds until an enemy has put itself together.
 var thrown_from := Vector3.INF ## Server only: where it was thrown from, for 2-point baskets.
 
 var _model: PigModel
@@ -99,7 +102,7 @@ func _add_shapes() -> void:
 	capsule.height = 1.25 if def.is_mount else 1.0
 	_standing.shape = capsule
 	_standing.rotation.x = PI / 2.0
-	if def.is_person: # Upright, with its bottom as low as a pig's.
+	if def.is_upright(): # Upright, with its bottom as low as a pig's.
 		capsule.radius = 0.3
 		capsule.height = 1.6
 		_standing.rotation.x = 0.0
@@ -108,14 +111,14 @@ func _add_shapes() -> void:
 	box.size = Vector3(0.48, 0.56, 0.96) if def.is_mount else Vector3(0.44, 0.46, 0.74) # Only its body: the head and legs hang loose, see PigModel.
 	_lying.shape = box
 	_lying.position = Vector3(0, 0.22, 0.0) if def.is_mount else Vector3(0, 0.07, 0.06)
-	if def.is_person:
+	if def.is_upright():
 		var body := CapsuleShape3D.new() # Across, or it would stick in the ground when she drops.
 		body.radius = LimpBody.RADIUS
 		body.height = 1.2
 		_lying.shape = body
 		_lying.position = Vector3.ZERO
 		_lying.rotation.x = PI / 2.0
-	if def.enemy:
+	if def.enemy and not def.enemy.stands:
 		capsule.radius = def.enemy.radius
 		capsule.height = def.enemy.length
 		box.size = Vector3(def.enemy.radius * 1.4, def.enemy.radius * 1.4, def.enemy.length * 0.8)
@@ -123,7 +126,7 @@ func _add_shapes() -> void:
 	add_child(_standing)
 	add_child(_lying)
 	continuous_cd = true
-	angular_damp = PERSON_DAMP if def.is_person else 1.0
+	angular_damp = PERSON_DAMP if def.is_upright() else 1.0
 	physics_material_override = _surface
 	contact_monitor = true
 	max_contacts_reported = 8
@@ -183,18 +186,25 @@ func show_pig(now: Dictionary) -> void:
 	gravity_scale = (Player.GRAVITY if awake else Player.LIMP_GRAVITY) / float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	_standing.set_deferred(&"disabled", not awake)
 	_lying.set_deferred(&"disabled", awake)
-	_surface.friction = 0.8 if def.is_person else 0.6
-	_surface.bounce = 0.0 if awake else LimpBody.BOUNCE if def.is_person else BOUNCE
+	_surface.friction = 0.8 if def.is_upright() else 0.6
+	_surface.bounce = 0.0 if awake else LimpBody.BOUNCE if def.is_upright() else BOUNCE
+	bite_left = 0.0
 	if awake:
+		rise_left = def.enemy.rise if def.enemy else 0.0
 		_yaw = atan2(basis.z.x, basis.z.z)
 		_goal_yaw = _yaw
 		_is_walking = false
 		_next_whim = randf_range(0.5, 1.5)
 
 
-## The Princess, on her feet.
+## The Princess or a tall enemy, on their feet.
 func is_standing_person() -> bool:
-	return def.is_person and _mood == PigModel.Mood.AWAKE
+	return def.is_upright() and _mood == PigModel.Mood.AWAKE
+
+
+## Where an enemy looks from, and bites from.
+func chest() -> Vector3:
+	return position + Vector3.UP * (CHEST if is_standing_person() else 0.0)
 
 
 ## How fast it goes, on any machine.
@@ -261,7 +271,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	_last_rise = speed.y
 	if _mood == PigModel.Mood.AWAKE:
 		speed = _wander(state, speed, ground != null, Player.ICE_GRIP if surface and surface.friction < Player.ICE_FRICTION else 1.0)
-	elif def.is_person and ground and speed.length() < LimpBody.REST_SPEED: # Comes to rest instead of rolling on.
+	elif def.is_upright() and ground and speed.length() < LimpBody.REST_SPEED: # Comes to rest instead of rolling on.
 		var slower := exp(-LimpBody.REST_DAMP * state.step)
 		speed *= Vector3(slower, 1.0, slower)
 		state.angular_velocity *= slower
@@ -338,8 +348,11 @@ func _threat(at: Vector3, dangers: Array[AABB]) -> float:
 ## Stands, turns and walks as it pleases. Returns its new speed.
 func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, grip: float) -> Vector3:
 	_next_whim -= state.step
-	var hunting := def.enemy != null and _hunt(state)
-	if hunting:
+	rise_left = maxf(rise_left - state.step, 0.0)
+	var hunting := def.enemy != null and rise_left <= 0.0 and _hunt(state)
+	if rise_left > 0.0:
+		_is_walking = false
+	elif hunting:
 		pass
 	elif _next_whim <= 0.0 and def.is_person:
 		_flee(state)
@@ -386,7 +399,7 @@ func _hunt(state: PhysicsDirectBodyState3D) -> bool:
 	if _next_hunt <= 0.0:
 		_next_hunt = HUNT_EVERY
 		var game: Match = get_tree().get_first_node_in_group(&"match")
-		var prey := game.prey_near(at, def.enemy.sight) if game else null
+		var prey := game.prey_near(chest(), def.enemy.sight) if game else null
 		if prey:
 			_prey_at = prey.global_position
 			_unseen = 0.0

@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/box_of_bones/box_of_bones.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/box_of_bones/box_of_bones.png" id="texture"]
+[ext_resource type="ArrayMesh" path="res://content/props/box_of_bones/bones.res" id="bones"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/skeleton/skeleton_texture.png" id="bones_texture"]
+
+[sub_resource type="BoxShape3D" id="Crate"]
+size = Vector3(0.76, 0.42, 0.6)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="bones_mat"]
+albedo_texture = ExtResource("bones_texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="BoxOfBones" type="Node3D"]
+
+[node name="Body" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, 0.47)
+collision_layer = 4
+collision_mask = 0
+
+[node name="Crate" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.21, 0)
+shape = SubResource("Crate")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Bones" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("bones")
+surface_material_override/0 = SubResource("bones_mat")

@@ -341,6 +341,29 @@ def _(i):
 @sound("rat_bite_hit", 0.55, 2)
 def _(i): return Mix(0.4).put(burst(0.06, 1800, 7000, 60), 0, 1).put(burst(0.12, 500, 2600, 35), 0.02, 0.8).put(thump(0.12, near(110), 70, 30), 0.01, 0.5).put(squeal(0.1, near(1700), near(2600)), 0.05, 0.3).done()
 
+def bones(x, start, end, count, loud=1.0):
+    """Dry, hollow clacks."""
+    for at in np.sort(rg.uniform(start, end, count)):
+        f = rg.uniform(700, 1500)
+        x.put(modes(0.12, [(f, 1, 55), (f * 2.3, 0.6, 75), (f * 3.9, 0.35, 95)]) + 0.5 * burst(0.12, 2000, 7000, 130), at, loud * rg.uniform(0.4, 1))
+    return x
+
+@sound("bones_rattle", 0.25, 3)
+def _(i): return bones(Mix(0.5), 0, 0.25 + 0.08 * i, 4 + i).done()
+
+@sound("bones_hurt", 0.5, 2)
+def _(i): return bones(Mix(0.45).put(knock("wood", near(520), 0.12), 0, 0.8), 0, 0.18, 6).done()
+
+@sound("bones_fall", 0.6, 2)
+def _(i): return bones(bones(Mix(1.3).put(thump(0.15, 90, 50, 35), 0.05, 0.4), 0, 0.45, 20), 0.4, 1.05, 9, 0.5).done()
+
+@sound("bones_rise", 0.5)
+def _(i): # Scattered at first, and then each one clicks into place.
+    x = bones(Mix(2.1).put(whoosh(1.5, 200, 1400, 0.7), 0, 0.3), 0, 0.5, 12, 0.5)
+    for k in range(14):
+        bones(x, 0.55 + 0.088 * k, 0.56 + 0.088 * k, 1, 0.9)
+    return x.put(knock("wood", 620, 0.15), 1.78, 0.9).done()
+
 @sound("pony_whinny", 0.35, 2)
 def _(i):
     """Soft nasal whicker / snort while wandering."""

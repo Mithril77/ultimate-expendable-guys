@@ -18,7 +18,6 @@ PAD = 4  # Spare painted pixels round each face, so neighbours don't bleed in at
 SHEET = 1024
 WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
 IRON = ["120f10", "2b2728", "8d8783"]
-RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
 OLD_STONE = ["0d0d0f", "17181a", "222326", "2d2e32", "3a3b3f", "48494d", "58595d", "6a6b6f"]
 OLD_MOSS = ["10170d", "1a2614", "26361b", "354a23", "47602c", "5b7536", "728a43", "8ca056"]
@@ -176,9 +175,9 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
             np.clip(y + int(round(np.array([dx, dy, 0]) @ v)), 0, h - 1),
             np.clip(x + int(round(np.array([dx, dy, 0]) @ u)), 0, w - 1)), rgb(c))
         for drip in range(3, 6 + rng.integers(2, 14)):
-            dot(0, -drip, RUST)
+            dot(0, -drip, RUST[2])
             if drip < 6:
-                dot(1, -drip, RUST)
+                dot(1, -drip, RUST[2])
         for dx, dy in np.ndindex(6, 6):  # A square head, lit from the top left.
             if not (dx in (0, 5) and dy in (0, 5)):
                 dot(dx - 2, dy - 3, IRON[0 if dy < 2 or dx > 3 else 2 if dy > 3 and dx < 3 else 1])
@@ -2941,6 +2940,22 @@ def rat_box():
     return parts, False
 
 
+def box_of_bones():
+    """Box of Bones: a low open crate of old slats. The bones in it are made by tools/build_bone_heap.gd."""
+    wide, deep, high, thick = .37, .29, .42, .018
+    parts = []
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for turn, half, out in ((STANDING, wide, deep), (quarter @ quarter, wide, deep), (quarter, deep - thick, wide), (quarter.T, deep - thick, wide)):
+        slats = [Board([(-half, low), (half, low), (half, low + .118), (-half, low + .118)], -thick, 0, tone) for low, tone in ((.02, -.12), (.155, .04), (.29, -.03))]
+        parts.append((slats, [(np.array([s * (half - .035), low + .06, 0]), np.array([0, 0, 1])) for s in (-1, 1) for low in (.02, .155, .29)] if half == wide else [], turn, turn @ [0, 0, out]))
+    for x in (-1, 1):  # Posts in the corners, a little higher than the slats.
+        for z in (-1, 1):
+            a, b = x * (wide - thick), x * (wide - thick - .05)
+            parts.append(([Board([(min(a, b), 0), (max(a, b), 0), (max(a, b), high), (min(a, b), high)], -.025, .025, .08)], [], STANDING, np.array([0, 0, z * (deep - thick - .025)])))
+    parts.append(([Board([(-wide + thick, -deep + thick), (wide - thick, -deep + thick), (wide - thick, deep - thick), (-wide + thick, deep - thick)], -.01, .01, -.3)], [], LAID, np.array([0, .03, 0])))
+    return parts, False
+
+
 def sweep(a, b, rings, tone=0.0, stone="pony", up=(0, 1, 0), **more):
     """A Loft along the line from a to b, for parts that slant. Its rings are (how far along, x, toward `up`, radius)."""
     a, b = np.array(a, float), np.array(b, float)
@@ -3259,7 +3274,7 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
         DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
         if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")

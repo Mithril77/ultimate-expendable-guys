@@ -115,7 +115,12 @@ func attack(is_heavy: bool) -> AttackDef:
 
 ## For animals: how high their middle is above their feet.
 func animal_middle() -> float:
-	return enemy.radius if enemy else MatchState.PIG_MIDDLE
+	return enemy.radius if enemy and not enemy.stands else MatchState.PIG_MIDDLE
+
+
+## For animals: whether it stands on two feet.
+func is_upright() -> bool:
+	return is_person or enemy != null and enemy.stands
 
 
 ## Whether attacking with it throws it: a grenade by left click, the rest by right.

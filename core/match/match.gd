@@ -662,7 +662,7 @@ func _step_swing(attacker_id: int, swing: Dictionary) -> void:
 	for found in _pigs():
 		if swing.hit_pigs.any(func(hit_pig: Dictionary) -> bool: return is_same(hit_pig, found.pig)):
 			continue
-		if found.holder != attacker_id and attack.reaches(from, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE * 2.0) and attacker.can_reach(found.at):
+		if found.holder != attacker_id and attack.reaches(from, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE + (Pig.PERSON_TOP if found.body and found.body.def.enemy and found.body.is_standing_person() else MatchState.PIG_MIDDLE)) and attacker.can_reach(found.at):
 			swing.hit_pigs.append(found.pig)
 			if _strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance):
 				_confirm_hit(attacker_id)
@@ -1057,7 +1057,7 @@ func _tend_pigs(delta: float) -> void:
 ## Keeps enemies out of each other, and has them bite whoever is in reach.
 func _tend_enemy(body: Pig, delta: float) -> void:
 	body.bite_wait -= delta
-	if body.freeze or PigModel.mood_of(body.pig) != PigModel.Mood.AWAKE:
+	if body.freeze or body.rise_left > 0.0 or PigModel.mood_of(body.pig) != PigModel.Mood.AWAKE:
 		return
 	for other in item_holder.get_children():
 		if other is Pig and other != body and other.def.enemy:
@@ -1065,8 +1065,18 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 			if gap.length() < body.def.enemy.length:
 				body.nudge += gap.normalized() * 1.5
 	var bite := body.def.enemy.bite
-	var prey := prey_near(body.position, bite.reach) if body.bite_wait <= 0.0 else null
+	var winding_up := body.bite_left > 0.0
+	body.bite_left = maxf(body.bite_left - delta, 0.0)
+	if body.bite_left > 0.0 or body.bite_wait > 0.0 and not winding_up:
+		return
+	var prey := prey_near(body.chest(), bite.reach)
 	if prey == null:
+		return
+	if body.def.enemy.winds_up and not winding_up:
+		body.bite_left = bite.hit_delay
+		body.bite_wait = maxf(bite.duration, bite.cooldown)
+		hear(bite.sound_name(), body.chest())
+		_show_bite.rpc(body.name)
 		return
 	var by := 0
 	for item: Dictionary in state.items:
@@ -1078,8 +1088,8 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
 	else:
 		landed = _strike((prey as Player).player_id, bite, way, by, bite.knockout_chance, -1, false, body.def.id)
-	if landed:
-		body.bite_wait = bite.duration
+	if landed and not winding_up:
+		body.bite_wait = maxf(bite.duration, bite.cooldown)
 		body.knock(Vector3.UP * 3.0) # A little leap.
 		_show_bite.rpc(body.name)
 
