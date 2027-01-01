@@ -4,7 +4,19 @@
 [ext_resource type="PackedScene" path="res://content/items/crossbow/crossbow.tscn" id="scene"]
 [ext_resource type="PackedScene" path="res://content/items/crossbow/empty_crossbow.tscn" id="empty"]
 [ext_resource type="Texture2D" path="res://content/items/crossbow/icon.png" id="icon"]
-[ext_resource type="Resource" path="res://content/props/autocrossbow/arrow.tres" id="shot"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="shot"]
+script = ExtResource("attack")
+move = &"shoot"
+sound = &"arrow"
+damage = 45
+head_damage = 75
+hit_delay = 0.0
+duration = 0.5
+cooldown = 1.0
+knockback = 12.0
+knockout_chance = 0.25
 
 [resource]
 script = ExtResource("script")
@@ -13,7 +25,7 @@ scene = ExtResource("scene")
 empty_scene = ExtResource("empty")
 icon = ExtResource("icon")
 is_aimed = true
-light = ExtResource("shot")
+light = SubResource("shot")
 uses_ammo = true
 shots = 4
 reload_seconds = 1.5

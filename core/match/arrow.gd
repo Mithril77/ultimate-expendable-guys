@@ -47,7 +47,7 @@ static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: b
 	var arrow := Arrow.new()
 	arrow.dart = Registry.items.get(kind)
 	arrow.is_puck = kind == PUCK
-	arrow.attack = PUCK_HIT if arrow.is_puck else arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
+	arrow.attack = PUCK_HIT if arrow.is_puck else arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Registry.items[&"crossbow"].light if shot_by_hand else Match.ARROW_HIT
 	arrow._model = PUCK_MODEL.instantiate() if arrow.is_puck else arrow.dart.dart_model() if arrow.dart and not arrow.dart.is_bow else MODEL.instantiate()
 	if arrow.is_puck and shot_by_hand:
 		arrow._model.scale = Vector3.ONE * SMALL_PUCK

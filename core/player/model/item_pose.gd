@@ -141,7 +141,8 @@ const SLAP_SHOT := {
 	0.65: {turn = 50.0, arm = Vector3(-0.1, -0.5, -0.85), fore = Vector3(-0.6, 0.15, -0.75), item = Vector3(-0.7, 0.4, -0.6), face = Vector3(-0.5, 0.5, 0.7), two = 1.0},
 	1.0: HAMMER_HOLD,
 }
-## A bow, lifted and then drawn with the left hand on its string, see `_reach_handle`, and let go.
+## A bow, lifted and then drawn with the other hand on its string, and let go. All of it is played in a mirror, see `_pose_bow`:
+## the bow is in the left hand.
 const BOW_DRAWN := {turn = 72.0, arm = Vector3(-0.6, 0.06, -0.8), fore = Vector3(-0.5, 0.16, -0.87), item = Vector3(0.0, 1.0, 0.0), face = Vector3(0.0, 0.0, -1.0), left_arm = Vector3(-0.35, -0.1, 0.9), left_fore = Vector3(-0.1, 0.2, -1.0), two = 1.0}
 const BOW_CHARGE := {
 	0.0: SLING_HOLD,
@@ -277,7 +278,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var gloved := item != null and item.glove != null
 	var bow := item != null and item.is_bow
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(BOW_CHARGE if bow else SLAP_CHARGE, _charge) if _charge > 0.0 else SLING_HOLD if bow and not riding else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else _pose_at(BOW_CHARGE if bow else SLAP_CHARGE, _charge) if _charge > 0.0 else SLING_HOLD if bow else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
 	var level := facing
 	var pitched := aimed or bow and _charge > 0.0 or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:
@@ -288,7 +289,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		get_skeleton().set_bone_global_pose(root, Transform3D(spin) * get_skeleton().get_bone_global_pose(root))
 		facing = spin * facing
 	var is_left := _is_left and (item == null or gloved)
-	var turn: float = -pose.turn if is_left else pose.turn
+	var turn: float = -pose.turn if is_left or bow else pose.turn
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
 	var looking := skeleton.get_bone_global_pose(head).basis
@@ -318,6 +319,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if item == null and not is_attacking():
 			facing = level
 			return # The right arm is free to swing along.
+	if bow:
+		_pose_bow(skeleton, pose)
+		facing = level
+		return
 	if gloved and not carrying:
 		var side := "_r" if is_left else "_l"
 		var flip := Vector3(1.0 if is_left else -1.0, 1, 1)
@@ -348,31 +353,57 @@ func _process_modification_with_delta(_delta: float) -> void:
 			ahead = (facing * pose.face).slide(up).normalized()
 		_turn(skeleton, skeleton.find_bone("hand_r"), Basis(ahead, up, ahead.cross(up)) * GRIP.basis.inverse())
 		if pose.get("two", 0.0) > 0.0 and not carrying:
-			_reach_handle(skeleton, ahead * BOARD_WIDTH if item.is_skateboard else up * BowModel.NOCK_HEIGHT - ahead * BowModel.string_at(_charge) if bow else -up * LOWER_GRIP, pose.two)
+			_reach_handle(skeleton, skeleton.get_bone_global_pose(skeleton.find_bone("hand_r")) * GRIP.origin + (ahead * BOARD_WIDTH if item.is_skateboard else -up * LOWER_GRIP), pose.two)
 	facing = level
 
 
-## Brings the left hand to what the right one holds, `apart` from there.
-func _reach_handle(skeleton: Skeleton3D, apart: Vector3, weight: float) -> void:
-	var at := func(bone: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
-	var shoulder: Vector3 = at.call("upper_arm_l")
-	var upper: float = shoulder.distance_to(at.call("forearm_l"))
-	var lower: float = at.call("forearm_l").distance_to(at.call("hand_l"))
-	var grip: Vector3 = skeleton.get_bone_global_pose(skeleton.find_bone("hand_r")) * GRIP.origin + apart
+## The left hand holds the bow and the right one draws it, which leaves that free otherwise.
+func _pose_bow(skeleton: Skeleton3D, pose: Dictionary) -> void:
+	var mirror := Vector3(-1, 1, 1)
+	if pose.get("draw", 0.0) > 0.0:
+		_pose_arm(skeleton, "_r", pose.left_arm * mirror, pose.left_fore * mirror, pose.draw, false)
+		_pose_fingers(skeleton, "_r", WRAP, pose.draw)
+	_pose_fingers(skeleton, "_l", WRAP, 1.0)
+	if carrying:
+		return # That arm has their legs to hold.
+	_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, 1.0, false)
+	var up: Vector3 = (facing * (pose.item * mirror)).normalized()
+	var ahead: Vector3 = (facing * (pose.face * mirror)).slide(up).normalized()
+	var hand := skeleton.find_bone("hand_l")
+	var grip := grip_left(skeleton)
+	_turn(skeleton, hand, Basis(ahead, up, ahead.cross(up)) * grip.basis.inverse())
+	if pose.get("two", 0.0) > 0.0:
+		var nock := skeleton.get_bone_global_pose(hand) * grip.origin + up * BowModel.NOCK_HEIGHT - ahead * BowModel.string_at(_charge)
+		_reach_handle(skeleton, nock, pose.two, "_r")
+
+
+## GRIP for the left hand.
+static func grip_left(skeleton: Skeleton3D) -> Transform3D:
+	var rest := func(bone: String) -> Transform3D: return skeleton.get_bone_global_rest(skeleton.find_bone(bone))
+	var flipped := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)))
+	return rest.call("hand_l").affine_inverse() * flipped * rest.call("hand_r") * GRIP * Transform3D(Basis.from_scale(Vector3(1, 1, -1)))
+
+
+## Brings one hand to `grip`, such as further down what the other one holds.
+func _reach_handle(skeleton: Skeleton3D, grip: Vector3, weight: float, side := "_l") -> void:
+	var at := func(bone: String) -> Vector3: return skeleton.get_bone_global_pose(skeleton.find_bone(bone + side)).origin
+	var shoulder: Vector3 = at.call("upper_arm")
+	var upper: float = shoulder.distance_to(at.call("forearm"))
+	var lower: float = at.call("forearm").distance_to(at.call("hand"))
 	var gap := grip - shoulder
 	var reach := clampf(gap.length() - GRIP.origin.y, absf(upper - lower) + 0.01, upper + lower - 0.01) # The wrist stops short of it.
 	var way := gap.normalized()
 	var along := (upper * upper - lower * lower + reach * reach) / (2.0 * reach)
 	var out := (facing * _elbow_way()).slide(way).normalized() # Where the elbow goes.
 	var elbow := way * along + out * sqrt(maxf(upper * upper - along * along, 0.0))
-	_pose_arm(skeleton, "_l", facing.inverse() * elbow, facing.inverse() * (way * reach - elbow), weight, false)
-	_pose_fingers(skeleton, "_l", WRAP, weight)
+	_pose_arm(skeleton, side, facing.inverse() * elbow, facing.inverse() * (way * reach - elbow), weight, false)
+	_pose_fingers(skeleton, side, WRAP, weight)
 
 
-## A board is held close across the chest, so there the left elbow stays well out in front of it.
+## A board is held close across the chest, so there the left elbow stays well out in front of it. Bows are drawn with the right arm.
 func _elbow_way() -> Vector3:
 	if item.is_bow:
-		return Vector3(-0.7, 0.1, 1.0)
+		return Vector3(0.7, 0.1, 1.0)
 	return Vector3(-0.6, -1.0, 0.0) if not item.is_skateboard else Vector3(-0.75, -0.7, -0.7)
 
 

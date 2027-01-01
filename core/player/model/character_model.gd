@@ -265,6 +265,8 @@ func _hold(skeleton: Skeleton3D, item: ItemDef, empty := false) -> Node3D:
 		return _attach(skeleton, item, &"chest", ItemPose.ON_BACK_JETPACK, empty)
 	if item.glove:
 		return _put_on_glove(skeleton, item, false)
+	if item.is_bow:
+		return _attach(skeleton, item, &"hand_l", ItemPose.grip_left(skeleton), empty)
 	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP, empty)
 
 
@@ -294,7 +296,7 @@ func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Trans
 		Registry.cosmetics[item.id].paint(model)
 	if model is BowModel and bone == &"chest": # Or its arrow would stick out sideways.
 		model.is_loaded = false
-	if female and bone == &"hand_r":
+	if female and bone != &"chest":
 		where.origin *= HER_HAND
 	model.transform = where
 	holder.add_child(model)
