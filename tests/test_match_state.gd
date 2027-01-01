@@ -1280,6 +1280,43 @@ func test_dealing_goes_on_until_one_is_left() -> void:
 	check_equal([state.phase, state.winner()], [Phase.SCORE, 2])
 
 
+func test_last_standing_over_several_rounds() -> void:
+	var state := MatchState.new(Registry.modes[&"last_standing"].rules, LastStandingObjective.new())
+	state.change_setting(&"rounds", 3)
+	for id in [1, 2]:
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	for loser: int in [1, 2, 1]:
+		check_equal([state.phase, state.living_ids().size()], [Phase.FIGHT, 2])
+		state.tick(state.rules.countdown_seconds, Registry.props)
+		check(state.hand_out(0.0, Registry.props, {}), "round %d: dealt at once" % state.round_number)
+		state.damage(loser, 999)
+		state.tick(0.1, Registry.props)
+		check_equal(state.phase, Phase.SCORE)
+		state.tick(100.0, Registry.props)
+	check_equal([state.phase, state.round_number, state.winner()], [Phase.MATCH_OVER, 3, 2])
+	check_equal([state.players[1].score, state.players[2].score], [1, 2])
+
+
+func test_who_won_the_round() -> void:
+	var state := MatchState.new(Registry.modes[&"last_standing"].rules, LastStandingObjective.new())
+	for id in [1, 2]:
+		state.add_player(id, "P%d" % id, OUTFIT)
+	state.start_match(Registry.props)
+	check_equal(state.round_winners().size(), 0) # Both still stand.
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	state.damage(1, 999)
+	check_equal(state.round_winners(), [2])
+	state.damage(2, 999)
+	check_equal(state.round_winners().size(), 0)
+	var sides := _bvr_match(3)
+	sides._begin_fight()
+	check_equal(sides.round_winners(), [sides.builder_id])
+	sides.tick(sides.rules.countdown_seconds, Registry.props)
+	sides.finish(sides.runner_ids()[0])
+	check_equal(sides.round_winners(), sides.runner_ids())
+
+
 func test_what_is_dealt_can_be_put_away() -> void:
 	var state := MatchState.new()
 	for i in 300:

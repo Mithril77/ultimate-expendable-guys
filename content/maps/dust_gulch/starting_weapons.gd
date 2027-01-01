@@ -4,12 +4,15 @@ extends Node
 const Town := preload("res://content/maps/dust_gulch/town.gd")
 const IN_HOUSE := 3.0 ## Metres from the middle of a house that still count as starting there.
 
-var _armed: Dictionary[int, bool] = {} ## Player ids.
+var _armed: Dictionary[int, bool] = {} ## Player ids, this round.
 
 
 func _physics_process(_delta: float) -> void:
 	var game := get_tree().get_first_node_in_group(&"match") as Match
-	if game == null or game.map != get_parent() or not Session.is_online() or not multiplayer.is_server() or game.state.phase != MatchState.Phase.FIGHT:
+	if game == null or game.map != get_parent() or not Session.is_online() or not multiplayer.is_server():
+		return
+	if game.state.phase != MatchState.Phase.FIGHT:
+		_armed.clear()
 		return
 	for id: int in game.state.living_ids():
 		var player := game.get_player(id)

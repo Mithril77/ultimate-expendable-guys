@@ -179,6 +179,8 @@ func placement_limit() -> int:
 func win_goal() -> int:
 	if rules.race: # Only winning every round gets there, so all of them are raced.
 		return (rules.place_points[0] + rules.trick_points) * rules.rounds
+	if rules.deal_seconds > 0.0 and rules.rounds > 0: # The same for being the last one standing.
+		return rules.win_points * rules.rounds
 	return score_goal if rules.builder_vs_runners else rules.win_score
 
 
@@ -274,6 +276,20 @@ func winners() -> Array[int]:
 	var leader := winner()
 	if leader != 0:
 		result.append(leader)
+	return result
+
+
+## Who won the round that just ended: the last one standing, or a whole side in Builder vs Runners, where the runners need
+## someone to make it alive. Only for modes with `round_chests`.
+func round_winners() -> Array[int]:
+	var result: Array[int] = []
+	if rules.builder_vs_runners:
+		if runner_ids().any(func(id: int) -> bool: return players[id].finished and players[id].alive):
+			result.assign(runner_ids())
+		elif players.has(builder_id):
+			result.append(builder_id)
+	elif rules.deal_seconds > 0.0 and living_ids().size() == 1:
+		result.assign(living_ids())
 	return result
 
 

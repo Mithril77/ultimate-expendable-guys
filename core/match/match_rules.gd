@@ -8,7 +8,7 @@ extends Resource
 ## What a host can change on the laptop, if the mode lists it in its `settings`: what it is called there, and what there is to choose from.
 const SETTINGS: Dictionary[StringName, Dictionary] = {
 	win_score = {name = "Points to win", choices = [5, 10, 15, 20, 25, 30, 40, 50]},
-	rounds = {name = "Number of rounds", choices = [3, 5, 10, 15, 20]},
+	rounds = {name = "Number of rounds", choices = [1, 2, 3, 5, 10, 15, 20]},
 	placement_rounds = {name = "Props each per round", choices = [1, 2, 3, 4]},
 	fight_seconds = {name = "Seconds per round", choices = [60, 120, 180, 300, 600]},
 	deal_seconds = {name = "Seconds between items", choices = [5, 10, 15, 20, 30]},
@@ -58,6 +58,8 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 @export var over_seconds := 12.0
 @export var max_health := 100
 @export var win_points := 1
+## A chest for everyone who wins a round, as often as they do, instead of one for winning the match.
+@export var round_chests := false
 ## For modes with a finish: reaching it, being the first there, and each player you or your traps kill.
 @export var finish_points := 5
 @export var first_points := 1
