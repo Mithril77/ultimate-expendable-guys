@@ -72,7 +72,7 @@ func _physics_process(_delta: float) -> void:
 		if not is_ancestor_of(hit.collider):
 			game.smash_prop(hit.collider, get_meta(&"placed_by", 0))
 	var heading := global_basis * Vector3.FORWARD * signf(cos(phase))
-	game.hit_with_ball(at, heading, HIT, get_meta(&"placed_by", 0), _spared)
+	game.hit_with_ball(at, heading, HIT, get_meta(&"placed_by", 0), _spared, get_meta(&"prop_id", &""))
 
 
 ## For the preview: everywhere the ball goes.

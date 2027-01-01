@@ -88,7 +88,7 @@ func hurt(body: Node3D, game: Match) -> void:
 	var held: Dictionary = game.state.players[body.player_id].pig
 	var carried := game.carried_on(body.player_id)
 	game.hurt_held_bomb(body.player_id, ceili(PROP_DAMAGE * share), get_meta(&"placed_by", 0))
-	if game.damage(body.player_id, ceili(DAMAGE * share), push, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED):
+	if game.damage(body.player_id, ceili(DAMAGE * share), push, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED, get_meta(&"prop_id", &"")):
 		var stunned: bool = _is_living(body, game) and not body.is_knocked_out()
 		body.knock_back(push, game.state.rules.knockout_seconds if stunned else 0.0)
 	if not held.is_empty(): # Whatever they carry gets it too.

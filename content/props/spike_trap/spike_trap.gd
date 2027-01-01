@@ -21,7 +21,7 @@ func hurt(body: Node3D, game: Match) -> void:
 		is_hit = game.hurt_pig(body.pig, body, body.position, DAMAGE)
 	else:
 		is_hit = game.hurt_mount(body, DAMAGE)
-		is_hit = game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0)) or is_hit
+		is_hit = game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.NORMAL, get_meta(&"prop_id", &"")) or is_hit
 	if is_hit:
 		game.hear(&"spike", body.global_position)
 		game.splash(body.global_position + Vector3.UP * (0.0 if body is Pig else 0.7))

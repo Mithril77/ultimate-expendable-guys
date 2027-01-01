@@ -59,6 +59,10 @@ func _ready() -> void:
 		game.request_start()
 		_using_laptop = false)
 	game.changed.connect(_refresh_slots)
+	var feed := KillFeed.new()
+	add_child(feed)
+	move_child(feed, _dark.get_index()) # Goes dark with the rest.
+	game.killed.connect(feed.add)
 	var popups := AchievementPopups.new() # Last, so that it shows over the menus too.
 	add_child(popups)
 	game.achieved.connect(popups.pop)

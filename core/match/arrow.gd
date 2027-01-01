@@ -133,6 +133,11 @@ func _physics_process(delta: float) -> void:
 			_game.hit_prop_with_arrow(hit.collider, prop_damage(), by)
 
 
+## The item or prop that it came from.
+func cause() -> StringName:
+	return dart.id if dart else &"crossbow" if by_hand else &"autocrossbow"
+
+
 ## What it does to pieces and to items that can break.
 func prop_damage() -> int:
 	return attack.damage if dart else Match.ARROW_PROP_DAMAGE

@@ -1014,7 +1014,7 @@ func _run_statuses_of(holder: Dictionary, whom: Dictionary, delta: float) -> Arr
 		status.wait -= delta
 		if def.damage > 0 and status.wait <= 0.0:
 			status.wait += def.interval
-			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death}))
+			events.append(whom.merged({amount = def.damage, by = status.by, death = def.death, status = id}))
 		elif def.heal > 0 and status.wait <= 0.0:
 			status.wait += def.interval
 			holder.health = mini(rules.max_health, holder.health + def.heal)

@@ -4,6 +4,7 @@ extends Node3D
 ## Server: runs the rules, then broadcasts a full snapshot after every change.
 ## Everyone: rebuilds players and props from the latest snapshot.
 
+signal killed(who: String, cause: StringName) ## Someone died. `cause` is the item, prop or status that did it, or &"".
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
 signal achieved(achievement: StringName) ## The local player has just earned this for the first time.
@@ -568,8 +569,9 @@ func is_free_of_players(held: ItemDef, cell: Vector3i, rot: int) -> bool:
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0. `death` is how they die if this kills them.
+## `cause` is the item, prop or status that did it, for the kill feed.
 ## Returns true if it did.
-func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL) -> bool:
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL, cause := &"") -> bool:
 	if multiplayer.is_server() and state.damage(player_id, amount, by, death):
 		_dirty = true
 		var player := get_player(player_id)
@@ -581,6 +583,7 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 			var fling := (push * HAT_FLING).limit_length(HAT_FLING_LIMIT) + Vector3.UP * HAT_FLING_LIFT
 			fling += Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * HAT_FLING_SIDE
 			state.lose_hat(player_id, head, player.velocity + fling, player.rotation.y)
+			_show_kill.rpc(state.players[player_id].name, cause)
 		return true
 	return false
 
@@ -619,6 +622,7 @@ func _begin_swing(attacker_id: int, attack: AttackDef, heavy: bool, aside: float
 		hit_pigs = [],
 		hit_items = {},
 		hit_prop = false,
+		cause = state.held_item(attacker_id).id if state.held_item(attacker_id) else &"",
 	}
 	_swings[attacker_id] = swing
 	_step_swing(attacker_id, swing)
@@ -652,7 +656,7 @@ func _step_swing(attacker_id: int, swing: Dictionary) -> void:
 		var aim_y := 0.4 if target.form == Player.Form.DEAD or target.is_knocked_out() else target.body_height() * 0.6
 		if attacker.can_reach(target.global_position + Vector3.UP * aim_y):
 			swing.hit_players[id] = true
-			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance):
+			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance, -1, false, swing.cause):
 				_confirm_hit(attacker_id)
 	for found in _pigs():
 		if swing.hit_pigs.any(func(hit_pig: Dictionary) -> bool: return is_same(hit_pig, found.pig)):
@@ -750,7 +754,7 @@ func _check_carriers() -> void:
 		var player := get_player(id)
 		var threw_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0
 		if threw_off and player.crashed:
-			damage(id, Skating.CRASH_DAMAGE)
+			damage(id, Skating.CRASH_DAMAGE, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"skateboard")
 		var held := state.held_item(id)
 		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
 		var fell_off := threw_off and state.is_skating(id) and not state.rules.race # After a bad landing. Racers keep hold of their board.
@@ -822,7 +826,7 @@ func _hittable() -> Array:
 
 
 ## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
-func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false) -> bool:
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false, cause := &"") -> bool:
 	var push := direction * attack.knockback
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
@@ -833,7 +837,7 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	if hurt_held_bomb(id, bomb_hit, by) and not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position + Vector3.UP)
 		return true
-	if not damage(id, hit_damage, push, by, attack.death):
+	if not damage(id, hit_damage, push, by, attack.death, cause):
 		return false
 	var target := get_player(id)
 	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
@@ -928,7 +932,7 @@ func hurt_held_bomb(player_id: int, amount: int, by := 0) -> bool:
 
 
 ## Whatever a Wrecking Ball at `at` touches on its way along `heading`. `spared` is who it hit lately -> the tick until when.
-func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary) -> void:
+func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary, cause := &"") -> void:
 	var push_from := func(middle: Vector3) -> Vector3:
 		return (heading.normalized() + ((middle - at) * Vector3(1, 0, 1)).normalized()).normalized()
 	for id: int in _hittable():
@@ -939,7 +943,7 @@ func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, sp
 		var high := target.global_position + Vector3.UP * (0.3 if target.is_limp() else target.eye_height() - 0.1)
 		if Geometry3D.get_closest_point_to_segment(at, low, high).distance_to(at) < WreckingBall.RADIUS + 0.35:
 			spared[id] = NetworkTime.tick + WreckingBall.SPARED_TICKS
-			_strike(id, attack, push_from.call(low), by, attack.knockout_chance, FATAL)
+			_strike(id, attack, push_from.call(low), by, attack.knockout_chance, FATAL, false, cause)
 	for found in _pigs():
 		var key := str(found.body.name) if found.body else ""
 		if found.body and not found.body.freeze and spared.get(key, 0) <= NetworkTime.tick \
@@ -1068,7 +1072,7 @@ func _tend_enemy(body: Pig, delta: float) -> void:
 	if prey is Pig:
 		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
 	else:
-		landed = _strike((prey as Player).player_id, bite, way, by, bite.knockout_chance)
+		landed = _strike((prey as Player).player_id, bite, way, by, bite.knockout_chance, -1, false, body.def.id)
 	if landed:
 		body.bite_wait = bite.duration
 		body.knock(Vector3.UP * 3.0) # A little leap.
@@ -1147,6 +1151,7 @@ func _explode(first: Dictionary) -> void:
 		var blast: Dictionary = queue.pop_front()
 		var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
 		var size: BlastDef = Registry.props[blast.prop].blast if blast.has("prop") else Registry.items[blast.id].blast
+		var source: StringName = blast.prop if blast.has("prop") else blast.id
 		var deadly := size.reach * maxf(1.0 - float(state.rules.max_health) / size.damage, 0.25) # Some fire even if it can't kill.
 		_show_blast.rpc(at, size.reach, deadly)
 		var broken := _broken_prop_rids()
@@ -1164,7 +1169,7 @@ func _explode(first: Dictionary) -> void:
 			var close := maxf(1.0 - distance / size.close_reach, 0.0)
 			state.damage_held_bomb(player.player_id, ceili(size.prop_damage * strength + size.close_prop_damage * close), blast.by, chain)
 			var push := (at.direction_to(middle) * size.push + Vector3.UP * size.lift) * strength
-			if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED) or player.form == Player.Form.DEAD:
+			if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED, source) or player.form == Player.Form.DEAD:
 				var alive: bool = state.players[player.player_id].alive
 				var knocked_out := alive and not player.is_knocked_out() and randf() < strength
 				if knocked_out or not alive or player.is_limp():
@@ -1295,11 +1300,11 @@ func _run_statuses(delta: float) -> void:
 		_dirty = true
 		if event.has("blast") and event.has("player") and get_player(event.player):
 			_explode({id = event.blast, by = event.by, at = get_player(event.player).global_position + Vector3.UP})
-			damage(event.player, FATAL, Vector3.ZERO, event.by, MatchState.Death.BURNED)
+			damage(event.player, FATAL, Vector3.ZERO, event.by, MatchState.Death.BURNED, event.blast)
 		if event.amount == 0:
 			continue
 		if event.has("player"):
-			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death)
+			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status)
 			continue
 		for found in _pigs():
 			if is_same(found.pig, event.pig):
@@ -1373,7 +1378,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			nearest = from.distance_to(near[0])
 			var on_head := not target.is_limp() and near[0].y > feet.y + target.eye_height() - NECK_DROP
 			var ko := maxf(arrow.attack.head_knockout_chance, arrow.attack.knockout_chance) if on_head else arrow.attack.knockout_chance
-			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head)
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head, arrow.cause())
 			struck = target
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
@@ -1436,7 +1441,11 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
-		if _strike(id, attack, direction, by, maxf(attack.head_knockout_chance, attack.knockout_chance) if on_head else attack.knockout_chance) and id != by:
+		var thrown := &"body" # A carried player has no item of their own in the air.
+		for item: Dictionary in state.items:
+			if item.uid == uid:
+				thrown = item.id
+		if _strike(id, attack, direction, by, maxf(attack.head_knockout_chance, attack.knockout_chance) if on_head else attack.knockout_chance, -1, false, thrown) and id != by:
 			_confirm_hit(by)
 		_bounce_hat(uid, hat)
 		return true
@@ -1676,6 +1685,11 @@ func _splash(at: Vector3) -> void:
 	Dismember.splash(self, at)
 
 
+@rpc("authority", "call_local", "reliable")
+func _show_kill(who: String, cause: StringName) -> void:
+	killed.emit(who, cause)
+
+
 @rpc("authority", "call_local", "unreliable")
 func _hear(sound: StringName, at: Vector3) -> void:
 	Sfx.play(sound, at)
@@ -1824,6 +1838,7 @@ func _sync_props() -> void:
 		var node: Node3D = def.scene.instantiate()
 		node.name = key
 		node.set_meta(&"placed_by", placed.owner)
+		node.set_meta(&"prop_id", placed.id)
 		node.set_meta(&"def", def)
 		debris.prepare(def)
 		node.set_meta(&"rot", placed.rot)
