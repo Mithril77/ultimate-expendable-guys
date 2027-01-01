@@ -1957,12 +1957,13 @@ def fitted_tee(collar=(.40,) * 7, tucked=False):
                      "bust": (1.256, {"chest": 1}, ((0, .1230), (.036, .1265), (.080, .1275), (.1270, .0910))),
                      "below": (1.222, {"chest": 1}, ((0, .1200), (.036, .1230), (.080, .1215), (.1235, .0840))),
                      "low": (1.195, {"chest": .85, "spine": .15}, [(0, 0)] * 4 + [(.1165, -.010), (.104, -.062), (.063, -.078), (0, -.072)])}
-            # From there to her waist in one even curve. Row by row: how high, how far along it, and the same for what starts lower, at her side and back.
+            # From there to her waist: folding in a little under the bust, but in one even curve at its outer edges.
+            # Row by row: how high, how far along it at the edges, how far in under the bust, and how far along for what starts lower, at her side and back.
             waist = [points[f"waist{i}"].xy for i in range(7)]
             waist.insert(1, (waist[0] + waist[1]) / 2)
             above, start = [Vector(at) for at in rows["below"][2]], [Vector(at) for at in rows["low"][2]]
-            for row, z, weight, t, late in (("low", 1.195, {"chest": .85, "spine": .15}, .11, 0), ("slope", 1.163, {"chest": .55, "spine": .45}, .43, .36), ("tight", 1.128, {"chest": .2, "spine": .8}, .80, .76)):
-                rows[row] = (z, weight, [tuple(above[i].lerp(waist[i], t) if i < 4 else start[i].lerp(waist[i], late)) for i in range(8)])
+            for row, z, weight, t, fold, late in (("low", 1.195, {"chest": .85, "spine": .15}, .11, .42, 0), ("slope", 1.163, {"chest": .55, "spine": .45}, .43, .76, .36), ("tight", 1.128, {"chest": .2, "spine": .8}, .80, .94, .76)):
+                rows[row] = (z, weight, [(above[i].lerp(waist[i], t).x, above[i].lerp(waist[i], (fold, fold, fold * .8 + t * .2, t)[i]).y) if i < 4 else tuple(start[i].lerp(waist[i], late)) for i in range(8)])
         for row, (z, weight, spots) in rows.items():
             for i, (x, y) in enumerate(spots):
                 points[f"{row}{i}"], weights[f"{row}{i}"] = Vector((x, y, z)), weight
