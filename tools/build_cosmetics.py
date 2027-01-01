@@ -9352,7 +9352,7 @@ MODERN_SNOW = [("panels", SNOW_BLUSH + SNOW_CHARCOAL + SNOW_WHITE + SNOW_CHARCOA
 SNOW_PATTERN = "retro"
 SNOW_SHIRT = 2  # Which of them the shirt under an open jacket is. Black under the white one.
 snow_colors = lambda others: (None, [{"SNOW": tones} for tones in others] + [{"SNOW": tones, "SNOW_PATTERN": pattern, "SNOW_SHIRT": 1 if tones[:5] == SNOW_WHITE else 2} for pattern, tones in MODERN_SNOW])
-COLORS |= {name: snow_colors(OTHER_SNOW) for name in ("snow_jacket", "snow_pants")}
+COLORS |= {name: snow_colors(OTHER_SNOW) for name in ("snow_jacket", "snow_pants", "snow_trunks")}
 SNOW_FUR = ["8d8b8c", "aeabaa", "c9c6c2", "dddad5", "ebe9e4", "f6f5f1"]
 # The hat: shell (0-4), the goggles' frame and strap (5-9), and their glass (10-13).
 SNOW_HAT = SNOW_PURPLE + SNOW_TEAL + SNOW_GLASS
@@ -9634,8 +9634,8 @@ def snow_pants_paint(cloth, shape, boot_shape, middles, stuffs):
             if SNOW_PATTERN == "panels":  # A dark wedge that runs from the hip to a point at the knee, and another up from the cuff.
                 wedge = np.maximum(np.interp(z, (.470, .930), (0, 46)), np.interp(z, (.130, .400), (52, 0)))
                 block = np.where(np.abs(turn - 14) < wedge, 1, np.where((np.abs(turn - 14) < wedge + 4.5) & (wedge > 1), 2, 0))
-        last = z < np.interp(forward, (-.19, .11), shape["cuff"]) + .010
-        tone = np.where(last & (z > np.interp(forward, (-.19, .11), shape["cuff"]) + .002), 1, tone)
+        cuff = np.interp(forward, (-.19, .11), shape["cuff"]) - shape.get("slant", 0) * (side - .144)
+        tone = np.where((z < cuff + .010) & (z > cuff + .002), 1, tone)
         # A zip at each hip, and the waistband.
         hip = slashes(np.stack([side, forward, z], 1), front, (shape["pocket"],), .0095)
         teeth = slashes(np.stack([side, forward, z], 1), front, (shape["pocket"],), .0040)
@@ -9673,6 +9673,51 @@ def snow_pants():
     cloth.mirror()
     return cloth.result(snow_pants_paint(cloth, HIS_SNOW_LEGS, HIS_SNOW_BOOT, sorted((own[1], *own[2]) for own in legs), (PANTS, SOLE, FUR)))
 
+
+
+# With nothing hanging over them: the same boots, with a taller shaft and a fleece cuff.
+HIS_TALL_SNOW_BOOT = HIS_SNOW_BOOT | dict(rings=(("ground", -.006, -.006, *HIS_SNOW_BOOT["rings"][0][3:]), *HIS_SNOW_BOOT["rings"][1:7],
+    ("calf0", .234, .230, .167, .092, .070, -.136, body.SHIN), ("crease1", .268, .266, .163, .081, .046, -.126, body.SHIN), ("calf1", .298, .298, .159, .098, .060, -.146, body.SHIN),
+    ("crease2", .326, .326, .155, .092, .048, -.142, body.SHIN), ("cuff0", .331, .331, .154, .103, .060, -.153, body.SHIN), ("cuff1", .358, .358, .153, .107, .064, -.160, body.SHIN),
+    ("cuff2", .378, .378, .153, .097, .050, -.150, body.SHIN), ("cuff3", .362, .362, .153, .062, .020, -.100, body.SHIN)))
+HIS_TRUNKS = dict(
+    creases=((((.034, .850), (.115, .805)), ((.215, .800), (.160, .765)), ((.085, .745), (.130, .725))), (((.030, .830), (.120, .785)), ((.200, .770), (.140, .740)))),
+    crotch=.84, zigzag=.110, cuff=(.690, .690), slant=.21, pocket=((.110, .930), (.158, .868)), band=.955, cord=(.868, .955))
+
+
+def snow_trunks():
+    """Short, loose nylon swim trunks that tie in front, over bare legs in big snow boots. His legs show, so it hides nothing."""
+    legs = [("hem", .785, (.128, 0), .112, .128, body.THIGH), ("thigh", .680, (.144, .002), .112, .124, body.THIGH, .024, 0), ("over", .580, (.142, .002), .114, .133, body.THIGH)]
+    points, polygons, _, leather, weights = trousers(legs, [], None)
+    cloth = Cloth()
+    PANTS, BOOT, SOLE, FUR, LINING = range(5)
+    for f, is_boot in zip(polygons, leather):
+        if not is_boot and min(points[v].z for v in f) > .64:
+            for v in f:
+                if f"pants{v}" not in cloth.points:
+                    cloth.add(f"pants{v}", points[v], weights[v])
+            cloth.polygons.append([f"pants{v}" for v in f])
+            cloth.stuff.append(PANTS)
+    cloth.clear(PANTS, .66, .98, .012, arms=False)
+    # Inside the openings the cloth goes up to his thighs.
+    low = [n for n, at in cloth.points.items() if at.z < .72]
+    middle = sum((cloth.points[n] for n in low), Vector()) / len(low)
+    for n in low:
+        at = middle.lerp(cloth.points[n], .55)
+        cloth.add(n + "_in", (at.x, at.y, cloth.points[n].z + .018), body.THIGH)
+    for a, b in zip(low, low[1:] + low[:1]):
+        cloth.face([a, b, b + "_in", a + "_in"], LINING, middle + Vector((0, 0, 1)))
+    snow_boot(cloth, HIS_TALL_SNOW_BOOT, BOOT, SOLE, FUR)
+    cloth.clear(BOOT, .05, .33, .004, arms=False)
+    cloth.clear(FUR, .31, .36, .004, arms=False)
+    cloth.mirror()
+    outside = snow_pants_paint(cloth, HIS_TRUNKS, HIS_TALL_SNOW_BOOT, sorted((own[1], *own[2]) for own in legs), (PANTS, SOLE, FUR))
+
+    def paint(p, n, stuff):  # Dark inside, and in the gap between the legs.
+        stuff = np.where((stuff == PANTS) & (np.abs(p[:, 0]) < .014) & (p[:, 2] < .815), LINING, stuff)
+        return np.where((stuff == LINING)[:, None], dye(SNOW, np.full(len(p), 15 if SNOW_PATTERN == "retro" else 0)), outside(p, n, stuff))
+
+    return cloth.result(paint)
 
 
 def snow_ushanka():
@@ -9765,5 +9810,5 @@ def snow_ushanka():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_ushanka"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka"]:
         build(name, *globals()[name]())
