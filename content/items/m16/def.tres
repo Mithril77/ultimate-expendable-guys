@@ -16,9 +16,9 @@ head_damage = 16
 hit_delay = 0.0
 duration = 0.13
 cooldown = 0.15
-knockback = 0.0
-lifts = false
-knockout_chance = 0.0
+knockback = 2.0
+knockout_chance = 0.03
+head_knockout_chance = 0.1
 
 [resource]
 script = ExtResource("script")

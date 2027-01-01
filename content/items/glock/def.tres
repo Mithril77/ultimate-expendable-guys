@@ -11,14 +11,14 @@
 script = ExtResource("attack")
 move = &"shoot"
 sound = &"glock"
-damage = 12
-head_damage = 25
+damage = 9
+head_damage = 16
 hit_delay = 0.0
 duration = 0.12
 cooldown = 0.14
 knockback = 4.0
 knockout_chance = 0.0
-head_knockout_chance = 0.5
+head_knockout_chance = 0.25
 
 [resource]
 script = ExtResource("script")
