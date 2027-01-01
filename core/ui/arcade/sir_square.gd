@@ -1,7 +1,7 @@
 extends ArcadeGame
 ## Sir Square: a square knight runs to the beat by himself, and jumps over whatever is in the way. Hitting anything starts the level over.
 
-const GAME := "sir_square"
+const GAME := "sir_square_2" ## Another name whenever the level changes, as old results would not mean the same.
 const TILE := 16.0
 const GROUND := 140.0 ## Pixels from the top.
 const AHEAD := 5.0 ## Tiles from the left of the screen to him.
@@ -19,7 +19,9 @@ const WOOD_LIGHT := Color("b09371")
 const STEEL := Color("656a70")
 ## What is behind him, from which beat on: sky, castle.
 const SKIES: Array[Array] = [[0, Color("25272c"), Color("16161a")], [16, Color("3a2a24"), Color("271c19")],
-	[48, Color("383b41"), Color("25272c")], [64, Color("5c4233"), Color("3a2a24")], [96, Color("25272c"), Color("16161a")]]
+	[48, Color("383b41"), Color("25272c")], [64, Color("5c4233"), Color("3a2a24")], [96, Color("25272c"), Color("16161a")],
+	[108, Color("3a2a24"), Color("17110f")], [124, Color("561511"), Color("2f0b09")], [156, Color("383b41"), Color("16161a")],
+	[172, Color("6c1a15"), Color("36100d")], [204, Color("25272c"), Color("16161a")]]
 
 var _run: SirSquareRun
 var _attempt := 0
@@ -93,7 +95,11 @@ func _play(delta: float, pressed: bool) -> void:
 
 
 func _percent() -> int:
-	return 100 if _run.won else int(_run.x / SirSquareRun.FINISH * 100.0)
+	return 100 if _run.won else int(_done() * 100.0)
+
+
+func _done() -> float:
+	return minf(_run.time / (SirSquareRun.FINISH * SirSquareRun.BEAT), 1.0)
 
 
 # --- Pictures --------------------------------------------------------------
@@ -134,7 +140,7 @@ func _draw() -> void:
 	else:
 		_draw_knight()
 	draw_rect(Rect2(60, 20, 200, 4), INK)
-	draw_rect(Rect2(61, 21, 198.0 * minf(_run.x / SirSquareRun.FINISH, 1.0), 2), GOLD)
+	draw_rect(Rect2(61, 21, 198.0 * _done(), 2), GOLD)
 
 
 ## Towers far away, which go by more slowly.
@@ -175,9 +181,10 @@ func _draw_block(block: Rect2) -> void:
 
 
 func _draw_gate() -> void:
-	if not _seen(SirSquareRun.FINISH, SirSquareRun.FINISH + 20.0):
+	var finish := SirSquareRun.tile_at(SirSquareRun.FINISH)
+	if not _seen(finish, finish + 20.0):
 		return
-	var foot := _at(SirSquareRun.FINISH + 1.0, 0)
+	var foot := _at(finish + 1.0, 0)
 	draw_rect(Rect2(foot + Vector2(0, -96), Vector2(400, 96)), STEEL)
 	for i in 20:
 		draw_rect(Rect2(foot + Vector2(i * 16, -104), Vector2(9, 8)), STEEL)

@@ -6,7 +6,7 @@ signal closed
 
 ## Every game on the machine. `id` is what its best result is saved under.
 const GAMES: Array[Dictionary] = [
-	{id = "sir_square", title = "Sir Square", script = preload("res://core/ui/arcade/sir_square.gd")},
+	{id = "sir_square_2", title = "Sir Square", script = preload("res://core/ui/arcade/sir_square.gd")},
 ]
 const PIXEL := 3 ## Screen pixels to one of a game's.
 const SLIDE := 0.35
