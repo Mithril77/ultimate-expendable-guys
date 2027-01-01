@@ -1,4 +1,4 @@
-"""Every sound effect but hurt_male, hurt_female and princess_hey, _help, _hurt, _thanks and _whine, which are clips the owner supplied, made by code. The instruments follow
+"""Every sound effect but hurt_male, hurt_female and princess_hey, _help, _hurt, _thanks and _whine, which are clips the owner supplied, and the recordings near the end, made by code. The instruments follow
 StreetWizard HexBrawl's make_sounds.py, plus wood, stone and metal ones.
 
     python3 tools/build_sounds.py [name ...]     (needs numpy, scipy and ffmpeg)
@@ -230,23 +230,11 @@ def _(i): return Mix(0.3).put(whoosh(0.2, 500, 3500), 0, 1).put(cloth(0.1), 0.02
 @sound("shove", 0.4)
 def _(i): return Mix(0.45).put(whoosh(0.3, 250, 2000), 0, 1).put(cloth(0.2), 0.04, 0.35).put(grunt(125, 0.18, 0.1), 0.06, 0.5).done()
 
-@sound("swing", 0.42, 2)
-def _(i): return Mix(0.4).put(whoosh(near(0.3), 380, 4200), 0, 1).done()
-
-@sound("heavy_swing", 0.6)
-def _(i): return Mix(0.6).put(whoosh(0.4, 160, 2600, 0.5), 0, 1).put(whoosh(0.3, 900, 5500), 0.06, 0.5).put(grunt(115, 0.22, 0.2), 0.02, 0.5).done()
-
-@sound("throw", 0.4)
-def _(i): return Mix(0.45).put(whoosh(0.22, 450, 3600), 0, 1).put(whoosh(0.2, 700, 3000), 0.14, 0.4).put(cloth(0.12), 0, 0.3).done()
-
 @sound("throw_soft", 0.35)
 def _(i): return Mix(0.4).put(whoosh(0.2, 450, 3000), 0, 0.7).put(cloth(0.3), 0.03, 0.8).done()
 
 @sound("throw_soft_hit", 0.5, 2)
 def _(i): return Mix(0.4).put(burst(0.12, 700, 5000, 40), 0, 1).put(cloth(0.2), 0.02, 0.6).put(grunt(near(145), 0.14), 0.03, 0.4).done()
-
-@sound("punch_hit", 0.6, 3)
-def _(i): return Mix(0.4).put(thump(0.22, near(90), 120, 26), 0, 0.8).put(burst(0.12, 700, 4500, 45), 0, 1.6).done()
 
 @sound("shove_hit", 0.55, 2)
 def _(i): return Mix(0.5).put(thump(0.3, 60, 50, 18)).put(cloth(0.2), 0, 0.5).put(grunt(near(125, 0.1), 0.24), 0.03, 0.7).done()
@@ -422,14 +410,6 @@ def _(i): return Mix(0.6).put(cloth(0.3), 0, 0.7).put(grunt(110, 0.32, -0.15), 0
 def _(i): return Mix(0.5).put(grunt(140, 0.2, 0.1), 0, 0.8).put(whoosh(0.35, 250, 2200, 0.4), 0.02, 1).done()
 
 
-@sound("explosion", 1.0, 2)
-def _(i):
-    """Big enough to match a blast 14 m across: a crack, a long deep boom and debris raining down."""
-    x = Mix(4.5).put(burst(0.25, 1200, 9000, 26), 0, 1.0, 0.5).put(boom(3.2), 0, 1.1, 0.7).put(thump(2.2, near(26), 170, 2.4), 0, 1.5, 0.3)
-    x.put(filt(noise(3.5), [35, 240], "band") * np.exp(-tt(3.5) * 1.5), 0.05, 1.4, 0.3)
-    x.put(whoosh(1.2, 120, 1400, 0.2), 0.05, 0.6, 0.4)
-    return crumbs(x, "wood", 0.5, 3.2, 26, 150, 600, 0.22).done(2.4, 1.8)
-
 @sound("fire_jets", 0.8, 2)
 def _(i):
     """A click underfoot, then a second of roaring flame that gutters out."""
@@ -527,78 +507,6 @@ def _(i): return Mix(0.55).put(thump(0.24, near(72), 140, 22), 0, 1.2).put(burst
 @sound("bullet_land", 0.6, 2)
 def _(i): return Mix(0.45).put(knock("stone", near(900), 0.1), 0, 1.0).put(modes(0.22, [(near(2400), 0.5, 22), (near(3900), 0.3, 28)]), 0.01, 0.4).done()
 
-@sound("glock", 0.8, 2)
-def _(i):
-    """A crisp, snappy semi-auto pistol crack with a sharp slide clack."""
-    return Mix(0.45).put(burst(0.08, 1100, 9500, 42), 0, 1.25, 0.2).put(thump(0.18, near(88), 150, 22), 0, 1.1, 0.2).put(knock("metal", near(1900), 0.05), 0.025, 0.45).done(0.85, 1.2)
-
-@sound("glock_hit", 0.75, 2)
-def _(i): return Mix(0.35).put(thump(0.15, near(95), 120, 32), 0, 1.0).put(burst(0.08, 1100, 6800, 60), 0, 1.0).done()
-
-@sound("uzi", 0.6, 3)
-def _(i):
-    """One round of a burst: a short, dry pop with the bolt rattling, so that many in a row stay clear."""
-    return Mix(0.2).put(burst(0.05, 900, 7500, 60), 0, 1.2, 0.1).put(thump(0.1, near(115), 130, 38), 0, 1.0, 0.1).put(knock("metal", near(1500), 0.04), 0.03, 0.5).done(0.5, 1.2)
-
-@sound("uzi_hit", 0.5, 2)
-def _(i): return Mix(0.2).put(thump(0.1, near(120), 110, 42), 0, 1.0).put(burst(0.05, 1200, 6500, 75), 0, 0.9).done()
-
-@sound("fal", 0.88, 2)
-def _(i):
-    """A heavy self-loading rifle: a hard crack with some chest to it, then the bolt slamming home."""
-    return Mix(0.8).put(burst(0.1, 1000, 9000, 32), 0, 1.3, 0.2).put(thump(0.28, near(68), 180, 14), 0, 1.25, 0.2).put(boom(0.5), 0.01, 0.4, 0.2).put(knock("metal", near(1300), 0.06), 0.06, 0.45).done(0.7, 1.25)
-
-@sound("fal_hit", 0.82, 2)
-def _(i): return Mix(0.45).put(thump(0.2, near(80), 135, 26), 0, 1.15).put(burst(0.1, 1000, 6800, 50), 0, 1.1).done()
-
-@sound("m16", 0.68, 3)
-def _(i):
-    """One round of a burst, sharper and fuller than the uzi's."""
-    return Mix(0.3).put(burst(0.07, 1100, 9500, 46), 0, 1.3, 0.15).put(thump(0.15, near(88), 160, 26), 0, 1.1, 0.15).put(knock("metal", near(1800), 0.04), 0.035, 0.35).done(0.6, 1.2)
-
-@sound("m16_hit", 0.6, 2)
-def _(i): return Mix(0.28).put(thump(0.13, near(100), 120, 35), 0, 1.0).put(burst(0.07, 1100, 6800, 62), 0, 1.0).done()
-
-@sound("double_barrel", 0.95, 2)
-def _(i):
-    """A wide, booming blast, more roar than crack."""
-    return Mix(1.0).put(burst(0.2, 400, 6500, 18), 0, 1.4, 0.3).put(thump(0.45, near(48), 170, 9), 0, 1.45, 0.25).put(boom(0.7), 0.01, 0.7, 0.3).put(knock("metal", near(1100), 0.05), 0.02, 0.3).done(0.85, 1.35)
-
-@sound("double_barrel_hit", 0.85, 2)
-def _(i): return Mix(0.5).put(thump(0.24, near(70), 140, 22), 0, 1.2).put(burst(0.14, 700, 5500, 36), 0, 1.2).done()
-
-@sound("spas_12", 0.9, 2)
-def _(i):
-    """Tighter than the double barrel's blast, with the action cycling after it."""
-    return Mix(0.9).put(burst(0.14, 550, 7500, 25), 0, 1.35, 0.25).put(thump(0.32, near(58), 175, 12), 0, 1.35, 0.25).put(boom(0.5), 0.01, 0.5, 0.25).put(knock("metal", near(1400), 0.05), 0.09, 0.45).put(knock("metal", near(1050), 0.05), 0.17, 0.4).done(0.75, 1.3)
-
-@sound("spas_12_hit", 0.8, 2)
-def _(i): return Mix(0.45).put(thump(0.2, near(78), 135, 25), 0, 1.15).put(burst(0.12, 800, 6000, 42), 0, 1.15).done()
-
-@sound("scar", 0.74, 3)
-def _(i):
-    """One round of a burst, deeper and harder than the M16's."""
-    return Mix(0.35).put(burst(0.08, 900, 9000, 40), 0, 1.3, 0.15).put(thump(0.18, near(72), 175, 21), 0, 1.3, 0.15).put(boom(0.2), 0.005, 0.3, 0.1).put(knock("metal", near(1500), 0.04), 0.035, 0.3).done(0.65, 1.25)
-
-@sound("scar_hit", 0.65, 2)
-def _(i): return Mix(0.3).put(thump(0.15, near(88), 125, 32), 0, 1.1).put(burst(0.08, 1000, 6800, 56), 0, 1.0).done()
-
-@sound("awp", 1.0, 2)
-def _(i):
-    """The biggest shot there is: a whip crack, a deep boom that rolls away, then the bolt being worked."""
-    return Mix(1.5).put(burst(0.14, 1100, 10500, 20), 0, 1.4, 0.25).put(thump(0.55, near(42), 210, 7), 0, 1.5, 0.25).put(boom(1.1), 0.01, 0.85, 0.3).put(whoosh(0.5, 600, 5000, 0.12), 0.02, 0.5).put(knock("metal", near(1500), 0.06), 0.62, 0.3).put(knock("metal", near(1150), 0.06), 0.86, 0.35).done(0.9, 1.35)
-
-@sound("awp_hit", 0.95, 2)
-def _(i): return Mix(0.6).put(thump(0.3, near(58), 155, 18), 0, 1.35).put(burst(0.14, 900, 7000, 36), 0, 1.3).done()
-
-@sound("desert_eagle", 0.92, 2)
-def _(i):
-    """A hand cannon: a big flat bang with a heavy slide slamming behind it."""
-    return Mix(0.9).put(burst(0.11, 900, 9500, 28), 0, 1.4, 0.2).put(thump(0.34, near(60), 190, 12), 0, 1.4, 0.2).put(boom(0.55), 0.01, 0.5, 0.25).put(knock("metal", near(1700), 0.06), 0.05, 0.5).done(0.75, 1.3)
-
-@sound("desert_eagle_hit", 0.85, 2)
-def _(i): return Mix(0.45).put(thump(0.22, near(74), 145, 24), 0, 1.25).put(burst(0.11, 1000, 7000, 46), 0, 1.15).done()
-
 @sound("longbow", 0.6, 2)
 def _(i):
     """The string's deep twang, the limbs' thud and the arrow leaving."""
@@ -611,14 +519,6 @@ def _(i):
 
 @sound("longbow_hit", 0.8, 2)
 def _(i): return Mix(0.5).put(thump(0.2, near(80), 130, 26), 0, 1.1).put(knock("wood", near(480), 0.15), 0, 0.7).put(burst(0.07, 1200, 6000, 60), 0, 0.7).done()
-
-@sound("hunting_rifle", 0.95, 2)
-def _(i):
-    """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
-    return Mix(1.25).put(burst(0.12, 1200, 10000, 24), 0, 1.35, 0.2).put(thump(0.42, near(52), 200, 9), 0, 1.35, 0.2).put(boom(0.85), 0.01, 0.65, 0.25).put(whoosh(0.4, 700, 5200, 0.12), 0.02, 0.45).done(0.85, 1.3)
-
-@sound("hunting_rifle_hit", 0.9, 2)
-def _(i): return Mix(0.55).put(thump(0.26, near(65), 150, 20), 0, 1.25).put(burst(0.12, 1000, 7000, 42), 0, 1.25).done()
 
 @sound("c4_press", 0.45)
 def _(i): return Mix(0.4).put(knock("wood", 700, 0.08, 0.6), 0, 0.8).put(np.sin(2 * np.pi * 1900 * tt(0.09)) * np.exp(-tt(0.09) * 12), 0.03, 0.5).done()
@@ -695,10 +595,6 @@ for m, f in (("wood", 170), ("stone", 150), ("metal", 130)):
     @sound(f"place_{m}", 0.7)
     def _(i, m=m, f=f):
         return Mix(0.9).put(thump(0.3, 55, 80, 16), 0, 0.6).put(knock(m, f, 0.5), 0, 1.1, 0.2).put(knock(m, f * 1.5, 0.3), 0.11, 0.5, 0.2).put(knock(m, f * 1.6, 0.3), 0.2, 0.35, 0.2).done(0.6)
-
-    @sound(f"hit_{m}", 0.6, 3)
-    def _(i, m=m, f=f):
-        return crumbs(Mix(0.7).put(knock(m, near(f * 1.3, 0.1), 0.45), 0, 1, 0.15).put(thump(0.15, 80, 80, 28), 0, 0.4), m, 0.06, 0.4, 4, f * 3, f * 6, 0.18).done(0.5)
 
     @sound(f"break_{m}", 0.95, 2)
     def _(i, m=m, f=f):
@@ -1053,6 +949,50 @@ def _(i):
     fall = np.sign(np.sin(2 * np.pi * np.cumsum(90 + 620 * np.exp(-t * 9)) / SR))
     grit = np.repeat(rg.uniform(-1, 1, len(t) // 12 + 1), 12)[:len(t)]
     return (0.6 * fall + 0.8 * grit) * np.exp(-t * 8)
+
+
+# ---- recordings
+# The owner made these with ElevenLabs. The clips are in tools/sfx_source; here they are only cut and pitched.
+SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sfx_source")
+
+def clip(name, pitched=1.0, start=0.0, end=None, drive=1.0):
+    """Part of a recording, from `start` to `end` seconds of it, less any silence at the front. Above 1,
+    `pitched` makes it higher and shorter, and `drive` squashes its peaks so that it sounds louder."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(SOURCE, name + ".mp3"), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.float32).astype(float)[int(start * SR):None if end is None else int(end * SR)]
+    x = x[np.argmax(abs(x) > abs(x).max() * 0.04):]
+    x = np.interp(np.arange(0, len(x) - 1, pitched), np.arange(len(x)), x)
+    fade = min(len(x) // 3, int(SR * 0.04))
+    x[len(x) - fade:] *= np.linspace(1, 0, fade)
+    return np.tanh(x / abs(x).max() * drive)
+
+def recorded(name, level, source, pitches, start=0.0, end=None, drive=1.0):
+    """One variant for each of `pitches`. With several sources, the variants take turns."""
+    sources = [source] if isinstance(source, str) else source
+    sound(name, level, len(pitches))(lambda i: clip(sources[i % len(sources)], pitches[i], start, end, drive))
+
+# Each gun: which shot, how high, how much of its tail to keep, and how loud it and its hit are.
+for gun, source, pitched, end, level, hit in (
+        ("glock", "pistol1", 1.0, 0.45, 0.8, 0.75), ("desert_eagle", "pistol1", 0.78, 0.5, 0.92, 0.85),
+        ("uzi", "pistol1", 1.3, 0.28, 0.6, 0.5), ("m16", "rifle1", 1.12, 0.3, 0.68, 0.6),
+        ("scar", "rifle1", 0.82, 0.32, 0.74, 0.65), ("fal", "rifle1", 0.92, 0.48, 0.88, 0.82),
+        ("hunting_rifle", "sniper1", 1.1, 1.2, 0.95, 0.9), ("awp", "sniper1", 0.9, 1.25, 1.0, 0.95),
+        ("double_barrel", "shotgun1", 0.88, 0.9, 0.95, 0.85), ("spas_12", "shotgun1", 1.08, 0.75, 0.9, 0.8)):
+    shots = [0.96, 1.0, 1.04] if gun in ("uzi", "m16", "scar") else [0.97, 1.03]
+    recorded(gun, level, source, [pitched * s for s in shots], 0.0, end, 2.5)
+    recorded(gun + "_hit", hit, ["body1", "body2"], [pitched, pitched], 0.0, 0.6, 3.5)
+recorded("punch_hit", 0.6, ["body1", "body2"], [1.05, 1.0, 0.92], 0.0, 0.6, 2.5)
+# The one recording of a reload, cut into its parts, and its second click higher for a shotgun shell.
+recorded("reload_out", 0.60, "reload1", [1.0], 0.0, 0.22)
+recorded("reload_in", 0.60, "reload1", [1.0], 1.07, 1.28)
+recorded("reload_rack", 0.65, "reload1", [1.0], 2.01, 2.52)
+recorded("reload_shell", 0.55, "reload1", [1.3], 1.07, 1.28)
+recorded("explosion", 1.0, ["explosion1", "explosion2"], [1.0, 0.92], drive=6.0)
+recorded("swing", 0.42, ["whoosh1", "whoosh2"], [1.1, 1.15], drive=1.8)
+recorded("heavy_swing", 0.6, "whoosh1", [0.72], drive=1.8)
+recorded("throw", 0.4, "whoosh2", [1.0], drive=1.5)
+for m, source in (("wood", "wood1"), ("stone", "stone1"), ("metal", "metal1")):
+    recorded(f"hit_{m}", 0.6, source, [0.9, 1.0, 1.1], drive=3.0)
 
 
 def save(name, x, level, loop):

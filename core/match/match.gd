@@ -72,6 +72,7 @@ var _busy_until: Dictionary[int, int] = {}
 var _reloading: Dictionary[int, Dictionary] = {} ## On the server, who is reloading what.
 var _reload_until := 0 ## When the local player's reload ends, in milliseconds.
 var _reload_msec := 0
+var _reload_sounds: Tween
 var _cooling_until: Dictionary[Array, int] = {} ## [player id, move] -> the tick when they can do it again.
 ## Server only: active melee swings during their hit window, peer id -> swing state.
 var _swings: Dictionary[int, Dictionary] = {}
@@ -531,6 +532,25 @@ func _start_reload(id: int) -> void:
 func _show_reload(seconds: float) -> void:
 	_reload_msec = roundi(seconds * 1000.0)
 	_reload_until = Time.get_ticks_msec() + _reload_msec
+	_play_reload(seconds)
+
+
+## The clicks of the local player's own reload, spread over the time it takes. 0 stops them.
+func _play_reload(seconds: float) -> void:
+	if _reload_sounds:
+		_reload_sounds.kill()
+	var held := state.held_item(multiplayer.get_unique_id())
+	if seconds <= 0.0 or held == null or held.reload_style == &"":
+		return
+	var parts: Array[Array] = [[&"reload_out", 0.0], [&"reload_rack", seconds - 0.45]]
+	if held.reload_style == &"shells":
+		for i in floori((seconds - 1.0) / 0.35) + 1:
+			parts.append([&"reload_shell", 0.4 + i * 0.35])
+	else:
+		parts.append([&"reload_in", seconds * 0.5])
+	_reload_sounds = create_tween().set_parallel()
+	for part in parts:
+		_reload_sounds.tween_callback(Sfx.play_flat.bind(part[0])).set_delay(part[1])
 
 
 ## Starts a reload for anyone holding an empty weapon, and finishes those under way.
@@ -1785,6 +1805,7 @@ func _forget_fight() -> void:
 	_busy_until.clear() # Ticks start over with every game that is hosted.
 	_reloading.clear()
 	_reload_until = 0
+	_play_reload(0.0)
 	_cooling_until.clear()
 	_swings.clear()
 	_charging.clear()

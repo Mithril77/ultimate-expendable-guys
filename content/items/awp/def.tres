@@ -30,6 +30,7 @@ light = SubResource("shot")
 uses_ammo = true
 shots = 5
 reload_seconds = 2.6
+reload_style = &"magazine"
 bullet = ExtResource("bullet")
 scope_fov = 14.0
 spread = 5.0

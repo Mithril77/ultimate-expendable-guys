@@ -33,6 +33,7 @@ light = SubResource("shot")
 uses_ammo = true
 shots = 2
 reload_seconds = 2.4
+reload_style = &"shells"
 bullet = ExtResource("bullet")
 pellets = 8
 shot_range = 5.0

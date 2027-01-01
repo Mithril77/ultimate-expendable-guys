@@ -70,6 +70,8 @@ extends Resource
 @export var full_auto := false
 ## Seconds it takes to reload.
 @export var reload_seconds := 1.5
+## The sounds of reloading it: &"magazine", &"shells", or none.
+@export var reload_style: StringName = &""
 ## If above 0, holding right click zooms into a scope at this vertical FOV.
 @export var scope_fov := 0.0
 ## If above 0, holding right click zooms in to this vertical FOV, with no scope.
