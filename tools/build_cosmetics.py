@@ -8331,6 +8331,18 @@ def sir_square_box():
     slab("flapr", [at(WIDE, FRONT, .004), at(WIDE, BACK, .004), at(.005, BACK, .012), at(.003, FRONT, .009)], .008, FLAP)
     slab("flapl", [at(-WIDE, FRONT, .004), at(-WIDE, BACK, .004), at(-.005, BACK, .009), at(-.004, FRONT, .013)], .008, FLAP)
     slab("tape", [at(.026, FRONT + .004, .0155), at(.023, BACK - .004, .0155), at(-.025, BACK - .004, .0150), at(-.022, FRONT + .004, .0165)], .007, TAPE)
+    # The bottom flaps on both sides, hanging open over the shoulders, a little bent.
+    for title, side, drop in (("lowr", 1, .020), ("lowl", -1, .032)):
+        lines = [[place(side * WIDE * (1 + reach / WIDE), y, 0, 1) - Vector((0, 0, fall)) for y in (FRONT - .012 - narrow, BACK + .012 + narrow)] for reach, fall, narrow in ((.000, -.002, 0), (.055, drop * .42, .003), (.105, drop, .010))]
+        for r, line in enumerate(lines):
+            for k, at_ in enumerate(line):
+                cloth.add(f"{title}{r}_{k}", at_, HEAD)
+                cloth.add(f"{title}{r}_{k}_low", at_ - Vector((side * .003, 0, .006)), HEAD)
+        for r in range(2):
+            core = sum((cloth.points[f"{title}{i}_{k}{low}"] for i in (r, r + 1) for k in (0, 1) for low in ("", "_low")), Vector()) / 8
+            for names, stuff in (((f"{r}_0", f"{r}_1", f"{r + 1}_1", f"{r + 1}_0"), FLAP), ((f"{r}_0_low", f"{r}_1_low", f"{r + 1}_1_low", f"{r + 1}_0_low"), INSIDE),
+                                 ((f"{r}_0", f"{r + 1}_0", f"{r + 1}_0_low", f"{r}_0_low"), FLAP), ((f"{r}_1", f"{r + 1}_1", f"{r + 1}_1_low", f"{r}_1_low"), FLAP), *([((f"{r + 1}_0", f"{r + 1}_1", f"{r + 1}_1_low", f"{r + 1}_0_low"), FLAP)] if r else [])):
+                cloth.face([title + name for name in names], stuff, core)
     for title, y, way, down in (("tapef", FRONT, 1, .052), ("tapeb", BACK, -1, .070)):
         names = []
         for k, (x, h, out) in enumerate(((.026, .016, .011), (.024, -down, .016), (-.021, -down - .006, .016), (-.023, .0155, .011))):
@@ -8371,7 +8383,8 @@ def sir_square_box():
         eye = lambda middle, by: (np.abs(u - middle) < 3.1) & (np.abs(v - 18.5 + by) < 3.1) & ((np.abs(u - middle) < 2.1) | (np.abs(v - 18.5 + by) < 2.1))
         color = np.where(eye(2, 0) | eye(14, .8), 17 - (noise(u / 2, v) > .8), color)
         flap = 4 + (noise(x * DENSITY / 7, 4) > .75) + (n[:, 2] > .6) - (np.abs(x) < .012)
-        flap = np.where((n[:, 2] > .6) & (np.abs(x * DENSITY + 4 - 3 * noise(y * 32, 1)) < 22) & (y > FRONT - .02 - .035 * noise(x * 40, 3)), 14, flap)  # Where the red went over the edge.
+        flap = np.where((h < .1) & (np.abs(np.abs(x) - WIDE) < .009), 2, flap)  # Creased where it folds.
+        flap = np.where((h > .1) & (n[:, 2] > .6) & (np.abs(x * DENSITY + 4 - 3 * noise(y * 32, 1)) < 22) & (y > FRONT - .02 - .035 * noise(x * 40, 3)), 14, flap)  # Where the red went over the edge.
         tape = 19 + (noise(y * 40, x * 90) > .7) - (np.abs(x) > .0195)
         inner = 2 + (h < .04)
         return dye(BOX_PAINT, np.select([stuff == FLAP, stuff == TAPE, stuff == INSIDE], [flap, tape, inner], color))
@@ -8712,12 +8725,12 @@ HIS_PIG = HIS_HOODIE | dict(
           (.245, .161, -.048, .046, body.SHIN), (.190, .168, -.046, .062, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
     crotch=.775, ground=0, splay=.10, hoof=((0, .184, .070, .208, -.130), (.018, .184, .078, .216, -.138), (.060, .184, .078, .208, -.138), (.100, .182, .072, .150, -.130), (.135, .176, .062, .060, -.118), (.165, .171, .052, .020, -.104)),
     hooded=((1.500, .116, .122, -.122), (1.545, .134, .142, -.134), (1.600, .147, .152, -.146), (1.660, .153, .154, -.152), (1.740, .151, .152, -.150), (1.810, .135, .140, -.136), (1.862, .104, .108, -.106), (1.892, .062, .064, -.066), (1.904, .020, .024, -.026)),
-    opening=(1.548, 1.752, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.806, .052, .035, .046), eyes=(36, 1.838, .0125), ears=(Vector((.006, -.010, 1.858)), 1.2), tail=(.985, 1.0),
+    opening=(1.548, 1.752, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.812, .060, .040, .026), eyes=(48, 1.824, .0225), cheeks=(58, 1.640, .024), ears=(Vector((.006, -.010, 1.858)), 1.2), tail=(.985, 1.0),
     belly_patch=(1.075, .115, .165), zipper=(.900, 1.440), cuffs=(.172, 0))
 
 
 def pig_onesie(shape=HIS_PIG):
-    """A plush pig worn alone: one piece from a hood with ears and a snout down to hooves, with a zip, a pale belly and a curly tail.
+    """A plush pig worn alone: one piece from a sewn hood with floppy ears, button eyes and a felt snout down to hooves, with a zip, a pale belly and a curly tail.
     shape: everything that depends on the body, as in HIS_PIG above, and HER_PIG in build_cosmetics_female.py."""
     cloth = Cloth()
     PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, SNOUT, EYE, EAR, INNER_EAR, HOOF, TAIL = range(12)
@@ -8853,7 +8866,7 @@ def pig_onesie(shape=HIS_PIG):
         at = cloth.points[f"hood{r}_0"]
         away = Vector((at.x, 0, at.z - hole.z)).normalized()
         opening.append(at)
-        for name, out, ahead in (("roll0", .014, -.002), ("roll1", .010, .010), ("roll2", -.004, .008), ("roll3", -.007, -.008), ("roll4", -.002, -shape["face_deep"])):
+        for name, out, ahead in (("roll0", .014, -.002), ("roll1", .010, .010), ("roll2", -.004, .008), ("roll3", -.007, -.008), ("roll4", -.024, -shape["face_deep"])):
             spot = at + away * out + Vector((0, ahead, 0))
             cloth.add(f"{name}_{r}", (0 if r in (first, last) else max(spot.x, .001), spot.y, spot.z), cloth.weights[f"hood{r}_0"] if r in (first, last) else nodding(at.z))
     for r in range(first, last):
@@ -8862,52 +8875,59 @@ def pig_onesie(shape=HIS_PIG):
             cloth.face([f"roll{k}_{r}", f"roll{k}_{r + 1}", f"roll{k + 1}_{r + 1}", f"roll{k + 1}_{r}"], RIM, q - Vector((0, .004, 0)))
         cloth.face([f"roll3_{r}", f"roll3_{r + 1}", f"roll4_{r + 1}", f"roll4_{r}"], LINING, Vector((0, q.y, hole.z)), True)
 
-    # A stuffed snout over the brow, and round eyes beside it.
+    # A flat, padded felt snout over the brow, and big buttons for eyes.
     high, wide, tall, long = shape["snout"]
     start = on_hood(0, high).y
-    levels_ = ((-.020, .96), (long * .55, 1.0), (long * .88, .97), (long, .84))
-    for r, (ahead, size) in enumerate(levels_):
+    for r, (ahead, size) in enumerate(((-.022, 1.0), (long * .40, 1.04), (long * .85, .98), (long, .84))):
         for c in range(9):
             a = math.pi * c / 8
             cloth.add(f"snout{r}_{c}", (0 if c in (0, 8) else math.sin(a) * wide * size, start + ahead, high + math.cos(a) * tall * size), body.HEAD)
     for r in range(3):
         for c in range(8):
-            cloth.face([f"snout{r}_{c}", f"snout{r}_{c + 1}", f"snout{r + 1}_{c + 1}", f"snout{r + 1}_{c}"], SNOUT, (0, start + long / 2, high))
-    cloth.face([f"snout3_{c}" for c in range(9)], SNOUT, (0, start, high))
+            cloth.face([f"snout{r}_{c}", f"snout{r}_{c + 1}", f"snout{r + 1}_{c + 1}", f"snout{r + 1}_{c}"], SNOUT, (0, start + long / 3, high))
+    cloth.face([f"snout3_{c}" for c in range(9)], SNOUT, (0, start - .03, high))
     turn, z, round_ = shape["eyes"]
     eye = on_hood(turn, z)
     out = (eye - Vector((0, axis, z - .035))).normalized()
     along = out.cross(Vector((0, 0, 1))).normalized()
     up = along.cross(out)
-    for r, (size, lift) in enumerate(((1.0, -.004), (.95, .005), (.55, .011))):
-        for c in range(8):
-            a = math.tau * (c + .5) / 8
+    for r, (size, lift) in enumerate(((.92, -.008), (1.0, .006), (.90, .009), (.72, .0065))):
+        for c in range(10):
+            a = math.tau * (c + .5) / 10
             cloth.add(f"eye{r}_{c}", eye + (along * math.cos(a) + up * math.sin(a)) * round_ * size + out * lift, body.HEAD)
-    for r in range(2):
-        for c in range(8):
-            d = (c + 1) % 8
-            cloth.face([f"eye{r}_{c}", f"eye{r}_{d}", f"eye{r + 1}_{d}", f"eye{r + 1}_{c}"], EYE, eye - out * .01)
-    cloth.face([f"eye2_{c}" for c in range(8)], EYE, eye)
+    for r in range(3):
+        for c in range(10):
+            d = (c + 1) % 10
+            cloth.face([f"eye{r}_{c}", f"eye{r}_{d}", f"eye{r + 1}_{d}", f"eye{r + 1}_{c}"], EYE, eye - out * .03)
+    cloth.face([f"eye3_{c}" for c in range(10)], EYE, eye - out * .03)
 
-    # Big ears, with their tips folded forwards.
+    # Floppy felt ears: two pieces sewn together round the edge, that fold over forwards under their own weight.
     root, scale = shape["ears"]
-    rim = [Vector(at) for at in ((.040, .000, -.018), (.034, .010, .034), (.052, .030, .080), (.092, .062, .104), (.132, .088, .088), (.146, .082, .058), (.132, .044, .016), (.106, .012, -.028), (.072, -.004, -.036))]
-    rim = [root + at * scale for at in rim]
-    centre = sum(rim, Vector()) / len(rim)
-    facing = Vector((0, 1, .15)).normalized()
-    for r, (size, puff) in enumerate(((1, 0), (.84, .007), (.45, .001))):
-        for c, at in enumerate(rim):
-            cloth.add(f"ear{r}_{c}", centre.lerp(at, size) + facing * puff * scale, body.HEAD)
-            if r:
-                cloth.add(f"earback{r}_{c}", centre.lerp(at, size) - facing * (.012 + .006 * (r == 2)) * scale, body.HEAD)
-    for c in range(len(rim)):
-        d = (c + 1) % len(rim)
-        cloth.face([f"ear0_{c}", f"ear0_{d}", f"ear1_{d}", f"ear1_{c}"], EAR, centre - facing * .1)
-        cloth.face([f"ear1_{c}", f"ear1_{d}", f"ear2_{d}", f"ear2_{c}"], INNER_EAR, centre - facing * .1)
-        cloth.face([f"ear0_{c}", f"ear0_{d}", f"earback1_{d}", f"earback1_{c}"], EAR, centre + facing * .1)
-        cloth.face([f"earback1_{c}", f"earback1_{d}", f"earback2_{d}", f"earback2_{c}"], EAR, centre + facing * .1)
-    cloth.face([f"ear2_{c}" for c in range(len(rim))], INNER_EAR, centre - facing * .1)
-    cloth.face([f"earback2_{c}" for c in range(len(rim))], EAR, centre + facing * .1)
+    across = Vector((.046, -.006, -.020)) * scale
+    ear = [(Vector(at) * scale + root, size) for at, size in (((.070, -.004, -.040), 1.0), ((.082, -.004, .002), 1.14), ((.094, .004, .034), 1.10), ((.106, .024, .047), .96), ((.117, .048, .034), .74), ((.125, .064, .006), .44), ((.128, .070, -.010), .16))]
+    sewn = [[], []]
+    for r, (at, size) in enumerate(ear):
+        way = (ear[min(r + 1, len(ear) - 1)][0] - ear[max(r - 1, 0)][0]).normalized()
+        facing = way.cross(across).normalized()
+        facing = facing if r or facing.y > 0 else -facing
+        puff = .0075 * scale * min(1, size + .2)
+        for k, (side, by) in enumerate(((-1, 0), (-.62, 1), (.62, 1), (1, 0), (.62, -1), (-.62, -1))):
+            cloth.add(f"ear{r}_{k}", at + across * side * size + facing * by * puff, body.HEAD)
+        sewn[0].append(cloth.points[f"ear{r}_5"].lerp(cloth.points[f"ear{r}_0"], .15))
+        sewn[1].append(cloth.points[f"ear{r}_4"].lerp(cloth.points[f"ear{r}_3"], .15))
+    for r in range(len(ear) - 1):
+        for k in range(6):
+            d = (k + 1) % 6
+            cloth.face([f"ear{r}_{k}", f"ear{r}_{d}", f"ear{r + 1}_{d}", f"ear{r + 1}_{k}"], INNER_EAR if k < 3 else EAR, (ear[r][0] + ear[r + 1][0]) / 2)
+    cloth.face([f"ear{len(ear) - 1}_{k}" for k in range(6)], EAR, ear[-2][0])
+    # Thick thread: round the snout, the face, the ears and the cheeks, and along the seams of the hood.
+    threads = []
+    patchwork_stitches(threads, [Vector((math.sin(a) * wide * .80, start + long, high + math.cos(a) * tall * .80)) for a in np.linspace(.12, math.pi - .12, 13)], 7, .012)
+    for line in sewn:
+        patchwork_stitches(threads, line, 7, .013)
+    turn, z, cheek_size = shape["cheeks"]
+    blush = on_hood(turn, z)
+    patchwork_stitches(threads, [on_hood(94, z) for z in np.linspace(hooded[1][0] + .01, shape["eyes"][1] - .03, 12)], 9, .014)
     cloth.mirror()
 
     # The tail: a curl that starts on the seat.
@@ -8972,26 +8992,31 @@ def pig_onesie(shape=HIS_PIG):
             bend = z - high_ - slant * (side - wrist.x) - .3 * (forward - wrist.y)
             arm = np.where(np.abs(bend) < .0042, 2, arm)
         rib = np.where(np.mod(round_, 3) == 0, 1, 2) + (n[:, 2] > .5)
-        hood = plush
+        sewn_ = plate_edge(q, threads) < .0046
+        hood = 3 + shade
         hood = np.where((column == 0) & (back | (n[:, 2] > .5)) & (z > shape["opening"][1]), 2, hood)
         hood = np.where(z < shape["neck"][2][0][2] + .012, np.minimum(hood, 2), hood)
+        puff = np.linalg.norm(q - np.array(blush), axis=1)
+        hood = np.where(puff < cheek_size, 8, hood)
+        hood = np.where(sewn_, 6, hood)
         rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4)
         lining = 7 - (plate_edge(q, rim_line) > .05)
         snout = 4 + shade
         up_, across_ = z - shape["snout"][0], side
-        nostril = (n[:, 1] > .9) & ((((across_ - .36 * wide) / (.17 * wide)) ** 2 + (up_ / (.42 * tall)) ** 2) < 1)
-        snout = np.where((n[:, 1] > .9) & ~nostril & (np.hypot(across_ / wide, up_ / tall) > .74), 5, np.where(n[:, 1] > .9, 4, np.minimum(snout, 4) - (forward < start_y + .012)))
-        snout = np.where(nostril, 6, snout)
-        eyes = 13 + (n[:, 2] > .6)
-        glint = (np.abs(side - eye.x - out.x * .008 + .0035) < .0042) & (z > eye.z + .002) & (z < eye.z + .0105) & (n[:, 1] > .1)
-        eyes = np.where(glint, 19, eyes)
+        nostril = (n[:, 1] > .9) & ((((across_ - .30 * wide) / (.13 * wide)) ** 2 + (up_ / (.36 * tall)) ** 2) < 1)
+        snout = np.where(n[:, 1] > .9, 10, 9 + (n[:, 2] > -.2))
+        snout = np.where(nostril | (sewn_ & (n[:, 1] > .9)), 6, snout)  # Embroidered.
+        off = q - np.array(eye)
+        u, v = off @ np.array(along), off @ np.array(up)
+        eyes = np.where(np.hypot(u, v) > round_ * .74, 13, 14)
+        eyes = np.where((np.minimum(np.abs(u), np.abs(v)) < .0040) & (np.hypot(u, v) < round_ * .50), 1, eyes)  # Sewn on with a cross.
         hooves = 14 + (n[:, 2] > .30) + (n[:, 2] > .75) - (n[:, 2] < -.4)
         hooves = np.where(z < shape["ground"] + .018, 13, hooves)
         hooves = np.where((z - shape["ground"] > .018) & (z - shape["ground"] < .027), 15, hooves)
         foot_x = shape["hoof"][0][1] + shape["splay"] * (forward - .04)
         hooves = np.where((np.abs(side - foot_x) < .0052) & (forward > .05) & (z - shape["ground"] < .125), 13, hooves)
         tail = np.where(noise(np.floor(forward * 80), 1) > .6, 3, 4) + (n[:, 2] > .5) - (n[:, 2] < -.5)
-        ear = 3 + (n[:, 1] > .2) - (n[:, 1] < -.9) * 0
+        ear = np.where(sewn_, 6, 3 + (n[:, 2] > .42) - (n[:, 2] < -.5))
         return dye(PIG_TONES, np.select(
             [stuff == SLEEVE, stuff == CUFF, stuff == LINING, stuff == HOOD, stuff == RIM, stuff == SNOUT, stuff == EYE, stuff == EAR, stuff == INNER_EAR, stuff == HOOF, stuff == TAIL],
             [arm, rib, lining, hood, rolled, snout, eyes, ear, np.full(len(p), 8), hooves, tail], tone))
