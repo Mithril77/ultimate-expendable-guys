@@ -9,6 +9,7 @@
 script = ExtResource("script")
 display_name = "Bucket"
 slot = &"hat"
+achievement = &"play_match"
 shared = true
 hair_fit = 1
 bone = &"head"

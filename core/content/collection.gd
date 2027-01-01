@@ -9,6 +9,7 @@ const FILE := "user://collection.cfg"
 const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"extract_pig": {title = "Bring Home the Bacon", description = "Reach the finish alive with the pig."},
 	&"extract_pony": {title = "Ride Off into the Sunset", description = "Reach the finish alive with the pony."},
+	&"play_match": {title = "Kicked the Bucket", description = "Play a match to the end."},
 }
 
 
