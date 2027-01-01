@@ -14,9 +14,11 @@ const KEY := Vector2(60, 66)
 const LIT := Color("6fffe6")
 const DIM := Color("1c5952")
 const GLASS := Color("04100f")
-const ROW := 54.0
+const ROW := 72.0 ## Tall enough that the list runs off its display, so that it can be seen to scroll.
 const SCROLL_SPEED := 90.0 ## Pixels per second.
 const GAP := "     "
+## Where the middle of each band's cassette lies beside the picture, and how far it is turned, in degrees.
+const TAPES: Array[Vector3] = [Vector3(-116, 150, -8), Vector3(926, 190, 7), Vector3(-122, 348, 6), Vector3(930, 420, -9), Vector3(-112, 548, -4), Vector3(922, 610, 4)]
 
 var music: Music
 
@@ -73,7 +75,11 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override(&"separation", 0)
-	scroll.add_child(list)
+	var beside := MarginContainer.new() # Keeps a lit row apart from the scroll bar.
+	beside.size_flags_horizontal = SIZE_EXPAND_FILL
+	beside.add_theme_constant_override(&"margin_right", 9)
+	scroll.add_child(beside)
+	beside.add_child(list)
 	var names := Music.playlists()
 	for i in names.size():
 		var row := Button.new()
@@ -81,7 +87,7 @@ func _ready() -> void:
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.focus_mode = FOCUS_NONE
 		row.custom_minimum_size.y = ROW
-		row.add_theme_font_size_override(&"font_size", 36)
+		row.add_theme_font_size_override(&"font_size", 48)
 		row.add_theme_constant_override(&"outline_size", 0)
 		row.pressed.connect(func() -> void: music.choose(i))
 		list.add_child(row)
@@ -93,6 +99,8 @@ func _ready() -> void:
 	var stop := _key(front, 246, "", func() -> void: music.choose(Music.STOPPED))
 	stop.draw.connect(func() -> void: stop.draw_rect(Rect2(21, 21, 18, 18), Color("ded1b8")))
 	_key(front, 504, "Leave", closed.emit).size.x = 126
+	for i in range(1, names.size()):
+		_cassette(front, names[i], TAPES[(i - 1) % TAPES.size()])
 
 
 func _process(_delta: float) -> void:
@@ -135,6 +143,30 @@ func _light(row: Button, on: bool) -> void:
 		row.add_theme_stylebox_override(look, box)
 	for look: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color", &"font_focus_color"]:
 		row.add_theme_color_override(look, GLASS if on else LIT)
+
+
+## Painted by cassette() in tools/build_ui.py. A band without one goes without.
+func _cassette(front: Control, band: String, where: Vector3) -> void:
+	var file := "res://core/ui/theme/tape_%s.png" % band.to_snake_case()
+	if not ResourceLoader.exists(file):
+		return
+	var tape := TextureRect.new()
+	tape.texture = load(file)
+	tape.size = tape.texture.get_size()
+	tape.position = Vector2(where.x, where.y) - tape.size / 2.0
+	tape.pivot_offset = tape.size / 2.0
+	tape.rotation_degrees = where.z
+	tape.mouse_filter = MOUSE_FILTER_IGNORE
+	front.add_child(tape)
+	var label := Label.new()
+	label.text = band.to_upper()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override(&"font_size", 24)
+	label.add_theme_color_override(&"font_color", Color("17110f"))
+	label.position = Vector2(12, 12)
+	label.size = Vector2(174, 30)
+	tape.add_child(label)
 
 
 func _glass(front: Control, where: Rect2) -> Control:

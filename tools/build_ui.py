@@ -246,6 +246,42 @@ def tape_player():
         write(name, np.array(key))
 
 
+def cassette(name, shell, paper, ink, spot, emblem):
+    """A band's tape, 66 x 42 pixels, in its poster's colours. TapeMenu writes the band's name on the strip at the top."""
+    image = Image.new("RGBA", (66, 42))
+    d = ImageDraw.Draw(image)
+    shell, paper, ink, spot = [rgb(c) for c in (shell, paper, ink, spot)]
+    shade = lambda color, by: tuple(min(255, int(c * by)) for c in color)
+    black = rgb("0b0b0d")
+    d.rectangle((1, 0, 64, 41), fill=black)
+    d.rectangle((0, 1, 65, 40), fill=black)
+    d.rectangle((1, 1, 64, 40), fill=shell)
+    d.line((1, 1, 64, 1), fill=shade(shell, 1.7))
+    d.line((1, 40, 64, 40), fill=shade(shell, .6))
+    d.rectangle((4, 4, 61, 31), fill=paper)
+    d.line((4, 31, 61, 31), fill=shade(paper, .7))
+    d.rectangle((4, 14, 61, 29), fill=spot)
+    d.rectangle((4, 27, 61, 27), fill=paper)
+    d.rectangle((19, 16, 46, 25), fill=black)
+    d.rectangle((28, 18, 37, 23), fill=WOOD[2])
+    for x in (21, 39):  # The reels.
+        d.rectangle((x, 18, x + 5, 23), fill=CREAM[6])
+        d.rectangle((x + 2, 20, x + 3, 21), fill=black)
+        for corner in ((x, 18), (x + 5, 18), (x, 23), (x + 5, 23)):
+            d.point(corner, fill=black)
+    d.polygon([(16, 40), (19, 33), (46, 33), (49, 40)], fill=shade(shell, .7), outline=black)
+    for x in (22, 42):
+        d.rectangle((x, 36, x + 1, 37), fill=black)
+    for x, y in ((2, 2), (63, 2), (2, 39), (63, 39)):
+        d.point((x, y), fill=STEEL[4])
+    for left in (7, 50):  # The band's mark on either side.
+        for y, row in enumerate(emblem):
+            for x, dot in enumerate(row):
+                if dot == "#":
+                    d.point((left + x, 16 + y), fill=ink)
+    write("tape_" + name, np.array(image))
+
+
 for size, suffix in ((48, ""), (16, "_small")):
     plank("button" + suffix, size, 4)
     plank("button_hover" + suffix, size, 5)
@@ -266,3 +302,8 @@ score_block("pig", rgb("e39a9c"), ["#....#", ".####.", "######", "#.##.#", "####
 score_block("pony", rgb("a8764a"), ["...#..", "..###.", ".##.##", "######", "#..###", "..###."])
 score_block("princess", rgb("b5607a"), ["..##..", "..##..", ".####.", ".####.", "######", "######"])
 tape_player()
+cassette("void_casserole", "4b2a6e", "cfbea0", "120c1c", "f08a3c", ["....#....", ".#..#..#.", "..#####..", ".##...##.", "##..#..##", ".##...##.", "..#####..", ".#..#..#.", "....#...."])
+cassette("rat_tribunal", "2a1214", "c4b8a2", "1b181a", "a83a26", ["##.....##", "###...###", ".#######.", ".#.###.#.", ".#######.", "..#####..", "...###...", "....#....", "........."])
+cassette("goosefist", "17120f", "f4ead0", "17120f", "e8b436", ["..###....", ".##.##...", "####.#...", "...##....", "...##..##", "..######.", "..#####..", "...###...", "...#.#..."])
+cassette("sir_mildew", "17243d", "e6dcc0", "17243d", "58b39a", ["..#####..", ".#######.", ".#######.", ".#.....#.", ".###.###.", ".###.###.", ".###.###.", "..##.##..", "..##.##.."])
+cassette("wizard_tax", "3d1a1f", "e6dcc0", "17110f", "b0705c", ["....##...", "...###...", "...####..", "..#####..", "..#####..", ".#######.", ".#######.", "#########", "........."])
