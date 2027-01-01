@@ -185,7 +185,7 @@
 | Skeleton | 60 health, moves at 3.5 m/s, notices players in plain sight within 10 m and gives up 2 s after losing them. A punch is like a player's: 15 damage with a 10% chance of a knockout. It lands 0.25 s after it starts, within 1.3 m, at most once every 1.3 s. Takes 1 s to put itself together, and does nothing until then. Hops up to 1.1 m. The crate has 400 health |
 | Zombie | Like the Skeleton, but takes 1.5 s to climb out of the ground or get up, and every hit infects |
 | Autocrossbow | One arrow a second, 60 m/s, from 0.8 m up, so they can be jumped but do hit pigs. 75 damage and 12 m/s of knockback to players and pigs, 25 damage to pieces. Kills count for whoever placed it. Only goes on flat surfaces |
-| Hockey Launcher | One puck every 5 s, 90 m/s, from 0.7 m up, with 0.8 s of beeps and laser before it. 20 damage, a certain knockout and 14 m/s of knockback to players and animals, 20 damage to pieces |
+| Hockey Launcher | One puck every 5 s, 90 m/s, from 0.3 m up, with 0.8 s of beeps and laser before it. 20 damage, a certain knockout and 14 m/s of knockback to players and animals, 20 damage to pieces |
 | Magic Flying Platform | 3.5 m/s on average, with a 1 s stop at either end |
 | Wrecking Ball | 80 damage and 26 m/s of knockback. Swings 60 degrees to either side, there and back in 4 s. Leaves whoever it hit alone for 1 s |
 | Spinning Blade | 100 damage. One turn takes 2.5 s. 2500 health |

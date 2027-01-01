@@ -2649,41 +2649,35 @@ def puck():
     return puck_parts((0, 0, .18), .1), False, PROPS / "hockey_launcher", 256
 
 
-STICK_PIVOT = np.array([0, 1.7, -.33])  # Where the Hockey Launcher's stick swings from. Hanging straight down, it touches the puck.
-
-
 def hockey_stick():
-    """The Hockey Launcher's stick, hanging from its axle at the origin. Its blade hits towards -Z."""
+    """The Hockey Launcher's stick, which turns round the top of its tower, the origin here. It reaches to -X, and its blade hits towards -Z."""
     ahead = (0, 0, -1)
-    parts = [limb((.3, .05, 0), (.17, -1.0, 0), .035, .024, .1, None, ahead),
-        limb((.302, .07, 0), (.285, -.07, 0), .06, .055, .05, "steel", ahead),
-        limb((.206, -.71, 0), (.18, -.92, 0), .04, .029, .1, "red", ahead),
-        limb((.21, -.995, 0), (-.2, -.995, 0), .055, .02, .15, "black", ahead)]
+    parts = [limb((0, -.05, 0), (0, .05, 0), .13, .13, .05, "steel", ahead),
+        limb((-.1, 0, 0), (-.25, 0, 0), .045, .045, -.05, "steel", ahead),
+        limb((-.19, .07, 0), (-.44, -.63, 0), .035, .024, .1, None, ahead),
+        limb((-.33, -.32, 0), (-.405, -.53, 0), .04, .029, .1, "red", ahead),
+        limb((-.40, -.605, 0), (-.79, -.605, 0), .055, .02, .15, "black", ahead)]
     return parts, False, PROPS / "hockey_launcher", 256
 
 
 def hockey_launcher():
-    """Hockey Launcher: a slab of rink with a puck on it, and a frame over it that a stick swings from, see hockey_stick().
-    2 m square and 1.95 m tall. The puck lies 0.7 m up, low enough to hit a pig, and flies towards -Z."""
+    """Hockey Launcher: a strip of rink on a low platform with a puck on it, and a little white tower beside it that turns a stick, see hockey_stick().
+    2 m square and 1.15 m tall. The puck lies flat, 0.3 m up, and flies towards -Z."""
     up, ahead = (0, 1, 0), (0, 0, -1)
-    high, axle = STICK_PIVOT[1:]
-    parts = [limb((0, .19, 0), (0, .52, 0), .36, .66, .05, "enamel", ahead),
-        limb((0, .58, .72), (0, .58, -.78), .41, .06, .12, "ice", up)]
-    for z, half, paint in ((-.2, .035, "red"), (.3, .03, "hockey blue")):  # Lines across the ice and down its sides.
-        parts.append(limb((0, .516, z), (0, .643, z), .413, half, .1, paint, ahead))
-    parts.append(limb((0, .24, 0), (0, .32, 0), .364, .664, .1, "red", ahead))
-    for s in (-1, 1):
-        for way in (-1, 1):
-            parts.append(limb((s * .5, .17, axle + way * .33), (s * .5, high, axle + way * .03), .05, .04, .05 * way, None, (s, 0, 0)))
-        parts.append(limb((s * .5, .8, axle - .2), (s * .5, .8, axle + .2), .045, .03, -.05, None, (s, 0, 0)))
-        parts.append(limb((s * .5, high - .09, axle), (s * .5, high + .07, axle), .075, .08, .05, "steel", ahead))
-    parts.append(limb((-.5, high, axle), (.5, high, axle), .032, .032, .05, "steel", ahead))  # The axle.
-    parts.append(limb((.5, high + .07, axle), (.5, high + .11, axle), .07, .07, -.05, "steel", ahead))  # The warning light.
-    parts.append(limb((.5, high + .11, axle), (.5, high + .23, axle), (.06, .045), .05, .3, "red", ahead))
-    for n in range(7):  # Spare pucks beside the ice.
-        parts += puck_parts((-.64, .25 + .13 * n, .32), (.05, .2, .1)[n % 3])
-    for x, z in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        parts.append(limb((-.64 + .155 * x, .17, .32 + .155 * z), (-.64 + .155 * x, 1.2, .32 + .155 * z), .018, .018, .05, "steel", ahead))
+    parts = [limb((0, .2, .84), (0, .2, -.95), .38, .03, .12, "ice", up)]
+    for z, half, paint in ((-.05, .03, "red"), (.4, .025, "hockey blue")):  # Lines across the ice.
+        parts.append(limb((-.382, .203, z), (.382, .203, z), half, .03, .1, paint, up))
+    x, z = .6, -.3  # The tower.
+    parts.append(limb((x, .17, z), (x, .25, z), .16, .16, -.05, "steel", ahead))
+    parts.append(limb((x, .25, z), (x, .85, z), .12, .12, .06, "enamel", ahead))
+    for y, tall, paint in ((.36, .05, "hockey blue"), (.7, .07, "red")):
+        parts.append(limb((x, y, z), (x, y + tall, z), .124, .124, .1, paint, ahead))
+    parts.append(limb((x, .95, z), (x, .99, z), .08, .08, -.05, "steel", ahead))  # The warning light.
+    parts.append(limb((x, .99, z), (x, 1.12, z), (.065, .045), .055, .3, "red", ahead))
+    for n in range(4):  # Spare pucks.
+        parts += puck_parts((-.58, .25 + .13 * n, .3), (.05, .2, .1)[n % 3])
+    for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+        parts.append(limb((-.58 + .155 * a, .17, .3 + .155 * b), (-.58 + .155 * a, .82, .3 + .155 * b), .018, .018, .05, "steel", ahead))
     return parts + octagon(.2), False
 
 

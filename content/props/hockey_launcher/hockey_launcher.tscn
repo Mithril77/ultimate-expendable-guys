@@ -10,17 +10,11 @@
 [sub_resource type="ConvexPolygonShape3D" id="base"]
 points = PackedVector3Array(0.97, 0, 0.4018, 0.97, 0.2, 0.4018, 0.4018, 0, 0.97, 0.4018, 0.2, 0.97, -0.4018, 0, 0.97, -0.4018, 0.2, 0.97, -0.97, 0, 0.4018, -0.97, 0.2, 0.4018, -0.97, 0, -0.4018, -0.97, 0.2, -0.4018, -0.4018, 0, -0.97, -0.4018, 0.2, -0.97, 0.4018, 0, -0.97, 0.4018, 0.2, -0.97, 0.97, 0, -0.4018, 0.97, 0.2, -0.4018)
 
-[sub_resource type="BoxShape3D" id="ice"]
-size = Vector3(0.82, 0.45, 1.5)
-
-[sub_resource type="BoxShape3D" id="post"]
-size = Vector3(0.12, 1.6, 0.3)
-
-[sub_resource type="BoxShape3D" id="axle"]
-size = Vector3(1.1, 0.14, 0.14)
+[sub_resource type="BoxShape3D" id="tower"]
+size = Vector3(0.28, 0.9, 0.28)
 
 [sub_resource type="BoxShape3D" id="spares"]
-size = Vector3(0.36, 1.0, 0.36)
+size = Vector3(0.36, 0.6, 0.36)
 
 [sub_resource type="StandardMaterial3D" id="mat"]
 albedo_texture = ExtResource("texture")
@@ -42,24 +36,12 @@ collision_mask = 0
 [node name="Base" type="CollisionShape3D" parent="Body"]
 shape = SubResource("base")
 
-[node name="Ice" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0.415, -0.03)
-shape = SubResource("ice")
-
-[node name="Left" type="CollisionShape3D" parent="Body"]
-position = Vector3(-0.5, 0.97, -0.33)
-shape = SubResource("post")
-
-[node name="Right" type="CollisionShape3D" parent="Body"]
-position = Vector3(0.5, 0.97, -0.33)
-shape = SubResource("post")
-
-[node name="Axle" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 1.7, -0.33)
-shape = SubResource("axle")
+[node name="Tower" type="CollisionShape3D" parent="Body"]
+position = Vector3(0.6, 0.65, -0.3)
+shape = SubResource("tower")
 
 [node name="Spares" type="CollisionShape3D" parent="Body"]
-position = Vector3(-0.64, 0.68, 0.32)
+position = Vector3(-0.58, 0.5, 0.3)
 shape = SubResource("spares")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
@@ -67,12 +49,12 @@ mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
 
 [node name="Muzzle" type="Marker3D" parent="."]
-position = Vector3(0, 0.7, -0.71)
+position = Vector3(0, 0.295, -0.68)
 
 [node name="Stick" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.96891242, 0.24740396, 0, -0.24740396, 0.96891242, 0, 1.7, -0.33)
+transform = Transform3D(0.93937271, 0, 0.34289781, 0, 1, 0, -0.34289781, 0, 0.93937271, 0.6, 0.9, -0.3)
 mesh = ExtResource("stick_mesh")
 surface_material_override/0 = SubResource("stick_mat")
 
 [node name="Puck" parent="." instance=ExtResource("puck")]
-position = Vector3(0, 0.7, -0.71)
+position = Vector3(0, 0.295, -0.68)
