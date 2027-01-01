@@ -1587,10 +1587,16 @@ def stockings(cloth, stuff, start):
             cloth.face(["leg_" + called[v] for v in f], stuff, core if at.z < .86 else (0, 0, .96))
 
 
+def waistband_weight(z):
+    """For a waistband that goes on above a skirt, up under the top she wears with it."""
+    spine = float(np.interp(z, (.965, 1.0, 1.025, 1.063, 1.095), (.12, .35, .55, .78, 1)))
+    return {"hips": 1 - spine, "spine": spine} if spine < 1 else {"spine": 1}
+
+
 def ragged_skirt():
     """Two layers of torn skirt over woollen stockings and a pair of tall boots. The skirt swings on ten strips of bones, below the hips."""
     cloth = Cloth()
-    OVER, UNDER, LINING, BOOT, STOCKING = range(5)
+    OVER, UNDER, LINING, BOOT, STOCKING, BELT = range(6)
     COLUMNS = 20
     figure = BVHTree.FromPolygons([Vector(v) for v in female.verts] + [Vector((-v.x, v.y, v.z)) for v in female.verts],
                                   [f for i, f in enumerate(body.faces) if all(set(body.weights[v]) & {"hips", "spine", "thigh"} for v in f)] +
@@ -1656,6 +1662,15 @@ def ragged_skirt():
         for c in range(COLUMNS):  # Closes the waist, onto her skin.
             d = (c + 1) % COLUMNS
             cloth.face([f"{layer}0_{c}", f"{layer}0_{d}", f"{layer}0_{d}_in", f"{layer}0_{c}_in"], stuff, (0, -.004, start - .5))
+    # A strip of leather, tied in front. Thin, and high enough to be hidden by the bodice's sash.
+    place = lambda turn, up, out: spot(turn / 360 * COLUMNS, 1.010 + up, .004 + out)
+    cosmetics.belt(cloth, "belt", BELT, place, lambda at: waistband_weight(at.z), .011, .005, 30)
+    wide = Vector((1, 0, 0))
+    cosmetics.ribbon(cloth, "knot", BELT, [(place(0, up, out), wide * .009, Vector((0, 1, 0))) for up, out in ((.014, .004), (.008, .010), (-.008, .010), (-.014, .004))], waistband_weight(1.010))
+    for name, x, low in (("long", .007, .966), ("short", -.008, .976)):
+        ends = [spot(0, z, out) + wide * x * by for z, out, by in ((1.000, .009, .6), ((1.000 + low) / 2, .012, 1.3), (low, .012, 1.9))]
+        cosmetics.ribbon(cloth, name, BELT, [(at, wide * .005, Vector((0, 1, 0))) for at in ends], [weight(0, max(at.z, .951)) for at in ends], .003)
+    belted = cloth.edges[BELT]
     skirt = dict(cloth.points), dict(cloth.weights), dict(cloth.sway), cloth.polygons, cloth.stuff, cloth.bones
 
     cloth = Cloth()
@@ -1708,7 +1723,8 @@ def ragged_skirt():
         hide = np.where((z > .372) & (np.abs(n[:, 2]) < .8), 3, hide)
         hide = np.where((z > .180) & (z < .215) & (chance(np.floor((column + deep) / 3), 5) > .5) & ~laces, 1, hide)  # Creased at the ankle.
         hide = np.where(z < .0205, 0, hide)
-        return np.where((stuff == BOOT)[:, None], cosmetics.dye(BOOTS, hide), cosmetics.dye(cosmetics.SKIRT, tone))
+        hide = np.where(stuff == BELT, np.minimum(cosmetics.north_leather(p, n, belted, False) + 1, 4), hide)
+        return np.where(((stuff == BOOT) | (stuff == BELT))[:, None], cosmetics.dye(BOOTS, hide), cosmetics.dye(cosmetics.SKIRT, tone))
 
     return cloth.result(paint)
 
@@ -2715,7 +2731,7 @@ def peasant_skirt():
 
     # The skirt goes all the way round. The apron lies on it in front, in the same folds, longest in the middle.
     APRON_HEM = (.47, .39, .345, .315, .300, .295, .300, .310, .335, .37, .45)
-    layers = {"skirt": (range(COLUMNS), (1.094, 1.050, 1.000, .950, .890, .780, .640, .490, .320), .007, SKIRT), "apron": (range(-5, 6), (1.090, 1.048, .998, .945, .885, .780, .640, .490), .013, APRON)}
+    layers = {"skirt": (range(COLUMNS), (1.118, 1.094, 1.050, 1.000, .950, .890, .780, .640, .490, .320), .007, SKIRT), "apron": (range(-5, 6), (1.116, 1.090, 1.048, .998, .945, .885, .780, .640, .490), .013, APRON)}
     for layer, (columns, levels, out, stuff) in layers.items():
         for i in range(len(levels) + 1):
             for c in columns:
@@ -2723,7 +2739,7 @@ def peasant_skirt():
                 if layer == "apron" and i < len(levels):
                     z = max(z, APRON_HEM[c + 5] + .02 * (len(levels) - i))
                 sway = float(np.interp(z, (.12, .70), (.010, 0)))
-                at = spot(c, z, out - float(np.interp(z, (1.0, 1.06), (0, .001))))
+                at = spot(c, z, out - float(np.interp(z, (1.0, 1.06), (0, .001))) - float(np.interp(z, (1.050, 1.090, 1.116), (0, .005, .006) if layer == "apron" else (0, 0, .002))))  # Close to her under the bodice.
                 cloth.add(f"{layer}{i}_{c}", at, weight(c, z), sway)
                 cloth.add(f"{layer}{i}_{c}_in", at + (Vector((0, -.004, z)) - at).normalized() * .005, weight(c, z), sway)
         joined = [(c, (c + 1) % COLUMNS) for c in columns] if layer == "skirt" else list(zip(columns, columns[1:]))
@@ -2800,6 +2816,10 @@ def peasant_skirt():
                     if mark != ".":
                         here = (above == start + 8 - line) & (np.mod(u + start, 14) == x) & ((start == 3) | (np.abs(offset) > reach))
                         linen = np.where(here, 12 if mark == "#" else 13, linen)
+        # The waistband, stitched in gold over skirt and apron alike. The bodice hides all of it.
+        up = np.floor((z - 1.080) * cosmetics.DENSITY)
+        band = np.select([up == 0, up == 2, up >= 4], [6, np.where(np.mod(np.floor(round_ * 3), 3) == 0, 13, 8), 10], 9)
+        cloth_, linen = np.where(up >= 0, band, cloth_), np.where(up >= 0, band, linen)
         boot = 16 + (n[:, 2] > .45) - (n[:, 2] < -.3)
         boot = np.where((np.floor((forward - .110) * cosmetics.DENSITY + .5) == 0) & (z > .024) & (z < .075), 14, boot)
         laces = (n[:, 1] > .3) & (side > .030) & (side < .064) & (z > .075) & (z < .185)
@@ -3486,18 +3506,18 @@ def ranger_skirt():
     for c in range(10):
         cloth.strip(f"skirt{c}", [spot(c * 3, z, .010) for z in JOINTS])
     # The waist goes all the way round, down to under the belt.
-    waist = ((1.094, .006), (1.045, .010), (1.000, .012), (.955, .013), (.912, .014))
+    waist = ((1.107, .003), (1.094, .006), (1.045, .010), (1.000, .012), (.955, .013), (.912, .014))
     for i, (z, out) in enumerate(waist):
         for c in range(COLUMNS):
             fold = (.5 - c % 2) * float(np.interp(z, (.94, 1.0, 1.08), (0, .005, .001)))  # Gathered.
             cloth.add(f"yoke{i}_{c}", spot(c, z, out + fold), weight(c, max(z, .936)))
-            if i in (0, 4):
-                cloth.add(f"yoke{i}_{c}_in", spot(c, z, .002), weight(c, max(z, .936)))
+            if i in (0, 5):
+                cloth.add(f"yoke{i}_{c}_in", spot(c, z, .002 if i else -.001), weight(c, max(z, .936)))
     for c in range(COLUMNS):
         d = (c + 1) % COLUMNS
-        for i in range(4):
+        for i in range(5):
             cloth.face(f"yoke{i}_{c} yoke{i}_{d} yoke{i + 1}_{d} yoke{i + 1}_{c}", SKIRT, (0, -.004, waist[i + 1][0]))
-        for i, z in ((0, .5), (4, 1.5)):
+        for i, z in ((0, .5), (5, 1.5)):
             cloth.face(f"yoke{i}_{c} yoke{i}_{d} yoke{i}_{d}_in yoke{i}_{c}_in", SKIRT, (0, -.004, z))
     # The wrap: from an edge that slants from the buckle to her right, round behind her, to her left hip.
     edge_at = lambda z: float(np.interp(z, (.20, .60, .930), (2.6, .9, -2.6)))
@@ -3641,6 +3661,10 @@ def ranger_skirt():
         # The waist: gathers of uneven length under the corset.
         tuck = np.floor(round_ * 2)
         cloth_ = np.where((stuff == SKIRT) & (z > 1.060 - .100 * chance(tuck, 9)) & (chance(tuck, 5) > .45), 8, cloth_)
+        # A band of studded leather like the belt's, all of it hidden by the corset.
+        up = np.floor((z - 1.080) * cosmetics.DENSITY)
+        band = np.select([up == 0, up == 2], [12, np.where(np.mod(np.floor(round_ * 3), 6) == 0, 18, 15)], 14)
+        cloth_ = np.where((stuff == SKIRT) & (up >= 0), band, cloth_)
         bag = 14 + (n[:, 2] > .4) - (n[:, 2] < -.4)
         bag = np.where(z > .902, 15, bag)
         bag = np.where(np.abs(z - .901) < .0042, 12, bag)
@@ -5243,7 +5267,7 @@ def northern_drape(turn, z, out=0.0, folded=True):
 def northern_skirt():
     """A long teal skirt, open at her left over a longer linen one, with silver embroidery along its edge and hem, over soft tall boots."""
     cloth = Cloth()
-    TEAL, LINEN, LINING, STOCKING, BOOT, SOLE = range(6)
+    TEAL, LINEN, LINING, STOCKING, BOOT, SOLE, BAND = range(7)
     JOINTS = (.930, .690, .450, .215)
 
     def weight(turn, z):
@@ -5282,6 +5306,15 @@ def northern_skirt():
     piece("wool", LEVELS, lambda r, c: START(LEVELS[r]) if c == 0 else 360 + STOP(LEVELS[r]) if c == len(turns) + 1 else turns[c - 1], len(turns) + 2, .008, TEAL)
     edge = [cloth.points[f"wool{r}_0"].copy() for r in range(len(LEVELS))]
     hem = [cloth.points[f"wool{len(LEVELS) - 1}_{c}"].copy() for c in range(len(turns) + 2)]
+    # The waistband goes on up from there, close enough to her to stay under the corset.
+    rows = ((.994, 0), (1.005, .001), (1.034, 0), (1.033, -.005))
+    for r, (z, out) in enumerate(rows):
+        for c in range(30):
+            cloth.add(f"band{r}_{c}", northern_drape(c * 12, z, out + (0, .002, .006, .006)[r] * max(0, math.cos(math.radians(min(abs(c * 12 - 140), abs(c * 12 - 220)) * 2))) ** 2 * (60 < c * 12 < 300), False), waistband_weight(z))  # Further out over the hollows behind.
+    for r in range(3):
+        for c in range(30):
+            d = (c + 1) % 30
+            cloth.face(f"band{r}_{c} band{r}_{d} band{r + 1}_{d} band{r + 1}_{c}", BAND, (0, -.004, .9 if r == 2 else 1.01))
     skirt = cloth
 
     cloth = Cloth()
@@ -5326,8 +5359,11 @@ def northern_skirt():
         boot = np.where((np.mod(rows + np.floor(side * 60), 9) == 0) & (z > .10) & (z < .24) & (n[:, 1] < .5), 1, boot)
         boot = np.where((np.floor((forward - .110) * cosmetics.DENSITY + .5) == 0) & (z > .024) & (z < .072) | (z > .326), 1, boot)
         boot = np.where((column == 6) & (n[:, 1] > .2) & (z > .08), 1, boot)
+        up = np.floor((z - 1.003) * cosmetics.DENSITY)
+        bead = (up == 2) & (np.mod(np.floor(round_ * 3), 3) != 0)
+        band = np.where(bead[:, None], cosmetics.dye(cosmetics.NORTH_THREAD, np.full(len(p), 2)), cosmetics.dye(cosmetics.NORTH_TEAL, np.select([up <= 0, up >= 3], [0, 3], 1)))
         result = wool
-        for own, color in ((LINEN, cosmetics.dye(cosmetics.NORTH_CREAM, linen)), (LINING, cosmetics.dye(cosmetics.NORTH_CREAM, 1 + (z < .3))), (STOCKING, cosmetics.dye(cosmetics.NORTH_TEAL, 2 - (np.mod(column + deep, 3) == 0))), (BOOT, cosmetics.dye(cosmetics.NORTH_BOOT, boot)), (SOLE, cosmetics.dye(cosmetics.NORTH_BOOT, np.zeros(len(p))))):
+        for own, color in ((BAND, band), (LINEN, cosmetics.dye(cosmetics.NORTH_CREAM, linen)), (LINING, cosmetics.dye(cosmetics.NORTH_CREAM, 1 + (z < .3))), (STOCKING, cosmetics.dye(cosmetics.NORTH_TEAL, 2 - (np.mod(column + deep, 3) == 0))), (BOOT, cosmetics.dye(cosmetics.NORTH_BOOT, boot)), (SOLE, cosmetics.dye(cosmetics.NORTH_BOOT, np.zeros(len(p))))):
             result = np.where((stuff == own)[:, None], color, result)
         return result
 
