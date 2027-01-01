@@ -27,9 +27,9 @@ const ENEMIES: Dictionary[Kind, Dictionary] = {
 }
 const UPGRADES: Dictionary[StringName, Dictionary] = {
 	mud = {name = "Mud Balls", text = "One more ball"},
-	oink = {name = "Big Oink", text = "Shoves them off"},
+	oink = {name = "Big Oink", text = "Pushes back"},
 	apples = {name = "Apples", text = "Circle the pig"},
-	stink = {name = "Stink", text = "Burns in its trail"},
+	stink = {name = "Stink", text = "Foul trail"},
 	trotters = {name = "Trotters", text = "Runs faster"},
 	hide = {name = "Thick Hide", text = "More health"},
 	snout = {name = "Snout", text = "Sniffs further"},

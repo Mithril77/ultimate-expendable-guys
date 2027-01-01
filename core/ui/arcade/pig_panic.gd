@@ -38,7 +38,7 @@ const PICTURES: Dictionary[StringName, Array] = {
 	trotter = [".kkkk..", ".kppk..", ".kppk..", ".kpppk.", "kppppdk", "knnknnk", "kkkkkkk"],
 	snout = [".kkkkkkk.", "kpppppppk", "kpnppp.pk", "kpnpppnpk", "kpnpppnpk", "kpppppppk", ".kkkkkkk."],
 	temper = ["kk...kk", "krk.krk", ".kakak.", "..kak..", ".kakak.", "krk.krk", "kk...kk"],
-	oink = ["..k....k.", "k..k....k", ".k.k.k..k", ".k.k.k..k", ".k.k.k..k", "k..k....k", "..k....k."],
+	oink = ["..w....w.", "w..w....w", ".w.w.w..w", ".w.w.w..w", ".w.w.w..w", "w..w....w", "..w....w."],
 	stink = ["..o...o..", ".o...o...", "..o...o..", "...o...o.", "..o...o..", ".kkkkkkk.", "kmmmmmmmk"],
 }
 const UPGRADE_PICTURES: Dictionary[StringName, StringName] = {mud = &"ball", oink = &"oink", apples = &"apple", stink = &"stink", trotters = &"trotter",
@@ -227,6 +227,8 @@ func _draw() -> void:
 	for i in _run.level_of(&"apples"):
 		draw_texture(_textures[&"apple"][0], (_run.apple_at(i) - Vector2(3.5, 3.5)).round())
 	_draw_fence(PigPanicRun.PEN.end.y + 8.0)
+	if not _run.dead:
+		_draw_health()
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(60, 20, 200, 4), INK)
 	draw_rect(Rect2(61, 21, 198.0 * minf(float(_run.acorns) / _run.acorns_needed(), 1.0), 2), GOLD)
@@ -243,6 +245,11 @@ func _draw_pig(beat: int) -> void:
 		return
 	var at := _run.pig + Vector2(0, 5)
 	_stand(&"pig", at, _run.facing, beat % 2 if _run.moving else 0, Color(1, 0.45, 0.4) if _run.hurt > 0.0 and int(_run.hurt * 20.0) % 2 else Color.WHITE)
+
+
+## Over everything in the pen, so that it can always be read.
+func _draw_health() -> void:
+	var at := _run.pig + Vector2(0, 5)
 	var bar := Rect2((at + Vector2(-9, 4)).round(), Vector2(18, 4))
 	draw_rect(bar, INK)
 	var share := _run.health / _run.max_health
