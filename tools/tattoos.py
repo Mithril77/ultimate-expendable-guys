@@ -1,0 +1,293 @@
+"""The tattoos of the Tattooed Skin, drawn as ink on flat sheets in metres and then wrapped round the body.
+
+Front and back of the trunk are seen straight on. Arms and legs are unrolled: across is how far round the limb a spot is,
+0 on the outside and more towards the front. Everything is placed on his body; `Sheet.warp` moves it to where it goes on hers,
+without thinning the lines.
+"""
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+FINE = 2  # The ink is this many times finer than the rest of the game's pixels, or the line work wouldn't read.
+DOTS = 1280  # Per metre of a sheet, before it is brought down to the texture's pixels.
+INK = np.array([30, 27, 34])
+LINE, THIN = .0050, .0034
+SOLID, FAINT = 255, 130
+
+
+def curve(*points, closed=False, steps=12):
+    """A smooth line through the points."""
+    p = np.array(points, float)
+    p = np.vstack([p[-1], p, p[:2]]) if closed else np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    t = np.linspace(0, 1, steps, endpoint=False)[:, None]
+    parts = [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t**2 + (3 * b - a - 3 * c + d) * t**3) for a, b, c, d in zip(p, p[1:], p[2:], p[3:])]
+    return np.vstack(parts + ([] if closed else [p[-2:-1]]))
+
+
+def spiral(x, y, size, start, turns):
+    """From the outside in, starting at an angle in degrees. Negative turns go clockwise."""
+    t = np.linspace(0, 1, 40)
+    angle = np.radians(start) + t * turns * 2 * np.pi
+    return np.stack([x + size * (1 - .85 * t) * np.cos(angle), y + size * (1 - .85 * t) * np.sin(angle)], 1)
+
+
+class Sheet:
+    def __init__(self, wide, low, high, warp=lambda p: p):
+        self.wide, self.low, self.high, self.warp = wide, low, high, warp
+        self.image = Image.new("L", (int(2 * wide * DOTS), int((high - low) * DOTS)))
+        self.pen = ImageDraw.Draw(self.image)
+
+    def dots(self, points):
+        return (self.warp(np.array(points, float)) - [-self.wide, self.low]) * DOTS
+
+    def fill(self, points, tone=0):
+        self.pen.polygon([tuple(p) for p in self.dots(points)], fill=tone)
+
+    def line(self, points, thick=LINE, tone=SOLID, start=1.0, end=1.0, swell=0.0):
+        """A stroke whose ends can be thinner, by share of its thickness."""
+        p = self.dots(points)
+        for i in range(len(p) - 1):
+            t = (i + .5) / (len(p) - 1)
+            share = np.interp(t, (0, .45, 1), (start, 1, end)) + swell * np.sin(np.pi * t)
+            r = max(thick * DOTS * share / 2, .5)
+            way = (p[i + 1] - p[i]) / max(np.linalg.norm(p[i + 1] - p[i]), 1e-6) * r
+            off = np.array([-way[1], way[0]])
+            self.pen.polygon([tuple(q) for q in (p[i] + off, p[i + 1] + off, p[i + 1] - off, p[i] - off)], fill=tone)
+            self.pen.ellipse((*(p[i] - r), *(p[i] + r)), fill=tone)
+
+    def dot(self, x, y, size, tone=SOLID):
+        (a, b), = self.dots([(x, y)])
+        self.pen.ellipse((a - size * DOTS, b - size * DOTS, a + size * DOTS, b + size * DOTS), fill=tone)
+
+    def tendril(self, *points, thick=.010):
+        """A black lash that swells in the middle and ends in a point."""
+        self.line(curve(*points), thick, start=.25, end=.25)
+
+    def leaf(self, x, y, angle, length, width, bend=0.0, tone=0, veins=1):
+        """A petal or leaf from its root: outlined, with shading lines that start at the root."""
+        way = np.radians(angle)
+        along, across = np.array([np.cos(way), np.sin(way)]), np.array([-np.sin(way), np.cos(way)])
+        put = lambda l, w: np.array([x, y]) + along * l * length + across * (w * width / 2 + bend * length * l * l)
+        edge = curve(put(0, 0), put(.3, .75), put(.7, 1), put(.97, .35), put(1, -.1), put(.75, -1), put(.3, -.7), closed=True)
+        self.fill(edge, tone)
+        for w in np.linspace(-.5, .5, veins) if veins > 1 else (0,) * veins:
+            self.line(curve(put(.06, w * .3), put(.4, w), put(.72, w * 1.1)), THIN, FAINT, end=.5)
+        self.line(np.vstack([edge, edge[:1]]), LINE * .85)
+
+    def flower(self, x, y, size, turn=0.0):
+        """A peony in three rings of petals."""
+        for count, length, width, offset, veins, tone in ((7, 1.0, .88, 0, 3, 0), (5, .70, .72, 24, 2, 25), (4, .42, .50, 50, 0, 70)):
+            for i in range(count):
+                self.leaf(x, y, turn + offset + i * 360 / count, size * length * (1 - .10 * (i % 2)), size * width, .12, tone, veins)
+        self.dot(x, y, size * .15)
+        for i in range(6):
+            a = np.radians(turn + i * 60)
+            self.dot(x + size * .27 * np.cos(a), y + size * .27 * np.sin(a), .0024)
+
+    def acanthus(self, *points, size=.05, lobes=6, curl=1, both=True):
+        """A scrolling leaf: lobes along a curve, from the root to a curled end."""
+        spine = curve(*points)
+        for i in range(lobes):
+            t = i / lobes
+            at = int(t * (len(spine) - 2))
+            way = np.degrees(np.arctan2(*(spine[at + 1] - spine[at])[::-1]))
+            long = size * (1 - .45 * t)
+            for side in (1, -1) if both else (curl,):
+                self.leaf(*spine[at], way + side * 46, long, long * .46, -side * .32, 0, 1)
+        self.line(spine, LINE * 1.5, start=1.3, end=.6)
+        x, y = spine[-1]
+        way = np.degrees(np.arctan2(*(spine[-1] - spine[-3])[::-1]))
+        r, a = size * .30, np.radians(way + 90 * curl)
+        self.line(spiral(x + r * np.cos(a), y + r * np.sin(a), r, way - 90 * curl, 1.2 * curl), LINE * 1.2, end=.9)
+
+    def cross(self, x, y, tall):
+        """An ornament like a compass needle: long points up and down, short ones beside, and curls between."""
+        for dx, dy in ((0, 1), (0, -1), (.56, 0), (-.56, 0)):
+            tip = np.array([dx, dy]) * tall / 2
+            self.line([(x, y), (x + tip[0], y + tip[1])], LINE * 1.2, end=.4)
+        for end in (1, -1):
+            for side in (1, -1):
+                self.line(curve((x, y + end * tall * .30), (x + side * tall * .12, y + end * tall * .22), (x + side * tall * .13, y + end * tall * .10)), LINE * .9, end=.6)
+        self.fill([(x, y + tall * .10), (x + tall * .08, y), (x, y - tall * .10), (x - tall * .08, y)], SOLID)
+
+    def mirror(self):
+        """Makes the left half match the right."""
+        half = self.image.width // 2
+        right = self.image.crop((half, 0, self.image.width, self.image.height))
+        self.image.paste(right.transpose(Image.FLIP_LEFT_RIGHT), (self.image.width - half - right.width, 0))
+        return self
+
+    def at(self, u, v):
+        """How much ink is at each spot, in a few flat steps, like the rest of the paint."""
+        size = DOTS / 128 / FINE
+        ink = np.asarray(self.image.filter(ImageFilter.BoxBlur((size - 1) / 2)), float) / 255
+        x, y = ((u + self.wide) * DOTS).astype(int), ((v - self.low) * DOTS).astype(int)
+        inside = (x >= 0) & (y >= 0) & (x < self.image.width) & (y < self.image.height)
+        return np.where(inside, ink[np.clip(y, 0, self.image.height - 1), np.clip(x, 0, self.image.width - 1)], 0)
+
+
+def front(warp):
+    """A needle cross on the breastbone, an ornament with flowers under the chest, and another cross below the navel."""
+    s = Sheet(.26, .75, 1.55, warp)
+    # Flowers out to the ribs, with lashes that hang from them.
+    s.tendril((.085, 1.245), (.100, 1.190), (.088, 1.135), (.062, 1.112))
+    s.tendril((.105, 1.245), (.126, 1.195), (.120, 1.150), thick=.008)
+    for angle, long in ((-100, .075), (-72, .085), (-46, .080)):
+        s.leaf(.070, 1.268, angle, long, .030, .14, 0, 1)
+    s.flower(.128, 1.262, .050, 15)
+    s.tendril((.040, 1.290), (.095, 1.318), (.150, 1.312), (.188, 1.335), thick=.007)
+    # The ornament between them.
+    s.fill(curve((0, 1.325), (.030, 1.275), (.040, 1.235), (.022, 1.195), (0, 1.155)), 60)
+    s.line(curve((.010, 1.375), (.020, 1.335), (.046, 1.292), (.080, 1.285)), LINE * 1.5, start=.5, end=.5)
+    s.line(curve((0, 1.325), (.030, 1.275), (.040, 1.235), (.022, 1.195), (0, 1.150)), LINE * 1.3)
+    s.line(spiral(.050, 1.222, .015, 150, -1.1), LINE * 1.2)
+    s.line(spiral(.034, 1.180, .012, 150, -1.1), LINE * 1.1)
+    s.fill([(0, 1.285), (.014, 1.255), (0, 1.222), (-.014, 1.255)], SOLID)
+    s.fill([(0, 1.268), (.005, 1.255), (0, 1.240), (-.005, 1.255)])
+    s.line([(0, 1.160), (0, 1.100)], LINE * 1.2, end=.5)
+    s.dot(0, 1.136, .0060)
+    # Collarbones.
+    s.tendril((.030, 1.440), (.085, 1.466), (.165, 1.456), thick=.008)
+    s.acanthus((.172, 1.385), (.140, 1.425), (.075, 1.428), size=.044, lobes=3, curl=1)
+    s.cross(0, 1.415, .125)
+    s.cross(0, .998, .120)
+    return s.mirror()
+
+
+def back(warp):
+    """A sword down the spine with bat wings, in scrolls of acanthus."""
+    s = Sheet(.26, .75, 1.55, warp)
+    s.tendril((.040, 1.080), (.085, 1.120), (.098, 1.170), (.070, 1.215), thick=.014)
+    s.tendril((.120, 1.010), (.152, 1.060), (.140, 1.120), thick=.010)
+    s.acanthus((.020, 1.180), (.050, 1.235), (.110, 1.262), size=.046, lobes=4, curl=1)
+    s.acanthus((.175, .900), (.120, .985), (.060, 1.045), (.042, 1.110), (.075, 1.160), size=.062, lobes=7, curl=-1)
+    # The wing: fingers from the wrist, and the skin between them darker towards the sword.
+    wrist, tips = (.105, 1.452), ((.196, 1.300), (.150, 1.262), (.092, 1.252), (.026, 1.290))
+    edge = [(.020, 1.400), (.060, 1.418), wrist, (.160, 1.425), (.188, 1.370), tips[0]]
+    for a, b in zip(tips, tips[1:]):
+        edge += [((a[0] + b[0]) / 2 + (wrist[0] - (a[0] + b[0]) / 2) * .30, (a[1] + b[1]) / 2 + (wrist[1] - (a[1] + b[1]) / 2) * .30), b]
+    s.fill(edge, 165)
+    for share in (.35, .5, .65, .8):
+        s.line(curve(*[(wrist[0] + (x - wrist[0]) * share, wrist[1] + (y - wrist[1]) * share) for x, y in tips]), THIN, 255)
+    s.line(edge + edge[:1], LINE)
+    for (x, y), bow in zip(tips, (.040, .022, .004, -.012)):
+        bone = curve(wrist, ((wrist[0] + x) / 2 + bow, (wrist[1] + y) / 2 + .012), (x, y))
+        s.line(bone, .0125, end=.5)
+        s.line(bone, .0058, 0, end=.2)
+    arm = curve((.020, 1.395), (.060, 1.408), wrist)
+    s.line(arm, .0150)
+    s.line(arm, .0070, 0)
+    s.line(curve(wrist, (.112, 1.478), (.102, 1.492)), .010, end=.3)
+    # The sword: a bare blade, and a black cross in a carved frame.
+    s.fill([(-.019, 1.240), (.019, 1.240), (.019, 1.035), (0, .975), (-.019, 1.035)])
+    s.line([(.019, 1.240), (.019, 1.035), (0, .975)], LINE * 1.2)
+    s.line([(0, 1.230), (0, 1.010)], THIN, FAINT)
+    frame = curve((0, 1.505), (.016, 1.478), (.022, 1.430), (.034, 1.402), (.085, 1.404), (.112, 1.386), (.085, 1.366), (.040, 1.366), (.026, 1.330), (.026, 1.262), (.030, 1.236), (0, 1.205))
+    s.fill(np.vstack([frame, frame[::-1] * [-1, 1]]))
+    s.line(frame, LINE * 1.3)
+    s.fill([(-.011, 1.475), (.011, 1.475), (.011, 1.394), (.078, 1.394), (.078, 1.376), (.011, 1.376), (.011, 1.245), (-.011, 1.245)], SOLID)
+    return s.mirror()
+
+
+def leg(warp):
+    """Peonies over the hip and down the thigh with black lashes, then scrolls round the shin."""
+    s = Sheet(.34, .05, 1.10, warp)
+    for path in (((.010, .960), (.040, 1.010), (.080, 1.035)), ((-.010, .960), (-.030, 1.020), (-.075, 1.040)), ((.040, .760), (.075, .700), (.060, .630), (.030, .600)), ((.010, .745), (.030, .680), (.008, .610)), ((-.060, .760), (-.095, .700), (-.080, .640))):
+        s.tendril(*path, thick=.012)
+    for x, y, angle, long in ((.060, .935, 40, .085), (.070, .905, 12, .080), (-.060, .935, 140, .085), (-.070, .890, 175, .085), (.060, .770, -30, .085), (-.050, .745, -130, .085), (-.010, .740, -92, .090)):
+        s.leaf(x, y, angle, long, .038, .16, 60, 2)
+    s.flower(-.055, .800, .070, 40)
+    s.flower(.020, .880, .088, 10)
+    s.flower(.055, .775, .052, 70)
+    s.acanthus((-.120, .560), (-.100, .640), (-.135, .720), size=.045, lobes=4, curl=1)
+    # Below the knee.
+    s.acanthus((.085, .130), (.070, .230), (.095, .330), (.075, .430), size=.050, lobes=6, curl=-1)
+    s.acanthus((-.040, .150), (-.075, .250), (-.040, .340), (-.085, .420), size=.052, lobes=6, curl=1)
+    s.tendril((.020, .170), (.008, .260), (.014, .350), (-.006, .440), thick=.011)
+    s.acanthus((.150, .590), (.172, .670), (.135, .745), (.165, .810), size=.046, lobes=5, curl=-1)
+    s.cross(.105, .525, .105)
+    return s
+
+
+def arm(warp, flowers):
+    """One sleeve. Down is how far below the shoulder a spot is, and below 0 from there to the hand."""
+    s = Sheet(.20, -.72, .12, warp)
+    if flowers:
+        s.tendril((.020, -.110), (.050, -.170), (.030, -.225), thick=.010)
+        s.tendril((-.020, -.110), (-.045, -.160), (-.030, -.215), thick=.009)
+        for x, y, angle in ((.030, -.010, 50), (-.030, -.010, 130), (.030, -.085, -35), (-.030, -.085, -145), (0, -.100, -92)):
+            s.leaf(x, y, angle, .062, .030, .14, 60, 1)
+        s.flower(0, -.045, .064, 20)
+        s.flower(.010, -.330, .046, 0)
+        s.acanthus((-.010, -.375), (.020, -.430), (-.010, -.490), size=.036, lobes=5, curl=1)
+        s.tendril((-.040, -.300), (-.055, -.360), (-.035, -.430), thick=.009)
+    else:
+        s.acanthus((.000, -.215), (.030, -.130), (-.015, -.050), (.020, .025), size=.052, lobes=7, curl=-1)
+        s.tendril((-.045, -.200), (-.062, -.120), (-.045, -.040), thick=.011)
+        s.tendril((.055, -.190), (.072, -.120), (.055, -.060), thick=.009)
+        s.acanthus((.000, -.495), (-.025, -.420), (.015, -.350), (-.010, -.290), size=.042, lobes=6, curl=1)
+        s.tendril((.045, -.460), (.056, -.390), (.040, -.320), thick=.009)
+    s.tendril((.085, -.215), (.105, -.140), (.085, -.060), thick=.010)
+    s.tendril((-.085, -.215), (-.105, -.140), (-.085, -.060), thick=.010)
+    s.tendril((.075, -.470), (.092, -.390), (.070, -.300), thick=.009)
+    s.cross(0, -.255, .095)
+    for y in (-.508, -.520):  # A band at the wrist.
+        s.line([(-.2, y), (.2, y)], LINE)
+    s.cross(0, -.580, .090)
+    return s
+
+
+def tattooed(joints, widths, heights, on_arm):
+    """What gives the ink at spots on a body. joints are its arm and leg, from the top down; widths are how wide its trunk, legs and
+    arms are next to his, and heights where on it his heights are."""
+    trunk = lambda p: np.stack([p[:, 0] * widths[0], np.interp(p[:, 1], *heights)], 1)
+    thin = lambda wide: lambda p: p * [wide, 1]
+    sheets = front(trunk), back(trunk), leg(thin(widths[1])), arm(thin(widths[2]), True), arm(thin(widths[2]), False)
+    arms, legs = (np.array(joints[name], float) for name in ("arm", "leg"))
+    ahead, behind, legs_sheet, flowers, scrolls = sheets
+
+    def ink(p, n, soft, _):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        at = np.stack([side, forward, z], 1)
+        arm_here = on_arm(p)
+        # Arms: from the nearest bone.
+        best, round_, down = np.full(len(p), np.inf), np.zeros(len(p)), np.zeros(len(p))
+        start = 0.0
+        for i, (a, b) in enumerate(zip(arms, arms[1:])):
+            long = np.linalg.norm(b - a)
+            t = (at - a) @ (b - a) / long
+            held = np.clip(t, -1 if i == 0 else 0, long if i < len(arms) - 2 else 9)
+            out = at - a - held[:, None] * (b - a) / long
+            far = np.linalg.norm(at - a - np.clip(t, 0, long)[:, None] * (b - a) / long, axis=1)
+            closer = far < best
+            best[closer], down[closer] = far[closer], -(start + held)[closer]
+            round_[closer] = (np.arctan2(out[:, 1], out[:, 0]) * .055 * widths[2])[closer]
+            start += long
+        sleeve = np.where(p[:, 0] > 0, flowers.at(round_, down), scrolls.at(round_, down))
+        middle = [np.interp(z, legs[::-1, 2], legs[::-1, k]) for k in (0, 1)]
+        around = np.arctan2(forward - middle[1], side - middle[0])
+        wide = np.interp(z, (.15, .45, .60, .80), (.055, .065, .080, .100)) * widths[1]
+        hips = legs_sheet.at(around * wide, z) * (z < 1.06)
+        trunk_ink = np.where(soft[:, 1] > 0, ahead.at(p[:, 0], z), behind.at(p[:, 0], z))
+        found = np.where(arm_here, sleeve, np.maximum(hips, trunk_ink * (np.abs(soft[:, 1]) > .4)))
+        found = np.where((z > heights[1][-1]) | (z < .05), 0, found)
+        return np.round(np.clip((found - .12) * 1.45, 0, 1) * 4) / 4 * .94
+    return ink
+
+
+def his_arm(p):
+    side, z = np.abs(p[:, 0]), p[:, 2]
+    return (z > .68) & (z < 1.48) & (side > np.interp(z, (.70, 1.00, 1.20, 1.300, 1.335, 1.390, 1.480), (.33, .27, .235, .206, .190, .174, .164)))
+
+
+HIS = dict(joints={"arm": [(.236, -.022, 1.408), (.316, -.030, 1.166), (.425, .049, .933), (.471, .083, .826)], "leg": [(.110, .004, .860), (.141, .004, .505), (.155, -.045, .370), (.172, -.050, .110)]},
+    widths=(1, 1, 1), heights=((.75, 1.52), (.75, 1.52)), on_arm=his_arm)
+HERS = dict(joints={"arm": [(.133, -.040, 1.332), (.154, -.046, 1.090), (.204, -.012, .881), (.237, .012, .804)], "leg": [(.085, .004, .860), (.044, -.014, .505), (.044, -.036, .370), (.044, -.030, .110)]},
+    widths=(.74, .84, .72), heights=((.75, .95, 1.066, 1.310, 1.400, 1.520), (.75, .95, 1.022, 1.190, 1.270, 1.385)))
+
+
+def draw(sheet, uvs, points, polygons, unwrap, ink):
+    """The body's texture, finer, with the ink on it. Both come from unwrap()."""
+    fine = sheet.repeat(FINE, 0).repeat(FINE, 1).astype(float)
+    size = (fine.shape[1], fine.shape[0])
+    cover = unwrap(points, polygons, [False] * len(polygons), lambda *spots: ink(*spots)[:, None] * [255, 255, 255], atlas=(uvs, size))[0][..., :1] / 255
+    return np.round(fine * (1 - cover) + INK * cover).astype(np.uint8)

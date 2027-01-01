@@ -14,10 +14,11 @@ from PIL import Image
 
 import build_character as body
 import paint_character as male
+import tattoos
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
-SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"]}
+SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"], "tattooed": ["6f473d", "966251", "b98370", "d0a086", "dcb298"]}
 FRECKLES = {"ginger": "9c5638"}  # The skins that have them, and their colour.
 # Dark to light. The first is each one's own colour.
 LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
@@ -287,11 +288,14 @@ def freckled(paint):
 freckle, female_colors = None, {}
 
 
-def save_skins(ending, draw):
+def save_skins(ending, draw, body_layout, tattoo):
     global freckle
     for name, male.SKIN[:] in SKINS.items():
         freckle = FRECKLES.get(name)
-        save("cosmetics", name, ending, None, draw())
+        sheet = draw()
+        if name == "tattooed":
+            sheet = tattoos.draw(sheet, unwrap(*body_layout)[1], *body_layout[:2], unwrap, tattoo)
+        save("cosmetics", name, ending, None, sheet)
     male.SKIN[:], freckle = SKINS["skin"], None
 
 
@@ -308,7 +312,7 @@ layout = {}
 unwrap = male.unwrap
 body.unwrap = lambda *given: layout.update(male=given) or unwrap(*given)
 body.build()
-save_skins(0, bare["cosmetics"])
+save_skins(0, bare["cosmetics"], layout["male"], tattoos.tattooed(**tattoos.HIS))
 for number, male.CLOTH in enumerate(BOXERS):
     save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
 for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
@@ -328,7 +332,7 @@ female_colors = female.COLORS
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
-save_skins("her", her_bare)
+save_skins("her", her_bare, layout["female"], tattoos.tattooed(**tattoos.HERS, on_arm=female.on_arm))
 for number, female.LINGERIE in enumerate(UNDERWEAR):
     save("cosmetics_female", "underwear", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.thrall
