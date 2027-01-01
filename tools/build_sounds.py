@@ -583,6 +583,14 @@ def _(i):
 @sound("scar_hit", 0.65, 2)
 def _(i): return Mix(0.3).put(thump(0.15, near(88), 125, 32), 0, 1.1).put(burst(0.08, 1000, 6800, 56), 0, 1.0).done()
 
+@sound("awp", 1.0, 2)
+def _(i):
+    """The biggest shot there is: a whip crack, a deep boom that rolls away, then the bolt being worked."""
+    return Mix(1.5).put(burst(0.14, 1100, 10500, 20), 0, 1.4, 0.25).put(thump(0.55, near(42), 210, 7), 0, 1.5, 0.25).put(boom(1.1), 0.01, 0.85, 0.3).put(whoosh(0.5, 600, 5000, 0.12), 0.02, 0.5).put(knock("metal", near(1500), 0.06), 0.62, 0.3).put(knock("metal", near(1150), 0.06), 0.86, 0.35).done(0.9, 1.35)
+
+@sound("awp_hit", 0.95, 2)
+def _(i): return Mix(0.6).put(thump(0.3, near(58), 155, 18), 0, 1.35).put(burst(0.14, 900, 7000, 36), 0, 1.3).done()
+
 @sound("hunting_rifle", 0.95, 2)
 def _(i):
     """A high-powered bolt-action rifle crack with deep punch and lingering tail."""
