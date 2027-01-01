@@ -49,7 +49,7 @@ extends Resource
 @export var is_person := false
 ## A rideable animal: pressing E while awake mounts it for speed and jump height; crouch dismounts. Knocked out or dead, it is carried like a pig and drops when it wakes up.
 @export var is_mount := false
-## If set, this animal hunts players and friendly animals, and can't be picked up.
+## If set, this animal hunts players and friendly animals, and can't be picked up alive.
 @export var enemy: EnemyDef
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
 @export var complaint := &"" ## What it says when someone picks it up awake, if anything.

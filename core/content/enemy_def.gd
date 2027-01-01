@@ -1,6 +1,6 @@
 class_name EnemyDef
 extends Resource
-## What makes an animal, see ItemDef.animal_health, hunt players and friendly creatures, but not other enemies. Nobody can pick it up. PropDef.spawns brings them into the round.
+## What makes an animal, see ItemDef.animal_health, hunt players and friendly creatures, but not other enemies. Nobody can pick it up, unless it `leaves_body`. PropDef.spawns brings them into the round.
 
 @export var sight := 10.0 ## Metres at which it notices anyone that it has a clear view of.
 @export var speed := 6.0 ## While it chases someone. Players run at 7.
@@ -15,3 +15,7 @@ extends Resource
 ## Its body: how thick, which is also twice the height of its middle, and how long.
 @export var radius := 0.12
 @export var length := 0.5
+@export var body_up := 0.0 ## How far its trunk is above the middle of that, for those with long legs. It lies on its trunk once it is limp.
+## While it hunts nobody it walks round the middle of the prop that it came out of, this many metres from it. 0 to wander instead, as it also does without a prop.
+@export var circles := 0.0
+@export var leaves_body := false ## Dead, it can be picked up and thrown.

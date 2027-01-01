@@ -329,6 +329,45 @@ def _(i):
 @sound("rat_bite_hit", 0.55, 2)
 def _(i): return Mix(0.4).put(burst(0.06, 1800, 7000, 60), 0, 1).put(burst(0.12, 500, 2600, 35), 0.02, 0.8).put(thump(0.12, near(110), 70, 30), 0.01, 0.5).put(squeal(0.1, near(1700), near(2600)), 0.05, 0.3).done()
 
+def snarl(d, f, rasp=30.0):
+    """A deep throat that rattles."""
+    t = tt(d)
+    buzz = 2 * ((np.cumsum(f * (1 + 0.12 * np.sin(2 * np.pi * 3.1 * t))) / SR) % 1) - 1
+    rattle = 0.55 + 0.45 * np.sin(2 * np.pi * rasp * t + 2 * np.sin(2 * np.pi * 5 * t))
+    throat = filt(buzz, [90, 420], "band") + 0.7 * filt(buzz, [500, 1100], "band") + 0.5 * filt(noise(d), [300, 2400], "band")
+    return throat * rattle * np.minimum(1, t / (d * 0.2)) * (1 - t / d) ** 0.6
+
+def yelp(d, low, high):
+    """A dog's high cry, that jumps up and falls."""
+    t = tt(d)
+    f = low + (high - low) * np.sin(np.pi * np.minimum(1, t / d * 1.6 + 0.1)).clip(0) ** 0.8
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph) + 0.15 * filt(noise(d), [1000, 4000], "band")) * np.minimum(1, t / 0.012) * (1 - t / d)
+
+@sound("wolf_growl", 0.4, 3)
+def _(i): return Mix(1.4).put(snarl([1.1, 0.8, 1.25][i], [72, 82, 66][i], [27, 33, 24][i])).done()
+
+@sound("wolf_hurt", 0.5, 2)
+def _(i): return Mix(0.6).put(yelp(near(0.24), near(620), near(1250))).put(snarl(0.3, 95, 38), 0.16, 0.5).done()
+
+@sound("wolf_out", 0.5, 2)
+def _(i): # Yelps that trail off.
+    x = Mix(1.0).put(yelp(0.22, near(640), near(1200)), 0, 1)
+    for k in range(3):
+        x.put(yelp(0.16, near(560 - 70 * k), near(880 - 110 * k)), 0.24 + 0.18 * k, 0.5 - 0.13 * k)
+    return x.done()
+
+@sound("wolf_death", 0.6, 2)
+def _(i):
+    d = near(0.95)
+    t = tt(d)
+    ph = 2 * np.pi * np.cumsum(1050 * np.exp(-t * 1.1) * (1 + 0.03 * np.sin(2 * np.pi * 9 * t))) / SR
+    whine = (np.sin(ph) + 0.45 * np.sin(2 * ph) + 0.2 * np.sin(3 * ph)) * np.minimum(1, t / 0.02) * (1 - t / d)
+    return Mix(1.3).put(snarl(0.25, 100, 40), 0, 0.8).put(whine, 0.08, 0.8).done()
+
+@sound("wolf_bite_hit", 0.65, 2)
+def _(i): return Mix(0.55).put(snarl(0.3, near(105), 44), 0, 1).put(burst(0.07, 1200, 6000, 55), 0.05, 1).put(burst(0.14, 400, 2200, 30), 0.07, 0.9).put(thump(0.16, near(85), 70, 24), 0.06, 0.8).done()
+
 def bones(x, start, end, count, loud=1.0):
     """Dry, hollow clacks."""
     for at in np.sort(rg.uniform(start, end, count)):

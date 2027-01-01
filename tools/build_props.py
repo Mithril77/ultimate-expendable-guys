@@ -53,6 +53,9 @@ PLAIN["sniper green"] = ["12190f", "1d2918", "2a3b22", "384e2d", "486239", "5a77
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
+PLAIN["wolf"] = ["121214", "1d1d20", "2a2a2d", "39383a", "4a4748", "5e5957", "78716b", "9a9186"]
+PLAIN["deer"] = ["22150d", "382416", "4f3421", "67462d", "7f5a3b", "96704d", "b08c68", "cfb493"]
+PLAIN["raw meat"] = ["1f0708", "360c0d", "4f1313", "6b1c1a", "852823", "9c3a31", "b35547", "cc8270"]
 PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
 PLAIN["firecracker"] = ["1f0606", "300909", "430d0c", "56110f", "6a1613", "7d1f1a", "922e26", "a84538"]
 PLAIN["duct tape"] = ["3c4a57", "4c5c6b", "5d6f7f", "6e8292", "8095a5", "90a4b3", "a3b7c5", "bccdd8"]
@@ -3720,7 +3723,7 @@ def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="grave m
 
     count = 0
     while count < 75:  # Tufts where the grass is, most of them round the stones.
-        if count < 24:
+        if count < 24 and len(graves):
             gx, gz = graves[count % len(graves)][:2]
             x, z = gx + rng.uniform(-.38, .38), gz + rng.choice([-.12, .1]) + rng.uniform(-.04, .04)
         else:
@@ -3733,6 +3736,237 @@ def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="grave m
             lean = np.array([np.cos(way), 0, np.sin(way)]) * tall * rng.uniform(.2, .6)
             base = np.array([np.clip(x + rng.uniform(-.04, .04), -2.1, 2.1), .14, np.clip(z + rng.uniform(-.04, .04), -2.1, 2.1)])
             parts.append(limb(base, base + lean + [0, tall, 0], (.016, .003), .004, rng.choice([-.2, -.05, .1]), turf, rng.normal(size=3) * [1, 0, 1], keep=(0, 1), stamp="blade"))
+    return parts, False
+
+
+def scruff(a, b, tall, wide, tone=0.0, stone="wolf"):
+    """A tuft of fur: a flat spike from a to b, `wide` at its root to either side."""
+    return limb(a, b, (wide, .004), tall, tone, stone, (1, .2, 0), stamp="scruff%.2f" % tone)
+
+
+def wolf_coat(image, at):
+    """Dark along the back, pale below, with jagged borders, like fur."""
+    a = np.floor(at * 64) / 64
+    x, y, z = np.moveaxis(a, -1, 0)
+    jag = .022 * np.sin(z * 47) + .018 * np.sin(z * 103 + x * 20)
+    fur = np.array([rgb(c) for c in PLAIN["wolf"]])
+    image[y < .37 + jag] = fur[6]
+    image[y < .335 + jag] = fur[7]
+    image[y > .655 + jag * 1.3] = fur[2]
+    image[y > .71 + jag] = fur[1]
+
+
+def sinew(image, at):
+    """Bulging muscles: lit from above, with dark creases between them."""
+    a = np.floor(at * 96) / 96
+    x, y, z = np.moveaxis(a, -1, 0)
+    fur = np.array([rgb(c) for c in PLAIN["wolf"]])
+    along = z - np.where(z > 0, .3, -.27)  # How far behind the middle of its thigh or shoulder.
+    for lean, off in ((.35, -.035), (.2, .045)):  # Two creases, each with a lit edge above.
+        line = along - off - lean * (y - .5) - 1.6 * (y - .5) ** 2
+        here = (y > .4) & (y < .66)
+        image[here & (line > 0) & (line < .022)] = fur[5]
+        image[here & (line <= 0) & (line > -.012 - .03 * np.clip(.56 - y, 0, .1) / .1)] = fur[3]
+    image[(y < .42 + .01 * np.sin(z * 80)) & (y > .36)] = fur[3]  # Shade under the bulge.
+    image[y > .68 + .02 * np.sin(z * 60)] = fur[3]
+
+
+def wolf_body():
+    """A wolf without its head and legs, standing over its origin and facing -z: a deep chest, heavy shoulders and haunches, a thin waist."""
+    def scarred(image, at):
+        wolf_coat(image, at)
+        a = np.floor(at * 96) / 96
+        for lift in (0, .05, .1):  # Claw marks on one flank.
+            line = a[..., 1] - (.47 + lift) - (a[..., 2] - .1) * .55
+            image[(abs(line) < .007) & (abs(a[..., 2] - .1) < .085 - lift * .3) & (a[..., 0] > .1)] = rgb(PLAIN["raw meat"][4])
+
+    parts = [([Loft([(-.47, 0, .58, .08), (-.4, 0, .575, .15), (-.24, 0, .565, .165), (-.08, 0, .56, .15), (.1, 0, .535, .205), (.26, 0, .53, .24), (.38, 0, .56, .215), (.47, 0, .59, .14)],
+        .0, "wolf", scarred, .88)], [], TURNED, HERE),
+        # The hump over its shoulders.
+        sweep((0, .68, -.4), (0, .64, .08), [(0, 0, 0, .1), (.12, 0, .03, .15), (.26, 0, .02, .14), (.48, 0, 0, .07)], -.1, "wolf", wide=.8, decal=wolf_coat)]
+    for s in (-1, 1):
+        parts.append(sweep((s * .11, .72, -.2), (s * .2, .36, -.3), [(0, 0, 0, .07), (.1, 0, 0, .125), (.22, 0, 0, .125), (.36, 0, 0, .07)], .06, "wolf", (0, 0, 1), wide=.72, decal=sinew))  # Shoulder,
+        parts.append(sweep((s * .09, .65, .3), (s * .165, .33, .3), [(0, 0, 0, .08), (.1, 0, 0, .15), (.2, 0, 0, .145), (.33, 0, 0, .08)], .06, "wolf", (0, 0, 1), wide=.66, decal=sinew))  # and thigh.
+        for z, y in ((-.12, .6), (-.02, .53), (.16, .56)):  # Ragged fur on its sides.
+            parts.append(scruff((s * .155, y, z), (s * .2, y - .08, z + .13), .012, .045, -.1))
+    for k in range(9):  # Hackles, all along its spine.
+        z = -.4 + k * .095
+        top = np.interp(z, [-.4, -.25, .05, .4], [.79, .83, .7, .71])
+        parts.append(scruff((0, top - .05, z), (.012 * (-1) ** k, top + (.085 if k < 5 else .04), z + .11), .018, .055, -.3))
+    tail = [(0, .6, .43), (0, .55, .58), (0, .43, .72), (0, .31, .8)]
+    parts.append(sweep(tail[0], tail[1], [(0, 0, 0, .05), (.17, 0, 0, .075)], -.15, "wolf"))
+    parts.append(sweep(tail[1], tail[2], [(-.01, 0, 0, .075), (.1, 0, 0, .088), (.2, 0, 0, .07)], -.15, "wolf"))
+    parts.append(sweep(tail[2], tail[3], [(-.01, 0, 0, .072), (.06, 0, 0, .06), (.17, 0, 0, .014)], -.35, "wolf"))
+    return parts, False, PROPS.parent / "items/wolf", 512
+
+
+def wolf_head(eyes="open"):
+    """A wolf's neck and head, low and snarling, where they sit on wolf_body. `eyes` are open, shut or dead."""
+    def face(image, at):
+        """A pale muzzle and brows, a scar, and slanted amber eyes: lines when shut, and Xs when dead."""
+        fur = np.array([rgb(c) for c in PLAIN["wolf"]])
+        a = np.floor(at * 96) / 96
+        x, y, z = np.moveaxis(a, -1, 0)
+        jag = .012 * np.sin(z * 90) + .01 * np.sin(z * 171)
+        image[y < .665 + jag] = fur[6]
+        image[(y > .785 + jag) | (abs(x) < .022) & (y > .7)] = fur[2]
+        for s in (-1, 1):
+            middle = np.array([s * .078, .752, -.772])
+            out = np.array([s * .62, .35, -.7]) / np.linalg.norm([s * .62, .35, -.7])
+            across = np.cross([0, 1, 0], out) / np.hypot(out[0], out[2])
+            p, q = ((at - middle) @ across) * s, (at - middle) @ np.cross(out, across)  # Towards its ear, and up.
+            slant = q - p * .45
+            near = (at[..., 0] * s > .012) & (np.linalg.norm(at - middle, axis=-1) < .07)
+            if eyes == "open":
+                image[near & (abs(p) < .04) & (slant > -.024) & (slant < .034)] = fur[0]
+                image[near & (abs(p) < .028) & (abs(slant) < .016 - abs(p) * .25)] = rgb("f2a81c")
+                image[near & (abs(p) < .006) & (abs(slant) < .014)] = rgb("120b0b")
+            else:
+                image[near & ((abs(q) < .006) & (abs(p) < .03) if eyes == "shut" else (abs(abs(p) - abs(q)) < .0075) & (abs(p) < .024))] = rgb("0a0809")
+        image[(abs(x - .02 - (z + .88) * .5) < .006) & (z < -.84) & (y > .69)] = rgb(PLAIN["raw meat"][6])  # An old scar over its snout.
+
+    def lips(image, at):
+        face(image, at)
+        a = np.floor(at * 96) / 96
+        image[a[..., 1] < .652 + .006 * np.sin(a[..., 2] * 120)] = rgb(PLAIN["raw meat"][1])
+
+    def bloody(image, at):
+        a = np.floor(at * 96) / 96
+        image[a[..., 1] > .602] = rgb(PLAIN["raw meat"][3])
+        image[a[..., 2] < -.93 + .015 * np.sin(a[..., 0] * 130)] = rgb(PLAIN["raw meat"][4])
+
+    parts = [
+        sweep((0, .59, -.3), (0, .7, -.68), [(0, 0, 0, .19), (.12, 0, .01, .205), (.26, 0, 0, .175), (.38, 0, 0, .13)], -.06, "wolf", wide=.86, decal=wolf_coat),
+        ([Loft([(.62, 0, .72, .1), (.68, 0, .725, .132), (.77, 0, .72, .118), (.83, 0, .7, .085)], .05, "wolf", face, 1.05)], [], TURNED, HERE),
+        ([Loft([(.8, 0, .692, .066), (.9, 0, .686, .056), (.985, 0, .682, .045), (1.0, 0, .682, .03)], .1, "wolf", lips, .95)], [], TURNED, HERE),
+        ([Loft([(.975, 0, .71, .026), (1.012, 0, .708, .022)], -.5, "black")], [], TURNED, HERE),  # Nose.
+        sweep((0, .632, -.74), (0, .578, -.94), [(0, 0, 0, .055), (.1, 0, 0, .04), (.2, 0, 0, .026)], .15, "wolf", wide=1.1, decal=bloody),
+    ]
+    for s in (-1, 1):
+        parts.append(limb((s * .078, .8, -.68), (s * .125, .945, -.63), (.052, .006), .016, -.15, "wolf", (s * .35, .1, -1)))
+        parts.append(limb((s * .08, .815, -.695), (s * .12, .915, -.655), (.028, .004), .01, .1, "rat skin", (s * .35, .1, -1)))
+        parts.append(limb((s * .035, .655, -.965), (s * .034, .598, -.97), (.011, .002), .008, .2, "enamel", (0, 0, -1)))  # Fangs.
+        parts.append(limb((s * .024, .592, -.915), (s * .03, .64, -.93), (.009, .002), .007, .2, "enamel", (0, 0, -1)))
+        for z in (-.85, -.89, -.925):
+            parts.append(limb((s * .047, .652, z), (s * .045, .622, z), (.013, .003), .006, .1, "enamel", (s, 0, 0), stamp="tooth"))
+        for z, y, out, drop in ((-.5, .7, .25, -.03), (-.55, .62, .245, -.07), (-.45, .56, .235, -.1), (-.64, .67, .2, -.06), (-.63, .745, .18, .0)):  # Its ruff.
+            parts.append(scruff((s * (out - .1), y, z), (s * out, y + drop, z + .15), .016, .06, -.12 if y > .6 else .15))
+    for z, y in ((-.34, .8), (-.45, .82), (-.56, .83)):
+        parts.append(scruff((0, y - .05, z), (0, y + .07, z + .12), .018, .055, -.3))
+    return parts, False, PROPS.parent / "items/wolf", 512
+
+
+def wolf_leg_upper():
+    """The upper half of a wolf's foreleg, from the shoulder at y = 0 down to the knee at y = -.21: mostly muscle."""
+    return [sweep((0, .07, .02), (0, -.24, 0), [(0, 0, 0, .07), (.08, 0, 0, .088), (.19, 0, 0, .068), (.31, 0, 0, .05)], .06, "wolf", (0, 0, 1), wide=.85)], False, PROPS.parent / "items/wolf", 256
+
+
+def wolf_leg_lower():
+    """The rest of any of its legs, from the knee at y = 0 down to the ground at y = -.21, with a big paw and claws."""
+    def sock(image, at):
+        a = np.floor(at * 64) / 64
+        image[a[..., 1] < -.09 + .015 * np.sin(a[..., 2] * 150 + a[..., 0] * 90)] = rgb(PLAIN["wolf"][6])
+
+    parts = [sweep((0, .03, 0), (0, -.18, 0), [(0, 0, 0, .05), (.07, 0, 0, .05), (.21, 0, 0, .04)], .04, "wolf", (0, 0, 1), wide=.9, decal=sock),
+        sweep((0, -.172, .05), (0, -.178, -.1), [(0, 0, 0, .034), (.07, 0, 0, .04), (.13, 0, -.002, .036), (.15, 0, -.008, .022)], .18, "wolf", wide=1.45)]
+    for x in (-.034, 0, .034):
+        parts.append(limb((x, -.185, -.085), (x * 1.15, -.204, -.135), (.009, .002), .007, -.3, "black", (0, 1, 0), stamp="claw"))
+    return parts, False, PROPS.parent / "items/wolf", 256
+
+
+def wolf_hind_upper():
+    """The upper half of a wolf's hind leg, from the hip at y = 0 back to the hock at (0, -.21, .07)."""
+    return [sweep((0, .06, -.01), (0, -.1, -.03), [(0, 0, 0, .08), (.07, 0, 0, .09), (.16, 0, 0, .065)], .06, "wolf", (0, 0, 1), wide=.8),
+        sweep((0, -.07, -.035), (0, -.235, .08), [(0, 0, 0, .066), (.1, 0, 0, .05), (.2, 0, 0, .042)], .02, "wolf", (0, 0, 1), wide=.85)], False, PROPS.parent / "items/wolf", 256
+
+
+WOLF_LEGS = [("upper", -.15, .42, -.28), ("upper", .15, .42, -.28), ("hind", -.14, .42, .28), ("hind", .14, .42, .28)]  # Keep in step with wolf.tscn.
+
+
+def whole_wolf():
+    """For its icon."""
+    parts = wolf_body()[0] + wolf_head()[0]
+    for kind, x, y, z in WOLF_LEGS:
+        upper, knee = (wolf_leg_upper, 0) if kind == "upper" else (wolf_hind_upper, .07)
+        parts += [(boards, nails, turn, np.array(at) + [x, y, z]) for boards, nails, turn, at in upper()[0]]
+        parts += [(boards, nails, turn, np.array(at) + [x, y - .21, z + knee]) for boards, nails, turn, at in wolf_leg_lower()[0]]
+    return parts
+
+
+def wolf_pack():
+    """Wolf Pack: a tile of trampled, bloody ground that hides the floor below it, with a half-eaten deer in the middle. The wolves circle it
+    1.45 m out, so nothing else may stick up there."""
+    rng = np.random.default_rng(77)
+    parts, _ = haunted_graveyard([], 0, "grave grass", "grave mud", 77)
+    soil = parts[0][0][0].decal
+    meat = np.array([rgb(c) for c in PLAIN["raw meat"]])
+    splashes = [(.1, .1, .62), (-.35, .3, .4), (.5, -.2, .35), (-.7, -.5, .12), (.3, .95, .14), (-.2, -.95, .1), (1.0, .45, .11), (-1.15, .35, .09), (.75, -.9, .08)]
+
+    def gory(image, at):
+        """Blood soaked into the ground, and a ring of bare earth where the wolves walk."""
+        soil(image, at)
+        a = np.floor(at * 64) / 64
+        x, y, z = np.moveaxis(a, -1, 0)
+        way, far = np.arctan2(z, x), np.hypot(x, z)
+        earth = np.array([rgb(c) for c in PLAIN["grave mud"]])
+        trod = (abs(far - 1.45 - .05 * np.sin(way * 7)) < .2 + .05 * np.sin(way * 13)) & (y > .05)
+        image[trod] = earth[np.where(np.sin(way * 31 + far * 23) + np.sin(way * 17 - far * 41) > 1.2, 2, 4)][trod]
+        for depth, tone in ((1.0, 2), (.72, 1)):
+            pool = np.zeros(x.shape, bool)
+            for px, pz, size in splashes:
+                turn = np.arctan2(z - pz, x - px)
+                pool |= np.hypot(x - px, z - pz) < size * depth * (1 + .13 * np.sin(turn * 5 + px * 9) + .08 * np.sin(turn * 11))
+            image[pool & (y > .05)] = meat[tone]
+
+    for boards, *_ in parts:
+        for board in boards:
+            if board.decal is soil:
+                board.decal = gory
+
+    def hide(image, at):
+        """Its pale belly, torn open round the ribs, on the side that lies up."""
+        a = np.floor(at * 64) / 64
+        x, y, z = np.moveaxis(a, -1, 0)
+        fur = np.array([rgb(c) for c in PLAIN["deer"]])
+        image[z > .15 + .02 * np.sin(x * 40)] = fur[7]
+        edge = np.hypot((x + .02) / .34, (z - .1) / .24) + .09 * np.sin(x * 37 + z * 20) + .06 * np.sin(x * 71)
+        torn = (edge < 1) & (y > .2)
+        image[torn] = meat[np.clip(5 - (1 - edge) * 9, 0, 5).astype(int)][torn]
+        image[(edge > 1) & (edge < 1.14) & (y > .2)] = meat[3]
+
+    # On its left side, along x, its back to -z and its head at +x.
+    parts.append(sweep((-.52, .29, 0), (.48, .3, 0), [(0, 0, 0, .09), (.07, 0, 0, .17), (.28, 0, -.02, .175), (.5, 0, -.01, .18), (.78, 0, 0, .195), (.94, 0, 0, .16), (1.0, 0, 0, .1)], 0, "deer", decal=hide, wide=1.15))
+    for k in range(6):  # Ribs that stick out of it.
+        x = -.22 + k * .085
+        low, mid, high = np.array([x, .37, -.07]), np.array([x + .01, .53 - .008 * k, .02]), np.array([x + .015, .47 - .01 * (k % 3), .15])
+        parts += [limb(low, mid, .015, .011, .12, "enamel", (1, 0, 0)), limb(mid, high, (.015, .006), .01, .12 if k % 2 else -.05, "enamel", (1, 0, 0))]
+        if k % 2:
+            parts.append(limb(mid + [0, .004, -.02], mid * [1, .96, 1] + [0, 0, .055], .018, .013, 0, "raw meat", (1, 0, 0)))
+    parts.append(sweep((-.16, .35, .06), (.14, .36, .09), [(0, 0, 0, .05), (.1, 0, .01, .075), (.3, 0, 0, .045)], -.05, "raw meat"))  # What is left inside.
+    neck, jaw = (.42, .3, -.03), (.74, .235, .16)
+    parts.append(sweep(neck, jaw, [(0, 0, 0, .13), (.15, 0, 0, .095), (.37, 0, 0, .08)], 0, "deer"))
+    parts.append(sweep((.7, .245, .14), (.86, .215, .38), [(0, 0, 0, .075), (.07, 0, 0, .09), (.17, 0, -.01, .062), (.27, 0, -.02, .05)], .05, "deer"))
+    parts.append(sweep((.853, .203, .37), (.872, .2, .4), [(0, 0, 0, .036), (.035, 0, 0, .03)], -.5, "black"))
+    parts.append(limb((.795, .325, .22), (.815, .322, .25), .012, .006, -.5, "black", (0, 1, 0)))  # Its eye.
+    parts.append(limb((.68, .31, .1), (.62, .39, .18), (.035, .008), .012, -.1, "deer", (0, 1, .3)))
+    for lift, side in ((.0, .0), (.07, -.05)):  # Antlers.
+        beam = [np.array(p) + [0, lift, side] for p in ((.74, .29, .08), (.86, .36, -.06), (.97, .42, -.16), (1.0, .55, -.2))]
+        for a, b, thick in zip(beam, beam[1:], (.02, .017, .012)):
+            parts.append(limb(a, b, (thick, thick * .8), thick * .8, -.05, "tan", (0, 1, .2)))
+        parts += [limb(beam[1], beam[1] + [.06, .15, .02], (.013, .004), .01, .1, "tan", (0, 0, 1)), limb(beam[2], beam[2] + [.1, .06, .07], (.012, .004), .01, .1, "tan", (0, 1, 0))]
+    for hip, knee, hoof, thick in (((-.4, .3, .1), (-.3, .2, .42), (-.56, .19, .68), .075), ((-.42, .22, .08), (-.52, .17, .38), (-.78, .17, .52), .07),
+            ((.36, .3, .13), (.28, .2, .44), (.42, .185, .72), .06), ((.38, .22, .1), (.5, .175, .4), (.56, .17, .68), .055)):
+        hip, knee, hoof = np.array(hip), np.array(knee), np.array(hoof)
+        for a, b, big, small in ((hip, knee, thick, thick * .5), (knee, hoof, thick * .5, thick * .42)):
+            long = float(np.linalg.norm(b - a))
+            parts.append(sweep(a, b, [(-.01, 0, 0, big), (long + .01, 0, 0, small)], -.03, "deer"))
+        tip = (hoof - knee) / np.linalg.norm(hoof - knee)
+        parts.append(sweep(hoof, hoof + tip * .065, [(0, 0, 0, .029), (.065, 0, 0, .034)], -.3, "black"))
+    for x, z, way in ((-1.0, -.72, .5), (.85, -.72, 2.2), (-.95, .85, 1.2), (.62, 1.02, .2)):  # Gnawed bones.
+        along = np.array([np.cos(way), 0, np.sin(way)]) * .13
+        here = np.array([x, .17, z])
+        parts.append(limb(here - along, here + along, .018, .014, 0, "enamel", (0, 1, 0)))
+        parts += [limb(here + k * along * .9, here + k * along * 1.25, (.036, .03), .019, .05, "enamel", (0, 1, 0)) for k in (-1, 1)]
     return parts, False
 
 
@@ -4122,9 +4356,9 @@ if __name__ == "__main__":
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "hanging_cage", "start_banner", "finish_banner", "dice_tray"]:
-        DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
-        if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "hockey_launcher", "hockey_stick", "hockey_stick_item", "puck", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "uzi", "empty_uzi", "fal", "empty_fal", "m16", "empty_m16", "double_barrel", "empty_double_barrel", "spas_12", "empty_spas_12", "scar", "empty_scar", "awp", "empty_awp", "desert_eagle", "empty_desert_eagle", "longbow", "longbow_limb", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "wolf_pack", "wolf_body", "wolf_head", "wolf_leg_upper", "wolf_leg_lower", "wolf_hind_upper", "rat_grenade", "princess", "hanging_cage", "start_banner", "finish_banner", "dice_tray"]:
+        DENSITY = 256 if name in ("rat_head", "rat_eyes", "wolf_head") else 128  # Its eyes are too small for a round shape or an X otherwise.
+        if name in ("pig_head", "pony_head", "rat_head", "wolf_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
                 build(name, *globals()[name](eyes))
@@ -4159,6 +4393,11 @@ if __name__ == "__main__":
             with tempfile.TemporaryDirectory() as folder:
                 build("whole_longbow", whole_longbow(), False, Path(folder), 512)
                 item_icon("whole_longbow", lean, 42, np.array([.08, 0, 0]), Path(folder), name)
+        if name == "wolf_body":
+            b = np.radians(-65)
+            with tempfile.TemporaryDirectory() as folder:
+                build("whole_wolf", whole_wolf(), False, Path(folder), 1024)
+                item_icon("whole_wolf", np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 34, np.array([0, .47, -.08]), Path(folder), "wolf")
         if name == "infection_potion":
             a = np.radians(-14)
             item_icon(name, np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), 240, np.array([0, .045, 0]))

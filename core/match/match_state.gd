@@ -865,6 +865,8 @@ func _let_out(placed: Dictionary) -> void:
 		if def.grows_from > 0:
 			items[-1].home = placed.uid
 			items[-1].pig.look = i
+		if Registry.items[def.spawns].enemy.circles > 0.0:
+			items[-1].den = def.transform_at(placed.cell, placed.rot).origin
 		if def.bones_from != Vector3.ZERO:
 			items[-1].bones_from = def.bones_from
 
@@ -1486,7 +1488,7 @@ func swap_to(player_id: int, slot: int, spot: Vector3, yaw := 0.0) -> bool:
 ## in hand, which is dropped at `spot`.
 func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 	var index := items.find_custom(func(item: Dictionary) -> bool: return item.uid == uid)
-	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]) or items[index].get("pig", {}).has("caged") or Registry.items[items[index].id].enemy:
+	if not can_act(player_id) or index < 0 or is_live_grenade(items[index]) or items[index].get("pig", {}).has("caged") or is_wild(items[index]):
 		return false
 	var player: Dictionary = players[player_id]
 	var id: StringName = items[index].id
@@ -1512,6 +1514,12 @@ func pick_up(player_id: int, uid: int, spot: Vector3, yaw := 0.0) -> bool:
 		if health > 0:
 			player.bomb.health = health
 	return true
+
+
+## Whether an item is an enemy that nobody can pick up, now or ever.
+static func is_wild(item: Dictionary) -> bool:
+	var enemy: EnemyDef = Registry.items[item.id].enemy
+	return enemy != null and not (enemy.leaves_body and item.pig.health <= 0)
 
 
 ## Takes a body over the shoulder, by the same rules as anything else that is too big for the back.

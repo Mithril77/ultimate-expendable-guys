@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c0nn7if7v3udd"
+path="res://.godot/imported/wolf_leg_upper.obj-f8b1a2deefa72e8c157d04a07a18de67.mesh"
+
+[deps]
+
+files=["res://.godot/imported/wolf_leg_upper.obj-f8b1a2deefa72e8c157d04a07a18de67.mesh"]
+
+source_file="res://content/items/wolf/wolf_leg_upper.obj"
+dest_files=["res://.godot/imported/wolf_leg_upper.obj-f8b1a2deefa72e8c157d04a07a18de67.mesh", "res://.godot/imported/wolf_leg_upper.obj-f8b1a2deefa72e8c157d04a07a18de67.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

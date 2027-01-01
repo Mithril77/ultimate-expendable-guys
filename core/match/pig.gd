@@ -2,7 +2,7 @@ class_name Pig
 extends LooseItem
 ## A pig nobody holds. Awake, it wanders around by itself; knocked out or dead, it tumbles like any
 ## other loose item. Only the server simulates it. The Princess is one too, but she stands up, and only takes a few steps unless she has to get away from danger.
-## Enemies, see EnemyDef, wander like pigs until they see a player or a friendly creature, and then chase them.
+## Enemies, see EnemyDef, wander like pigs, or circle their den, until they see a player or a friendly creature, and then chase them.
 
 signal fell(distance: float) ## Server only: it landed.
 
@@ -30,6 +30,10 @@ const HUNT_EVERY := 0.1 ## Seconds between an enemy looking for players.
 const FORGETS_AFTER := 2.0 ## Seconds that it still goes to where it last saw one.
 const CLOSE_ENOUGH := 0.8 ## Less than any bite reaches.
 const HUNTING_ACCEL := 60.0
+const CIRCLE_BAND := 0.6 ## Metres off its circle at which an enemy heads straight back to it.
+const FAR_OFF := 3.0 ## Beyond this it trots back,
+const TROT := 0.45 ## at this share of its speed.
+const TIPS_OVER := 6.0 ## Radians per second at which long-legged enemies drop on their side.
 const PERSON_DAMP := 6.0 ## Flops down instead of rolling on like a barrel.
 const SENT_EVERY := 2.0 / 60.0 ## Seconds between the server's updates.
 const CHEST := 0.8 ## Above the middle of a tall enemy.
@@ -70,12 +74,16 @@ var _prey_at := Vector3.INF ## Where an enemy last saw someone,
 var _unseen := 0.0 ## and how long ago.
 var _next_hunt := 0.0
 var _is_hopping := false
+var _den := Vector3.INF ## What an enemy circles,
+var _is_far := false ## and whether it is a long way from there.
+var _circle_way := 1.0
 
 
 static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	var loose := Pig.new()
 	loose.def = Registry.items[item.id]
 	loose.thrown_from = item.get("thrown_from", Vector3.INF)
+	loose._den = item.get("den", Vector3.INF)
 	loose._model = loose.def.scene.instantiate()
 	loose._model.position = Vector3.DOWN * loose.def.animal_middle()
 	if item.has("bones_from"):
@@ -94,7 +102,7 @@ static func create_pig(item: Dictionary, simulated: bool) -> Pig:
 	loose._glided = Time.get_ticks_msec()
 	loose.show_pig(item.pig)
 	if simulated and loose._mood != PigModel.Mood.AWAKE:
-		loose.angular_velocity = Vector3.UP.cross(item.push).limit_length(7.0)
+		loose.angular_velocity += Vector3.UP.cross(item.push).limit_length(7.0)
 	return loose
 
 
@@ -124,7 +132,9 @@ func _add_shapes() -> void:
 		capsule.radius = def.enemy.radius
 		capsule.height = def.enemy.length
 		box.size = Vector3(def.enemy.radius * 1.4, def.enemy.radius * 1.4, def.enemy.length * 0.8)
-		_lying.position = Vector3.ZERO
+		_lying.position = Vector3.UP * def.enemy.body_up
+		if def.enemy.body_up > 0.0: # Narrow, so that it falls on its side.
+			box.size.x = def.enemy.radius * 0.85
 	add_child(_standing)
 	add_child(_lying)
 	continuous_cd = true
@@ -191,6 +201,8 @@ func show_pig(now: Dictionary) -> void:
 	_surface.friction = 0.8 if def.is_upright() else 0.6
 	_surface.bounce = 0.0 if awake else LimpBody.BOUNCE if def.is_upright() else BOUNCE
 	bite_left = 0.0
+	if not awake and def.enemy and def.enemy.body_up > 0.0:
+		angular_velocity += basis.z * TIPS_OVER * (1.0 if randf() < 0.5 else -1.0)
 	if awake:
 		rise_left = def.enemy.rise if def.enemy else 0.0
 		_yaw = atan2(basis.z.x, basis.z.z)
@@ -358,6 +370,8 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 		pass
 	elif _next_whim <= 0.0 and def.is_person:
 		_flee(state)
+	elif _next_whim <= 0.0 and _den.is_finite():
+		_circle(state.transform.origin)
 	elif _next_whim <= 0.0:
 		_is_walking = randf() < 0.65
 		_next_whim = randf_range(1.5, 4.0) if _is_walking else randf_range(1.0, 3.0)
@@ -374,6 +388,9 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 				return Vector3(speed.x, sqrt(2.0 * Player.GRAVITY * hop), speed.z)
 		elif not def.is_person:
 			_goal_yaw = _yaw + randf_range(1.5, PI) * (1.0 if randf() < 0.5 else -1.0)
+			if _den.is_finite(): # Goes round the other way after a detour.
+				_next_whim = randf_range(0.5, 1.5)
+				_circle_way = -_circle_way
 		going = false
 	_surface.friction = 0.0 if going or not grounded or nudge != Vector3.ZERO else 1.0
 	var upright := Basis(Vector3.UP, _yaw)
@@ -383,7 +400,7 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 		_is_hopping = false
 	elif not _is_hopping:
 		return speed
-	var pace := def.enemy.speed if hunting else STROLL_SPEED if _is_strolling else top_speed()
+	var pace := def.enemy.speed if hunting else STROLL_SPEED if _is_strolling else def.enemy.speed * TROT if _is_far else top_speed()
 	var flat := Vector3(speed.x, 0, speed.z).move_toward((ahead * pace if going or _is_hopping else Vector3.ZERO) + nudge, (HUNTING_ACCEL if hunting else ACCEL) * grip * state.step)
 	return Vector3(flat.x, speed.y, flat.z)
 
@@ -391,6 +408,19 @@ func _wander(state: PhysicsDirectBodyState3D, speed: Vector3, grounded: bool, gr
 ## The fastest it goes on its own feet, unless it is an enemy that hunts nobody: that one walks like a pig.
 func top_speed() -> float:
 	return FLEE_SPEED if def.is_person else WALK_SPEED
+
+
+## Walks round its den, or back to it.
+func _circle(at: Vector3) -> void:
+	_next_whim = HUNT_EVERY
+	_is_walking = true
+	var out := (at - _den) * Vector3(1, 0, 1)
+	var far := out.length()
+	_is_far = far > FAR_OFF
+	out = out / far if far > 0.1 else Vector3.RIGHT
+	var back := clampf((far - def.enemy.circles) / CIRCLE_BAND, -1.0, 1.0)
+	var way := out.cross(Vector3.UP) * _circle_way * (1.0 - absf(back)) - out * back
+	_goal_yaw = atan2(-way.x, -way.z)
 
 
 ## Heads for the nearest player or friendly creature in sight, or for where that one was last seen. Returns false if there is nobody to hunt.
@@ -410,9 +440,10 @@ func _hunt(state: PhysicsDirectBodyState3D) -> bool:
 	if not _prey_at.is_finite():
 		return false
 	var way := (_prey_at - at) * Vector3(1, 0, 1)
-	_is_walking = way.length() > CLOSE_ENOUGH + (0.2 if def.enemy.stands else 0.0) # Room for its arms.
+	_is_walking = way.length() > CLOSE_ENOUGH + (0.2 if def.enemy.stands or def.enemy.length > 1.0 else 0.0) # Room for its arms or snout.
 	if way.length() > 0.1:
 		_goal_yaw = atan2(-way.x, -way.z)
+	_is_far = false
 	_next_whim = 0.0 # Once it gives up it does something else at once.
 	return true
 

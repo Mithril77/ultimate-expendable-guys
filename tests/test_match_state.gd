@@ -968,6 +968,26 @@ func test_a_graveyard_goes_on_the_ground_or_over_a_floor() -> void:
 	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"skeleton", &"skeleton", &"skeleton"])
 
 
+func test_only_dead_wolves_can_be_picked_up() -> void:
+	var state := _to_fight(2)
+	var map := MapRoot.new()
+	state._put_up(&"wolf_pack", Vector3i(3, 0, 3), 0, 2, map)
+	map.free()
+	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"wolf", &"wolf", &"wolf"])
+	var wolf: Dictionary = state.items[0]
+	check(wolf.has("den"), "circles the carcass")
+	check(not state.pick_up(1, wolf.uid, Vector3.ZERO), "alive")
+	state.hurt_pig(wolf.pig, 1, true)
+	check(not state.pick_up(1, wolf.uid, Vector3.ZERO), "knocked out")
+	state.hurt_pig(wolf.pig, 1000)
+	check(state.pick_up(1, wolf.uid, Vector3.ZERO), "dead")
+	check(state.throw_item(1, Vector3.ZERO, Vector3.FORWARD, 0.0), "thrown")
+	check_equal([state.items[-1].id, state.items[-1].pig.health], [&"wolf", 0])
+	state.add_enemy(&"rat", Vector3.ZERO, 0.0, 0)
+	state.hurt_pig(state.items[-1].pig, 1000)
+	check(not state.pick_up(1, state.items[-1].uid, Vector3.ZERO), "nobody wants a rat")
+
+
 func test_an_infection_never_ends_and_makes_zombies() -> void:
 	var state := _to_fight(3)
 	var me: Dictionary = state.players[1]

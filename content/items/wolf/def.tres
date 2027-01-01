@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="Script" path="res://core/content/enemy_def.gd" id="enemy"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+[ext_resource type="PackedScene" path="res://content/items/wolf/wolf.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/wolf/icon.png" id="icon"]
+[ext_resource type="Resource" path="res://core/player/two_hand_throw.tres" id="throw"]
+
+[sub_resource type="Resource" id="bite"]
+script = ExtResource("attack")
+sound = &"wolf_bite"
+damage = 20
+reach = 1.4
+duration = 1.2
+knockback = 2.0
+status = &"bleeding"
+status_chance = 0.35
+
+[sub_resource type="Resource" id="hunts"]
+script = ExtResource("enemy")
+sight = 12.0
+speed = 9.5
+bite = SubResource("bite")
+death_cry = &"wolf_death"
+knockout_cry = &"wolf_out"
+radius = 0.4
+length = 1.2
+body_up = 0.14
+circles = 1.45
+leaves_body = true
+
+[resource]
+script = ExtResource("script")
+display_name = "Wolf"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+fits_on_back = false
+in_arms = true
+animal_health = 50
+enemy = SubResource("hunts")
+cry = &"wolf_hurt"
+heavy = ExtResource("throw")

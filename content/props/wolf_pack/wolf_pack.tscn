@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/props/wolf_pack/wolf_pack.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/props/wolf_pack/wolf_pack.png" id="texture"]
+
+[sub_resource type="BoxShape3D" id="ground"]
+size = Vector3(4, 0.248, 4)
+
+[sub_resource type="BoxShape3D" id="carcass"]
+size = Vector3(1.05, 0.34, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.05
+texture_filter = 2
+
+[node name="WolfPack" type="Node3D"]
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+
+[node name="Ground" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.024, 0)
+shape = SubResource("ground")
+
+[node name="Carcass" type="CollisionShape3D" parent="Body"]
+position = Vector3(0, 0.318, 0)
+shape = SubResource("carcass")
+
+[node name="Mesh" type="MeshInstance3D" parent="Body"]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

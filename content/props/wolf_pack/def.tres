@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/wolf_pack/wolf_pack.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Wolf Pack"
+scene = ExtResource("scene")
+category = 1
+is_floor = true
+goes_over_floors = true
+is_danger = true
+spawns = &"wolf"
+spawn_spots = PackedVector3Array(1.45, 0.17, 0, -0.725, 0.17, 1.256, -0.725, 0.17, -1.256)
+health = 3500
+sound_material = &"stone"
+rarity = 2
