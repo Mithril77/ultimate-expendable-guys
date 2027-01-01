@@ -2515,7 +2515,55 @@ def gorge(name):
     print(f"{name}: {n}x{n} texture")
 
 
+GULCH = PROPS.parent / "maps/dust_gulch"
+GULCH_TEXTURES = ["boards", "sandstone"]
+
+
+def gulch(name):
+    """The bleached boards and sandstone of Dust Gulch: pictures 4 m wide that repeat, in a few flat tones, for the map to tint."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    if name == "boards":  # Along X, each in its shade, with grain, nails and a few knots.
+        tall = n // 16
+        tone = rng.integers(5, 7, 16)[Y // tall]
+        for _ in range(520):
+            x, y, long = rng.integers(0, n), rng.integers(0, n), rng.integers(16, 120)
+            tone[y, (x + np.arange(long)) % n] += rng.choice([-1, -1, 1])
+        for i in range(16):
+            top, joint = i * tall, rng.integers(0, n)
+            tone[top:top + 3] = 2
+            tone[top + 3:top + 5] = 7
+            tone[top:top + tall, joint:joint + 2] = 2
+            for x in (-9, 9):
+                for y in (9, 22):
+                    tone[top + y:top + y + 2, (joint + x) % n] = 1
+    else:  # Level layers, some softer than others, with cracks down through them.
+        wave = np.floor(5 * np.sin(2 * np.pi * X / n) + 3 * np.sin(2 * np.pi * (3 * X / n + .3)))
+        tone, y = np.full((n, n), 5), 0
+        while y < n:
+            tall = min(int(rng.integers(14, 60)), n - y)
+            row = (Y + wave) % n
+            on = (row >= y) & (row < y + tall)
+            tone[on] = rng.integers(4, 7)
+            tone[on & (row < y + 3)] += 1
+            tone[on & (row >= y + tall - 3)] = 3
+            y += tall
+        for _ in range(70):
+            x, y, w, h = rng.integers(0, n), rng.integers(0, n), rng.uniform(8, 40), rng.uniform(2, 6)
+            dx, dy = ((a - b + n / 2) % n - n / 2 for a, b in ((X, x), (Y, y)))
+            tone[abs(dx) / w + abs(dy) / h < 1] -= 1
+        for _ in range(12):
+            x, y = rng.integers(0, n, 2)
+            for _ in range(rng.integers(30, 130)):
+                tone[y % n, x % n] = 2
+                x, y = x + rng.integers(-1, 2), y + 1
+    image = np.array([rgb(c) for c in PALE], np.uint8)[np.clip(tone, 0, 7)]
+    Image.fromarray(image).save(GULCH / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
 if __name__ == "__main__":
+    GULCH.mkdir(exist_ok=True)
     DOWNTOWN.mkdir(exist_ok=True)
     FROST.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
@@ -2526,7 +2574,7 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -2535,6 +2583,8 @@ if __name__ == "__main__":
             street(name)
         elif name in GORGE_TEXTURES:
             gorge(name)
+        elif name in GULCH_TEXTURES:
+            gulch(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:

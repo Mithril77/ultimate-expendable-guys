@@ -1,0 +1,170 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/map_root.gd" id="root"]
+[ext_resource type="Script" path="res://content/maps/dust_gulch/town.gd" id="town"]
+[ext_resource type="Script" path="res://content/maps/dust_gulch/storm.gd" id="storm"]
+[ext_resource type="Shader" path="res://content/maps/dust_gulch/storm.gdshader" id="wall"]
+[ext_resource type="Shader" path="res://content/maps/dust_gulch/ground.gdshader" id="ground"]
+[ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="flakes"]
+[ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flying"]
+
+[sub_resource type="BoxShape3D" id="ground_box"]
+size = Vector3(160, 4, 160)
+
+[sub_resource type="ShaderMaterial" id="ground_mat"]
+shader = ExtResource("ground")
+
+[sub_resource type="PlaneMesh" id="ground_mesh"]
+material = SubResource("ground_mat")
+size = Vector2(600, 600)
+
+[sub_resource type="BoxShape3D" id="edge_x"]
+size = Vector3(1, 80, 150)
+
+[sub_resource type="BoxShape3D" id="edge_z"]
+size = Vector3(150, 80, 1)
+
+[sub_resource type="BoxShape3D" id="edge_top"]
+size = Vector3(150, 1, 150)
+
+[sub_resource type="ShaderMaterial" id="wall_mat"]
+shader = ExtResource("wall")
+
+[sub_resource type="CylinderMesh" id="wall_mesh"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 48.0
+radial_segments = 64
+rings = 0
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="sand_mat"]
+shader = ExtResource("flying")
+shader_parameter/box = Vector3(24, 14, 24)
+shader_parameter/wind = Vector3(13, -1.2, 8)
+shader_parameter/size = 0.08
+shader_parameter/color = Color(0.9, 0.74, 0.5, 1)
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.24, 0.45, 0.66, 1)
+sky_horizon_color = Color(0.95, 0.79, 0.58, 1)
+sky_curve = 0.18
+ground_bottom_color = Color(0.7, 0.52, 0.34, 1)
+ground_horizon_color = Color(0.95, 0.79, 0.58, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.72, 0.78, 1)
+ambient_light_energy = 0.85
+fog_enabled = true
+fog_light_color = Color(0.82, 0.63, 0.41, 1)
+fog_density = 0.002
+fog_sky_affect = 0.0
+
+[node name="DustGulch" type="Node3D"]
+script = ExtResource("root")
+build_min = Vector3i(-36, 0, -40)
+build_max = Vector3i(36, 16, 32)
+kill_height = -10.0
+protects_start = false
+
+[node name="Ground" type="StaticBody3D" parent="."]
+collision_mask = 0
+metadata/sound_material = &"grass"
+
+[node name="Shape" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, -2, -4)
+shape = SubResource("ground_box")
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+cast_shadow = 0
+mesh = SubResource("ground_mesh")
+
+[node name="Edge" type="StaticBody3D" parent="."]
+position = Vector3(0, 0, -4)
+collision_mask = 0
+
+[node name="West" type="CollisionShape3D" parent="Edge"]
+position = Vector3(-74.5, 36, 0)
+shape = SubResource("edge_x")
+
+[node name="East" type="CollisionShape3D" parent="Edge"]
+position = Vector3(74.5, 36, 0)
+shape = SubResource("edge_x")
+
+[node name="North" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 36, -74.5)
+shape = SubResource("edge_z")
+
+[node name="South" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 36, 74.5)
+shape = SubResource("edge_z")
+
+[node name="Top" type="CollisionShape3D" parent="Edge"]
+position = Vector3(0, 76.5, 0)
+shape = SubResource("edge_top")
+
+[node name="Town" type="Node3D" parent="."]
+script = ExtResource("town")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+position = Vector3(0, 0.15, 0)
+
+[node name="Spawn1" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-24, 0, -44)
+
+[node name="Spawn2" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-12, 0, -44)
+
+[node name="Spawn3" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0, 0, -44)
+
+[node name="Spawn4" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(12, 0, -44)
+
+[node name="Spawn5" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(24, 0, -44)
+
+[node name="Spawn6" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(24, 0, -16)
+
+[node name="Spawn7" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(12, 0, -16)
+
+[node name="Spawn8" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(0, 0, -16)
+
+[node name="Spawn9" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-12, 0, -16)
+
+[node name="Spawn10" type="Marker3D" parent="SpawnPoints"]
+position = Vector3(-24, 0, -16)
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, 38, 0)
+light_color = Color(1, 0.89, 0.7, 1)
+light_energy = 1.4
+shadow_enabled = true
+directional_shadow_max_distance = 120.0
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Storm" type="Node3D" parent="."]
+script = ExtResource("storm")
+
+[node name="Wall" type="MeshInstance3D" parent="Storm"]
+material_override = SubResource("wall_mat")
+cast_shadow = 0
+mesh = SubResource("wall_mesh")
+
+[node name="Sand" type="MeshInstance3D" parent="Storm"]
+material_override = SubResource("sand_mat")
+cast_shadow = 0
+script = ExtResource("flakes")
