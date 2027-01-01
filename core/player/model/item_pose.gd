@@ -5,11 +5,13 @@ extends SkeletonModifier3D
 
 ## Where the item sits on the hand and chest bones.
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(-0.036, 0.08, 0))
+const ON_HAND := Transform3D(Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT), Vector3(-0.036, 0.08, 0)) ## The right one of a pair of gloves.
 const ON_BACK := Transform3D(Basis(Vector3(-0.82, 0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, 1)), Vector3(0.2, 0.36, 0.2))
 const GRIP_AIMED := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(-0.036, 0.08, 0))
 const ON_BACK_AIMED := Transform3D(Basis(Vector3(0, 0, 1), Vector3(-0.57, -0.82, 0), Vector3(0.82, -0.57, 0)), Vector3(0.1, 0.24, 0.2))
 const ON_BACK_JETPACK := Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, 0.24)) ## Strapped upright on the back.
 const ON_BACK_BOARD := Transform3D(Basis(Vector3(0.82, -0.57, 0), Vector3(-0.57, -0.82, 0), Vector3(0, 0, -1)), Vector3(0.045, 0.24, 0.17)) ## Skateboards, wheels out.
+const ON_BACK_GLOVES := Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 0.22)) ## Side by side, hung by their laces.
 const ON_BELT := Transform3D(Basis.IDENTITY, Vector3(0.12, -0.1, 0.17)) ## Grenades and potions, also on the chest bone.
 const ON_BELT_DOWN := Transform3D(Basis(Vector3.LEFT, Vector3.DOWN, Vector3.BACK), Vector3(0.12, -0.1, 0.17)) ## Knives and darts, point down.
 const ON_BELT_FLAT := Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(0.12, -0.1, 0.17)) ## Slingshots, fork up, and C4.
@@ -38,6 +40,15 @@ const PUNCH := {
 	0.35: {turn = 30.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
 	0.5: {turn = 30.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
 	1.0: GUARD,
+}
+## With gloves on: both fists up at the chin. The one that isn't punching stays there.
+const BOXING := {turn = 0.0, arm = Vector3(0.3, -0.85, -0.45), fore = Vector3(-0.2, 0.75, -0.65)}
+const BOX := {
+	0.0: BOXING,
+	0.18: {turn = -28.0, arm = Vector3(0.6, -0.6, 0.45), fore = Vector3(0.0, 0.3, -1.0)},
+	0.35: {turn = 35.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
+	0.5: {turn = 35.0, arm = Vector3(0.05, -0.05, -1.0), fore = Vector3(-0.1, 0.05, -1.0)},
+	1.0: BOXING,
 }
 
 ## Slow to start and to recover.
@@ -156,8 +167,8 @@ const PISTOL_SHOOT := {
 ## The left arm, holding the legs of whoever is over the shoulder.
 const CARRY_ARM := Vector3(-0.35, -0.75, -0.45)
 const CARRY_FORE := Vector3(0.2, 0.35, -0.9)
-const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
-const PITCHED_MOVES: Array[StringName] = [&"swing", &"board_swing", &"heavy_swing", &"punch", &"shove", &"hammer_swing", &"slam", &"sling", &"throw_knife"]
+const MOVES: Dictionary[StringName, Dictionary] = {swing = SWING, board_swing = BOARD_SWING, heavy_swing = HEAVY_SWING, punch = PUNCH, box = BOX, shove = SHOVE, shoot = SHOOT, pistol_shoot = PISTOL_SHOOT, hammer_swing = HAMMER_SWING, slam = SLAM, spin = SPIN, throw_knife = THROW_KNIFE, sling = SLING, press = PRESS, drink = DRINK}
+const PITCHED_MOVES: Array[StringName] = [&"swing", &"board_swing", &"heavy_swing", &"punch", &"box", &"shove", &"hammer_swing", &"slam", &"sling", &"throw_knife"]
 
 ## Bends in degrees: at the knuckles, mid-finger, and the thumb's across the palm and away from it.
 const FIST := {fingers = 85.0, tips = 95.0, thumb = 55.0, thumb_out = 14.0}
@@ -196,11 +207,11 @@ func _init() -> void:
 
 
 static func on_back(stowed: ItemDef) -> Transform3D:
-	return ON_BACK_JETPACK if stowed.is_jetpack else ON_BACK_BOARD if stowed.is_skateboard else ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade or not stowed.drinks.is_empty() else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
+	return ON_BACK_GLOVES if stowed.glove else ON_BACK_JETPACK if stowed.is_jetpack else ON_BACK_BOARD if stowed.is_skateboard else ON_BACK_AIMED if stowed.is_aimed else ON_BELT if stowed.is_grenade or not stowed.drinks.is_empty() else ON_BELT_FLAT if stowed.is_slingshot or stowed.is_c4() else ON_BELT_DOWN if stowed.is_thrown_heavily() or stowed.is_dart else ON_BACK
 
 
 func start(attack: AttackDef) -> void:
-	var is_combo := attack != null and _attack != null and attack.move == &"punch" and _attack.move == &"punch" and _time < COMBO_TIME
+	var is_combo := attack != null and _attack != null and attack.move in [&"punch", &"box"] and _attack.move == attack.move and _time < COMBO_TIME
 	_is_left = is_combo and not _is_left
 	_attack = attack
 	_time = 0.0
@@ -221,8 +232,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var in_arms := item != null and item.in_arms
 	var aimed := item != null and item.is_aimed
 	var pistol := item != null and item.is_pistol
+	var gloved := item != null and item.glove != null
 	var move_name: StringName = &"pistol_shoot" if pistol and _attack != null and _attack.move == &"shoot" else _attack.move if _attack != null else &""
-	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else HOLD if item else GUARD
+	var pose: Dictionary = _pose_at(MOVES[move_name], _time / _attack.duration) if is_attacking() else REINS if riding else HUG if in_arms else PISTOL if pistol else AIM if aimed else BOARD_HOLD if item and item.is_skateboard else BOXING if gloved else HOLD if item else GUARD
 	var level := facing
 	var pitched := aimed or (is_attacking() and _attack.move in PITCHED_MOVES)
 	if pitched:
@@ -232,7 +244,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var root := get_skeleton().get_parentless_bones()[0]
 		get_skeleton().set_bone_global_pose(root, Transform3D(spin) * get_skeleton().get_bone_global_pose(root))
 		facing = spin * facing
-	var is_left := _is_left and item == null
+	var is_left := _is_left and (item == null or gloved)
 	var turn: float = -pose.turn if is_left else pose.turn
 	var skeleton := get_skeleton()
 	var head := skeleton.find_bone("head")
@@ -263,13 +275,18 @@ func _process_modification_with_delta(_delta: float) -> void:
 		if item == null and not is_attacking():
 			facing = level
 			return # The right arm is free to swing along.
+	if gloved and not carrying:
+		var side := "_r" if is_left else "_l"
+		var flip := Vector3(1.0 if is_left else -1.0, 1, 1)
+		_pose_arm(skeleton, side, BOXING.arm * flip, BOXING.fore * flip, 1.0, false)
+		_pose_fingers(skeleton, side, FIST, 1.0)
 	if is_left:
 		_pose_arm(skeleton, "_l", pose.arm * Vector3(-1, 1, 1), pose.fore * Vector3(-1, 1, 1), 1.0, false)
 		_pose_fingers(skeleton, "_l", FIST, 1.0)
 		facing = level
 		return
 	_pose_arm(skeleton, "_r", pose.arm, pose.fore, 1.0, shoving)
-	_pose_fingers(skeleton, "_r", FIST if riding else FLAT if in_arms else WRAP if item else FLAT if shoving else FIST, 1.0)
+	_pose_fingers(skeleton, "_r", FIST if riding else FLAT if in_arms else WRAP if item and not gloved else FLAT if shoving else FIST, 1.0)
 	if pose.get("both", 0.0) > 0.0:
 		var mirror := Vector3(-1, 1, 1)
 		_pose_arm(skeleton, "_l", pose.arm * mirror, pose.fore * mirror, pose.both, shoving)
@@ -278,7 +295,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 	if draw > 0.0:
 		_pose_arm(skeleton, "_l", pose.left_arm, pose.left_fore, draw, false)
 		_pose_fingers(skeleton, "_l", WRAP, draw)
-	if item and not in_arms:
+	if item and not in_arms and not gloved:
 		# The fist closes round the item, so the item's direction decides the hand's.
 		var up: Vector3 = (facing * pose.item).normalized()
 		var ahead := skeleton.get_bone_global_pose(skeleton.find_bone("forearm_r")).basis.y.slide(up).normalized()

@@ -219,6 +219,8 @@ func carry(held: ItemDef, stowed: ItemDef, held_empty := false, stowed_empty := 
 		_arm.item = null if held and (held.is_body or held.is_person or held.is_jetpack) else held
 	if held and not held.is_body:
 		_carried.append(_hold(_skeleton, held, held_empty))
+		if held.glove:
+			_carried.append(_put_on_glove(_skeleton, held, true))
 	if stowed:
 		_carried.append(_attach(_skeleton, stowed, &"chest", ItemPose.on_back(stowed), stowed_empty))
 
@@ -259,7 +261,26 @@ func _hold(skeleton: Skeleton3D, item: ItemDef, empty := false) -> Node3D:
 		return _attach(skeleton, item, &"chest", ItemPose.PIG_IN_ARMS if item.animal_health > 0 else ItemPose.IN_ARMS, empty)
 	if item.is_jetpack:
 		return _attach(skeleton, item, &"chest", ItemPose.ON_BACK_JETPACK, empty)
+	if item.glove:
+		return _put_on_glove(skeleton, item, false)
 	return _attach(skeleton, item, &"hand_r", ItemPose.GRIP_AIMED if item.is_aimed else ItemPose.GRIP, empty)
+
+
+## The left one is the right one in a mirror.
+func _put_on_glove(skeleton: Skeleton3D, item: ItemDef, left: bool) -> Node3D:
+	var where := ItemPose.ON_HAND
+	if female:
+		where.origin *= HER_HAND
+	var holder := BoneAttachment3D.new()
+	skeleton.add_child(holder)
+	holder.bone_name = &"hand_l" if left else &"hand_r"
+	if left:
+		var rest := func(bone: String) -> Transform3D: return skeleton.get_bone_global_rest(skeleton.find_bone(bone))
+		where = rest.call("hand_l").affine_inverse() * Transform3D(Basis.from_scale(Vector3(-1, 1, 1))) * rest.call("hand_r") * where
+	var model: Node3D = item.glove.instantiate()
+	model.transform = where
+	holder.add_child(model)
+	return holder
 
 
 func _attach(skeleton: Skeleton3D, item: ItemDef, bone: StringName, where: Transform3D, empty := false) -> Node3D:
@@ -330,6 +351,8 @@ func drop_ragdoll(carrying := false) -> Ragdoll:
 		var fell_off := _board != null and _player.skate == 0 # And lost the board.
 		if _held and not _held.is_body and not fell_off:
 			ragdoll.loose.append(_hold(body, _held))
+			if _held.glove:
+				ragdoll.loose.append(_put_on_glove(body, _held, true))
 		if _stowed:
 			ragdoll.loose.append(_attach(body, _stowed, &"chest", ItemPose.on_back(_stowed)))
 	return ragdoll
