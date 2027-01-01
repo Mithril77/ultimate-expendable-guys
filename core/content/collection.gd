@@ -12,6 +12,7 @@ const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
 	&"play_match": {title = "Kicked the Bucket", description = "Play a match to the end."},
 	&"win_match": {title = "Top of the Pot", description = "Win a match."},
 	&"click_ad": {title = "100% Real", description = "Click the ad for free skins."},
+	&"finish_parkour": {title = "Head in the Clouds", description = "Finish the lobby parkour and press the red button."},
 	&"killed_by_skeleton": {title = "Bone Appetit", description = "Get killed by a skeleton."},
 	&"beat_sir_square": {title = "Fair and Square", description = "Finish Sir Square on the arcade machine."},
 	&"survive_pig_panic": {title = "Hog Wild", description = "Last 6 minutes in Pig Panic on the arcade machine."},

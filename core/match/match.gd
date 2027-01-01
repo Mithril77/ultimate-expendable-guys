@@ -448,6 +448,7 @@ func _server_press_parkour_button() -> void:
 		var spawns := map.spawn_transforms()
 		player.respawn(spawns[state.players.keys().find(id) % spawns.size()], Player.Form.ALIVE)
 		hear(&"click", map.get_node(^"ParkourButton").global_position)
+		_receive_achievement.rpc_id(id, &"finish_parkour")
 
 
 @rpc("any_peer", "call_local", "reliable")
