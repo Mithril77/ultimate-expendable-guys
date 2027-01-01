@@ -408,7 +408,7 @@ func _hunt(state: PhysicsDirectBodyState3D) -> bool:
 	if not _prey_at.is_finite():
 		return false
 	var way := (_prey_at - at) * Vector3(1, 0, 1)
-	_is_walking = way.length() > CLOSE_ENOUGH
+	_is_walking = way.length() > CLOSE_ENOUGH + (0.2 if def.enemy.stands else 0.0) # Room for its arms.
 	if way.length() > 0.1:
 		_goal_yaw = atan2(-way.x, -way.z)
 	_next_whim = 0.0 # Once it gives up it does something else at once.

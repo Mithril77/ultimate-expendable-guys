@@ -22,7 +22,7 @@ speed = 3.5
 bite = SubResource("punch")
 winds_up = true
 stands = true
-rise = 1.8
+rise = 1.0
 death_cry = &"bones_fall"
 knockout_cry = &"bones_fall"
 
