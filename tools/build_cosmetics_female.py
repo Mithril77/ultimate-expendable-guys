@@ -7064,17 +7064,22 @@ def hot_dog():
 # Her snowboarding outfit is in his colours, with the first two the other way round.
 swapped = lambda tones: tones[5:10] + tones[:5] + tones[10:]
 cosmetics.SNOW = swapped(cosmetics.SNOW)
-cosmetics.COLORS |= {name: ("SNOW", [swapped(tones) for tones in cosmetics.OTHER_SNOW]) for name in ("snow_jacket", "snow_tights")}
+cosmetics.COLORS |= {name: cosmetics.snow_colors([swapped(tones) for tones in cosmetics.OTHER_SNOW]) for name in ("snow_jacket", "snow_tights")}
 HER_SNOW_JACKET = HER_HOODIE | dict(
     thick=.019, clear=(1.17, 1.40), more={"clav2": .022, "arm1p": .025, "arm0q": .020, "arm1q": .024, "arm1r": .026, "arm1s": .023, "trap0": .017},
     own={"pec0": (0, .148, 1.262), "pec1": (.078, .152, 1.260), "pec2": (.128, .086, 1.258)},
-    rows=cosmetics.puffed((1.195, 1.122, 1.049, .976, .915, .890), [
-        (1.195, ((0, .146), (.074, .141), (.118, .090), (.136, -.006), (.123, -.076), (.072, -.117), (0, -.112)), [{"chest": .85, "spine": .15}] * 7),
-        (1.100, ((0, .128), (.070, .124), (.112, .082), (.130, -.006), (.118, -.070), (.069, -.106), (0, -.102)), [{"spine": 1}] * 7),
-        (1.020, ((0, .130), (.080, .126), (.128, .082), (.148, -.006), (.135, -.078), (.079, -.122), (0, -.114)), [{"spine": .45, "hips": .55}] * 7),
-        (.950, ((0, .144), (.092, .139), (.147, .086), (.172, -.006), (.156, -.090), (.091, -.146), (0, -.134)), [cosmetics.RIDER_SHARE(x) for x in (0, .08, .11, .09, .06, .04, 0)]),
-        (.890, ((0, .146), (.097, .141), (.155, .086), (.182, -.006), (.166, -.095), (.096, -.152), (0, -.140)), [cosmetics.RIDER_SHARE(x) for x in (0, .18, .23, .18, .11, .06, 0)])], .019),
-    sleeves=cosmetics.puffed_sleeves(.66), collar=(.012, .046), yoke=1.235, pocket=((.066, 1.060), (.100, .975)), bands=(.036, .028))
+    rows={"ribs": (1.190, ((0, .154), (.080, .149), (.128, .098), (.148, -.006), (.134, -.084), (.078, -.126), (0, -.122)), [{"chest": .85, "spine": .15}] * 7),
+          "belly": (1.100, ((0, .146), (.084, .142), (.134, .096), (.154, -.006), (.140, -.084), (.082, -.124), (0, -.122)), [{"spine": 1}] * 7),
+          "belt": (1.010, ((0, .154), (.094, .148), (.152, .098), (.176, -.006), (.158, -.094), (.094, -.140), (0, -.140)), [{"spine": .45, "hips": .55}] * 7),
+          "slack": (.930, ((0, .164), (.108, .159), (.172, .104), (.202, -.006), (.184, -.108), (.107, -.162), (0, -.158)), [cosmetics.RIDER_SHARE(x) for x in (0, .09, .12, .10, .07, .04, 0)]),
+          "gather": (.884, ((0, .160), (.106, .155), (.169, .101), (.198, -.006), (.180, -.106), (.105, -.160), (0, -.156)), [cosmetics.RIDER_SHARE(x) for x in (0, .18, .23, .18, .11, .06, 0)]),
+          "hem": (.858, ((0, .154), (.102, .149), (.163, .096), (.192, -.006), (.174, -.102), (.101, -.155), (0, -.151)), [cosmetics.RIDER_SHARE(x) for x in (0, .24, .30, .25, .16, .09, 0)])},
+    sleeves={"arm2": ("arm2", .021), "arm3": ("arm3", .029), "arm4": ("arm4", .036), "arm5": ("arm5", .032), "full": ("arm5", .042, "arm6", .28, body.FORE, .006), "pinch": ("arm5", .032, "arm6", .46, body.FORE, .003),
+             "sag": ("arm5", .043, "arm6", .72, body.FORE, .012), "tie": ("arm5", .020, "arm6", .86, body.FORE), "cuff": ("arm6", .017, "palm", .08, {"forearm": .8, "hand": .2}), "wrist": ("arm6", .006, "palm", .02, {"forearm": .8, "hand": .2})},
+    creases=((((.120, 1.225), (.076, 1.190)), ((.138, 1.110), (.090, 1.085)), ((.152, 1.030), (.100, .980)), ((.060, .960), (.046, .905)), ((.150, .975), (.136, .915))),
+             (((.118, 1.235), (.062, 1.180)), ((.130, 1.120), (.080, 1.080)), ((.040, 1.040), (.052, .950)), ((.140, 1.000), (.112, .930)))),
+    folds=((1.225, .5), (1.150, -.6), (1.095, .6), (1.040, -.5), (.995, .5), (.945, -.5)),
+    collar=(.011, .054), yoke=1.235, pocket=((.078, 1.050), (.116, .950)), bands=(.036, .028), peak=(1.318, 1.0))
 HER_SNOW_BOOT = dict(
     splay=0, count=14, lace=.028,
     rings=(("ground", -.006, -.006, .058, .056, .188, -.100, body.FOOT), ("welt", .036, .036, .058, .061, .196, -.106, body.FOOT), ("vamp", .037, .037, .058, .056, .189, -.101, body.FOOT),
@@ -7085,12 +7090,12 @@ HER_SNOW_BOOT = dict(
 
 
 def snow_jacket():
-    """His puffy jacket, cut for her."""
+    """His loose jacket, cut for her."""
     return cosmetics.snow_jacket(HER_SNOW_JACKET)
 
 
 def snow_tights():
-    """Skintight thermal tights with slashes of colour down the sides, in big snow boots."""
+    """Skintight thermal tights in big snow boots, with slashes of colour down the sides, or for the modern ones only seams."""
     cloth = Cloth()
     TIGHTS, BOOT, SOLE, FUR, LINING = range(5)
     called = {i: name for name, i in body.points.items()}
@@ -7147,6 +7152,15 @@ def snow_tights():
         for (a, b) in (((.020, .498), (.072, .506)), ((.024, .482), (.066, .486))):
             tone = np.where(back & (np.abs(z - np.interp(side, (a[0], b[0]), (a[1], b[1]))) < .0042) & (side > a[0]) & (side < b[0]), 1, tone)
         block = np.where(z > .957, 1, block)
+        if cosmetics.SNOW_PATTERN != "retro":  # One colour. Flat seams curve over the hip, along the thigh and round the knee and the calf.
+            block = np.zeros(len(p), int)
+            flat = np.zeros(len(p), bool)
+            path = lambda zs, turns, low, high: (z > low) & (z < high) & (np.abs(np.radians(np.mod(turn - np.interp(z, zs, turns) + 180, 360) - 180)) * np.hypot(side - x, forward - y) < .0042)
+            flat |= path((.30, .46, .62, .80, .90), (38, 52, 40, 20, 6), .30, .90) | path((.30, .48, .66, .82), (-60, -96, -60, -18), .30, .82)
+            flat |= (np.abs(z - .575 + .030 * np.sin(np.radians(turn))) < .0040) & (turn > 46) & (turn < 150)
+            flat |= (np.abs(z - .455 - .024 * np.sin(np.radians(turn))) < .0040) & (turn > 52) & (turn < 150)
+            flat |= back & (np.abs(z - (.845 + .25 * np.clip(side - .02, 0, 1))) < .0042)
+            tone = np.where(flat, 1, tone)
         tone = np.where((z > .950) & (z <= .957), 0, tone)
         color = block * 5 + np.clip(tone, 0, 4)
         boot = cosmetics.boot_tones(cloth, HER_SNOW_BOOT, p, n, stuff == SOLE)
