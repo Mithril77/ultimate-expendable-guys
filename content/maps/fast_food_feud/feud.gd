@@ -33,6 +33,7 @@ const IRON := Color("3a3c42")
 const DARK := Color("2b2d33")
 const GLASS := Color("33424f")
 const WOOD := Color("a97c50")
+const CUSTARD := Color("f3e2b4")
 const STONE := Color("c9b79a")
 
 ## In the eastern lanes, and again in the western ones, turned half round: [what, X, Z, degrees to the left, which paint].
@@ -263,10 +264,15 @@ func _crown_colbys(place: Transform3D, style: Dictionary) -> void:
 	for x: float in [-1.0, 1.0]:
 		for z: float in [-1.0, 1.0]:
 			_box(&"brick", place, Vector3(x * 7.95, 0, z * 5.95), Vector3(0.7, ROOF, 0.7), STONE.darkened(0.25))
-	var cone := place.translated_local(Vector3(-4.2, ROOF + 1.5, 1.0))
-	_slab(&"boards", cone, Kit.corners_of(Vector3(0.5, 2.2, 0.5), Vector2(1.6, 1.6)), Color("d09a58"))
-	for blob: Array in [[2.1, 2.3, 0.9, 1.9], [2.9, 1.9, 0.8, 1.4], [3.6, 1.4, 0.9, 0.2]]:
-		_slab(&"paint", _turned(cone, blob[0], Vector3.UP * blob[0]), Kit.corners_of(Vector3(blob[1], blob[2], blob[1]), Vector2(blob[3], blob[3])), Color("fbeecb"))
+	var cone := place.translated_local(Vector3(0, ROOF + 1.5, 0))
+	_slab(&"boards", cone, Kit.corners_of(Vector3(1.0, 5.6, 1.0), Vector2(3.0, 3.0)), Color("d09a58"))
+	kit.drum(&"boards", _upright(cone, Vector3.UP * 5.5), 2.0, 0.7, Color("d09a58"))
+	for swirl: Array in [[5.8, 2.3, 1.0], [6.7, 1.9, 0.95], [7.55, 1.45, 0.9], [8.35, 0.95, 0.8]]: # How high, how wide and how thick.
+		var at := _turned(cone, swirl[0], Vector3.UP * swirl[0])
+		kit.drum(&"paint", _upright(at, Vector3.UP * swirl[2] * 0.5), swirl[1], swirl[2] * 0.6, CUSTARD)
+		kit.drum(&"paint", _upright(at, Vector3.UP * swirl[2] * 0.5), swirl[1] * 0.86, swirl[2], CUSTARD.darkened(0.08))
+		kit.solid_box(at, Vector3.ZERO, Vector3(swirl[1] * 1.7, swirl[2], swirl[1] * 1.7))
+	_slab(&"paint", cone.translated_local(Vector3.UP * 9.1), Kit.corners_of(Vector3(0.9, 1.0, 0.9), Vector2(0.1, 0.1), Vector2(0.25, 0)), CUSTARD)
 
 
 # --- The road ---
