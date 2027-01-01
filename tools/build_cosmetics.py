@@ -9682,12 +9682,13 @@ HIS_TALL_SNOW_BOOT = HIS_SNOW_BOOT | dict(rings=(("ground", -.006, -.006, *HIS_S
     ("cuff2", .378, .378, .153, .097, .050, -.150, body.SHIN), ("cuff3", .362, .362, .153, .062, .020, -.100, body.SHIN)))
 HIS_TRUNKS = dict(
     creases=((((.034, .850), (.115, .805)), ((.215, .800), (.160, .765)), ((.085, .745), (.130, .725))), (((.030, .830), (.120, .785)), ((.200, .770), (.140, .740)))),
-    crotch=.84, zigzag=.110, cuff=(.690, .690), slant=.21, pocket=((.110, .930), (.158, .868)), band=.955, cord=(.868, .955))
+    crotch=.84, zigzag=.110, cuff=(.690, .690), slant=.11, pocket=((.110, .930), (.158, .868)), band=.955, cord=(.868, .955))
 
 
 def snow_trunks():
     """Short, loose nylon swim trunks that tie in front, over bare legs in big snow boots. His legs show, so it hides nothing."""
-    legs = [("hem", .785, (.128, 0), .112, .128, body.THIGH), ("thigh", .680, (.144, .002), .112, .124, body.THIGH, .024, 0), ("over", .580, (.142, .002), .114, .133, body.THIGH)]
+    flat = (("b", .10), ("c", -.10), ("d", .08))  # Or the one corner on the outside sticks out.
+    legs = [("hem", .785, (.128, 0), .112, .124, body.THIGH, 0, 0, flat), ("thigh", .682, (.139, .002), .106, .120, body.THIGH, .012, 0, flat), ("over", .580, (.142, .002), .114, .133, body.THIGH)]
     points, polygons, _, leather, weights = trousers(legs, [], None)
     cloth = Cloth()
     PANTS, BOOT, SOLE, FUR, LINING = range(5)
