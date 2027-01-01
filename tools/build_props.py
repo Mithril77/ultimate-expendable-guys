@@ -54,7 +54,6 @@ PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "7
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
 PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
 PLAIN["wolf"] = ["121214", "1d1d20", "2a2a2d", "39383a", "4a4748", "5e5957", "78716b", "9a9186"]
-PLAIN["deer"] = ["22150d", "382416", "4f3421", "67462d", "7f5a3b", "96704d", "b08c68", "cfb493"]
 PLAIN["raw meat"] = ["1f0708", "360c0d", "4f1313", "6b1c1a", "852823", "9c3a31", "b35547", "cc8270"]
 PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
 PLAIN["firecracker"] = ["1f0606", "300909", "430d0c", "56110f", "6a1613", "7d1f1a", "922e26", "a84538"]
@@ -3894,7 +3893,7 @@ def whole_wolf():
 
 
 def wolf_pack():
-    """Wolf Pack: a tile of trampled, bloody ground that hides the floor below it, with a half-eaten deer in the middle. The wolves circle it
+    """Wolf Pack: a tile of trampled, bloody ground that hides the floor below it, with the skeleton of a deer in the middle. The wolves circle it
     1.45 m out, so nothing else may stick up there."""
     rng = np.random.default_rng(77)
     parts, _ = haunted_graveyard([], 0, "grave grass", "grave mud", 77)
@@ -3923,50 +3922,54 @@ def wolf_pack():
             if board.decal is soil:
                 board.decal = gory
 
-    def hide(image, at):
-        """Its pale belly, torn open round the ribs, on the side that lies up."""
-        a = np.floor(at * 64) / 64
-        x, y, z = np.moveaxis(a, -1, 0)
-        fur = np.array([rgb(c) for c in PLAIN["deer"]])
-        image[z > .15 + .02 * np.sin(x * 40)] = fur[7]
-        edge = np.hypot((x + .02) / .34, (z - .1) / .24) + .09 * np.sin(x * 37 + z * 20) + .06 * np.sin(x * 71)
-        torn = (edge < 1) & (y > .2)
-        image[torn] = meat[np.clip(5 - (1 - edge) * 9, 0, 5).astype(int)][torn]
-        image[(edge > 1) & (edge < 1.14) & (y > .2)] = meat[3]
+    def bone(a, b, half, thick, tone=.1, ahead=(0, 1, 0)):
+        parts.append(limb(a, b, half, thick, tone, "rope", ahead))
 
-    # On its left side, along x, its back to -z and its head at +x.
-    parts.append(sweep((-.52, .29, 0), (.48, .3, 0), [(0, 0, 0, .09), (.07, 0, 0, .17), (.28, 0, -.02, .175), (.5, 0, -.01, .18), (.78, 0, 0, .195), (.94, 0, 0, .16), (1.0, 0, 0, .1)], 0, "deer", decal=hide, wide=1.15))
-    for k in range(6):  # Ribs that stick out of it.
-        x = -.22 + k * .085
-        low, mid, high = np.array([x, .37, -.07]), np.array([x + .01, .53 - .008 * k, .02]), np.array([x + .015, .47 - .01 * (k % 3), .15])
-        parts += [limb(low, mid, .015, .011, .12, "enamel", (1, 0, 0)), limb(mid, high, (.015, .006), .01, .12 if k % 2 else -.05, "enamel", (1, 0, 0))]
-        if k % 2:
-            parts.append(limb(mid + [0, .004, -.02], mid * [1, .96, 1] + [0, 0, .055], .018, .013, 0, "raw meat", (1, 0, 0)))
-    parts.append(sweep((-.16, .35, .06), (.14, .36, .09), [(0, 0, 0, .05), (.1, 0, .01, .075), (.3, 0, 0, .045)], -.05, "raw meat"))  # What is left inside.
-    neck, jaw = (.42, .3, -.03), (.74, .235, .16)
-    parts.append(sweep(neck, jaw, [(0, 0, 0, .13), (.15, 0, 0, .095), (.37, 0, 0, .08)], 0, "deer"))
-    parts.append(sweep((.7, .245, .14), (.86, .215, .38), [(0, 0, 0, .075), (.07, 0, 0, .09), (.17, 0, -.01, .062), (.27, 0, -.02, .05)], .05, "deer"))
-    parts.append(sweep((.853, .203, .37), (.872, .2, .4), [(0, 0, 0, .036), (.035, 0, 0, .03)], -.5, "black"))
-    parts.append(limb((.795, .325, .22), (.815, .322, .25), .012, .006, -.5, "black", (0, 1, 0)))  # Its eye.
-    parts.append(limb((.68, .31, .1), (.62, .39, .18), (.035, .008), .012, -.1, "deer", (0, 1, .3)))
+    # A deer's skeleton on its left side, along x, its back to -z and its head at +x.
+    spine = [np.array([x, .31 + .03 * np.sin((x + .5) * 3), -.14 - .05 * np.sin((x + .5) * 3.2)]) for x in np.linspace(-.5, .42, 12)]
+    for k, (a, b) in enumerate(zip(spine, spine[1:])):
+        bone(a + (b - a) * .08, b - (b - a) * .08, .034, .034, .1 if k % 2 else .02)
+        middle = (a + b) / 2
+        bone(middle, middle + [-.03, .01, -.1], (.022, .01), .01)
+    for k in range(8):  # Ribs, above and below, longest in the middle.
+        x, size = -.16 + k * .075, (.78, .9, .98, 1, 1, .95, .85, .7)[k]
+        for way in (1, -1):
+            arc = [np.array([x - .012 * i, .33 + way * up * size, -.13 + out * size]) for i, (up, out) in enumerate(((.03, 0), (.15, .07), (.185, .2), (.145, .32), (.06, .39)))]
+            arc = arc[:3] if (k, way) in ((2, 1), (6, 1)) else arc  # Two are broken off.
+            for i, (a, b) in enumerate(zip(arc, arc[1:])):
+                bone(a, b, (.0165 - .002 * i, .0145 - .002 * i), .0115, .12 if way > 0 else -.08, (1, 0, 0))
+    bone((-.08, .33, .265), (.34, .33, .2), .02, .012, 0)  # Breastbone.
+    for y, tone in ((.4, .1), (.22, -.08)):  # Hips and shoulder blades.
+        bone((-.42, y, -.16), (-.58, y - .01, .02), (.07, .045), .016, tone)
+        bone((.36, y + .03, -.1), (.4, y, .14), (.075, .028), .014, tone)
+    neck = [np.array(p) for p in ((.43, .32, -.17), (.52, .32, -.16), (.6, .3, -.12), (.67, .28, -.05), (.72, .26, .03))]
+    for a, b in zip(neck, neck[1:]):
+        bone(a + (b - a) * .07, b - (b - a) * .07, .036, .034)
+    brow, nose = np.array([.72, .26, .03]), np.array([.88, .225, .34])
+    parts.append(sweep(brow, nose, [(0, 0, 0, .05), (.05, 0, .005, .075), (.13, 0, .005, .066), (.2, 0, -.005, .04), (.35, 0, -.01, .024)], .1, "rope"))
+    bone((.69, .2, .09), (.82, .19, .33), (.03, .014), .014, -.05)  # Its jaw, hanging open.
+    parts.append(limb((.775, .318, .115), (.795, .316, .155), .019, .012, -.5, "black", (0, 1, 0)))  # An empty eye.
+    parts.append(limb((.872, .243, .315), (.882, .24, .338), .012, .006, -.5, "black", (0, 1, 0)))
     for lift, side in ((.0, .0), (.07, -.05)):  # Antlers.
-        beam = [np.array(p) + [0, lift, side] for p in ((.74, .29, .08), (.86, .36, -.06), (.97, .42, -.16), (1.0, .55, -.2))]
+        beam = [np.array(p) + [0, lift, side] for p in ((.75, .29, .06), (.86, .36, -.07), (.97, .42, -.17), (1.0, .55, -.21))]
         for a, b, thick in zip(beam, beam[1:], (.02, .017, .012)):
             parts.append(limb(a, b, (thick, thick * .8), thick * .8, -.05, "tan", (0, 1, .2)))
         parts += [limb(beam[1], beam[1] + [.06, .15, .02], (.013, .004), .01, .1, "tan", (0, 0, 1)), limb(beam[2], beam[2] + [.1, .06, .07], (.012, .004), .01, .1, "tan", (0, 1, 0))]
-    for hip, knee, hoof, thick in (((-.4, .3, .1), (-.3, .2, .42), (-.56, .19, .68), .075), ((-.42, .22, .08), (-.52, .17, .38), (-.78, .17, .52), .07),
-            ((.36, .3, .13), (.28, .2, .44), (.42, .185, .72), .06), ((.38, .22, .1), (.5, .175, .4), (.56, .17, .68), .055)):
-        hip, knee, hoof = np.array(hip), np.array(knee), np.array(hoof)
-        for a, b, big, small in ((hip, knee, thick, thick * .5), (knee, hoof, thick * .5, thick * .42)):
-            long = float(np.linalg.norm(b - a))
-            parts.append(sweep(a, b, [(-.01, 0, 0, big), (long + .01, 0, 0, small)], -.03, "deer"))
-        tip = (hoof - knee) / np.linalg.norm(hoof - knee)
-        parts.append(sweep(hoof, hoof + tip * .065, [(0, 0, 0, .029), (.065, 0, 0, .034)], -.3, "black"))
-    for x, z, way in ((-1.0, -.72, .5), (.85, -.72, 2.2), (-.95, .85, 1.2), (.62, 1.02, .2)):  # Gnawed bones.
+    for joints in (((-.55, .38, .02), (-.36, .26, .3), (-.58, .19, .5), (-.72, .18, .74)), ((-.55, .21, .02), (-.56, .18, .32), (-.8, .175, .44), (-.95, .175, .64)),
+            ((.4, .38, .14), (.26, .26, .36), (.4, .19, .56), (.36, .18, .78)), ((.4, .21, .14), (.48, .18, .38), (.62, .175, .55), (.66, .175, .76))):
+        joints = [np.array(j) for j in joints]
+        for a, b, thick in zip(joints, joints[1:], (.024, .02, .016)):
+            bone(a, b, thick, thick * .8)
+            for end, way in ((a, b - a), (b, a - b)):  # Knobs.
+                way = way / np.linalg.norm(way)
+                bone(end - way * .012, end + way * .035, thick * 1.7, thick * 1.35, .16)
+        tip = joints[3] - joints[2]
+        parts.append(limb(joints[3], joints[3] + tip / np.linalg.norm(tip) * .06, (.022, .028), .02, -.3, "black", (0, 1, 0)))
+    for x, z, way in ((-1.0, -.72, .5), (.85, -.72, 2.2), (-.3, 1.02, 1.0), (.95, .8, .2)):  # Gnawed bones.
         along = np.array([np.cos(way), 0, np.sin(way)]) * .13
         here = np.array([x, .17, z])
-        parts.append(limb(here - along, here + along, .018, .014, 0, "enamel", (0, 1, 0)))
-        parts += [limb(here + k * along * .9, here + k * along * 1.25, (.036, .03), .019, .05, "enamel", (0, 1, 0)) for k in (-1, 1)]
+        parts.append(limb(here - along, here + along, .018, .014, .1, "rope", (0, 1, 0)))
+        parts += [limb(here + k * along * .9, here + k * along * 1.25, (.036, .03), .019, .16, "rope", (0, 1, 0)) for k in (-1, 1)]
     return parts, False
 
 

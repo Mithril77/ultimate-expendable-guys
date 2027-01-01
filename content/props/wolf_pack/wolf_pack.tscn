@@ -25,7 +25,7 @@ position = Vector3(0, 0.024, 0)
 shape = SubResource("ground")
 
 [node name="Carcass" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0.318, 0)
+position = Vector3(0, 0.318, 0.05)
 shape = SubResource("carcass")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
