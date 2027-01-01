@@ -426,7 +426,7 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 	var clock := ceili(maxf(state.time_left, 0.0))
 	var local_id := multiplayer.get_unique_id()
 	var is_bvr := state.rules.builder_vs_runners
-	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr or state.rules.race else "Round %d" % state.round_number
+	var round_name := "Round %d of %d" % [state.round_number, state.rules.rounds] if is_bvr or state.rules.race or state.rules.deal_seconds > 0.0 else "Round %d" % state.round_number
 	var limit := state.placement_limit()
 	if limit > 1 and not state.is_builder_weapon_pick() and (not is_bvr or state.is_builder(local_id)):
 		round_name += ", prop %d of %d" % [state.placement_round, limit]
@@ -482,6 +482,8 @@ func _headline(state: MatchState, me: Dictionary) -> String:
 					var target := "Blue" if state.team_of(local_id) == 0 else "Red"
 					return "Throw the pig into the %s hoop!\nStarting in %d" % [target, ceili(state.hold_left)]
 				var goal := "Last one standing wins!" if state.rules.deal_seconds > 0.0 else "First to the finish line!" if state.rules.race else "Reach the finish!" if state.objective is ReachFinishObjective else "Fight!"
+				if state.rules.deal_seconds > 0.0 and state.rules.rounds > 1:
+					goal = "%s: %s" % [round_name, goal]
 				return "%s\nStarting in %d" % [goal, ceili(state.hold_left)]
 			if state.rules.deal_seconds > 0.0:
 				var goal := "Last one standing wins!" if me.alive else "You're out!"
