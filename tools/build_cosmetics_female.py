@@ -5056,8 +5056,8 @@ def northern_bodice():
     cloth.mirror()
 
     order = {n: i for i, n in enumerate(cloth.points)}
-    bodice = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f, own in zip(cloth.polygons, cloth.stuff) if own == VEST])
-    called, polygons = list(cloth.points), [f for f, own in zip(cloth.polygons, cloth.stuff) if own == VEST]
+    bodice = BVHTree.FromPolygons(list(cloth.points.values()), [[order[n] for n in f] for f, own in zip(cloth.polygons, cloth.stuff) if own in (VEST, CAP)])
+    called, polygons = list(cloth.points), [f for f, own in zip(cloth.polygons, cloth.stuff) if own in (VEST, CAP)]
 
     def riding(index, at):
         """Moves like the piece of the vest under it."""
@@ -5069,25 +5069,40 @@ def northern_bodice():
         most = sorted(total.items(), key=lambda own: -own[1])[:4]
         return {bone: w / sum(w for _, w in most) for bone, w in most}
 
-    # The edge of the vest crosses her from the left shoulder to the right of her waist.
-    line = ((-.074, 1.388), (-.068, 1.372), (-.055, 1.345), (-.038, 1.310), (-.020, 1.275), (-.002, 1.240), (.016, 1.205), (.032, 1.172))
-    EDGE_Z, EDGE_X = [z for _, z in line][::-1], [x for x, _ in line][::-1]
+    # The edge of the vest is a sash: from the right of her waist over her left shoulder, and down across her back to the corset again.
+    line = ((.032, 1.172), (.010, 1.205), (-.013, 1.240), (-.036, 1.275), (-.059, 1.310), (-.081, 1.343))
+    EDGE_Z, EDGE_X = [z for _, z in line], [x for x, _ in line]
+    route = [(Vector((x, .10, z)), Vector((0, 1, 0))) for x, z in line]  # Near each spot, and outwards from there.
+    route += [(Vector(at), Vector(way).normalized()) for at, way in (((-.099, .040, 1.370), (0, .9, .5)), ((-.110, .012, 1.388), (0, .5, .9)), ((-.117, -.018, 1.400), (0, .15, 1)), ((-.119, -.050, 1.410), (0, -.05, 1)),
+                                                                    ((-.116, -.082, 1.402), (0, -.3, 1)), ((-.108, -.106, 1.385), (0, -.75, .7)), ((-.094, -.120, 1.355), (0, -1, .25)))]
+    route += [(Vector((x, -.10, z)), Vector((0, -1, 0))) for x, z in ((-.076, 1.318), (-.056, 1.280), (-.036, 1.242), (-.017, 1.205), (.003, 1.168))]
+    hits = [(bodice.ray_cast(at + way * .12, -way), way) for at, way in route]
     spots, weights = [], []
-    for i, (x, z) in enumerate(line):
-        hit, normal, index, _ = bodice.ray_cast(Vector((x, .4, z)), Vector((0, -1, 0)))
-        normal = normal if normal.y > 0 else -normal
-        (ax, az), (bx, bz) = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
-        run = Vector((bx - ax, 0, bz - az)).normalized()
-        across = Vector((-run.z, 0, run.x)) * .0285
+    for i, ((hit, normal, index, _), way) in enumerate(hits):
+        beside = [hits[k][1] for k in (max(i - 1, 0), i, min(i + 1, len(hits) - 1))]
+        normal = sum(beside, Vector()).normalized()
+        run = hits[min(i + 1, len(hits) - 1)][0][0] - hits[max(i - 1, 0)][0][0]
+        across = run.cross(normal).normalized() * .0285
         ends = []
-        for way in (-1, 1):
-            beside = bodice.ray_cast(Vector((x + across.x * way, .4, z + across.z * way)), Vector((0, -1, 0)))[0]
-            ends.append(beside if beside and abs(beside.y - hit.y) < .03 else hit + across * way)
+        for side_ in (-1, 1):
+            beside = bodice.ray_cast(hit + across * side_ + normal * .08, -normal)[0]
+            ends.append(beside if beside and abs((beside - hit).dot(normal)) < .03 else hit + across * side_)
         middle = (ends[0] + ends[1]) / 2
-        middle.y = max(middle.y, hit.y)
-        spots.append((middle + normal * .011, (ends[1] - ends[0]) / 2, normal))
+        middle += normal * max(0, (hit - middle).dot(normal))
+        spots.append([middle, (ends[1] - ends[0]).normalized() * .0285, normal])
         weights.append(riding(index, hit))
-    cosmetics.ribbon(cloth, "trim", TRIM, spots, weights, .010)
+    for i in [k for k in range(len(spots) - 1)] * 3:  # Everywhere at least this far off the vest, also between its rows.
+        for t in (0, .25, .5, .75, 1):
+            middle, half, normal = (spots[i][k].lerp(spots[i + 1][k], t) for k in range(3))
+            normal = normal.normalized()
+            for u in (-1, -.5, 0, .5, 1):
+                at = middle + half * u
+                under = bodice.ray_cast(at + normal * .06, -normal, .09)[0]
+                short = .008 - (at - under).dot(normal) if under else 0
+                if short > 0:
+                    spots[i][0] += spots[i][2] * short * (1 - t)
+                    spots[i + 1][0] += spots[i + 1][2] * short * t
+    cosmetics.ribbon(cloth, "trim", TRIM, spots, weights, .020)
     trim = [at for at, *_ in spots]
 
     # The corset, closed in front with a lace, and two belts over the seam with the skirt.
@@ -5144,8 +5159,7 @@ def northern_bodice():
         cloth_ = np.where(teal[:, None], cosmetics.dye(cosmetics.NORTH_TEAL, wool), cosmetics.dye(cosmetics.NORTH_CREAM, np.where((stuff == VEST) & (forward > 0) & (p[:, 0] - edge < .034) & (p[:, 0] > edge), 2, linen)))
         # Silver thread on a darker band.
         far, where = cosmetics.along(p, trim)
-        across = np.where(p[:, 0] > edge, 1, -1) * far + .029
-        band = np.where(cosmetics.north_beads(across, where, True)[:, None], cosmetics.dye(cosmetics.NORTH_THREAD, 1 + (n[:, 1] > .3)), cosmetics.dye(cosmetics.NORTH_TEAL, np.full(len(p), 1)))
+        band = np.where(cosmetics.north_beads(far + .029, where, True)[:, None], cosmetics.dye(cosmetics.NORTH_THREAD, 1 + (n[:, 1] > .3)), cosmetics.dye(cosmetics.NORTH_TEAL, np.full(len(p), 1)))
         slant = np.mod(np.floor((z * .9 + (side * .5 + forward * .4)) * cosmetics.DENSITY), 5)
         wrap = cosmetics.dye(cosmetics.NORTH_WRAP, 2 + shade - 2 * (slant == 0) + (slant == 3))
         # The corset: boned, and laced over a gap in front.
