@@ -15,6 +15,8 @@ func _ready() -> void:
 	items = _scan("res://content/items/")
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
+	if not OS.is_debug_build():
+		modes.erase(&"debug_testing") # Not in what friends get.
 	for def: PropDef in props.values():
 		var carried := ItemDef.for_prop(def)
 		items[carried.id] = carried
