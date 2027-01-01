@@ -7,6 +7,7 @@
 [ext_resource type="Shader" path="res://content/maps/dust_gulch/ground.gdshader" id="ground"]
 [ext_resource type="Script" path="res://content/maps/frostfall_surf/snowfall.gd" id="flakes"]
 [ext_resource type="Shader" path="res://content/maps/frostfall_surf/snowfall.gdshader" id="flying"]
+[ext_resource type="Script" path="res://content/maps/dust_gulch/starting_weapons.gd" id="weapons"]
 
 [sub_resource type="BoxShape3D" id="ground_box"]
 size = Vector3(160, 4, 160)
@@ -168,3 +169,6 @@ mesh = SubResource("wall_mesh")
 material_override = SubResource("sand_mat")
 cast_shadow = 0
 script = ExtResource("flakes")
+
+[node name="StartingWeapons" type="Node" parent="."]
+script = ExtResource("weapons")

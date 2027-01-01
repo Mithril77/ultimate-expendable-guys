@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 // The wall of the sandstorm: sand whirling round in a few flat tones, thinner towards the top. See-through, so it gets no ink outlines.
 
-uniform float thick = 1.0; // 0 before it forms.
 uniform float tall = 48.0;
 uniform vec3 dark : source_color = vec3(0.52, 0.35, 0.2);
 uniform vec3 light : source_color = vec3(0.87, 0.68, 0.43);
@@ -40,5 +39,5 @@ void fragment() {
 	tone = floor(clamp((tone - 0.2) / 0.6, 0.0, 0.99) * 5.0) / 4.0;
 	ALBEDO = mix(dark, light, tone);
 	float top = 1.0 - smoothstep(0.35, 1.0, up + (tone - 0.5) * 0.35);
-	ALPHA = thick * top * mix(0.72, 0.94, tone);
+	ALPHA = top * mix(0.72, 0.94, tone);
 }

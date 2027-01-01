@@ -1,16 +1,15 @@
 extends Node3D
-## A round wall of sand that forms about the whole town, then closes in on the open ground beside it. Whoever is outside of the
+## A round wall of sand that stands along the canyon from the start, then closes in on the open ground beside the town. Whoever is outside of the
 ## circle is in the storm: it hurts them, and the wind pushes them back in. Where it is depends only on the tick at which it started.
 
 const Wind := preload("res://content/maps/dust_gulch/wind.gd")
 
-const FORMS := 15.0 ## Seconds until the first circle is there.
 ## [seconds it waits, seconds it takes to close in, X and Z of the new middle, its radius, damage per second from then on].
 ## Every circle lies inside the one before.
-const START := Vector3(0, -8, 64) ## X, Z and radius.
+const START := Vector3(0, -4, 73) ## X, Z and radius.
 const START_DAMAGE := 4
 const STAGES: Array[Array] = [
-	[15.0, 45.0, Vector2(0, 30), 26.0, 4],
+	[30.0, 45.0, Vector2(0, 30), 26.0, 4],
 	[25.0, 30.0, Vector2(0, 30), 11.0, 7],
 	[20.0, 20.0, Vector2(0, 30), 4.5, 12],
 ]
@@ -32,7 +31,6 @@ var _howl: AudioStreamPlayer
 
 
 func _ready() -> void:
-	_wall.hide()
 	_sand.hide()
 	var game := get_tree().get_first_node_in_group(&"match") as Match
 	if game == null or game.map != get_parent():
@@ -75,7 +73,7 @@ func seconds(tick: float) -> float:
 ## The safe circle at a tick: X and Z of its middle, and its radius.
 func circle(tick: float) -> Vector3:
 	var now := START
-	var left := seconds(tick) - FORMS
+	var left := seconds(tick)
 	for i in STAGES.size():
 		left -= STAGES[i][0]
 		if left <= 0.0:
@@ -91,7 +89,7 @@ func circle(tick: float) -> Vector3:
 
 
 func is_in(at: Vector3, tick: float) -> bool:
-	if seconds(tick) < FORMS:
+	if seconds(tick) < 0.0:
 		return false
 	var safe := circle(tick)
 	return Vector2(at.x - safe.x, at.z - safe.y).length() > safe.z
@@ -104,7 +102,7 @@ func is_ledge(at: Vector3) -> bool:
 
 
 func _damage() -> int:
-	var left := seconds(NetworkTime.tick) - FORMS
+	var left := seconds(NetworkTime.tick)
 	var amount := START_DAMAGE
 	for stage in STAGES:
 		left -= stage[0]
@@ -138,17 +136,14 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	var tick := NetworkTime.tick + NetworkTime.tick_factor
 	var camera := get_viewport().get_camera_3d()
-	var thick := clampf(seconds(tick) / FORMS, 0.0, 1.0)
-	_wall.visible = thick > 0.0
-	if camera == null or thick <= 0.0:
+	if camera == null:
 		return
 	var safe := circle(tick)
 	_wall.position = Vector3(safe.x, TALL / 2.0 - 1.0, safe.y)
 	_wall.scale = Vector3(safe.z, 1.0, safe.z)
-	(_wall.material_override as ShaderMaterial).set_shader_parameter(&"thick", thick)
 	var out := Vector2(camera.global_position.x - safe.x, camera.global_position.z - safe.y).length() - safe.z
-	_deep = move_toward(_deep, thick * clampf(out / 2.0 + 0.5, 0.0, 1.0), delta * 3.0)
+	_deep = move_toward(_deep, clampf(out / 2.0 + 0.5, 0.0, 1.0), delta * 3.0)
 	_sand.visible = _deep > 0.3
 	_air.fog_density = lerpf(_clear, HAZE, _deep)
 	_air.fog_sky_affect = _deep
-	_howl.volume_linear = maxf(_deep, 0.5 * clampf(1.0 + out / 15.0, 0.0, 1.0) * thick) * 1.6
+	_howl.volume_linear = maxf(_deep, 0.5 * clampf(1.0 + out / 15.0, 0.0, 1.0)) * 1.6

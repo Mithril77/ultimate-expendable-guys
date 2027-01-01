@@ -10,6 +10,7 @@ const FONT := preload("res://core/ui/theme/fonts/pirata_one.ttf")
 const HALF := 4.0 ## A house is two tiles wide and deep,
 const ROOF := 4.0 ## and one high.
 const THICK := 0.2
+const TABLE := Vector3(-2.7, 1.0, -2.2) ## The middle of its top, in a house.
 const DOOR := 2.5 ## The height of doors and windows.
 
 const WOOD := Color("a98a66")
@@ -58,14 +59,18 @@ func _ready() -> void:
 	kit = Kit.new({boards = BOARDS, rock = ROCK, paint = PAINT})
 	add_child(kit.body)
 	for house in HOUSES:
-		var west: bool = house[2]
-		_house(Transform3D(Basis(Vector3.UP, PI / 2.0 if west else -PI / 2.0), Vector3(-12 if west else 16, 0, house[1])), house[0], house[3], house[4])
+		_house(place_of(house), house[0], house[3], house[4])
 		kit.finish(self)
 	for thing in THINGS:
 		call("_" + thing[0], Transform3D(Basis(Vector3.UP, deg_to_rad(thing[3])), Vector3(thing[1], 0, thing[2])), float(thing[4]))
 	kit.finish(self)
 	_canyon()
 	kit.finish(self, false)
+
+
+## The middle of a house's floor, turned to face the street.
+static func place_of(house: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 if house[2] else -PI / 2.0), Vector3(-12 if house[2] else 16, 0, house[1]))
 
 
 ## A box to see and to bump into.
@@ -89,7 +94,7 @@ func _house(place: Transform3D, title: String, tint: Color, shape: int) -> void:
 	_front(place, title, tint, shape)
 	_porch(place, tint)
 	# What is inside, clear of the middle, where someone starts.
-	_box(&"boards", place, Vector3(-2.7, 0.9, -2.2), Vector3(1.7, 0.1, 1.0), WOOD)
+	_box(&"boards", place, TABLE + Vector3.DOWN * 0.1, Vector3(1.7, 0.1, 1.0), WOOD)
 	for x: float in [-3.4, -2.0]:
 		kit.box(&"boards", place, Vector3(x, 0.1, -2.2), Vector3(0.12, 0.8, 0.8), OLD_WOOD)
 	_crate(place.translated_local(Vector3(3.1, 0.1, 1.0)), 0.9)
