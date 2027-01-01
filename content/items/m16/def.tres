@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/m16/m16.tscn" id="scene"]
+[ext_resource type="PackedScene" path="res://content/items/m16/empty_m16.tscn" id="empty"]
+[ext_resource type="Texture2D" path="res://content/items/m16/icon.png" id="icon"]
+[ext_resource type="PackedScene" path="res://content/items/flintlock/bullet.tscn" id="bullet"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="shot"]
+script = ExtResource("attack")
+move = &"shoot"
+sound = &"m16"
+damage = 10
+head_damage = 16
+hit_delay = 0.0
+duration = 0.13
+cooldown = 0.15
+knockback = 0.0
+lifts = false
+knockout_chance = 0.0
+
+[resource]
+script = ExtResource("script")
+display_name = "M16"
+scene = ExtResource("scene")
+empty_scene = ExtResource("empty")
+icon = ExtResource("icon")
+is_aimed = true
+light = SubResource("shot")
+uses_ammo = true
+shots = 24
+full_auto = true
+reload_seconds = 2.2
+bullet = ExtResource("bullet")
+zoom_fov = 50.0
+spread = 4.0
