@@ -1,4 +1,4 @@
-"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, and the textures of Frostfall Surf, into content/maps: python tools/build_maps.py [name ...]
+"""Builds the models of the Cloud Turrets, Farm and Wizard Tower maps, and the lobby, and the textures of Frostfall Surf and Downtown Dash, into content/maps: python tools/build_maps.py [name ...]
 
 Uses the masonry and wood painting from build_props.py, so everything matches the props.
 Walkable tops are left to the Stone Floor prop, 0.1 m above y = 0, so built floors sit flush with them.
@@ -1126,7 +1126,7 @@ PLAIN.update({"sofa": ["12181d", "1b242b", "26323b", "33424d", "42545f", "546873
 
 def room():
     """The lobby: one big eight-sided room high up in a tower, with barred windows and a balcony on -Z. The laptop's desk is on
-    the side to the right of that and the ready button on the left. What moves or lights up on those two is in lobby.tscn.
+    the side to the right of that. Its screen is in lobby.tscn.
     Also writes room.tscn, with the matching collision."""
     h, far, high = House(), 9.0, 8
     half = far * np.tan(np.pi / 8)
@@ -1187,9 +1187,6 @@ def room():
     h.put([Board(box(-.32, .32, 1, 1.035), z - .28, z + .16, stone="dark iron"), Board(box(-.27, .27, 1.035, 1.045), z - .12, z + .12, stone="black")], turn=turn)
     lean = np.radians(14)
     h.put([Board(box(-.32, .32, 0, .44), 0, .03, stone="dark iron")], turn @ np.array([0, 1.03, z + .14]), turn @ np.array([[1, 0, 0], [0, np.cos(lean), -np.sin(lean)], [0, np.sin(lean), np.cos(lean)]]))
-
-    # The plate and sign of the ready button.
-    h.put([Board(box(-.32, .32, 1.33, 1.97), .15 - far, .3 - far, stone="iron"), Board(box(-.85, .85, 2.2, 2.7), .15 - far, .28 - far, .05)], turn=facing(45))
 
     h.table(-4.2, .1, 4)
     h.scene("room", [(3.9, 3.4, -5.2, 1.7, 9.0), (-3.9, 3.4, -5.2, 1.7, 9.0), (5.2, 3.4, 4.6, 1.7, 9.0), (-5.2, 3.4, 4.6, 1.7, 9.0)], LOBBY)
@@ -1490,7 +1487,7 @@ def decor():
     c = corner(6)
     crate(c, -.35, 0, -8.6, .8, 10), crate(c, .65, 0, -8.5, .7, -16), carton(c, -.3, .8, -8.6, .6, .4, .45, -10, True), books(c, .65, .7, -8.5, 5), trash(c, 1.3, 0, -8.05, .8), cask(c, -1.2, 0, -8.15), potion(on(c, -1.15, .9, -8.1), 0, "brew", 1.3)
 
-    # More along the walls: speakers round the television, a band's corner by the ready button and a fridge.
+    # More along the walls: speakers round the television, a band's corner and a fridge.
     for x in (-1.72, 1.72):
         speaker(inward(2), x, 0, -8.5, 1.1, -8 if x > 0 else 8)
     skull(spot(2, -1.72, 1.2, -8.5), -90)
@@ -2370,7 +2367,329 @@ def frost(name):
     print(f"{name}: {n}x{n} texture")
 
 
+DOWNTOWN = PROPS.parent / "maps/downtown_dash"
+STREET_TEXTURES = ["asphalt", "pavement", "flats", "shops", "paint"]
+PALE = ["2c2a2b", "4a4748", "6b6766", "8b8683", "a8a29d", "c2bcb5", "d9d4cc", "eeeae3"]  # For what the map tints.
+TAR = ["191a1d", "212226", "292b2f", "313338", "3a3c42", "45474d", "53555b", "65676c"]
+
+
+def street(name):
+    """The road, sidewalks and house fronts of Downtown Dash: pictures 4 m wide that repeat, in a few flat tones."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    gap = lambda a, b: (a - b + n / 2) % n - n / 2
+    tone, ramp = np.full((n, n), 5), np.array([rgb(c) for c in (TAR if name == "asphalt" else PALE)], np.uint8)
+    colors = {}  # Tone -> a colour of its own.
+
+    def chips(count, wide, tall, step, where=None):
+        for _ in range(count):
+            x, y, w, h = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(*wide), rng.uniform(*tall)
+            on = abs(gap(X, x)) / w + abs(gap(Y, y)) / h < 1
+            tone[on if where is None else on & where] += step
+
+    def rect(x0, y0, x1, y1, value):  # In metres from the top left.
+        tone[int(y0 * DENSITY):int(y1 * DENSITY), int(x0 * DENSITY):int(x1 * DENSITY)] = value
+
+    def bricks():
+        course = Y // 16
+        joint = (Y % 16 < 2) | ((X + (course % 2) * 21) % 43 < 2)
+        shade = rng.integers(0, 6, (n // 16 + 1, n // 43 + 3))[course, (X + (course % 2) * 21) // 43]
+        tone[:] = np.where(joint, 3, np.where(shade == 0, 4, np.where(shade == 5, 6, 5)))
+
+    if name == "asphalt":
+        tone[:] = 3
+        chips(34, (14, 60), (14, 60), -1)
+        chips(300, (1.5, 3.5), (1.5, 3.5), 1)
+        chips(160, (1.5, 3), (1.5, 3), -1)
+        for _ in range(7):  # Cracks.
+            x, y, way = *rng.uniform(0, n, 2), rng.uniform(0, 6.28)
+            for _ in range(rng.integers(60, 200)):
+                tone[int(y) % n, int(x) % n] = 0
+                way += rng.uniform(-.4, .4)
+                x, y = x + np.cos(way), y + np.sin(way)
+    elif name == "pavement":
+        slab = rng.integers(0, 4, (4, 4))[Y // DENSITY, X // DENSITY]
+        tone[:] = np.where(slab == 0, 4, 5)
+        chips(60, (5, 26), (3, 12), -1)
+        chips(90, (1.5, 3), (1.5, 3), -1)
+        tone[(X % DENSITY < 3) | (Y % DENSITY < 3)] = 2
+        tone[((X % DENSITY >= 3) & (X % DENSITY < 5)) | ((Y % DENSITY >= 3) & (Y % DENSITY < 5))] = 6
+    elif name == "flats":  # Two sash windows on each floor.
+        bricks()
+        chips(18, (16, 50), (8, 24), -1)
+        rect(0, 3.8, 4, 4, 6)
+        rect(0, 3.94, 4, 4, 3)
+        for x in (.42, 2.42):
+            rect(x - .12, .62, x + 1.28, .84, 7)
+            rect(x - .16, 2.74, x + 1.32, 2.92, 7)
+            rect(x - .16, 2.86, x + 1.32, 2.92, 3)
+            rect(x, .84, x + 1.16, 2.74, 6)
+            for y0, y1 in ((.92, 1.74), (1.84, 2.66)):
+                rect(x + .08, y0, x + 1.08, y1, 8)
+                pane = (X > (x + .08) * DENSITY) & (X < (x + 1.08) * DENSITY) & (Y > y0 * DENSITY) & (Y < y1 * DENSITY)
+                tone[pane & ((X + Y) % 150 < 26)] = 9
+            side = x + .08 if x < 1 else x + .74
+            rect(side, .92, side + .34, 1.74, 10)  # A curtain.
+        colors = {8: "26323f", 9: "3d5161", 10: "b9a98c"}
+    elif name == "shops":  # A wide window and a door under a sign.
+        bricks()
+        rect(0, .3, 4, .95, 2)
+        rect(0, .3, 4, .36, 6)
+        rect(0, .89, 4, .95, 6)
+        for i, x in enumerate(np.arange(.5, 3.4, .3)):  # Letters nobody can read.
+            rect(x, .5, x + (.2 if i % 3 else .1), .76, 7)
+        rect(.2, 1.15, 2.6, 3.4, 6)
+        rect(.3, 1.25, 2.5, 3.3, 8)
+        rect(1.36, 1.25, 1.44, 3.3, 6)
+        rect(2.8, 1.15, 3.8, 4, 6)
+        rect(2.92, 1.27, 3.68, 3.1, 8)
+        rect(2.92, 3.1, 3.68, 4, 3)
+        glass = tone == 8
+        tone[glass & ((X + Y) % 170 < 34)] = 9
+        for x in (.4, .75, 1.1, 1.6, 1.95, 2.2):
+            rect(x, 2.75 - (x * 7 % 3) * .12, x + .24, 3.3, 10)
+        rect(.2, 3.4, 2.6, 4, 3)
+        colors = {8: "26323f", 9: "44596a", 10: "9a7a55"}
+    else:  # Worn paint, on cars and everything else.
+        tone[:] = 7
+        chips(26, (10, 60), (3, 14), -1)
+        chips(20, (2, 5), (2, 5), -2)
+    image = ramp[np.clip(tone, 0, 7)]
+    for value, color in colors.items():
+        image[tone == value] = rgb(color)
+    Image.fromarray(image).save(DOWNTOWN / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
+GORGE = PROPS.parent / "maps/powder_run"
+GORGE_TEXTURES = ["timber", "masonry"]
+
+
+def gorge(name):
+    """The planks and old walls of Powder Run: pictures 4 m wide that repeat, in the tones of the other wood and stone."""
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    tone = np.full((n, n), 4)
+    if name == "timber":  # Boards along Y.
+        ramp = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
+        wide = n // 12
+        board = np.minimum(X // wide, 11)
+        tone = rng.integers(3, 6, 12)[board]
+        for _ in range(420):  # Grain.
+            x, y, long = rng.integers(0, n), rng.integers(0, n), rng.integers(20, 130)
+            tone[(y + np.arange(long)) % n, x] += rng.choice([-1, -1, 1])
+        for i in range(12):
+            left, joint = i * wide, rng.integers(0, n)
+            tone[:, left:left + 3] = 1
+            tone[:, left + 3:left + 5] += 1
+            for y, value in ((0, 1), (1, 1), (2, 1), (12, 0), (13, 0), (-10, 0), (-11, 0)):
+                if value:
+                    tone[(joint + y) % n, left:left + wide] = value
+                else:
+                    for nail in (9, wide - 9):
+                        tone[(joint + y) % n, left + nail:left + nail + 2] = 1
+    else:
+        ramp = STONE
+        y = 0
+        while y < n:  # Courses of blocks, all but touching.
+            tall = min(int(rng.integers(30, 46)), n - y)
+            tall = n - y if n - y - tall < 24 else tall
+            x = start = int(rng.integers(0, 40))
+            while x < start + n:
+                long = int(rng.integers(38, 84))
+                long = start + n - x if start + n - x - long < 30 else long
+                across = np.arange(x, x + long) % n
+                block = np.full((tall, long), rng.integers(3, 6))
+                for _ in range(3):
+                    a, b = rng.integers(0, tall), rng.integers(0, long)
+                    block[a:a + 5, b:b + 12] -= 1
+                block[:, -5:-2] -= 1
+                block[-5:-2] -= 1
+                block[:2] += 1
+                block[-3:], block[:, -3:] = 1, 1
+                tone[y:y + tall, across] = block
+                x += long
+            y += tall
+    image = np.array([rgb(c) for c in ramp], np.uint8)[np.clip(tone, 0, 7)]
+    Image.fromarray(image).save(GORGE / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
+GULCH = PROPS.parent / "maps/dust_gulch"
+GULCH_TEXTURES = ["boards", "sandstone", "signs"]
+# Name -> metres long (the same as in town.gd), the old coat of paint or none, the letters, and whether its picture is at both ends.
+SIGNS = {"Saloon": (4.6, "7a3327", "d9c08a", True), "Bank": (4.0, None, "2a2320", True), "Sheriff": (4.3, "39434a", "d2c6a2", False), "Hotel": (4.2, "8a6a32", "2b211b", True),
+    "Smithy": (4.1, None, "231c19", False), "Undertaker": (5.3, "2c2a2c", "b9b3a4", False), "Barber": (4.4, "b9b09a", "7c3026", False), "General Store": (5.5, "44573f", "d8c795", False),
+    "Gunsmith": (4.9, None, "2b1a17", False), "Stables": (4.2, "5b4230", "cdb686", False)}
+OLD_BOARD = ["2b231d", "3c3129", "4d4035", "5f5042", "706050", "81705e", "94826e", "a89680"]
+
+
+def sign_picture(name, size):
+    """What a house is for, as a stencil."""
+    k = size / 100
+    image = Image.new("L", (size, size))
+    d = ImageDraw.Draw(image)
+    poly = lambda *at, fill=255: d.polygon([(x * k, y * k) for x, y in at], fill=fill)
+    rect = lambda *b, fill=255: d.rectangle([v * k for v in b], fill=fill)
+    oval = lambda *b, fill=255: d.ellipse([v * k for v in b], fill=fill)
+    if name == "Saloon":  # A mug with froth.
+        oval(58, 36, 92, 76), oval(67, 45, 83, 67, fill=0), rect(18, 30, 68, 92)
+        for x in (12, 30, 48):
+            oval(x, 12, x + 26, 38)
+        for x in (30, 43, 56):
+            rect(x, 46, x + 3, 82, fill=0)
+    elif name == "Bank":  # A stack of coins.
+        for i, x in enumerate((14, 20, 12, 18)):
+            oval(x, 66 - i * 17, x + 66, 92 - i * 17), oval(x + 4, 64 - i * 17, x + 62, 84 - i * 17, fill=0), oval(x + 7, 66 - i * 17, x + 59, 81 - i * 17)
+    elif name == "Sheriff":  # His star.
+        at = [(50 + r * np.sin(a), 52 - r * np.cos(a)) for i in range(10) for r, a in [((44, 19)[i % 2], i * np.pi / 5)]]
+        poly(*at)
+        for x, y in at[::2]:
+            oval(x - 7, y - 7, x + 7, y + 7)
+        oval(39, 41, 61, 63, fill=0)
+    elif name == "Hotel":  # A key.
+        oval(6, 30, 46, 70), oval(17, 41, 35, 59, fill=0), rect(44, 45, 94, 55), rect(74, 55, 81, 72), rect(86, 55, 94, 68)
+    elif name == "Smithy":  # An anvil.
+        poly((4, 30), (26, 30), (26, 24), (94, 24), (94, 42), (66, 52), (64, 66), (80, 80), (80, 88), (22, 88), (22, 80), (38, 66), (36, 52), (18, 44))
+    elif name == "Undertaker":  # A coffin with a cross.
+        poly((36, 4), (64, 4), (80, 32), (64, 96), (36, 96), (20, 32)), rect(47, 18, 53, 66, fill=0), rect(36, 30, 64, 36, fill=0)
+    elif name == "Barber":  # Scissors.
+        poly((20, 6), (29, 6), (64, 62), (55, 68)), poly((80, 6), (71, 6), (36, 62), (45, 68))
+        for x in (16, 54):
+            oval(x, 60, x + 30, 92), oval(x + 8, 68, x + 22, 84, fill=0)
+    elif name == "General Store":  # A tied sack.
+        oval(12, 34, 88, 96), poly((36, 40), (64, 40), (74, 8), (58, 15), (50, 6), (42, 15), (26, 8)), rect(33, 30, 67, 35, fill=0)
+    elif name == "Gunsmith":  # A revolver.
+        poly((4, 26), (92, 26), (92, 38), (58, 40), (56, 50), (36, 52), (28, 86), (6, 82), (14, 48), (4, 38)), oval(36, 44, 54, 62), oval(40, 48, 50, 58, fill=0), rect(40, 30, 52, 32, fill=0), rect(40, 35, 52, 37, fill=0)
+    else:  # A horseshoe.
+        oval(12, 6, 88, 92), oval(29, 23, 71, 78, fill=0), poly((36, 60), (64, 60), (72, 100), (28, 100), fill=0)
+        for x, y in ((17, 44), (22, 27), (78, 27), (73, 44), (21, 62), (74, 62)):
+            rect(x, y, x + 5, y + 6, fill=0)
+    return np.array(image) > 127
+
+
+def signs():
+    """The signs of Dust Gulch's houses: lettered by hand on three boards each, long ago. town.gd shows each as one piece. Two columns of five, each in the middle of its cell."""
+    wide, tall = int(5.5 * DENSITY), 144
+    sheet = np.zeros((tall * 5, wide * 2, 3), np.uint8)
+    for i, (name, (long, coat, ink, both)) in enumerate(SIGNS.items()):
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        n = int(long * DENSITY)
+        X, Y = np.meshgrid(np.arange(n), np.arange(tall))
+        plank = np.minimum(Y // 48, 2)
+
+        def blotches(across, down):  # Smooth noise, longer along the grain.
+            rough = rng.random((tall // down + 3, n // across + 3))
+            return np.array(Image.fromarray((rough * 255).astype(np.uint8)).resize(((n // across + 3) * across, (tall // down + 3) * down), Image.BICUBIC))[:tall, :n] / 255
+
+        tone = rng.integers(3, 6, 3)[plank]
+        for _ in range(int(n * .9)):  # Grain.
+            x, y, l = rng.integers(0, n), rng.integers(0, tall), rng.integers(12, 110)
+            tone[y, x:x + l] += rng.choice([-1, -1, 1])
+        image = np.array([rgb(c) for c in OLD_BOARD], np.uint8)[np.clip(tone, 0, 7)]
+        edge = np.minimum(np.minimum(X, n - 1 - X) / 30, np.minimum(Y % 48, 47 - Y % 48) / 9).clip(0, 1)
+        wear = blotches(34, 7) * .6 + blotches(9, 2) * .4 + edge * .22  # Low where the weather got to it.
+
+        def paint(where, color, hold):
+            shade = np.array([np.array(rgb(color)) * v for v in (.74, .87, 1.0)], np.uint8)
+            on = where & (wear > hold)
+            image[on] = shade[np.clip(((wear - hold) * 9).astype(int), 0, 2)][on]
+
+        if coat:
+            paint(np.ones((tall, n), bool), coat, .5)
+        frame = (X > 9) & (X < n - 10) & (Y > 8) & (Y < tall - 9) & ((X < 14) | (X > n - 15) | (Y < 13) | (Y > tall - 14))
+        paint(frame, ink, .56)
+        stencil = np.zeros((tall, n), bool)
+        picture = sign_picture(name, 92)
+        for x in [26] + ([n - 118] if both else []):
+            stencil[27:119, x:x + 92] |= picture
+        # Every letter by hand: none quite level, nor the same size.
+        left, right = 132, n - (132 if both else 28)
+        size = 130
+        while True:
+            font = ImageFont.truetype(str(PROPS.parents[1] / "core/ui/theme/fonts/pirata_one.ttf"), size)
+            if font.getlength(name) + 2 * len(name) <= right - left:
+                break
+            size -= 2
+        x = left + (right - left - font.getlength(name) - 2 * len(name)) / 2
+        base = (tall - font.getbbox("S")[3] - font.getbbox("S")[1]) / 2
+        for letter in name:
+            one = Image.new("L", (n, tall))
+            ImageDraw.Draw(one).text((x, base + rng.integers(-3, 4)), letter, font=font, fill=255)
+            one = one.rotate(rng.uniform(-3.5, 3.5), Image.BICUBIC, center=(x + font.getlength(letter) / 2, tall / 2))
+            stencil |= np.array(one) > 127
+            x += font.getlength(letter) + 2
+        paint(stencil, ink, .36)
+        for _ in range(5):  # Cracks along the grain.
+            x, y = rng.integers(0, n - 60), rng.integers(4, tall - 4)
+            for x in range(x, min(n, x + rng.integers(40, 190))):
+                image[y, x] = rgb(OLD_BOARD[0])
+                y = int(np.clip(y + rng.choice([0, 0, 0, 0, 0, -1, 1]), 0, tall - 1))
+        for k in range(3):  # Gaps, and nails that have bled rust.
+            image[k * 48:k * 48 + 2] = rgb(OLD_BOARD[0])
+            for x in (22, n - 24):
+                y = k * 48 + 24
+                image[y:y + int(rng.integers(8, 22)), x:x + 2] = rgb("6b3d25")
+                image[y - 2:y + 2, x - 1:x + 3] = rgb("1d1816")
+        for _ in range(rng.integers(0, 4)):  # Bullet holes.
+            x, y = rng.integers(40, n - 40), rng.integers(14, tall - 14)
+            away = np.hypot(X - x, Y - y) + rng.uniform(-.8, .8, (tall, n))
+            image[away < 5] = rgb(OLD_BOARD[6])
+            image[away < 3.2] = rgb("120e0c")
+        at = i % 2 * wide + (wide - n) // 2
+        sheet[i // 2 * tall:(i // 2 + 1) * tall, at:at + n] = image
+    Image.fromarray(sheet).save(GULCH / "signs.png")
+    print(f"signs: {wide * 2}x{tall * 5} texture")
+
+
+def gulch(name):
+    """The bleached boards and sandstone of Dust Gulch: pictures 4 m wide that repeat, in a few flat tones, for the map to tint."""
+    if name == "signs":
+        return signs()
+    n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+    X, Y = np.meshgrid(np.arange(n), np.arange(n))
+    if name == "boards":  # Along X, each in its shade, with grain, nails and a few knots.
+        tall = n // 16
+        tone = rng.integers(5, 7, 16)[Y // tall]
+        for _ in range(520):
+            x, y, long = rng.integers(0, n), rng.integers(0, n), rng.integers(16, 120)
+            tone[y, (x + np.arange(long)) % n] += rng.choice([-1, -1, 1])
+        for i in range(16):
+            top, joint = i * tall, rng.integers(0, n)
+            tone[top:top + 3] = 2
+            tone[top + 3:top + 5] = 7
+            tone[top:top + tall, joint:joint + 2] = 2
+            for x in (-9, 9):
+                for y in (9, 22):
+                    tone[top + y:top + y + 2, (joint + x) % n] = 1
+    else:  # Level layers, some softer than others, with cracks down through them.
+        wave = np.floor(5 * np.sin(2 * np.pi * X / n) + 3 * np.sin(2 * np.pi * (3 * X / n + .3)))
+        tone, y = np.full((n, n), 5), 0
+        while y < n:
+            tall = min(int(rng.integers(14, 60)), n - y)
+            row = (Y + wave) % n
+            on = (row >= y) & (row < y + tall)
+            tone[on] = rng.integers(4, 7)
+            tone[on & (row < y + 3)] += 1
+            tone[on & (row >= y + tall - 3)] = 3
+            y += tall
+        for _ in range(70):
+            x, y, w, h = rng.integers(0, n), rng.integers(0, n), rng.uniform(8, 40), rng.uniform(2, 6)
+            dx, dy = ((a - b + n / 2) % n - n / 2 for a, b in ((X, x), (Y, y)))
+            tone[abs(dx) / w + abs(dy) / h < 1] -= 1
+        for _ in range(12):
+            x, y = rng.integers(0, n, 2)
+            for _ in range(rng.integers(30, 130)):
+                tone[y % n, x % n] = 2
+                x, y = x + rng.integers(-1, 2), y + 1
+    image = np.array([rgb(c) for c in PALE], np.uint8)[np.clip(tone, 0, 7)]
+    Image.fromarray(image).save(GULCH / f"{name}.png")
+    print(f"{name}: {n}x{n} texture")
+
+
 if __name__ == "__main__":
+    GULCH.mkdir(exist_ok=True)
+    DOWNTOWN.mkdir(exist_ok=True)
     FROST.mkdir(exist_ok=True)
     OUT.mkdir(exist_ok=True)
     FARM.mkdir(exist_ok=True)
@@ -2380,11 +2699,17 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
             frost(name)
+        elif name in STREET_TEXTURES:
+            street(name)
+        elif name in GORGE_TEXTURES:
+            gorge(name)
+        elif name in GULCH_TEXTURES:
+            gulch(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in TOWER_MODELS:

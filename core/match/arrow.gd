@@ -37,7 +37,7 @@ var _is_stuck := false
 static func create(game: Match, from: Transform3D, shot_by: int, shot_by_hand: bool, kind := &"") -> Arrow:
 	var arrow := Arrow.new()
 	arrow.dart = Registry.items.get(kind)
-	arrow.attack = arrow.dart.light if arrow.dart else Match.ARROW_HIT
+	arrow.attack = arrow.dart.attack(arrow.dart.is_dart) if arrow.dart else Match.ARROW_HIT
 	arrow._model = arrow.dart.dart_model() if arrow.dart else MODEL.instantiate()
 	arrow.add_child(arrow._model)
 	var speed := BULLET_SPEED if arrow.dart and arrow.dart.bullet else SLINGSHOT_SPEED if arrow.dart and arrow.dart.stone else DART_SPEED if arrow.dart else SPEED
@@ -131,6 +131,11 @@ func _physics_process(delta: float) -> void:
 		Sfx.play(land_sound(), position)
 		if multiplayer.is_server():
 			_game.hit_prop_with_arrow(hit.collider, prop_damage(), by)
+
+
+## The item or prop that it came from.
+func cause() -> StringName:
+	return dart.id if dart else &"crossbow" if by_hand else &"autocrossbow"
 
 
 ## What it does to pieces and to items that can break.

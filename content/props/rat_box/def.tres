@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/rat_box/rat_box.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Rat Box"
+scene = ExtResource("scene")
+category = 1
+needs_floor = true
+is_danger = true
+spawns = &"rat"
+spawn_spots = PackedVector3Array(-0.17, 0.03, -0.02, 0.17, 0.03, -0.02)
+health = 200

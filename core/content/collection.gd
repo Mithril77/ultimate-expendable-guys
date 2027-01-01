@@ -5,6 +5,15 @@ extends RefCounted
 ## cosmetic are unlocked together.
 
 const FILE := "user://collection.cfg"
+## What the website on the laptop lists. A cosmetic's `achievement` is one of these.
+const ACHIEVEMENTS: Dictionary[StringName, Dictionary] = {
+	&"extract_pig": {title = "Bring Home the Bacon", description = "Reach the finish alive with the pig."},
+	&"extract_pony": {title = "Ride Off into the Sunset", description = "Reach the finish alive with the pony."},
+	&"play_match": {title = "Kicked the Bucket", description = "Play a match to the end."},
+	&"win_match": {title = "Top of the Pot", description = "Win a match."},
+	&"click_ad": {title = "100% Real", description = "Click the ad for free skins."},
+	&"killed_by_skeleton": {title = "Bone Appetit", description = "Get killed by a skeleton."},
+}
 
 
 static func owns(id: StringName) -> bool:
@@ -18,12 +27,12 @@ static func owns(id: StringName) -> bool:
 	return owned.any(func(entry: StringName) -> bool: return String(entry).get_slice(".", 0) == base_name)
 
 
-## For the body they have selected. Leaves out what is archived.
+## For the body they have selected. Leaves out what is archived, and what only an achievement gives.
 static func missing() -> Array[StringName]:
 	var found: Array[StringName] = []
 	var female := Outfit.female_selected()
 	for def: CosmeticDef in Registry.cosmetics.values():
-		if def.id == def.base and def.suits(female) and not def.archived and not owns(def.id):
+		if def.id == def.base and def.suits(female) and not def.archived and def.achievement == &"" and not owns(def.id):
 			found.append(def.id)
 	return found
 
@@ -60,6 +69,29 @@ static func unlock(id: StringName) -> bool:
 	file.set_value("collection", "owned", file.get_value("collection", "owned", []) + [base])
 	file.save(FILE)
 	return true
+
+
+static func achieved(achievement: StringName) -> bool:
+	return achievement in _load().get_value("collection", "achieved", [])
+
+
+## The names of what this achievement gives.
+static func rewards(achievement: StringName) -> String:
+	var found := Registry.cosmetics.values().filter(func(def: CosmeticDef) -> bool: return def.achievement == achievement and def.id == def.base)
+	return ", ".join(found.map(func(def: CosmeticDef) -> String: return def.display_name))
+
+
+## Notes it down and unlocks whatever it gives. Returns what is new, or &"".
+static func achieve(achievement: StringName) -> StringName:
+	if not achieved(achievement):
+		var file := _load()
+		file.set_value("collection", "achieved", file.get_value("collection", "achieved", []) + [achievement])
+		file.save(FILE)
+	var found := &""
+	for def: CosmeticDef in Registry.cosmetics.values():
+		if def.achievement == achievement and def.id == def.base and unlock(def.id):
+			found = def.id
+	return found
 
 
 ## Uses up a chest and unlocks something new. Returns what, or &"" if there is no chest or nothing left to get.

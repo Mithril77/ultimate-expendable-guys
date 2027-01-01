@@ -22,7 +22,7 @@ func _physics_process(delta: float) -> void:
 	if game.state.phase != MatchState.Phase.FIGHT or not game.state.pig_loaded_in(uid).is_empty():
 		return
 	for node in game.item_holder.get_children():
-		if node is Pig and not node.def.is_person and (node != _spared or _spare_left <= 0.0):
+		if node is Pig and not node.def.is_person and not node.def.enemy and (node != _spared or _spare_left <= 0.0):
 			var at := to_local(node.global_position)
 			if at.distance_to(at.clamp(BOX.position, BOX.end)) < PIG_SIZE:
 				game.load_pig(node, uid, global_transform * (get_meta(&"def") as PropDef).barrel(get_meta(&"rot")))

@@ -3,10 +3,15 @@
 [ext_resource type="Script" path="res://core/content/game_mode.gd" id="script"]
 [ext_resource type="Resource" path="res://content/modes/last_standing/rules.tres" id="rules"]
 [ext_resource type="Script" path="res://core/match/objectives/last_standing.gd" id="objective"]
+[ext_resource type="Texture2D" path="res://content/items/shortsword/icon.png" id="icon"]
 
 [resource]
 script = ExtResource("script")
 display_name = "Last One Standing"
+description = "No rounds and no finish. Random items drop into your hands until one player is left!"
+icon = ExtResource("icon")
+order = 10
+settings = Array[StringName]([&"deal_seconds"])
 rules = ExtResource("rules")
 objective = ExtResource("objective")
 last_standing = true

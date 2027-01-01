@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/hockey_jersey/hockey_jersey.glb" id="model"]
+[ext_resource type="Script" path="res://content/cosmetics/hockey_jersey/name_plate.gd" id="name"]
+
+[node name="HockeyJersey" instance=ExtResource("model")]
+
+[node name="hockey_jersey" parent="Skeleton/Skeleton3D" index="0"]
+script = ExtResource("name")
+bottom = 1.274
+half_width = 0.158

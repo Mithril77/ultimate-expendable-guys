@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/skeleton/skeleton.glb" id="bones"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/skeleton/skeleton_her.glb" id="her_bones"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Skeleton"
+slot = &"skin"
+rarity = 2
+achievement = &"killed_by_skeleton"
+shared = true
+bone = &""
+bones = ExtResource("bones")
+her_bones = ExtResource("her_bones")
+swatches = Array[Color]([Color(0.839, 0.792, 0.671, 1)])

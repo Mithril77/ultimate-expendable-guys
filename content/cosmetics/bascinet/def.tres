@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/bascinet/bascinet.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bascinet/bascinet_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bascinet/bascinet_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bascinet/bascinet_3.png" id="color_3"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/bascinet/bascinet_4.png" id="color_4"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Bascinet"
+slot = &"hat"
+shared = true
+rarity = 2
+hair_fit = 2
+hides_beard = true
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4")])
+swatches = Array[Color]([Color(0.584, 0.596, 0.604, 1), Color(0.200, 0.220, 0.259, 1), Color(0.651, 0.502, 0.243, 1), Color(0.176, 0.251, 0.345, 1), Color(0.412, 0.243, 0.157, 1)])

@@ -18,7 +18,7 @@ func _ready() -> void:
 
 func _try_autostart() -> void:
 	if game.state.phase == MatchState.Phase.LOBBY and game.state.players.size() >= int(Session.options.autostart):
-		game.request_start(true, true)
+		game.request_start()
 
 
 ## Prints the final result for tools/smoke_test.py to compare across machines.

@@ -4,12 +4,15 @@ extends Node3D
 ## Server: runs the rules, then broadcasts a full snapshot after every change.
 ## Everyone: rebuilds players and props from the latest snapshot.
 
+signal killed(who: String, cause: StringName, by: String) ## Someone died. `cause` is the item, prop or status that did it, or &"". `by` is who else did it, or "".
 signal hit_landed ## The local player hit someone with a swing, a throw or a shot.
 signal changed
+signal achieved(achievement: StringName) ## The local player has just earned this for the first time.
 
-var new_hat := &"" ## The one the local player has just unlocked by finishing in it, until the round is over.
+var new_hat := &"" ## The hat the local player has just unlocked by finishing, until the round is over.
 
 const PLAYER_SCENE := preload("res://core/player/player.tscn")
+const SpectatorCamera := preload("res://core/match/spectator_camera.gd")
 const GRAPPLE := preload("res://content/items/grapple_hook/grapple.gd")
 ## Used until the host picks one, and by --host.
 const DEFAULT_MODE := &"normal"
@@ -17,11 +20,12 @@ const WIN_CHEST := &"loot_chest" ## For winning a match.
 const DEFAULT_MAP := &"arena"
 const LOBBY_MAP := &"lobby"
 const CANNON_REACH := 2.4 ## From the middle of a player to the pig in it.
-const LOBBY_REACH := 2.4 ## For the laptop and the button.
+const LOBBY_REACH := 2.4 ## For the laptop, the wardrobe and the chests.
 const PICK_UP_REACH := 2.0
 const ITEMS_FIRST := 0.3 ## How much nearer than an item a body has to be to be picked up instead.
 ## Forgives requests that arrive a little early, because lag varies.
 const LAG_SLACK := 0.1
+const GONE_SECONDS := 3600.0 ## Longer than any round.
 const FATAL := 100000 ## Damage that nothing can soften enough to live through.
 const HAT_THROW_SPEED := 16.0
 const GRENADE_THROW_SPEED := 20.0
@@ -54,6 +58,7 @@ const MOUNT_MIDDLE := 0.55 ## Of an animal being ridden, above its rider's feet.
 const LOW_HIT_HEIGHT := 0.5 ## Where swings at props too low to face pass through.
 
 var state: MatchState
+var spectator_camera: SpectatorCamera
 var mode_id := &""
 var map_id := &""
 var map: MapRoot
@@ -75,8 +80,12 @@ var _hauling: Dictionary[int, int] = {}
 ## Server only: active slot index when a player was last told they hold a jetpack, and the event count for that sync.
 var _jetpacking: Dictionary[int, int] = {}
 var _jetpack_event: Dictionary[int, int] = {}
+var _skating: Dictionary[int, bool] = {} ## Server only: whether a player was last told they are on a skateboard.
 ## Server only: something broke, so items may have lost what they lay on.
 var _items_unsettled := false
+var _combos: Dictionary[int, TrickCombo] = {} ## Server only: what each racer is doing right now.
+var _judged_tick := 0 ## And the last tick that was looked at for that.
+var _on_the_line: Array = [] ## Server only: who has yet to step on their board at the start of a race.
 var _arrows_shot := 0
 var _arriving: Array[int] = [] ## Server only: who has to be put in the lobby.
 
@@ -92,6 +101,9 @@ func _ready() -> void:
 	var grapple := GRAPPLE.new()
 	grapple.name = "Grapple"
 	add_child(grapple)
+	spectator_camera = SpectatorCamera.new()
+	spectator_camera.game = self
+	add_child(spectator_camera)
 	set_mode(DEFAULT_MODE)
 	set_map(LOBBY_MAP)
 	Session.started.connect(_on_session_started)
@@ -111,9 +123,14 @@ func _physics_process(delta: float) -> void:
 	var before := state.phase
 	if state.tick(delta, Registry.props):
 		_dirty = true
+		if before == MatchState.Phase.LOBBY and state.phase != before:
+			_sync_players() # Those sitting out lose their bodies before anything looks for them.
 		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
 			for id in state.winners():
 				_receive_chest.rpc_id(id, WIN_CHEST)
+				_receive_achievement.rpc_id(id, &"win_match")
+			for id: int in state.players:
+				_receive_achievement.rpc_id(id, &"play_match")
 		if before != state.phase and state.phase == MatchState.Phase.FIGHT:
 			set_map(state.next_map) # Not every mode has a pick phase before it.
 			if state.rules.builder_vs_runners:
@@ -124,6 +141,8 @@ func _physics_process(delta: float) -> void:
 				state.spawn_court_gear(Registry.props, map.gear_spawn_positions())
 			else:
 				_respawn_everyone(Player.Form.ALIVE, state.hold_left)
+				if state.rules.race:
+					_on_the_line = state.players.keys()
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			if state.rules.builder_vs_runners:
 				var builder := get_player(state.builder_id)
@@ -135,6 +154,7 @@ func _physics_process(delta: float) -> void:
 			set_map(LOBBY_MAP)
 			_forget_fight()
 			_arriving.assign(state.players.keys())
+			_outfits_dirty = true # Clients don't have those of anyone who sat out.
 		elif before != state.phase and state.phase == MatchState.Phase.PICK:
 			set_map(state.next_map)
 			if state.rules.builder_vs_runners:
@@ -146,6 +166,8 @@ func _physics_process(delta: float) -> void:
 			else:
 				for player: Player in player_holder.get_children():
 					player.stop()
+	if state.rules.race:
+		_judge_tricks()
 	for id: int in state.living_ids():
 		if id in _arriving:
 			continue
@@ -170,12 +192,17 @@ func _physics_process(delta: float) -> void:
 	for blast in state.burn_fuses(delta):
 		_explode(blast)
 	_run_statuses(delta)
+	_turn_the_dead(delta)
 	var spots := {}
 	for player: Player in player_holder.get_children():
 		spots[player.player_id] = player.global_position
 	if state.hand_out(delta, Registry.props, spots):
 		_dirty = true
 	_settle_items()
+	for id: int in _on_the_line.duplicate():
+		if get_player(id) == null or state.can_act(id) and not get_player(id).is_stuck():
+			_on_the_line.erase(id)
+			_dirty = state.players.has(id) and state.toggle_skating(id) or _dirty
 	_check_carriers()
 	for id in state.revive(delta):
 		_arriving.append(id)
@@ -240,32 +267,56 @@ func local_player_data() -> Dictionary:
 	return state.players.get(multiplayer.get_unique_id(), {})
 
 
+## True while the local player is only watching the match.
+func is_sitting_out() -> bool:
+	return state.spectators.has(multiplayer.get_unique_id())
+
+
 # --- Requests from clients -------------------------------------------------
 
-## These three are for the host only. Settings are fixed while everyone gets ready.
+## These four are for the host only.
 func choose_map(id: StringName) -> void:
-	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and id in Registry.playable_maps(mode_id):
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and id in Registry.playable_maps(mode_id):
 		state.next_map = id
 		_dirty = true
 
 
 func choose_mode(id: StringName) -> void:
-	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and not state.called and Registry.modes.has(id):
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and id != mode_id and Registry.modes.has(id):
 		mode_id = id
 		state.rules = _rules_of(id)
+		state.settings.clear()
 		state.objective = Registry.modes[id].objective.new()
 		if state.next_map not in Registry.playable_maps(id):
 			state.next_map = Registry.playable_maps(id)[0]
 		_dirty = true
 
 
-## Asks everyone to get ready, or takes that back. `at_once` doesn't wait for them, for automated tests.
-func request_start(wanted := true, at_once := false) -> void:
-	if multiplayer.is_server() and state.call_match(multiplayer.get_unique_id(), wanted):
+func change_setting(setting: StringName, value: float) -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and setting in Registry.modes[mode_id].settings:
+		state.change_setting(setting, value)
 		_dirty = true
-		for id: int in state.players if at_once else {}:
-			state.set_ready(id)
-			state.time_left = 0.01 # No countdown.
+
+
+## What comes of clicking the wrong ad on the laptop: a bomb goes off where the host stands. They are back like after a fall.
+func blow_up_host() -> void:
+	if multiplayer.is_server() and state.phase == MatchState.Phase.LOBBY and get_player(multiplayer.get_unique_id()):
+		_explode({id = &"bomb", by = 0, holder = multiplayer.get_unique_id()})
+		_receive_achievement(&"click_ad")
+
+
+## Starts the match for everyone in the lobby.
+func request_start() -> void:
+	if multiplayer.is_server():
+		state.request_start()
+
+
+## For the host only, who can type a new name on the laptop.
+func change_name() -> void:
+	var me := local_player_data()
+	if multiplayer.is_server() and not me.is_empty():
+		me.name = Session.player_name.strip_edges().left(20)
+		_dirty = true
 
 
 ## Puts on what was chosen at the wardrobe.
@@ -273,8 +324,8 @@ func change_outfit() -> void:
 	_server_dress.rpc_id(1, Outfit.load_saved())
 
 
-func ready_up() -> void:
-	_server_ready.rpc_id(1)
+func request_sit_out(out: bool) -> void:
+	_server_sit_out.rpc_id(1, out)
 
 
 func request_pick(index: int) -> void:
@@ -310,6 +361,11 @@ func request_wear() -> void:
 	_server_wear.rpc_id(1)
 
 
+## Steps on or off the skateboard in hand.
+func request_skate() -> void:
+	_server_skate.rpc_id(1)
+
+
 ## Dies on purpose, for anyone who is stuck.
 func request_give_up() -> void:
 	_server_give_up.rpc_id(1)
@@ -320,26 +376,24 @@ func _server_register(player_name: String, outfit: Dictionary) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if not state.players.has(id):
-		state.add_player(id, player_name.strip_edges().left(20), Outfit.cleaned(outfit))
+	if not state.players.has(id) and not state.spectators.has(id):
+		state.add_player(id, player_name.strip_edges().left(20), Outfit.shown(Outfit.cleaned(outfit)))
 		_arriving.append(id)
 		_outfits_dirty = true
 		_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_dress(outfit: Dictionary) -> void:
-	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.cleaned(outfit)):
-		_outfits_dirty = true
+func _server_sit_out(out: bool) -> void:
+	if multiplayer.is_server() and state.sit_out(multiplayer.get_remote_sender_id(), out):
 		_dirty = true
 
 
 @rpc("any_peer", "call_local", "reliable")
-func _server_ready() -> void:
-	var id := multiplayer.get_remote_sender_id()
-	if multiplayer.is_server() and get_player(id) and lobby_spot(get_player(id)) == &"ReadyButton" and state.set_ready(id):
+func _server_dress(outfit: Dictionary) -> void:
+	if multiplayer.is_server() and state.dress(multiplayer.get_remote_sender_id(), Outfit.shown(Outfit.cleaned(outfit))):
+		_outfits_dirty = true
 		_dirty = true
-		hear(&"click", get_player(id).global_position + Vector3.UP)
 
 
 @rpc("any_peer", "call_local", "reliable")
@@ -410,6 +464,13 @@ func _server_drop() -> void:
 
 
 @rpc("any_peer", "call_local", "reliable")
+func _server_skate() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if _is_able(id) and not get_player(id).is_stuck() and state.toggle_skating(id):
+		_dirty = true
+
+
+@rpc("any_peer", "call_local", "reliable")
 func _server_reload() -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if not _is_able(id) or not state.can_reload(id):
@@ -454,7 +515,7 @@ func _server_attack(heavy: bool, aside: float) -> void:
 			player.knock_back(from.basis.z * attack.knockback)
 	elif held and held.is_c4():
 		_dirty = true
-		if heavy:
+		if not heavy:
 			var blast := state.blow_up(id)
 			if not blast.is_empty():
 				_explode(blast)
@@ -468,16 +529,19 @@ func _server_attack(heavy: bool, aside: float) -> void:
 			_dirty = true
 	elif held == null or not held.is_thrown():
 		_begin_swing(id, attack, heavy, aside)
-	elif held.is_hat or held.is_grenade:
+	elif held.is_hat:
 		var from := player.shot_from(aside)
-		var push := player.throw_velocity(-from.basis.z, GRENADE_THROW_SPEED if held.is_grenade else HAT_THROW_SPEED)
-		if state.throw_item(id, from.origin, push, player.rotation.y):
-			if held.is_hat: # Grenades only hurt when they go off.
-				_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
+		if state.throw_item(id, from.origin, player.throw_velocity(-from.basis.z, HAT_THROW_SPEED), player.rotation.y):
+			_thrown[state.items[-1].uid] = [id, attack, NetworkTime.tick, state.items[-1].at]
+			_dirty = true
+	elif held.is_grenade: # Grenades only hurt when they go off.
+		var throw := player.throw_of(held, aside)
+		if state.throw_item(id, throw[0], throw[1], player.rotation.y):
 			_dirty = true
 	else:
-		var spot := player.put_down_spot(Player.TOSS_HEIGHT)
-		var push := player.throw_velocity(player.toss_direction(spot, aside), Player.TOSS_SPEED)
+		var throw := player.throw_of(held, aside)
+		var spot := throw[0]
+		var push := throw[1]
 		if held.is_body and _carrying.has(id):
 			_thrown[-_carrying[id]] = [id, HEAVY_HIT, NetworkTime.tick + 1, spot]
 			_put_down(id, spot, {velocity = push})
@@ -537,8 +601,9 @@ func is_free_of_players(held: ItemDef, cell: Vector3i, rot: int) -> bool:
 # --- Server-only game actions ----------------------------------------------
 
 ## The one way to hurt a player. Hazards call this. `push` only throws the hat of the dead. `by` is the attacker or whoever placed the hazard, or 0. `death` is how they die if this kills them.
+## `cause` is the item, prop or status that did it, for the kill feed.
 ## Returns true if it did.
-func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL) -> bool:
+func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death := MatchState.Death.NORMAL, cause := &"") -> bool:
 	if multiplayer.is_server() and state.damage(player_id, amount, by, death):
 		_dirty = true
 		var player := get_player(player_id)
@@ -550,12 +615,41 @@ func damage(player_id: int, amount: int, push := Vector3.ZERO, by := 0, death :=
 			var fling := (push * HAT_FLING).limit_length(HAT_FLING_LIMIT) + Vector3.UP * HAT_FLING_LIFT
 			fling += Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * HAT_FLING_SIDE
 			state.lose_hat(player_id, head, player.velocity + fling, player.rotation.y)
+			var killer: String = state.players[by].name if by != player_id and state.players.has(by) else ""
+			_show_kill.rpc(state.players[player_id].name, cause, killer)
 		return true
 	return false
 
 
+## Nobody earns anything after the finish. Called every frame, but looks once after every tick.
+func _judge_tricks() -> void:
+	if NetworkTime.tick == _judged_tick:
+		return
+	var before := _judged_tick
+	_judged_tick = NetworkTime.tick
+	if state.phase != MatchState.Phase.FIGHT or state.hold_left > 0.0:
+		return
+	for id: int in state.living_ids():
+		var player := get_player(id)
+		if player and not state.players[id].finished:
+			if not _combos.has(id):
+				_combos[id] = TrickCombo.new()
+			# Several ticks can go by at once, with a landing and the next jump in them.
+			if player.skate & Skating.AIR and player.skate_touched > before and player.skate_touched <= _judged_tick:
+				_add_tricks(id, _combos[id].follow(Skating.ON, 0.0, player.velocity, player.global_position))
+			_add_tricks(id, _combos[id].follow(0 if player.is_knocked_out() else player.skate, player.skate_spun, player.velocity, player.global_position))
+
+
+func _add_tricks(id: int, landed: Dictionary) -> void:
+	if not landed.is_empty():
+		state.add_tricks(id, landed.points, landed.text)
+		_dirty = true
+
+
 ## Takes whoever they carry along, or the round could end a moment before the body gets there.
 func _finish(id: int) -> void:
+	if _combos.has(id) and state.phase == MatchState.Phase.FIGHT and not state.players[id].finished: # Over the line in the middle of a trick still counts.
+		_add_tricks(id, _combos[id].land())
 	if state.finish(id):
 		_dirty = true
 		if state.players[id].alive and get_player(id):
@@ -567,6 +661,9 @@ func _finish(id: int) -> void:
 			_receive_chest.rpc_id(id, state.players[id].looted)
 		if state.players[id].alive and state.stolen_hat(id) != &"":
 			_receive_hat.rpc_id(id, state.stolen_hat(id))
+		var animal: StringName = state.players[id].brought
+		if state.players[id].alive and animal in [&"pig", &"pony"]:
+			_receive_achievement.rpc_id(id, StringName("extract_%s" % animal))
 		if _carrying.has(id):
 			_finish(_carrying[id])
 
@@ -585,6 +682,7 @@ func _begin_swing(attacker_id: int, attack: AttackDef, heavy: bool, aside: float
 		hit_pigs = [],
 		hit_items = {},
 		hit_prop = false,
+		cause = state.held_item(attacker_id).id if state.held_item(attacker_id) else &"",
 	}
 	_swings[attacker_id] = swing
 	_step_swing(attacker_id, swing)
@@ -618,12 +716,12 @@ func _step_swing(attacker_id: int, swing: Dictionary) -> void:
 		var aim_y := 0.4 if target.form == Player.Form.DEAD or target.is_knocked_out() else target.body_height() * 0.6
 		if attacker.can_reach(target.global_position + Vector3.UP * aim_y):
 			swing.hit_players[id] = true
-			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance):
+			if _strike(id, attack, attacker.global_position.direction_to(target.global_position), attacker_id, attack.knockout_chance, -1, false, swing.cause):
 				_confirm_hit(attacker_id)
 	for found in _pigs():
 		if swing.hit_pigs.any(func(hit_pig: Dictionary) -> bool: return is_same(hit_pig, found.pig)):
 			continue
-		if found.holder != attacker_id and attack.reaches(from, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE * 2.0) and attacker.can_reach(found.at):
+		if found.holder != attacker_id and attack.reaches(from, found.at + Vector3.DOWN * MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE, MatchState.PIG_MIDDLE + (Pig.PERSON_TOP if found.body and found.body.def.enemy and found.body.is_standing_person() else MatchState.PIG_MIDDLE)) and attacker.can_reach(found.at):
 			swing.hit_pigs.append(found.pig)
 			if _strike_pig(found, attack, attacker.global_position.direction_to(found.at), attack.knockout_chance):
 				_confirm_hit(attacker_id)
@@ -711,17 +809,28 @@ func _check_carriers() -> void:
 		var awake: bool = body != null and state.players[_carrying[id]].alive and NetworkTime.tick >= body.out_until
 		if carrier == null or body == null or awake or not state.can_act(id) or carrier.is_knocked_out() or not state.is_carrying_body(id):
 			_put_down(id, carrier.put_down_spot() if carrier else body.global_position if body else Vector3.ZERO)
-	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts and jetpacks.
+	# Movement can't look at slots, which aren't synced by tick, so it has to be told about chests, bombs, mounts, jetpacks and skateboards.
 	for id: int in state.players:
 		var player := get_player(id)
-		var held := state.held_item(id)
-		var drop_heavy := held != null and held.in_arms and not held.is_body and player != null and player.is_knocked_out()
-		if drop_heavy or state.is_riding(id) and (player == null or not state.can_act(id) or player.is_knocked_out()):
+		var threw_off := state.is_skating(id) and player != null and player.is_knocked_out() and player.skate == 0
+		if threw_off and player.crashed:
+			damage(id, Skating.CRASH_DAMAGE, Vector3.ZERO, 0, MatchState.Death.NORMAL, &"skateboard")
+		if player and player.fall_damage > 0:
+			damage(id, player.fall_damage)
+			player.fall_damage = 0
+		if player and player.is_knocked_out():
+			_commit_jetpack_fuel(id)
+			var last := state.last_uid()
+			if state.drop_on_knockout(id, player.global_position, player.rotation.y):
+				_jetpacking[id] = -2
+				_let_fall(id, last)
+				_dirty = true
+		elif state.is_riding(id) and (player == null or not state.can_act(id)):
 			var last := state.last_uid()
 			if state.release_held(id, player.global_position if player else Vector3.ZERO, player.rotation.y if player else 0.0):
 				_let_fall(id, last)
 				_dirty = true
-			held = state.held_item(id)
+		var held := state.held_item(id)
 		var burden := 0 if held == null or not held.in_arms else Player.MOUNT if state.is_riding(id) else Player.CHEST if held.is_loot or held.animal_health > 0 else Player.BOMB
 		if player and burden != _hauling.get(id, 0):
 			_hauling[id] = burden
@@ -734,6 +843,14 @@ func _check_carriers() -> void:
 			_jetpack_event[id] = player.event_count()
 		elif jp_slot >= 0:
 			_commit_jetpack_fuel(id)
+		var coasting: bool = state.rules.race and state.players[id].alive and state.players[id].finished # They roll on after the finish.
+		var skating := player != null and (state.can_act(id) or coasting) and state.is_skating(id) and not player.is_knocked_out() and not player.is_inside() and not player.is_stuck()
+		if state.players[id].skating and not skating:
+			state.players[id].skating = false
+			_dirty = true
+		if player and skating != _skating.get(id, false):
+			_skating[id] = skating
+			player.add_event({skate = skating})
 
 
 ## Writes fuel burned in Player._rollback_tick back to MatchState so drops and swaps preserve it.
@@ -776,7 +893,7 @@ func _hittable() -> Array:
 
 
 ## Hurts, pushes and maybe knocks out one player. Returns true if it did. The dead are only pushed.
-func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false) -> bool:
+func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_chance: float, bomb_damage := -1, on_head := false, cause := &"") -> bool:
 	var push := direction * attack.knockback
 	if not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position)
@@ -787,7 +904,7 @@ func _strike(id: int, attack: AttackDef, direction: Vector3, by: int, knockout_c
 	if hurt_held_bomb(id, bomb_hit, by) and not state.players[id].alive:
 		hear(attack.sound_name() + "_hit", get_player(id).global_position + Vector3.UP)
 		return true
-	if not damage(id, hit_damage, push, by, attack.death):
+	if not damage(id, hit_damage, push, by, attack.death, cause):
 		return false
 	var target := get_player(id)
 	hear(attack.sound_name() + "_hit", target.global_position + Vector3.UP)
@@ -882,7 +999,7 @@ func hurt_held_bomb(player_id: int, amount: int, by := 0) -> bool:
 
 
 ## Whatever a Wrecking Ball at `at` touches on its way along `heading`. `spared` is who it hit lately -> the tick until when.
-func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary) -> void:
+func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, spared: Dictionary, cause := &"") -> void:
 	var push_from := func(middle: Vector3) -> Vector3:
 		return (heading.normalized() + ((middle - at) * Vector3(1, 0, 1)).normalized()).normalized()
 	for id: int in _hittable():
@@ -893,7 +1010,7 @@ func hit_with_ball(at: Vector3, heading: Vector3, attack: AttackDef, by: int, sp
 		var high := target.global_position + Vector3.UP * (0.3 if target.is_limp() else target.eye_height() - 0.1)
 		if Geometry3D.get_closest_point_to_segment(at, low, high).distance_to(at) < WreckingBall.RADIUS + 0.35:
 			spared[id] = NetworkTime.tick + WreckingBall.SPARED_TICKS
-			_strike(id, attack, push_from.call(low), by, attack.knockout_chance, FATAL)
+			_strike(id, attack, push_from.call(low), by, attack.knockout_chance, FATAL, false, cause)
 	for found in _pigs():
 		var key := str(found.body.name) if found.body else ""
 		if found.body and not found.body.freeze and spared.get(key, 0) <= NetworkTime.tick \
@@ -911,7 +1028,7 @@ func smash_prop(part: Node, by := 0) -> void:
 		_dirty = true
 
 
-## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, and players about to blow up or on fire.
+## Boxes round everything that the Princess keeps away from: props that hurt, lit bombs, enemies that are awake, and players about to blow up or on fire.
 func dangers() -> Array[AABB]:
 	var found: Array[AABB] = []
 	for placed: Dictionary in state.props:
@@ -919,7 +1036,7 @@ func dangers() -> Array[AABB]:
 		if def.is_danger and placed.health > 0:
 			found.append_array([def.transform_at(placed.cell, placed.rot) * WreckingBall.room()] if def.swings else def.bounds_at(placed.cell, placed.rot))
 	for item: Dictionary in state.items:
-		if item.has("fuse"):
+		if item.has("fuse") or Registry.items[item.id].enemy and PigModel.mood_of(item.pig) == PigModel.Mood.AWAKE:
 			found.append(AABB(item.at, Vector3.ZERO))
 	for id: int in state.living_ids():
 		var player: Dictionary = state.players[id]
@@ -930,6 +1047,7 @@ func dangers() -> Array[AABB]:
 
 ## The one way to hurt a pig. `body` is null while a player holds it. Returns true if it did.
 func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out := false, death := MatchState.Death.NORMAL, through_bars := false) -> bool:
+	var mood := PigModel.mood_of(pig)
 	if not multiplayer.is_server() or not state.hurt_pig(pig, amount, knocks_out, death, through_bars):
 		return false
 	_dirty = true
@@ -943,6 +1061,8 @@ func hurt_pig(pig: Dictionary, body: Pig, at: Vector3, amount: int, knocks_out :
 	for item: Dictionary in state.items: # Or dropped it just now.
 		if is_same(item.get("pig"), pig):
 			cry = Registry.items[item.id].cry
+	if body and body.def.enemy and PigModel.mood_of(pig) != mood:
+		cry = body.def.enemy.death_cry if pig.health <= 0 else body.def.enemy.knockout_cry
 	if rider_id != 0 and PigModel.mood_of(pig) != PigModel.Mood.AWAKE:
 		var rider := get_player(rider_id)
 		var last := state.last_uid()
@@ -987,15 +1107,101 @@ func _tend_pigs(delta: float) -> void:
 		if body == null:
 			continue
 		body.nudge = Vector3.ZERO
+		if body.def.enemy:
+			_tend_enemy(body, delta)
+			continue
 		for id: int in state.living_ids():
 			var player := get_player(id)
 			if player and player.form == Player.Form.ALIVE and player.carried_by == 0:
 				body.nudge_from(player.global_position)
 
 
+## Keeps enemies out of each other, and has them bite whoever is in reach.
+func _tend_enemy(body: Pig, delta: float) -> void:
+	body.bite_wait -= delta
+	if body.freeze or body.rise_left > 0.0 or PigModel.mood_of(body.pig) != PigModel.Mood.AWAKE:
+		return
+	for other in item_holder.get_children():
+		if other is Pig and other != body and other.def.enemy:
+			var gap: Vector3 = (body.position - other.position) * Vector3(1, 0, 1)
+			if gap.length() < body.def.enemy.length:
+				body.nudge += gap.normalized() * 1.5
+	var bite := body.def.enemy.bite
+	var winding_up := body.bite_left > 0.0
+	body.bite_left = maxf(body.bite_left - delta, 0.0)
+	if body.bite_left > 0.0 or body.bite_wait > 0.0 and not winding_up:
+		return
+	var prey := prey_near(body.chest(), bite.reach)
+	if prey == null:
+		return
+	if body.def.enemy.winds_up and not winding_up:
+		body.bite_left = bite.hit_delay
+		body.bite_wait = maxf(bite.duration, bite.cooldown)
+		hear(bite.sound_name(), body.chest())
+		_show_bite.rpc(body.name)
+		return
+	var biter := {}
+	for item: Dictionary in state.items:
+		if str(item.uid) == body.name:
+			biter = item
+	var way := body.position.direction_to(prey.global_position)
+	var landed := false
+	if prey is Pig:
+		landed = _strike_pig({pig = prey.pig, body = prey, at = prey.position, holder = 0}, bite, way, bite.knockout_chance)
+	else:
+		landed = _strike((prey as Player).player_id, bite, way, biter.get("owner", 0), bite.knockout_chance, -1, false, body.def.id)
+		if landed and body.def.id == &"skeleton" and not state.players[(prey as Player).player_id].alive:
+			_receive_achievement.rpc_id((prey as Player).player_id, &"killed_by_skeleton")
+		if landed and not biter.is_empty():
+			state.note_bite((prey as Player).player_id, biter)
+	if landed and not winding_up:
+		body.bite_wait = maxf(bite.duration, bite.cooldown)
+		body.knock(Vector3.UP * 3.0) # A little leap.
+		_show_bite.rpc(body.name)
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_bite(biter: String) -> void:
+	var body := item_holder.get_node_or_null(biter) as Pig
+	if body:
+		body.snap()
+
+
+## The nearest living player or friendly creature that an enemy at `from` can see within `reach`, or null. Nobody before the fight has started.
+## A creature in someone's hands doesn't count, but whoever has it does.
+func prey_near(from: Vector3, reach: float) -> Node3D:
+	var nearest: Node3D = null
+	if state.phase != MatchState.Phase.FIGHT or state.hold_left > 0.0:
+		return nearest
+	for id: int in state.living_ids():
+		var player := get_player(id)
+		if player == null or player.form != Player.Form.ALIVE or player.is_inside():
+			continue
+		var low := player.global_position + Vector3.UP * 0.2
+		var high := player.global_position + Vector3.UP * (0.4 if player.is_limp() else player.body_height())
+		var gap := Geometry3D.get_closest_point_to_segment(from, low, high).distance_to(from)
+		var sight := PhysicsRayQueryParameters3D.create(from, low.lerp(high, 0.5), Player.SOLID_MASK)
+		if gap < reach and get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+			nearest = player
+			reach = gap
+	for found in _pigs():
+		if found.body == null or found.body.def.enemy or found.body.freeze or found.pig.health <= 0:
+			continue
+		var spot := _pass_pig(found, from, from + Vector3.UP * 0.01)[1]
+		var sight := PhysicsRayQueryParameters3D.create(from, spot, Player.SOLID_MASK)
+		if spot.distance_to(from) < reach and get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+			nearest = found.body
+			reach = spot.distance_to(from)
+	return nearest
+
+
 func _on_pig_fell(distance: float, body: Pig) -> void:
-	if distance >= state.rules.fall_knockout_height and randf() < state.rules.fall_knockout_chance:
-		hurt_pig(body.pig, body, body.position, 0, true)
+	var tier := state.rules.fall_tier(distance)
+	if tier < 0:
+		return
+	var knocks_out := randf() < state.rules.fall_knockout_chances[tier]
+	if knocks_out or state.rules.fall_damages[tier] > 0:
+		hurt_pig(body.pig, body, body.position, state.rules.fall_damages[tier], knocks_out)
 
 
 func _is_spent_prop(uid: int) -> bool:
@@ -1030,6 +1236,7 @@ func _explode(first: Dictionary) -> void:
 		var blast: Dictionary = queue.pop_front()
 		var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
 		var size: BlastDef = Registry.props[blast.prop].blast if blast.has("prop") else Registry.items[blast.id].blast
+		var source: StringName = blast.prop if blast.has("prop") else blast.id
 		var deadly := size.reach * maxf(1.0 - float(state.rules.max_health) / size.damage, 0.25) # Some fire even if it can't kill.
 		_show_blast.rpc(at, size.reach, deadly)
 		var broken := _broken_prop_rids()
@@ -1047,7 +1254,7 @@ func _explode(first: Dictionary) -> void:
 			var close := maxf(1.0 - distance / size.close_reach, 0.0)
 			state.damage_held_bomb(player.player_id, ceili(size.prop_damage * strength + size.close_prop_damage * close), blast.by, chain)
 			var push := (at.direction_to(middle) * size.push + Vector3.UP * size.lift) * strength
-			if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED) or player.form == Player.Form.DEAD:
+			if damage(player.player_id, ceili(size.damage * strength), push, blast.by, MatchState.Death.BURNED, source) or player.form == Player.Form.DEAD:
 				var alive: bool = state.players[player.player_id].alive
 				var knocked_out := alive and not player.is_knocked_out() and randf() < strength
 				if knocked_out or not alive or player.is_limp():
@@ -1091,6 +1298,9 @@ func _explode(first: Dictionary) -> void:
 			state.damage_item(found.uid, ceili(size.prop_damage * (1.0 - gap / size.reach) + size.close_prop_damage * close), blast.by, found.at, chain)
 			if chain.size() > before:
 				_thrown.erase(found.uid)
+		var released: StringName = &"" if blast.has("prop") else Registry.items[blast.id].releases
+		if released != &"":
+			state.add_enemy(released, at + Vector3.UP * 0.1, randf() * TAU, blast.by, Vector3.UP * 6.0)
 		for next_blast in chain:
 			if not next_blast.has("uid") or not _is_spent_prop(next_blast.uid):
 				queue.append(next_blast)
@@ -1144,7 +1354,7 @@ func release_item(uid: int, at: Vector3, speed: Vector3, by := 0) -> void:
 		hurt_pig(loose.pig, loose, at, 0, true)
 	var def: ItemDef = Registry.items[state.items[index].id]
 	if speed != Vector3.ZERO and not def.is_grenade and not state.items[index].has("armed"):
-		_thrown[uid] = [by, def.light if def.is_hat else def.heavy if def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
+		_thrown[uid] = [by, def.heavy if def.is_hat or def.is_thrown_heavily() else HEAVY_HIT, NetworkTime.tick, at]
 	_dirty = true
 
 
@@ -1175,15 +1385,24 @@ func _run_statuses(delta: float) -> void:
 		_dirty = true
 		if event.has("blast") and event.has("player") and get_player(event.player):
 			_explode({id = event.blast, by = event.by, at = get_player(event.player).global_position + Vector3.UP})
-			damage(event.player, FATAL, Vector3.ZERO, event.by, MatchState.Death.BURNED)
+			damage(event.player, FATAL, Vector3.ZERO, event.by, MatchState.Death.BURNED, event.blast)
 		if event.amount == 0:
 			continue
 		if event.has("player"):
-			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death)
+			damage(event.player, event.amount, Vector3.ZERO, event.by, event.death, event.status)
 			continue
 		for found in _pigs():
 			if is_same(found.pig, event.pig):
 				hurt_pig(found.pig, found.body, found.at, event.amount, false, event.death)
+
+
+## Has the infected dead get up as enemies, and takes their bodies away. Not while something holds the body.
+func _turn_the_dead(delta: float) -> void:
+	for id: int in state.players:
+		var body := get_player(id)
+		if body and body.form == Player.Form.DEAD and body.can_be_swallowed() and body.global_position.y > map.kill_height and state.turn(id, body.global_position, body.rotation.y, delta):
+			body.go_inside(body.global_position, GONE_SECONDS)
+			_dirty = true
 
 
 ## Gives one of a broken potion's statuses to everyone close by, its thrower too, unless something solid is in between.
@@ -1253,7 +1472,7 @@ func hit_with_arrow(arrow: Arrow, from: Vector3, to: Vector3) -> bool:
 			nearest = from.distance_to(near[0])
 			var on_head := not target.is_limp() and near[0].y > feet.y + target.eye_height() - NECK_DROP
 			var ko := maxf(arrow.attack.head_knockout_chance, arrow.attack.knockout_chance) if on_head else arrow.attack.knockout_chance
-			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head)
+			strike = _strike.bind(id, arrow.attack, direction, arrow.by, ko, arrow.prop_damage(), on_head, arrow.cause())
 			struck = target
 			spot = near[1] + (near[0] - near[1]).limit_length(STUCK_DEPTH)
 	for found in _pigs():
@@ -1316,7 +1535,11 @@ func _hit_with_thrown(uid: int, hat: RigidBody3D) -> bool:
 			continue
 		var on_head := near[0].y > feet.y + target.eye_height() - NECK_DROP
 		var direction := (hat.linear_velocity * Vector3(1, 0, 1)).normalized()
-		if _strike(id, attack, direction, by, maxf(attack.head_knockout_chance, attack.knockout_chance) if on_head else attack.knockout_chance) and id != by:
+		var thrown := &"body" # A carried player has no item of their own in the air.
+		for item: Dictionary in state.items:
+			if item.uid == uid:
+				thrown = item.id
+		if _strike(id, attack, direction, by, maxf(attack.head_knockout_chance, attack.knockout_chance) if on_head else attack.knockout_chance, -1, false, thrown) and id != by:
 			_confirm_hit(by)
 		_bounce_hat(uid, hat)
 		return true
@@ -1450,13 +1673,18 @@ func _forget_fight() -> void:
 	_hauling.clear()
 	_jetpacking.clear()
 	_jetpack_event.clear()
+	_skating.clear()
+	_on_the_line.clear()
+	_combos.clear()
 
 
 func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 	_forget_fight()
 	var spawns := map.spawn_transforms()
-	spawns.shuffle()
 	var ids := state.players.keys()
+	if state.rules.race: # Side by side in the middle, however few they are.
+		spawns = spawns.slice(0, ids.size())
+	spawns.shuffle()
 	if Registry.modes[mode_id].last_standing: # Spread evenly round the ring instead.
 		spawns = map.spawn_transforms()
 		ids.shuffle()
@@ -1464,6 +1692,18 @@ func _respawn_everyone(form: Player.Form, hold_seconds := 0.0) -> void:
 		spawns.assign(range(ids.size()).map(func(i: int) -> Transform3D: return spawns[(first + i * spawns.size() / ids.size()) % spawns.size()]))
 	for i in ids.size():
 		get_player(ids[i]).respawn(spawns[i % spawns.size()], form, hold_seconds)
+
+
+## Which place someone is in during a race, or finished in, counting from 1.
+func race_place(id: int) -> int:
+	var place := state.finishers.find(id) + 1
+	if place > 0:
+		return place
+	place = state.finishers.size() + 1
+	for other: int in state.living_ids():
+		if other not in state.finishers and other != id and get_player(other) and get_player(id) and get_player(other).global_position.z < get_player(id).global_position.z:
+			place += 1
+	return place
 
 
 func _respawn_runners() -> void:
@@ -1540,6 +1780,11 @@ func _splash(at: Vector3) -> void:
 	Dismember.splash(self, at)
 
 
+@rpc("authority", "call_local", "reliable")
+func _show_kill(who: String, cause: StringName, by: String) -> void:
+	killed.emit(who, cause, by)
+
+
 @rpc("authority", "call_local", "unreliable")
 func _hear(sound: StringName, at: Vector3) -> void:
 	Sfx.play(sound, at)
@@ -1595,6 +1840,15 @@ func _receive_chest(id: StringName) -> void:
 @rpc("authority", "call_local", "reliable")
 func _receive_hat(id: StringName) -> void:
 	if Collection.unlock(id):
+		new_hat = id
+
+
+@rpc("authority", "call_local", "reliable")
+func _receive_achievement(achievement: StringName) -> void:
+	if not Collection.achieved(achievement):
+		achieved.emit(achievement)
+	var id := Collection.achieve(achievement)
+	if id != &"":
 		new_hat = id
 
 
@@ -1679,6 +1933,7 @@ func _sync_props() -> void:
 		var node: Node3D = def.scene.instantiate()
 		node.name = key
 		node.set_meta(&"placed_by", placed.owner)
+		node.set_meta(&"prop_id", placed.id)
 		node.set_meta(&"def", def)
 		debris.prepare(def)
 		node.set_meta(&"rot", placed.rot)
@@ -1733,12 +1988,12 @@ func _glide_item(item: Dictionary) -> void:
 		hat.glide_to(item.at, item.turn)
 
 
-## What a player in the lobby can reach: Laptop, ReadyButton, Wardrobe, Chests or nothing.
+## What a player in the lobby can reach: Laptop, Wardrobe, Chests or nothing.
 func lobby_spot(player: Player) -> StringName:
 	var nearest := &""
 	var distance := LOBBY_REACH
 	if state.phase == MatchState.Phase.LOBBY and map_id == LOBBY_MAP and player.alive:
-		for spot: StringName in [&"Laptop", &"ReadyButton", &"Wardrobe", &"Chests"]:
+		for spot: StringName in [&"Laptop", &"Wardrobe", &"Chests"]:
 			var gap: float = map.get_node(NodePath(spot)).global_position.distance_to(player.global_position + Vector3.UP)
 			if gap < distance:
 				nearest = spot
@@ -1748,9 +2003,7 @@ func lobby_spot(player: Player) -> StringName:
 
 ## Whether the local player can do anything with one of those now.
 func has_use_for(spot: StringName) -> bool:
-	if spot == &"Laptop":
-		return multiplayer.is_server()
-	return spot != &"ReadyButton" or state.called and not local_player_data().get("ready", false)
+	return spot != &"Laptop" or multiplayer.is_server()
 
 
 ## The nearest item a player could pick up, or an empty dictionary.
@@ -1759,7 +2012,7 @@ func item_in_reach(player: Player) -> Dictionary:
 	var distance := PICK_UP_REACH
 	for item: Dictionary in state.items:
 		var gap := (player.global_position + Vector3.UP).distance_to(item.at)
-		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded") and not item.get("pig", {}).has("caged"):
+		if gap < distance and not state.is_live_grenade(item) and not item.has("inside") and not item.has("loaded") and not item.get("pig", {}).has("caged") and not Registry.items[item.id].enemy:
 			nearest = item
 			distance = gap
 	return nearest
@@ -1823,6 +2076,6 @@ func _on_session_ended(_reason: String) -> void:
 
 func _on_peer_left(id: int) -> void:
 	_swings.erase(id)
-	if multiplayer.is_server() and state.players.has(id):
+	if multiplayer.is_server() and (state.players.has(id) or state.spectators.has(id)):
 		state.remove_player(id)
 		_dirty = true

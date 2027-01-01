@@ -27,7 +27,7 @@ func _try_score(body: Node3D) -> void:
 	if not multiplayer.is_server():
 		return
 	var pig := body as Pig
-	if pig == null or pig.linear_velocity.y > 0.2 or pig.global_position.y > rim_y:
+	if pig == null or pig.def.enemy or pig.linear_velocity.y > 0.2 or pig.global_position.y > rim_y:
 		return
 	var game: Match = get_tree().get_first_node_in_group(&"match")
 	if game == null:

@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="Script" path="res://core/content/enemy_def.gd" id="enemy"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+[ext_resource type="PackedScene" path="res://content/items/zombie/zombie.tscn" id="scene"]
+
+[sub_resource type="Resource" id="punch"]
+script = ExtResource("attack")
+move = &"punch"
+damage = 15
+reach = 1.3
+hit_delay = 0.25
+duration = 0.7
+cooldown = 1.3
+knockback = 4.0
+knockout_chance = 0.1
+status = &"infected"
+status_chance = 1.0
+
+[sub_resource type="Resource" id="hunts"]
+script = ExtResource("enemy")
+speed = 3.5
+bite = SubResource("punch")
+winds_up = true
+stands = true
+rise = 1.5
+death_cry = &"zombie_fall"
+knockout_cry = &"zombie_fall"
+
+[resource]
+script = ExtResource("script")
+display_name = "Zombie"
+scene = ExtResource("scene")
+fits_on_back = false
+in_arms = true
+animal_health = 60
+enemy = SubResource("hunts")
+cry = &"zombie_hurt"

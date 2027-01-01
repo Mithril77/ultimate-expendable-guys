@@ -23,6 +23,8 @@ func test_props_fit_their_footprint() -> void:
 			for shape: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
 				if shape.is_in_group(FlatSurfaces.BULK): # A thick floor hangs down as far as it is solid, but no wider.
 					room = room.expand(Vector3(0, shape.position.y - (shape.shape as BoxShape3D).size.y / 2.0 - 0.1, 0))
+		if def.goes_over_floors: # What stands on it.
+			room = room.expand(Vector3.UP)
 		if def.flies > 0:
 			room = room.expand(Vector3.DOWN * 0.5)
 		if def.is_slab:
@@ -50,11 +52,21 @@ func test_maps_have_spawns() -> void:
 		root.free()
 
 
+func test_achievement_cosmetics_stay_out_of_chests() -> void:
+	for id in Collection.missing():
+		check_equal(Registry.cosmetics[id].achievement, &"")
+
+
+func test_achievement_cosmetics_are_listed() -> void:
+	for def: CosmeticDef in Registry.cosmetics.values():
+		check(def.achievement == &"" or Collection.ACHIEVEMENTS.has(def.achievement), "%s: no such achievement" % def.id)
+
+
 func test_cosmetics_fit_the_body() -> void:
 	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():
 		var skeleton: Skeleton3D = bodies[int(def.female)].find_child("Skeleton3D")
-		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face", &"skin"]) and (def.her_skin != null) == (def.slot == &"skin") and def.display_name != "", "%s: missing scene, skin or name" % def.id)
+		check((def.scene != null or def.slot == &"face" or Outfit.FALLBACK.has(def.slot)) and (def.skin != null) == (def.slot in [&"under", &"face", &"skin"] and def.bones == null) and (def.her_skin != null) == (def.slot == &"skin" and def.bones == null) and (def.her_bones != null) == (def.bones != null) and (def.bones == null or def.slot == &"skin") and def.display_name != "", "%s: missing scene, skin or name" % def.id)
 		check(def.bone == &"" or skeleton.find_bone(def.bone) >= 0, "%s: no bone called %s" % [def.id, def.bone])
 		check(def.slot != &"hat" or Registry.items.has(def.id), "%s: a hat needs an item with the same name" % def.id)
 		if def.slot == &"hair" and def.scene and not def.base in [&"shaved", &"buzz_cut", &"female/shaved"]: # Those are too thin to need it.
@@ -129,9 +141,20 @@ func test_ghosts_can_carry_meshes_without_a_material() -> void:
 	next.mesh.material = StandardMaterial3D.new()
 	model._skeleton.add_child(next)
 	model.set_ghost(true)
-	var faded := next.get_surface_override_material(0) as BaseMaterial3D
-	check(faded != null and faded.albedo_color.a < 1.0, "what comes after the wounds fades too")
+	var faded := next.get_surface_override_material(0) as ShaderMaterial
+	check(faded != null and faded.shader == CharacterModel.GHOST, "what comes after the wounds turns ghostly too")
+	model.set_ghost(true)
+	check(next.get_surface_override_material(0) == faded, "and stays the same ghost")
+	model.set_ghost(false)
+	check(next.get_surface_override_material(0) is BaseMaterial3D, "and turns back")
 	model._skeleton.free()
 	for modifier: Node in [model._twist, model._arm, model._get_up, model._half_turns]:
 		modifier.free()
 	model.free()
+
+
+func test_modes_have_what_the_website_shows() -> void:
+	for mode: GameMode in Registry.modes.values():
+		check(mode.description != "" and mode.icon != null, "%s: no description or icon" % mode.id)
+		for setting in mode.settings:
+			check(int(mode.rules.get(setting)) in MatchRules.SETTINGS[setting].choices, "%s: its own %s is not a choice" % [mode.id, setting])

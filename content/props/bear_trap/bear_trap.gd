@@ -43,7 +43,7 @@ func hurt(body: Node3D, game: Match) -> void:
 	if body is Pig:
 		if game.hurt_pig(body.pig, body, body.position, DAMAGE, false, MatchState.Death.DISMEMBERED) and body.pig.health > 0:
 			body.stuck = HOLD_TIME
-	elif game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED) and _is_living(body, game):
+	elif game.damage(body.player_id, DAMAGE, Vector3.ZERO, get_meta(&"placed_by", 0), MatchState.Death.DISMEMBERED, get_meta(&"prop_id", &"")) and _is_living(body, game):
 		body.stick(Vector3(global_position.x, body.global_position.y, global_position.z), HOLD_TIME)
 
 

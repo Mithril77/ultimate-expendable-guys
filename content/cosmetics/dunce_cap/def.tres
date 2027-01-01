@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/dunce_cap/dunce_cap.glb" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Dunce Cap"
+slot = &"hat"
+achievement = &"click_ad"
+shared = true
+hair_fit = 1
+bone = &"head"
+scene = ExtResource("scene")
+swatches = Array[Color]([Color(0.769, 0.733, 0.643, 1)])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PropDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/prop_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/props/haunted_graveyard/haunted_graveyard.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Haunted Graveyard"
+scene = ExtResource("scene")
+category = 1
+is_floor = true
+goes_over_floors = true
+is_danger = true
+spawns = &"skeleton"
+spawn_spots = PackedVector3Array(-1.5, 0.17, 0.5, 0.5, 0.17, 0.5, 1.5, 0.17, -1.5)
+bones_from = Vector3(0, -0.12, 0)
+health = 3500
+sound_material = &"stone"
+rarity = 2

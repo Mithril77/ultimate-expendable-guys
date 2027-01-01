@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://core/content/pig_model.gd" id="script"]
+[ext_resource type="ArrayMesh" path="res://content/items/rat/rat_body.obj" id="body"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_body.png" id="body_png"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_head_shut.png" id="shut_png"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_head_dead.png" id="dead_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/rat/rat_head.obj" id="head"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_head.png" id="head_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/rat/rat_eyes.obj" id="eyes"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_eyes.png" id="eyes_png"]
+[ext_resource type="ArrayMesh" path="res://content/items/rat/rat_leg.obj" id="leg"]
+[ext_resource type="Texture2D" path="res://content/items/rat/rat_leg.png" id="leg_png"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("body_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="open"]
+albedo_texture = ExtResource("head_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="leg_mat"]
+albedo_texture = ExtResource("leg_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="eyes_mat"]
+albedo_texture = ExtResource("eyes_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="shut"]
+albedo_texture = ExtResource("shut_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[sub_resource type="StandardMaterial3D" id="dead"]
+albedo_texture = ExtResource("dead_png")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="Rat" type="Node3D"]
+script = ExtResource("script")
+skins = Array[Material]([SubResource("open"), SubResource("shut"), SubResource("dead")])
+idle_sound = &"rat_squeak"
+leg_length = 0.08
+stride = 9.0
+thickness = 0.42
+
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = ExtResource("body")
+surface_material_override/0 = SubResource("mat")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 0.145, -0.16)
+
+[node name="Mesh" type="MeshInstance3D" parent="Head"]
+position = Vector3(0, -0.145, 0.16)
+mesh = ExtResource("head")
+surface_material_override/0 = SubResource("open")
+
+[node name="Eyes" type="MeshInstance3D" parent="Head"]
+position = Vector3(0, -0.145, 0.16)
+mesh = ExtResource("eyes")
+surface_material_override/0 = SubResource("eyes_mat")
+
+[node name="Crown" type="Node3D" parent="Head"]
+position = Vector3(0, -0.05, -0.08)
+
+[node name="Legs" type="Node3D" parent="."]
+
+[node name="FrontLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.06, 0.082, -0.11)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="FrontRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.06, 0.082, -0.11)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackLeft" type="MeshInstance3D" parent="Legs"]
+position = Vector3(-0.072, 0.082, 0.12)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")
+
+[node name="BackRight" type="MeshInstance3D" parent="Legs"]
+position = Vector3(0.072, 0.082, 0.12)
+mesh = ExtResource("leg")
+surface_material_override/0 = SubResource("leg_mat")

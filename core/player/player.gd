@@ -11,10 +11,19 @@ enum Step { FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, SPRINT = 16 }
 
 # Movement started out as StreetWizard Hexbrawl's MovementConfig at 0.32 m per stud.
 # Metres and seconds. A jump clears a 2 m block; a 4 m wall has to be mantled.
+const NAME_SIZE := 26.0 ## Text height of a name NAME_NEAR away, on a 720 pixel high screen.
+const NAME_NEAR := 6.0
+const NAME_SHRINK := 0.45 ## 1 would shrink like everything else.
+const NAME_BIGGEST := 2.0 ## Times NAME_SIZE, right up close.
+const NAME_SMALLEST := 15.0 ## Smaller than this the pixel font can't be read.
+const NAME_FADES := 35.0 ## Metres away where names start to fade,
+const NAME_GONE := 40.0 ## and where they are gone.
+const NAME_FOV := 75.0 ## What those distances are for.
+const NAME_LIFT := 8.0
 const SPEED := 7.0
 const SPRINT_SPEED := 10.5
 const GHOST_SPEED := 10.0
-const GHOST_SPRINT_SPEED := 20.0
+const GHOST_SPRINT_SPEED := 40.0
 const JUMP_SPEED := 13.0 ## 2.4 m high
 const GRAVITY := 39.0
 const LIMP_GRAVITY := 12.0 ## For bodies and their ragdolls. The living's would yank them down.
@@ -174,6 +183,16 @@ var fire_held := false ## Whether fire was held on the previous tick (for jetpac
 var grapple_active := false ## True while tethered to world geometry on a grapple rope.
 var grapple_point := Vector3.ZERO ## World-space anchor point of the active grapple rope.
 var grapple_length := 0.0 ## Current rope length in metres.
+var skate := 0 ## Flags from Skating while standing on a skateboard, or 0.
+var skate_heading := 0.0 ## Which way the board points, however the player looks.
+var skate_spin := 0.0 ## How far rider and board are turned from that by a grab.
+var skate_turn := 0.0 ## How fast they are steering round, or spinning in a grab, in radians per second.
+var skate_spun := 0.0 ## How far they have spun since taking off.
+var crashed := false ## Server only: whether they last fell off the board by hitting something, not by a bad landing.
+var fall_damage := 0 ## Server only: what the last landing cost, until Match has dealt it.
+var _fall_damage_tick := LONG_AGO ## Server only: so that a replayed landing only costs once.
+var skate_touched := 0 ## The last tick in which the wheels were on the ground. Not synced: only the server's judging of tricks reads it.
+var skate_charge := 0.0 ## From 0 to 1: how much higher bent knees make the next jump.
 
 var _match: Match
 var _health := 0 ## As it was in the last snapshot.
@@ -274,6 +293,12 @@ func _set_sync_schema() -> void:
 		":grapple_active": NetworkSchemas.bool8(),
 		":grapple_point": NetworkSchemas.vec3f32(),
 		":grapple_length": NetworkSchemas.float32(),
+		":skate": NetworkSchemas.uint8(),
+		":skate_heading": NetworkSchemas.float32(),
+		":skate_spin": NetworkSchemas.float32(),
+		":skate_charge": NetworkSchemas.float32(),
+		":skate_turn": NetworkSchemas.float32(),
+		":skate_spun": NetworkSchemas.float32(),
 		"Input:movement": NetworkSchemas.vec3f16(),
 		"Input:yaw": NetworkSchemas.float32(),
 		"Input:pitch": NetworkSchemas.float16(),
@@ -567,6 +592,19 @@ func throw_velocity(aim: Vector3, speed: float) -> Vector3:
 	return aim * (speed + maxf(velocity.dot(aim), 0.0))
 
 
+## Where something thrown or slung by hand starts out and how fast, as [position, velocity]: a dart, a slingshot's
+## stone, a grenade, or something heavy from the arms.
+func throw_of(held: ItemDef, aside: float) -> Array[Vector3]:
+	if held.is_dart or held.stone or held.is_grenade:
+		var from := shot_from(aside)
+		var velocity := throw_velocity(-from.basis.z, Match.GRENADE_THROW_SPEED)
+		if held.is_dart or held.stone:
+			velocity = -from.basis.z * (Arrow.DART_SPEED if held.is_dart else Arrow.SLINGSHOT_SPEED)
+		return [from.origin, velocity]
+	var spot := put_down_spot(TOSS_HEIGHT)
+	return [spot, throw_velocity(toss_direction(spot, aside), TOSS_SPEED)]
+
+
 ## Which way something heavy leaves this player's arms at `spot`, which are well below the crosshair's line: towards
 ## whatever is under the crosshair.
 func toss_direction(spot: Vector3, aside: float) -> Vector3:
@@ -692,6 +730,11 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		grapple_active = false
 		grapple_point = Vector3.ZERO
 		grapple_length = 0.0
+		skate = 0
+		skate_spin = 0.0
+		skate_charge = 0.0
+		skate_turn = 0.0
+		skate_spun = 0.0
 		return
 	if multiplayer.is_server() and tick >= _stop_tick:
 		form = _stop_form
@@ -717,6 +760,12 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		fire_held = input.fire
 		return
 	var ride := null if form == Form.GHOST else _ride(tick)
+	if form == Form.FINISHED and _match.state.rules.race and tick >= stuck_until:
+		grapple_active = false
+		_coast(delta)
+		jump_held = input.jump
+		fire_held = input.fire
+		return
 	if form == Form.FINISHED or form == Form.ALIVE and tick < stuck_until:
 		grapple_active = false
 		_step_stuck(delta, tick)
@@ -743,6 +792,8 @@ func _rollback_tick(delta: float, tick: int, _is_fresh: bool) -> void:
 		_step_mantle(tick)
 	elif grapple_active:
 		_step_grapple(delta, tick)
+	elif skate:
+		Skating.step(self, delta, tick, knocked)
 	else:
 		_step_body(delta, tick, knocked)
 	_change_rides(ride, tick)
@@ -840,6 +891,15 @@ func _take_events(tick: int) -> bool:
 			jetpack_fuel = event.jetpack_fuel
 		if event.has("jetpack_mode"):
 			jetpack_mode = event.jetpack_mode
+		if event.has("skate"):
+			skate = Skating.ON if event.skate else 0
+			skate_heading = Skating.heading_for(velocity, rotation.y)
+			skate_spin = 0.0
+			skate_charge = 0.0
+			skate_turn = 0.0
+			skate_spun = 0.0
+			if event.skate and stance == Stance.MANTLE:
+				stance = Stance.CROUCH # Stands up if there is headroom.
 		if event.has("grapple"):
 			if event.grapple is Vector3:
 				grapple_active = true
@@ -928,6 +988,22 @@ func _step_stuck(delta: float, tick: int) -> void:
 	_fit_shape()
 	_refresh_floor()
 	_move(Vector3.ZERO, 0.0 if is_on_floor() else minf(velocity.y, 0.0) - GRAVITY * delta)
+
+
+## Over the line in a race: nobody steers any more, but they keep the speed they had until it runs out.
+func _coast(delta: float) -> void:
+	if _has_headroom():
+		stance = Stance.STAND
+	jump_tick = LONG_AGO
+	fall_top = global_position.y
+	_fit_shape()
+	_refresh_floor()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if is_on_floor():
+		flat = flat.move_toward(Vector3.ZERO, (Skating.DRAG if skate else LIMP_DECEL * _grip()) * delta)
+	if skate:
+		Skating.coast(self, delta)
+	_move(flat, 0.0 if is_on_floor() and velocity.y <= 0.0 else velocity.y - GRAVITY * delta)
 
 
 ## Server only. Holds the player at `at` for `seconds`, or lets go if that is 0.
@@ -1144,13 +1220,17 @@ func _propane_sputters(tick: int) -> bool:
 	return rand_from_seed(hash([player_id, window, 77]))[0] / float(0xffffffff) < PROPANE_SPUTTER_CHANCE
 
 
-## Server only. Whether landing now knocks the player out. The roll depends only on the tick,
-## so that replays agree.
+## Server only. Whether landing now knocks the player out, noting what it costs. The roll depends
+## only on the tick, so that replays agree.
 func _falls_unconscious(tick: int) -> bool:
 	var rules := _match.state.rules
-	if not multiplayer.is_server() or fall_top - global_position.y < rules.fall_knockout_height - 0.1:
+	var tier := rules.fall_tier(fall_top - global_position.y)
+	if not multiplayer.is_server() or tier < 0:
 		return false
-	if rand_from_seed(hash([player_id, tick]))[0] / float(0xffffffff) >= rules.fall_knockout_chance:
+	if absi(tick - _fall_damage_tick) > _to_ticks(0.5): # A replay may land a tick or so apart.
+		_fall_damage_tick = tick
+		fall_damage = rules.fall_damages[tier]
+	if rand_from_seed(hash([player_id, tick]))[0] / float(0xffffffff) >= rules.fall_knockout_chances[tier]:
 		return false
 	out_until = tick + _to_ticks(rules.knockout_seconds)
 	return true
@@ -1418,6 +1498,8 @@ func _after_tick_loop() -> void:
 		if body:
 			body.visible = not hidden
 	name_label.visible = (ghost or form in [Form.ALIVE, Form.FINISHED] and carried_by == 0) and not hidden and not is_local()
+	if name_label.visible:
+		_size_name()
 	if _seen_spawns != spawn_count:
 		_seen_spawns = spawn_count
 		_interpolator.teleport()
@@ -1426,3 +1508,23 @@ func _after_tick_loop() -> void:
 			# Start each round facing the middle of the map.
 			input.yaw = atan2(global_position.x, global_position.z)
 			input.pitch = 0.0
+
+
+## Names are drawn at the size they show on screen, so that they stay sharp. Far away they shrink
+## slower than everything else, and then fade out.
+func _size_name() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var zoom := tan(deg_to_rad(camera.fov) / 2.0)
+	# A scope brings names closer too.
+	var away := camera.global_position.distance_to(name_label.global_position) * zoom / tan(deg_to_rad(NAME_FOV) / 2.0)
+	var alpha := clampf((NAME_GONE - away) / (NAME_GONE - NAME_FADES), 0.0, 1.0)
+	name_label.modulate.a = alpha
+	name_label.outline_modulate.a = alpha
+	var height := float(get_viewport().size.y)
+	var size := clampf(NAME_SIZE * pow(NAME_NEAR / maxf(away, 0.1), NAME_SHRINK), NAME_SMALLEST, NAME_SIZE * NAME_BIGGEST) * height / 720.0
+	name_label.font_size = maxi(roundi(size), 1)
+	name_label.outline_size = maxi(roundi(size / 4.0), 2)
+	name_label.pixel_size = 2.0 * zoom / height # One pixel of text to one of screen.
+	name_label.offset = Vector2(0, NAME_LIFT * height / 720.0) # Room for a health bar.

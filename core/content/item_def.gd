@@ -32,9 +32,10 @@ extends Resource
 ## Thrown with one hand, which is what lights its fuse. Its scene uses bomb_fuse.gd too.
 @export var is_grenade := false
 @export var blast: BlastDef ## For bombs, grenades and C4.
+@export var releases := &"" ## An enemy from content/items that jumps out of that blast.
 ## If above 0, an uncarried item can take damage and break when it hits 0; with `blast`, it explodes.
 @export var health := 0
-## C4: left click throws its brick, which sticks to what it hits, and leaves this item in hand. Right click blows it up, thrown or not.
+## C4: right click throws its brick, which sticks to what it hits, and leaves this item in hand. Left click blows it up, thrown or not.
 @export var trigger := &""
 ## What is left of C4 in the hand. In MatchState its `fired` is the uid of the brick it sets off.
 @export var is_trigger := false
@@ -48,12 +49,14 @@ extends Resource
 @export var is_person := false
 ## A rideable animal: pressing E while awake mounts it for speed and jump height; crouch dismounts. Knocked out or dead, it is carried like a pig and drops when it wakes up.
 @export var is_mount := false
+## If set, this animal hunts players and friendly animals, and can't be picked up.
+@export var enemy: EnemyDef
 @export var cry := &"pig_squeal" ## What an animal sounds like when it is hurt or thrown, from content/sounds.
 @export var complaint := &"" ## What it says when someone picks it up awake, if anything.
 @export var thanks := &"" ## What it says when someone brings it to the finish alive, if anything.
 
 @export var light: AttackDef ## Left click.
-@export var heavy: AttackDef ## Right click. None for hats, which are put on instead, and for chests and bodies.
+@export var heavy: AttackDef ## Right click. Every throw is here, so that right click always throws.
 
 ## Held in both hands, pointing where its holder looks. Points up +Y like the rest, with its top towards +X.
 @export var is_aimed := false
@@ -63,13 +66,15 @@ extends Resource
 @export var uses_ammo := false
 ## Loaded capacity / shots (0 = infinite).
 @export var shots := 1
-## Seconds it takes to reload in modes where reloading is allowed.
+## Seconds it takes to reload.
 @export var reload_seconds := 1.5
 ## If above 0, holding right click zooms into a scope at this vertical FOV.
 @export var scope_fov := 0.0
+## If above 0, holding right click zooms in to this vertical FOV, with no scope.
+@export var zoom_fov := 0.0
 ## Optional model shown while an ammo weapon has 0 loaded ammo.
 @export var empty_scene: PackedScene
-## Darts: left click throws one of its `shots`, by `light`. They stay stuck where they hit, and nobody can pick them up again.
+## Darts: right click throws one of its `shots`, by `heavy`. They stay stuck where they hit, and nobody can pick them up again.
 ## They start each round stuck in their board.
 @export var is_dart := false
 ## Loaded or empty: worn flat on the belt.
@@ -84,6 +89,11 @@ extends Resource
 @export var jetpack_auto := false
 ## Chance (0..1) to explode when fuel hits 0% (requires `blast`).
 @export var jetpack_explode_chance := 0.0
+## Right click steps on it and off again: see Skating. Points up +Y like the rest, with the top of its deck towards +Z.
+@export var is_skateboard := false
+## Gloves: the right one, worn on both hands, which punch in turn. It points its fingers up +Y, with the back of the hand towards +Z.
+## `scene` is the pair of them, for when nobody wears them.
+@export var glove: PackedScene
 
 const DART_SPOTS: Array[Vector3] = [Vector3(0.04, 0, -0.12), Vector3(-0.17, 0, 0.06), Vector3(0.13, 0, 0.17)]
 const DART_DEPTH := 0.03
@@ -108,9 +118,24 @@ func attack(is_heavy: bool) -> AttackDef:
 	return heavy if is_heavy else light
 
 
-## Whether left click throws it.
+## For animals: how high their middle is above their feet.
+func animal_middle() -> float:
+	return enemy.radius if enemy and not enemy.stands else MatchState.PIG_MIDDLE
+
+
+## For animals: whether it stands on two feet.
+func is_upright() -> bool:
+	return is_person or enemy != null and enemy.stands
+
+
+## Whether attacking with it throws it.
 func is_thrown() -> bool:
 	return is_hat or is_grenade or in_arms or is_body
+
+
+## Whether throwing is all there is to do with it, which leaves left click free to aim.
+func is_only_thrown() -> bool:
+	return is_dart or is_grenade or in_arms or is_body
 
 
 func is_c4() -> bool:
@@ -132,7 +157,7 @@ func turns_into(other: StringName) -> bool:
 	return other != &"" and other == trigger
 
 
-## Whether left click uses up one of its shots.
+## Whether attacking with it uses up one of its shots.
 func shoots() -> bool:
 	return uses_ammo or is_dart
 

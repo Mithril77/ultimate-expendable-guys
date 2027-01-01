@@ -15,6 +15,8 @@ func _ready() -> void:
 	items = _scan("res://content/items/")
 	maps = _scan("res://content/maps/")
 	modes = _scan("res://content/modes/")
+	if not OS.is_debug_build():
+		modes.erase(&"debug_testing") # Not in what friends get.
 	for def: PropDef in props.values():
 		var carried := ItemDef.for_prop(def)
 		items[carried.id] = carried
@@ -32,7 +34,7 @@ func _ready() -> void:
 func playable_maps(mode: StringName) -> Array[StringName]:
 	var rules: MatchRules = modes[mode].rules
 	return maps.keys().filter(func(id: StringName) -> bool:
-		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == rules.builder_vs_runners and maps[id].pig_basketball == rules.pig_basketball)
+		return not maps[id].is_lobby and maps[id].last_standing == modes[mode].last_standing and maps[id].builder_vs_runners == rules.builder_vs_runners and maps[id].pig_basketball == rules.pig_basketball and maps[id].race == rules.race)
 
 
 ## Every colour is a cosmetic of its own, and for hats an item too, so that whatever

@@ -3,7 +3,7 @@ render_mode diffuse_toon, specular_disabled, cull_disabled;
 // A thin layer of snow, painted straight onto the ground. snow_cover.gd draws where it was trodden into `trail`: red is worn
 // away, green is as far as snow gets pushed, so green without red is the rim beside a trail.
 
-uniform sampler2D trail : filter_linear, repeat_disable;
+uniform sampler2D trail : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D snow : source_color, filter_nearest_mipmap, repeat_enable;
 uniform sampler2D ice : source_color, filter_nearest_mipmap, repeat_enable;
 uniform bool on_ice = false; // Whether a trail shows ice, or only packed snow.

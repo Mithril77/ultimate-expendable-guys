@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="FontFile" path="res://core/ui/theme/fonts/jersey_15.ttf" id="pixel"]
 [ext_resource type="Script" path="res://core/player/player.gd" id="player"]
 [ext_resource type="Script" path="res://core/player/player_input.gd" id="input"]
 [ext_resource type="Script" path="res://core/player/camera_rig.gd" id="rig"]
@@ -28,10 +29,13 @@ script = ExtResource("model")
 [node name="Model" parent="Visual" instance=ExtResource("character")]
 
 [node name="NameLabel" type="Label3D" parent="."]
-position = Vector3(0, 2.2, 0)
+position = Vector3(0, 2.1, 0)
 billboard = 1
-font_size = 48
-outline_size = 12
+fixed_size = true
+font = ExtResource("pixel")
+font_size = 26
+outline_size = 6
+vertical_alignment = 2
 
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("rig")
@@ -44,7 +48,7 @@ script = ExtResource("input")
 [node name="RollbackSynchronizer" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("sync")
 root = NodePath("..")
-state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":look_pitch", ":spawn_count", ":form", ":stance", ":jump_held", ":jump_tick", ":ground_tick", ":wall_jumped", ":fall_top", ":wall_slide", ":steps", ":slide_ready_tick", ":mantle_tick", ":mantle_from", ":mantle_to", ":events_taken", ":out_until", ":stuck_until", ":inside_until", ":speed_scale", ":quick_until", ":air_jump_until", ":air_jumped", ":carrying", ":carried_by", ":jetpack_fuel", ":jetpacking", ":jetpack_mode", ":fire_held", ":grapple_active", ":grapple_point", ":grapple_length"])
+state_properties = Array[String]([":global_position", ":velocity", ":rotation", ":look_pitch", ":spawn_count", ":form", ":stance", ":jump_held", ":jump_tick", ":ground_tick", ":wall_jumped", ":fall_top", ":wall_slide", ":steps", ":slide_ready_tick", ":mantle_tick", ":mantle_from", ":mantle_to", ":events_taken", ":out_until", ":stuck_until", ":inside_until", ":speed_scale", ":quick_until", ":air_jump_until", ":air_jumped", ":carrying", ":carried_by", ":jetpack_fuel", ":jetpacking", ":jetpack_mode", ":fire_held", ":grapple_active", ":grapple_point", ":grapple_length", ":skate", ":skate_heading", ":skate_spin", ":skate_charge", ":skate_turn", ":skate_spun"])
 input_properties = Array[String](["Input:movement", "Input:yaw", "Input:pitch", "Input:jump", "Input:descend", "Input:sprint", "Input:fire"])
 
 [node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]

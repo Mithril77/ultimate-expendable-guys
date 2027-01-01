@@ -13,5 +13,5 @@ icon = ExtResource("icon")
 fits_on_back = false
 in_arms = true
 is_loot = true
-light = ExtResource("throw")
+heavy = ExtResource("throw")
 loot_chances = Array[float]([100.0, 0.0, 0.0])

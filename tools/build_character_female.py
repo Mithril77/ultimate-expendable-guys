@@ -782,34 +782,43 @@ ooo#...
 
 
 def bikini(result, p, n, soft, cloth):
-    """Two triangles and small briefs, all on strings."""
+    """Two wide triangles that hold the bust from the side, low briefs with high legs, and strings tied behind."""
     side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     ahead, pixel = forward > -.01, 1 / DENSITY
     row, across = np.floor(z * DENSITY + .5).astype(int), np.floor(side * DENSITY + .5).astype(int)
     outside = (side < .09) | (n[:, 0] * np.sign(p[:, 0]) > -.2)  # Not the inside of the arms.
-    inner, outer = np.interp(z, (1.212, 1.316), (.026, .055)), np.interp(z, (1.212, 1.250, 1.316), (.101, .090, .063))
-    cup = ahead & (z > 1.212) & (z < 1.318) & (side > inner) & (side < outer) & cloth
-    hem = cup & ((side < inner + pixel) | (side > outer - pixel) | (z < 1.212 + pixel))
-    strings = outside & (row == 155) & (side < .130)
-    strings |= ahead & (z > 1.296) & (z < 1.392) & (np.abs(side - np.interp(z, (1.316, 1.386), (.058, .047))) < .0042)
+    # Each triangle starts by the middle, hangs from a point over the bust, and goes round its outside to the ribs.
+    round_ = side + np.maximum(.075 - forward, 0) * .8  # How far out, and then back along the ribs.
+    inner, outer = np.interp(z, (1.200, 1.322), (.010, .058)), np.interp(z, (1.200, 1.250, 1.322), (.195, .150, .070))
+    cup = (forward > -.01) & outside & (side < .136) & (z > 1.200) & (z < 1.322) & (side > inner) & (round_ < outer)
+    hem = cup & ((side < inner + pixel) | (round_ > outer - pixel * 1.3) | (z < 1.200 + pixel))
+    strings = outside & (row == 154) & (side < .136)
+    strings |= ahead & (z > 1.306) & (z < 1.392) & (np.abs(side - np.interp(z, (1.316, 1.386), (.063, .049))) < .0056)
     # Over the shoulders, close by the neck, and round the back of it.
     at, near = np.stack([side, forward, z], 1), np.full(len(p), 9.0)
     path = np.array([(.047, .012, 1.378), (.049, -.012, 1.387), (.051, -.038, 1.397), (.045, -.070, 1.403), (.027, -.086, 1.403), (0, -.091, 1.403)])
     for a, b in zip(path, path[1:]):
         t = np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
         near = np.minimum(near, np.linalg.norm(at - a - t[:, None] * (b - a), axis=1))
-    strings |= near < .0062
+    strings |= near < .0078
     strings &= ~((z > 1.372) & (n[:, 2] < .4) & (side < .052) & (forward > -.050))  # Never on the front of the neck.
     # Tied behind, in a small bow with two ends.
-    bow = ~ahead & (((across == 1) & np.isin(row, (156, 154))) | ((across == 2) & np.isin(row, (157, 156, 153, 152))) | ((across == 3) & np.isin(row, (157, 156))))
-    briefs, string, knot, ends = tied_briefs(p, n, True)
-    edge = briefs & (z < np.where(ahead, .866 + np.maximum(side - .018, 0) * 2.15, .854 + np.maximum(side - .012, 0) * 2.20) + pixel) & (across > 2)
-    weave = 2.4 + .8 * soft[:, 2] - 1.0 * (hem | edge) + .6 * (strings | string) + 1.2 * (knot | ends | bow)
-    return np.where((cup | strings | bow | briefs | string | knot | ends)[:, None], garment_pick(CLOTH, weave), result)
+    bow = ~ahead & (((across == 1) & np.isin(row, (155, 153))) | ((across == 2) & np.isin(row, (156, 155, 152, 151))) | ((across == 3) & np.isin(row, (156, 155))))
+    # The briefs: low in front, cut high over the legs, a narrow band over the hips, and behind a small triangle that runs in between the cheeks.
+    top = np.where(ahead, np.interp(side, (0, .050, .090, .130, .160), (.928, .937, .954, .973, .984)), np.interp(side, (0, .160), (.974, .984)))
+    def leg(side):
+        return np.where(ahead, np.interp(side, (.016, .050, .090, .130, .160), (.864, .906, .938, .957, .966)), np.interp(side, (.012, .022, .045, .090, .160), (.870, .922, .948, .962, .966)))
+
+    briefs = (side < .175) & (z < top) & (z > np.where(side < np.where(ahead, .014, .011), .845, leg(side)))
+    edge = briefs & ((z > top - pixel) | (side > .014) & ((z < leg(side) + pixel) | (z < leg(side + pixel))))
+    trim = hem | edge | strings | bow
+    sheet = np.where(trim[:, None], garment_pick(TRIM, 2.4 + .8 * soft[:, 2] + bow), garment_pick(CLOTH, 1.9 + .8 * soft[:, 2]))
+    return np.where((cup | strings | bow | briefs)[:, None], sheet, result)
 
 
 GARMENT = underwear
 CLOTH, STITCH = ["08080c", "121219", "1e1e28", "2d2d3a", "464658"], ["c04a86", "ee7fb4", "f9b3d3"]
+TRIM = ["a9a7ad", "c9c7ca", "e2e0df", "f1efec", "fbfaf7"]  # White, on the bikini in every colour.
 SATIN = ["a08a60", "c6b387", "e3d4ab", "f3e9cb", "fdf8e8"]
 FABRIC = ["08080c", "101017", "191922", "262633", "3d3d50"]
 LEATHER = ["0c0b0b", "1a1919", "2b2a2b", "434244", "646366"]

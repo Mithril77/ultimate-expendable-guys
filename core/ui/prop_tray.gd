@@ -75,7 +75,7 @@ func _refresh() -> void:
 	if runner:
 		picking = game.state.phase in [MatchState.Phase.PICK, MatchState.Phase.PLACE] and not me.is_empty() and not me.picked_item and not game.state.runner_offers.is_empty()
 	else:
-		picking = game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any
+		picking = game.state.phase == MatchState.Phase.PICK and not game.state.rules.pick_any and not me.is_empty()
 	var list := _offers()
 	if _open:
 		for i in mini(_bodies.size(), list.size()):
@@ -258,7 +258,7 @@ func _hover(index: int) -> void:
 	_name.text = ""
 	if index >= 0:
 		var def: PropDef = Registry.props[_offers()[index].id]
-		_name.text = Registry.items[def.item].display_name if _is_item_tray() else def.display_name
+		_name.text = Registry.items[def.item].display_name if _is_item_tray() else def.display_name + (" (Enemy)" if def.category == PropDef.Category.ENEMY else "")
 		_name.modulate = PropDef.RARITY_COLORS[def.rarity]
 		_put_label(_name, _bodies[index])
 

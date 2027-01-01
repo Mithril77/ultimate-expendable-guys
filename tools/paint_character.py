@@ -227,6 +227,7 @@ def closest(p, a, b, c):
 def unwrap(points, polygons, cloth, paint=color, width=SHEET, atlas=None):
     """Paint from the bottom up, packing new UVs or using an exported mesh's UVs and texture size."""
     points = np.array(points)
+    by_polygon = getattr(paint, "by_polygon", False)  # paint gets the number of the polygon, and not whether it is cloth.
     fixed, size = atlas if atlas is not None else (None, None)
     normals = []
     for f in polygons:
@@ -279,7 +280,7 @@ def unwrap(points, polygons, cloth, paint=color, width=SHEET, atlas=None):
             low, high = np.maximum(low, 0), np.minimum(high, size)
         w, h = (high - low).astype(int)
         pixels = np.stack(np.meshgrid(np.arange(w) + .5, np.arange(h) + .5), -1).reshape(-1, 2) + low
-        spot, way, smooth, stuff = np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros(w * h, bool)
+        spot, way, smooth, stuff = np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros((w * h, 3)), np.zeros(w * h, int if by_polygon else bool)
         nearest = np.full(w * h, np.inf)
         for i in piece:
             corners = points[list(polygons[i])]
@@ -289,7 +290,7 @@ def unwrap(points, polygons, cloth, paint=color, width=SHEET, atlas=None):
                 nearest[closer] = far[closer]
                 spot[closer] = weights[closer] @ corners[[0, k, k + 1]]
                 smooth[closer] = weights[closer] @ soft[list(polygons[i])][[0, k, k + 1]]
-                way[closer], stuff[closer] = normals[i], cloth[i]
+                way[closer], stuff[closer] = normals[i], i if by_polygon else cloth[i]
         painted.append((piece, flat, low, paint(spot, way, smooth, stuff).reshape(h, w, 3)))
 
     if fixed is not None:

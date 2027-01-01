@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/skate_helmet/skate_helmet.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/skate_helmet/skate_helmet_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/skate_helmet/skate_helmet_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/skate_helmet/skate_helmet_3.png" id="color_3"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Skate Helmet"
+slot = &"hat"
+shared = true
+rarity = 0
+hair_fit = 1
+bone = &"head"
+scene = ExtResource("scene")
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+swatches = Array[Color]([Color(0.263, 0.459, 0.447, 1), Color(0.196, 0.196, 0.216, 1), Color(0.561, 0.227, 0.192, 1), Color(0.69, 0.663, 0.612, 1)])

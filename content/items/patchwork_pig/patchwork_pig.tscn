@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="PackedScene" path="res://content/cosmetics/patchwork_pig/patchwork_pig.glb" id="model"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/patchwork_pig/patchwork_pig.tscn" id="model"]
 
 [node name="PatchworkPig" type="Node3D"]
 

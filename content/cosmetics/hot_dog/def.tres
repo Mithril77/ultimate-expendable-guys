@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/hot_dog/hot_dog.glb" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hot_dog/hot_dog_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hot_dog/hot_dog_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hot_dog/hot_dog_3.png" id="color_3"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hot Dog"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hair_fit = 2
+hides_beard = true
+replaces = Array[StringName]([&"hat", &"lower"])
+hides = Array[StringName]([&"Torso", &"Legs"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3")])
+swatches = Array[Color]([Color(0.851, 0.651, 0.212, 1), Color(0.741, 0.141, 0.098, 1), Color(0.922, 0.894, 0.812, 1), Color(0.933, 0.580, 0.137, 1)])

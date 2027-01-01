@@ -5,6 +5,7 @@ uniform float outline_mark = 0.05; // The roughness. Highlight changes it to out
 uniform sampler2D albedo : source_color, filter_nearest_mipmap;
 uniform sampler2D under : source_color, filter_nearest_mipmap, hint_default_transparent; // Undergarments (lower), or thin hair: goes over the skin.
 uniform sampler2D under_upper : source_color, filter_nearest_mipmap, hint_default_transparent; // Upper undergarments: goes over skin and lower.
+uniform bool hollow = false; // For the body around a skeleton: only the undergarments and the irises are there.
 uniform bool on_skin = false; // For thin hair: there is only skin_tone under it, no albedo.
 uniform vec3 skin_tone : source_color = vec3(0.749, 0.537, 0.424);
 // Where to paint the irises (red) and their shaded top (green). UV2.x is 1 on the eyebrows. Clothes have neither.
@@ -53,6 +54,14 @@ void fragment() {
 	if (!drawn_brows) {
 		ALBEDO = mix(ALBEDO, mix(mix(skin_tone, brow.rgb, brow.a), dyed_brow.rgb, dyed_brow.a), UV2.x);
 	}
+	if (hollow) {
+		float eye = eyes == 0 ? part.r + part.g : eyes == 1 ? texture(marks, UV).g : 0.0; // The dead have empty sockets.
+		if (eye < 0.5 && max(worn.a, worn_upper.a) < 0.5) {
+			discard;
+		}
+		ALBEDO = eye < 0.5 ? body : iris;
+		EMISSION = eye < 0.5 ? vec3(0.0) : iris * 0.8;
+	}
 	ROUGHNESS = outline_mark;
 	SPECULAR = 0.0;
 	if (length(fwidth(NORMAL)) > BENT * length(fwidth(VERTEX))) {
@@ -60,6 +69,9 @@ void fragment() {
 		NORMAL = facing * sign(dot(facing, VIEW));
 	}
 #ifdef GHOST
-	ALPHA = 0.4;
+	vec4 glow = ghost(ALBEDO, NORMAL, VIEW);
+	ALBEDO = vec3(0.0);
+	EMISSION = glow.rgb;
+	ALPHA = glow.a;
 #endif
 }

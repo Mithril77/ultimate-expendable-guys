@@ -8,6 +8,10 @@ extends Resource
 ## Of its name on the screen of whoever has it.
 @export var color := Color.WHITE
 @export var seconds := 3.0
+## Lasts until they die or the round is over, whatever `seconds` says.
+@export var endless := false
+## An enemy from content/items that a player who dies with it becomes, a moment later.
+@export var turns_into := &""
 ## Done every `interval` seconds, the first time after one of them. 0 for none.
 @export var damage := 0
 @export var interval := 1.0

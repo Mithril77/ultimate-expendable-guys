@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MapDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/map_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/maps/powder_run/powder_run.tscn" id="scene"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Powder Run"
+scene = ExtResource("scene")
+ambience = &"wind_loop"
+race = true

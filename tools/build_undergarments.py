@@ -4,7 +4,7 @@ Run after changing a body or its paint: python tools/build_undergarments.py
 Saves the skin colours as content/cosmetics/<id>/<id>.png and <id>_her.png. Undergarments are only the cloth, see-through elsewhere:
 content/cosmetics/<id>/<id>.png and content/cosmetics_female/<id>/<id>.png, then <id>_1.png and so on for other colours.
 Every texture is laid out like the body's own, so that they can be swapped.
-Pass --female-one-piece at the end to rebuild just her One-Piece, including both layers.
+Pass --female-one-piece, --bikini or --wolf at the end to rebuild just that one, including both layers.
 """
 import sys
 from pathlib import Path
@@ -14,10 +14,11 @@ from PIL import Image
 
 import build_character as body
 import paint_character as male
+import tattoos
 
 CONTENT = Path(__file__).resolve().parent.parent / "content"
 # Dark to light, by id.
-SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"]}
+SKINS = {"skin": male.SKIN[:], "bronze": ["54301f", "784a2f", "98633f", "b27b50", "c28e62"], "ginger": ["6b3d36", "90594c", "b27d6c", "cb9a86", "d6a996"], "tattooed": ["6f473d", "966251", "b98370", "d0a086", "dcb298"]}
 FRECKLES = {"ginger": "9c5638"}  # The skins that have them, and their colour.
 # Dark to light. The first is each one's own colour.
 LINEN = ["6d6353", "948873", "b7ab95", "d0c6b1", "e4dbc9"]
@@ -152,6 +153,119 @@ def plaid(p, n, soft, _):
     return np.where(worn[:, None], np.round(woven).astype(int), result)
 
 
+# The faces that can be printed on the boxer briefs: the cloth, the colours of the print, then its right half, from the middle out.
+BEASTS = [
+    (["4b4c4f", "68696c", "808184", "929396", "a3a4a7"], {"K": "141013", "N": "4b464e", "D": "2c2625", "B": "433a38", "G": "625a55", "H": "8f847b", "R": "6b5344", "T": "a67f5f", "L": "c9a884", "V": "cdc4b6", "W": "f0ebe1", "O": "c97a1c", "Y": "ffc93c"}, """
+GGHVHGGGHHGBBDD
+GGHVWVVWVGGBDDD
+GHVWVDDVVGBDDDB
+GHVVKKKDDBDDDB
+THHKOYKKDVBBB
+LTBBKKDVVHBG
+LTTBDDVVHBG
+WLTRBDHVBBG
+WLTTRBHBDG
+WLLTRRBDWV
+WLLTRRDWW
+LLLTRRWWV
+LLTTRVWW
+NNNRVWV
+NHNKVV
+KKKKV
+KKKK
+KKK
+"""),  # Wolf.
+    (["6b3212", "8c4519", "a95a25", "bd6c33", "cd7f46"], {"K": "17110f", "A": "dd7a26", "S": "ad531b", "L": "f2a04c", "W": "f3ede2", "V": "cfc4b4", "P": "dd8a84", "Q": "a04c4a", "Y": "e9d24a"}, """
+KAAKKKAAKKAAKAA
+AAKAAAKKAAKKAAA
+KKAAWWWWAAAKKAK
+AAAWWWWWWAKAAKK
+LAAKKKKKWWAAKK
+LAKKYYKKWAKKA
+LASKKKKWWAAAK
+LASSKWWWAKKK
+LLASAWWAAAAK
+LLASAAAKKKAW
+LLAASAWAAKKW
+LLAASWWWWKW
+PPPSWWKWWWV
+PPPQWWWWKV
+QPQWWKWWV
+KQWWWWWV
+KWWWWKV
+KKKWWV
+"""),  # Tiger.
+    (["7d6136", "9c7d49", "b8975d", "c9aa70", "d8bc86"], {"K": "17110f", "M": "4f2a16", "R": "754120", "O": "a2602a", "D": "b47c38", "T": "d79f50", "L": "efc680", "W": "f5e8cf", "P": "9a5a50", "Q": "6b3934", "Y": "ffc93c"}, """
+LTTTTTDDORMRMMR
+TTDTTDTDDORRMRM
+LTDTLLLTDORMRRM
+TTDLLWLLTDORMRR
+LTDKKKKKLDORRMR
+LTTKYYKKLTDORM
+LLTDKKKWLTDORR
+LLTDDWWLTDORMR
+LLTTDLLTTDORM
+LLTTDTTTDORRM
+LLTTDTLLDORM
+LTTTDLWWDORM
+PPPPLWWWORM
+PQPPWWWWORM
+QPPKWDWWRM
+KPKWWWDWRM
+KKWDWWORM
+KKKWWORM
+"""),  # Lion.
+    (["4d3a2d", "6a5140", "846854", "977a65", "a98c77"], {"K": "141013", "N": "4b464e", "D": "3f2415", "B": "5f3a22", "M": "7b4e2e", "L": "a07044", "T": "c39664", "C": "dab686", "E": "c97a1c"}, """
+MBMBBMBBDBBDBDD
+BMBMBBMBBDBBDBD
+MBBMMMBBMBDBBDB
+MMBMLLMBBMBDBD
+LMMBKKKDBBMBBD
+LMBDKEKDMBBDB
+LMMBDKDMBMBBD
+LLMMBBMMBBDB
+LLMMBMMBMBBD
+CLLMMBBMBBD
+CCLLMMBBMBD
+CCTTLMMBBBD
+NNNTTLMBBD
+NCNKTTLMBD
+KNKKKTTLMD
+KKKKKTTLB
+KKKKTTLD
+DKTTTLD
+"""),  # Bear.
+]
+
+
+def wolf(p, n, soft, _):
+    """Snug boxer briefs in flecked cloth, with a beast's face printed in front, cut off by the waistband and the legs."""
+    result = male.color(p, n, soft, np.zeros(len(p), bool))
+    side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    pixel, ahead = 1 / male.DENSITY, forward > 0
+    on = lambda distance: np.abs(distance) < pixel * .55
+    row, along = np.floor(z * male.DENSITY + .5).astype(int), round_waist(p, n)
+    worn = (row >= 96) & (row <= 127) & (side < .25)
+    weave = 2.5 + .8 * soft[:, 2]
+    weave -= ~ahead & on(side)
+    weave -= (np.abs(n[:, 0]) > .75) & on(forward) & (side > .14)
+    weave -= (row == 97) + 1.2 * (row == 124)  # The hem, and the shade under the waistband.
+    weave = np.where(row >= 125, 3.2, weave)
+    flecks = np.modf(np.abs(np.sin(along * 12.9898 + row * 78.233 + ahead * 37.7) * 43758.5453))[0]
+    cloth = np.clip(pick(CLOTH, weave) + np.round((flecks - .5) * 14)[:, None], 0, 255)
+    result = np.where(worn[:, None], cloth, result)
+    face, column = FACE.split(), np.floor(side * male.DENSITY + .5).astype(int)
+    print_ = [face[123 - r][c] if f and 0 <= 123 - r < len(face) and c < len(face[123 - r]) else "." for r, c, f in zip(row, column, ahead & (n[:, 1] > .3))]
+    fur = np.array([[int(FUR.get(mark, "000000")[i:i + 2], 16) for i in (0, 2, 4)] for mark in print_])
+    return np.where((np.array(print_) != ".")[:, None], fur, result)
+
+
+def save_wolf():
+    global CLOTH, FUR, FACE
+    for number, (CLOTH, FUR, FACE) in enumerate(BEASTS):
+        save("cosmetics", "wolf", number, lambda: unwrap(*layout["male"], wolf)[0])
+
+
 def thrall(p, n, soft, _):
     """A strip of cloth wound low round the hips, gathered into a drawstring, with the end brought up between the legs."""
     result = male.color(p, n, soft, np.zeros(len(p), bool))
@@ -212,7 +326,7 @@ def save(folder, name, number, draw, sheet=None):
     Image.fromarray(sheet[::-1]).save(CONTENT / folder / name / (f"{name}_{number}.png" if number else f"{name}.png"))
 
 
-def save_female_one_piece(female):
+def save_in_layers(female, name, garment, stuff, colors):
     """Use the shipped body's UVs so repacking islands cannot move the painted cloth."""
     bpy = body.bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -236,7 +350,7 @@ def save_female_one_piece(female):
             uvs.append(np.array([tuple(uv[i].uv) for i in face.loop_indices]))
     with Image.open(CONTENT / 'cosmetics' / 'skin' / 'skin_her.png') as skin:
         atlas = uvs, skin.size
-    cloth = [False] * len(polygons)  # The One-Piece paints its own coverage.
+    cloth = [False] * len(polygons)  # These garments paint their own coverage.
 
     def paint(painter):
         return male.unwrap(points, polygons, cloth, painter, atlas=atlas)[0]
@@ -250,19 +364,27 @@ def save_female_one_piece(female):
         return 255 * np.stack([p[:, 2] < 1.035, p[:, 2] >= 1.005, p[:, 2] > 0], axis=1)
 
     layers = paint(waist)
-    directory = CONTENT / 'cosmetics_female' / 'one_piece'
-    for number, female.SUIT in enumerate(ONE_PIECE):
-        sheet = male.see_through(lambda: draw(female.one_piece), lambda: draw(lambda skin, *_: skin))
-        name = 'one_piece' if number == 0 else f'one_piece_{number}'
+    for number, color in enumerate(colors):
+        setattr(female, stuff, color)
+        sheet = male.see_through(lambda: draw(garment), lambda: draw(lambda skin, *_: skin))
+        file = f'{name}_{number}' if number else name
         for channel, suffix in enumerate(('', '_upper')):
             layer = np.where(layers[..., channel, None] > 0, sheet, 0)
-            Image.fromarray(layer[::-1]).save(directory / f'{name}{suffix}.png')
+            Image.fromarray(layer[::-1]).save(CONTENT / 'cosmetics_female' / name / f'{file}{suffix}.png')
 
 
-if sys.argv[-1:] == ['--female-one-piece']:
+def save_female_one_piece(female):
+    save_in_layers(female, 'one_piece', female.one_piece, 'SUIT', ONE_PIECE)
+
+
+def save_bikini(female):
+    save_in_layers(female, 'bikini', female.bikini, 'CLOTH', BIKINI)
+
+
+if sys.argv[-1:] in (['--female-one-piece'], ['--bikini']):
     import build_character_female as female
 
-    save_female_one_piece(female)
+    (save_bikini if sys.argv[-1] == '--bikini' else save_female_one_piece)(female)
     sys.exit()
 
 
@@ -287,11 +409,14 @@ def freckled(paint):
 freckle, female_colors = None, {}
 
 
-def save_skins(ending, draw):
+def save_skins(ending, draw, body_layout, tattoo):
     global freckle
     for name, male.SKIN[:] in SKINS.items():
         freckle = FRECKLES.get(name)
-        save("cosmetics", name, ending, None, draw())
+        sheet = draw()
+        if name == "tattooed":
+            sheet = tattoos.draw(sheet, unwrap(*body_layout)[1], *body_layout[:2], unwrap, tattoo)
+        save("cosmetics", name, ending, None, sheet)
     male.SKIN[:], freckle = SKINS["skin"], None
 
 
@@ -308,7 +433,10 @@ layout = {}
 unwrap = male.unwrap
 body.unwrap = lambda *given: layout.update(male=given) or unwrap(*given)
 body.build()
-save_skins(0, bare["cosmetics"])
+if sys.argv[-1:] == ["--wolf"]:
+    save_wolf()
+    sys.exit()
+save_skins(0, bare["cosmetics"], layout["male"], tattoos.tattooed(**tattoos.HIS))
 for number, male.CLOTH in enumerate(BOXERS):
     save("cosmetics", "boxers", number, lambda: unwrap(*layout["male"])[0])
 for number, CLOTH in enumerate((LINEN, GREIGE, UMBER)):
@@ -320,6 +448,7 @@ for number, (CLOTH, GOLD) in enumerate(DESIGNER):
     save("cosmetics", "designer", number, lambda: unwrap(*layout["male"], designer)[0])
 for number, CLOTH in enumerate(PLAID):
     save("cosmetics", "plaid", number, lambda: unwrap(*layout["male"], plaid)[0])
+save_wolf()
 
 import build_character_female as female  # Only now: it reshapes the body.
 
@@ -328,7 +457,7 @@ female_colors = female.COLORS
 cups = [i % len(body.faces) in female.cups for i in range(len(body.faces) * 2)]
 body.unwrap = lambda corners, polygons, _: layout.update(female=(corners, polygons, cups)) or unwrap(corners, polygons, cups, female.paint)
 body.build()
-save_skins("her", her_bare)
+save_skins("her", her_bare, layout["female"], tattoos.tattooed(**tattoos.HERS, on_arm=lambda p: female.on_arm(p) | (p[:, 2] >= 1.22) & (p[:, 2] < 1.37) & (np.abs(p[:, 0]) > .116)))
 for number, female.LINGERIE in enumerate(UNDERWEAR):
     save("cosmetics_female", "underwear", number, lambda: unwrap(*layout["female"], female.paint)[0])
 female.GARMENT = female.thrall
@@ -346,7 +475,5 @@ for number, female.SATIN in enumerate(SATIN):
 female.GARMENT = female.kitty
 for number, (female.CLOTH, female.STITCH) in enumerate(KITTY):
     save("cosmetics_female", "kitty", number, lambda: unwrap(*layout["female"], female.paint)[0])
-female.GARMENT = female.bikini
-for number, female.CLOTH in enumerate(BIKINI):
-    save("cosmetics_female", "bikini", number, lambda: unwrap(*layout["female"], female.paint)[0])
+save_bikini(female)
 save_female_one_piece(female)

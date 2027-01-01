@@ -1,6 +1,6 @@
 # Architecture
 
-One player hosts and is the server. Everyone, host included, runs the same `core/main.tscn`.
+One player hosts and is the server. Playing alone is hosting too, on a server closed to others (`Session.play_alone()`), and `Session.host()` swaps its connection for an open one without restarting the match state. Everyone, host included, runs the same `core/main.tscn`.
 
 ```
 LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER -> LOBBY
@@ -22,7 +22,8 @@ LOBBY -> PICK -> PLACE -> FIGHT -> SCORE -> (next round: PICK) ... -> MATCH_OVER
 | `core/content/outfit.gd` | What a player chose to wear, saved on their machine and checked by the server |
 | `core/content/collection.gd` | Which cosmetics a player owns and their unopened loot chests, saved on their machine. The server does not check it yet |
 | `core/ui/prop_tray.gd` | The dice tray players pick props from |
-| `core/ui/` | Placeholder menu, outfit screen and HUD |
+| `core/ui/website/` | The website on the lobby's laptop, where the host sets up and starts a match |
+| `core/ui/` | Outfit screen and HUD |
 
 ## What travels over the network
 
@@ -45,7 +46,7 @@ Put these after a bare `--`.
 
 | Option | Effect |
 |---|---|
-| `--host` / `--join=<address[:port]>` | Skip the menu |
+| `--host` / `--join=<address[:port]>` | Host or join right away |
 | `--map=<id>` | Host on this map |
 | `--mode=<id>` | Host in this mode |
 | `--name=<text>` | Player name |

@@ -13,12 +13,15 @@ const HEAD_MASS := 6.0
 const LEG_MASS := 2.0
 const HEAD_BEND := 45.0 ## Degrees that they can swing from how it stands.
 const LEG_BEND := 80.0
+const SNAP := 0.28 ## Seconds that a bite takes: its head goes up and then down,
+const SNAP_BEND := 0.75 ## this far, in radians.
 const JUMPED := 0.6 ## If its body moves this far at once it was put there, so the rest goes along.
 
 @export var skins: Array[Material] = [] ## By mood. Only the eyes differ.
 @export var idle_sound := &"pig_oink" ## Played now and then while awake.
 @export var leg_length := 0.24 ## Used for limp leg physics.
 @export var stride := 9.0 ## Radians of leg swing per metre. Less for longer steps.
+@export var thickness := 1.0 ## Of its limp head and legs, and its wounds, next to the pig's.
 @export var swing_scale := 1.0 ## Multiplies leg swing range when walking or galloping.
 
 var mood := Mood.AWAKE
@@ -30,6 +33,7 @@ var _anchor: RigidBody3D ## Goes where its body is, for the rest to hang from. O
 var _limp: Dictionary[Node3D, RigidBody3D] = {} ## Head or leg -> what it follows.
 var _stars: StarRing
 var _phase := 0.0
+var _snap_left := 0.0 ## Seconds of a bite still to go.
 var _speed := 0.0
 var _was_at := Vector3.INF
 var _next_oink := randf_range(1.0, 7.0)
@@ -45,6 +49,8 @@ func show_pig(pig: Dictionary) -> void:
 		return
 	mood = mood_of(pig)
 	$Head/Mesh.set_surface_override_material(0, skins[mood])
+	if has_node(^"Head/Eyes"): # Round ones stick out. Shut or dead, they are painted on.
+		$Head/Eyes.visible = mood == Mood.AWAKE
 	if pig.has("cut"):
 		_lose_legs(pig.cut, _shown) # If not, this one lost them before somebody picked it up or dropped it.
 	_shown = true
@@ -60,6 +66,11 @@ func show_pig(pig: Dictionary) -> void:
 	elif mood != Mood.OUT and _stars:
 		_stars.queue_free()
 		_stars = null
+
+
+## Bites at whatever is in front of it.
+func snap() -> void:
+	_snap_left = SNAP
 
 
 ## In a barrel only its head shows.
@@ -89,7 +100,11 @@ func _process(delta: float) -> void:
 				var lift := maxf(0.0, cos(leg_phase)) * motion
 				var bend := (-1.15 if i < 2 else 0.75) * lift
 				lower.quaternion = lower.quaternion.slerp(Quaternion(Vector3.RIGHT, bend), 1.0 - exp(-20.0 * delta))
-		$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
+		if _snap_left > 0.0:
+			_snap_left -= delta
+			$Head.quaternion = Quaternion(Vector3.RIGHT, sin(TAU * (1.0 - maxf(_snap_left, 0.0) / SNAP)) * SNAP_BEND)
+		else:
+			$Head.quaternion = $Head.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-10.0 * delta))
 	_next_oink -= delta
 	if _next_oink <= 0.0:
 		_next_oink = randf_range(3.0, 9.0)
@@ -127,9 +142,9 @@ func _go_limp() -> void:
 	add_child(_anchor)
 	_anchor.global_transform = global_transform.orthonormalized()
 	var skull := CapsuleShape3D.new()
-	skull.radius = 0.15
-	skull.height = 0.34
-	_hang($Head, _make_body(skull, Vector3(0, 0.03, -0.16), PI / 2.0), HEAD_MASS, HEAD_BEND, Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT))
+	skull.radius = 0.15 * thickness
+	skull.height = 0.34 * thickness
+	_hang($Head, _make_body(skull, Vector3(0, 0.03, -0.16) * thickness, PI / 2.0), HEAD_MASS, HEAD_BEND, Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT))
 	for leg: Node3D in $Legs.get_children():
 		if leg.visible and not leg.has_meta(&"cut"):
 			_hang(leg, _make_leg(), LEG_MASS, LEG_BEND, Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK))
@@ -137,8 +152,8 @@ func _go_limp() -> void:
 
 func _make_leg() -> RigidBody3D:
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.055
-	shape.height = leg_length + 0.04
+	shape.radius = 0.055 * thickness
+	shape.height = leg_length + 0.04 * thickness
 	return _make_body(shape, Vector3(0, -leg_length * 0.42, 0))
 
 
@@ -187,7 +202,7 @@ func _lose_legs(luck: int, just_now: bool) -> void:
 		leg.set_meta(&"cut", true)
 		leg.visible = just_now
 		var wound := _make_wound(0.075, 0.05)
-		wound.position = leg.position + Vector3(signf(leg.position.x) * 0.01, -0.035, 0)
+		wound.position = leg.position + Vector3(signf(leg.position.x) * 0.01, -0.035, 0) * thickness
 		wound.rotation.z = signf(leg.position.x) * 0.5
 		add_child(wound)
 		if just_now:
@@ -213,7 +228,7 @@ func _drop_leg(leg: MeshInstance3D) -> void:
 	loose.transform = Transform3D.IDENTITY
 	body.add_child(loose)
 	var wound := _make_wound(0.06, 0.02)
-	wound.position.y = 0.055
+	wound.position.y = 0.055 * thickness
 	loose.add_child(wound)
 	var blood := Dismember.blood(12)
 	loose.add_child(blood)
@@ -225,9 +240,9 @@ func _drop_leg(leg: MeshInstance3D) -> void:
 
 func _make_wound(radius: float, height: float) -> MeshInstance3D:
 	var flesh := CylinderMesh.new()
-	flesh.top_radius = radius
-	flesh.bottom_radius = radius
-	flesh.height = height
+	flesh.top_radius = radius * thickness
+	flesh.bottom_radius = radius * thickness
+	flesh.height = height * thickness
 	flesh.radial_segments = 8
 	flesh.rings = 0
 	flesh.material = StandardMaterial3D.new()

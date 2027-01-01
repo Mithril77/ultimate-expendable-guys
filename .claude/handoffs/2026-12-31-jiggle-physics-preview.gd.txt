@@ -1,0 +1,133 @@
+extends Control
+const CENTER := Vector3(0.067, 1.255, -0.112)
+const RADII := Vector3(0.075, 0.072, 0.072)
+const HZ := 2.8
+const DAMP := 0.26
+const LIMIT := 0.022
+var dudes: Array[Dictionary] = []
+
+func share(p: Vector3, side: float) -> float:
+	return raw(p, side) / maxf(1.0, raw(p, 1.0) + raw(p, -1.0))
+
+## 1 over the whole breast, fading only at the ribs, the breastbone and the fold underneath.
+func raw(p: Vector3, side: float) -> float:
+	var d := ((p - CENTER * Vector3(side, 1, 1)) / RADII).length()
+	return (1.0 - smoothstep(0.8, 1.3, d)) * smoothstep(0.06, 0.092, -p.z) * smoothstep(1.195, 1.215, p.y)
+
+func soften(sk: Skeleton3D) -> Array[int]:
+	var chest := sk.find_bone("chest")
+	var bones: Array[int] = []
+	for side: float in [1.0, -1.0]:
+		var b := sk.add_bone("soft_%s" % ("a" if side > 0 else "b"))
+		sk.set_bone_parent(b, chest)
+		var at := Transform3D(Basis.IDENTITY, CENTER * Vector3(side, 1, 1))
+		sk.set_bone_rest(b, sk.get_bone_global_rest(chest).affine_inverse() * at)
+		sk.reset_bone_pose(b)
+		bones.append(b)
+	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
+		if mi.skin == null: continue
+		var skin: Skin = mi.skin.duplicate()
+		var cb := -1
+		for i in skin.get_bind_count():
+			if skin.get_bind_name(i) == &"chest" or skin.get_bind_bone(i) == chest: cb = i
+		if cb < 0: continue
+		var first := skin.get_bind_count()
+		var inv_mesh := sk.get_bone_global_rest(chest) * skin.get_bind_pose(cb) # mesh -> body at rest
+		for k in 2:
+			skin.add_named_bind("soft_a" if k == 0 else "soft_b", sk.get_bone_global_rest(bones[k]).affine_inverse() * inv_mesh)
+		var old := mi.mesh
+		var fresh := ArrayMesh.new()
+		var mats := []
+		var moved := 0
+		for s in old.get_surface_count():
+			mats.append(mi.get_surface_override_material(s) if mi.get_surface_override_material(s) else old.surface_get_material(s))
+			var arr := old.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bo: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var we: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var n := bo.size() / v.size()
+			for i in v.size():
+				var p := inv_mesh * v[i]
+				var whole := 0.0
+				for j in n:
+					if bo[i * n + j] == cb: whole += we[i * n + j]
+				for k in 2:
+					var w := share(p, 1.0 if k == 0 else -1.0)
+					if w < 0.01: continue
+					var held := 0.0; var slot := 0
+					for j in n:
+						if bo[i * n + j] != cb and bo[i * n + j] < first and (bo[i * n + slot] == cb or bo[i * n + slot] >= first or we[i * n + j] < we[i * n + slot]): slot = j
+					for j in n:
+						if bo[i * n + j] == cb: held = whole * w; we[i * n + j] = maxf(0.0, we[i * n + j] - held)
+					if held > 0.0: bo[i * n + slot] = first + k; we[i * n + slot] = held; moved += 1
+			arr[Mesh.ARRAY_BONES] = bo; arr[Mesh.ARRAY_WEIGHTS] = we
+			fresh.add_surface_from_arrays(old.surface_get_primitive_type(s), arr, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if n == 8 else 0)
+		mi.mesh = fresh; mi.skin = skin
+		for s in mats.size(): mi.set_surface_override_material(s, mats[s])
+		print(mi.name, " moved ", moved)
+	return bones
+
+func _ready() -> void:
+	var size_ := Vector2i(480, 480)
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	get_window().size = Vector2i(size_.x * 4, size_.y)
+	var tops := OS.get_cmdline_user_args()[0].split(",")
+	for i in 4:
+		var c := SubViewportContainer.new(); c.position = Vector2(i * size_.x, 0); add_child(c)
+		var vp := SubViewport.new(); vp.size = size_; vp.own_world_3d = true; c.add_child(vp)
+		var env := WorldEnvironment.new(); env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color(0.45,0.47,0.5)
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color = Color.WHITE; env.environment.ambient_light_energy = 0.75
+		vp.add_child(env)
+		var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-35, 200, 0); sun.light_energy = 0.7; vp.add_child(sun)
+		var cam := Camera3D.new(); cam.fov = 24; vp.add_child(cam)
+		var m: CharacterModel = load("res://core/ui/menu_stage.tscn").instantiate().get_node("View/Character")
+		m.get_parent().remove_child(m); m.owner = null; vp.add_child(m)
+		m.setup(null); m.set_process(false); m.position = Vector3.ZERO; m.rotation = Vector3.ZERO
+		m.set_body(true)
+		for id in tops: m.wear(Registry.cosmetics[StringName(id)])
+		var soft := i % 2 == 1
+		var sk: Skeleton3D = m.get_node("Model").find_child("Skeleton3D")
+		var d := {m = m, cam = cam, sk = sk, yaw = deg_to_rad(180 + (35 if i < 2 else 80)), bones = soften(sk) if soft else ([] as Array[int]), off = [Vector3.ZERO, Vector3.ZERO], vel = [Vector3.ZERO, Vector3.ZERO], last = [Vector3.INF, Vector3.INF], lastv = [Vector3.ZERO, Vector3.ZERO]}
+		var an: AnimationPlayer = m.get_node("Model/AnimationPlayer"); an.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		d.an = an; dudes.append(d)
+		var l := Label.new(); l.text = "With jiggle" if soft else "Now"; l.position = Vector2(i * size_.x + 14, 10); l.add_theme_font_size_override("font_size", 28); add_child(l)
+	await get_tree().process_frame
+	var dt := 1.0 / 60.0
+	var peak := 0.0
+	for f in 60 * 6:
+		var t := f * dt
+		var clip := &"idle"; var y := 0.0
+		if t >= 0.8 and t < 3.4: clip = &"run"
+		elif t >= 3.4 and t < 4.0:
+			var a := t - 3.4; y = 4.2 * a - 7.0 * a * a; clip = &"jump" if a < 0.3 else &"fall"
+		elif t >= 4.0 and t < 4.36: clip = &"land"
+		for d in dudes:
+			d.m.position.y = y
+			if d.an.current_animation != clip and d.an.assigned_animation != clip: d.an.play(clip, 0.15)
+			d.an.advance(dt)
+			var b := Basis.from_euler(Vector3(0, d.yaw, 0))
+			d.cam.transform = Transform3D(b, Vector3(0, 1.22 + y * 0.8, 0) + b * Vector3(0, 0, 2.5))
+			for k in d.bones.size():
+				var sk: Skeleton3D = d.sk
+				var chest := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("chest"))
+				var rest := sk.get_bone_rest(d.bones[k])
+				var home := chest * rest.origin
+				if d.last[k] == Vector3.INF: d.last[k] = home
+				var hv: Vector3 = (home - d.last[k]) / dt
+				d.last[k] = home
+				var acc: Vector3 = (hv - d.lastv[k]) / dt
+				d.lastv[k] = hv
+				var w := TAU * HZ
+				d.vel[k] += (-d.off[k] * w * w - d.vel[k] * 2.0 * DAMP * w - acc.limit_length(60.0) * Vector3(0.4, 0.75, 0.4)) * dt
+				d.off[k] += d.vel[k] * dt
+				var len_: float = d.off[k].length()
+				peak = maxf(peak, len_)
+				var shown: Vector3 = d.off[k] / (1.0 + len_ / LIMIT) # Soft limit.
+				var local := chest.basis.inverse() * shown
+				sk.set_bone_pose_position(d.bones[k], rest.origin + local)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if f % 2 == 0: get_viewport().get_texture().get_image().save_png("/tmp/jf/%04d.png" % (f / 2))
+	print("peak ", peak)
+	get_tree().quit()

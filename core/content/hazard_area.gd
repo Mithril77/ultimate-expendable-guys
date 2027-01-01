@@ -72,7 +72,7 @@ func _physics_process(delta: float) -> void:
 		if body is Player and _clock >= _ready_at.get(body.player_id, 0.0):
 			_ready_at[body.player_id] = _clock + interval
 			var hit_mount := game.hurt_mount(body, damage, death, status)
-			var hit_rider := game.damage(body.player_id, damage, Vector3.ZERO, _placed_by(), death)
+			var hit_rider := game.damage(body.player_id, damage, Vector3.ZERO, _placed_by(), death, owner.get_meta(&"prop_id", &"") if owner else &"")
 			if hit_rider or hit_mount:
 				game.hear(sound, body.global_position)
 				if impales:

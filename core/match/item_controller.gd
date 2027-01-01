@@ -1,6 +1,7 @@
 extends Node
 ## Turns the local player's clicks and keys into requests to swap, pick up, drop, use and wear items.
 
+const ThrowPreview := preload("res://core/match/throw_preview.gd")
 const GIVE_UP_SECONDS := 5.0 ## How long the key has to be held.
 
 @export var game: Match
@@ -9,6 +10,11 @@ const GIVE_UP_SECONDS := 5.0 ## How long the key has to be held.
 var _repeating: Dictionary[StringName, AttackDef] = {}
 var give_up_time := 0.0 ## Seconds the key has been held.
 var _cooling_until: Dictionary[StringName, int] = {} ## Move -> milliseconds on the clock.
+var _preview := ThrowPreview.new()
+
+
+func _ready() -> void:
+	add_child(_preview)
 
 
 func _process(delta: float) -> void:
@@ -20,6 +26,16 @@ func _process(delta: float) -> void:
 		var held := game.state.held_item(id) if can_act else null
 		var scoping := captured and held != null and held.scope_fov > 0.0 and Input.is_action_pressed(&"alt_fire") and not player.is_knocked_out() and not player.is_inside()
 		player.camera_rig.scope_fov = held.scope_fov if scoping else 0.0
+		# Holding left click aims whatever has nothing else to do than be thrown. The slingshot is aimed by right click.
+		var aiming := held != null and (held.is_only_thrown() and game.state.attack_of(id, true) != null and Input.is_action_pressed(&"fire") or held.is_slingshot and game.state.attack_of(id, false) != null and Input.is_action_pressed(&"alt_fire"))
+		var zooming := captured and held != null and held.zoom_fov > 0.0 and Input.is_action_pressed(&"alt_fire") and not player.is_knocked_out() and not player.is_inside()
+		player.camera_rig.zoom_fov = held.zoom_fov if zooming else 0.0
+		if captured and aiming and not player.is_knocked_out() and not player.is_inside():
+			_preview.draw(player, held)
+		else:
+			_preview.visible = false
+	else:
+		_preview.visible = false
 	var holding := Input.is_action_pressed(&"give_up") and captured and can_act
 	give_up_time = give_up_time + delta if holding else 0.0
 	if give_up_time >= GIVE_UP_SECONDS:
@@ -55,8 +71,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var visual := game.get_player(id).visual
 	if visual.is_attacking() or game.get_player(id).is_knocked_out() or game.get_player(id).is_inside():
 		return
-	if held and held.is_hat and event.is_action_pressed(&"alt_fire"):
+	if held and held.is_hat and event.is_action_pressed(&"fire"):
 		game.request_wear()
+	elif held and held.is_skateboard and event.is_action_pressed(&"alt_fire"):
+		game.request_skate()
 	elif event.is_action_pressed(&"fire") or event.is_action_pressed(&"alt_fire"):
 		_attack(id, event.is_action_pressed(&"alt_fire"))
 	elif event.is_action_pressed(&"swap_item"): # The mouse wheel.

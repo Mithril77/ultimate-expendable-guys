@@ -6,6 +6,7 @@ so a new wooden prop only needs a new function at the bottom.
 Axes are Godot's, in metres: x right, y up, z towards the viewer.
 """
 import sys
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -18,7 +19,6 @@ PAD = 4  # Spare painted pixels round each face, so neighbours don't bleed in at
 SHEET = 1024
 WOOD = ["17110f", "271c19", "3a2a24", "4e3a30", "654c3c", "7d604a", "96775b", "b09371"]
 IRON = ["120f10", "2b2728", "8d8783"]
-RUST = "4a2a1c"
 STONE = ["131316", "232429", "35363b", "49494d", "5f5e5f", "76736f", "8e8981", "a8a196"]
 OLD_STONE = ["0d0d0f", "17181a", "222326", "2d2e32", "3a3b3f", "48494d", "58595d", "6a6b6f"]
 OLD_MOSS = ["10170d", "1a2614", "26361b", "354a23", "47602c", "5b7536", "728a43", "8ca056"]
@@ -42,12 +42,24 @@ PLAIN["polished steel"] = ["7c838c", "a0a8b2", "c0c7cf", "d4dce4", "e4e9ef", "ef
 PLAIN["potion"] = ["160d1e", "24142f", "341e43", "472a59", "5b3970", "714c86", "8b659d", "ab8aba"]
 PLAIN["red potion"] = ["220a0c", "3a0f12", "551619", "731d20", "932629", "ad3835", "c55a50", "da8a7a"]
 PLAIN["green potion"] = ["0e1c0c", "183013", "24481b", "326225", "427d30", "579840", "78b45c", "a2d088"]
+PLAIN["bile potion"] = ["12120a", "201f10", "323017", "47431f", "5f5829", "7b7137", "9b904e", "c2b87c"]
 PLAIN["gold potion"] = ["2e1d08", "4c310c", "6e4911", "926417", "b5811f", "d19d33", "e4ba5a", "f2d58c"]
 PLAIN["steel potion"] = ["14181e", "20272f", "2f3943", "414d59", "566470", "6f7e8b", "8d9ba7", "b3bfc8"]
 PLAIN["glass"] = ["26302f", "384644", "4c5e5b", "647975", "7f9590", "9cb0aa", "bccbc6", "dfe8e4"]
 PLAIN["olive"] = ["12140e", "1d2116", "2a301f", "394029", "495134", "5b6440", "71794f", "8c9267"]
 PLAIN["pony"] = ["24140c", "3a2315", "523420", "6e452c", "8a5a3a", "a2704c", "b98a62", "d0a980"]
+PLAIN["rat"] = ["171311", "241d1a", "332a25", "443932", "564941", "695a50", "7e6d61", "978577"]
+PLAIN["rat skin"] = ["3d1f1e", "5c3230", "7a4744", "965d58", "b0756e", "c48d84", "d5a69c", "e4c0b6"]
+PLAIN["firecracker"] = ["1f0606", "300909", "430d0c", "56110f", "6a1613", "7d1f1a", "922e26", "a84538"]
+PLAIN["duct tape"] = ["3c4a57", "4c5c6b", "5d6f7f", "6e8292", "8095a5", "90a4b3", "a3b7c5", "bccdd8"]
+PLAIN["cardboard"] = ["2e2013", "46321e", "5f462c", "785a3a", "8f6d48", "a58058", "b9946b", "ccab83"]
 PLAIN["hay"] = ["382a10", "574219", "785c23", "98762e", "b5903c", "cda94e", "e0c168", "eed788"]
+PLAIN["grave stone"] = ["141614", "20231f", "2d312b", "3b4039", "4a5047", "5b6156", "6e7467", "848a7b"]
+PLAIN["grave grass"] = ["090d08", "0e150c", "141d10", "1b2714", "233119", "2c3d1f", "384a28", "475a33"]
+PLAIN["ash mud"] = ["0e0e0f", "171718", "212122", "2c2c2c", "393938", "484746", "595856", "6c6a67"]
+PLAIN["plague grass"] = ["0e0f07", "17190b", "21240f", "2f3315", "3c411a", "4c5220", "5e652a", "747b38"]
+PLAIN["dead flesh"] = ["24281f", "373b31", "4b5041", "626852", "787f67", "90967b"]
+PLAIN["grave mud"] = ["0f0b08", "17110d", "201812", "2a2018", "35291f", "433528", "534334", "655342"]
 RUST = ["1c100c", "2f1b12", "442819", "5a3722", "6e462d", "81573b", "946c50", "a88770"]  # Brighter than RUSTY, for "rusty".
 MOSS = ["11140f", "1e2317", "2d3420", "40472b", "565d37", "6d7345", "858a56", "9fa06b"]
 
@@ -171,9 +183,9 @@ def paint(rng, corners, normal, u, v, origin, size, board, sawn, boards, nails, 
             np.clip(y + int(round(np.array([dx, dy, 0]) @ v)), 0, h - 1),
             np.clip(x + int(round(np.array([dx, dy, 0]) @ u)), 0, w - 1)), rgb(c))
         for drip in range(3, 6 + rng.integers(2, 14)):
-            dot(0, -drip, RUST)
+            dot(0, -drip, RUST[2])
             if drip < 6:
-                dot(1, -drip, RUST)
+                dot(1, -drip, RUST[2])
         for dx, dy in np.ndindex(6, 6):  # A square head, lit from the top left.
             if not (dx in (0, 5) and dy in (0, 5)):
                 dot(dx - 2, dy - 3, IRON[0 if dy < 2 or dx > 3 else 2 if dy > 3 and dx < 3 else 1])
@@ -1706,12 +1718,10 @@ def barbed_wire():
 
 
 def ice_floor():
-    """Ice Floor: a 2 m slab of cracked ice."""
+    """Ice Floor: a tile of cracked ice under snow, which hides the floor below it. Its rim is lower, so that it slips under the next tile's top."""
     rng = np.random.default_rng(82)
-    square = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
-    boards = [Board(square, -.1, .092, stone="ice"), Board(np.array(square) * [.86, .82] + [.03, -.04], -.17, -.1, -.15, stone="ice")]
-    for x, y, w, h in ((-.5, .45, .33, .26), (.42, -.4, .38, .3), (.55, .6, .2, .24)):
-        boards.append(Board([(x - w, y - h * .7), (x + w * .8, y - h), (x + w, y + h * .8), (x - w * .7, y + h)], .05, rng.uniform(.097, .102), .1, stone="ice"))
+    square = lambda half: [(-half, -half), (half, -half), (half, half), (-half, half)]
+    boards = [Board(square(2.175), -.165, .154, -.12, stone="ice"), Board(square(2), -.185, .157, stone="ice")]
     return [(boards, [], LAID, HERE)], False
 
 
@@ -1882,6 +1892,184 @@ def sledgehammer():
     return parts, False, PROPS.parent / "items/sledgehammer", 256
 
 
+def skateboard():
+    """The Skateboard item, pointing up +Y with its grip at the origin, on one edge near its tail, and the top of its deck towards +z:
+    three planks on iron axles, with wooden wheels in iron rims. The other hand holds the opposite edge."""
+    grip = np.array([.112, -.1, 0])
+
+    def emblem(image, at):  # Two worn red chevrons under the deck.
+        at = at - grip
+        way = at[..., 1] - .36 + abs(at[..., 0]) * .8
+        on = (at[..., 2] < -.0115) & ((abs(way) < .035) | (abs(way + .11) < .035)) & (np.sin(at[..., 0] * 90) + np.sin(at[..., 1] * 71) < 1.35)
+        image[on] = np.array([rgb(CLOTH["red"][4]), rgb(CLOTH["red"][5])])[(np.floor(at[..., 1] * 40) % 3 == 0).astype(int)][on]
+
+    parts = []
+    for x, tone in ((-.082, -.03), (0, .05), (.082, -.07)):
+        side = np.sign(x)
+        parts.append(limb((x, 0, 0), (x, .68, 0), .041, .012, tone, None, decal=emblem))
+        parts.append(limb((x, .68, 0), (x - side * .014, .81, .042), (.041, .027), .012, tone, None))  # The turned-up ends.
+        parts.append(limb((x, 0, 0), (x - side * .014, -.13, .042), (.041, .027), .012, tone, None))
+    for y in (.03, .65):  # Iron bands over the joins.
+        parts.append(limb((-.125, y, 0), (.125, y, 0), .016, .0155, -.05, "iron"))
+    parts.append(limb((0, .16, .0125), (0, .52, .0125), .085, .003, -.12, "mud"))  # A leather pad for the feet.
+    corner = lambda i, r: (r * np.cos(np.pi * (2 * i + 1) / 8), r * np.sin(np.pi * (2 * i + 1) / 8))
+    across = np.array([[0, 0, 1.0], [0, 1, 0], [-1, 0, 0]])  # Turns what is drawn round z to go round x.
+    for y in (.11, .57):
+        parts.append(limb((0, y, -.05), (0, y, -.01), (.022, .04), .035, -.05, "iron", (0, 1, 0)))
+        parts.append(limb((-.135, y, -.068), (.135, y, -.068), .011, .011, .1, "steel"))
+        for x in (-.098, .098):
+            for four in ((0, 1, 2, 3), (0, 3, 4, 7), (4, 5, 6, 7)):
+                parts.append(([Board([corner(i, .044) for i in four], -.021, .021, -.12, stone="iron")], [], across, np.array([x, y, -.068])))
+                parts.append(([Board([corner(i, .03) for i in four], -.025, .025, .12)], [], across, np.array([x, y, -.068])))
+    parts = [(boards, nails, turn, offset + grip) for boards, nails, turn, offset in parts]
+    return parts, False, PROPS.parent / "items/skateboard", 512
+
+
+def boxing_glove_parts(side=1, offset=HERE, lean=STANDING):
+    """A padded glove with its fingers up +Y and the back of the hand towards +z. `side` is 1 for the right one, -1 for the left."""
+    rng = np.random.default_rng(31)
+    scuffs = [(rng.uniform(-.09, .09), rng.uniform(-.02, .11), rng.uniform(.008, .016)) for _ in range(7)]
+    worn = rgb(PLAIN["black"][6])
+
+    def scuffed(image, at):
+        a = np.floor((at - offset) @ lean * 128) / 128
+        on = np.zeros(a.shape[:-1], bool)
+        for x, y, r in scuffs:
+            on |= (abs(a[..., 0] - x) < r) & (abs(a[..., 1] - y) < r * .5)
+        image[on] = worn
+
+    def laced(image, at):
+        """Two bands round the cuff, and crossed laces on the palm side."""
+        a = np.floor((at - offset) @ lean * 128) / 128
+        image[abs(a[..., 1] + .155) < .008] = rgb(CREAM[4])
+        way = np.mod(a[..., 1] * 32, 2)
+        image[(a[..., 2] < -.03) & (abs(abs(a[..., 0]) - abs(way - 1) * .03) < .008)] = rgb(CREAM[4])
+
+    back, foot = (0, 0, 1), (0, -.175, 0)
+    parts = [
+        # The forearm is 3.4 cm behind the middle of the fist. The cuff goes round that, with room for the widest sleeve.
+        sweep(foot, (0, 0, 0), [(0, 0, .034, .098), (.008, 0, .034, .105), (.06, 0, .034, .103), (.085, 0, .034, .093), (.115, 0, .03, .082), (.14, 0, .02, .07)], 0, "cast iron", back, decal=laced),
+        sweep(foot, (0, 0, 0), [(.07, 0, 0, .05), (.095, 0, .002, .074), (.15, 0, .006, .09), (.215, 0, .004, .094), (.262, 0, -.006, .078), (.285, 0, -.016, .046)], .02, "black", back, decal=scuffed),
+        # The fingers, curled over into the palm.
+        sweep((-.085, .05, -.055), (.085, .05, -.055), [(0, 0, 0, .026), (.02, 0, 0, .046), (.15, 0, 0, .046), (.17, 0, 0, .026)], -.1, "black", back),
+        sweep((-side * .07, -.065, -.02), (-side * .098, .065, -.05), [(0, 0, 0, .022), (.025, 0, 0, .035), (.1, 0, 0, .038), (.13, 0, 0, .022)], .1, "black", back),
+    ]
+    return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
+
+
+def iron_glove_parts(side=1, offset=HERE, lean=STANDING):
+    """A great iron glove, clenched, with a flared cuff. It faces like boxing_glove_parts."""
+    rng = np.random.default_rng(37)
+    dents = [(*rng.uniform((-.11, -.1, -.13), (.11, .13, .1)), rng.uniform(.008, .018)) for _ in range(26)]
+
+    def battered(image, at):
+        """Rust in the low spots, and bare metal where it has hit things."""
+        a = np.floor((at - offset) @ lean * 128) / 128
+        for k, (x, y, z, size) in enumerate(dents):
+            on = abs(a[..., 0] - x) + abs(a[..., 1] - y) + abs(a[..., 2] - z) * .5 < size * 1.6
+            image[on] = rgb(RUSTY[4] if k % 3 == 0 else STEEL[5])
+
+    iron, back = "dark iron", (0, 0, 1)
+    parts = [
+        # The cuff widens towards the elbow, with a rolled rim. Like the boxing glove's, it goes round the forearm and any sleeve.
+        sweep((0, -.205, 0), (0, -.02, 0), [(0, 0, .034, .112), (.006, 0, .034, .12), (.02, 0, .034, .12), (.027, 0, .034, .112), (.06, 0, .034, .106), (.1, 0, .034, .1), (.13, 0, .034, .089), (.16, 0, .026, .08), (.18, 0, .016, .076)], -.06, iron, back, decal=battered),
+        sweep((0, -.1, 0), (0, -.07, 0), [(0, 0, .034, .099), (.004, 0, .034, .104), (.02, 0, .034, .1), (.026, 0, .034, .092)], .1, "steel", back),
+        # The palm.
+        sweep((0, -.1, 0), (0, .09, 0), [(0, 0, 0, .066), (.016, 0, 0, .07), (.03, 0, 0, .07), (.06, 0, 0, .088), (.15, 0, 0, .094), (.185, 0, -.002, .08)], 0, iron, back, decal=battered, wide=1.12),
+    ]
+    for k, x in enumerate((-.078, -.026, .026, .078)):
+        x *= side
+        short = .012 * (k == 3)  # The little finger.
+        parts.append(limb((x, .098 - short, .072), (x, .112 - short, -.07), .0235, .03, .04 * (-1) ** k, iron, (0, 1, 0), decal=battered))
+        parts.append(limb((x, .125 - short, -.088), (x, .012 + short, -.1), (.0235, .021), .026, .04 * (-1) ** k - .05, iron, (0, 0, -1), decal=battered))
+        # Studded knuckles.
+        parts.append(sweep((x, .09 - short, .05), (x, .135 - short, .1), [(0, 0, 0, .023), (.046, 0, 0, .022), (.06, 0, 0, .01)], 0, "steel", back))
+    # The thumb, across the fingers.
+    parts.append(limb((-side * .1, -.05, -.02), (-side * .1, .035, -.1), .024, .027, .05, iron, (-side, 0, 0), decal=battered))
+    parts.append(limb((-side * .112, .03, -.132), (side * .01, .05, -.136), (.026, .021), .021, .08, iron, (0, 0, -1), decal=battered))
+    # A riveted plate on the back of the hand.
+    parts.append(limb((0, -.05, .09), (0, .06, .1), (.058, .08), .011, .1, "steel", back))
+    for x, y in ((-.045, -.035), (.045, -.035), (-.06, .04), (.06, .04)):
+        parts.append(sweep((x, y, .095), (x, y, .118), [(0, 0, 0, .009), (.02, 0, 0, .007)], 0, "steel", (0, 1, 0)))
+    return [(boards, nails, lean @ turn, lean @ np.array(at) + offset) for boards, nails, turn, at in parts]
+
+
+def glove_pair(name, glove, cuff, apart, tied=True):
+    """Both gloves, knotted together by their laces. Upside down, that is how they hang on a back, one a little lower."""
+    knot = np.array([0, -.36, -.11])
+    parts = [sweep(knot - [0, .024, 0], knot + [0, .024, 0], [(0, 0, 0, .012), (.012, 0, 0, .022), (.036, 0, 0, .022), (.048, 0, 0, .012)], 0, "rope", (0, 0, 1))]
+    for side in (-1, 1):
+        a = np.radians(-5 * side)
+        lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+        offset = np.array([side * apart, side * .03 * tied, 0])
+        parts += glove(side, offset, lean)
+        if not tied:
+            continue
+        for x in (-.035, .035):
+            parts.append(limb(lean @ [x, cuff, -.045] + offset, knot, .008, .008, 0, "rope"))
+        parts.append(limb(knot, knot + [side * .05, .075, .02], .007, .007, .1, "rope"))  # A loose end.
+    return parts if tied else parts[1:], False, PROPS.parent / "items" / name, 512
+
+
+def boxing_gloves(tied=True):
+    return glove_pair("boxing_gloves", boxing_glove_parts, -.16, .13, tied)
+
+
+def boxing_glove():
+    return boxing_glove_parts(), False, PROPS.parent / "items/boxing_gloves", 256
+
+
+def super_punch_gloves(tied=True):
+    return glove_pair("super_punch_gloves", iron_glove_parts, -.19, .145, tied)
+
+
+def super_punch_glove():
+    return iron_glove_parts(), False, PROPS.parent / "items/super_punch_gloves", 256
+
+
+def item_icon(name, turn, scale, middle, model=None):
+    """Draws a finished item as its 64x64 icon: its model seen from the front after `turn`, lit from the upper left.
+    `model` is the folder of another model to draw instead."""
+    folder = PROPS.parent / "items" / name
+    model = model or folder
+    rows = [line.split() for line in (model / f"{name}.obj").read_text().splitlines()]
+    points = np.array([r[1:] for r in rows if r[0] == "v"], float)
+    spots = np.array([r[1:] for r in rows if r[0] == "vt"], float)
+    image = np.array(Image.open(model / f"{name}.png").convert("RGB"))
+    n, fine = 64, 4
+    seen = (points - middle) @ turn.T * scale * fine
+    depth, picture = np.full((n * fine,) * 2, -1e9), np.zeros((n * fine, n * fine, 4))
+    Y, X = np.mgrid[0:n * fine, 0:n * fine] + .5
+    X, Y = X - n * fine / 2, n * fine / 2 - Y
+    for i in range(0, len(points), 4):
+        for three in ((0, 1, 2), (0, 2, 3)):
+            a, b, c = seen[[i + k for k in three]]
+            area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if area < 1e-6:
+                continue
+            v = ((X - a[0]) * (c[1] - a[1]) - (Y - a[1]) * (c[0] - a[0])) / area
+            w = ((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) / area
+            z = a[2] + v * (b[2] - a[2]) + w * (c[2] - a[2])
+            on = (v >= 0) & (w >= 0) & (v + w <= 1) & (z > depth)
+            s, t, r = spots[[i + k for k in three]]
+            at = s + v[..., None] * (t - s) + w[..., None] * (r - s)
+            normal = np.cross(b - a, c - a) / np.linalg.norm(np.cross(b - a, c - a))
+            light = .75 + .55 * max(0, normal @ np.array([-.5, .6, .62]))
+            texel = image[np.clip(((1 - at[on][:, 1]) * image.shape[0]).astype(int), 0, image.shape[0] - 1), np.clip((at[on][:, 0] * image.shape[1]).astype(int), 0, image.shape[1] - 1)]
+            depth[on] = z[on]
+            picture[on] = np.append(np.clip(texel * light, 0, 255), np.full((len(texel), 1), 255), 1)
+    small = picture.reshape(n, fine, n, fine, 4).swapaxes(1, 2).reshape(n, n, -1, 4)
+    covered = small[..., 3].sum(-1)
+    icon = np.zeros((n, n, 4), np.uint8)
+    inside = covered > 255 * fine * fine / 2
+    icon[inside] = np.append(small[..., :3].sum(2) / np.maximum(covered, 1)[..., None] * 255, np.full((n, n, 1), 255), 2)[inside]
+    near = np.zeros_like(inside)
+    for axis, step in np.ndindex(2, 2):
+        near |= np.roll(inside, 2 * step - 1, axis)
+    icon[near & ~inside] = [*rgb(WOOD[0]), 255]
+    Image.fromarray(icon).save(folder / "icon.png")
+
+
 def greatsword():
     """The Greatsword item, pointing up +Y with its grip at the origin and its edges towards x."""
     parts = [
@@ -1925,6 +2113,11 @@ def health_potion():
 def poison_potion():
     """The same flask, but green and with a skull on it."""
     return mystery_potion("poison_potion", "green potion", "01110 11111 10101 11111 01110 01010 00000")
+
+
+def infection_potion():
+    """The same flask, but full of murky bile and with a clawing hand on it."""
+    return mystery_potion("infection_potion", "bile potion", "01010 11010 11011 11111 01110 01110 00100")
 
 
 def speed_potion():
@@ -2702,6 +2895,328 @@ def pig():
     return [([Loft(rings, tone, "mud")], [], LAID, HERE) for rings, tone in blobs], False
 
 
+TURNED = np.diag([-1., 1., -1.])
+
+
+def rat_body():
+    """A rat without its head and legs, standing over its origin and facing -z."""
+    def belly(image, at):
+        a = np.floor(at * 64) / 64
+        low = a[..., 1] < .075 + .012 * np.sin(a[..., 2] * 60)
+        image[low] = rgb(PLAIN["rat"][6])
+        image[(abs(a[..., 0]) < .03) & (a[..., 1] > .2)] = rgb(PLAIN["rat"][1])  # A dark stripe down its back.
+
+    parts = [([Loft([(-.235, 0, .1, .035), (-.19, 0, .118, .082), (-.09, 0, .13, .108), (.03, 0, .13, .1), (.13, 0, .135, .078), (.18, 0, .14, .06)], -.06, "rat", belly)], [], TURNED, HERE)]
+    tail = [((0, .1, .22), .02), ((.01, .05, .32), .017), ((.05, .03, .42), .013), ((.04, .045, .51), .009), ((-.01, .085, .57), .005)]
+    for (a, thick), (b, thin) in zip(tail, tail[1:]):
+        long = float(np.linalg.norm(np.subtract(b, a)))
+        parts.append(sweep(a, b, [(0, 0, 0, thick), (long + .006, 0, 0, thin)], -.05, "rat skin"))
+    return parts, False, PROPS.parent / "items/rat", 256
+
+
+def rat_eye(s):
+    """Which way the eye on one side of a rat's head looks, what is across it, and its middle."""
+    out = np.array([s, .35, -.3]) / np.linalg.norm([s, .35, -.3])
+    return out, np.cross([0, 1, 0], out) / np.hypot(out[0], out[2]), np.array([s * .05, .174, -.243])
+
+
+def rat_eyes():
+    """Round beads on rat_head, which only show while it is awake."""
+    def look(image, at):
+        out, across, middle = rat_eye(np.sign(at[..., 0].mean()))
+        p, q = (at - middle) @ across * -np.sign(out[0]), (at - middle) @ np.cross(out, across)  # Ahead, and up.
+        image[:] = rgb("a81f16")
+        image[np.hypot(p, q) < .0135] = rgb("d8321f")
+        image[(abs(p - .006) < .0045) & (abs(q - .006) < .0045)] = rgb("ffe3c4")
+
+    beads = [(out, middle) for out, _, middle in map(rat_eye, (-1, 1))]
+    return [sweep(middle, middle + out * .024, [(0, 0, 0, .024), (.016, 0, 0, .023), (.024, 0, 0, .017)], 0, "rat", decal=look) for out, middle in beads], False, PROPS.parent / "items/rat", 128
+
+
+def rat_head(eyes="open"):
+    """A rat's head, where it sits on rat_body. `eyes` are open, shut or dead."""
+    def face(image, at):
+        """Like the Pig's: lines when shut, and Xs when dead. Open, its eyes are rat_eyes()."""
+        for s in (-1, 1):
+            out, across, middle = rat_eye(s)
+            p, q = (at - middle) @ across, (at - middle) @ np.cross(out, across)
+            on = {"open": p > 9, "shut": (abs(q) < .005) & (abs(p) < .021), "dead": (abs(abs(p) - abs(q)) < .0062) & (abs(p) < .019)}[eyes]
+            image[on & (at[..., 0] * s > .01) & (np.linalg.norm(at - middle, axis=-1) < .045)] = rgb("120b0b")
+
+    parts = [([Loft([(.14, 0, .145, .055), (.19, 0, .155, .07), (.25, 0, .15, .06), (.31, 0, .133, .037), (.35, 0, .125, .02)], .02, "rat", face)], [], TURNED, HERE),
+        ([Loft([(.345, 0, .13, .015), (.368, 0, .13, .011)], .1, "rat skin")], [], TURNED, HERE)]
+    for s in (-1, 1):
+        parts.append(limb((s * .04, .2, -.19), (s * .075, .262, -.18), (.026, .034), .006, -.05, "rat skin"))
+        parts.append(limb((s * .073, .258, -.18), (s * .087, .283, -.177), (.034, .016), .006, -.05, "rat skin"))
+        parts.append(limb((s * .007, .112, -.34), (s * .007, .084, -.338), .006, .004, .2, "enamel", (0, 0, -1)))
+        for lift in (-.012, .012):  # Whiskers.
+            parts.append(limb((s * .02, .13, -.335), (s * .1, .13 + lift * 2, -.315), .0022, .0022, .2, "enamel"))
+    return parts, False, PROPS.parent / "items/rat", 256
+
+
+def rat_leg():
+    """One of a rat's legs, hanging from its origin."""
+    return [limb((0, -.07, 0), (0, .025, 0), (.014, .03), .026, -.12, "rat"), limb((0, -.074, .014), (0, -.074, -.045), (.015, .021), .008, 0, "rat skin", (0, 1, 0))], False, PROPS.parent / "items/rat", 128
+
+
+def fitted(parts, scale, turn, offset):
+    """Finished parts made smaller, turned and moved, to put one model in another. Their paint goes along."""
+    def along(decal):
+        return lambda image, at: decal(image, (at - offset) @ turn / scale)
+
+    result = []
+    for boards, nails, was, at in parts:
+        for board in boards:
+            board.faces = [(corners * scale, sawn) for corners, sawn in board.faces]
+            board.decal = board.decal and along(board.decal)
+        result.append((boards, nails, turn @ was, turn @ (np.array(at) * scale) + offset))
+    return result
+
+
+def rat_grenade():
+    """The Rat Grenade item: a fat firecracker held at the origin, with a rat duct-taped to its front, looking up."""
+    parts = [([Loft([(-.06, 0, 0, .042), (-.05, 0, 0, .05), (.26, 0, 0, .05), (.27, 0, 0, .042)], 0, "firecracker")], [], LAID, HERE),
+        ([Loft([(.268, 0, 0, .03), (.276, 0, 0, .026)], .1, "enamel")], [], LAID, HERE),
+        limb((0, .27, 0), (-.012, .32, -.012), .008, .008, .1, "rope"), limb((-.012, .316, -.012), (-.045, .355, -.03), .008, .008, .1, "rope")]
+    rat = rat_body()[0] + rat_head()[0] + rat_eyes()[0]
+    for x, z in ((-.072, -.11), (.072, -.11), (-.08, .12), (.08, .12)):
+        rat += [(boards, nails, turn, np.array(at) + [x, .082, z]) for boards, nails, turn, at in rat_leg()[0]]
+    parts += fitted(rat, .62, np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]]), np.array([0, .16, .03]))
+    for y, size, wide, tilt in ((.085, .13, .68, .005), (.215, .121, .66, -.005)):
+        band = Loft([(y - .02, 0, -.064 - tilt, size), (y + .02, 0, -.064 + tilt, size)], 0, "duct tape", wide=wide)
+        band.faces = band.faces[:8]  # Only the outside.
+        parts.append(([band], [], LAID, HERE))
+    return parts, False, PROPS.parent / "items/rat_grenade", 256
+
+
+SCRAWL = ["XXX...X..XXXXX..XXX", "X..X.X.X...X...X...", "X..X.X.X...X...X...", "XXX.XXXXX..X....XX.", "X.X.X...X..X......X", "X..XX...X..X......X", "X..XX...X..X...XXX."]
+
+
+def rat_box():
+    """Rat Box: a filthy cardboard box lying on its side, so that its open top faces -z."""
+    wide, high, front, back = .36, .5, -.2, .35
+    ramp = np.array([rgb(c) for c in PLAIN["cardboard"]])
+    mud = np.array([rgb(c) for c in PLAIN["mud"]])
+
+    def grubby(image, at):
+        """Painted by where it is, so that it runs on from one piece to the next."""
+        a = np.floor(at * 128) / 128
+        x, y, z = np.moveaxis(a, -1, 0)
+        spans = np.ptp(at.reshape(-1, 3), 0)
+        side, flat = spans[0] < spans[2], spans[1] < .2
+        along, up = (-z * np.sign(x.mean()) if side else -x), (z if flat else y)  # Left to right as seen from outside.
+        if flat:
+            along = -x
+        tone = .57 + .03 * np.sin(along * 9 + up * 5) + .03 * np.sin(along * 21 - up * 15)
+        image[:] = ramp[np.clip(tone * 8, 0, 7).astype(int)]
+        ridge = np.mod(np.floor(along * 128), 6) == 0  # A hint of the corrugation inside.
+        image[ridge] = (image[ridge] * .95).astype(np.uint8)
+        outside = (abs(at[..., 0]) > wide + .008) & (z > front) & side & ~flat
+        u, v = np.floor((along - (-.075 * np.sign(x.mean()) - .225)) / .0235).astype(int), np.floor((.472 - y) / .0235).astype(int)
+        for row, line in enumerate(SCRAWL):
+            for column, dot in enumerate(line):
+                if dot == "X":
+                    image[outside & (u == column) & (v == row)] = rgb("1b1410")
+        # Packing tape: one strip over the seam, across the top and down the back, and one round the sides and the back.
+        on_back, on_side, on_top = at[..., 2] > back + .008, outside, flat & (at[..., 1] > high + .008)
+        ragged = .008 * np.sin(x * 260) + .006 * np.sin(x * 610)
+        seam = (on_back | on_top) & (z > front - .11 + ragged)
+        for taped, p in ((seam, x), ((on_back | on_side) & (z > front + .03), y - .25)):
+            taped = taped & (abs(p) < .032)
+            image[taped] = (image[taped] * .15 + np.array(rgb("8095a5")) * .85).astype(np.uint8)
+            image[taped & (abs(p) > .025)] = rgb("62778a")  # Its edges,
+            image[taped & (abs(p - .01) < .004) & (np.sin(along * 31 + up * 31) > -.3)] = rgb("a3b7c5")  # and its shine.
+        if not flat:  # Grime creeps up from the ground, thinning out fast.
+            line = .03 + .014 * np.sin(along * 15) + .008 * np.sin(along * 41)
+            smudge = np.sin(along * 37 + y * 60) + np.sin(along * 83 - y * 47)
+            damp = (y < line + .05) | (y < line + .11) & (smudge > .9)
+            image[damp] = (image[damp] * .8).astype(np.uint8)
+            image[(y < line) | (y < line + .035) & (smudge > .7)] = mud[4]
+
+    parts = []
+    def wall(outline, turn, offset):
+        parts.append(([Board(outline, -.01, .01, stone="cardboard", decal=grubby)], [], turn, np.array(offset, float)))
+
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    middle, deep = (front + back) / 2, (back - front) / 2
+    whole = lambda half, low, tall: [(-half, low), (half, low), (half, tall), (-half, tall)]
+    wall(whole(wide, 0, high), STANDING, (0, 0, back))
+    wall(whole(deep, 0, high), quarter, (wide, 0, middle))
+    wall(whole(deep, 0, high), quarter.T, (-wide, 0, middle))
+    wall(whole(wide + .01, -deep, deep), LAID, (0, high, middle))
+    wall(whole(wide, -deep, deep), LAID, (0, .011, middle))
+    flap = lambda a, b, ends, ahead: parts.append(limb(a, b, ends, .009, 0, "cardboard", ahead, decal=grubby))
+    flap((0, .011, front), (.01, .012, front - .22), (wide, wide - .03), (0, 1, 0))  # On the ground.
+    flap((0, high, front), (0, high + .07, front - .2), (wide, wide - .04), (0, 1, 0))
+    flap((wide, high / 2 + .01, front), (wide + .15, high / 2 + .01, front - .15), (high / 2 - .01, high / 2 - .04), (1, 0, 1))
+    flap((-wide, high / 2 - .04, front), (-wide - .19, high / 2 - .07, front - .06), (high / 2 - .05, high / 2 - .12), (-1, 0, 1))  # Half torn off.
+    for x, z, r, tone in ((-.14, .17, .16, -.2), (.15, .18, .15, -.1)):  # Their nest, at the back.
+        parts.append(([Loft([(.01, x, -z, r), (.06, x, -z, r * .85), (.1, x, -z, r * .45)], tone, "hay")], [], LAID, HERE))
+    return parts, False
+
+
+def box_of_bones():
+    """Box of Bones: a low open crate of old slats. The bones in it are made by tools/build_bone_heap.gd."""
+    wide, deep, high, thick = .37, .29, .42, .018
+    parts = []
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    for turn, half, out in ((STANDING, wide, deep), (quarter @ quarter, wide, deep), (quarter, deep - thick, wide), (quarter.T, deep - thick, wide)):
+        slats = [Board([(-half, low), (half, low), (half, low + .118), (-half, low + .118)], -thick, 0, tone) for low, tone in ((.02, -.12), (.155, .04), (.29, -.03))]
+        parts.append((slats, [(np.array([s * (half - .035), low + .06, 0]), np.array([0, 0, 1])) for s in (-1, 1) for low in (.02, .155, .29)] if half == wide else [], turn, turn @ [0, 0, out]))
+    for x in (-1, 1):  # Posts in the corners, a little higher than the slats.
+        for z in (-1, 1):
+            a, b = x * (wide - thick), x * (wide - thick - .05)
+            parts.append(([Board([(min(a, b), 0), (max(a, b), 0), (max(a, b), high), (min(a, b), high)], -.025, .025, .08)], [], STANDING, np.array([0, 0, z * (deep - thick - .025)])))
+    parts.append(([Board([(-wide + thick, -deep + thick), (wide - thick, -deep + thick), (wide - thick, deep - thick), (-wide + thick, deep - thick)], -.01, .01, -.3)], [], LAID, np.array([0, .03, 0])))
+    return parts, False
+
+
+GRAVES = [(-1.5, 1.5, "round", (-.07, .05)), (.5, 1.5, "cross", (.05, -.09)), (1.5, -.5, "pointed", (-.1, .07)), (-.5, -1.5, "broken", (.04, .1))]  # x, z, kind, lean
+RIP = ["XX..X.XX.", "X.X.X.X.X", "XX..X.XX.", "X.X.X.X..", "X.X.X.X.."]
+
+
+def haunted_graveyard(graves=GRAVES, plots=3, turf="grave grass", earth="grave mud", seed=666):
+    """Haunted Graveyard: a tile of dark mud and grass that hides the floor below it, with four old tombstones.
+    The first `plots` of the graves have bare earth in front."""
+    rng = np.random.default_rng(seed)
+    ramp = lambda name: np.array([rgb(c) for c in PLAIN[name]])
+    mud, grass, stone = ramp(earth), ramp(turf), ramp("grave stone")
+    table = rng.random((64, 64))
+
+    def noise(x, y, size):
+        """Smooth, from 0 to 1, with lumps of `size` metres."""
+        x, y = x / size + 100, y / size + 100
+        i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+        a, b = x - i, y - j
+        a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
+        at = lambda p, q: table[(i + p) % 64, (j + q) % 64]
+        return (at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b
+
+    def grassy(x, z):
+        bare = 9.
+        for gx, gz, kind, _ in graves[:plots]:
+            bare = np.minimum(bare, np.hypot((x - gx) / .42, (z - gz + .95) / .75))
+        return noise(x, z, .9) * .6 + noise(x + 7, z, .3) * .3 + noise(x, z + 5, .1) * .1 - .6 * np.clip(1.25 - bare, 0, 1)
+
+    column_shift = lambda x: np.floor(x / .047).astype(int) * 3
+
+    def soil(image, at):
+        a = np.floor(at * DENSITY / 2) / DENSITY * 2
+        x, y, z = np.moveaxis(a, -1, 0)
+        wet = noise(x + 3, z + 9, .5) * .55 + noise(x, z + y, .12) * .3 + noise(x + 1, z + y * 2, .04) * .15
+        image[:] = mud[np.clip((wet - .2) * 6.5, 0, 4).astype(int)]
+        on = (grassy(x, z) > .5) & (y > .05)
+        tone = 3 + (noise(x + 2, z + 4, .45) > .62) - (grassy(x, z) < .53)  # Broad, flat shades, darker round the edge.
+        column, row = np.floor(x / .047).astype(int), np.floor((z + .04 * np.mod(column_shift(x), 5)) / .19).astype(int)
+        blade = (table[column % 64, row % 64] > .86) & (np.mod(x, .047) < .017) & (np.mod(z + .04 * np.mod(column_shift(x), 5), .19) < .075)
+        image[on] = grass[tone + blade][on]  # And a few single blades.
+
+    def worn(carved, top):
+        def paint(image, at):
+            a = np.floor(at * DENSITY) / DENSITY
+            x, y, z = np.moveaxis(a, -1, 0)
+            spans = np.ptp(at.reshape(-1, 3), 0)
+            tone = 3.2 + 2.2 * (noise(x * 1.3 + z, y, .11) - .5) + 1.4 * (noise(x + z, y, .03) - .5)
+            tone += 1.2 if spans[1] < .03 else 0 if spans[0] > spans[2] else -.8
+            image[:] = stone[np.clip(tone, 0, 7).astype(int)]
+            gx, gz = carved[:2]
+            if spans[0] > spans[2] and z.mean() < gz:  # Its front.
+                column, row = np.floor((gx + .135 - x) / .03).astype(int), np.floor((top - y) / .03).astype(int)
+                for i, line in enumerate(RIP):
+                    for j, dot in enumerate(line):
+                        if dot == "X":
+                            image[(row == i) & (column == j)] = stone[0]
+                for i, half in enumerate((.11, .07)):  # And worn lines below.
+                    image[(row == 7 + 2 * i) & (abs(x - gx) < half) & (noise(x, y, .03) > .35)] = stone[1]
+                image[abs(x - gx - .1 - .06 * np.sin(y * 19) + (y - .5) * .3) < .005] = stone[0]  # A crack.
+            moss = (noise(x + z, y, .13) > .72 - .35 * np.clip(.45 - y, 0, .45) / .45) & (noise(x + z, y, .025) > .3)
+            image[moss] = grass[np.clip(3 + 3 * noise(x + z, y, .04), 3, 6).astype(int)][moss]
+        return paint
+
+    half, parts = 2.175, []
+    slab = Board([(-half, -half), (half, -half), (half, half), (-half, half)], -.165, .155, stone="mud", decal=soil)
+    parts.append(([slab], [], LAID, HERE))
+    mound = lambda x, z, size, tall, wide: parts.append(([Loft([(.1, x, -z, size), (.155 + tall * .6, x, -z, size * .86), (.155 + tall, x, -z, size * .5)], 0, "mud", decal=soil, wide=wide)], [], LAID, HERE))
+    for x, z, kind, _ in graves[:plots]:
+        mound(x, z - .95, .72, .012, .56)  # Barely: feet would sink into it.
+    for x, z, size in ((-1.75, -1.1, .3), (.55, -1.75, .26), (-.55, .9, .3), (1.8, 1.7, .22)):
+        mound(x, z, size, .015, 1.1)
+
+    for x, z, kind, (roll, pitch) in graves:
+        c, s, e, f = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch)
+        turn = np.array([[1, 0, 0], [0, e, -f], [0, f, e]]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        slabs = {"round": [(0, .27, .5, .27), (.5, .27, .6, .235), (.6, .235, .68, .16), (.68, .16, .715, .07)],
+            "pointed": [(0, .24, .56, .26), (.56, .26, .74, .05)], "broken": [], "cross": [(0, .085, .74, .075)]}[kind]
+        boards = [Board([(-a, low), (a, low), (b, high), (-b, high)], -.06, .06, stone="grave stone", decal=worn((x, z), .58 if kind != "cross" else -1)) for low, a, high, b in slabs]
+        rough = worn((x, z), -1)
+        if kind == "cross":
+            boards += [Board(level(-.25, .25, .5, .5, .075), -.055, .055, stone="grave stone", decal=rough), Board([(-.19, 0), (.19, 0), (.16, .13), (-.16, .13)], -.11, .11, stone="grave stone", decal=rough)]
+        if kind == "broken":
+            boards += [Board([(-.26, 0), (.26, 0), (.26, .2), (-.26, .42)], -.06, .06, stone="grave stone", decal=rough)]
+            parts.append(([Board([(-.25, 0), (.2, .05), (.16, .3), (-.2, .26)], -.05, .05, stone="grave stone", decal=rough)], [],
+                np.array([[.9, .43, 0], [0, .08, 1], [.43, -.9, .08]]), np.array([x + .1, .18, z - .12])))  # Its top lies in front.
+        parts.append((boards, [], turn, np.array([x, .12, z])))
+
+    count = 0
+    while count < 75:  # Tufts where the grass is, most of them round the stones.
+        if count < 24:
+            gx, gz = graves[count % len(graves)][:2]
+            x, z = gx + rng.uniform(-.38, .38), gz + rng.choice([-.12, .1]) + rng.uniform(-.04, .04)
+        else:
+            x, z = rng.uniform(-2.05, 2.05, 2)
+            if grassy(x, z) < .5:
+                continue
+        count += 1
+        for _ in range(3):
+            way, tall = rng.uniform(0, 2 * np.pi), rng.uniform(.07, .17)
+            lean = np.array([np.cos(way), 0, np.sin(way)]) * tall * rng.uniform(.2, .6)
+            base = np.array([np.clip(x + rng.uniform(-.04, .04), -2.1, 2.1), .14, np.clip(z + rng.uniform(-.04, .04), -2.1, 2.1)])
+            parts.append(limb(base, base + lean + [0, tall, 0], (.016, .003), .004, rng.choice([-.2, -.05, .1]), turf, rng.normal(size=3) * [1, 0, 1], keep=(0, 1), stamp="blade"))
+    return parts, False
+
+
+INFESTED = [(-1.5, 1.5, "cross", (-.1, .06)), (.5, 1.5, "round", (.06, -.07)), (1.5, -1.5, "broken", (.05, .1)),
+    (-.5, 1.62, "broken", (.09, -.05)), (1.5, 1.4, "pointed", (-.05, -.08)), (-1.5, -1.45, "pointed", (.11, .06)), (.5, -1.5, "cross", (-.08, .07))]
+
+
+def infested_graveyard():
+    """Infested Graveyard: like the haunted one, with sicklier grass, grey mud, seven stones, and a rotten hand that claws its way out of a grave."""
+    parts, _ = haunted_graveyard(INFESTED, 2, "plague grass", "ash mud", 1313)
+    rng = np.random.default_rng(4)
+    x, z = -1.5, .6
+    for i in range(13):  # Clods, thrown up around it.
+        way, far, size = i / 13 * 2 * np.pi + rng.uniform(-.2, .2), rng.uniform(.11, .27), rng.uniform(.03, .065)
+        at = np.array([x + np.cos(way) * far, .15 + size * .3, z + np.sin(way) * far])
+        parts.append(limb(at, at + [0, size, 0], (size, size * .6), size * .8, rng.uniform(-.3, .3), "ash mud", rng.normal(size=3) * [1, 0, 1] + [0, 0, .01]))
+    wrist, palm = np.array([x + .04, .42, z - .02]), np.array([x + .03, .53, z - .05])
+    parts.append(limb([x, .1, z], wrist, (.05, .034), .034, -.1, "dead flesh"))
+    parts.append(limb(wrist, palm, (.036, .05), .019, 0, "dead flesh"))
+    for side, tall, out in ((-.037, .075, -.02), (-.012, .09, -.005), (.013, .086, .008), (.037, .068, .026)):  # Fingers, hooked forward.
+        root = palm + [side, 0, 0]
+        knuckle = root + [out, tall * .75, -.012]
+        parts.append(limb(root, knuckle, .0105, .0105, .05, "dead flesh"))
+        parts.append(limb(knuckle, knuckle + [out * .3, tall * .22, -tall * .7], (.0105, .006), .009, .15, "dead flesh"))
+    thumb = wrist + [.036, .03, 0]
+    parts.append(limb(thumb, thumb + [.05, .045, -.02], .012, .011, 0, "dead flesh"))
+    parts.append(limb(thumb + [.05, .045, -.02], thumb + [.055, .085, -.05], (.012, .007), .01, .1, "dead flesh"))
+    return parts, False
+
+
+def graveyard_smoke():
+    """A wisp of smoke for over the Haunted Graveyard: white, in a few steps of see-through."""
+    rng = np.random.default_rng(13)
+    wide, tall = 96, 48
+    X, Y = np.meshgrid((np.arange(wide) + .5) / wide * 2 - 1, (np.arange(tall) + .5) / tall * 2 - 1)
+    thick = np.zeros((tall, wide))
+    for _ in range(26):  # Small puffs, heaped along the middle and thinning out to the ends.
+        x, y, size = rng.normal(0, .36), rng.normal(.12, .2), rng.uniform(.14, .34)
+        thick += .42 * np.exp(-(((X - x) / size) ** 2 + ((Y - y) / size / 1.5) ** 2) * 1.6) * (1 - abs(x) * .6)
+    thick *= np.clip((1 - X ** 2 - Y ** 2) * 1.8, 0, 1)
+    image = np.full((tall, wide, 4), 255, np.uint8)
+    image[..., 3] = np.round(np.clip(thick, 0, 1) * 7) / 7 * 255
+    Image.fromarray(image).save(PROPS / "haunted_graveyard/smoke.png")
+
+
 def sweep(a, b, rings, tone=0.0, stone="pony", up=(0, 1, 0), **more):
     """A Loft along the line from a to b, for parts that slant. Its rings are (how far along, x, toward `up`, radius)."""
     a, b = np.array(a, float), np.array(b, float)
@@ -3014,14 +3529,15 @@ def bat():
 
 
 if __name__ == "__main__":
-    SPECIAL = {"testing_block": testing_block, "bat": bat}
+    SPECIAL = {"graveyard_smoke": graveyard_smoke, "testing_block": testing_block, "bat": bat}
     for name in SPECIAL:
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
     for name in [n for n in sys.argv[1:] if n not in SPECIAL] if sys.argv[1:] else ["wall", "half_wall", "window", "door", "floor", "ramp", "box", "barrel",
             "stone_wall", "stone_half_wall", "stone_window", "stone_door", "stone_floor", "stone_ramp", "magic_floor", "magic_platform", "wrecking_ball", "wrecking_ball_swing", "balloon_rope", "balloon", "claymore", "claymore_legs", "magic_cannon_barrel", "pig_cannon", "pig_cannon_barrel", "old_stone_wall", "old_stone_door", "old_stone_floor", "old_stone_broken_wall", "rubble", "spikes", "loot_chest", "loot_chest_item", "common_loot_chest_item", "rare_loot_chest_item", "narrow_floor", "rotten_floor",
-            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "mystery_potion", "health_potion", "poison_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "princess", "start_banner", "finish_banner", "dice_tray"]:
-        if name in ("pig_head", "pony_head"):  # The same picture with other eyes.
+            "rotten_wall", "stone_narrow_floor", "barbed_wire", "ice_floor", "bouncy_pad", "fire_trap", "spike_trap", "spike_trap_points", "spinning_blade", "spinning_blade_edge", "axe_trap", "axe_trap_blade", "bear_trap", "bear_trap_jaw", "pyro_turret", "autocrossbow", "arrow", "shortsword", "throwing_knife", "dart", "dartboard", "sledgehammer", "greatsword", "skateboard", "boxing_gloves", "boxing_glove", "super_punch_gloves", "super_punch_glove", "mystery_potion", "health_potion", "poison_potion", "infection_potion", "speed_potion", "ironskin_potion", "crossbow", "empty_crossbow", "flintlock", "empty_flintlock", "glock", "empty_glock", "hunting_rifle", "hook", "held_grappler", "spring", "slingshot", "c4", "c4_trigger", "jetpack", "propane_jetpack", "saw", "saw_blade", "angel", "bomb", "grenade", "pig", "pig_body", "pig_head", "pig_leg", "pony", "pony_body", "pony_head", "pony_leg_upper", "pony_leg_lower", "rat_body", "rat_head", "rat_eyes", "rat_leg", "rat_box", "box_of_bones", "haunted_graveyard", "infested_graveyard", "rat_grenade", "princess", "start_banner", "finish_banner", "dice_tray"]:
+        DENSITY = 256 if name in ("rat_head", "rat_eyes") else 128  # Its eyes are too small for a round shape or an X otherwise.
+        if name in ("pig_head", "pony_head", "rat_head"):  # The same picture with other eyes.
             animal = name.removesuffix("_head")
             for eyes in ("shut", "dead"):
                 build(name, *globals()[name](eyes))
@@ -3029,5 +3545,21 @@ if __name__ == "__main__":
         build(name, *globals()[name]())
         if name in ("magic_floor", "magic_platform", "wrecking_ball", "magic_cannon_barrel"):
             rune_glow(name, name.removesuffix("_barrel"))
+        if name == "skateboard":
+            a, b = np.radians(-45), np.radians(145)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 62, np.array([.112, .24, -.03]))
+        if name in ("boxing_gloves", "super_punch_gloves"):
+            with tempfile.TemporaryDirectory() as folder:  # Without the laces.
+                parts, muddy, _, sheet = globals()[name](False)
+                build(name, parts, muddy, Path(folder), sheet)
+                item_icon(name, STANDING, 102, np.array([0, -.035, 0]), Path(folder))
+        if name == "rat_grenade":
+            a, b = np.radians(-38), np.radians(-50)
+            lean = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            item_icon(name, lean @ np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]]), 92, np.array([0, .125, .06]))
+        if name == "infection_potion":
+            a = np.radians(-14)
+            item_icon(name, np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]]), 240, np.array([0, .045, 0]))
         if name == "saw_blade":
             half_blades()

@@ -57,9 +57,17 @@ text = "Resume"
 custom_minimum_size = Vector2(0, 48)
 text = "Settings"
 
+[node name="SitOut" type="Button" parent="Center/Main/Box"]
+custom_minimum_size = Vector2(0, 48)
+toggle_mode = true
+
 [node name="Leave" type="Button" parent="Center/Main/Box"]
 custom_minimum_size = Vector2(0, 48)
 text = "Leave"
+
+[node name="Quit" type="Button" parent="Center/Main/Box"]
+custom_minimum_size = Vector2(0, 48)
+text = "Quit game"
 
 [node name="Settings" type="PanelContainer" parent="Center"]
 visible = false

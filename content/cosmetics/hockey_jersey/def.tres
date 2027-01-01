@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CosmeticDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/cosmetic_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/cosmetics/hockey_jersey/hockey_jersey.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hockey_jersey/hockey_jersey_1.png" id="color_1"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hockey_jersey/hockey_jersey_2.png" id="color_2"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hockey_jersey/hockey_jersey_3.png" id="color_3"]
+[ext_resource type="Texture2D" path="res://content/cosmetics/hockey_jersey/hockey_jersey_4.png" id="color_4"]
+
+[resource]
+script = ExtResource("script")
+display_name = "Hockey Jersey"
+slot = &"upper"
+rarity = 1
+bone = &""
+scene = ExtResource("scene")
+hides = Array[StringName]([&"Torso"])
+colors = Array[Texture2D]([ExtResource("color_1"), ExtResource("color_2"), ExtResource("color_3"), ExtResource("color_4")])
+swatches = Array[Color]([Color(0.651, 0.490, 0.157, 1), Color(0.114, 0.169, 0.310, 1), Color(0.263, 0.161, 0.373, 1), Color(0.157, 0.149, 0.165, 1), Color(0.647, 0.612, 0.525, 1)])

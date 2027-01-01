@@ -56,7 +56,7 @@ func test_ice_is_never_too_steep_to_ride() -> void:
 func test_jumps_on_the_course_do_not_knock_out() -> void:
 	for scene in MAPS:
 		var map := scene.instantiate()
-		var limit := MatchRules.new().fall_knockout_height
+		var limit := MatchRules.new().fall_heights[0]
 		for track: Dictionary in map.get_node(^"Course").tracks:
 			var entry := 12.0 if track.from > 90.0 else 24.0 # The terrace before it takes some speed off.
 			var worst := 0.0

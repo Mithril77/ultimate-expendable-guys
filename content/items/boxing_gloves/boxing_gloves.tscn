@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://content/items/boxing_gloves/boxing_gloves.obj" id="mesh"]
+[ext_resource type="Texture2D" path="res://content/items/boxing_gloves/boxing_gloves.png" id="texture"]
+[ext_resource type="Script" path="res://content/items/boxing_gloves/hanging_gloves.gd" id="script"]
+
+[sub_resource type="StandardMaterial3D" id="mat"]
+albedo_texture = ExtResource("texture")
+metallic_specular = 0.1
+texture_filter = 2
+
+[node name="BoxingGloves" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = ExtResource("mesh")
+surface_material_override/0 = SubResource("mat")

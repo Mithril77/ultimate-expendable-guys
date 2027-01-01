@@ -2,9 +2,13 @@
 
 [ext_resource type="ArrayMesh" path="res://content/props/ice_floor/ice_floor.obj" id="mesh"]
 [ext_resource type="Texture2D" path="res://content/props/ice_floor/ice_floor.png" id="texture"]
+[ext_resource type="Script" path="res://content/props/ice_floor/snow.gd" id="snow_script"]
+[ext_resource type="Shader" path="res://content/maps/frostfall_surf/snow_cover.gdshader" id="snow_shader"]
+[ext_resource type="Texture2D" path="res://content/maps/frostfall_surf/snow.png" id="snow"]
+[ext_resource type="Texture2D" path="res://content/maps/frostfall_surf/ice.png" id="ice"]
 
 [sub_resource type="BoxShape3D" id="shape0"]
-size = Vector3(2, 0.2, 2)
+size = Vector3(4, 0.268, 4)
 
 [sub_resource type="PhysicsMaterial" id="physics"]
 friction = 0.02
@@ -15,6 +19,18 @@ metallic_specular = 0.7
 roughness = 0.15
 texture_filter = 2
 
+[sub_resource type="ShaderMaterial" id="snow_mat"]
+shader = ExtResource("snow_shader")
+shader_parameter/snow = ExtResource("snow")
+shader_parameter/ice = ExtResource("ice")
+shader_parameter/on_ice = true
+shader_parameter/area = Vector4(0, 0, 4, 4)
+shader_parameter/tint = Color(0.96, 0.98, 1, 1)
+
+[sub_resource type="BoxMesh" id="layer"]
+material = SubResource("snow_mat")
+size = Vector3(4.36, 0.02, 4.36)
+
 [node name="IceFloorProp" type="Node3D"]
 
 [node name="Body" type="StaticBody3D" parent="."]
@@ -23,9 +39,17 @@ collision_mask = 0
 physics_material_override = SubResource("physics")
 
 [node name="Shape0" type="CollisionShape3D" parent="Body"]
-position = Vector3(0, 0, 0)
+position = Vector3(0, 0.014, 0)
 shape = SubResource("shape0")
 
 [node name="Mesh" type="MeshInstance3D" parent="Body"]
 mesh = ExtResource("mesh")
 surface_material_override/0 = SubResource("mat")
+
+[node name="Snow" type="Node3D" parent="."]
+script = ExtResource("snow_script")
+pixels = 32
+
+[node name="Layer" type="MeshInstance3D" parent="Snow"]
+position = Vector3(0, 0.158, 0)
+mesh = SubResource("layer")

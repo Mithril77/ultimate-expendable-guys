@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://core/content/item_def.gd" id="script"]
+[ext_resource type="PackedScene" path="res://content/items/dunce_cap/dunce_cap.tscn" id="scene"]
+[ext_resource type="Texture2D" path="res://content/items/dunce_cap/icon.png" id="icon"]
+[ext_resource type="Script" path="res://core/content/attack_def.gd" id="attack"]
+
+[sub_resource type="Resource" id="throw"]
+script = ExtResource("attack")
+sound = &"throw"
+damage = 0
+hit_delay = 0.14
+duration = 0.45
+knockback = 2.0
+knockout_chance = 0.2
+head_knockout_chance = 1.0
+
+[resource]
+script = ExtResource("script")
+display_name = "Dunce Cap"
+scene = ExtResource("scene")
+icon = ExtResource("icon")
+fits_on_back = false
+is_hat = true
+heavy = SubResource("throw")

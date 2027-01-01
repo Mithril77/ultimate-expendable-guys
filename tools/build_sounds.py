@@ -183,6 +183,34 @@ def _(i):
     x = looped(1.5, lambda f: peak(f, 900, 1.3) + 0.5 * peak(f, 3200, 0.8) + 0.8 * peak(f, 180, 0.7))
     return x * (1 + 0.25 * looped(1.5, lambda f: (f < 40) * (f > 3)))
 
+@sound("skate_loop", 0.34)
+def _(i):
+    """Wooden wheels with iron rims rumbling over the ground, with a rattle from the axles."""
+    x = looped(2.0, lambda f: peak(f, 150, 0.8) + 0.55 * peak(f, 620, 0.7) + 0.3 * peak(f, 2300, 0.6))
+    x = x * (1 + 0.35 * looped(2.0, lambda f: (f < 28) * (f > 8)))
+    for k in range(24):
+        at, pop = int((k + rg.uniform(-.2, .2)) * len(x) / 24), modes(0.05, [(near(410), 0.5, 90), (near(1240), 0.3, 130)]) * rg.uniform(0.3, 1.1)
+        x[(at + np.arange(len(pop))) % len(x)] += pop
+    return x
+
+@sound("skate_grind_loop", 0.36)
+def _(i):
+    """Iron axles scraping along an edge."""
+    x = looped(1.6, lambda f: peak(f, 1500, 0.5) + 0.7 * peak(f, 3400, 0.45) + 0.5 * peak(f, 420, 0.7))
+    return x * (1 + 0.45 * looped(1.6, lambda f: (f < 45) * (f > 9)))
+
+@sound("skate_pop", 0.5, 2)
+def _(i): return Mix(0.35).put(knock("wood", near(330), 0.16), 0, 1).put(burst(0.06, 900, 5000, 80), 0, 0.5).put(thump(0.12, 80, 60, 40), 0, 0.5).done()
+
+@sound("skate_land", 0.5, 2)
+def _(i): return Mix(0.4).put(knock("wood", near(240), 0.18), 0, 1).put(burst(0.05, 700, 3800, 90), 0, 0.5).put(knock("wood", near(300), 0.14), 0.035, 0.6).put(thump(0.14, 75, 50, 35), 0, 0.7).done()
+
+@sound("skate_skid_loop", 0.34)
+def _(i):
+    """Wheels dragged sideways."""
+    x = looped(1.2, lambda f: peak(f, 900, 0.35) + 0.5 * peak(f, 2100, 0.4) + 0.4 * peak(f, 300, 0.7))
+    return x * (1 + 0.5 * looped(1.2, lambda f: (f < 60) * (f > 14)))
+
 @sound("ghost", 0.45)
 def _(i):
     t = tt(1.1)
@@ -283,6 +311,86 @@ def _(i):
 
 @sound("pig_squeal", 0.55, 2)
 def _(i): return Mix(1.0).put(squeal([0.55, 0.4][i], [480, 560][i], [1050, 1250][i]), 0, 1, 0.2).done(0.5)
+
+@sound("rat_squeak", 0.3, 3)
+def _(i):
+    x = Mix(0.5)
+    for at, d in (((0, 0.07), (0.1, 0.09)), ((0, 0.12),), ((0, 0.05), (0.08, 0.05), (0.16, 0.08)))[i]:
+        x.put(squeal(d, near(2100), near(3300)), at, 1)
+    return x.done()
+
+@sound("rat_hurt", 0.45, 2)
+def _(i): return Mix(0.5).put(squeal(near(0.28), near(1900), near(3800))).done()
+
+@sound("rat_out", 0.45, 2)
+def _(i): # A yelp that trails off.
+    x = Mix(0.8).put(squeal(0.14, near(2300), near(3600)), 0, 1)
+    for k in range(3):
+        x.put(squeal(0.1, near(1500 - 250 * k), near(1900 - 300 * k)), 0.17 + 0.12 * k, 0.5 - 0.13 * k)
+    return x.done()
+
+@sound("rat_death", 0.55, 2)
+def _(i):
+    d = near(0.6)
+    t = tt(d)
+    f = 3900 * np.exp(-t * 2.4) * (1 + 0.06 * np.sin(2 * np.pi * 28 * t))
+    buzz = 2 * ((np.cumsum(f) / SR) % 1) - 1
+    cry = (filt(buzz, [900, 2600], "band") + 0.7 * filt(buzz, [2600, 6000], "band")) * np.minimum(1, t / 0.01) * (1 - t / d)
+    return Mix(0.9).put(cry, 0, 1).put(burst(0.08, 1200, 5000, 50), 0, 0.5).done()
+
+@sound("rat_bite_hit", 0.55, 2)
+def _(i): return Mix(0.4).put(burst(0.06, 1800, 7000, 60), 0, 1).put(burst(0.12, 500, 2600, 35), 0.02, 0.8).put(thump(0.12, near(110), 70, 30), 0.01, 0.5).put(squeal(0.1, near(1700), near(2600)), 0.05, 0.3).done()
+
+def bones(x, start, end, count, loud=1.0):
+    """Dry, hollow clacks."""
+    for at in np.sort(rg.uniform(start, end, count)):
+        f = rg.uniform(700, 1500)
+        x.put(modes(0.12, [(f, 1, 55), (f * 2.3, 0.6, 75), (f * 3.9, 0.35, 95)]) + 0.5 * burst(0.12, 2000, 7000, 130), at, loud * rg.uniform(0.4, 1))
+    return x
+
+@sound("bones_rattle", 0.25, 3)
+def _(i): return bones(Mix(0.5), 0, 0.25 + 0.08 * i, 4 + i).done()
+
+@sound("bones_hurt", 0.5, 2)
+def _(i): return bones(Mix(0.45).put(knock("wood", near(520), 0.12), 0, 0.8), 0, 0.18, 6).done()
+
+@sound("bones_fall", 0.6, 2)
+def _(i): return bones(bones(Mix(1.3).put(thump(0.15, 90, 50, 35), 0.05, 0.4), 0, 0.45, 20), 0.4, 1.05, 9, 0.5).done()
+
+@sound("bones_rise", 0.5)
+def _(i): # A whirl of them that all snap in at the end.
+    x = bones(Mix(1.4).put(whoosh(1.0, 200, 2200, 0.85), 0, 0.45), 0, 0.5, 14, 0.5)
+    return bones(x, 0.4, 1.0, 20, 0.9).put(knock("wood", 620, 0.15), 0.98, 0.9).done()
+
+def groan(f, d, rasp=1.0, rise=0.5):
+    """A rotten throat: a low, rattling moan that swells and sinks."""
+    t = tt(d)
+    along = t / d
+    line = f * (1 + 0.28 * np.sin(np.pi * along ** rise) - 0.25 * along) * (1 + 0.05 * filt(noise(d), 14, "low", 1) * 6)
+    phase = np.cumsum(line) / SR
+    buzz = 2 * (phase % 1) - 1 + 0.6 * (2 * ((phase / 2) % 1) - 1)  # And an octave below it, cracked.
+    rattle = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(near(23) + 8 * np.sin(2 * np.pi * 1.7 * t)) / SR))
+    low, high = filt(buzz, [300, 620], "band"), filt(buzz, [780, 1250], "band")
+    open_mouth = np.sin(np.pi * along) ** 1.2
+    breath = filt(noise(d), [500, 2600], "band") * rattle
+    return (low + high * open_mouth * 0.9 + 0.22 * rasp * breath) * np.minimum(1, t / 0.07) * np.minimum(1, (d - t) / 0.25) * (0.75 + 0.25 * rattle)
+
+@sound("zombie_groan", 0.32, 4)
+def _(i): return Mix(1.7).put(groan([82, 70, 95, 76][i], [1.3, 1.5, 0.95, 1.15][i], 1.0, [0.5, 0.8, 0.4, 1.2][i]), 0, 1, 0.12).done(0.6)
+
+@sound("zombie_attack", 0.5, 2)
+def _(i): return Mix(0.7).put(groan(near(128), 0.5, 1.8, 0.35), 0, 1).put(whoosh(0.3, 250, 2200), 0.12, 0.35).done()
+
+@sound("zombie_hurt", 0.5, 2)
+def _(i): return Mix(0.5).put(groan(near(112), 0.38, 1.4, 0.3), 0, 1).put(burst(0.1, 300, 1800, 45), 0, 0.7).done()
+
+@sound("zombie_fall", 0.6, 2)
+def _(i): return Mix(1.5).put(groan(near(98), 1.1, 1.6, 0.25), 0, 1, 0.1).put(thump(0.25, 60, 50, 20), 0.62, 0.9).put(cloth(0.2), 0.6, 0.4).done(0.6)
+
+@sound("zombie_rise", 0.5)
+def _(i): # Earth breaking open, and a long moan.
+    x = crumbs(Mix(2.0).put(filt(noise(1.2), [90, 700], "band") * np.sin(np.pi * tt(1.2) / 1.2) ** 1.5, 0, 0.8), "stone", 0.05, 1.3, 16, 120, 320, 0.25)
+    return x.put(groan(74, 1.5, 1.2, 0.9), 0.35, 1, 0.15).done(0.7)
 
 @sound("pony_whinny", 0.35, 2)
 def _(i):

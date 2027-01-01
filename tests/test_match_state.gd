@@ -341,6 +341,20 @@ func _fighter_with(slots: Array) -> MatchState:
 	return state
 
 
+func test_skateboard_is_ridden_from_the_hand_only() -> void:
+	var state := _fighter_with([&"skateboard", &"bat"])
+	check(state.attack_of(1, false) != null and state.attack_of(1, true) == null, "it can be swung, but only one way")
+	check(state.toggle_skating(1) and state.is_skating(1), "on")
+	check(state.attack_of(1, false) == null, "nobody swings what they stand on")
+	check(state.toggle_skating(1) and not state.is_skating(1), "off")
+	state.toggle_skating(1)
+	state.swap_to(1, 1, Vector3.ZERO)
+	check(not state.is_skating(1) and not state.toggle_skating(1), "put away")
+	state.swap_to(1, 0, Vector3.ZERO)
+	state.drop_held(1, Vector3.ZERO)
+	check(not state.is_skating(1), "dropped")
+
+
 func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 	var state := _fighter_with([&"", &""])
 	check(state.pick_up(1, 900, Vector3.ZERO), "an item lying there")
@@ -357,7 +371,7 @@ func test_pick_up_fills_the_hand_then_the_back_then_replaces() -> void:
 
 func test_a_crossbow_has_four_shots() -> void:
 	var state := _fighter_with([&"crossbow", &"bat"])
-	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 0])
+	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [4, 4])
 	check(state.shoot(1) and state.shoot(1) and state.shoot(1), "loaded")
 	check_equal(state.players[1].slots, [&"crossbow", &"bat"])
 	check_equal(state.ammo_of(1), 1)
@@ -370,12 +384,11 @@ func test_a_crossbow_has_four_shots() -> void:
 	check_equal(state.ammo_of(1), 0)
 	check(not state.shoot(1), "nothing left to shoot")
 	check(state.attack_of(1, false) == null, "empty ammo weapon does nothing")
-	check(not state.can_reload(1) and not state.reload(1), "cannot reload when max ammo is 0")
+	check(state.reload(1) and state.ammo_of(1) == 4, "an empty weapon reloads to full")
 
 
-func test_ammo_reloading_follows_mode_rules() -> void:
+func test_ammo_weapons_reload_without_limit() -> void:
 	var state := _fighter_with([&"flintlock", &"slingshot"])
-	state.rules.allow_reload = true
 	check_equal([state.ammo_of(1), state.max_ammo_of(state.held_item(1))], [1, 1])
 	check(not state.can_reload(1), "already full")
 	check(state.shoot(1) and state.ammo_of(1) == 0, "flintlock fires its single round")
@@ -552,12 +565,22 @@ func test_hats_are_worn_thrown_and_never_go_on_the_back() -> void:
 	check_equal([state.items.size(), state.players[1].hat], [0, OUTFIT.hat])
 
 
+func test_whole_costumes_leave_no_room_for_a_hat() -> void:
+	var outfit := Outfit.shown(OUTFIT.merged({upper = &"hot_dog", lower = &"kilt", hat = &"pot"}, true))
+	check_equal([outfit.upper, outfit.lower, outfit.hat], [&"hot_dog", &"", &""])
+	var state := _fighter_with([&"bucket", &""])
+	state.players[1].outfit = outfit
+	state.players[1].hat = &""
+	check(not state.wear_hat(1), "the costume covers the head")
+	check_equal([state.players[1].hat, state.players[1].slots[0]], [&"", &"bucket"])
+
+
 func test_bodies_are_carried_like_chests() -> void:
 	var state := _fighter_with([&"bat", &""])
 	state.items.clear()
 	check(state.carry_body(1, Vector3.ZERO), "pick up")
 	check_equal(state.players[1].slots, [&"bat", MatchState.BODY]) # The bat goes on the back.
-	check(state.attack_of(1, true) == null, "no attacking meanwhile")
+	check(state.attack_of(1, false) == null, "no attacking meanwhile")
 	state.swap_to(1, 0, Vector3.ZERO)
 	check(not state.is_carrying_body(1) and state.items.is_empty(), "swapping drops the body, which is no item")
 	state.players[1].slots = [&"bat", &"bat"]
@@ -686,14 +709,14 @@ func test_nothing_goes_where_the_balloon_is() -> void:
 func test_slabs_cover_cells_and_nothing_passes_through_them() -> void:
 	var state := _match_with(5)
 	_start_placing(state)
-	var picks: Array[StringName] = [&"wall", &"narrow_floor", &"ice_floor", &"angel", &"saw"]
+	var picks: Array[StringName] = [&"wall", &"narrow_floor", &"stone_narrow_floor", &"angel", &"saw"]
 	for id: int in state.players:
 		state.players[id].prop = picks[id - 1]
 	var map := _map()
 	check(state.place_prop(1, Vector3i(2, 0, 2), 0, map), "a wall to lean on")
 	check(state.place_prop(2, Vector3i(2, 1, 2), 0, map), "a slab halfway up it")
-	check(not state.can_place(Registry.props[&"ice_floor"], Vector3i(2, 1, 3), 0, map), "on the slab's far half")
-	check(state.can_place(Registry.props[&"ice_floor"], Vector3i(3, 1, 2), 0, map), "beside it")
+	check(not state.can_place(Registry.props[&"stone_narrow_floor"], Vector3i(2, 1, 3), 0, map), "on the slab's far half")
+	check(state.can_place(Registry.props[&"stone_narrow_floor"], Vector3i(3, 1, 2), 0, map), "beside it")
 	check(not state.can_place(Registry.props[&"ramp"], Vector3i(2, 0, 2), 0, map), "a ramp through the slab")
 	check(state.can_place(Registry.props[&"box"], Vector3i(4, 2, 4), 0, map), "a box on the slab")
 	check(state.place_prop(4, Vector3i(9, 0, 9), 0, map), "a statue")
@@ -853,6 +876,148 @@ func test_pigs_are_carried_thrown_and_scored() -> void:
 	check(state.players[1].brought == &"", "a dead pig is worth nothing")
 
 
+func test_rats_come_out_of_their_box_every_round() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"rat_box"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a rat box")
+	map.free()
+	check(state.items.is_empty(), "nobody is out yet")
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> Array: return [item.id, item.owner, item.has("turn")]), [[&"rat", 1, true], [&"rat", 1, true]])
+	check(not state.pick_up(2, state.items[0].uid, Vector3.ZERO), "nobody can carry a rat")
+	state.hurt_pig(state.items[0].pig, 1000)
+	state._begin_pick(Registry.props)
+	check(state.items.is_empty(), "gone after the round")
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> int: return item.pig.health), [Registry.items[&"rat"].animal_health, Registry.items[&"rat"].animal_health])
+
+
+func test_a_skeleton_comes_out_of_its_box() -> void:
+	var state := _match_with(2)
+	_start_placing(state)
+	state.players[1].prop = &"box_of_bones"
+	var map := _map()
+	check(state.place_prop(1, Vector3i(3, 0, 3), 0, map), "a box of bones")
+	map.free()
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> Array: return [item.id, item.owner, item.pig.health]), [[&"skeleton", 1, 60]])
+	check(is_equal_approx(state.items[0].at.y, 0.03 + MatchState.PIG_MIDDLE), "on its feet")
+	var punch: AttackDef = Registry.items[&"skeleton"].enemy.bite
+	check_equal([punch.damage, punch.knockout_chance], [MatchState.UNARMED.light.damage, MatchState.UNARMED.light.knockout_chance])
+
+
+func test_a_graveyard_goes_on_the_ground_or_over_a_floor() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	var map := _map()
+	var graveyard: PropDef = Registry.props[&"haunted_graveyard"]
+	check(state.can_place(graveyard, Vector3i(3, 0, 3), 0, map), "on the ground")
+	var at := Vector3i(-10, 2, 2)
+	check(state.can_place(graveyard, at, 0, map), "as a floor")
+	state.players[1].prop = &"floor"
+	check(state.place_prop(1, at, 0, map), "a floor")
+	check(not state.can_place(Registry.props[&"stone_floor"], at, 0, map), "other floors don't cover it")
+	check(state.can_place(Registry.props[&"ice_floor"], at, 0, map), "but ice does")
+	var stone := Vector3i((graveyard.transform_at(at, 0) * Vector3(-1.5, 0.5, 1.5)).floor())
+	state.players[2].prop = &"box"
+	check(state.place_prop(2, stone, 0, map), "a box on it")
+	check(not state.can_place(graveyard, at, 0, map), "a tombstone would be in the box")
+	state.props.pop_back()
+	state.players[3].prop = &"haunted_graveyard"
+	check(state.place_prop(3, at, 0, map), "over the floor")
+	check(not state.can_place(graveyard, at, 0, map), "but not over another")
+	check(not state.can_place(Registry.props[&"floor"], at, 0, map), "and nothing under it")
+	check(not state.can_place(Registry.props[&"box"], stone, 0, map), "nor in a tombstone")
+	map.free()
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"skeleton", &"skeleton", &"skeleton"])
+
+
+func test_an_infection_never_ends_and_makes_zombies() -> void:
+	var state := _to_fight(3)
+	var me: Dictionary = state.players[1]
+	state.give_status(me, &"infected", 2)
+	for i in 20:
+		for event in state.run_statuses(1.0):
+			check_equal([event.player, event.amount, event.by], [1, 3, 2])
+	check(me.statuses.has(&"infected"), "still")
+	check(not state.turn(1, Vector3.ZERO, 0.0, 60.0), "not alive")
+	state.damage(1, 1000)
+	check_equal(me.statuses, {})
+	check(not state.turn(1, Vector3.ZERO, 0.0, 1.0), "lies there first")
+	check(state.turn(1, Vector3.ZERO, 0.0, 1.5), "gets up")
+	check_equal([state.items[-1].id, state.items[-1].owner, state.items[-1].pig.who], [&"zombie", 2, 1])
+	check(not state.turn(1, Vector3.ZERO, 0.0, 60.0), "only once")
+	state.damage(3, 1000)
+	check(not state.turn(3, Vector3.ZERO, 0.0, 60.0), "was healthy")
+
+
+func test_an_infested_graveyard_grows_by_whoever_it_turned() -> void:
+	var state := _match_with(4)
+	_start_placing(state)
+	var map := _map()
+	for at: Vector3i in [Vector3i(3, 0, 3), Vector3i(-10, 2, 2)]:
+		state._put_up(&"infested_graveyard", at, 0, 4, map)
+	state._begin_fight()
+	state.hold_left = 0.0
+	check_equal(state.items.map(func(item: Dictionary) -> StringName: return item.id), [&"zombie", &"zombie"])
+	var zombie: Dictionary = state.items[0]
+	state.damage(1, 1000, 4) # By its hands.
+	state.note_bite(1, zombie)
+	state.give_status(state.players[2], &"infected", 4) # Infected, and then by something else.
+	state.note_bite(2, zombie)
+	state.damage(2, 1000)
+	check(state.turn(1, Vector3.ZERO, 0.0, 5.0) and state.turn(2, Vector3.ZERO, 0.0, 5.0), "both turn")
+	state.give_status(state.players[3], &"infected", 4)
+	state.note_bite(3, state.items[-1])
+	state.damage(3, 1000, 4)
+	state.note_bite(3, state.items[-1]) # Those count for it too.
+	state._begin_pick(Registry.props)
+	state._begin_fight()
+	check_equal(state.items.map(func(item: Dictionary) -> int: return item.get("home", 0)).count(zombie.home), 4)
+	check_equal(state.items.filter(func(item: Dictionary) -> bool: return item.id == &"zombie").size(), 5)
+	map.free()
+
+
+func test_infection_potions_do_not_grow_a_graveyard() -> void:
+	var state := _match_with(3)
+	_start_placing(state)
+	var map := _map()
+	state._put_up(&"infested_graveyard", Vector3i(3, 0, 3), 0, 3, map)
+	map.free()
+	state._begin_fight()
+	state.hold_left = 0.0
+	var potion: StringName = Registry.items[&"infection_potion"].drinks[0]
+	state.give_status(state.players[1], potion, 2)
+	state.damage(1, 1000)
+	check(state.turn(1, Vector3.ZERO, 0.0, 5.0), "turns all the same")
+	check_equal(state.props[0].get("kills", 0), 0)
+	state.give_status(state.players[2], potion, 3)
+	state.note_bite(2, state.items[0]) # By the graveyard's zombie,
+	state.give_status(state.players[2], potion, 3) # and another potion,
+	state.note_bite(2, state.items[-1]) # and the one that the potion made.
+	state.damage(2, 1000)
+	check_equal(state.props[0].get("kills", 0), 1)
+
+
+func test_rat_grenades_leave_a_rat_that_kills_for_the_thrower() -> void:
+	var state := _fighter_with([&"rat_grenade", &""])
+	check(state.throw_item(1, Vector3.UP, Vector3.FORWARD), "thrown")
+	var blasts := state.burn_fuses(60.0)
+	check_equal(blasts.size(), 1)
+	check_equal(Registry.items[blasts[0].id].releases, &"rat")
+	state.add_enemy(&"rat", blasts[0].at, 0.0, blasts[0].by)
+	check_equal([state.items[-1].id, state.items[-1].owner, state.items[-1].pig.health], [&"rat", 1, 30])
+
+
+func test_every_animal_that_can_be_brought_to_the_finish_has_a_score_block() -> void:
+	for id: StringName in Registry.items:
+		if Registry.items[id].animal_health > 0 and not Registry.items[id].enemy:
+			check(ScoreScroll.KINDS.has(id), "no score block for %s" % id)
+
+
 func test_ponies_can_be_ridden_dismounted_and_carried_when_out() -> void:
 	var state := _match_with(2)
 	_start_placing(state)
@@ -874,7 +1039,7 @@ func test_ponies_can_be_ridden_dismounted_and_carried_when_out() -> void:
 	check(state.hurt_pig(state.items[0].pig, 20, true), "knocked out")
 	check(state.pick_up(1, state.items[0].uid, Vector3.ZERO), "carried while out")
 	check(not state.is_riding(1), "carrying KO pony, not riding")
-	check(state.attack_of(1, false) != null, "can throw carried KO pony")
+	check(state.attack_of(1, true) != null, "can throw carried KO pony")
 	# Waking up and releasing puts it back on the ground.
 	check(state.rest_pig(state.players[1].pig, 60.0), "wakes up")
 	check(state.release_held(1, Vector3(4, 0, 0)), "dropped when awake")
@@ -1009,26 +1174,21 @@ func test_rare_chests_hold_no_commons() -> void:
 		check(Registry.cosmetics[id].rarity != PropDef.Rarity.COMMON, "%s is common" % id)
 
 
-func test_match_starts_once_everyone_is_ready() -> void:
+func test_match_starts_when_the_host_says_so() -> void:
 	var state := _match_with(3)
-	check(not state.set_ready(2), "the host has not started it yet")
-	check(state.call_match(1), "the host starts it")
-	check(not state.tick(0.1, Registry.props) and state.set_ready(2), "two still have to press the button")
-	state.tick(0.1, Registry.props)
-	check_equal(state.phase, Phase.LOBBY)
-	check(state.call_match(1, false) and not state.players[2].ready, "taking it back clears who was ready")
-	state.call_match(1)
-	state.set_ready(2)
-	state.remove_player(3)
-	check(state.tick(0.1, Registry.props) and state.is_starting(), "the countdown starts")
-	state.tick(state.rules.start_seconds - 1.0, Registry.props)
-	check_equal(state.phase, Phase.LOBBY)
-	state.add_player(3, "P3", OUTFIT)
-	check(state.tick(0.1, Registry.props) and state.time_left == 0.0, "someone new stops it")
-	state.set_ready(3)
-	state.tick(0.1, Registry.props)
-	state.tick(state.rules.start_seconds + 0.1, Registry.props)
+	check(not state.tick(0.1, Registry.props) and state.phase == Phase.LOBBY, "nobody has started it yet")
+	check(state.request_start() and state.tick(0.1, Registry.props), "the host starts it")
 	check_equal(state.phase, Phase.PICK)
+
+
+func test_settings_reach_everyone_and_leave_the_mode_alone() -> void:
+	var state := MatchState.new(Registry.modes[&"normal"].rules)
+	var before := state.rules.win_score
+	state.change_setting(&"win_score", 5)
+	var other := MatchState.new(Registry.modes[&"normal"].rules)
+	other.from_dict(state.to_dict())
+	check(state.rules.win_score == 5 and other.rules.win_score == 5, "both play to 5")
+	check_equal(Registry.modes[&"normal"].rules.win_score, before)
 
 
 func test_the_screen_goes_dark_before_the_scores() -> void:
@@ -1040,14 +1200,18 @@ func test_the_screen_goes_dark_before_the_scores() -> void:
 	check(state.phase == Phase.SCORE and state.darkness() == 1.0, "dark")
 
 
+func test_higher_falls_reach_higher_tiers() -> void:
+	var rules := MatchRules.new()
+	for fall: Array in [[7.0, -1], [8.0, 0], [16.0, 1], [24.0, 2], [60.0, 2]]:
+		check(rules.fall_tier(fall[0]) == fall[1], "a %d m fall" % fall[0])
+
+
 func test_falling_out_of_the_lobby_is_not_for_long() -> void:
 	var state := _match_with(2)
-	state.call_match(1)
-	state.set_ready(2)
 	check(state.damage(2, 999) and not state.players[2].alive, "the fall kills")
 	check(state.revive(state.LOBBY_RESPAWN / 2.0).is_empty(), "not back yet")
 	check_equal(state.revive(state.LOBBY_RESPAWN), [2] as Array[int])
-	check(state.players[2].alive and state.players[2].ready, "back, and still ready")
+	check(state.players[2].alive, "back")
 
 
 func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
@@ -1059,7 +1223,7 @@ func test_everyone_is_back_in_the_lobby_after_a_match() -> void:
 	check_equal(state.phase, Phase.MATCH_OVER)
 	state.tick(state.rules.over_seconds + 1.0, Registry.props)
 	check_equal(state.phase, Phase.LOBBY)
-	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.called, "a clean lobby")
+	check(state.living_ids().size() == 2 and state.props.is_empty() and not state.starting, "a clean lobby")
 
 
 func test_outfits_change_only_in_the_lobby() -> void:
@@ -1272,10 +1436,13 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
 	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
 	check(not state.players[b].alive and runners.all(func(id: int) -> bool: return state.players[id].alive), "runners wait alive in clearing while builder picks")
-	# Runner pool contains only weapons and potions.
+	# Runners can also get ways to get around, which are no weapons for the builder.
+	for id: StringName in [&"grapple_hook_crate", &"double_jump_spring_crate", &"propane_jetpack_crate"]:
+		check(state.is_runner_gear(Registry.props[id]) and not state.is_builder_weapon(Registry.props[id]), "%s is only for runners" % id)
+	check(state.is_runner_gear(Registry.props[&"skateboard_crate"]) and not state.is_runner_gear(Registry.props[&"pony"]), "a pony fits in no pocket")
 	check_equal(state.runner_offers.size(), runners.size() + 2)
 	for offer: Dictionary in state.runner_offers:
-		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is weapon or potion" % offer.id)
+		check(state.is_runner_gear(Registry.props[offer.id]), "runner offer %s is gear" % offer.id)
 	# Roll finishes; builder picks prop 1 and starts placing while runners can still pick gear.
 	state.tick(state.rules.roll_seconds, Registry.props)
 	check(state.pick_prop(b, 0), "builder picks first prop")
@@ -1331,15 +1498,33 @@ func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	check_equal([state.phase, state.is_builder_weapon_pick()], [Phase.FIGHT, false])
 	check_equal(state.players[b].slots[0], &"hunting_rifle")
 	state.tick(state.rules.countdown_seconds, Registry.props)
-	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b), b)], [4, 4])
+	check_equal([state.ammo_of(b), state.max_ammo_of(state.held_item(b))], [4, 4])
 	check(state.shoot(b), "builder hunting rifle fires its round")
 	check_equal(state.ammo_of(b), 3)
-	check(state.can_reload(b) and state.reload(b), "builder can reload on Sky Switchback")
+	check(state.can_reload(b) and state.reload(b), "builder can reload")
 	check_equal(state.ammo_of(b), 4)
 	state.players[r].slots[0] = &"hunting_rifle"
 	state.players[r].fired[0] = 1
-	check_equal(state.max_ammo_of(state.held_item(r), r), 0)
-	check(not state.can_reload(r), "runners still cannot reload on Sky Switchback")
+	check(state.can_reload(r), "runners can reload too")
+
+
+func test_knocked_out_drop_everything_but_what_their_role_needs() -> void:
+	var state := _bvr_match(2)
+	state.next_map = &"sky_switchback"
+	state._begin_fight()
+	state.tick(state.rules.countdown_seconds, Registry.props)
+	var b := state.builder_id
+	var r: int = state.runner_ids()[0]
+	state.players[b].alive = true
+	state.players[b].slots.assign([&"hunting_rifle", &"bat"])
+	state.players[r].slots.assign([&"hunting_rifle", &"skateboard"])
+	check(state.drop_on_knockout(b, Vector3.ZERO) and state.drop_on_knockout(r, Vector3.ZERO), "both drop something")
+	check_equal(state.players[b].slots, [&"hunting_rifle", &""])
+	check_equal(state.players[r].slots, [&"", &""])
+	state.rules = Registry.modes[&"racers"].rules
+	state.players[r].slots.assign([&"skateboard", &"bat"])
+	state.drop_on_knockout(r, Vector3.ZERO)
+	check_equal(state.players[r].slots, [&"skateboard", &""])
 
 
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
@@ -1527,3 +1712,17 @@ func test_jetpack_fuel() -> void:
 	check_equal([blasts[0].id, blasts[0].by, blasts[0].holder], [&"propane_jetpack", 1, 1])
 	check(state.held_item(1) == null, "exploded propane jetpack cleared from slot")
 	map.free()
+
+
+func test_sitting_out_of_a_match() -> void:
+	var state := _match_with(3)
+	check(state.sit_out(3, true), "asked to sit out")
+	check_equal(state.playing_count(), 2)
+	check(state.start_match(Registry.props), "the other two can play")
+	check(not state.players.has(3) and state.spectators.has(3), "not in the match")
+	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
+	state.remove_player(2)
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, Phase.LOBBY)
+	check(state.players.has(3) and state.spectators.is_empty(), "back in the lobby")
+	check(not state.can_start(), "still sitting out, so only one would play")

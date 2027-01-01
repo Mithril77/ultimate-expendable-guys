@@ -26,6 +26,7 @@ const TURN_SPEED := 0.01 ## Radians per pixel dragged.
 ## Slot -> [its choice, its swatches]
 var _rows: Dictionary[StringName, Array] = {}
 var _beard: Control ## Its whole section. Only for the male.
+var _face: Control ## Its whole section. Not for a skeleton.
 var _hide_under: CheckBox
 
 @onready var _tabs: TabContainer = $Panel/Choices/Tabs
@@ -61,13 +62,23 @@ func _refresh() -> void:
 		_choose(slot, _outfit[slot])
 
 
+## Without the hat, or a costume that covers the head, if the face has to show.
+func _dress(close: bool) -> void:
+	var outfit := _outfit.duplicate()
+	if close:
+		if Outfit.is_replaced(outfit, &"hat"):
+			outfit.upper = &""
+		outfit.hat = &""
+	stage.dress(outfit)
+
+
 ## Looks are seen up close, without a hat in the way.
 func _show() -> void:
 	var close := visible and _tabs.get_current_tab_control().name == &"Appearance"
 	if visible: # They may have opened chests since.
 		_refresh()
 	stage.look(&"face" if close else &"body" if visible else &"menu")
-	stage.model.put_on(&"hat", &"" if close else _outfit.hat)
+	_dress(close)
 
 
 ## A slot's title, choice and colours, below a line that parts it from the one before.
@@ -126,12 +137,12 @@ func _add_section(slot: StringName, page: Container) -> void:
 	_rows[slot] = [choice, swatches]
 	if slot == &"beard":
 		_beard = section
+	elif slot == &"face":
+		_face = section
 
 
 func _set_hide_under(hide: bool) -> void:
 	_outfit.hide_under = hide
-	for cover: StringName in [&"upper", &"lower"]:
-		stage.model.put_on(cover, _outfit[cover])
 	stage.model.set_hide_under(hide)
 	Outfit.save(_outfit)
 
@@ -216,12 +227,12 @@ func _choose(slot: StringName, id: StringName) -> void:
 		for base in bases:
 			for color in Outfit.colors(base):
 				swatches.add_child(_make_swatch(Registry.cosmetics[color].swatch, color == id, _choose.bind(slot, color)))
-	stage.model.put_on(slot, id)
+	if slot == &"skin":
+		_face.visible = def.bones == null
 	if id != _outfit[slot]:
 		_outfit[slot] = id
-		for cover: StringName in [&"upper", &"lower"]: # Out of the way while they choose what is under them.
-			stage.model.put_on(cover, &"" if slot == &"under" else _outfit[cover])
 		Outfit.save(_outfit)
+		_dress(_tabs.get_current_tab_control().name == &"Appearance")
 
 
 func _make_swatch(color: Color, chosen: bool, on_press: Callable) -> Button:
