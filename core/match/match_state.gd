@@ -670,7 +670,7 @@ func can_place(def: PropDef, cell: Vector3i, rot: int, map: MapRoot) -> bool:
 	var samples := def.samples_at(cell, rot)
 	for clear in map.keep_clear:
 		for point in samples:
-			if clear.has_point(point):
+			if clear.has_point(point) or def.flies > 0 and clear.has_point(point + Vector3(def.flight(rot)) * Grid.TILE):
 				return false
 	if not def.is_wall and not def.is_floor or def.goes_over_floors:
 		# Things that stand on the map sink a little into floors that are proud of their cell.

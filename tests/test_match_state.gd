@@ -1784,7 +1784,7 @@ func _tdm_fight(state: MatchState) -> void:
 
 
 func test_team_deathmatch_draws_props_then_weapons() -> void:
-	check_equal(Registry.playable_maps(&"team_deathmatch"), [&"farm_fight"])
+	check_equal(Registry.playable_maps(&"team_deathmatch"), [&"farm_fight", &"fast_food_feud"])
 	check(&"farm_fight" not in Registry.playable_maps(&"normal"), "only for Team Deathmatch")
 	var state := _tdm_match()
 	check_equal([state.phase, state.team_ids(0).size(), state.team_ids(1).size()], [Phase.PICK, 2, 2])
@@ -1852,11 +1852,24 @@ func test_team_deathmatch_evens_out_teams_and_keeps_sheds_clear() -> void:
 	state.tick(state.time_left + 0.1, Registry.props)
 	state.tick(state.time_left + 0.1, Registry.props)
 	check_equal([state.team_ids(0).size(), state.team_ids(1).size()], [2, 2])
-	var map: MapRoot = Registry.maps[&"farm_fight"].scene.instantiate()
-	for team in 2:
-		check_equal(map.team_spawn_transforms(team).size(), 4)
-		for spawn in map.team_spawn_transforms(team):
-			check(map.keep_clear[team].has_point(spawn.origin), "nothing can be built where they start")
-	check(not state.can_place(Registry.props[&"wall"], Grid.world_to_cell(Vector3(-27, 0, 1)), 1, map), "nor across the door")
-	check(state.can_place(Registry.props[&"wall"], Grid.world_to_cell(Vector3(-19, 0, 1)), 1, map), "but further out")
-	map.free()
+	for id: StringName in Registry.playable_maps(&"team_deathmatch"):
+		var map: MapRoot = Registry.maps[id].scene.instantiate()
+		if map.has_node(^"Feud"):
+			map.get_node(^"Feud").call(&"_ready") # It is built in code.
+		for team in 2:
+			var clear := map.keep_clear[team]
+			check_equal(map.team_spawn_transforms(team).size(), 4)
+			for spawn in map.team_spawn_transforms(team):
+				check(clear.has_point(spawn.origin), "%s: nothing can be built where they start" % id)
+			# From deep inside to well out in the open, towards the other team.
+			var way := 1.0 if team == 0 else -1.0
+			var edge := clear.end.x if team == 0 else clear.position.x
+			var ramp: PropDef = Registry.props[&"ramp"]
+			for z in [-10.0, -2.0, 6.0]:
+				for x in [1.0, 5.0]:
+					check(not state.can_place(ramp, ramp.cell_at(Vector3(edge - way * x, 0.02, z)), 0, map), "%s: %s m inside the barrier" % [id, x])
+			var fits := 0
+			for z in range(-14, 15, 4):
+				fits += int(state.can_place(ramp, ramp.cell_at(Vector3(edge + way * 5.0, 0.02, z)), 0, map))
+			check(fits >= 4, "%s: only %d places for a ramp outside of it" % [id, fits])
+		map.free()

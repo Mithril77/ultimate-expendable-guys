@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://core/content/ambient_sound.gd" id="ambient"]
-[ext_resource type="Script" path="res://content/maps/farm_fight/farm_fight.gd" id="root"]
+[ext_resource type="Script" path="res://core/content/team_map.gd" id="root"]
 [ext_resource type="Script" path="res://content/maps/farm/field.gd" id="field"]
 [ext_resource type="Shader" path="res://content/maps/farm/ground.gdshader" id="ground"]
 [ext_resource type="PackedScene" path="res://content/maps/farm/farmhouse.tscn" id="farmhouse"]
@@ -65,7 +65,7 @@ script = ExtResource("root")
 build_min = Vector3i(-20, 0, -10)
 build_max = Vector3i(22, 10, 10)
 protects_start = false
-keep_clear = Array[AABB]([AABB(-38, -1, -6, 12, 9, 12), AABB(30, -1, -6, 12, 9, 12)])
+keep_clear = Array[AABB]([AABB(-45, -1, -12, 25, 24, 24), AABB(24, -1, -12, 25, 24, 24)])
 
 [node name="Ground" type="StaticBody3D" parent="."]
 collision_layer = 1

@@ -2773,7 +2773,101 @@ def gulch(name):
     print(f"{name}: {n}x{n} texture")
 
 
+FEUD = PROPS.parent / "maps/fast_food_feud"
+FEUD_TEXTURES = ["brick", "feud_signs"]
+
+
+def feud(name):
+    """The glazed brick of the restaurants in Fast Food Feud, for the map to tint, and everything there with words on it."""
+    if name == "brick":
+        n, rng = 4 * DENSITY, np.random.default_rng(zlib.crc32(name.encode()))
+        X, Y = np.meshgrid(np.arange(n), np.arange(n))
+        wide, tall = 64, 32
+        row = Y // tall
+        x = (X + row % 2 * wide // 2) % n
+        tone = rng.choice([5, 6, 6, 6, 7], (n // tall, n // wide))[row, x // wide]
+        tone[(Y % tall >= tall - 3) | (x % wide < 3)] = 4
+        tone[(Y % tall < 2) & (x % wide >= 3)] = 7
+        image = Image.fromarray(np.array([rgb(c) for c in PALE], np.uint8)[tone])
+    else:  # 16 m square, drawn at half size so that the pixels show. FEUD_SIGNS in the map's script has where each is.
+        image = Image.new("RGB", (1024, 1024), "#2b2d33")
+        draw = ImageDraw.Draw(image)
+        draw.fontmode = "1"
+        fonts = PROPS.parent.parent / "core/ui/theme/fonts"
+        write = lambda at, text, size, color, font="jersey_15": draw.text(at, text, font=ImageFont.truetype(str(fonts / f"{font}.ttf"), size), fill=color, anchor="mm")
+        NAVY, SKY, CREAM, RED, WHITE, GOLD = "#1d3f78", "#8fb6dc", "#f3e8cc", "#a52f2b", "#eeeae0", "#e3b23c"
+
+        def burger(x, y, s, square=False):
+            bun, seed = ("#d99a4e", "#f6dfae")
+            if square:
+                draw.rectangle((x - s, y - s * .7, x + s, y - .1 * s), fill=bun)
+            else:
+                draw.pieslice((x - s, y - s * .9, x + s, y + s * .7), 180, 360, fill=bun)
+            for k in (-.5, 0, .5):
+                draw.rectangle((x + k * s - 1, y - s * .5, x + k * s + 2, y - s * .5 + 2), fill=seed)
+            draw.rectangle((x - s * 1.08, y - s * .1, x + s * 1.08, y + s * .06), fill="#78a044")
+            draw.rectangle((x - s, y + s * .06, x + s, y + s * .32), fill="#5c3524")
+            draw.polygon([(x - s, y + s * .06), (x + s, y + s * .06), (x + s * .4, y + s * .28)], fill="#f0b432")
+            draw.rectangle((x - s * .96, y + s * .32, x + s * .96, y + s * .62), fill=bun)
+
+        def custard(x, y, s):
+            draw.polygon([(x - s * .55, y), (x + s * .55, y), (x, y + s * 1.2)], fill="#c98d48")
+            for k, w in enumerate((.7, .55, .35)):
+                draw.ellipse((x - s * w, y - s * (.3 + k * .36), x + s * w, y + s * (.25 - k * .36)), fill=("#f6ead0", "#fff6e0")[k % 2])
+
+        def castle(x, y, s, color):
+            draw.rectangle((x - s, y - s * .4, x + s, y + s * .6), fill=color)
+            for k in (-1, 0, 1):
+                draw.rectangle((x + k * s * .8 - s * .28, y - s * (.8 if k else 1), x + k * s * .8 + s * .28, y + s * .6), fill=color)
+                for j in (-1, 1):
+                    draw.rectangle((x + k * s * .8 + j * s * .2 - s * .08, y - s * (.95 if k else 1.15), x + k * s * .8 + j * s * .2 + s * .08, y - s * .5), fill=color)
+
+        # The two big signs, 8 by 4 m.
+        draw.rectangle((0, 0, 511, 255), fill=CREAM)
+        draw.ellipse((10, 8, 501, 247), fill=NAVY)
+        draw.ellipse((22, 18, 489, 237), outline=SKY, width=5)
+        write((256, 108), "Colby's", 130, WHITE, "pirata_one")
+        write((256, 188), "BUTTERY BURGERS + CUSTARD", 30, SKY)
+        draw.rectangle((512, 0, 1023, 255), fill=RED)
+        draw.rectangle((522, 10, 1013, 245), outline=WHITE, width=5)
+        castle(768, 62, 42, WHITE)
+        write((768, 142), "Ivory Keep", 104, WHITE, "pirata_one")
+        write((768, 214), "TINY BURGERS BY THE SACK", 32, GOLD)
+        # The sides of their trucks, 12 by 3 m.
+        draw.rectangle((0, 256, 767, 447), fill=CREAM)
+        draw.rectangle((0, 412, 767, 447), fill=NAVY)
+        custard(86, 322, 50)
+        burger(680, 340, 62)
+        write((376, 318), "Colby's", 104, NAVY, "pirata_one")
+        write((376, 386), "FRESH. NEVER FEUDAL.", 40, RED)
+        draw.rectangle((0, 448, 767, 639), fill=WHITE)
+        draw.rectangle((0, 604, 767, 639), fill=RED)
+        for x in (70, 134):
+            burger(x, 530, 27, True)
+        burger(102, 484, 27, True)
+        castle(684, 536, 56, RED)
+        write((388, 508), "Ivory Keep", 96, RED, "pirata_one")
+        write((388, 576), "STORM OUR CASTLE!", 40, NAVY)
+        # Menus, 6 by 2 m.
+        for left, back, ink, items in ((0, NAVY, WHITE, (("BUTTER BARON", "5.49"), ("CHEESE CURDS", "3.99"), ("CUSTARD CONE", "2.79"))), (384, "#4a1d1b", CREAM, (("SLIDER", ".99"), ("SACK OF TEN", "8.99"), ("MOAT OF FRIES", "2.49")))):
+            draw.rectangle((left, 640, left + 383, 767), fill=back)
+            draw.rectangle((left + 4, 644, left + 379, 763), outline=GOLD, width=2)
+            for k, (what, price) in enumerate(items):
+                write((left + 170, 672 + k * 32), f"{what}  {price}", 30, ink)
+            burger(left + 340, 700, 26, left > 0)
+        # Over the highway, 8 by 3 m.
+        draw.rectangle((0, 768, 511, 959), fill="#1f6a45")
+        draw.rectangle((6, 774, 505, 953), outline=WHITE, width=4)
+        write((256, 812), "EXIT 42", 48, WHITE)
+        write((256, 866), "FOOD  BOTH SIDES", 46, WHITE)
+        write((256, 920), "CHOOSE WISELY", 46, GOLD)
+        image = image.resize((2048, 2048), Image.NEAREST)
+    image.save(FEUD / f"{name}.png")
+    print(f"{name}: {image.width}x{image.height} texture")
+
+
 if __name__ == "__main__":
+    FEUD.mkdir(exist_ok=True)
     GULCH.mkdir(exist_ok=True)
     DOWNTOWN.mkdir(exist_ok=True)
     FROST.mkdir(exist_ok=True)
@@ -2786,7 +2880,7 @@ if __name__ == "__main__":
     VAULT.mkdir(exist_ok=True)
     DUNGEON.mkdir(exist_ok=True)
     COURT.mkdir(exist_ok=True)
-    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, "dressing_room", "vault", *CHESTS]:
+    for name in sys.argv[1:] or ["turret", "stub", "pier", "pillar", "lookout", "keep", "roof", "flag_green", "flag_red", "puff", *FARM_MODELS, *FIGHT_MODELS, *TOWER_MODELS, *LOBBY_MODELS, *DUNGEON_MODELS, *SKY_MODELS, *COURT_MODELS, *FROST_TEXTURES, *STREET_TEXTURES, *GORGE_TEXTURES, *GULCH_TEXTURES, *FEUD_TEXTURES, "dressing_room", "vault", *CHESTS]:
         if name == "puff":
             puff()
         elif name in FROST_TEXTURES:
@@ -2797,6 +2891,8 @@ if __name__ == "__main__":
             gorge(name)
         elif name in GULCH_TEXTURES:
             gulch(name)
+        elif name in FEUD_TEXTURES:
+            feud(name)
         elif name in FARM_MODELS:
             build(name, globals()[name](), False, FARM, FARM_MODELS[name])
         elif name in FIGHT_MODELS:
