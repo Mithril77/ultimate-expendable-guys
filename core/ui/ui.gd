@@ -406,8 +406,8 @@ func _process(delta: float) -> void:
 	if not in_lobby and state.rules.builder_vs_runners:
 		lines.append("Runners  %d / %d" % [state.team_score, state.win_goal()])
 		lines.append("Round  %d / %d" % [state.round_number, state.rules.rounds])
-		if state.players.has(state.builder_id):
-			var builder: Dictionary = state.players[state.builder_id]
+		for id: int in state.present_builder_ids():
+			var builder: Dictionary = state.players[id]
 			lines.append("%s (Builder)%s" % [builder.name, "  (out)" if state.phase == MatchState.Phase.FIGHT and not builder.alive else ""])
 		for id: int in state.runner_ids():
 			var runner: Dictionary = state.players[id]
@@ -526,7 +526,8 @@ func _runner_build_headline(state: MatchState, me: Dictionary, round_name: Strin
 		if not state.can_pick_runner():
 			return round_name
 		return "%s: grab a weapon or potion!  %d" % [round_name, ceili(maxf(state.runner_pick_left, 0.0))]
-	var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
+	var names := state.builder_names()
+	var verb := "are" if state.present_builder_ids().size() > 1 else "is"
 	if state.is_weapon_pick():
-		return "%s: %s is picking a weapon" % [round_name, builder_name]
-	return "%s: %s is building (prop %d of %d)" % [round_name, builder_name, state.placement_round, state.placement_limit()]
+		return "%s: %s %s picking a weapon" % [round_name, names, verb]
+	return "%s: %s %s building (prop %d of %d)" % [round_name, names, verb, state.placement_round, state.placement_limit()]

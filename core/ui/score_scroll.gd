@@ -124,17 +124,18 @@ func _write_title(state: MatchState) -> void:
 
 func _write_result(state: MatchState) -> void:
 	if state.rules.builder_vs_runners:
-		var builder_name: String = state.players.get(state.builder_id, {name = "Builder"}).name
+		var builder_name := state.builder_names()
+		var several := state.present_builder_ids().size() > 1
 		if state.phase == MatchState.Phase.MATCH_OVER:
 			if state.runners_won():
 				_title = "Runners win!"
 				_subtitle = "The prize is a %s each!" % Registry.items[Match.WIN_CHEST].display_name
 			else:
-				_title = "%s wins!" % builder_name
-				_subtitle = "The builder held them off — prize: %s!" % Registry.items[Match.WIN_CHEST].display_name
+				_title = ("%s win!" if several else "%s wins!") % builder_name
+				_subtitle = "The %s held them off — prize: %s!" % ["builders" if several else "builder", Registry.items[Match.WIN_CHEST].display_name]
 		else:
 			_title = "Round %d of %d" % [state.round_number, state.rules.rounds]
-			_subtitle = "Builder: %s   |   Runners need %d points" % [builder_name, _win_score]
+			_subtitle = "%s: %s   |   Runners need %d points" % ["Builders" if several else "Builder", builder_name, _win_score]
 		return
 	if state.rules.has_teams():
 		if state.phase == MatchState.Phase.MATCH_OVER:

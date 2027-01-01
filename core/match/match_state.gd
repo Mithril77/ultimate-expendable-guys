@@ -71,9 +71,9 @@ var items: Array = []
 var next_deal := 0.0
 ## Seconds left before players may move or act at the start of a fight.
 var hold_left := 0.0
-## Builder vs Runners: peer id of the builder, the runners' collective score and history, the target score,
+## Builder vs Runners: peer ids of the builders, the runners' collective score and history, the target score,
 ## and this round's gear pool for runners.
-var builder_id := 0
+var builder_ids: Array = []
 var team_score := 0
 var team_earned: Array = []
 var score_goal := 0
@@ -151,16 +151,28 @@ func living_ids() -> Array:
 
 
 func is_builder(id: int) -> bool:
-	return rules.builder_vs_runners and builder_id != 0 and id == builder_id
+	return rules.builder_vs_runners and id in builder_ids
 
 
 func is_runner(id: int) -> bool:
-	return rules.builder_vs_runners and builder_id != 0 and players.has(id) and id != builder_id
+	return rules.builder_vs_runners and not builder_ids.is_empty() and players.has(id) and id not in builder_ids
 
 
 ## Whether they are behind the gate while the builder builds. That ends with the countdown before the gate opens.
 func is_waiting_runner(id: int) -> bool:
 	return is_runner(id) and phase in [Phase.PICK, Phase.PLACE]
+
+
+## The builders who are still in the match.
+func present_builder_ids() -> Array:
+	return builder_ids.filter(func(id: int) -> bool: return players.has(id))
+
+
+func builder_names() -> String:
+	var names := PackedStringArray()
+	for id: int in present_builder_ids():
+		names.append(players[id].name)
+	return " & ".join(names) if not names.is_empty() else "Builder"
 
 
 func runner_ids() -> Array:
@@ -180,7 +192,10 @@ static func team_name(team: int) -> String:
 
 
 func placement_limit() -> int:
-	return maxi(1, runner_ids().size()) if rules.builder_vs_runners else rules.placement_rounds
+	# Builders share the work: together they place about as many props as there are runners.
+	if rules.builder_vs_runners:
+		return maxi(1, ceili(float(runner_ids().size()) / maxi(1, present_builder_ids().size())))
+	return rules.placement_rounds
 
 
 func win_goal() -> int:
@@ -274,8 +289,8 @@ func winners() -> Array[int]:
 	if rules.builder_vs_runners:
 		if runners_won():
 			result.assign(runner_ids())
-		elif players.has(builder_id):
-			result.append(builder_id)
+		else:
+			result.assign(present_builder_ids())
 		return result
 	if rules.has_teams():
 		var lead := winning_team()
@@ -295,8 +310,8 @@ func round_winners() -> Array[int]:
 	if rules.builder_vs_runners:
 		if runner_ids().any(func(id: int) -> bool: return players[id].finished and players[id].alive):
 			result.assign(runner_ids())
-		elif players.has(builder_id):
-			result.append(builder_id)
+		else:
+			result.assign(present_builder_ids())
 	elif rules.deal_seconds > 0.0 and living_ids().size() == 1:
 		result.assign(living_ids())
 	return result
@@ -355,7 +370,7 @@ func _forget_teams() -> void:
 	runner_offers.clear()
 	runner_pick_left = 0.0
 	weapon_pick = false
-	builder_id = 0
+	builder_ids.clear()
 	team_score = 0
 	team_earned.clear()
 	score_goal = 0
@@ -441,7 +456,8 @@ func start_match(prop_defs: Dictionary) -> bool:
 			players.erase(id)
 	if rules.builder_vs_runners:
 		var ids := players.keys()
-		builder_id = ids[_rng.randi_range(0, ids.size() - 1)]
+		for i in clampi(rules.builders, 1, maxi(1, ids.size() - 1)):
+			builder_ids.append(ids.pop_at(_rng.randi_range(0, ids.size() - 1)))
 		score_goal = rules.win_score * maxi(1, runner_ids().size())
 	for player: Dictionary in players.values():
 		player.score = 0
@@ -466,7 +482,7 @@ func tick(delta: float, prop_defs: Dictionary) -> bool:
 			return false
 		starting = false
 		return start_match(prop_defs)
-	if players.size() < rules.min_players or rules.builder_vs_runners and not players.has(builder_id):
+	if players.size() < rules.min_players or rules.builder_vs_runners and present_builder_ids().is_empty():
 		open_lobby()
 		return true
 	if phase == Phase.FIGHT and hold_left > 0.0:
@@ -1616,7 +1632,7 @@ func damage(player_id: int, amount: int, by := 0, death := Death.NORMAL) -> bool
 func to_dict() -> Dictionary:
 	return {
 		phase = phase, finishers = finishers.duplicate(), round_number = round_number, placement_round = placement_round, time_left = time_left, next_deal = next_deal, hold_left = hold_left, next_map = next_map, settings = settings.duplicate(),
-		builder_id = builder_id, team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
+		builder_ids = builder_ids.duplicate(), team_score = team_score, team_earned = team_earned.duplicate(true), score_goal = score_goal,
 		runner_offers = runner_offers.duplicate(true), runner_pick_left = runner_pick_left, weapon_pick = weapon_pick,
 		team_scores = team_scores.duplicate(true), teams_earned = teams_earned.duplicate(true), scored_team = scored_team, scored_points = scored_points,
 		players = players.duplicate(true), spectators = spectators.duplicate(true), props = props.duplicate(true),
@@ -1634,7 +1650,7 @@ func from_dict(data: Dictionary) -> void:
 	next_map = data.next_map
 	for setting: StringName in data.settings:
 		change_setting(setting, data.settings[setting])
-	builder_id = data.get("builder_id", 0)
+	builder_ids = data.get("builder_ids", [])
 	team_score = data.get("team_score", 0)
 	team_earned = data.get("team_earned", [])
 	score_goal = data.get("score_goal", 0)
@@ -1738,8 +1754,8 @@ func _even_out_teams() -> void:
 func _deal_weapons(prop_defs: Dictionary) -> bool:
 	var fixed: StringName = Registry.maps[next_map].builder_weapon if Registry.maps.has(next_map) else &""
 	if fixed != &"" and Registry.items.has(fixed):
-		if players.has(builder_id):
-			_grant_item(builder_id, fixed)
+		for id: int in present_builder_ids():
+			_grant_item(id, fixed)
 		return false
 	var weapons := {}
 	for id: StringName in prop_defs:
@@ -1750,7 +1766,7 @@ func _deal_weapons(prop_defs: Dictionary) -> bool:
 	weapon_pick = true
 	placement_round += 1
 	offers.clear()
-	for i in (1 if rules.builder_vs_runners else players.size()) + rules.spare_offers:
+	for i in (present_builder_ids().size() if rules.builder_vs_runners else players.size()) + rules.spare_offers:
 		offers.append({id = _random_prop(weapons), taken_by = 0})
 	for id: int in players:
 		var player: Dictionary = players[id]
@@ -1785,7 +1801,7 @@ func _deal(prop_defs: Dictionary) -> void:
 		for id: StringName in prop_defs:
 			offers.append({id = id, taken_by = 0})
 	else:
-		var pickers := 1 if rules.builder_vs_runners else players.size()
+		var pickers := present_builder_ids().size() if rules.builder_vs_runners else players.size()
 		for i in pickers + rules.spare_offers:
 			offers.append({id = _random_prop(prop_defs), taken_by = 0})
 	for id: int in players:

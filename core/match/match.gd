@@ -151,9 +151,7 @@ func _physics_process(delta: float) -> void:
 					_on_the_line = state.players.keys()
 		elif before != state.phase and state.phase == MatchState.Phase.PLACE:
 			if state.rules.builder_vs_runners:
-				var builder := get_player(state.builder_id)
-				if builder:
-					builder.respawn(map.builder_spawn_transform(), Player.Form.GHOST)
+				_respawn_builders(Player.Form.GHOST)
 			elif state.rules.team_deathmatch:
 				_respawn_teams(0.0, Player.Form.GHOST)
 			else:
@@ -166,9 +164,9 @@ func _physics_process(delta: float) -> void:
 		elif before != state.phase and state.phase == MatchState.Phase.PICK:
 			set_map(state.next_map)
 			if state.rules.builder_vs_runners:
-				var builder := get_player(state.builder_id)
-				if builder:
-					builder.stop()
+				for id: int in state.builder_ids:
+					if get_player(id):
+						get_player(id).stop()
 				if state.placement_round == 1:
 					_respawn_runners()
 			else:
@@ -1726,11 +1724,20 @@ func _respawn_runners() -> void:
 
 func _respawn_bvr_fight() -> void:
 	_forget_fight()
-	var builder := get_player(state.builder_id)
-	if builder:
-		builder.respawn(map.builder_spawn_transform(), Player.Form.ALIVE)
+	_respawn_builders(Player.Form.ALIVE)
 	# The other runners have been waiting at the start since the round began.
 	_respawn_at(state.runner_ids().filter(func(id: int) -> bool: return get_player(id) and get_player(id).form != Player.Form.ALIVE), map.spawn_transforms())
+
+
+## Side by side, so that several don't start inside each other.
+func _respawn_builders(form: Player.Form) -> void:
+	var at := map.builder_spawn_transform()
+	var offsets: Array[float] = [0.0, 0.8, -0.8, 1.6]
+	var ids := state.present_builder_ids()
+	for i in ids.size():
+		var player := get_player(ids[i])
+		if player:
+			player.respawn(at.translated_local(Vector3.RIGHT * offsets[i % offsets.size()]), form)
 
 
 func _respawn_teams(hold_seconds := 0.0, form := Player.Form.ALIVE) -> void:

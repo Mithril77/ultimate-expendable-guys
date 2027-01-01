@@ -10,6 +10,7 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 	first_to_score = {name = "Match is over after", choices = [0, 1], labels = ["Rounds", "Points"]},
 	win_score = {name = "Points to win", choices = [5, 10, 15, 20, 25, 30, 40, 50]},
 	rounds = {name = "Number of rounds", choices = [1, 2, 3, 5, 10, 15, 20]},
+	builders = {name = "Builders", choices = [1, 2, 3, 4]},
 	placement_rounds = {name = "Props each per round", choices = [1, 2, 3, 4]},
 	fight_seconds = {name = "Seconds per round", choices = [60, 120, 180, 300, 600]},
 	deal_seconds = {name = "Seconds between items", choices = [5, 10, 15, 20, 30]},
@@ -36,7 +37,9 @@ const SETTINGS: Dictionary[StringName, Dictionary] = {
 ## If set, there is no picking and placing: every fight starts at once on an empty map, and this often everyone still
 ## alive gets a random item or a prop to place.
 @export var deal_seconds := 0.0
-## One player is chosen at random to build and defend the finish; everyone else runs as a team, picking a weapon or
+## How many players build in Builder vs Runners. There is always at least one runner, however high this is.
+@export var builders := 1
+## `builders` players are chosen at random to build and defend the finish; everyone else runs as a team, picking a weapon or
 ## potion each round while the builder places as many props as there are runners. `win_score` is points needed per runner.
 @export var builder_vs_runners := false
 ## Two teams try to throw a pig through the opposing basketball hoop. No props or weapons; first team to `win_score` wins.

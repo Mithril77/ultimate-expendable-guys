@@ -1311,7 +1311,7 @@ func test_who_won_the_round() -> void:
 	check_equal(state.round_winners().size(), 0)
 	var sides := _bvr_match(3)
 	sides._begin_fight()
-	check_equal(sides.round_winners(), [sides.builder_id])
+	check_equal(sides.round_winners(), [sides.builder_ids[0]])
 	sides.tick(sides.rules.countdown_seconds, Registry.props)
 	sides.finish(sides.runner_ids()[0])
 	check_equal(sides.round_winners(), sides.runner_ids())
@@ -1458,17 +1458,36 @@ func test_grenades_and_c4_blow_up_when_destroyed_unless_held() -> void:
 	map.free()
 
 
-func _bvr_match(player_count := 3) -> MatchState:
+func _bvr_match(player_count := 3, builders := 1) -> MatchState:
 	var state := MatchState.new(Registry.modes[&"builder_vs_runners"].rules, BuilderVsRunnersObjective.new())
 	for id in range(1, player_count + 1):
 		state.add_player(id, "P%d" % id, OUTFIT)
+	if builders != 1:
+		state.change_setting(&"builders", builders)
 	state.start_match(Registry.props)
 	return state
 
 
+func test_builder_vs_runners_several_builders_share_the_building() -> void:
+	var state := _bvr_match(5, 2)
+	check_equal([state.builder_ids.size(), state.runner_ids().size()], [2, 3])
+	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 3])
+	check_equal(state.offers.size(), 2 + state.rules.spare_offers)
+	state.tick(state.rules.roll_seconds, Registry.props)
+	for id: int in state.builder_ids:
+		check(state.pick_prop(id, state.builder_ids.find(id)), "each builder picks a prop")
+	state.remove_player(state.builder_ids[0])
+	state.tick(0.1, Registry.props)
+	check(state.phase == MatchState.Phase.PLACE, "the match goes on while a builder is left")
+	state.remove_player(state.builder_ids[1])
+	state.tick(0.1, Registry.props)
+	check_equal(state.phase, MatchState.Phase.LOBBY)
+	check_equal(_bvr_match(3, 4).builder_ids.size(), 2)
+
+
 func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	var state := _bvr_match(3)
-	var b := state.builder_id
+	var b: int = state.builder_ids[0]
 	var runners := state.runner_ids()
 	check(state.is_builder(b) and runners.size() == 2, "one builder and two runners")
 	check_equal([state.placement_limit(), state.win_goal()], [2, state.rules.win_score * 2])
@@ -1521,14 +1540,14 @@ func test_builder_vs_runners_roles_gear_pool_and_placement_rounds() -> void:
 	# Snapshot round-trip keeps all Builder vs Runners state.
 	var copy := MatchState.new(state.rules, BuilderVsRunnersObjective.new())
 	copy.from_dict(state.to_dict())
-	check_equal([copy.builder_id, copy.score_goal, copy.team_score, copy.weapon_pick], [b, state.score_goal, state.team_score, state.weapon_pick])
+	check_equal([copy.builder_ids[0], copy.score_goal, copy.team_score, copy.weapon_pick], [b, state.score_goal, state.team_score, state.weapon_pick])
 	map.free()
 
 
 func test_builder_vs_runners_fixed_reloadable_weapon() -> void:
 	var state := _bvr_match(2)
 	state.next_map = &"sky_switchback"
-	var b := state.builder_id
+	var b: int = state.builder_ids[0]
 	var r: int = state.runner_ids()[0]
 	state.tick(state.rules.roll_seconds + state.rules.pick_seconds + 0.1, Registry.props)
 	check_equal(state.phase, Phase.PLACE)
@@ -1551,7 +1570,7 @@ func test_knocked_out_drop_everything_but_what_their_role_needs() -> void:
 	state.next_map = &"sky_switchback"
 	state._begin_fight()
 	state.tick(state.rules.countdown_seconds, Registry.props)
-	var b := state.builder_id
+	var b: int = state.builder_ids[0]
 	var r: int = state.runner_ids()[0]
 	state.players[b].alive = true
 	state.players[b].slots.assign([&"hunting_rifle", &"bat"])
@@ -1567,7 +1586,7 @@ func test_knocked_out_drop_everything_but_what_their_role_needs() -> void:
 
 func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 	var state := _bvr_match(4)
-	var b := state.builder_id
+	var b: int = state.builder_ids[0]
 	var runners := state.runner_ids()
 	state._begin_fight()
 	state.tick(state.rules.countdown_seconds, Registry.props)
@@ -1602,7 +1621,7 @@ func test_builder_vs_runners_combat_kills_and_collective_scoring() -> void:
 func test_builder_vs_runners_ten_rounds_and_winners() -> void:
 	# Builder wins if runners fail to reach the goal after 10 rounds.
 	var state := _bvr_match(2)
-	var b := state.builder_id
+	var b: int = state.builder_ids[0]
 	var r: int = state.runner_ids()[0]
 	for round_i in 10:
 		state._begin_fight()
