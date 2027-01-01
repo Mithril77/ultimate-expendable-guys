@@ -128,6 +128,11 @@ func _physics_process(delta: float) -> void:
 		if before != state.phase and state.phase == MatchState.Phase.SCORE and state.rules.round_chests:
 			for id in state.round_winners():
 				_receive_chest.rpc_id(id, WIN_CHEST)
+		if before != state.phase and state.phase == MatchState.Phase.SCORE:
+			var for_kills: Array[StringName] = Registry.maps[map_id].kill_achievements
+			for id: int in state.players:
+				if state.rules.has_teams() and not for_kills.is_empty() and state.team_of(id) >= 0 and state.kills_in_match(id) >= MatchState.KILLING_SPREE:
+					_receive_achievement.rpc_id(id, for_kills[state.team_of(id)])
 		if before != state.phase and state.phase == MatchState.Phase.MATCH_OVER:
 			for id in state.winners():
 				if not state.rules.round_chests:

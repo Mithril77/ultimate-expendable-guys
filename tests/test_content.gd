@@ -72,6 +72,15 @@ func test_winning_fast_food_feud_gives_the_uniform_of_that_side() -> void:
 			check(Registry.cosmetics[StringName(piece)].given_by(given[team]), "%s: not given by %s" % [piece, given[team]])
 
 
+func test_a_killing_spree_on_fast_food_feud_gives_the_mascot_of_that_side() -> void:
+	var given: Array[StringName] = Registry.maps[&"fast_food_feud"].kill_achievements
+	check_equal(given, [&"spree_ivory_keep", &"spree_colbys"] as Array[StringName])
+	for team in 2:
+		var mascot: String = ["knight_onesie", "custard_cone"][team]
+		check(Registry.cosmetics[StringName(mascot)].given_by(given[team]) and Registry.cosmetics[StringName("female/" + mascot)].given_by(given[team]), "%s: not given by %s" % [mascot, given[team]])
+		check(Collection.ACHIEVEMENTS[given[team]].description.contains(" %d kills" % MatchState.KILLING_SPREE), "%s: says another number" % given[team])
+
+
 func test_cosmetics_fit_the_body() -> void:
 	var bodies: Array[Node] = [Ragdoll.CHARACTER.instantiate(), CharacterModel.FEMALE.instantiate()]
 	for def: CosmeticDef in Registry.cosmetics.values():

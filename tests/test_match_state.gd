@@ -1857,6 +1857,7 @@ func test_team_deathmatch_scores_kills_and_rounds() -> void:
 	state.damage(red[0], 999, blue[0])
 	state.tick(state.time_left + 0.1, Registry.props)
 	check_equal([state.phase, state.scored_team, state.team_scores], [Phase.SCORE, -1, [6, 1]])
+	check_equal([state.kills_in_match(red[1]), state.kills_in_match(blue[0]), state.kills_in_match(red[0])], [1, 1, 0])
 
 
 func test_team_deathmatch_ends_after_rounds_or_points() -> void:

@@ -26,6 +26,8 @@ extends Resource
 @export var team_deathmatch := false
 ## What winning a match on it achieves, if that is special: for Red, then for Blue.
 @export var team_achievements: Array[StringName] = []
+## The same for MatchState.KILLING_SPREE kills in one match.
+@export var kill_achievements: Array[StringName] = []
 
 ## For races: a long course from a starting row to a finish line.
 @export var race := false

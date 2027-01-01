@@ -11,3 +11,4 @@ sound_material = &"stone"
 ambience = &"meadow_loop"
 team_deathmatch = true
 team_achievements = Array[StringName]([&"win_ivory_keep", &"win_colbys"])
+kill_achievements = Array[StringName]([&"spree_ivory_keep", &"spree_colbys"])

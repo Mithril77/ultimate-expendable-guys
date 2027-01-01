@@ -19,6 +19,7 @@ const MAX_INSIDE := 0.3
 const TURN_SECONDS := 2.0 ## That the infected lie dead before they get up as an enemy.
 const CROWDED := 0.45 ## Metres between enemies that come out at the same spot.
 const LOBBY_RESPAWN := 2.0 ## Seconds until someone who fell out of the lobby is back.
+const KILLING_SPREE := 8 ## Kills by one player in a match that a map can have an achievement for. Team Deathmatch has 5 rounds without respawns, so about 5 is usual.
 
 enum Phase { LOBBY, PICK, PLACE, FIGHT, SCORE, MATCH_OVER }
 ## How a body dies. Normal ones just go limp; dismembered ones lose a limb or a few first; burned ones turn to smoking charcoal.
@@ -217,6 +218,11 @@ func award(id: int, kind: StringName, points: int) -> void:
 	if points > 0:
 		players[id].score += points
 		players[id].earned.append([round_number, kind, points])
+
+
+## Kills in all the rounds of this match that have been scored.
+func kills_in_match(id: int) -> int:
+	return players[id].earned.filter(func(entry: Array) -> bool: return entry[1] == &"kill").size()
 
 
 func award_team(kind: StringName, points: int) -> void:
