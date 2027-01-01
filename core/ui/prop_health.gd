@@ -65,7 +65,7 @@ func _draw() -> void:
 		# A name that doesn't show means the player doesn't either.
 		if id == multiplayer.get_unique_id() or node == null or not other.alive or not node.name_label.visible:
 			continue
-		var max_health := game.state.rules.max_health
+		var max_health := game.state.max_health()
 		if other.health < max_health:
 			_draw_over(camera, body, node.name_label.global_position, float(other.health) / max_health)
 		var held := game.state.held_item(id)

@@ -414,7 +414,7 @@ func _process(delta: float) -> void:
 		else:
 			_prompt.text = _prompt_for(game.get_player(local_id))
 	if _health.visible:
-		_health.follow(shown.health, state.rules.max_health)
+		_health.follow(shown.health, state.max_health())
 	$Statuses.follow(me.get("statuses", {}))
 	_top.text = _headline(state, me)
 	_tricks.follow(me if state.rules.race and state.phase == MatchState.Phase.FIGHT and state.hold_left <= 0.0 and _top.visible else {})

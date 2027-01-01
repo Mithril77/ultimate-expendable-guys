@@ -11,3 +11,4 @@ fight_seconds = 180.0
 countdown_seconds = 3.0
 win_points = 5
 team_deathmatch = true
+health_per_round = 25

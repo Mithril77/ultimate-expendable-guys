@@ -1349,7 +1349,7 @@ func _explode(first: Dictionary) -> void:
 		var at: Vector3 = blast.at if blast.has("at") else get_player(blast.holder).global_position + Vector3.UP
 		var size: BlastDef = Registry.props[blast.prop].blast if blast.has("prop") else Registry.items[blast.id].blast
 		var source: StringName = blast.prop if blast.has("prop") else blast.id
-		var deadly := size.reach * maxf(1.0 - float(state.rules.max_health) / size.damage, 0.25) # Some fire even if it can't kill.
+		var deadly := size.reach * maxf(1.0 - float(state.max_health()) / size.damage, 0.25) # Some fire even if it can't kill.
 		_show_blast.rpc(at, size.reach, deadly)
 		var broken := _broken_prop_rids()
 		var pigs := _pigs() # Before whoever holds one dies and drops it.

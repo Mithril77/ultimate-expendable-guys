@@ -58,6 +58,14 @@ func test_rarity_ramps_up_over_a_match() -> void:
 	check_equal(rules.rarity_chances_at(100), late)
 
 
+func test_team_deathmatch_max_health_grows_each_round() -> void:
+	var state := MatchState.new(Registry.modes[&"team_deathmatch"].rules)
+	state.round_number = 1
+	check_equal(state.max_health(), 100)
+	state.round_number = 3
+	check_equal(state.max_health(), 150)
+
+
 func test_rarity_decides_what_is_dealt() -> void:
 	var state := MatchState.new()
 	state.rules.rarity_chances = [0.0, 1.0, 0.0]
