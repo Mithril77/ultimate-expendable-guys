@@ -3062,6 +3062,21 @@ def haunted_graveyard():
     return parts, False
 
 
+def graveyard_smoke():
+    """A wisp of smoke for over the Haunted Graveyard: white, in a few steps of see-through."""
+    rng = np.random.default_rng(13)
+    wide, tall = 96, 48
+    X, Y = np.meshgrid((np.arange(wide) + .5) / wide * 2 - 1, (np.arange(tall) + .5) / tall * 2 - 1)
+    thick = np.zeros((tall, wide))
+    for _ in range(26):  # Small puffs, heaped along the middle and thinning out to the ends.
+        x, y, size = rng.normal(0, .36), rng.normal(.12, .2), rng.uniform(.14, .34)
+        thick += .42 * np.exp(-(((X - x) / size) ** 2 + ((Y - y) / size / 1.5) ** 2) * 1.6) * (1 - abs(x) * .6)
+    thick *= np.clip((1 - X ** 2 - Y ** 2) * 1.8, 0, 1)
+    image = np.full((tall, wide, 4), 255, np.uint8)
+    image[..., 3] = np.round(np.clip(thick, 0, 1) * 7) / 7 * 255
+    Image.fromarray(image).save(PROPS / "haunted_graveyard/smoke.png")
+
+
 def sweep(a, b, rings, tone=0.0, stone="pony", up=(0, 1, 0), **more):
     """A Loft along the line from a to b, for parts that slant. Its rings are (how far along, x, toward `up`, radius)."""
     a, b = np.array(a, float), np.array(b, float)
@@ -3374,7 +3389,7 @@ def bat():
 
 
 if __name__ == "__main__":
-    SPECIAL = {"testing_block": testing_block, "bat": bat}
+    SPECIAL = {"graveyard_smoke": graveyard_smoke, "testing_block": testing_block, "bat": bat}
     for name in SPECIAL:
         if not sys.argv[1:] or name in sys.argv:
             SPECIAL[name]()
