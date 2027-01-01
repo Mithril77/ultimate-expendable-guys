@@ -163,7 +163,7 @@ cosmetics.COLORS |= {name: (None, [
     {"NORTH_TEAL": ["111a0e", "1c2a17", "2a3c22", "394e2f", "49603d", "5c744e"], "NORTH_THREAD": ["7a5b2a", "a98747", "d6b875"], "NORTH_LEATHER": cosmetics.NORTH_TAN_LEATHER, "NORTH_STEEL": cosmetics.NORTH_BRASS, "NORTH_WRAP": cosmetics.NORTH_TAN_LEATHER[:4], "NORTH_BOOT": ["1c1009", "332013", "4c3220", "66462f", "805d41"]},
     {"NORTH_TEAL": ["121626", "1d233a", "2a3250", "394366", "4a557b", "5f6b91"], "NORTH_THREAD": ["6c717c", "a3a8b2", "d3d6da"], "NORTH_LEATHER": ["14100f", "241d1b", "372d2a", "4b3f3a", "62544d"], "NORTH_WRAP": ["14100f", "241d1b", "372d2a", "4b3f3a"], "NORTH_BOOT": ["101013", "1d1d22", "2d2d33", "3e3e45", "515159"]},
 ]) for name in ("northern_bodice", "northern_skirt")}  # Oxblood, moss green and dusk blue, to go with his.
-CLOTHES = ["laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants"]  # Laid out on her finished body instead of the upright one.
+CLOTHES = ["pig_onesie", "laced_bodice", "ragged_skirt", "baby_tee", "baggy_cargos", "graphic_longsleeve", "tiered_skirt", "peasant_bodice", "peasant_skirt", "cropped_hoodie", "star_hoodie", "athletic_shorts", "ranger_corset", "ranger_skirt", "crimson_plate", "crimson_greaves", "baggy_jeans", "band_tee", "laced_shorts", "fishnet_tank", "alchemist_dress", "alchemist_boots", "rider_jacket", "rider_pants", "oversized_hoodie", "hockey_jersey", "hockey_pants", "azure_plate", "azure_greaves", "northern_bodice", "northern_skirt", "hot_dog", "snow_jacket", "snow_tights", "snow_open_jacket", "snow_pants"]  # Laid out on her finished body instead of the upright one.
 SILVER = ["5d626c", "959aa3", "cfd2d5"]
 
 HANG = 1000  # Added to a height, to tell it from an angle.
@@ -7059,6 +7059,24 @@ def hot_dog():
         stockings(cloth, stuff, .200)
 
     return cosmetics.hot_dog(HER_HOT_DOG, limbs)
+
+
+# The same rings as his. It lies close to her figure, without his round belly.
+HER_PIG = HER_HOODIE | dict(
+    more={"clav2": .012, "arm1p": .013, "arm1q": .010, "arm1r": .010, "arm1s": .010}, clear=(.94, 1.40),
+    rows={"ribs": (1.190, ((0, .114), (.060, .114), (.097, .078), (.112, -.006), (.103, -.064), (.060, -.100), (0, -.090)), [{"chest": .85, "spine": .15}] * 7)},
+    trunk_rings=(("belly", 1.090, .011, .009, .014), ("belt", 1.000, .012, .010, .013), ("seat", .945, .012, .010, .013), ("hem", .895, .012, .010, .013)),
+    legs=((.795, .076, .002, .011, body.THIGH), (.670, .060, .000, .011, body.THIGH), (.570, .047, -.003, .011, body.THIGH), (.506, .044, -.012, .011, None), (.440, .046, -.030, .011, body.SHIN), (.340, .047, -.040, .012, body.SHIN),
+          (.245, .045, -.030, .018, body.SHIN), (.190, .044, -.025, .027, body.SHIN), (.162, .043, -.024, .019, body.SHIN), (.130, .044, -.020, .022, body.SHIN)),
+    crotch=.822, ground=-.006, splay=0, hoof=((0, .048, .038, .158, -.078), (.018, .048, .043, .165, -.084), (.055, .048, .043, .158, -.084), (.090, .047, .040, .106, -.078), (.122, .045, .036, .036, -.070), (.155, .044, .032, .012, -.060)),
+    hooded=((1.395, .090, .072, -.128), (1.440, .104, .092, -.142), (1.500, .112, .102, -.160), (1.560, .114, .102, -.166), (1.635, .112, .098, -.166), (1.690, .102, .086, -.156), (1.738, .082, .060, -.128), (1.768, .050, .024, -.090), (1.778, .018, -.014, -.056)),
+    opening=(1.442, 1.648, .074), nod=(1.390, 1.460), face_deep=.080, snout=(1.690, .042, .028, .037), eyes=(38, 1.716, .0105), ears=(Vector((0, -.040, 1.732)), 1.0), tail=(.975, .80),
+    belly_patch=(1.040, .070, .150), zipper=(.880, 1.335))
+
+
+def pig_onesie():
+    """His pig onesie, slim and cut for her."""
+    return cosmetics.pig_onesie(HER_PIG)
 
 
 # Her snowboarding outfit is in his colours, with the first two the other way round.

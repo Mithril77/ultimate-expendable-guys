@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://content/cosmetics/sir_square_box/sir_square_box.glb" id="model"]
+
+[node name="SirSquareBox" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("model")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.168, -1.545, 0)

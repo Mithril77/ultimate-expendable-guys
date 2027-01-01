@@ -8285,6 +8285,101 @@ def dunce_cap():
     return points, polygons, painted, second, None, None, None, None, False
 
 
+BOX_PAINT = ["3b2818", "5f462c", "7c5d3c", "957350", "a98761", "bd9c74", "cdb08a"] + ["100c0a", "1d1613"] + ["a87a1f", "cf9c2c", "ebbd42", "f6d368"] + ["6e1813", "8f211b", "ad2e25"] + ["cfc2a8", "e6dac2"] + ["8d99a3", "a9b4bc", "c2cbd1"]  # Cardboard, black, gold, red and cream paint, tape.
+
+
+def sir_square_box():
+    """A cardboard box over the whole head, painted by hand like Sir Square from the arcade machine: a gold helmet with a red top, and a black slit round to his left."""
+    cloth = Cloth()
+    BOX, FLAP, INSIDE, TAPE = range(4)
+    HEAD, LOW, TALL, WIDE, FRONT, BACK = {"head": 1}, 1.540, .335, .166, .170, -.160
+    # Bulging a little in the middle, and not quite square. Its corners are close to square, but worn.
+    rows = [(0, 1.0), (.110, 1.018), (.225, 1.018), (.322, 1.0), (TALL, .972)]
+    spots = [(0, FRONT + .004), (.5, FRONT + .004), (.95, FRONT), (1, FRONT - .010), (1.022, 0), (1, BACK + .010), (.95, BACK), (0, BACK - .003)]
+    ring = [(x * WIDE, y) for x, y in spots] + [(-x * WIDE, y) for x, y in spots[-2:0:-1]]
+    middle = Vector((0, .005, LOW + TALL / 2))
+
+    def place(x, y, h, size):
+        return Vector((x * size + .010 * (h / TALL) * (1 - y * 2), .005 + (y - .005) * size, LOW + h + .006 * x / WIDE * (h / TALL)))
+
+    for title, levels, less in (("box", rows, 0), ("in", rows[:-1], .006)):
+        for r, (h, size) in enumerate(levels):
+            for c, (x, y) in enumerate(ring):
+                cloth.add(f"{title}{r}_{c}", place(x, y, h, size - less / WIDE), HEAD)
+        for r in range(len(levels) - 1):
+            for c in range(len(ring)):
+                d = (c + 1) % len(ring)
+                cloth.face([f"{title}{r}_{c}", f"{title}{r}_{d}", f"{title}{r + 1}_{d}", f"{title}{r + 1}_{c}"], INSIDE if less else BOX, middle, bool(less))
+    for c in range(len(ring)):
+        d = (c + 1) % len(ring)
+        cloth.face([f"box0_{c}", f"box0_{d}", f"in0_{d}", f"in0_{c}"], INSIDE, (0, 0, 9))
+    cloth.face([f"in{len(rows) - 2}_{c}" for c in range(len(ring))], INSIDE, (0, 0, 9))
+    cloth.face([f"box{len(rows) - 1}_{c}" for c in range(len(ring))], BOX, middle)
+
+    def slab(title, corners, thick, stuff):
+        """A flat piece with its four corners on top given, in order."""
+        for k, at in enumerate(corners):
+            cloth.add(f"{title}{k}", at, HEAD)
+            cloth.add(f"{title}{k}_low", Vector(at) - Vector((0, 0, thick)), HEAD)
+        core = sum((Vector(at) for at in corners), Vector()) / 4 - Vector((0, 0, thick / 2))
+        cloth.face([f"{title}{k}" for k in range(4)], stuff, core)
+        for k in range(4):
+            cloth.face([f"{title}{k}", f"{title}{(k + 1) % 4}", f"{title}{(k + 1) % 4}_low", f"{title}{k}_low"], stuff, core)
+
+    # The top flaps, not quite shut, and the tape that holds them.
+    at = lambda x, y, up: place(x, y, TALL, .985) + Vector((0, 0, up))
+    slab("flapr", [at(WIDE, FRONT, .004), at(WIDE, BACK, .004), at(.005, BACK, .012), at(.003, FRONT, .009)], .008, FLAP)
+    slab("flapl", [at(-WIDE, FRONT, .004), at(-WIDE, BACK, .004), at(-.005, BACK, .009), at(-.004, FRONT, .013)], .008, FLAP)
+    slab("tape", [at(.026, FRONT + .004, .0155), at(.023, BACK - .004, .0155), at(-.025, BACK - .004, .0150), at(-.022, FRONT + .004, .0165)], .007, TAPE)
+    for title, y, way, down in (("tapef", FRONT, 1, .052), ("tapeb", BACK, -1, .070)):
+        names = []
+        for k, (x, h, out) in enumerate(((.026, .016, .011), (.024, -down, .016), (-.021, -down - .006, .016), (-.023, .0155, .011))):
+            cloth.add(f"{title}{k}", place(x, y, TALL + h, .985) + Vector((0, way * (out - .003), 0)), HEAD)
+            names.append(f"{title}{k}")
+        cloth.face(names, TAPE, (0, 0, LOW + TALL))
+
+    def paint(p, n, stuff):
+        x, y, h = p[:, 0], p[:, 1], p[:, 2] - LOW
+        pixel = 1 / DENSITY
+        noise = lambda a, b: np.modf(np.abs(np.sin(np.floor(a) * 12.9898 + np.floor(b) * 78.233) * 43758.5453))[0]
+        ahead, behind, side = n[:, 1] > .6, n[:, 1] < -.6, np.abs(n[:, 0]) > .6
+        across = np.where(side, y, x) * DENSITY
+        row = np.floor(h * DENSITY)
+        # Bare cardboard: faint ridges, and worn at the bottom.
+        bare = 4 - (noise(across / 5, 3) > .8) + (n[:, 2] > .6) - (h < pixel * 1.5) - behind
+        # How far round the box from the middle of the front, to his left, which is where Sir Square looks.
+        u = np.where(ahead, -x, np.where(side, np.where(x < 0, 1, -1) * (WIDE + FRONT - y), 9)) * DENSITY
+        v = (TALL - h) * DENSITY  # Down from the top edge.
+        wobble = lambda k, size=3.0: np.round((noise(u / 6, k) - .5) * size)
+        ragged = lambda k, size=3.0: np.round((noise(v / 4, k) - .5) * size)
+        # Gold all over the front and most of the sides, in broad strokes that run out towards the back.
+        reach = 35 + 9 * noise(v / 3, 11) + 5 * noise(v, 5)
+        gold = (np.abs(u) < reach) & (v < 40 + wobble(1)) & (v > 1)
+        stroke = noise(v / 2, np.floor((u + 7 * noise(v / 2, 2)) / 15))
+        shade = 11 + (stroke > .80) - (stroke < .22)
+        shade = np.where((np.abs(u) > reach - 12) & (noise(u / 3, v) > .62), bare, shade)  # Thin where the brush ran dry.
+        color = np.where(gold, shade, bare)
+        red = (np.abs(u) < reach - 2) & (v < 8 + wobble(2)) & (v > -1)
+        drip = ((np.abs(u + 13.5) < 1) & (v < 14)) | ((np.abs(u - 31) < 1) & (v < 17)) | ((np.abs(u + 30) < 1) & (v < 12))
+        color = np.where(red | (drip & (v > 0)), 14 + (noise(v / 2, u / 13) > .7) - (noise(v / 2, u / 11) < .15), color)
+        # A rough black outline round the front, and the slit, which goes on round the corner.
+        edge = np.maximum(np.abs(u + ragged(3, 1.6)), np.abs(v - 21.5 + wobble(4, 1.6)) * 21 / 21.5)
+        ink = ahead & (edge > 18.6)
+        slit = (u > -9 + ragged(6, 2)) & (u < 27 + ragged(7)) & (v > 13 + wobble(8, 2)) & (v < 24 + wobble(9, 2))
+        holes = sum(((np.abs(u - a) < 1.3) & (v > 30 + b) & (v < 37 + c)).astype(int) for a, b, c in ((-4, 0, 1), (4, 1, 0), (12, 0, 0))) > 0
+        color = np.where(ink | slit | (holes & ahead), 7 + (noise(u / 3, v / 2) > .82), color)
+        eye = lambda middle, by: (np.abs(u - middle) < 3.1) & (np.abs(v - 18.5 + by) < 3.1) & ((np.abs(u - middle) < 2.1) | (np.abs(v - 18.5 + by) < 2.1))
+        color = np.where(eye(2, 0) | eye(14, .8), 17 - (noise(u / 2, v) > .8), color)
+        flap = 4 + (noise(x * DENSITY / 7, 4) > .75) + (n[:, 2] > .6) - (np.abs(x) < .012)
+        flap = np.where((n[:, 2] > .6) & (np.abs(x * DENSITY + 4 - 3 * noise(y * 32, 1)) < 22) & (y > FRONT - .02 - .035 * noise(x * 40, 3)), 14, flap)  # Where the red went over the edge.
+        tape = 19 + (noise(y * 40, x * 90) > .7) - (np.abs(x) > .0195)
+        inner = 2 + (h < .04)
+        return dye(BOX_PAINT, np.select([stuff == FLAP, stuff == TAPE, stuff == INSIDE], [flap, tape, inner], color))
+
+    points, polygons, painted, second, *_ = cloth.result(paint, exact=True)
+    return points, polygons, painted, second, None, None, None, None, False
+
+
 def knit_hat():
     """A chunky striped hat with a thick ribbed cuff, gathered at the top, and much lower at the back. One shape, tight over any squeezed hair."""
     cloth = Cloth()
@@ -8607,6 +8702,304 @@ def hot_dog_limbs(cloth, stuff, shoe):
 
 
 # The northern outfits, his and hers: what both are made with, and his.
+PIG_PINK = ["7d4145", "a15c5e", "c37d7c", "d99693", "e8ada8", "f2c3bc"]
+PIG_TONES = PIG_PINK + ["8c484c", "ad6263", "c67a79"] + ["c9938a", "dfb0a4", "edc8bb", "f6dacd"] + ["241a1b", "3a2a2a", "54403d", "715751"] + ["9a9fa5", "d6d9db"] + ["f6efe6"]  # Plush, its darker lining, the belly, hooves and eyes, the zip, a glint.
+# Every length is in metres. trunk_rings: below the ribs, the height of each ring, and how far it is off the skin in front, at the side and behind. legs: the height of each
+# ring, its middle, how far it is off the skin, and what holds it. hoof: height, middle, half its width, front and back. hood: height, half its width, front and back.
+HIS_PIG = HIS_HOODIE | dict(
+    trunk_rings=(("belly", 1.110, .056, .050, .040), ("belt", 1.000, .068, .056, .042), ("seat", .920, .052, .042, .046), ("hem", .860, .040, .034, .044)),
+    legs=((.770, .112, .004, .032, body.THIGH), (.670, .121, .002, .032, body.THIGH), (.570, .135, .001, .032, body.THIGH), (.508, .141, .000, .032, None), (.440, .145, -.020, .034, body.SHIN), (.340, .152, -.048, .034, body.SHIN),
+          (.245, .161, -.048, .046, body.SHIN), (.190, .168, -.046, .062, body.SHIN), (.160, .171, -.045, .040, body.SHIN), (.128, .172, -.040, .046, body.SHIN)),
+    crotch=.775, ground=0, splay=.10, hoof=((0, .184, .070, .208, -.130), (.018, .184, .078, .216, -.138), (.060, .184, .078, .208, -.138), (.100, .182, .072, .150, -.130), (.135, .176, .062, .060, -.118), (.165, .171, .052, .020, -.104)),
+    hooded=((1.500, .116, .122, -.122), (1.545, .134, .142, -.134), (1.600, .147, .152, -.146), (1.660, .153, .154, -.152), (1.740, .151, .152, -.150), (1.810, .135, .140, -.136), (1.862, .104, .108, -.106), (1.892, .062, .064, -.066), (1.904, .020, .024, -.026)),
+    opening=(1.548, 1.752, .086), nod=(1.500, 1.570), face_deep=.085, snout=(1.806, .052, .035, .046), eyes=(36, 1.838, .0125), ears=(Vector((.006, -.010, 1.858)), 1.2), tail=(.985, 1.0),
+    belly_patch=(1.075, .115, .165), zipper=(.900, 1.440), cuffs=(.172, 0))
+
+
+def pig_onesie(shape=HIS_PIG):
+    """A plush pig worn alone: one piece from a hood with ears and a snout down to hooves, with a zip, a pale belly and a curly tail.
+    shape: everything that depends on the body, as in HIS_PIG above, and HER_PIG in build_cosmetics_female.py."""
+    cloth = Cloth()
+    PLUSH, SLEEVE, CUFF, LINING, HOOD, RIM, SNOUT, EYE, EAR, INNER_EAR, HOOF, TAIL = range(12)
+    # The body without its arms, to lie the cloth on.
+    body.build()
+    spots, skin_faces = [], []
+    for part in [o for o in bpy.data.objects if o.type == "MESH"]:
+        arm = {g.index for g in part.vertex_groups if g.name.startswith(("upper_arm", "shoulder", "elbow", "forearm", "hand", "fingers", "tips", "thumb"))}
+        for polygon in part.data.polygons:
+            if not any(g.group in arm and g.weight > .4 for v in polygon.vertices for g in part.data.vertices[v].groups):
+                skin_faces.append([len(spots) + k for k in range(len(polygon.vertices))])
+                spots += [part.data.vertices[v].co.copy() for v in polygon.vertices]
+    skin = BVHTree.FromPolygons(spots, skin_faces)
+
+    def off_skin(centre, turn, out):
+        """Away from this spot, `turn` degrees round from the front to the outside, until this far off the skin."""
+        way = Vector((math.sin(math.radians(turn)), math.cos(math.radians(turn)), 0))
+        return centre + way * ((skin.ray_cast(centre, way)[3] or .05) + out)
+
+    rows = {"ribs": shape["rows"]["ribs"]}  # The armpits are in the way there.
+    held = {"belly": [{"spine": .9, "hips": .1}] * 7, "belt": [{"spine": .35, "hips": .65}] * 7,
+            "seat": [RIDER_SHARE(x) for x in (0, .08, .11, .10, .11, .08, 0)], "hem": [RIDER_SHARE(x) for x in (0, .30, .42, .42, .42, .30, 0)]}
+    for name, z, front, side, back in shape["trunk_rings"]:
+        row = []
+        for i in range(7):
+            out = np.interp(i, (0, 3, 6), (front, side, back))
+            centre, way = Vector((.002, .005, z)), Vector((math.sin(math.radians(i * 30)), math.cos(math.radians(i * 30)), 0))
+            at = skin.ray_cast(centre + way * .6, -way)[0] + way * float(out)  # From outside, or it would find the gap between the legs.
+            row.append((0 if i in (0, 6) else at.x, at.y))
+        rows[name] = (z, row, held[name])
+    baggy_top(cloth, shape | dict(rows=rows, shirt=True), PLUSH, SLEEVE, PLUSH, CUFF, LINING)
+
+    # The legs go on from the trunk, with a gusset between them.
+    turns = (-28, 14, 52, 90, 128, 166, 208, 242, 298)
+    names = [f"hem{i}" for i in range(7)]
+    low = shape["crotch"]
+    for name, y in (("gusset0", .035), ("gusset1", -.045)):
+        cloth.add(name, (0, y, low + .012), body.HIPS)
+    middles = []
+    for r, (z, x, y, out, holds) in enumerate(shape["legs"]):
+        middle = Vector((x, y, z))
+        middles.append(middle)
+        for k, turn in enumerate(turns):
+            at = off_skin(middle, turn, out)
+            holder = holds or (body.KNEECAP if k in (0, 1, 2) else body.KNEE_CREASE if k in (4, 5, 6, 7) else body.KNEE_CORNER)
+            cloth.add(f"leg{r}_{k}", (max(at.x, .006), at.y, at.z), holder)
+    for i in range(6):
+        cloth.face([f"hem{i}", f"hem{i + 1}", f"leg0_{i + 1}", f"leg0_{i}"], PLUSH, (.05, 0, low + .10))
+    for f in (["hem0", "gusset0", "leg0_8", "leg0_0"], ["gusset0", "gusset1", "leg0_7", "leg0_8"], ["gusset1", "hem6", "leg0_6", "leg0_7"]):
+        cloth.face(f, PLUSH, (.06, 0, low + .12))
+    for r in range(len(middles) - 1):
+        for k in range(9):
+            d = (k + 1) % 9
+            cloth.face([f"leg{r}_{k}", f"leg{r}_{d}", f"leg{r + 1}_{d}", f"leg{r + 1}_{k}"], CUFF if r == len(middles) - 2 else PLUSH, (middles[r] + middles[r + 1]) / 2)
+    ankle = len(middles) - 1
+    for k in range(9):  # Turned in over the hooves.
+        cloth.add(f"turned{k}", cloth.points[f"leg{ankle}_{k}"].lerp(middles[-1], .35) + Vector((0, 0, .016)), body.SHIN)
+    for k in range(9):
+        d = (k + 1) % 9
+        cloth.face([f"leg{ankle}_{k}", f"leg{ankle}_{d}", f"turned{d}", f"turned{k}"], LINING, middles[-1] + Vector((0, 0, .2)))
+
+    # Soft hooves, split in front.
+    COUNT = 16
+    hoof = shape["hoof"]
+    for r, (h, x, wide, front, back) in enumerate(hoof):
+        centre = (front + back) / 2
+        for k in range(COUNT):
+            s, c = math.sin(math.tau * k / COUNT), math.cos(math.tau * k / COUNT)
+            size = (abs(s) ** 2.5 + abs(c) ** 2.5) ** (-1 / 2.5)
+            y = centre + c * size * (front - centre) - (.040 if k == 0 and r < 3 else .018 if k == 0 and r == 3 else 0)
+            cloth.add(f"hoof{r}_{k}", (x + s * size * wide + shape["splay"] * (y - centre) * (r < 4), y, shape["ground"] + h), body.FOOT if r < 4 else {"foot": .5, "shin": .5} if r == 4 else body.SHIN)
+    for r in range(len(hoof) - 1):
+        for k in range(COUNT):
+            d = (k + 1) % COUNT
+            y = float(np.clip((cloth.points[f"hoof{r}_{k}"].y + cloth.points[f"hoof{r}_{d}"].y) / 2, hoof[r + 1][4] + .05, hoof[r + 1][3] - .05))
+            cloth.face([f"hoof{r}_{k}", f"hoof{r}_{d}", f"hoof{r + 1}_{d}", f"hoof{r + 1}_{k}"], HOOF, (hoof[r][1], y, shape["ground"] + hoof[r][0] - .01))
+    cloth.face([f"hoof0_{k}" for k in range(COUNT)], HOOF, (hoof[0][1], .03, .1))
+
+    # The hood, tucked into the neck, with a round opening for the face.
+    hooded, (chin, brow, cheek) = shape["hooded"], shape["opening"]
+    size_of = lambda z: [float(np.interp(z, [r[0] for r in hooded], [r[k] for r in hooded])) for k in (1, 2, 3)]
+
+    def on_hood(turn, z, out=0.0):
+        wide, front, back = size_of(z)
+        s, c = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+        centre = (front + back) / 2
+        size = (abs(s) ** 2.3 + abs(c) ** 2.3) ** (-1 / 2.3)
+        return Vector((0 if turn in (0, 180) else s * size * (wide + out), centre + c * size * ((front - back) / 2 + out), z))
+
+    def nodding(z):
+        nod = float(np.interp(z, shape["nod"], (0, 1)))
+        return {bone: w for bone, w in (("chest", 1 - nod), ("head", nod)) if w > .001}
+
+    half = (brow - chin) / 2
+    holes = [(chin + brow) / 2 + half * t for t in (-1, -.90, -.60, 0, .60, .90, 1)]
+    levels = sorted([z for z, *_ in hooded if z < chin - .012 or z > brow + .012] + holes)
+    edge_turn = []
+    for z in levels:
+        t = min(abs(z - (chin + brow) / 2) / half, 1)
+        target, turn = cheek * (1 - t ** 2.3) ** (1 / 2.3) if t < .999 else 0, 0
+        while target and on_hood(turn, z).x < target:
+            turn += .5
+        edge_turn.append(turn)
+    COLUMNS = 11
+    neck = [cloth.points[f"neck{k}"] for k in range(6)]
+    for c in range(COLUMNS):  # It starts right on the collar, on the body.
+        t = c / (COLUMNS - 1) * 5
+        at = neck[int(t)].lerp(neck[min(int(t) + 1, 5)], t - int(t))
+        cloth.add(f"tuck{c}", at, {"chest": 1})
+    for r, z in enumerate(levels):
+        for c in range(COLUMNS):
+            turn = edge_turn[r] + (180 - edge_turn[r]) * c / (COLUMNS - 1)
+            at = on_hood(turn, z)
+            if z < chin - .012:  # It starts as tilted as the neck.
+                at.z = max(at.z, cloth.points[f"tuck{c}"].z + .030)
+            cloth.add(f"hood{r}_{c}", at, nodding(z))
+    axis = (size_of(1.0 * chin)[1] + size_of(chin)[2]) / 2
+    core = lambda z: Vector((0, axis, z))
+    for c in range(COLUMNS - 1):
+        cloth.polygons.append([f"hood0_{c}", f"hood0_{c + 1}", f"tuck{c + 1}", f"tuck{c}"])  # Outwards, though some lean out and some lie almost flat.
+        cloth.stuff.append(HOOD)
+        for r in range(len(levels) - 1):
+            cloth.face([f"hood{r}_{c}", f"hood{r}_{c + 1}", f"hood{r + 1}_{c + 1}", f"hood{r + 1}_{c}"], HOOD, core(min((levels[r] + levels[r + 1]) / 2, brow)))
+    top = len(levels) - 1
+    cloth.add("crown", (0, axis, levels[-1] + .004), body.HEAD)
+    for c in range(COLUMNS - 1):
+        cloth.face([f"hood{top}_{c}", f"hood{top}_{c + 1}", "crown"], HOOD, core(brow))
+    # A soft roll round the opening, and the lining behind it.
+    first, last = levels.index(holes[0]), levels.index(holes[-1])
+    hole = core((chin + brow) / 2)
+    opening = []
+    for r in range(first, last + 1):
+        at = cloth.points[f"hood{r}_0"]
+        away = Vector((at.x, 0, at.z - hole.z)).normalized()
+        opening.append(at)
+        for name, out, ahead in (("roll0", .014, -.002), ("roll1", .010, .010), ("roll2", -.004, .008), ("roll3", -.007, -.008), ("roll4", -.002, -shape["face_deep"])):
+            spot = at + away * out + Vector((0, ahead, 0))
+            cloth.add(f"{name}_{r}", (0 if r in (first, last) else max(spot.x, .001), spot.y, spot.z), cloth.weights[f"hood{r}_0"] if r in (first, last) else nodding(at.z))
+    for r in range(first, last):
+        q = (cloth.points[f"roll0_{r}"] + cloth.points[f"roll0_{r + 1}"] + cloth.points[f"roll3_{r}"] + cloth.points[f"roll3_{r + 1}"]) / 4
+        for k in range(3):
+            cloth.face([f"roll{k}_{r}", f"roll{k}_{r + 1}", f"roll{k + 1}_{r + 1}", f"roll{k + 1}_{r}"], RIM, q - Vector((0, .004, 0)))
+        cloth.face([f"roll3_{r}", f"roll3_{r + 1}", f"roll4_{r + 1}", f"roll4_{r}"], LINING, Vector((0, q.y, hole.z)), True)
+
+    # A stuffed snout over the brow, and round eyes beside it.
+    high, wide, tall, long = shape["snout"]
+    start = on_hood(0, high).y
+    levels_ = ((-.020, .96), (long * .55, 1.0), (long * .88, .97), (long, .84))
+    for r, (ahead, size) in enumerate(levels_):
+        for c in range(9):
+            a = math.pi * c / 8
+            cloth.add(f"snout{r}_{c}", (0 if c in (0, 8) else math.sin(a) * wide * size, start + ahead, high + math.cos(a) * tall * size), body.HEAD)
+    for r in range(3):
+        for c in range(8):
+            cloth.face([f"snout{r}_{c}", f"snout{r}_{c + 1}", f"snout{r + 1}_{c + 1}", f"snout{r + 1}_{c}"], SNOUT, (0, start + long / 2, high))
+    cloth.face([f"snout3_{c}" for c in range(9)], SNOUT, (0, start, high))
+    turn, z, round_ = shape["eyes"]
+    eye = on_hood(turn, z)
+    out = (eye - Vector((0, axis, z - .035))).normalized()
+    along = out.cross(Vector((0, 0, 1))).normalized()
+    up = along.cross(out)
+    for r, (size, lift) in enumerate(((1.0, -.004), (.95, .005), (.55, .011))):
+        for c in range(8):
+            a = math.tau * (c + .5) / 8
+            cloth.add(f"eye{r}_{c}", eye + (along * math.cos(a) + up * math.sin(a)) * round_ * size + out * lift, body.HEAD)
+    for r in range(2):
+        for c in range(8):
+            d = (c + 1) % 8
+            cloth.face([f"eye{r}_{c}", f"eye{r}_{d}", f"eye{r + 1}_{d}", f"eye{r + 1}_{c}"], EYE, eye - out * .01)
+    cloth.face([f"eye2_{c}" for c in range(8)], EYE, eye)
+
+    # Big ears, with their tips folded forwards.
+    root, scale = shape["ears"]
+    rim = [Vector(at) for at in ((.040, .000, -.018), (.034, .010, .034), (.052, .030, .080), (.092, .062, .104), (.132, .088, .088), (.146, .082, .058), (.132, .044, .016), (.106, .012, -.028), (.072, -.004, -.036))]
+    rim = [root + at * scale for at in rim]
+    centre = sum(rim, Vector()) / len(rim)
+    facing = Vector((0, 1, .15)).normalized()
+    for r, (size, puff) in enumerate(((1, 0), (.84, .007), (.45, .001))):
+        for c, at in enumerate(rim):
+            cloth.add(f"ear{r}_{c}", centre.lerp(at, size) + facing * puff * scale, body.HEAD)
+            if r:
+                cloth.add(f"earback{r}_{c}", centre.lerp(at, size) - facing * (.012 + .006 * (r == 2)) * scale, body.HEAD)
+    for c in range(len(rim)):
+        d = (c + 1) % len(rim)
+        cloth.face([f"ear0_{c}", f"ear0_{d}", f"ear1_{d}", f"ear1_{c}"], EAR, centre - facing * .1)
+        cloth.face([f"ear1_{c}", f"ear1_{d}", f"ear2_{d}", f"ear2_{c}"], INNER_EAR, centre - facing * .1)
+        cloth.face([f"ear0_{c}", f"ear0_{d}", f"earback1_{d}", f"earback1_{c}"], EAR, centre + facing * .1)
+        cloth.face([f"earback1_{c}", f"earback1_{d}", f"earback2_{d}", f"earback2_{c}"], EAR, centre + facing * .1)
+    cloth.face([f"ear2_{c}" for c in range(len(rim))], INNER_EAR, centre - facing * .1)
+    cloth.face([f"earback2_{c}" for c in range(len(rim))], EAR, centre + facing * .1)
+    cloth.mirror()
+
+    # The tail: a curl that starts on the seat.
+    z, scale = shape["tail"]
+    start = min((cloth.points[f"{name}6"] for name in rows), key=lambda at: abs(at.z - z)).y
+    path = [Vector((0, start + .012, z))]
+    for k in range(15):
+        a, t = math.tau * 1.45 * k / 14, k / 14
+        path.append(Vector((math.sin(a) * .030 * scale, start - .020 - .085 * t * scale, z + .006 + (.030 - math.cos(a) * .030) * scale)))
+    for k, at in enumerate(path):
+        way = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+        one = way.cross(Vector((0, 1, .2))).normalized()
+        two = way.cross(one)
+        thick = float(np.interp(k, (0, len(path) - 3, len(path) - 1), (.0150, .0120, .006))) * scale
+        for c in range(6):
+            a = math.tau * c / 6
+            cloth.add(f"tail{k}_{c}", at + (one * math.cos(a) + two * math.sin(a)) * thick, body.HIPS)
+    for k in range(len(path) - 1):
+        for c in range(6):
+            d = (c + 1) % 6
+            cloth.face([f"tail{k}_{c}", f"tail{k}_{d}", f"tail{k + 1}_{d}", f"tail{k + 1}_{c}"], TAIL, (path[k] + path[k + 1]) / 2)
+    cloth.face([f"tail{len(path) - 1}_{c}" for c in range(6)], TAIL, path[-2])
+
+    seams = {name: [(cloth.points[f"{name}{i}"], cloth.points[f"{name}{i + 1}"]) for i in range(5)] for name in ("neck",)}
+    rim_line = list(zip(opening, opening[1:]))
+    leg_line = [(m.z, m.x, m.y) for m in reversed(middles)]
+    wrist = cloth.points["cuffp"].lerp(cloth.points["cuffs"], .5)
+
+    def paint(p, n, stuff):
+        side, forward, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+        q = np.stack([side, forward, z], 1)
+        column, deep, row = (np.floor(v * DENSITY + .5) for v in (side, forward, z))
+        noise = lambda a, b: np.modf(np.abs(np.sin(a * 12.9898 + b * 78.233) * 43758.5453))[0]
+        round_ = np.where(np.abs(n[:, 1]) > np.abs(n[:, 0]), column, deep)
+        front, back = n[:, 1] > .3, n[:, 1] < -.3
+        shade = (n[:, 2] > .42).astype(int) - (n[:, 2] < -.30)
+        # Plush: one calm pink, with a few soft tufts.
+        plush = 3 + shade
+        tuft = noise(np.floor((round_ + 2 * np.mod(np.floor(row / 2), 2)) / 3), np.floor(row / 2))
+        plush = np.where(tuft > .982, plush + 1, plush)
+        tone = plush
+        torso = z > shape["crotch"]
+        for lines, where in zip(shape["creases"], (front & torso, back & torso)):
+            tone = np.where(slashes(q, where, lines, .0044), 2, tone)
+        x, y = (np.interp(z, [m[0] for m in leg_line], [m[k] for m in leg_line]) for k in (1, 2))
+        knee = slashes(np.stack([side - x, forward, z], 1), back, (((-.045, .525), (.040, .508)), ((-.035, .492), (.045, .478))), .0042) | slashes(np.stack([side - x, forward, z], 1), front, (((-.060, .775), (.010, .745)), ((.060, .545), (.015, .530)), ((-.055, .300), (.005, .280))), .0042)
+        tone = np.where(knee & (z < .80), 2, tone)
+        # A seam down the back and the seat, and a pale belly with the zip down the middle.
+        tone = np.where(back & (column == 0) & (z < shape["neck"][-1][0][2]), 1, tone)
+        middle, half_wide, half_tall = shape["belly_patch"]
+        far = np.hypot(side / half_wide, (z - middle) / half_tall)
+        patch = front & (far < 1)
+        tone = np.where(patch, 11 + shade + (tuft > .982), tone)
+        tone = np.where(front & (np.abs(far - 1) < .0052 / half_wide), np.where(np.mod(np.floor(np.arctan2(z - middle, side) * 16), 2) == 0, 1, 2), tone)
+        low, high = shape["zipper"]
+        zip_ = (n[:, 1] > .1) & (z > low) & (z < high)
+        tone = np.where(zip_ & (column <= 2), 7, tone)
+        tone = np.where(zip_ & (column == 0), 17 + (np.mod(row, 2) == 0), tone)
+        tone = np.where((n[:, 1] > .1) & (column <= 1) & (np.abs(z - high + .020) < .016), 18 - (z < high - .030), tone)
+        arm = plush
+        for high_, slant in shape["folds"][::2]:
+            bend = z - high_ - slant * (side - wrist.x) - .3 * (forward - wrist.y)
+            arm = np.where(np.abs(bend) < .0042, 2, arm)
+        rib = np.where(np.mod(round_, 3) == 0, 1, 2) + (n[:, 2] > .5)
+        hood = plush
+        hood = np.where((column == 0) & (back | (n[:, 2] > .5)) & (z > shape["opening"][1]), 2, hood)
+        hood = np.where(z < shape["neck"][2][0][2] + .012, np.minimum(hood, 2), hood)
+        rolled = 4 + (n[:, 2] > .4) - (n[:, 2] < -.4)
+        lining = 7 - (plate_edge(q, rim_line) > .05)
+        snout = 4 + shade
+        up_, across_ = z - shape["snout"][0], side
+        nostril = (n[:, 1] > .9) & ((((across_ - .36 * wide) / (.17 * wide)) ** 2 + (up_ / (.42 * tall)) ** 2) < 1)
+        snout = np.where((n[:, 1] > .9) & ~nostril & (np.hypot(across_ / wide, up_ / tall) > .74), 5, np.where(n[:, 1] > .9, 4, np.minimum(snout, 4) - (forward < start_y + .012)))
+        snout = np.where(nostril, 6, snout)
+        eyes = 13 + (n[:, 2] > .6)
+        glint = (np.abs(side - eye.x - out.x * .008 + .0035) < .0042) & (z > eye.z + .002) & (z < eye.z + .0105) & (n[:, 1] > .1)
+        eyes = np.where(glint, 19, eyes)
+        hooves = 14 + (n[:, 2] > .30) + (n[:, 2] > .75) - (n[:, 2] < -.4)
+        hooves = np.where(z < shape["ground"] + .018, 13, hooves)
+        hooves = np.where((z - shape["ground"] > .018) & (z - shape["ground"] < .027), 15, hooves)
+        foot_x = shape["hoof"][0][1] + shape["splay"] * (forward - .04)
+        hooves = np.where((np.abs(side - foot_x) < .0052) & (forward > .05) & (z - shape["ground"] < .125), 13, hooves)
+        tail = np.where(noise(np.floor(forward * 80), 1) > .6, 3, 4) + (n[:, 2] > .5) - (n[:, 2] < -.5)
+        ear = 3 + (n[:, 1] > .2) - (n[:, 1] < -.9) * 0
+        return dye(PIG_TONES, np.select(
+            [stuff == SLEEVE, stuff == CUFF, stuff == LINING, stuff == HOOD, stuff == RIM, stuff == SNOUT, stuff == EYE, stuff == EAR, stuff == INNER_EAR, stuff == HOOF, stuff == TAIL],
+            [arm, rib, lining, hood, rolled, snout, eyes, ear, np.full(len(p), 8), hooves, tail], tone))
+
+    start_y = on_hood(0, high).y
+    return cloth.result(paint, exact=True)
+
+
 NORTH_FUR = ["6f6558", "93887a", "b2a796", "cac1b0", "dcd5c6", "ebe6da"]
 NORTH_HIDE = ["1d1411", "2d201b", "3f2e27", "513c33", "644d41"]  # His sleeve, coat and cape.
 NORTH_LEATHER = ["1b0f0a", "301b13", "48291c", "603a28", "7b523a"]  # Belts, straps and boots, his and hers.
@@ -9811,5 +10204,5 @@ def snow_ushanka():
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka"]:
+    for name in sys.argv[1:] or ["shaved", "buzz_cut", "linen_pants", "linen_shirt", "band_tee", "bucket", "pot", "monk_cut", "shaggy_hair", "kettle_helm", "sallet", "close_helm", "bunny_ears", "rooster_hat", "sir_square_box", "pig_onesie", "patchwork_pig", "patchwork_horse", "patchwork_rat", "wolf_cut", "cargo_pants", "compression_shirt", "chainmail", "ragged_tunic", "ragged_trousers", "kilt", "gambeson", "gambeson_breeches", "scout_vest", "scout_trousers", "roadworn_tunic", "roadworn_trousers", "emberguard_mantle", "emberguard_breeches", "baggy_jeans", "knight_surcoat", "knight_greaves", "short_beard", "van_dyke", "long_beard", "warrior_cut", "suave_cut", "stubble", "bandana", "rider_helmet", "rider_jacket", "rider_pants", "bomber_jacket", "oversized_hoodie", "skate_helmet", "hockey_jersey", "hockey_pants", "hockey_helmet", "hi_vis_vest", "hard_hat", "traffic_cone", "dunce_cap", "knit_hat", "bascinet", "northern_furs", "northern_boots", "hot_dog", "snow_jacket", "snow_pants", "snow_trunks", "snow_ushanka"]:
         build(name, *globals()[name]())
