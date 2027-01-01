@@ -75,9 +75,9 @@ func _ready() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override(&"separation", 0)
-	var beside := MarginContainer.new() # Keeps a lit row apart from the scroll bar.
+	var beside := MarginContainer.new() # Keeps a lit row apart from the scroll bar, which lies over the list.
 	beside.size_flags_horizontal = SIZE_EXPAND_FILL
-	beside.add_theme_constant_override(&"margin_right", 9)
+	beside.add_theme_constant_override(&"margin_right", 21)
 	scroll.add_child(beside)
 	beside.add_child(list)
 	var names := Music.playlists()
